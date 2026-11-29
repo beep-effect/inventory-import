@@ -3,16 +3,19 @@
  *
  * @packageDocumentation
  */
+
 import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { SignedInUser } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { SignedInUser } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf, membersOfActor, sessionState } from "@inventory/access-domain/Session/Session.handler"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
-import * as Effect from "effect/Effect"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
+
 import { as, elena, seed } from "./support.ts"
 
 const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })

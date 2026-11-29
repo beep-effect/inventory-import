@@ -5,12 +5,15 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type * as A from "effect/Array"
 import type * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
-import type * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { CsvWarning } from "./CsvDiagnostic.schema.ts"
 import { CsvDelimiter } from "./CsvOptions.schema.ts"
 import { CsvByteOffset } from "./CsvPosition.schema.ts"

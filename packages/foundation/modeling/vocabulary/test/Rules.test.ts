@@ -8,8 +8,8 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -19,7 +19,9 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { coherenceFindings, decisionHeadings, ExceptionList } from "@beep/vocabulary/Rules"
+
+import { IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
+import { ExceptionList, coherenceFindings, decisionHeadings } from "@beep/vocabulary/Rules"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
 const decodeVocabulary = S.decodeUnknownEffect(Vocabulary, strict)

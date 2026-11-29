@@ -41,9 +41,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
-import { parseSync, Visitor } from "oxc-parser"
-import { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
-import { SCHEMA_IDIOM_TELLS, SCHEMA_PRIMITIVE_HEADS } from "./SchemaIdiomTells.data.ts"
+
 import type {
   Argument,
   BindingPattern,
@@ -56,7 +54,11 @@ import type {
   Program,
   Statement
 } from "oxc-parser"
+import { Visitor, parseSync } from "oxc-parser"
+
 import type { SchemaIdiomHintInput, SchemaIdiomTell, SchemaPrimitiveHead } from "./SchemaIdiomHints.schema.ts"
+import { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
+import { SCHEMA_IDIOM_TELLS, SCHEMA_PRIMITIVE_HEADS } from "./SchemaIdiomTells.data.ts"
 
 const SCHEMA_MODULE = "effect/Schema"
 

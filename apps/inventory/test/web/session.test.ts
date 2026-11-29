@@ -6,10 +6,10 @@
  *
  * @packageDocumentation
  */
-import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+
+import { RegistryContext } from "@effect/atom-react"
 import { describe, expect, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
-import { RegistryContext } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -23,10 +23,14 @@ import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
-import { inNoOrganization, nobody, openPage, signedInAs, pageStart } from "./support/page.ts"
+
+import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+
+import { inNoOrganization, nobody, openPage, pageStart, signedInAs } from "./support/page.ts"
 
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })

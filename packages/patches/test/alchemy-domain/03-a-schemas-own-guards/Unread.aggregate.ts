@@ -4,9 +4,11 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import { constFalse, constTrue } from "effect/Function"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
 
 /** A whole number, said as a check on a union: a check the prover applies to a number only, not to a union. */
 export const WholeOrOne = S.Union([S.Finite, S.Literal(1)]).check(S.isInt())

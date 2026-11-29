@@ -5,13 +5,16 @@
  *
  * @packageDocumentation
  */
-import * as Verify from "@alchemy.run/domain/Verify"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
+
+import * as Verify from "@alchemy.run/domain/Verify"
+
 import { Loosened } from "./Loosened.aggregate.ts"
 import { Slipping } from "./Slipping.aggregate.ts"
 import { Tally } from "./Tally.aggregate.ts"

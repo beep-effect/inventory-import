@@ -30,16 +30,19 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { silencedBy } from "./internal/directives.ts"
 import { notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
-import { readTry } from "./internal/tryCode.ts"
 import type { TryForm } from "./internal/tryCode.ts"
+import { readTry } from "./internal/tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Try.rules")
 

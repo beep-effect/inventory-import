@@ -4,9 +4,11 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
 
 /** A reading, with where it starts worked out when asked. */
 export const Reading = S.Struct({

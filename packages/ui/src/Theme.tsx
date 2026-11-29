@@ -6,9 +6,11 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
+
 import type * as React from "react"
 
 /** What the person chose: light, dark, or whatever their device is set to. */

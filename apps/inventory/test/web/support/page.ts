@@ -1,10 +1,16 @@
-import * as Str from "effect/String"
-import { StorageTwin } from "@inventory/ui/StorageTwin"
-// A browser's page for the app's own atoms, in Node: the window, its storage and its locks, and a server that answers
-// who is signed in when the test says. Opened before anything of the app's is imported: the session is asked for as the
-// app starts.
+/**
+ * A browser's page for the app's own atoms, in Node: the window, its storage and its locks, and a server that answers
+ * who is signed in when the test says. Opened before anything of the app's is imported: the session is asked for as the
+ * app starts.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as MutableRef from "effect/MutableRef"
+import * as Str from "effect/String"
+
+import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 /** What a page did and has, for the test to look at and to set. */
 interface Page {

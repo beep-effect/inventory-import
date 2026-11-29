@@ -19,20 +19,23 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
-import { ledgerAgainst, ledgersFolder, readLedger, Standing, standingOf, standingWords } from "./internal/ledger.ts"
+import { err, out } from "../../Report.schema.ts"
+import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
+import { Standing, ledgerAgainst, ledgersFolder, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import { linesOf } from "./internal/lines.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Diagnostics.rules")

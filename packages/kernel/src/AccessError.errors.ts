@@ -4,10 +4,12 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
-import { $KernelId } from "./internal/identity.ts"
+
 import { Role } from "./Role.schema.ts"
 import { Sentence } from "./Text.schema.ts"
+import { $KernelId } from "./internal/identity.ts"
 
 const $I = $KernelId.create("AccessError")
 

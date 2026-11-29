@@ -5,12 +5,15 @@
  *
  * @packageDocumentation
  */
-import * as Prove from "@alchemy.run/domain/Prove"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
+
+import * as Prove from "@alchemy.run/domain/Prove"
+
 import { WritingCard } from "./WritingCard.decision.ts"
 
 layer(NodeServices.layer)("a rule a decision breaks, where keyOf builds the id from two fields", (it) => {

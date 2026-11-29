@@ -4,10 +4,12 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
 
 /** The marks a meter holds, none to begin with. */
 export const Marks = S.Struct({

@@ -1,7 +1,9 @@
-import * as O from "effect/Option"
 import { expect, layer } from "@effect/vitest"
-import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
+import { testAccountPassword } from "@inventory/access-host/TestAccounts"
+
 import { browser, signInApp, signInStart } from "./support/app.ts"
 
 // The test accounts on a deployed test or preview stage (decision "infra, the test accounts' password"), through the

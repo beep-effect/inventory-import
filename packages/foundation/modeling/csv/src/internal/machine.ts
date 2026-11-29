@@ -7,7 +7,7 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -17,27 +17,30 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import {
   CsvDiagnostic,
+  CsvTextLimit,
   LimitExceeded,
   MixedTerminators,
   RaggedRecord,
   StrayQuote,
   TextAfterClosingQuote,
-  UnterminatedQuote,
-  CsvTextLimit
+  UnterminatedQuote
 } from "../CsvDiagnostic.schema.ts"
+import type { CsvLimits } from "../CsvOptions.schema.ts"
 import {
-  applyTrim,
-  judgeQuote,
-  judgeRagged,
   CsvBlankLineRule,
-  CsvReadOptions,
   CsvQuoteRule,
   CsvRaggedRule,
-  CsvTrimRule
+  CsvReadOptions,
+  CsvTrimRule,
+  applyTrim,
+  judgeQuote,
+  judgeRagged
 } from "../CsvOptions.schema.ts"
-import type { CsvLimits } from "../CsvOptions.schema.ts"
 import { CsvIndex, CsvRecordEnd, CsvTextSpan } from "../CsvPosition.schema.ts"
 import { CsvCell, CsvRecord } from "../CsvTable.schema.ts"
 import { $CsvId } from "./identity.ts"

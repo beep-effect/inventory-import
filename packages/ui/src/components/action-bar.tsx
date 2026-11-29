@@ -19,10 +19,10 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
-import { cn } from "cn"
 import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
@@ -30,13 +30,15 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { cn } from "cn"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import * as React from "react"
 import * as ReactDOM from "react-dom"
 
 import { Button } from "@inventory/ui/components/button"
-import { drawnRefs, keepOne, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
+import { drawnRefs, keepOne, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 
 const ROOT_NAME = "ActionBar"
 const GROUP_NAME = "ActionBarGroup"

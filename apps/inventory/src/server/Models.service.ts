@@ -13,24 +13,7 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
-import type { ClientOf } from "@alchemy.run/domain/Api"
-import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
-import { CurrentActor } from "@inventory/kernel/Actor"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import { modelsOn } from "@inventory/model-app/Models"
-import { memberPrefix, serverPrefix } from "@inventory/model-app/ModelRoutes"
-import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
-import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
-import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
-import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
-import {
-  ModelAllowanceGateway,
-  taken,
-  usedUp,
-  usedUpSentence
-} from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
+
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -38,14 +21,34 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
+
+import * as Domain from "@alchemy.run/domain"
+import type { ClientOf } from "@alchemy.run/domain/Api"
+
+import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import { CurrentActor } from "@inventory/kernel/Actor"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { memberPrefix, serverPrefix } from "@inventory/model-app/ModelRoutes"
+import { modelsOn } from "@inventory/model-app/Models"
+import {
+  ModelAllowanceGateway,
+  taken,
+  usedUp,
+  usedUpSentence
+} from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
+import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
+import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
+import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
+import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 /** The client of the usage model's server Api (`TakeCall`), which only the site's own code holds. */
 export type UsageServerClient = ClientOf<typeof UsageServerApi>

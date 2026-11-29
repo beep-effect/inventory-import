@@ -4,9 +4,11 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
 
 /** Where a meter is: a room, and the floor it is on. */
 export const Place = S.Struct({ room: S.String, floor: S.Int.pipe(S.withConstructorDefault(Effect.succeed(1))) })

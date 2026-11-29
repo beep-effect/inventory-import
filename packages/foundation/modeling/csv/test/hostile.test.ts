@@ -3,10 +3,12 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+
 import { Csv } from "@beep/csv/Csv"
 import { CsvLimits, CsvReadOptions } from "@beep/csv/CsvOptions"
 

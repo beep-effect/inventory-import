@@ -14,19 +14,20 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as Str from "effect/String"
+
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
 import { schemaIdiomHints } from "./SchemaIdiomHints.rules.ts"
+import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
 import { mapFileError } from "./SchemaIdioms.errors.ts"
+import type { SchemaIdiomsLookupTopic, SchemaIndexFile } from "./SchemaIdioms.schema.ts"
 import { SchemaIndexDrift } from "./SchemaIdioms.schema.ts"
 import {
+  SCHEMA_INDEX_DIRECTORY,
   lookupSliceFile,
   renderSchemaIdiomHints,
-  renderSchemaIndexFiles,
-  SCHEMA_INDEX_DIRECTORY
+  renderSchemaIndexFiles
 } from "./SchemaIdiomsRender.rules.ts"
-import type { RepoError } from "../../Cli.errors.ts"
-import type { SchemaIdiomsLookupTopic, SchemaIndexFile } from "./SchemaIdioms.schema.ts"
 
 const byFile: Order.Order<SchemaIndexDrift> = Order.mapInput(Order.String, (drift: SchemaIndexDrift) => drift.file)
 

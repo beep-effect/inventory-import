@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config"
+
 import { limits } from "../../vitest.shared.ts"
 
 // Each patch's test proves a small model with the patched package, in seconds. `beep patches prove` runs the same

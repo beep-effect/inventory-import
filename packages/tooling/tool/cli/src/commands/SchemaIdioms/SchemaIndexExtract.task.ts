@@ -7,7 +7,6 @@
  * @packageDocumentation
  */
 
-import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -18,10 +17,17 @@ import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import type * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
+
+import type { SourceFile, Type } from "ts-morph"
 import { Node, Project, ts } from "ts-morph"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { mapFileError } from "./SchemaIdioms.errors.ts"
+import type { SchemaIndexEntry } from "./SchemaIdioms.schema.ts"
 import {
   SchemaGetterEntry,
   SchemaGetterModule,
@@ -30,9 +36,6 @@ import {
   SchemaIndexCodec,
   SchemaIndexCombinator
 } from "./SchemaIdioms.schema.ts"
-import type * as SemVer from "effect/SemVer"
-import type { SourceFile, Type } from "ts-morph"
-import type { SchemaIndexEntry } from "./SchemaIdioms.schema.ts"
 
 const $I = $RepoCliId.create("commands/SchemaIdioms/SchemaIdioms.extract")
 

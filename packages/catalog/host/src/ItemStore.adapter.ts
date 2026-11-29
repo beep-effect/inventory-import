@@ -8,50 +8,55 @@
  *
  * @packageDocumentation
  */
-import { dual } from "effect/Function"
-import {
-  ItemSort,
-  ItemFilter,
-  itemFilterVariants,
-  ItemPage,
-  ItemQuery
-} from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
-import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
-import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
-import { ItemFilterVariant } from "@inventory/catalog-contract/Item/values/ItemFilterVariant.value"
-import { TypedNumberText } from "@inventory/catalog-contract/Item/values/TypedNumberText.value"
-import { ItemRow, itemColumns, storedItem } from "./internal/itemRow.ts"
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import type * as Statement from "effect/sql/Statement"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import * as S from "effect/Schema"
-import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
+import type * as Statement from "effect/sql/Statement"
+
 import { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import {
+  ItemFilter,
+  ItemPage,
+  ItemQuery,
+  ItemSort,
+  itemFilterVariants
+} from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
+import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
+import { ItemFilterVariant } from "@inventory/catalog-contract/Item/values/ItemFilterVariant.value"
+import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
 import { Stocking, discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { TypedNumberText } from "@inventory/catalog-contract/Item/values/TypedNumberText.value"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+
+import { ItemRow, itemColumns, storedItem } from "./internal/itemRow.ts"
 
 // Whether two stockings say the same: the same case, and the same day for a discontinued one.
 const sameStocking = S.toEquivalence(Stocking)
-import { EditOutcome, ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
-import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
-import { D1Instant } from "@beep/d1/D1Instant"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
-import * as SecureRandom from "effect/crypto/SecureRandom"
-import { Member } from "@inventory/kernel/Member"
-import { wordsToCheck, plan, phrase, searchWords } from "@inventory/catalog-domain/Item/ItemSearch.rules"
+import { D1Instant } from "@beep/d1/D1Instant"
+
 import type { WordMatch } from "@inventory/catalog-domain/Item/ItemSearch.rules"
+import { phrase, plan, searchWords, wordsToCheck } from "@inventory/catalog-domain/Item/ItemSearch.rules"
+import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { EditOutcome, ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { Member } from "@inventory/kernel/Member"
 
 // The stored column behind each id the table may send. Typed as a field of a stored item, so a column that does not
 // exist is a type error here rather than a query that fails, or matches nothing, at run time.

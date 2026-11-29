@@ -1,17 +1,24 @@
-import * as O from "effect/Option"
-import { assertDefined } from "@effect/vitest/utils"
-import { assertedValue } from "./support"
-// The Items table keeps its rows while the next page loads: one read whose page comes from another atom answers the
-// previous page, marked waiting, until the next one arrives (BRIEF-atoms.md, "keep-previous-data paging").
+/**
+ * The Items table keeps its rows while the next page loads: one read whose page comes from another atom answers the
+ * previous page, marked waiting, until the next one arrives (BRIEF-atoms.md, "keep-previous-data paging").
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { makeApiAtoms, provideApi } from "@inventory/client/Api"
+
+import { assertedValue } from "./support"
 
 interface PageServerShape {
   /** One page of rows, answered only when the test says so. */

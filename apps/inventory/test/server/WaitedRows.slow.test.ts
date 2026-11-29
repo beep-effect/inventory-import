@@ -1,10 +1,15 @@
-import { assertTrue } from "@effect/vitest/utils"
-// Rows of a save that waited, on the real handlers and SQL, a fresh D1 for each rule (Benjamin, 2026-11-20: "Hold it,
-// show both, ask"): such a row is written only while what is stored of it is one of the decisions the sender knows the
-// server may hold, or one of those as a match since left it; otherwise it is named with what is stored, and the other
-// rows are written. The same over the twins is in the catalog model's WaitedRows test; what lands between the comparison
-// and the write is in MatchAtomic.
+/**
+ * Rows of a save that waited, on the real handlers and SQL, a fresh D1 for each rule (Benjamin, 2026-11-20: "Hold it,
+ * show both, ask"): such a row is written only while what is stored of it is one of the decisions the sender knows the
+ * server may hold, or one of those as a match since left it; otherwise it is named with what is stored, and the other
+ * rows are written. The same over the twins is in the catalog model's WaitedRows test; what lands between the comparison
+ * and the write is in MatchAtomic.
+ *
+ * @packageDocumentation
+ */
+
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -13,21 +18,23 @@ import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
 import {
-  decisionFromFlags,
-  RowDecisionFlags,
   ConfirmRequest,
-  SaveRequest
+  RowDecisionFlags,
+  SaveRequest,
+  decisionFromFlags
 } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { Forbidden } from "@inventory/kernel/AccessError"
-import { Api } from "../../src/api/v1/Api.contract.ts"
-import { as, TypedApp } from "./support/app.ts"
-import { upload } from "./support/upload.ts"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { Forbidden } from "@inventory/kernel/AccessError"
+
+import { Api } from "../../src/api/v1/Api.contract.ts"
+import { TypedApp, as } from "./support/app.ts"
+import { upload } from "./support/upload.ts"
 
 const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "Alt code", "Net cost"] as const
 const letters = ["A", "B", "C", "D", "E", "F", "G", "H"]

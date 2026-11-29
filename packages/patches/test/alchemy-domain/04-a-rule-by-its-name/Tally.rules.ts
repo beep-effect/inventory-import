@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 /** A tally: how many were counted. */
 type Counted = { readonly count: number }
 /** One step of a tally: the states around a command. */

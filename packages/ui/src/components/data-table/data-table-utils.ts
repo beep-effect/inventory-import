@@ -1,6 +1,9 @@
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
+
 import type { Column, ColumnDef, ColumnFilter, RowData, SortingState, Table } from "@tanstack/react-table"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import type {
@@ -12,8 +15,6 @@ import type {
   FilterOperatorOption,
   FilterVariant
 } from "@inventory/ui/components/data-table/data-table-types"
-
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import { formatDate } from "@inventory/ui/components/data-table/format"
 
 export const FILTER_VARIANTS = ["text", "number", "date", "boolean", "select"] as const

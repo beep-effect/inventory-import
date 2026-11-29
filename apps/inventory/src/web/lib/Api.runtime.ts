@@ -4,27 +4,30 @@
  *
  * @packageDocumentation
  */
+
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
-import * as HttpApiClient from "effect/http-api/HttpApiClient"
-import { Api } from "../../api/v1/Api.contract.ts"
-import { devToolsLayer } from "./DevTools.layer.ts"
-import { takeEarly } from "@inventory/client/Early"
+
 import { AccessClient } from "@inventory/access-web/Access"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
-import { apiPrefix } from "../../api/v1/Version.data.ts"
 import { makeApi } from "@inventory/client/ApiRuntime"
+import { takeEarly } from "@inventory/client/Early"
+
+import { Api } from "../../api/v1/Api.contract.ts"
+import { apiPrefix } from "../../api/v1/Version.data.ts"
+import { devToolsLayer } from "./DevTools.layer.ts"
+import { UsageClientLive } from "./Models.runtime.ts"
 import { ofThisPage } from "./OfThisPage.rules.ts"
 import { browserTelemetry } from "./Telemetry.layer.ts"
-import { UsageClientLive } from "./Models.runtime.ts"
 
 /** A client derived from the API contract. Methods, payloads and errors are all typed from src/api/v1/Api.contract.ts. */
 export type Client = HttpApiClient.ForApi<typeof Api>

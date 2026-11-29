@@ -3,15 +3,18 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
 import { CsvDiagnostic } from "@beep/csv/CsvDiagnostic"
 import { CsvCodecOptions, CsvReadOptions, CsvWriteOptions } from "@beep/csv/CsvOptions"
 import { CsvByteOffset, CsvIndex, CsvTextSpan } from "@beep/csv/CsvPosition"
 import { CsvRead } from "@beep/csv/CsvRead"
 import { CsvRecordSlice, CsvTable } from "@beep/csv/CsvTable"
+
 import { MachineState } from "../src/internal/machine.ts"
 
 const runs = { arbitrary: { runs: 50 } }

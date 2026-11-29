@@ -1,4 +1,5 @@
 import { configDefaults, defineConfig } from "vitest/config"
+
 import { limits, slowLimits } from "../../../vitest.shared.ts"
 
 const slow = ["test/**/*.slow.test.ts"]

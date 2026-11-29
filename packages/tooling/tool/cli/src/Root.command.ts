@@ -5,7 +5,9 @@
  *
  * @packageDocumentation
  */
+
 import * as Command from "effect/cli/Command"
+
 import { checkCommand } from "./commands/Check/Check.command.ts"
 import { configSyncCommand } from "./commands/ConfigSync/ConfigSync.command.ts"
 import { depsCommand } from "./commands/Deps/Deps.command.ts"

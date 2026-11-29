@@ -5,14 +5,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Str from "effect/String"
-import { applyFormulaGuard, CsvTerminator } from "../CsvOptions.schema.ts"
+
 import type { CsvCodecOptions } from "../CsvOptions.schema.ts"
+import { CsvTerminator, applyFormulaGuard } from "../CsvOptions.schema.ts"
 
 type WriteOptions = CsvCodecOptions["write"]
-import { needsQuotes } from "../CsvTable.schema.ts"
 import type { CsvRecord } from "../CsvTable.schema.ts"
+import { needsQuotes } from "../CsvTable.schema.ts"
 
 const terminatorText = CsvTerminator.match({ CRLF: () => "\r\n", LF: () => "\n" })
 

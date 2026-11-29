@@ -4,18 +4,22 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { SheetIcon } from "lucide-react"
-import { SheetChooser } from "./SheetChooser.tsx"
-import { Button } from "@inventory/ui/components/button"
-import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
-import { openWorkbook } from "../Imports.atoms.ts"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+
+import { SheetIcon } from "lucide-react"
+
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { navigate } from "@inventory/ui/Route"
-import { importAddress } from "./route.ts"
+import { Button } from "@inventory/ui/components/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
+
+import { openWorkbook } from "../Imports.atoms.ts"
 import { startUpload } from "../Upload.atoms.ts"
+import { SheetChooser } from "./SheetChooser.tsx"
+import { importAddress } from "./route.ts"
 
 /**
  * Which sheet of the workbook was read, and a way to read another one. Shows only while the workbook chosen in

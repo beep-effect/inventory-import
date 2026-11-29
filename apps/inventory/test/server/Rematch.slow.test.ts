@@ -1,12 +1,17 @@
-import { assertTrue } from "@effect/vitest/utils"
-// What a re-match of a column takes back besides accepts (Benjamin, 2026-11-20: "Server refuses, says so" for a SKU
-// re-match and an undone fix, "Refuse if it changes the row" for a Replace across another re-match), and a field moved
-// off its column by another field's match; what a match by hand to the column a field already reads takes back: nothing
-// (2026-11-21, "Only when it changes"); and a Replace on an import matched before moves were kept ("Take it back, say
-// so"). On the real handlers and SQL, a fresh D1 for each rule. Each rule at a save
-// (named in `notApplied`), at a confirm (refused whole, nothing imported) and at the match itself (a stored decision
-// dropped in the match's own batch). The same scenarios run over the twins in the catalog model's StaleDecisions test.
+/**
+ * What a re-match of a column takes back besides accepts (Benjamin, 2026-11-20: "Server refuses, says so" for a SKU
+ * re-match and an undone fix, "Refuse if it changes the row" for a Replace across another re-match), and a field moved
+ * off its column by another field's match; what a match by hand to the column a field already reads takes back: nothing
+ * (2026-11-21, "Only when it changes"); and a Replace on an import matched before moves were kept ("Take it back, say
+ * so"). On the real handlers and SQL, a fresh D1 for each rule. Each rule at a save
+ * (named in `notApplied`), at a confirm (refused whole, nothing imported) and at the match itself (a stored decision
+ * dropped in the match's own batch). The same scenarios run over the twins in the catalog model's StaleDecisions test.
+ *
+ * @packageDocumentation
+ */
+
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -15,18 +20,20 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
-import { decisionFromFlags, ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest, SaveRequest, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
-import { Api } from "../../src/api/v1/Api.contract.ts"
-import { as, TypedApp } from "./support/app.ts"
-import { upload } from "./support/upload.ts"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+
+import { Api } from "../../src/api/v1/Api.contract.ts"
+import { TypedApp, as } from "./support/app.ts"
+import { upload } from "./support/upload.ts"
 
 const headings = [
   "sku",

@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -15,18 +15,21 @@ import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
-import { err, out } from "../../../Report.schema.ts"
 import type { Line } from "../../../Report.schema.ts"
-import { Unread, unreadable, unreadSentence } from "./budget.ts"
+import { err, out } from "../../../Report.schema.ts"
 import type { Stopped } from "./budget.ts"
+import { Unread, unreadSentence, unreadable } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
-import { ledgerAgainst, readLedger, Standing, standingOf, standingWords } from "./ledger.ts"
 import type { Ledger } from "./ledger.ts"
+import { Standing, ledgerAgainst, readLedger, standingOf, standingWords } from "./ledger.ts"
 import { linesOf } from "./lines.ts"
-import { parsedAs } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
+import { parsedAs } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/listed")
 

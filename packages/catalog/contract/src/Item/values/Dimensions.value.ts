@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 const Measure = S.Finite.check(S.isGreaterThan(0))

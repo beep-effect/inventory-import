@@ -14,10 +14,7 @@
  *
  * @packageDocumentation
  */
-import { CrossSiteRequest } from "@inventory/kernel/AccessError"
-import { MemberId } from "@inventory/kernel/Ids"
-import { RequestSource } from "@inventory/kernel/SameOrigin"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -25,6 +22,12 @@ import * as Headers from "effect/http/Headers"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+
+import { CrossSiteRequest } from "@inventory/kernel/AccessError"
+import { MemberId } from "@inventory/kernel/Ids"
+import { RequestSource } from "@inventory/kernel/SameOrigin"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import { Models, modelRoutePrefix } from "./Models.service.ts"
 import { crossSiteReason, logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
 

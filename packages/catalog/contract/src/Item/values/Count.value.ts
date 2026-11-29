@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /** The most a stock number may be, so it stays an exact integer in JavaScript and SQLite. */

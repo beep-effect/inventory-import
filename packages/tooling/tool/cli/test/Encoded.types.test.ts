@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
+
 import type * as M0 from "../src/Cli.errors.ts"
 import type * as M1 from "../src/Repo.schema.ts"
 import type * as M2 from "../src/Report.schema.ts"
@@ -30,44 +32,45 @@ import type * as M21 from "../src/commands/Laws/Encoded.check.ts"
 import type * as M22 from "../src/commands/Laws/Exports.check.ts"
 import type * as M23 from "../src/commands/Laws/FallowProjects.check.ts"
 import type * as M24 from "../src/commands/Laws/FastRefresh.check.ts"
-import type * as M25 from "../src/commands/Laws/Keys.check.ts"
-import type * as M26 from "../src/commands/Laws/Kinds.schema.ts"
-import type * as M27 from "../src/commands/Laws/ModelInputs.check.ts"
-import type * as M28 from "../src/commands/Laws/OntologyTerms.check.ts"
-import type * as M29 from "../src/commands/Laws/PrivatePaths.check.ts"
-import type * as M30 from "../src/commands/Laws/Promises.check.ts"
-import type * as M31 from "../src/commands/Laws/RefCallbacks.check.ts"
-import type * as M32 from "../src/commands/Laws/Screens.check.ts"
-import type * as M33 from "../src/commands/Laws/Scripts.check.ts"
-import type * as M34 from "../src/commands/Laws/Sweep.check.ts"
-import type * as M35 from "../src/commands/Laws/Tags.check.ts"
-import type * as M36 from "../src/commands/Laws/Throw.check.ts"
-import type * as M37 from "../src/commands/Laws/Try.check.ts"
-import type * as M38 from "../src/commands/Laws/internal/listed.ts"
-import type * as M39 from "../src/commands/Laws/internal/scriptsCode.ts"
-import type * as M40 from "../src/commands/Mutants/Mutants.schema.ts"
-import type * as M41 from "../src/commands/Mutants/Mutants.task.ts"
-import type * as M42 from "../src/commands/Patches/Patches.schema.ts"
-import type * as M43 from "../src/commands/Patches/PatchesBuild.task.ts"
-import type * as M44 from "../src/commands/Patches/PatchesCarry.task.ts"
-import type * as M45 from "../src/commands/Patches/PatchesCheck.check.ts"
-import type * as M46 from "../src/commands/Patches/PatchesInstalled.check.ts"
-import type * as M47 from "../src/commands/Patches/PatchesProve.task.ts"
-import type * as M48 from "../src/commands/Pr/PrHook.schema.ts"
-import type * as M49 from "../src/commands/Pr/Provenance.schema.ts"
-import type * as M50 from "../src/commands/Pr/Sources.schema.ts"
-import type * as M51 from "../src/commands/Quality/Ceilings.check.ts"
-import type * as M52 from "../src/commands/Quality/Strict.check.ts"
-import type * as M53 from "../src/commands/Release/Release.task.ts"
-import type * as M54 from "../src/commands/SchemaIdioms/SchemaIdiomHints.schema.ts"
-import type * as M55 from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
-import type * as M56 from "../src/commands/SchemaIdioms/SchemaIdiomsHook.schema.ts"
-import type * as M57 from "../src/commands/Scratch/Scratch.task.ts"
-import type * as M58 from "../src/commands/Scratch/ScratchTemplates.data.ts"
-import type * as M59 from "../src/commands/Vendor/Vendor.schema.ts"
-import type * as M60 from "../src/commands/Vendor/VendorCheck.check.ts"
-import type * as M61 from "../src/commands/Vendor/VendorSync.task.ts"
-import type * as M62 from "../src/commands/VersionSync/VersionSync.task.ts"
+import type * as M25 from "../src/commands/Laws/FormatHook.task.ts"
+import type * as M26 from "../src/commands/Laws/Keys.check.ts"
+import type * as M27 from "../src/commands/Laws/Kinds.schema.ts"
+import type * as M28 from "../src/commands/Laws/ModelInputs.check.ts"
+import type * as M29 from "../src/commands/Laws/OntologyTerms.check.ts"
+import type * as M30 from "../src/commands/Laws/PrivatePaths.check.ts"
+import type * as M31 from "../src/commands/Laws/Promises.check.ts"
+import type * as M32 from "../src/commands/Laws/RefCallbacks.check.ts"
+import type * as M33 from "../src/commands/Laws/Screens.check.ts"
+import type * as M34 from "../src/commands/Laws/Scripts.check.ts"
+import type * as M35 from "../src/commands/Laws/Sweep.check.ts"
+import type * as M36 from "../src/commands/Laws/Tags.check.ts"
+import type * as M37 from "../src/commands/Laws/Throw.check.ts"
+import type * as M38 from "../src/commands/Laws/Try.check.ts"
+import type * as M39 from "../src/commands/Laws/internal/listed.ts"
+import type * as M40 from "../src/commands/Laws/internal/scriptsCode.ts"
+import type * as M41 from "../src/commands/Mutants/Mutants.schema.ts"
+import type * as M42 from "../src/commands/Mutants/Mutants.task.ts"
+import type * as M43 from "../src/commands/Patches/Patches.schema.ts"
+import type * as M44 from "../src/commands/Patches/PatchesBuild.task.ts"
+import type * as M45 from "../src/commands/Patches/PatchesCarry.task.ts"
+import type * as M46 from "../src/commands/Patches/PatchesCheck.check.ts"
+import type * as M47 from "../src/commands/Patches/PatchesInstalled.check.ts"
+import type * as M48 from "../src/commands/Patches/PatchesProve.task.ts"
+import type * as M49 from "../src/commands/Pr/PrHook.schema.ts"
+import type * as M50 from "../src/commands/Pr/Provenance.schema.ts"
+import type * as M51 from "../src/commands/Pr/Sources.schema.ts"
+import type * as M52 from "../src/commands/Quality/Ceilings.check.ts"
+import type * as M53 from "../src/commands/Quality/Strict.check.ts"
+import type * as M54 from "../src/commands/Release/Release.task.ts"
+import type * as M55 from "../src/commands/SchemaIdioms/SchemaIdiomHints.schema.ts"
+import type * as M56 from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
+import type * as M57 from "../src/commands/SchemaIdioms/SchemaIdiomsHook.schema.ts"
+import type * as M58 from "../src/commands/Scratch/Scratch.task.ts"
+import type * as M59 from "../src/commands/Scratch/ScratchTemplates.data.ts"
+import type * as M60 from "../src/commands/Vendor/Vendor.schema.ts"
+import type * as M61 from "../src/commands/Vendor/VendorCheck.check.ts"
+import type * as M62 from "../src/commands/Vendor/VendorSync.task.ts"
+import type * as M63 from "../src/commands/VersionSync/VersionSync.task.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
@@ -142,120 +145,121 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M23.FallowProjectsFinding.Encoded>().toEqualTypeOf<typeof M23.FallowProjectsFinding.Encoded>()
     expectTypeOf<M23.ProjectFiles.Encoded>().toEqualTypeOf<typeof M23.ProjectFiles.Encoded>()
     expectTypeOf<M24.FastRefreshFinding.Encoded>().toEqualTypeOf<typeof M24.FastRefreshFinding.Encoded>()
-    expectTypeOf<M25.KeysFinding.Encoded>().toEqualTypeOf<typeof M25.KeysFinding.Encoded>()
-    expectTypeOf<M26.Importer.Encoded>().toEqualTypeOf<typeof M26.Importer.Encoded>()
-    expectTypeOf<M26.Kind.Encoded>().toEqualTypeOf<typeof M26.Kind.Encoded>()
-    expectTypeOf<M26.Layer.Encoded>().toEqualTypeOf<typeof M26.Layer.Encoded>()
-    expectTypeOf<M26.Placement.Encoded>().toEqualTypeOf<typeof M26.Placement.Encoded>()
-    expectTypeOf<M27.ModelInputsFinding.Encoded>().toEqualTypeOf<typeof M27.ModelInputsFinding.Encoded>()
-    expectTypeOf<M27.ReachedBy.Encoded>().toEqualTypeOf<typeof M27.ReachedBy.Encoded>()
-    expectTypeOf<M28.OntologyTermsFinding.Encoded>().toEqualTypeOf<typeof M28.OntologyTermsFinding.Encoded>()
-    expectTypeOf<M29.PrivatePathsFinding.Encoded>().toEqualTypeOf<typeof M29.PrivatePathsFinding.Encoded>()
-    expectTypeOf<M30.PromiseFinding.Encoded>().toEqualTypeOf<typeof M30.PromiseFinding.Encoded>()
-    expectTypeOf<M31.RefCallbacksFinding.Encoded>().toEqualTypeOf<typeof M31.RefCallbacksFinding.Encoded>()
-    expectTypeOf<M32.ScreensFinding.Encoded>().toEqualTypeOf<typeof M32.ScreensFinding.Encoded>()
-    expectTypeOf<M33.ScriptsFinding.Encoded>().toEqualTypeOf<typeof M33.ScriptsFinding.Encoded>()
-    expectTypeOf<M33.ScriptsHookInput.Encoded>().toEqualTypeOf<typeof M33.ScriptsHookInput.Encoded>()
-    expectTypeOf<M34.SweepFinding.Encoded>().toEqualTypeOf<typeof M34.SweepFinding.Encoded>()
-    expectTypeOf<M35.TagsFinding.Encoded>().toEqualTypeOf<typeof M35.TagsFinding.Encoded>()
-    expectTypeOf<M36.ThrowFinding.Encoded>().toEqualTypeOf<typeof M36.ThrowFinding.Encoded>()
-    expectTypeOf<M37.TryFinding.Encoded>().toEqualTypeOf<typeof M37.TryFinding.Encoded>()
-    expectTypeOf<M38.ListedFinding.Encoded>().toEqualTypeOf<typeof M38.ListedFinding.Encoded>()
-    expectTypeOf<M39.ScriptsKind.Encoded>().toEqualTypeOf<typeof M39.ScriptsKind.Encoded>()
-    expectTypeOf<M40.FailingVerdict.Encoded>().toEqualTypeOf<typeof M40.FailingVerdict.Encoded>()
-    expectTypeOf<M40.FileStatus.Encoded>().toEqualTypeOf<typeof M40.FileStatus.Encoded>()
-    expectTypeOf<M40.Holder.Encoded>().toEqualTypeOf<typeof M40.Holder.Encoded>()
-    expectTypeOf<M40.Mutant.Encoded>().toEqualTypeOf<typeof M40.Mutant.Encoded>()
-    expectTypeOf<M40.MutantKey.Encoded>().toEqualTypeOf<typeof M40.MutantKey.Encoded>()
-    expectTypeOf<M40.MutantKind.Encoded>().toEqualTypeOf<typeof M40.MutantKind.Encoded>()
-    expectTypeOf<M40.MutantsFile.Encoded>().toEqualTypeOf<typeof M40.MutantsFile.Encoded>()
-    expectTypeOf<M40.PackageFile.Encoded>().toEqualTypeOf<typeof M40.PackageFile.Encoded>()
-    expectTypeOf<M40.SampleEntry.Encoded>().toEqualTypeOf<typeof M40.SampleEntry.Encoded>()
-    expectTypeOf<M40.TestCase.Encoded>().toEqualTypeOf<typeof M40.TestCase.Encoded>()
-    expectTypeOf<M40.TestFile.Encoded>().toEqualTypeOf<typeof M40.TestFile.Encoded>()
-    expectTypeOf<M40.TestStatus.Encoded>().toEqualTypeOf<typeof M40.TestStatus.Encoded>()
-    expectTypeOf<M40.Trial.Encoded>().toEqualTypeOf<typeof M40.Trial.Encoded>()
-    expectTypeOf<M40.TrialClass.Encoded>().toEqualTypeOf<typeof M40.TrialClass.Encoded>()
-    expectTypeOf<M40.Verdict.Encoded>().toEqualTypeOf<typeof M40.Verdict.Encoded>()
-    expectTypeOf<M40.VitestReport.Encoded>().toEqualTypeOf<typeof M40.VitestReport.Encoded>()
-    expectTypeOf<M41.Count.Encoded>().toEqualTypeOf<typeof M41.Count.Encoded>()
-    expectTypeOf<M41.MutantsFinding.Encoded>().toEqualTypeOf<typeof M41.MutantsFinding.Encoded>()
-    expectTypeOf<M42.PatchHeader.Encoded>().toEqualTypeOf<typeof M42.PatchHeader.Encoded>()
-    expectTypeOf<M42.PatchedManifest.Encoded>().toEqualTypeOf<typeof M42.PatchedManifest.Encoded>()
-    expectTypeOf<M42.TestRun.Encoded>().toEqualTypeOf<typeof M42.TestRun.Encoded>()
-    expectTypeOf<M43.PatchesBuildFinding.Encoded>().toEqualTypeOf<typeof M43.PatchesBuildFinding.Encoded>()
-    expectTypeOf<M44.PatchesCarryFinding.Encoded>().toEqualTypeOf<typeof M44.PatchesCarryFinding.Encoded>()
-    expectTypeOf<M45.PatchesCheckFinding.Encoded>().toEqualTypeOf<typeof M45.PatchesCheckFinding.Encoded>()
-    expectTypeOf<M46.PatchesInstalledFinding.Encoded>().toEqualTypeOf<typeof M46.PatchesInstalledFinding.Encoded>()
-    expectTypeOf<M47.PatchesProveFinding.Encoded>().toEqualTypeOf<typeof M47.PatchesProveFinding.Encoded>()
-    expectTypeOf<M48.PrHookInput.Encoded>().toEqualTypeOf<typeof M48.PrHookInput.Encoded>()
-    expectTypeOf<M49.Footer.Encoded>().toEqualTypeOf<typeof M49.Footer.Encoded>()
-    expectTypeOf<M49.Harness.Encoded>().toEqualTypeOf<typeof M49.Harness.Encoded>()
-    expectTypeOf<M49.Packet.Encoded>().toEqualTypeOf<typeof M49.Packet.Encoded>()
-    expectTypeOf<M49.PacketRoot.Encoded>().toEqualTypeOf<typeof M49.PacketRoot.Encoded>()
-    expectTypeOf<M49.Place.Encoded>().toEqualTypeOf<typeof M49.Place.Encoded>()
-    expectTypeOf<M49.PrNumber.Encoded>().toEqualTypeOf<typeof M49.PrNumber.Encoded>()
-    expectTypeOf<M49.Role.Encoded>().toEqualTypeOf<typeof M49.Role.Encoded>()
-    expectTypeOf<M49.Session.Encoded>().toEqualTypeOf<typeof M49.Session.Encoded>()
-    expectTypeOf<M49.SessionFacts.Encoded>().toEqualTypeOf<typeof M49.SessionFacts.Encoded>()
-    expectTypeOf<M49.SessionKey.Encoded>().toEqualTypeOf<typeof M49.SessionKey.Encoded>()
-    expectTypeOf<M49.Slug.Encoded>().toEqualTypeOf<typeof M49.Slug.Encoded>()
-    expectTypeOf<M49.Title.Encoded>().toEqualTypeOf<typeof M49.Title.Encoded>()
-    expectTypeOf<M49.TitleText.Encoded>().toEqualTypeOf<typeof M49.TitleText.Encoded>()
-    expectTypeOf<M50.ClaudeCustomTitle.Encoded>().toEqualTypeOf<typeof M50.ClaudeCustomTitle.Encoded>()
-    expectTypeOf<M50.ClaudeIndex.Encoded>().toEqualTypeOf<typeof M50.ClaudeIndex.Encoded>()
-    expectTypeOf<M50.ClaudeTranscriptLine.Encoded>().toEqualTypeOf<typeof M50.ClaudeTranscriptLine.Encoded>()
-    expectTypeOf<M50.CodexIndexLine.Encoded>().toEqualTypeOf<typeof M50.CodexIndexLine.Encoded>()
-    expectTypeOf<M50.CodexThreadRow.Encoded>().toEqualTypeOf<typeof M50.CodexThreadRow.Encoded>()
-    expectTypeOf<M50.LookupFailed.Encoded>().toEqualTypeOf<typeof M50.LookupFailed.Encoded>()
-    expectTypeOf<M50.PullRequest.Encoded>().toEqualTypeOf<typeof M50.PullRequest.Encoded>()
-    expectTypeOf<M50.T3Thread.Encoded>().toEqualTypeOf<typeof M50.T3Thread.Encoded>()
-    expectTypeOf<M50.T3ThreadShow.Encoded>().toEqualTypeOf<typeof M50.T3ThreadShow.Encoded>()
-    expectTypeOf<M51.CeilingsFinding.Encoded>().toEqualTypeOf<typeof M51.CeilingsFinding.Encoded>()
-    expectTypeOf<M52.Finding.Encoded>().toEqualTypeOf<typeof M52.Finding.Encoded>()
-    expectTypeOf<M52.StrictFinding.Encoded>().toEqualTypeOf<typeof M52.StrictFinding.Encoded>()
-    expectTypeOf<M53.ReleaseFinding.Encoded>().toEqualTypeOf<typeof M53.ReleaseFinding.Encoded>()
-    expectTypeOf<M53.ReleaseKind.Encoded>().toEqualTypeOf<typeof M53.ReleaseKind.Encoded>()
-    expectTypeOf<M53.ReleaseStopped.Encoded>().toEqualTypeOf<typeof M53.ReleaseStopped.Encoded>()
-    expectTypeOf<M53.TagFinding.Encoded>().toEqualTypeOf<typeof M53.TagFinding.Encoded>()
-    expectTypeOf<M54.SchemaIdiomHint.Encoded>().toEqualTypeOf<typeof M54.SchemaIdiomHint.Encoded>()
-    expectTypeOf<M54.SchemaIdiomHintInput.Encoded>().toEqualTypeOf<typeof M54.SchemaIdiomHintInput.Encoded>()
-    expectTypeOf<M54.SchemaIdiomKind.Encoded>().toEqualTypeOf<typeof M54.SchemaIdiomKind.Encoded>()
-    expectTypeOf<M54.SchemaIdiomTell.Encoded>().toEqualTypeOf<typeof M54.SchemaIdiomTell.Encoded>()
-    expectTypeOf<M54.SchemaPrimitiveHead.Encoded>().toEqualTypeOf<typeof M54.SchemaPrimitiveHead.Encoded>()
-    expectTypeOf<M55.SchemaGetterEntry.Encoded>().toEqualTypeOf<typeof M55.SchemaGetterEntry.Encoded>()
-    expectTypeOf<M55.SchemaGetterModule.Encoded>().toEqualTypeOf<typeof M55.SchemaGetterModule.Encoded>()
-    expectTypeOf<M55.SchemaIdiomsLookupTopic.Encoded>().toEqualTypeOf<typeof M55.SchemaIdiomsLookupTopic.Encoded>()
-    expectTypeOf<M55.SchemaIndex.Encoded>().toEqualTypeOf<typeof M55.SchemaIndex.Encoded>()
-    expectTypeOf<M55.SchemaIndexCheck.Encoded>().toEqualTypeOf<typeof M55.SchemaIndexCheck.Encoded>()
-    expectTypeOf<M55.SchemaIndexCodec.Encoded>().toEqualTypeOf<typeof M55.SchemaIndexCodec.Encoded>()
-    expectTypeOf<M55.SchemaIndexCombinator.Encoded>().toEqualTypeOf<typeof M55.SchemaIndexCombinator.Encoded>()
-    expectTypeOf<M55.SchemaIndexDrift.Encoded>().toEqualTypeOf<typeof M55.SchemaIndexDrift.Encoded>()
-    expectTypeOf<M55.SchemaIndexDriftChange.Encoded>().toEqualTypeOf<typeof M55.SchemaIndexDriftChange.Encoded>()
-    expectTypeOf<M55.SchemaIndexEntry.Encoded>().toEqualTypeOf<typeof M55.SchemaIndexEntry.Encoded>()
-    expectTypeOf<M55.SchemaIndexFile.Encoded>().toEqualTypeOf<typeof M55.SchemaIndexFile.Encoded>()
-    expectTypeOf<M55.SchemaIndexSlice.Encoded>().toEqualTypeOf<typeof M55.SchemaIndexSlice.Encoded>()
-    expectTypeOf<M55.SchemaWireType.Encoded>().toEqualTypeOf<typeof M55.SchemaWireType.Encoded>()
-    expectTypeOf<M56.HintKey.Encoded>().toEqualTypeOf<typeof M56.HintKey.Encoded>()
-    expectTypeOf<M56.SchemaIdiomEditHookInput.Encoded>().toEqualTypeOf<typeof M56.SchemaIdiomEditHookInput.Encoded>()
-    expectTypeOf<M56.SchemaIdiomHookInput.Encoded>().toEqualTypeOf<typeof M56.SchemaIdiomHookInput.Encoded>()
-    expectTypeOf<M56.SchemaIdiomHookOutput.Encoded>().toEqualTypeOf<typeof M56.SchemaIdiomHookOutput.Encoded>()
-    expectTypeOf<M56.SchemaIdiomWriteHookInput.Encoded>().toEqualTypeOf<typeof M56.SchemaIdiomWriteHookInput.Encoded>()
-    expectTypeOf<M57.Ended.Encoded>().toEqualTypeOf<typeof M57.Ended.Encoded>()
-    expectTypeOf<M57.Ending.Encoded>().toEqualTypeOf<typeof M57.Ending.Encoded>()
-    expectTypeOf<M57.Note.Encoded>().toEqualTypeOf<typeof M57.Note.Encoded>()
-    expectTypeOf<M57.ScratchFinding.Encoded>().toEqualTypeOf<typeof M57.ScratchFinding.Encoded>()
-    expectTypeOf<M57.ScratchPackage.Encoded>().toEqualTypeOf<typeof M57.ScratchPackage.Encoded>()
-    expectTypeOf<M57.Status.Encoded>().toEqualTypeOf<typeof M57.Status.Encoded>()
-    expectTypeOf<M58.Template.Encoded>().toEqualTypeOf<typeof M58.Template.Encoded>()
-    expectTypeOf<M59.ExportsOnly.Encoded>().toEqualTypeOf<typeof M59.ExportsOnly.Encoded>()
-    expectTypeOf<M59.VendorFile.Encoded>().toEqualTypeOf<typeof M59.VendorFile.Encoded>()
-    expectTypeOf<M59.VendorPatch.Encoded>().toEqualTypeOf<typeof M59.VendorPatch.Encoded>()
-    expectTypeOf<M59.VendorRecord.Encoded>().toEqualTypeOf<typeof M59.VendorRecord.Encoded>()
-    expectTypeOf<M59.VendorSource.Encoded>().toEqualTypeOf<typeof M59.VendorSource.Encoded>()
-    expectTypeOf<M60.VendorCheckFinding.Encoded>().toEqualTypeOf<typeof M60.VendorCheckFinding.Encoded>()
-    expectTypeOf<M61.VendorSyncFinding.Encoded>().toEqualTypeOf<typeof M61.VendorSyncFinding.Encoded>()
-    expectTypeOf<M62.KeptPackages.Encoded>().toEqualTypeOf<typeof M62.KeptPackages.Encoded>()
-    expectTypeOf<M62.VersionedPackage.Encoded>().toEqualTypeOf<typeof M62.VersionedPackage.Encoded>()
+    expectTypeOf<M25.FormatHookInput.Encoded>().toEqualTypeOf<typeof M25.FormatHookInput.Encoded>()
+    expectTypeOf<M26.KeysFinding.Encoded>().toEqualTypeOf<typeof M26.KeysFinding.Encoded>()
+    expectTypeOf<M27.Importer.Encoded>().toEqualTypeOf<typeof M27.Importer.Encoded>()
+    expectTypeOf<M27.Kind.Encoded>().toEqualTypeOf<typeof M27.Kind.Encoded>()
+    expectTypeOf<M27.Layer.Encoded>().toEqualTypeOf<typeof M27.Layer.Encoded>()
+    expectTypeOf<M27.Placement.Encoded>().toEqualTypeOf<typeof M27.Placement.Encoded>()
+    expectTypeOf<M28.ModelInputsFinding.Encoded>().toEqualTypeOf<typeof M28.ModelInputsFinding.Encoded>()
+    expectTypeOf<M28.ReachedBy.Encoded>().toEqualTypeOf<typeof M28.ReachedBy.Encoded>()
+    expectTypeOf<M29.OntologyTermsFinding.Encoded>().toEqualTypeOf<typeof M29.OntologyTermsFinding.Encoded>()
+    expectTypeOf<M30.PrivatePathsFinding.Encoded>().toEqualTypeOf<typeof M30.PrivatePathsFinding.Encoded>()
+    expectTypeOf<M31.PromiseFinding.Encoded>().toEqualTypeOf<typeof M31.PromiseFinding.Encoded>()
+    expectTypeOf<M32.RefCallbacksFinding.Encoded>().toEqualTypeOf<typeof M32.RefCallbacksFinding.Encoded>()
+    expectTypeOf<M33.ScreensFinding.Encoded>().toEqualTypeOf<typeof M33.ScreensFinding.Encoded>()
+    expectTypeOf<M34.ScriptsFinding.Encoded>().toEqualTypeOf<typeof M34.ScriptsFinding.Encoded>()
+    expectTypeOf<M34.ScriptsHookInput.Encoded>().toEqualTypeOf<typeof M34.ScriptsHookInput.Encoded>()
+    expectTypeOf<M35.SweepFinding.Encoded>().toEqualTypeOf<typeof M35.SweepFinding.Encoded>()
+    expectTypeOf<M36.TagsFinding.Encoded>().toEqualTypeOf<typeof M36.TagsFinding.Encoded>()
+    expectTypeOf<M37.ThrowFinding.Encoded>().toEqualTypeOf<typeof M37.ThrowFinding.Encoded>()
+    expectTypeOf<M38.TryFinding.Encoded>().toEqualTypeOf<typeof M38.TryFinding.Encoded>()
+    expectTypeOf<M39.ListedFinding.Encoded>().toEqualTypeOf<typeof M39.ListedFinding.Encoded>()
+    expectTypeOf<M40.ScriptsKind.Encoded>().toEqualTypeOf<typeof M40.ScriptsKind.Encoded>()
+    expectTypeOf<M41.FailingVerdict.Encoded>().toEqualTypeOf<typeof M41.FailingVerdict.Encoded>()
+    expectTypeOf<M41.FileStatus.Encoded>().toEqualTypeOf<typeof M41.FileStatus.Encoded>()
+    expectTypeOf<M41.Holder.Encoded>().toEqualTypeOf<typeof M41.Holder.Encoded>()
+    expectTypeOf<M41.Mutant.Encoded>().toEqualTypeOf<typeof M41.Mutant.Encoded>()
+    expectTypeOf<M41.MutantKey.Encoded>().toEqualTypeOf<typeof M41.MutantKey.Encoded>()
+    expectTypeOf<M41.MutantKind.Encoded>().toEqualTypeOf<typeof M41.MutantKind.Encoded>()
+    expectTypeOf<M41.MutantsFile.Encoded>().toEqualTypeOf<typeof M41.MutantsFile.Encoded>()
+    expectTypeOf<M41.PackageFile.Encoded>().toEqualTypeOf<typeof M41.PackageFile.Encoded>()
+    expectTypeOf<M41.SampleEntry.Encoded>().toEqualTypeOf<typeof M41.SampleEntry.Encoded>()
+    expectTypeOf<M41.TestCase.Encoded>().toEqualTypeOf<typeof M41.TestCase.Encoded>()
+    expectTypeOf<M41.TestFile.Encoded>().toEqualTypeOf<typeof M41.TestFile.Encoded>()
+    expectTypeOf<M41.TestStatus.Encoded>().toEqualTypeOf<typeof M41.TestStatus.Encoded>()
+    expectTypeOf<M41.Trial.Encoded>().toEqualTypeOf<typeof M41.Trial.Encoded>()
+    expectTypeOf<M41.TrialClass.Encoded>().toEqualTypeOf<typeof M41.TrialClass.Encoded>()
+    expectTypeOf<M41.Verdict.Encoded>().toEqualTypeOf<typeof M41.Verdict.Encoded>()
+    expectTypeOf<M41.VitestReport.Encoded>().toEqualTypeOf<typeof M41.VitestReport.Encoded>()
+    expectTypeOf<M42.Count.Encoded>().toEqualTypeOf<typeof M42.Count.Encoded>()
+    expectTypeOf<M42.MutantsFinding.Encoded>().toEqualTypeOf<typeof M42.MutantsFinding.Encoded>()
+    expectTypeOf<M43.PatchHeader.Encoded>().toEqualTypeOf<typeof M43.PatchHeader.Encoded>()
+    expectTypeOf<M43.PatchedManifest.Encoded>().toEqualTypeOf<typeof M43.PatchedManifest.Encoded>()
+    expectTypeOf<M43.TestRun.Encoded>().toEqualTypeOf<typeof M43.TestRun.Encoded>()
+    expectTypeOf<M44.PatchesBuildFinding.Encoded>().toEqualTypeOf<typeof M44.PatchesBuildFinding.Encoded>()
+    expectTypeOf<M45.PatchesCarryFinding.Encoded>().toEqualTypeOf<typeof M45.PatchesCarryFinding.Encoded>()
+    expectTypeOf<M46.PatchesCheckFinding.Encoded>().toEqualTypeOf<typeof M46.PatchesCheckFinding.Encoded>()
+    expectTypeOf<M47.PatchesInstalledFinding.Encoded>().toEqualTypeOf<typeof M47.PatchesInstalledFinding.Encoded>()
+    expectTypeOf<M48.PatchesProveFinding.Encoded>().toEqualTypeOf<typeof M48.PatchesProveFinding.Encoded>()
+    expectTypeOf<M49.PrHookInput.Encoded>().toEqualTypeOf<typeof M49.PrHookInput.Encoded>()
+    expectTypeOf<M50.Footer.Encoded>().toEqualTypeOf<typeof M50.Footer.Encoded>()
+    expectTypeOf<M50.Harness.Encoded>().toEqualTypeOf<typeof M50.Harness.Encoded>()
+    expectTypeOf<M50.Packet.Encoded>().toEqualTypeOf<typeof M50.Packet.Encoded>()
+    expectTypeOf<M50.PacketRoot.Encoded>().toEqualTypeOf<typeof M50.PacketRoot.Encoded>()
+    expectTypeOf<M50.Place.Encoded>().toEqualTypeOf<typeof M50.Place.Encoded>()
+    expectTypeOf<M50.PrNumber.Encoded>().toEqualTypeOf<typeof M50.PrNumber.Encoded>()
+    expectTypeOf<M50.Role.Encoded>().toEqualTypeOf<typeof M50.Role.Encoded>()
+    expectTypeOf<M50.Session.Encoded>().toEqualTypeOf<typeof M50.Session.Encoded>()
+    expectTypeOf<M50.SessionFacts.Encoded>().toEqualTypeOf<typeof M50.SessionFacts.Encoded>()
+    expectTypeOf<M50.SessionKey.Encoded>().toEqualTypeOf<typeof M50.SessionKey.Encoded>()
+    expectTypeOf<M50.Slug.Encoded>().toEqualTypeOf<typeof M50.Slug.Encoded>()
+    expectTypeOf<M50.Title.Encoded>().toEqualTypeOf<typeof M50.Title.Encoded>()
+    expectTypeOf<M50.TitleText.Encoded>().toEqualTypeOf<typeof M50.TitleText.Encoded>()
+    expectTypeOf<M51.ClaudeCustomTitle.Encoded>().toEqualTypeOf<typeof M51.ClaudeCustomTitle.Encoded>()
+    expectTypeOf<M51.ClaudeIndex.Encoded>().toEqualTypeOf<typeof M51.ClaudeIndex.Encoded>()
+    expectTypeOf<M51.ClaudeTranscriptLine.Encoded>().toEqualTypeOf<typeof M51.ClaudeTranscriptLine.Encoded>()
+    expectTypeOf<M51.CodexIndexLine.Encoded>().toEqualTypeOf<typeof M51.CodexIndexLine.Encoded>()
+    expectTypeOf<M51.CodexThreadRow.Encoded>().toEqualTypeOf<typeof M51.CodexThreadRow.Encoded>()
+    expectTypeOf<M51.LookupFailed.Encoded>().toEqualTypeOf<typeof M51.LookupFailed.Encoded>()
+    expectTypeOf<M51.PullRequest.Encoded>().toEqualTypeOf<typeof M51.PullRequest.Encoded>()
+    expectTypeOf<M51.T3Thread.Encoded>().toEqualTypeOf<typeof M51.T3Thread.Encoded>()
+    expectTypeOf<M51.T3ThreadShow.Encoded>().toEqualTypeOf<typeof M51.T3ThreadShow.Encoded>()
+    expectTypeOf<M52.CeilingsFinding.Encoded>().toEqualTypeOf<typeof M52.CeilingsFinding.Encoded>()
+    expectTypeOf<M53.Finding.Encoded>().toEqualTypeOf<typeof M53.Finding.Encoded>()
+    expectTypeOf<M53.StrictFinding.Encoded>().toEqualTypeOf<typeof M53.StrictFinding.Encoded>()
+    expectTypeOf<M54.ReleaseFinding.Encoded>().toEqualTypeOf<typeof M54.ReleaseFinding.Encoded>()
+    expectTypeOf<M54.ReleaseKind.Encoded>().toEqualTypeOf<typeof M54.ReleaseKind.Encoded>()
+    expectTypeOf<M54.ReleaseStopped.Encoded>().toEqualTypeOf<typeof M54.ReleaseStopped.Encoded>()
+    expectTypeOf<M54.TagFinding.Encoded>().toEqualTypeOf<typeof M54.TagFinding.Encoded>()
+    expectTypeOf<M55.SchemaIdiomHint.Encoded>().toEqualTypeOf<typeof M55.SchemaIdiomHint.Encoded>()
+    expectTypeOf<M55.SchemaIdiomHintInput.Encoded>().toEqualTypeOf<typeof M55.SchemaIdiomHintInput.Encoded>()
+    expectTypeOf<M55.SchemaIdiomKind.Encoded>().toEqualTypeOf<typeof M55.SchemaIdiomKind.Encoded>()
+    expectTypeOf<M55.SchemaIdiomTell.Encoded>().toEqualTypeOf<typeof M55.SchemaIdiomTell.Encoded>()
+    expectTypeOf<M55.SchemaPrimitiveHead.Encoded>().toEqualTypeOf<typeof M55.SchemaPrimitiveHead.Encoded>()
+    expectTypeOf<M56.SchemaGetterEntry.Encoded>().toEqualTypeOf<typeof M56.SchemaGetterEntry.Encoded>()
+    expectTypeOf<M56.SchemaGetterModule.Encoded>().toEqualTypeOf<typeof M56.SchemaGetterModule.Encoded>()
+    expectTypeOf<M56.SchemaIdiomsLookupTopic.Encoded>().toEqualTypeOf<typeof M56.SchemaIdiomsLookupTopic.Encoded>()
+    expectTypeOf<M56.SchemaIndex.Encoded>().toEqualTypeOf<typeof M56.SchemaIndex.Encoded>()
+    expectTypeOf<M56.SchemaIndexCheck.Encoded>().toEqualTypeOf<typeof M56.SchemaIndexCheck.Encoded>()
+    expectTypeOf<M56.SchemaIndexCodec.Encoded>().toEqualTypeOf<typeof M56.SchemaIndexCodec.Encoded>()
+    expectTypeOf<M56.SchemaIndexCombinator.Encoded>().toEqualTypeOf<typeof M56.SchemaIndexCombinator.Encoded>()
+    expectTypeOf<M56.SchemaIndexDrift.Encoded>().toEqualTypeOf<typeof M56.SchemaIndexDrift.Encoded>()
+    expectTypeOf<M56.SchemaIndexDriftChange.Encoded>().toEqualTypeOf<typeof M56.SchemaIndexDriftChange.Encoded>()
+    expectTypeOf<M56.SchemaIndexEntry.Encoded>().toEqualTypeOf<typeof M56.SchemaIndexEntry.Encoded>()
+    expectTypeOf<M56.SchemaIndexFile.Encoded>().toEqualTypeOf<typeof M56.SchemaIndexFile.Encoded>()
+    expectTypeOf<M56.SchemaIndexSlice.Encoded>().toEqualTypeOf<typeof M56.SchemaIndexSlice.Encoded>()
+    expectTypeOf<M56.SchemaWireType.Encoded>().toEqualTypeOf<typeof M56.SchemaWireType.Encoded>()
+    expectTypeOf<M57.HintKey.Encoded>().toEqualTypeOf<typeof M57.HintKey.Encoded>()
+    expectTypeOf<M57.SchemaIdiomEditHookInput.Encoded>().toEqualTypeOf<typeof M57.SchemaIdiomEditHookInput.Encoded>()
+    expectTypeOf<M57.SchemaIdiomHookInput.Encoded>().toEqualTypeOf<typeof M57.SchemaIdiomHookInput.Encoded>()
+    expectTypeOf<M57.SchemaIdiomHookOutput.Encoded>().toEqualTypeOf<typeof M57.SchemaIdiomHookOutput.Encoded>()
+    expectTypeOf<M57.SchemaIdiomWriteHookInput.Encoded>().toEqualTypeOf<typeof M57.SchemaIdiomWriteHookInput.Encoded>()
+    expectTypeOf<M58.Ended.Encoded>().toEqualTypeOf<typeof M58.Ended.Encoded>()
+    expectTypeOf<M58.Ending.Encoded>().toEqualTypeOf<typeof M58.Ending.Encoded>()
+    expectTypeOf<M58.Note.Encoded>().toEqualTypeOf<typeof M58.Note.Encoded>()
+    expectTypeOf<M58.ScratchFinding.Encoded>().toEqualTypeOf<typeof M58.ScratchFinding.Encoded>()
+    expectTypeOf<M58.ScratchPackage.Encoded>().toEqualTypeOf<typeof M58.ScratchPackage.Encoded>()
+    expectTypeOf<M58.Status.Encoded>().toEqualTypeOf<typeof M58.Status.Encoded>()
+    expectTypeOf<M59.Template.Encoded>().toEqualTypeOf<typeof M59.Template.Encoded>()
+    expectTypeOf<M60.ExportsOnly.Encoded>().toEqualTypeOf<typeof M60.ExportsOnly.Encoded>()
+    expectTypeOf<M60.VendorFile.Encoded>().toEqualTypeOf<typeof M60.VendorFile.Encoded>()
+    expectTypeOf<M60.VendorPatch.Encoded>().toEqualTypeOf<typeof M60.VendorPatch.Encoded>()
+    expectTypeOf<M60.VendorRecord.Encoded>().toEqualTypeOf<typeof M60.VendorRecord.Encoded>()
+    expectTypeOf<M60.VendorSource.Encoded>().toEqualTypeOf<typeof M60.VendorSource.Encoded>()
+    expectTypeOf<M61.VendorCheckFinding.Encoded>().toEqualTypeOf<typeof M61.VendorCheckFinding.Encoded>()
+    expectTypeOf<M62.VendorSyncFinding.Encoded>().toEqualTypeOf<typeof M62.VendorSyncFinding.Encoded>()
+    expectTypeOf<M63.KeptPackages.Encoded>().toEqualTypeOf<typeof M63.KeptPackages.Encoded>()
+    expectTypeOf<M63.VersionedPackage.Encoded>().toEqualTypeOf<typeof M63.VersionedPackage.Encoded>()
   })
 })

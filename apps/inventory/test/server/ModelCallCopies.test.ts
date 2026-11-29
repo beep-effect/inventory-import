@@ -7,7 +7,9 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
+
 import { offline } from "@inventory/catalog-domain/Catalog.memory"
 import * as Usage from "@inventory/usage-contract/Allowance/ModelCall.payload"
 

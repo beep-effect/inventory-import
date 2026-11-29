@@ -4,32 +4,41 @@
  *
  * @packageDocumentation
  */
-import { dual } from "effect/Function"
-import { stringify } from "@inventory/ui/Json"
-import { ArrowUp, ChevronRight, MessageSquarePlus, Sparkles, Undo2, X } from "lucide-react"
+
 import { useAtom, useAtomMount, useAtomSet, useAtomSubscribe } from "@effect/atom-react"
-import * as Cause from "effect/Cause"
-import * as Exit from "effect/Exit"
-import * as O from "effect/Option"
-import * as Eq from "effect/Equal"
-import * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import * as React from "react"
-import * as DateTime from "effect/DateTime"
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
+import * as Eq from "effect/Equal"
+import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { ArrowUp, ChevronRight, MessageSquarePlus, Sparkles, Undo2, X } from "lucide-react"
+import * as React from "react"
+
+import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
+import { maxPrompt } from "@inventory/catalog-contract/Assistant/View.read"
+import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import { rulesRead } from "@inventory/catalog-domain/Assistant/TableView.rules"
+import { apiRuntime, perKey } from "@inventory/client/Api"
+import { member, memberKey, ofMember } from "@inventory/client/MemberAtoms"
+import { sayError } from "@inventory/client/SayError"
+import { stringify } from "@inventory/ui/Json"
 import { Button } from "@inventory/ui/components/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
 import { Input } from "@inventory/ui/components/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Spinner } from "@inventory/ui/components/spinner"
-import { member, memberKey, ofMember } from "@inventory/client/MemberAtoms"
-import { apiRuntime, perKey } from "@inventory/client/Api"
-import { useAtomValue } from "@effect/atom-react"
+
 import { catalogApi } from "./Catalog.runtime.ts"
-import { sayError } from "@inventory/client/SayError"
 import {
   answererName,
   conversationKey,
@@ -39,13 +48,8 @@ import {
   writeConversation
 } from "./Conversation.state.ts"
 import { Applied, Conversation, Entry } from "./Conversation.state.ts"
-import { applyAll, describe, overtaken, takeBack, ViewFilter } from "./internal/view.ts"
 import type { ViewState } from "./internal/view.ts"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { rulesRead } from "@inventory/catalog-domain/Assistant/TableView.rules"
-import { maxPrompt } from "@inventory/catalog-contract/Assistant/View.read"
-import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
-import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
+import { ViewFilter, applyAll, describe, overtaken, takeBack } from "./internal/view.ts"
 /** What a submitted table request says after its surrounding spaces are removed. */
 const TablePrompt = S.Trim.check(S.isMinLength(1)).annotate({
   description: "Words asking for a table view, with no surrounding spaces"

@@ -7,9 +7,12 @@
  *
  * @packageDocumentation
  */
+
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
+
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
+
 import { dayMs } from "./Allowance.state.ts"
 import type { AllowanceTodayState } from "./AllowanceToday.view.ts"
 

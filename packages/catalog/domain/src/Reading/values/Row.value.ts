@@ -3,9 +3,12 @@
  *
  * @packageDocumentation
  */
-import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
+
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
+
+import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
+
 import { Cell } from "./Cell.value.ts"
 import { ExtraCell } from "./ExtraCell.value.ts"
 

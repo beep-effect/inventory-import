@@ -5,7 +5,9 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
+
 import type { CsvEncodingName } from "../CsvOptions.schema.ts"
 
 /** The offset of the first byte that breaks UTF-8, or none when all of `bytes` is valid UTF-8. */

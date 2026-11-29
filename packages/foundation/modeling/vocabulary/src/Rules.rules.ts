@@ -16,7 +16,7 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
@@ -25,7 +25,10 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
-import { $VocabularyId } from "./internal/identity.ts"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { ClassTerm, KindTag, Vocabulary } from "./Model.schema.ts"
 import {
   ClassKey,
   Definition,
@@ -34,10 +37,10 @@ import {
   GistProperty,
   IdentityCriterion,
   ParentLink,
-  Ratification,
-  RangeTarget
+  RangeTarget,
+  Ratification
 } from "./Model.schema.ts"
-import type { ClassTerm, KindTag, Vocabulary } from "./Model.schema.ts"
+import { $VocabularyId } from "./internal/identity.ts"
 
 const $I = $VocabularyId.create("Rules")
 

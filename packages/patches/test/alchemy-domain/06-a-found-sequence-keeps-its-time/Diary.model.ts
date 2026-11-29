@@ -5,10 +5,12 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
 
 /** A UTC day, in milliseconds. */
 const dayMs = 86_400_000

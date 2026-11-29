@@ -5,25 +5,27 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
+
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
-  maxColumns,
-  maxNotes,
-  maxStagedRows,
   StagedHead,
   StagedHeadJson,
   StagedRow,
-  UploadHead
+  UploadHead,
+  maxColumns,
+  maxNotes,
+  maxStagedRows
 } from "@inventory/catalog-contract/Staging/Staged.read"
+import { UploadChunk, UploadStart, chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
-import { chunkRows, UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as Arbitrary from "effect/Arbitrary"
-import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
-import * as SchemaIssue from "effect/SchemaIssue"
 
 const runs = { arbitrary: { runs: 200 } }
 

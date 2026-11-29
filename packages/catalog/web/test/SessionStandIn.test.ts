@@ -1,13 +1,20 @@
-import * as O from "effect/Option"
-// The tests' page of who is signed in leaves the page where the app would: the person's own switch is their own account
-// in the organization they chose, and the choice is over with the next answer, whatever it is. Anything else that is
-// not the member the page has leaves it.
+/**
+ * The tests' page of who is signed in leaves the page where the app would: the person's own switch is their own account
+ * in the organization they chose, and the choice is over with the next answer, whatever it is. Anything else that is
+ * not the member the page has leaves it.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { memberKey } from "@inventory/client/MemberAtoms"
+
 import { registryFor, registryStart } from "./support/catalog.ts"
-import { memberStart, memberOf, sessionStandIn } from "./support/session.ts"
+import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
 const settle = Effect.sleep("10 millis")
 

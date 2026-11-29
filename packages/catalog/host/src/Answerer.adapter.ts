@@ -5,20 +5,23 @@
  *
  * @packageDocumentation
  */
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { ModelStatus, ModelAnswered, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
-import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
-import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import type * as S from "effect/Schema"
+
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
-import { ModelAvailability } from "@inventory/catalog-domain/values/ModelAvailability.value"
-import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
+import { ModelAnswered, ModelPrompt, ModelStatus } from "@beep/openrouter/OpenRouterModel"
+
+import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { AnswererShape, ModelQuestion } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { ModelAvailability } from "@inventory/catalog-domain/values/ModelAvailability.value"
 
 /** A schema a model answers with: an object on the wire, decoded with no services. */
 type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>

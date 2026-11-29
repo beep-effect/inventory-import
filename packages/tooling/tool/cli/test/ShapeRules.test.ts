@@ -3,10 +3,24 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
+
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
+import {
+  dualGeneratorsSpec,
+  fnReturnSentence,
+  fnReturnSpec,
+  fnReturns,
+  opaqueStructsSpec,
+  schemaTypesSpec,
+  serviceShapeSpec
+} from "../src/commands/Laws/ShapeRules.check.ts"
+import { sweepFiles, sweepLower, sweepPlaces, sweepSentence, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
 import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import {
   generatorsNotDual,
@@ -15,18 +29,6 @@ import {
   schemaTypesBroken,
   servicesUnshaped
 } from "../src/commands/Laws/internal/shapesCode.ts"
-import {
-  fnReturns,
-  fnReturnSentence,
-  fnReturnSpec,
-  opaqueStructsSpec,
-  schemaTypesSpec,
-  serviceShapeSpec,
-  dualGeneratorsSpec
-} from "../src/commands/Laws/ShapeRules.check.ts"
-import { sweepFiles, sweepLower, sweepPlaces, sweepSentence, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
 import { inTree, json, ledgerOf, onMain, printed } from "./support/tree.ts"
 
 const lines = (source: string, offsets: typeof servicesUnshaped) => readListed({ file: "a.ts", source }, offsets).found

@@ -15,21 +15,40 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import type { RowData } from "@tanstack/react-table"
-import type { ExternalToast } from "sonner"
-
 import { useAtom, useAtomValue } from "@effect/atom-react"
-import { cn } from "cn"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
+// Local change: `Result`, for the same.
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
+
+import type { RowData } from "@tanstack/react-table"
+import { cn } from "cn"
+import { Upload, X } from "lucide-react"
 import * as React from "react"
+import type { ExternalToast } from "sonner"
 import { toast } from "sonner"
 
+import { Badge } from "@inventory/ui/components/badge"
+import { Button } from "@inventory/ui/components/button"
+import { Calendar } from "@inventory/ui/components/calendar"
+import { Checkbox } from "@inventory/ui/components/checkbox"
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator
+} from "@inventory/ui/components/command"
+import { DataGridCell, useCellValue } from "@inventory/ui/components/data-grid/data-grid-cell"
+import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import type {
   ColumnSelectOption,
   DataGridCellProps,
@@ -37,11 +56,6 @@ import type {
   RowHeightValue,
   StopEditingOptions
 } from "@inventory/ui/components/data-grid/data-grid-types"
-
-// Local change: `getBadgeOverflow` where upstream called `useBadgeOverflow`, whose memo keyed on a label function made
-// in each draw and so kept nothing; `oneTimer` where upstream called `useDebouncedCallback`.
-import { getBadgeOverflow } from "@inventory/ui/components/data-grid/use-badge-overflow"
-import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import {
   createFileObjectUrl,
   // Local change: upstream imported `execInsertText` here.
@@ -71,28 +85,14 @@ import {
   // Local change: `settle`, for the `try` statements upstream has here (none in this repository).
   settle
 } from "@inventory/ui/components/data-grid/data-grid-utils"
-// Local change: `Result`, for the same.
-import * as Result from "effect/Result"
-import { DataGridCell, useCellValue } from "@inventory/ui/components/data-grid/data-grid-cell"
-import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
-import { Badge } from "@inventory/ui/components/badge"
-import { Button } from "@inventory/ui/components/button"
-import { Calendar } from "@inventory/ui/components/calendar"
-import { Checkbox } from "@inventory/ui/components/checkbox"
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator
-} from "@inventory/ui/components/command"
+// Local change: `getBadgeOverflow` where upstream called `useBadgeOverflow`, whose memo keyed on a label function made
+// in each draw and so kept nothing; `oneTimer` where upstream called `useDebouncedCallback`.
+import { getBadgeOverflow } from "@inventory/ui/components/data-grid/use-badge-overflow"
+import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import { Popover, PopoverAnchor, PopoverContent } from "@inventory/ui/components/popover"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Switch } from "@inventory/ui/components/switch"
 import { Textarea } from "@inventory/ui/components/textarea"
-import { X, Upload } from "lucide-react"
 
 const CELL_BORDER_WIDTH = 1
 const CELL_EDITOR_CLASS_NAME =

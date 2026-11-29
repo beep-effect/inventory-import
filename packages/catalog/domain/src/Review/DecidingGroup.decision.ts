@@ -8,10 +8,11 @@
  *
  * @packageDocumentation
  */
+
 import * as Domain from "@alchemy.run/domain"
+
 import { Group } from "../Group/Group.aggregate.ts"
 import { Import } from "../Import/Import.aggregate.ts"
-import * as DecideGroup from "./commands/DecideGroup.command.ts"
 import {
   AGroupDecidedIsTheLastInForce,
   AGroupIsDecidedOnlyOnAnOpenImport,
@@ -20,20 +21,21 @@ import {
   AGroupIsOfThisOpening,
   AGroupIsOneChange,
   AGroupIsRecorded,
-  AndKeepsWhichOneWasBeforeIt,
-  AsItsSenders,
   AStepDecidesOneGroup,
   AViewerChangesNoGroup,
+  AndKeepsWhichOneWasBeforeIt,
+  AsItsSenders,
   InForce,
   OnItsMatching,
-  OnlyItsOwnOrganizationChangesTheGroup,
   OnTheGroupToo,
+  OnlyItsOwnOrganizationChangesTheGroup,
   TheImportHoldsItAsItsLastGroupAct,
   TheImportsEventSaysHowManyRows,
   WithEveryRowItNames,
   WithItsCount,
   WithWhatItDoes
 } from "./DecidingGroup.transition.ts"
+import * as DecideGroup from "./commands/DecideGroup.command.ts"
 
 /**
  * **Details**

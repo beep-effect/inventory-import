@@ -3,6 +3,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
 import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
 import { withPreferred } from "@inventory/catalog-domain/Review/CellReading.rules"

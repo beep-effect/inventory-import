@@ -16,10 +16,14 @@
  *
  * @packageDocumentation
  */
-import * as O from "effect/Option"
-import { readdirSync, readFileSync } from "node:fs"
+
+import { readFileSync, readdirSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
+
+import * as O from "effect/Option"
+
 import { getMigrations } from "better-auth/db/migration"
+
 import { authOptions } from "../../../packages/access/host/src/internal/authOptions.ts"
 
 const root = new URL("../", import.meta.url)

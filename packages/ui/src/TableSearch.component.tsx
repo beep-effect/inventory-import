@@ -4,25 +4,28 @@
  *
  * @packageDocumentation
  */
-import * as A from "effect/Array"
-import * as S from "effect/Schema"
-import { dual } from "effect/Function"
-import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as Eq from "effect/Equal"
-import { closest } from "./internal/browser.ts"
-import { Search, X } from "lucide-react"
-import type { RowData, Table } from "@tanstack/react-table"
+
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
+import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import type { RowData, Table } from "@tanstack/react-table"
+import { Search, X } from "lucide-react"
 import * as React from "react"
+
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./components/input-group.tsx"
 import { Kbd } from "./components/kbd.tsx"
 import { Spinner } from "./components/spinner.tsx"
+import { closest } from "./internal/browser.ts"
 
 class SearchText extends S.Opaque<SearchText, { readonly brand: unique symbol }>()(
   S.Struct({

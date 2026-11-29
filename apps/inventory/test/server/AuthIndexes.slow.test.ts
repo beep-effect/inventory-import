@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
+
 import { TestDatabase } from "./support/app.ts"
 
 // Every lookup Better Auth's performance guide names goes through an index: SQLite's own planner, asked about each

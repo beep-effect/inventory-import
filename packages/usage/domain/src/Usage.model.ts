@@ -7,8 +7,11 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as A from "effect/Array"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { Allowance } from "./Allowance/Allowance.aggregate.ts"
 import { AllowanceToday } from "./Allowance/AllowanceToday.view.ts"
 

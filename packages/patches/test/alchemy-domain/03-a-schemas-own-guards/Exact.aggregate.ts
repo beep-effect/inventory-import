@@ -5,8 +5,10 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
 
 /** A whole number as `Schema.isInt` means it: `Number.isSafeInteger`. */
 export const Whole = S.Finite.check(S.isInt())

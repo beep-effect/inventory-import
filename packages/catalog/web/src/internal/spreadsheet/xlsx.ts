@@ -6,31 +6,35 @@
  *
  * @packageDocumentation
  */
-import { Xlsx } from "@beep/xlsx/Xlsx"
+
+import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
+
+import { Xlsx } from "@beep/xlsx/Xlsx"
 import { columnLetters } from "@beep/xlsx/XlsxAddress"
 import { XlsxCell, XlsxNumberFormat, XlsxValue } from "@beep/xlsx/XlsxCell"
 import type { XlsxContainer } from "@beep/xlsx/XlsxDiagnostic"
 import type { XlsxParseError } from "@beep/xlsx/XlsxError"
 import { XlsxLimits, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
-import { XlsxCalendar } from "@beep/xlsx/XlsxSerial"
 import type { XlsxDateSystem } from "@beep/xlsx/XlsxSerial"
+import { XlsxCalendar } from "@beep/xlsx/XlsxSerial"
 import type { XlsxRow } from "@beep/xlsx/XlsxWorkbook"
-import * as A from "effect/Array"
-import * as ByteSize from "effect/ByteSize"
-import * as Effect from "effect/Effect"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as O from "effect/Option"
-import * as Stream from "effect/Stream"
-import * as Str from "effect/String"
-import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { dateText, describeSheets, emptyCell, numberText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { GridRow, MergedRange, SheetGrid } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+import { dateText, describeSheets, emptyCell, numberText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { maxFileBytes, maxWorkbookInflatedBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+
 import type { ReadProgress } from "./read.ts"
 
 const options = XlsxReadOptions.make({

@@ -8,19 +8,29 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { identity } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import { Subscribe } from "@tanstack/react-table"
+
 import type { Column, Header, ReactTable, RowData, SortDirection, Table } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  EyeOffIcon,
+  PinIcon,
+  PinOffIcon,
+  XIcon
+} from "lucide-react"
 import * as React from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
-
-import { getBadgeListWidth } from "@inventory/ui/components/data-grid/use-badge-overflow"
 import {
   getColumnFitSize,
   getColumnLabel,
@@ -28,6 +38,7 @@ import {
   getIsEventOnScrollbar,
   getIsFileCellData
 } from "@inventory/ui/components/data-grid/data-grid-utils"
+import { getBadgeListWidth } from "@inventory/ui/components/data-grid/use-badge-overflow"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -38,16 +49,6 @@ import {
   DropdownMenuTrigger
 } from "@inventory/ui/components/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
-import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-  XIcon,
-  PinOffIcon,
-  PinIcon,
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  EyeOffIcon
-} from "lucide-react"
 
 interface DataGridColumnHeaderProps<TData extends RowData, TValue> extends React.ComponentProps<
   typeof DropdownMenuTrigger

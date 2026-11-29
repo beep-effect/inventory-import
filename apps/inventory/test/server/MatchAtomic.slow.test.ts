@@ -1,5 +1,16 @@
-import { dual } from "effect/Function"
+import { afterEach, beforeEach, expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as HttpApiTest from "effect/http-api/HttpApiTest"
+
 // A match and another person's write that fall into each other, on the real handlers and SQL, a fresh D1. Benjamin's
 // answer "Server refuses, screen says so" holds only if nothing can land between a match's read and its write, or
 // between a save's check of the choices and its write. The match reads the draft, its decisions and the stored items
@@ -11,46 +22,38 @@ import { assertTrue } from "@effect/vitest/utils"
 // matched in between, or the row's own Replace made again, is judged as it then stands. A save's rows that waited are
 // compared with what is stored, and written as one with that: what lands in between is compared again.
 import { D1 } from "@beep/d1/D1"
-import { afterEach, beforeEach, expect, layer } from "@effect/vitest"
-import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as MutableRef from "effect/MutableRef"
-import * as O from "effect/Option"
-import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
-import * as HttpApiTest from "effect/http-api/HttpApiTest"
+
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
-  decisionFromFlags,
   ConfirmRequest,
   DecisionDelta,
-  SaveRequest
+  SaveRequest,
+  decisionFromFlags
 } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import { AlreadyImported, DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import { AlreadyImported, DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
-import { decisionsSaved, draftTries, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import { ImportStore, decisionsSaved, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
+import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { StoreSuggestions, SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 
 /** What runs around one of the store's next batches: just before it is sent, and just after it answered. */
 type Around = { readonly before: O.Option<Effect.Effect<unknown>>; readonly after: O.Option<Effect.Effect<unknown>> }

@@ -13,6 +13,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
@@ -21,11 +22,12 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { byCodePoint, ObjectNode, objectLine, quoted } from "./Graph.schema.ts"
+
 import type { Iri } from "./Graph.schema.ts"
-import { $OntologyId } from "./internal/identity.ts"
-import { term } from "./Project.rules.ts"
+import { ObjectNode, byCodePoint, objectLine, quoted } from "./Graph.schema.ts"
 import type { Projection } from "./Project.rules.ts"
+import { term } from "./Project.rules.ts"
+import { $OntologyId } from "./internal/identity.ts"
 
 const $I = $OntologyId.create("Write")
 

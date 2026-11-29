@@ -10,8 +10,7 @@
  *
  * @packageDocumentation
  */
-import type { Curie, VocabShape } from "@beep/identity/Vocab"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -21,6 +20,10 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Tuple from "effect/Tuple"
+
+import type { Curie, VocabShape } from "@beep/identity/Vocab"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $VocabularyId } from "./internal/identity.ts"
 
 const $I = $VocabularyId.create("Pointer")

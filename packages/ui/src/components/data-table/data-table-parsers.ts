@@ -4,20 +4,20 @@
  *
  * @packageDocumentation
  */
-import { createParser, parseAsNativeArrayOf } from "@inventory/ui/components/data-table/data-table-state"
+
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { createParser, parseAsNativeArrayOf } from "@inventory/ui/components/data-table/data-table-state"
 import type {
   ColumnFilterItem,
   ColumnSortItem,
   FilterOperator,
   FilterVariant
 } from "@inventory/ui/components/data-table/data-table-types"
-
 import {
   FILTER_OPERATORS,
   getFilterOperators,

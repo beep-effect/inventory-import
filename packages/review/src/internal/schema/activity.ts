@@ -4,9 +4,12 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $ReviewId } from "../identity.ts"
 import { FixSource } from "./vocabulary.ts"
 

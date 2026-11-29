@@ -4,14 +4,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
 import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { DraftEffect, DraftEvent, Said, only, sameDecision, thenStep as then } from "../Draft.state.ts"
+
 import type { Draft, Side, Sides, Stepped } from "../Draft.state.ts"
-import { partsNamed } from "./draftParts.ts"
+import { DraftEffect, DraftEvent, Said, only, sameDecision, thenStep as then } from "../Draft.state.ts"
+import { confirming, holdingBack } from "./draftConfirm.ts"
 import {
   changeLatest,
   decidedAgain,
@@ -25,11 +27,11 @@ import {
   sidesOf
 } from "./draftHolds.ts"
 import { withSides } from "./draftLines.ts"
-import { landingUnknown, notLanded, outWith, sending, withoutStray } from "./draftSends.ts"
-import { answering, answeringStray, failing, withoutSentParts } from "./draftSaves.ts"
-import { confirming, holdingBack } from "./draftConfirm.ts"
+import { partsNamed } from "./draftParts.ts"
 import { arriving, closing, letGo } from "./draftPictures.ts"
 import { deciding, picking, takingUpAll } from "./draftPresses.ts"
+import { answering, answeringStray, failing, withoutSentParts } from "./draftSaves.ts"
+import { landingUnknown, notLanded, outWith, sending, withoutStray } from "./draftSends.ts"
 
 /** The confirm of this id was not made: its rows go back, and the draft ends where a picture said so meanwhile. */
 const notConfirmed: {
