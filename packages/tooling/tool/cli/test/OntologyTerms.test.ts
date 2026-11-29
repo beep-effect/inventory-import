@@ -5,7 +5,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
-import { ontologyTerms, ontologyTermsSentence } from "../src/commands/Laws/OntologyTerms.rules.ts"
+import { ontologyTerms, ontologyTermsSentence } from "../src/commands/Laws/OntologyTerms.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed, type Tree } from "./support/tree.ts"
@@ -400,7 +400,7 @@ describe("rule 4, a construct the vocabulary never states", () => {
           "packages/ontology/fixtures/negative/gate3.ttl": "<a> owl:sameAs <b> .\n",
           "packages/kernel/src/A.ts": 'export const a = "owl:sameAsIf owl:disjointWith skos:narrowerThan"\n',
           "packages/tooling/tool/cli/test/OntologyTerms.test.ts": 'export const planted = "owl:sameAs"\n',
-          "packages/tooling/tool/cli/src/commands/Laws/OntologyTerms.rules.ts": 'export const searched = "owl:hasKey"\n'
+          "packages/tooling/tool/cli/src/commands/Laws/OntologyTerms.check.ts": 'export const searched = "owl:hasKey"\n'
         },
         inRepository
       )

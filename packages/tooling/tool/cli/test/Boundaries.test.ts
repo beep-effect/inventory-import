@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import { boundaries, boundariesSentence } from "../src/commands/Laws/Boundaries.rules.ts"
+import { boundaries, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 

@@ -12,7 +12,7 @@ esac
 [ -f "$file" ] || exit 0
 # The file's own checkout: an edit inside a worktree is read by that worktree's law against its baseline.
 root=$(git -C "$(dirname "$file")" rev-parse --show-toplevel 2>/dev/null) || exit 0
-[ -f "$root/packages/tooling/tool/cli/src/commands/Laws/Defaults.rules.ts" ] || exit 0
+[ -f "$root/packages/tooling/tool/cli/src/commands/Laws/Defaults.check.ts" ] || exit 0
 PATH="$HOME/.local/share/mise/shims:$PATH"
 command -v bun >/dev/null 2>&1 || exit 0
 said=$(cd "$root" && bun packages/tooling/tool/cli/src/bin.main.ts laws defaults "$file" 2>&1) && exit 0

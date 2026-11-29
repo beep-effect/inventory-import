@@ -26,7 +26,7 @@ import {
   longestStatement,
   tablesQuery,
   tooLongToRestore
-} from "../src/commands/Infra/DatabaseDump.rules.ts"
+} from "../src/commands/Infra/DatabaseDump.task.ts"
 import { type Answer, Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { json } from "./support/tree.ts"
 

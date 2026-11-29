@@ -15,7 +15,7 @@ import {
   unsafeCalls,
   unsafeAssertionsLedger,
   unsafeAssertFile
-} from "../src/commands/Laws/Assertions.rules.ts"
+} from "../src/commands/Laws/Assertions.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed, type Tree } from "./support/tree.ts"

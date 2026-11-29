@@ -235,7 +235,7 @@ export interface AtBase {
 /**
  * The file at `path` as it stood at this branch's base (where it left main; on a push, the commit CI names), with
  * what was renamed since: the part of a ledger's comparison that does not depend on its shape, for a law that keeps a
- * list of its own kind (`Defaults.rules.ts`). `listed` is the files the law reads now: a move whose old name is one of
+ * list of its own kind (`Defaults.check.ts`). `listed` is the files the law reads now: a move whose old name is one of
  * them is no rename here.
  *
  * @category rules

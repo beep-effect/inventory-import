@@ -7,7 +7,7 @@
  * with `--dry-run`, which prints its steps (every size's when none is given) and starts nothing.
  *
  * `infra export --stage <name>`: a dump of a stage's database, taken by the owner at his workstation; an agent runs
- * it only with `--dry-run` (`DatabaseDump.rules.ts`).
+ * it only with `--dry-run` (`DatabaseDump.task.ts`).
  *
  * @packageDocumentation
  */
@@ -20,9 +20,9 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import { CheckFailed } from "../../Cli.errors.ts"
 import { emit } from "../../Report.schema.ts"
-import { databaseDump } from "./DatabaseDump.rules.ts"
-import { type SetupSize, setup } from "./InfraSetup.rules.ts"
-import { planCheck, planSentence } from "./PlanCheck.rules.ts"
+import { databaseDump } from "./DatabaseDump.task.ts"
+import { type SetupSize, setup } from "./InfraSetup.task.ts"
+import { planCheck, planSentence } from "./PlanCheck.check.ts"
 
 const size = (name: SetupSize, description: string) =>
   Flag.Boolean(name).pipe(Flag.withDescription(description), Flag.withDefault(false))

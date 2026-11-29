@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import { emit } from "../../Report.schema.ts"
-import { okf, okfSentence } from "./Okf.rules.ts"
+import { okf, okfSentence } from "./Okf.check.ts"
 
 const verbose = Flag.Boolean("verbose").pipe(
   Flag.withDescription("Print the validator's full report for every bundle"),

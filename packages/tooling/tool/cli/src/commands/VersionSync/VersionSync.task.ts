@@ -488,7 +488,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
     const cli = A.findFirst(workspaces, (workspace) => workspace.manifest.name === "@beep/repo-cli")
     const vendorSync = yield* O.match(cli, {
       onNone: () => Effect.succeed(O.none<Text>()),
-      onSome: (workspace) => readIfThere(repo.join(workspace.dir, "src", "commands", "Vendor", "VendorSync.rules.ts"))
+      onSome: (workspace) => readIfThere(repo.join(workspace.dir, "src", "commands", "Vendor", "VendorSync.task.ts"))
     })
     const pinnedInCode = ["effect", "@effect/vitest", "@effect/platform-node", "@types/node", "vitest"]
     const inVendorSync = O.match(vendorSync, {

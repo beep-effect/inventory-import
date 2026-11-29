@@ -8,8 +8,8 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import { emit } from "../../Report.schema.ts"
 import { syncSentence } from "../../Sync.schema.ts"
-import { bunInstall } from "../Scratch/Scratch.rules.ts"
-import { configSync } from "./ConfigSync.rules.ts"
+import { bunInstall } from "../Scratch/Scratch.task.ts"
+import { configSync } from "./ConfigSync.task.ts"
 
 const check = Flag.Boolean("check").pipe(
   Flag.withDescription("Name what differs and fail, and write nothing"),

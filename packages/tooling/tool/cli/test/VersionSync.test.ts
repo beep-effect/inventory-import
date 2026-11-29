@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
-import { asWritten, named, versionSync } from "../src/commands/VersionSync/VersionSync.rules.ts"
+import { asWritten, named, versionSync } from "../src/commands/VersionSync/VersionSync.task.ts"
 import { syncSentence } from "../src/Sync.schema.ts"
 import { cycle, lines } from "./support/sync.ts"
 import { json } from "./support/tree.ts"
@@ -116,7 +116,7 @@ describe("version-sync", () => {
             ]),
             "packages/cli/package.json": cli("4.2.0"),
             "packages/cli/src/bin.main.ts": 'Command.run(root, { version: "0.0.0" })\n',
-            "packages/cli/src/commands/Vendor/VendorSync.rules.ts": vendorSync("4.1.4", "^5.0.0"),
+            "packages/cli/src/commands/Vendor/VendorSync.task.ts": vendorSync("4.1.4", "^5.0.0"),
             "CLAUDE.md": "This repo uses Effect 4.1. Checked in `effect` 4.1.4's source; Effect 4 only.\n",
             "docs/auth.md": "Better Auth 1.7.20 (pinned). TypeScript 7.0.1 with @effect/tsgo 0.68.1.\n",
             "docs/standards/schema.md":
@@ -125,7 +125,7 @@ describe("version-sync", () => {
           [
             "packages/kernel/package.json",
             "packages/cli/src/bin.main.ts",
-            "packages/cli/src/commands/Vendor/VendorSync.rules.ts",
+            "packages/cli/src/commands/Vendor/VendorSync.task.ts",
             "CLAUDE.md",
             "docs/auth.md",
             "docs/standards/schema.md"
@@ -139,9 +139,9 @@ describe("version-sync", () => {
           "err:   docs/auth.md:1  TypeScript's version, from the `typescript` the package.json files state: found 7.0.1, expected 7.0.2",
           "err:   docs/auth.md:1  @effect/tsgo's version, from the `@effect/tsgo` the package.json files state: found 0.68.1, expected 0.70.0",
           "err:   packages/cli/src/bin.main.ts:1  the CLI's version, from packages/cli/package.json: found 0.0.0, expected 0.2.0",
-          "err:   packages/cli/src/commands/Vendor/VendorSync.rules.ts:1  the `effect` a vendored package is given, from the package.json files: found 4.1.4, expected 4.2.0",
-          "err:   packages/cli/src/commands/Vendor/VendorSync.rules.ts:1  the `@effect/vitest` a vendored package is given, from the package.json files: found 4.1.4, expected 4.2.0",
-          "err:   packages/cli/src/commands/Vendor/VendorSync.rules.ts:1  the `vitest` a vendored package is given, from the package.json files: found ^5.0.0, expected ^5.1.0",
+          "err:   packages/cli/src/commands/Vendor/VendorSync.task.ts:1  the `effect` a vendored package is given, from the package.json files: found 4.1.4, expected 4.2.0",
+          "err:   packages/cli/src/commands/Vendor/VendorSync.task.ts:1  the `@effect/vitest` a vendored package is given, from the package.json files: found 4.1.4, expected 4.2.0",
+          "err:   packages/cli/src/commands/Vendor/VendorSync.task.ts:1  the `vitest` a vendored package is given, from the package.json files: found ^5.0.0, expected ^5.1.0",
           "err:   packages/kernel/package.json:4  an Effect package's version, from `effect`: found 4.1.4, expected 4.2.0"
         ])
         expect(result.files).toEqual({
@@ -161,7 +161,7 @@ describe("version-sync", () => {
             "}"
           ]),
           "packages/cli/src/bin.main.ts": 'Command.run(root, { version: "0.2.0" })\n',
-          "packages/cli/src/commands/Vendor/VendorSync.rules.ts": vendorSync("4.2.0", "^5.1.0"),
+          "packages/cli/src/commands/Vendor/VendorSync.task.ts": vendorSync("4.2.0", "^5.1.0"),
           "CLAUDE.md": "This repo uses Effect 4.2. Checked in `effect` 4.2.0's source; Effect 4 only.\n",
           "docs/auth.md": "Better Auth 1.7.22 (pinned). TypeScript 7.0.2 with @effect/tsgo 0.70.0.\n",
           "docs/standards/schema.md":
@@ -268,15 +268,15 @@ describe("version-sync", () => {
               devDependencies: { "@effect/vitest": "4.1.5" }
             }),
             "packages/cli/package.json": json({ name: "@beep/repo-cli" }),
-            "packages/cli/src/commands/Vendor/VendorSync.rules.ts": lines([
+            "packages/cli/src/commands/Vendor/VendorSync.task.ts": lines([
               'const kit = [["@effect/vitest", "4.1.5"]]',
               'const versionOf = (name: string) => (name === "type-fest" ? "^6.0.1" : "workspace:*")'
             ])
           },
-          ["packages/cli/src/commands/Vendor/VendorSync.rules.ts"]
+          ["packages/cli/src/commands/Vendor/VendorSync.task.ts"]
         )
         expect(result.files).toEqual({
-          "packages/cli/src/commands/Vendor/VendorSync.rules.ts": lines([
+          "packages/cli/src/commands/Vendor/VendorSync.task.ts": lines([
             'const kit = [["@effect/vitest", "4.2.0"]]',
             'const versionOf = (name: string) => (name === "type-fest" ? "^6.2.0" : "workspace:*")'
           ])

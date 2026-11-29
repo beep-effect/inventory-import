@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import { globFits, modelInputs, modelInputsSentence } from "../src/commands/Laws/ModelInputs.rules.ts"
+import { globFits, modelInputs, modelInputsSentence } from "../src/commands/Laws/ModelInputs.check.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 

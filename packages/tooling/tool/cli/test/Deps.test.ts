@@ -13,7 +13,7 @@ import {
   type PackageManager,
   versionOf,
   writtenAs
-} from "../src/commands/Deps/Deps.rules.ts"
+} from "../src/commands/Deps/Deps.task.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { lines } from "./support/sync.ts"

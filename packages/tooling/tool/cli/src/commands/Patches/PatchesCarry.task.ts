@@ -32,7 +32,7 @@ import {
   type PatchSet,
   readPatches,
   unpack
-} from "./PatchesRead.rules.ts"
+} from "./PatchesRead.task.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesCarry.rules")
 
