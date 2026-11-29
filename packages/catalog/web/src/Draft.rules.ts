@@ -12,7 +12,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
 import type { Draft, Stepped } from "./Draft.state.ts"
 import { DraftEffect, DraftEvent, Said, over, sameDecision } from "./Draft.state.ts"

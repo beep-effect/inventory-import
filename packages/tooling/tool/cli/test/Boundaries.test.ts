@@ -758,6 +758,25 @@ describe("laws boundaries", () => {
       })
   )
 
+  it.effect("omitted root dependency maps and an unnamed scratchpad still enforce path boundaries", () =>
+    Effect.gen(function* () {
+      const files = {
+        ...base,
+        "package.json": json({ name: "root", workspaces: ["apps/*", "packages/*"] }),
+        "scratchpad/package.json": json({ private: true })
+      }
+      const checked = Effect.map(boundaries(), render(boundariesSentence))
+      const allowed = yield* inTree(files, checked)
+      expect(printed(allowed)).toEqual(["out: check-boundaries OK  3 workspaces"])
+      const specifier = "./scratchpad/experiments/idea/Idea.ts"
+      const refused = yield* inTree({ ...files, "consumer.ts": `import "${specifier}"\n` }, checked)
+      expect(printed(refused)).toEqual([
+        "err: check-boundaries FAIL",
+        `err:   consumer.ts imports "${specifier}": nothing imports from the scratchpad. An experiment's code graduates into a package first`
+      ])
+    })
+  )
+
   it.effect("a folder of a package that is only named scratchpad is not the scratchpad", () =>
     Effect.gen(function* () {
       const report = yield* inTree(

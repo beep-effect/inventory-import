@@ -6,18 +6,28 @@
  * @packageDocumentation
  */
 
+import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+const $I = $RepoCliId.create("commands/Vendor/VendorSubset.data")
+
 /** One kit package: its name, and its folder, the same upstream and here. */
-export interface KitPackage {
-  readonly name: string
-  readonly dir: string
-}
+class KitPackage extends S.Opaque<KitPackage, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The workspace package name" })),
+    dir: S.String.pipe(S.annotateKey({ description: "The package folder in both repositories" }))
+  }).pipe($I.annoteSchema("KitPackage", { description: "A package in the vendored kit" }))
+) {}
+
+export type { KitPackage }
 
 /** The four packages, where they live upstream and here (the same path). */
 export const packages: ReadonlyArray<KitPackage> = [
-  { name: "@beep/types", dir: "packages/foundation/primitive/types" },
-  { name: "@beep/identity", dir: "packages/foundation/modeling/identity" },
-  { name: "@beep/schema", dir: "packages/foundation/modeling/schema" },
-  { name: "@beep/utils", dir: "packages/foundation/modeling/utils" }
+  KitPackage.make({ name: "@beep/types", dir: "packages/foundation/primitive/types" }),
+  KitPackage.make({ name: "@beep/identity", dir: "packages/foundation/modeling/identity" }),
+  KitPackage.make({ name: "@beep/schema", dir: "packages/foundation/modeling/schema" }),
+  KitPackage.make({ name: "@beep/utils", dir: "packages/foundation/modeling/utils" })
 ]
 
 /** What the format packages import. Everything these reach is vendored, nothing else. */

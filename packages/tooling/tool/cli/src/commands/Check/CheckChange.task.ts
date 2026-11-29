@@ -12,6 +12,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { ProfilePackage } from "./CheckProfile.schema.ts"
 
@@ -39,15 +40,12 @@ export const workspacePackages = Effect.fn("Check.workspacePackages")(function* 
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
   return A.flatMap(workspaces, ({ dir, manifest }) =>
-    A.map(O.toArray(O.fromUndefinedOr(manifest.name)), (name) =>
+    A.map(O.toArray(manifest.name), (name) =>
       ProfilePackage.make({
         name,
         dir: repo.relative(dir, repo.root),
         scripts: R.keys(manifest.scripts),
-        dependencies: A.flatMap(
-          [manifest.dependencies, manifest.devDependencies, manifest.peerDependencies],
-          (dependencies) => A.flatMap(O.toArray(O.fromUndefinedOr(dependencies)), R.keys)
-        )
+        dependencies: Manifest.dependencyNames(manifest)
       })
     )
   )

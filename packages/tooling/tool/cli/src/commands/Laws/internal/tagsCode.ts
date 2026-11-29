@@ -21,15 +21,29 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { Budget, Stopped } from "./budget.ts"
-import { Unread, budgetOf, maxDepth, maxNesting, parseFailure, tagsStepsPerCharacter, unreadable } from "./budget.ts"
+import {
+  Unread,
+  budgetOf,
+  maxDepth,
+  maxNesting,
+  parseFailure,
+  scanEvidence,
+  tagsStepsPerCharacter,
+  unreadable
+} from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
+
+const $I = $RepoCliId.create("commands/Laws/internal/tagsCode")
 
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
 const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: tagsStepsPerCharacter }))
@@ -39,7 +53,7 @@ const counted = <A>(node: Node, fallback: A, read: () => A): A => reading.curren
 const tick = (count = 1, at?: number): boolean => reading.current.tick(count, at)
 
 const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
-const isFunction = (node: Node): boolean => typeIs(node, ...functions)
+const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 
 /** The comparisons that tell one case from another. */
 const comparisons = ["===", "!==", "==", "!="]
@@ -281,7 +295,7 @@ const nextLink = (node: Node): Node | undefined => {
       ? "object"
       : node.type === "CallExpression"
         ? "callee"
-        : typeIs(node, "BinaryExpression", "LogicalExpression")
+        : typeIs(node, ["BinaryExpression", "LogicalExpression"])
           ? "left"
           : node.type === "ConditionalExpression"
             ? "alternate"
@@ -352,7 +366,7 @@ const carriesNow = (node: Node, env: Env): boolean => {
   }
   // `${x._tag}` alone is the tag; with words around it, it is a sentence that names it (a message, a key).
   if (node.type === "TemplateLiteral") return isBareTemplate(node) && templateHoldsTag(node, env)
-  if (typeIs(node, "AwaitExpression", "YieldExpression")) return carriesIn(node, "argument", env)
+  if (typeIs(node, ["AwaitExpression", "YieldExpression"])) return carriesIn(node, "argument", env)
   if (node.type === "SequenceExpression") {
     return O.exists(A.last(nodes(node["expressions"])), (inner) => carriesTag(inner, env))
   }
@@ -383,7 +397,7 @@ const calledAs = (callee: Node): string =>
 
 /** True for a call that joins a list into words: `A.join(list, ", ")`, `list.join(", ")`. */
 const isJoin = (node: Node): boolean =>
-  typeIs(node, "CallExpression", "NewExpression") &&
+  typeIs(node, ["CallExpression", "NewExpression"]) &&
   O.exists(O.map(child(node, "callee"), unwrapped), (callee) => calledAs(callee) === "join")
 
 /** The list a join joins: what the method is called on (`list.join(…)`), or the first argument (`A.join(list, …)`). */
@@ -438,7 +452,7 @@ const readsTagOut = (value: Node, env: Env): boolean => {
   const node = unwrapped(value)
   if (node.type === "Identifier") return heldBy(env, nameOf(node)) === "reader"
   if (node.type === "MemberExpression") return memberHeld(node, env) === "reader"
-  return typeIs(node, "ArrowFunctionExpression", "FunctionExpression") && returnsTag(node, env)
+  return typeIs(node, ["ArrowFunctionExpression", "FunctionExpression"]) && returnsTag(node, env)
 }
 
 /** What one place of a list or a record holds, as written: `x._tag`, a function that hands one back, a sentence. */
@@ -578,7 +592,7 @@ const assigned = (assignment: Node, env: Env): ReadonlyArray<readonly [string, H
   O.match(O.map(child(assignment, "left"), unwrapped), {
     onNone: () => [],
     onSome: (left) => {
-      if (!typeIs(left, "Identifier", "ArrayPattern", "ObjectPattern")) return []
+      if (!typeIs(left, ["Identifier", "ArrayPattern", "ObjectPattern"])) return []
       const held = O.match(child(assignment, "right"), {
         onNone: (): Held => "neither",
         onSome: (right) => heldOf(right, env)
@@ -634,7 +648,7 @@ const namesOf = (holder: Node, pass: Pass, outer: Env | undefined): Env => {
     onSome: (inside) =>
       ownNodes(inside, (node) => {
         tick()
-        return typeIs(node, "VariableDeclaration", "FunctionDeclaration", "AssignmentExpression", "ForOfStatement")
+        return typeIs(node, ["VariableDeclaration", "FunctionDeclaration", "AssignmentExpression", "ForOfStatement"])
       })
   })
   // A loop's own declaration (`const t` in `for (const t of tags)`) is bound by the loop, from the list it walks.
@@ -695,29 +709,22 @@ const expectations = (): ((callee: Node) => boolean) => {
 }
 
 /** One place a `_tag` is told apart or built by hand. */
-export interface ByHand {
-  readonly line: number
-  /**
-   * "===" and its kin, "switch", "argument" (handed to a call), "method" (a method called on it), "key" (a record
-   * read by it) or "literal" (an object built with a `_tag` key).
-   */
-  readonly how: string
-}
+class ByHand extends S.Opaque<ByHand, { readonly brand: unique symbol }>()(
+  S.Struct({
+    line: S.Int.pipe(S.annotateKey({ description: "The line from one" })),
+    how: S.String.pipe(S.annotateKey({ description: "The syntax used to construct or distinguish a tag" }))
+  }).pipe($I.annoteSchema("ByHand", { description: "One tag told apart or built by hand" }))
+) {}
 
 /** What reading one file gives: the places, or where and why the law stopped; and what it spent. */
-export interface TagsRead {
-  /** The places, none when the law stopped. */
-  readonly found: ReadonlyArray<ByHand>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-  /**
-   * The steps the reading took, every pass counted, the judgements it made inside one another by following names,
-   * and its reads inside one another of any kind, at most.
-   */
-  readonly steps: number
-  readonly deepest: number
-  readonly nestedMost: number
-}
+class TagsRead extends S.Opaque<TagsRead, { readonly brand: unique symbol }>()(
+  S.Struct({
+    found: S.Array(ByHand).pipe(S.annotateKey({ description: "The places found, or none when the scan stopped" })),
+    ...scanEvidence
+  }).pipe($I.annoteSchema("TagsRead", { description: "A file’s tag findings and budget evidence" }))
+) {}
+
+export type { ByHand, TagsRead }
 
 /**
  * Every place `source` tells a `_tag` apart or builds one by hand, and the steps it took to say so.
@@ -726,18 +733,19 @@ export interface TagsRead {
  */
 export const readTags = (input: { readonly file: string; readonly source: string }): TagsRead => {
   const lineAt = linesOf(input.source)
-  const unreadAt = (stopped: Stopped, budget?: Budget): TagsRead => ({
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread }),
-    steps: budget === undefined ? 0 : budget.steps(),
-    deepest: budget === undefined ? 0 : budget.deepest(),
-    nestedMost: budget === undefined ? 0 : budget.nestedMost()
-  })
+  const unreadAt = (stopped: Stopped, budget?: Budget): TagsRead =>
+    TagsRead.make({
+      found: [],
+      unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread }),
+      steps: budget === undefined ? 0 : budget.steps(),
+      deepest: budget === undefined ? 0 : budget.deepest(),
+      nestedMost: budget === undefined ? 0 : budget.nestedMost()
+    })
   const refused = unreadable(input.source)
   if (refused !== undefined) return unreadAt(refused)
   const parsed = parseSync(input.file, input.source)
   const failed = parseFailure(parsed.errors)
-  if (failed !== undefined) return unreadAt(failed)
+  if (O.isSome(failed)) return unreadAt(failed.value)
   const program: unknown = parsed.program
   if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
   const budget = budgetOf({ length: input.source.length, perCharacter: tagsStepsPerCharacter })
@@ -753,13 +761,13 @@ export const readTags = (input: { readonly file: string; readonly source: string
     const stopped = budget.stopped()
     if (stopped !== undefined) return unreadAt(stopped, budget)
     if (!pass.again.current) {
-      return {
+      return TagsRead.make({
         found,
         unread: O.none(),
         steps: budget.steps(),
         deepest: budget.deepest(),
         nestedMost: budget.nestedMost()
-      }
+      })
     }
   }
 }
@@ -783,13 +791,13 @@ const placesIn = (program: Node, pass: Pass, lineAt: (offset: number) => number)
     const tells = (inner: Node): boolean => carries(inner) || namesTag(inner, here)
     if (node.type === "BinaryExpression" && A.contains(comparisons, node["operator"])) {
       if (A.some(A.getSomes([child(node, "left"), child(node, "right")]), tells)) {
-        found.push({ line: lineAt(node.start), how: String(node["operator"]) })
+        found.push(ByHand.make({ line: lineAt(node.start), how: String(node["operator"]) }))
       }
     }
     if (node.type === "SwitchStatement" && O.exists(child(node, "discriminant"), tells)) {
-      found.push({ line: lineAt(node.start), how: "switch" })
+      found.push(ByHand.make({ line: lineAt(node.start), how: "switch" }))
     }
-    if (typeIs(node, "CallExpression", "NewExpression")) {
+    if (typeIs(node, ["CallExpression", "NewExpression"])) {
       // A tag handed over: alone, joined (`A.contains(["Idle"], A.join([x._tag], ""))`, and the join itself), in a
       // list or a record handed over whole (`expect([status, x._tag]).toEqual(…)`, `expect({ k: x._tag })`), or
       // spread into the call. An expectation compares what it is handed, so a sentence that names a tag handed to
@@ -802,12 +810,12 @@ const placesIn = (program: Node, pass: Pass, lineAt: (offset: number) => number)
         })
       const handed = A.flatMap(nodes(node["arguments"]), spread)
       for (const argument of handed) {
-        if (carries(argument)) found.push({ line: lineAt(argument.start), how: "argument" })
+        if (carries(argument)) found.push(ByHand.make({ line: lineAt(argument.start), how: "argument" }))
       }
       // `P.isTagged(x, "Text")` is handed `unknown`, so a misspelled tag compiles: the type's own guards, match or
       // `Match.valueTags` check the name against its cases.
       if (O.exists(child(node, "callee"), (called) => heldOf(called, here) === "isTagged")) {
-        found.push({ line: lineAt(node.start), how: "isTagged" })
+        found.push(ByHand.make({ line: lineAt(node.start), how: "isTagged" }))
       }
       // What an expectation compares: the value `expect` is handed (its second argument is the message said when it
       // fails), and every value a matcher of it is handed.
@@ -821,22 +829,22 @@ const placesIn = (program: Node, pass: Pass, lineAt: (offset: number) => number)
               : []
       })
       for (const argument of compared) {
-        if (namesTag(argument, here)) found.push({ line: lineAt(argument.start), how: "argument" })
+        if (namesTag(argument, here)) found.push(ByHand.make({ line: lineAt(argument.start), how: "argument" }))
       }
       // A method of the tag itself: `x._tag.startsWith("Sav")`.
       const method = O.filter(O.map(child(node, "callee"), unwrapped), (callee) => callee.type === "MemberExpression")
       if (O.exists(method, (callee) => O.exists(child(callee, "object"), carries))) {
-        found.push({ line: lineAt(node.start), how: "method" })
+        found.push(ByHand.make({ line: lineAt(node.start), how: "method" }))
       }
     }
     // A record read by the tag: `({ Idle: stop, Saving: wait })[x._tag]`.
     if (node.type === "MemberExpression" && node["computed"] === true && O.exists(child(node, "property"), carries)) {
-      found.push({ line: lineAt(node.start), how: "key" })
+      found.push(ByHand.make({ line: lineAt(node.start), how: "key" }))
     }
     if (node.type === "ObjectExpression") {
       for (const property of nodes(node["properties"])) {
         if (property.type === "Property" && isTagKey(property, "key")) {
-          found.push({ line: lineAt(property.start), how: "literal" })
+          found.push(ByHand.make({ line: lineAt(property.start), how: "literal" }))
         }
       }
     }

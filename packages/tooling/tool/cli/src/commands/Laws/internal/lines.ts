@@ -14,12 +14,11 @@ import * as Str from "effect/String"
  * @example linesOf("a\nbc\n")(3) // 2
  */
 export const linesOf = (source: string): ((offset: number) => number) => {
-  const ends: Array<number> = []
-  let at = -1
-  for (const line of A.dropRight(Str.split("\n")(source), 1)) {
-    at += line.length + 1
-    ends.push(at)
-  }
+  const lines = A.dropRight(Str.split("\n")(source), 1)
+  const ends = A.drop(
+    A.scan(lines, -1, (at, line) => at + line.length + 1),
+    1
+  )
   return (offset) => {
     // How many lines end before the offset: the line end at the offset itself is its own line's.
     let before = 0

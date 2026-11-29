@@ -17,7 +17,7 @@ tree and changes nothing) and only then writes, so a check, a dry run and a writ
 | `bun run version-sync` | Names every place where a version or a date differs from its one source, and fails. `-- --write` rewrites them, `-- --dry-run` lists what would be written | yes |
 | `bun run config-sync` | Writes the lists and paths that follow from the workspaces. `-- --dry-run` lists what would be written | as `config-sync:check` |
 | `bun run config-sync:check` | Names what `config-sync` would write, and fails | yes |
-| `bun run lockfile:check` | `bun.lock` holds what every package.json asks for, so CI's frozen install accepts it: resolved from bun's cache, never the network, writing nothing | yes |
+| `bun run lockfile:check` | `bun.lock` holds what every package.json asks for, so a fresh `bun install` changes nothing (`beep deps lockfile`): a copy of the manifests resolved again from bun's cache, never the network, and compared with `bun.lock` byte for byte, writing nothing in the working tree | yes |
 | `bun run deps:lint` | syncpack: one version of a dependency across the packages, Effect's pinned exactly, and every dependency of the catalog asked for as `catalog:` | no |
 | `bun run deps:outdated` | syncpack: what has a newer version, the held dependencies left out | no: it asks the registry |
 
@@ -78,7 +78,10 @@ where it is.
   again: it finds the same moves.
 - **`config-sync` installs too** when it writes a package.json (a package's scripts),
   so `bun.lock` follows at once. `bun run lockfile:check`, in `bun run check`, refuses a package.json that asks for a
-  version `bun.lock` does not hold, which is what CI's frozen install refuses.
+  version `bun.lock` does not hold, which is what CI's frozen install refuses, and also one whose `workspace:*`
+  dependency `bun.lock` lacks, which bun's `--frozen-lockfile` lets through (5183962b reached main that way). It
+  resolves a copy and prints the lines a `bun install` would change; run `bun install` and commit `bun.lock`
+  (`explorations/ideal-architecture/decisions/2026-11-29-lockfile-check-resolves-not-frozen.md`).
 
 ### What is held, and why
 
@@ -155,7 +158,7 @@ a comment is never rewritten whole: the command names what differs and leaves th
 stays. A `./` path that names nothing beside its file is a problem, never a repoint at the root's file of that name.
 
 Every rule reads the root and each package's own folder, not the folders below it: a project or a configuration file
-in a package's subfolder (`apps/inventory/scripts/tsconfig.json`) is not checked, and a solution file keeps the
+in a package's subfolder (`apps/inventory/cli/tsconfig.json`) is not checked, and a solution file keeps the
 reference a person gave it.
 
 The rest of what repeats the workspaces is held elsewhere: the two stylesheet lists by `bun run beep laws screens`,

@@ -14,7 +14,7 @@ from: explorations/ideal-architecture
 dual. `dual:check` read a plain helper only when one of its values was named `self`, `cause`, `error` or `input`, and
 R3 read only named `Effect.fn` generators. Benjamin widened the rule on 2026-11-29 ([dual, widened](../../explorations/ideal-architecture/decisions/2026-11-29-dual-every-named-helper.md)):
 every function given a name at module scope that takes two values or more is `dual`, whatever its values are called,
-exported or not, tests and `packages/ui` included, but a React hook. The law landed with a ledger
+exported or not, tests and `packages/foundation/ui-system/ui` included, but a React hook. The law landed with a ledger
 (`packages/tooling/tool/cli/ledgers/dual.json`, 983 places in 314 files). This goal sweeps them and deletes it.
 
 ## Non-goals

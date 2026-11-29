@@ -83,10 +83,10 @@ export const ADecidedGroupStaysDecided: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const AGroupTakenBackStaysTakenBack: Rule = ({ before, after }) =>
-  !GroupState.guards.Decided(before) ||
-  !GroupState.guards.Decided(after) ||
-  before.undoneAt === 0 ||
-  after.undoneAt === before.undoneAt
+  !GroupState.guards.Decided(before)
+  || !GroupState.guards.Decided(after)
+  || before.undoneAt === 0
+  || after.undoneAt === before.undoneAt
 
 /**
  * A group an act was decided for keeps its import and its organization: no step between two decided states changes
@@ -96,6 +96,6 @@ export const AGroupTakenBackStaysTakenBack: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const AGroupNeverChangesImportOrOrganization: Rule = ({ before, after }) =>
-  GroupState.guards.Untouched(before) ||
-  GroupState.guards.Untouched(after) ||
-  (before.organizationId === after.organizationId && before.importId === after.importId)
+  GroupState.guards.Untouched(before)
+  || GroupState.guards.Untouched(after)
+  || (before.organizationId === after.organizationId && before.importId === after.importId)

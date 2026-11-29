@@ -247,9 +247,7 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
   it.effect("names a workspace package in every overlay row", () =>
     Effect.gen(function* () {
       const workspaces = yield* (yield* Repo).workspaces
-      const names = HashSet.fromIterable(
-        A.getSomes(A.map(workspaces, (workspace) => O.fromNullishOr(workspace.manifest.name)))
-      )
+      const names = HashSet.fromIterable(A.getSomes(A.map(workspaces, (workspace) => workspace.manifest.name)))
       const missing = A.filter(R.values(BEEP_MODULE_OVERLAY), (name) => !HashSet.has(names, name))
       expect(missing).toEqual([])
     })

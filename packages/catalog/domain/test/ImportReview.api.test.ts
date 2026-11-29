@@ -26,8 +26,9 @@ import type * as Scope from "effect/Scope"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import { MappingChoice, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -38,7 +39,10 @@ import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.mode
 import type { DraftRowsMemoryShape } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftRowsMemory, DraftStoreMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftCompared, DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
-import { DecisionRow, DraftFact, DraftPlace, DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
+import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
+import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
 import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { ColumnsText } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
@@ -121,8 +125,18 @@ const answer = <A, E>(read: Effect.Effect<A, E>): Effect.Effect<unknown> =>
 /** The one answer for an import that is not there for the person asking. */
 const notThere = { refused: "ImportNotFound", reason: NoImportThere }
 
-const decisionRow = (row: string, flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string) =>
-  DecisionRow.make({ row: RowId.make(row), decision: decisionFromFlags(flags), holds, by })
+const decisionRow = (stored: {
+  readonly row: string
+  readonly flags: Parameters<typeof decisionFromFlags>[0]
+  readonly holds: number
+  readonly by: string
+}) =>
+  DecisionRow.make({
+    row: RowId.make(stored.row),
+    decision: decisionFromFlags(stored.flags),
+    holds: stored.holds,
+    by: stored.by
+  })
 
 /** The member record the test keeps, in which a person can be removed. */
 const recordOf = (removed: Ref.Ref<HashSet.HashSet<string>>): Layer.Layer<SessionLookup> => {
@@ -270,7 +284,9 @@ describe("ImportReview, read right after the act it follows", () => {
       const { asAna } = yield* staged
       const act = yield* asAna.member.DecideRow(typeRowThree)
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: act.commits })
-      expect(read.decisions).toEqual([decisionRow("row-3", { edits: { name: "Hex bolt M8" } }, 1, "ana")])
+      expect(read.decisions).toEqual([
+        decisionRow({ row: "row-3", flags: { edits: { name: "Hex bolt M8" } }, holds: 1, by: "ana" })
+      ])
       expect(read.place).toEqual(DraftPlace.make({ change: 1, standing: "open" }))
     }).pipe(Effect.scoped)
   )
@@ -284,8 +300,8 @@ describe("ImportReview, read right after the act it follows", () => {
       // The group's commit and the import's, each waited for: the group's rows come on the group's stream.
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: group.commits })
       expect(read.decisions).toEqual([
-        decisionRow("row-3", { out: true, edits: { name: "Hex bolt M8" } }, 2, "ana"),
-        decisionRow("row-4", { out: true }, 2, "ana")
+        decisionRow({ row: "row-3", flags: { out: true, edits: { name: "Hex bolt M8" } }, holds: 2, by: "ana" }),
+        decisionRow({ row: "row-4", flags: { out: true }, holds: 2, by: "ana" })
       ])
       expect(read.place).toEqual(DraftPlace.make({ change: 2, standing: "open" }))
       // Rows 3 and 4 left out: only row 2 still needs the person, as it did at the start.

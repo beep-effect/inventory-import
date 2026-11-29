@@ -1,16 +1,8 @@
-/**
- * `release` on a small repository of its own: a real git history in a temporary folder with a remote of its own (a
- * bare repository inside its `.git`), the check a stand-in that answers green or red. Each guard is shown refusing and
- * leaving nothing made: no branch, no tag, no file changed. "Main" in a guard is the remote's, so a test says what was
- * pushed and what was not.
- *
- * @packageDocumentation
- */
-
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
@@ -18,9 +10,9 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import type { ReleaseCheck, ReleaseKind } from "../src/commands/Release/Release.task.ts"
+import type { ReleaseCheckShape, ReleaseKind } from "../src/commands/Release/Release.task.ts"
 import {
-  checkFull,
+  ReleaseCheck,
   comparedOf,
   deployable,
   next,
@@ -32,10 +24,24 @@ import {
   verifyTag,
   versionOf
 } from "../src/commands/Release/Release.task.ts"
+/**
+ * `release` on a small repository of its own: a real git history in a temporary folder with a remote of its own (a
+ * bare repository inside its `.git`), the check a stand-in that answers green or red. Each guard is shown refusing and
+ * leaving nothing made: no branch, no tag, no file changed. "Main" in a guard is the remote's, so a test says what was
+ * pushed and what was not.
+ *
+ * @packageDocumentation
+ */
+import { computedVersion, releaseLineOf } from "../src/commands/Release/ReleaseVersion.rules.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
-const green: ReleaseCheck = { run: Effect.succeed(0) }
-const red: ReleaseCheck = { run: Effect.succeed(1) }
+const checkWithExit = (code: number) =>
+  Layer.sync(ReleaseCheck, () => {
+    const run: ReleaseCheckShape["run"] = Effect.succeed(code)
+    return ReleaseCheck.of({ run })
+  })
+const green = checkWithExit(0)
+const red = checkWithExit(1)
 
 /** git, in the repository the test made; a step that fails fails the test with what git said. */
 const git = Effect.fn("test.git")(function* (
@@ -131,15 +137,16 @@ interface Released {
 
 /** What `release` prints, and the state git is left in. */
 const releasing: {
-  <R>(check: ReleaseCheck<R>): (kind: ReleaseKind) => Effect.Effect<Released, RepoError, Repo | R>
-  <R>(kind: ReleaseKind, check: ReleaseCheck<R>): Effect.Effect<Released, RepoError, Repo | R>
+  <R>(check: Layer.Layer<ReleaseCheck, never, R>): (kind: ReleaseKind) => Effect.Effect<Released, RepoError, Repo | R>
+  <R>(kind: ReleaseKind, check: Layer.Layer<ReleaseCheck, never, R>): Effect.Effect<Released, RepoError, Repo | R>
 } = dual(
   2,
   Effect.fn("test.releasing")(function* <R>(
     kind: ReleaseKind,
-    check: ReleaseCheck<R>
+    check: Layer.Layer<ReleaseCheck, never, R>
   ): Effect.fn.Return<Released, RepoError, Repo | R> {
-    const found = yield* release(kind, check)
+    const context = yield* Layer.build(check).pipe(Effect.scoped)
+    const found = yield* release(kind).pipe(Effect.provideContext(context))
     const lines = printed(render(releaseSentence)(found))
     const branch = yield* git("rev-parse", "--abbrev-ref", "HEAD")
     const tags = yield* git("tag", "--list")
@@ -165,6 +172,16 @@ const cutAndPushed = Effect.gen(function* () {
 })
 
 describe("release", () => {
+  it("uses the same component bounds for tags and release branches", () => {
+    expect(releaseLineOf("release/0.7")).toEqual(O.some({ major: 0, minor: 7 }))
+    expect(releaseLineOf("release/999999.0")).toEqual(O.some({ major: 999999, minor: 0 }))
+    expect(versionOf(" v999999.0.999999 ")).toEqual(O.some({ major: 999999, minor: 0, patch: 999999 }))
+    expect(
+      A.map(["main", "release/00.7", "release/1000000.7", "release/0.7.1", " release/0.7"], releaseLineOf)
+    ).toEqual(A.replicate(O.none(), 5))
+    expect(A.map(["v00.7.0", "v1000000.7.0"], versionOf)).toEqual([O.none(), O.none()])
+  })
+
   it.effect(
     "a minor release from main cuts release/0.7, writes 0.7.0 and the notes, commits and tags, and pushes nothing",
     () =>
@@ -244,11 +261,13 @@ describe("release", () => {
       },
       Effect.gen(function* () {
         yield* started
-        const result = yield* releasing("minor", checkFull)
+        const result = yield* releasing("minor", ReleaseCheck.layer)
         expect(result.lines).toEqual([
           "err: release FAIL  `bun run check:full` failed (exit 3), so nothing was made: a release is cut only from a green check"
         ])
-        expect([result.tags, result.branches]).toEqual([[], ["main"]])
+        expect([result.branch, result.tags, result.branches]).toEqual(["main", [], ["main"]])
+        const version = yield* appVersion
+        expect(version).toBe("0.6.1")
       })
     )
   )
@@ -774,7 +793,7 @@ describe("release's rules", () => {
   })
 
   it("moves the version by the kind", () => {
-    const from = { major: 1, minor: 4, patch: 2 }
+    const from = computedVersion({ major: 1, minor: 4, patch: 2 })
     expect(A.map(["major", "minor", "patch"] as const, (kind) => next({ kind, from }))).toEqual([
       { major: 2, minor: 0, patch: 0 },
       { major: 1, minor: 5, patch: 0 },

@@ -23,6 +23,7 @@ import {
   fastRefreshProfile,
   fastRefreshSentence
 } from "../src/commands/Laws/FastRefresh.check.ts"
+import { fastRefreshProfileSource } from "./support/rootSources.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -36,7 +37,7 @@ const inRepository = Effect.fn("inRepository")(function* (
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
   if (!(yield* repo.exists(here(fastRefreshProfile)))) {
-    const profile = yield* repo.text(real(repo, fastRefreshProfile))
+    const profile = yield* repo.text(real(repo, fastRefreshProfileSource))
     yield* repo.write(here(fastRefreshProfile), profile)
   }
   if (!(yield* repo.exists(here(fastRefreshLedger)))) yield* repo.write(here(fastRefreshLedger), json({}))
@@ -92,8 +93,8 @@ describe("laws fast-refresh", () => {
     Effect.gen(function* () {
       const said = yield* inTree(
         {
-          "packages/ui/src/components/button.tsx": mixed(1),
-          "packages/ui/src/hooks/use-x.tsx": mixed(1),
+          "packages/foundation/ui-system/ui/src/components/button.tsx": mixed(1),
+          "packages/foundation/ui-system/ui/src/hooks/use-x.tsx": mixed(1),
           "packages/catalog/domain/src/Rules.tsx": mixed(1)
         },
         inRepository()

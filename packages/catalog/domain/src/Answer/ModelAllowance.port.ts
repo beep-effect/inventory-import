@@ -10,55 +10,12 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
-import * as Tuple from "effect/Tuple"
-
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { CurrentActor } from "@inventory/kernel/Actor"
 
+import type { AllowanceAnswer } from "./values/AllowanceAnswer.value.ts"
+import { taken, usedUp } from "./values/AllowanceAnswer.value.ts"
 import { CatalogModelPurpose } from "./values/CatalogModelPurpose.value.ts"
-
-/** The two answers to taking a call. */
-export const AllowanceAnswerKind = LiteralKit(["taken", "usedUp"]).annotate({
-  identifier: "CatalogAllowanceAnswerKind",
-  description: "A call was taken, or the day's calls are used"
-})
-/** The decoded value of `AllowanceAnswerKind`. */
-export type AllowanceAnswerKind = typeof AllowanceAnswerKind.Type
-/** `AllowanceAnswerKind` on the wire. */
-export declare namespace AllowanceAnswerKind {
-  export type Encoded = "taken" | "usedUp"
-}
-
-class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("taken") }).annotate({
-    identifier: "CatalogAllowanceTaken",
-    description: "One call was taken from the day's allowance"
-  })
-) {}
-
-class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.tag("usedUp"),
-    reason: S.String.pipe(
-      S.annotateKey({ description: "That the day's calls are used, in the words an answer begins with" })
-    )
-  }).annotate({ identifier: "CatalogAllowanceUsedUp", description: "The day's calls are used: the rules answer" })
-) {}
-
-/** Whether a call was taken: the catalog's own union of the access context's two cases. */
-export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(Taken, UsedUp)).pipe(
-  S.annotate({ identifier: "CatalogAllowanceAnswer", description: "Whether a model call was taken" }),
-  S.toTaggedUnion("kind")
-)
-/** The decoded value of `AllowanceAnswer`. */
-export type AllowanceAnswer = typeof AllowanceAnswer.Type
-
-/** A call was taken. */
-export const taken: AllowanceAnswer = Taken.make({})
-/** The day's calls are used; `reason` says so. */
-export const usedUp = (reason: string): AllowanceAnswer => UsedUp.make({ reason })
 
 /** The words a twin says when its calls are used. */
 export const memoryUsedUpWords = "The day's AI calls are used"

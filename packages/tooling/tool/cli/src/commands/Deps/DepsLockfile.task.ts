@@ -1,0 +1,271 @@
+/**
+ * `deps lockfile`: bun.lock holds what every package.json asks for, so a fresh `bun install` changes nothing.
+ *
+ * bun's own `--frozen-lockfile` is not enough: bun 1.4.4 accepts a lockfile whose block for a workspace lacks a
+ * `workspace:*` dependency that workspace's package.json lists (5183962b reached main that way). So this resolves the
+ * lockfile again, `bun install --lockfile-only --offline`, and compares the result with bun.lock byte for byte.
+ *
+ * - **On a copy.** The root's package.json, bun.lock, bunfig.toml, every workspace's package.json, and every file the
+ *   manifests point at (a `file:` dependency or override, a patch in `patchedDependencies`) are copied to
+ *   `node_modules/.cache/beep/lockfile`, and bun runs there. The working tree is never written; the copy is removed
+ *   afterwards, whatever happened.
+ * - **Offline.** Every package is resolved from bun.lock and bun's cache, never the network: a package.json that asks
+ *   for a version the cache does not hold fails here, as `bun install --frozen-lockfile` would in CI.
+ * - **It only says.** When the lockfile is behind it fails with the lines a `bun install` would change, and the fix
+ *   (run `bun install`, commit bun.lock). It writes nothing.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import { Line, err, out } from "../../Report.schema.ts"
+
+const $I = $RepoCliId.create("commands/Deps/DepsLockfile.task")
+
+/**
+ * Where the copy is resolved, from the root: inside node_modules, which git and every turbo input leave out.
+ *
+ * @category constants
+ */
+export const lockfileScratch = "node_modules/.cache/beep/lockfile"
+
+const named = S.Record(S.String, S.Unknown)
+
+/**
+ * The parts of the root's package.json that point at files bun reads while it resolves.
+ *
+ * @category schemas
+ */
+export class LockInputs extends S.Class<LockInputs, { readonly brand: unique symbol }>($I`LockInputs`)(
+  {
+    patchedDependencies: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "Each patched package and the patch file bun applies to it" }),
+      S.withConstructorDefault(Effect.succeed({})),
+      S.withDecodingDefaultTypeKey(Effect.succeed({}))
+    ),
+    overrides: named.pipe(
+      S.annotateKey({ description: "The versions every workspace gets, some of them files" }),
+      S.withConstructorDefault(Effect.succeed({})),
+      S.withDecodingDefaultTypeKey(Effect.succeed({}))
+    ),
+    dependencies: named.pipe(
+      S.annotateKey({ description: "The root's run-time dependencies" }),
+      S.withConstructorDefault(Effect.succeed({})),
+      S.withDecodingDefaultTypeKey(Effect.succeed({}))
+    ),
+    devDependencies: named.pipe(
+      S.annotateKey({ description: "The root's development dependencies" }),
+      S.withConstructorDefault(Effect.succeed({})),
+      S.withDecodingDefaultTypeKey(Effect.succeed({}))
+    )
+  },
+  $I.annote("LockInputs", { description: "What in the root's package.json names a file bun reads to resolve" })
+) {}
+
+/** The encoded value of `LockInputs`, written out. */
+export declare namespace LockInputs {
+  export interface Encoded {
+    readonly patchedDependencies?: { readonly [x: string]: string }
+    readonly overrides?: { readonly [x: string]: unknown }
+    readonly dependencies?: { readonly [x: string]: unknown }
+    readonly devDependencies?: { readonly [x: string]: unknown }
+  }
+}
+
+/**
+ * What `deps lockfile` found: bun.lock is current, it is behind, or bun could not resolve it.
+ *
+ * @category schemas
+ */
+export const LockfileFinding = S.TaggedUnion({
+  Current: {
+    manifests: S.Int.pipe(S.annotateKey({ description: "How many package.json files were resolved" }))
+  },
+  Behind: {
+    changes: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The lines a `bun install` would change, as a diff without its file headers" })
+    )
+  },
+  Unresolved: {
+    output: S.String.pipe(S.annotateKey({ description: "What bun said, its last lines" }))
+  }
+}).pipe($I.annoteSchema("LockfileFinding", { description: "Whether bun.lock holds what every package.json asks" }))
+
+/**
+ * The decoded value of `LockfileFinding`.
+ *
+ * @category models
+ */
+export type LockfileFinding = typeof LockfileFinding.Type
+/** `LockfileFinding` on the wire. */
+export declare namespace LockfileFinding {
+  export type Current = Extract<LockfileFinding, { readonly _tag: "Current" }>
+  export namespace Current {
+    export interface Encoded {
+      readonly _tag: "Current"
+      readonly manifests: number
+    }
+  }
+  export type Behind = Extract<LockfileFinding, { readonly _tag: "Behind" }>
+  export namespace Behind {
+    export interface Encoded {
+      readonly _tag: "Behind"
+      readonly changes: ReadonlyArray<string>
+    }
+  }
+  export type Unresolved = Extract<LockfileFinding, { readonly _tag: "Unresolved" }>
+  export namespace Unresolved {
+    export interface Encoded {
+      readonly _tag: "Unresolved"
+      readonly output: string
+    }
+  }
+  export type Encoded = Current.Encoded | Behind.Encoded | Unresolved.Encoded
+}
+
+/**
+ * Every file a set of dependencies names with `file:`, from the root, given the folder of the package.json that
+ * holds them.
+ *
+ * @category rules
+ */
+export const fileTargets: {
+  (
+    dir: string,
+    join: (...segments: ReadonlyArray<string>) => string
+  ): (dependencies: { readonly [x: string]: unknown }) => ReadonlyArray<string>
+  (
+    dependencies: { readonly [x: string]: unknown },
+    dir: string,
+    join: (...segments: ReadonlyArray<string>) => string
+  ): ReadonlyArray<string>
+} = dual(
+  3,
+  (
+    dependencies: { readonly [x: string]: unknown },
+    dir: string,
+    join: (...segments: ReadonlyArray<string>) => string
+  ): ReadonlyArray<string> =>
+    A.flatMap(R.values(dependencies), (spec) =>
+      P.isString(spec) && Str.startsWith("file:")(spec) ? A.of(join(dir, Str.slice(5)(spec))) : A.empty<string>()
+    )
+)
+
+/**
+ * The lines of a `git diff` that say what changed: its file headers left out.
+ *
+ * @category rules
+ */
+export const changedLines = (diff: string): ReadonlyArray<string> =>
+  A.filter(
+    Str.split(diff, "\n"),
+    (line) =>
+      (Str.startsWith("+")(line) || Str.startsWith("-")(line) || Str.startsWith("@@")(line)) &&
+      !Str.startsWith("+++")(line) &&
+      !Str.startsWith("---")(line)
+  )
+
+/**
+ * Resolves a copy of the manifests and compares the lockfile bun writes with bun.lock.
+ *
+ * @category rules
+ */
+export const depsLockfile = Effect.fn("DepsLockfile.depsLockfile")(function* (): Effect.fn.Return<
+  ReadonlyArray<LockfileFinding>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const fromRoot = (file: string) => repo.join(repo.root, file)
+  const workspaces = yield* repo.workspaces
+  const inputs = yield* repo.json(LockInputs)(fromRoot("package.json"))
+  const manifests = A.map(workspaces, (workspace) => repo.relative(repo.join(workspace.dir, "package.json"), repo.root))
+  const pointed = A.flatten([
+    R.values(inputs.patchedDependencies),
+    fileTargets(inputs.overrides, ".", repo.join),
+    fileTargets(inputs.dependencies, ".", repo.join),
+    fileTargets(inputs.devDependencies, ".", repo.join),
+    A.flatMap(workspaces, (workspace) => {
+      const dir = repo.relative(workspace.dir, repo.root)
+      return A.appendAll(
+        fileTargets(workspace.manifest.dependencies ?? {}, dir, repo.join),
+        fileTargets(workspace.manifest.devDependencies ?? {}, dir, repo.join)
+      )
+    })
+  ])
+  const bunfig = (yield* repo.exists(fromRoot("bunfig.toml"))) ? ["bunfig.toml"] : A.empty<string>()
+  const files = A.dedupe(A.map(A.flatten([["package.json", "bun.lock"], bunfig, manifests, pointed]), repo.normalize))
+  const copy = fromRoot(lockfileScratch)
+
+  const resolve = Effect.gen(function* () {
+    yield* repo.remove(copy)
+    yield* Effect.forEach(
+      files,
+      (file) => Effect.flatMap(repo.bytes(fromRoot(file)), (data) => repo.writeBytes(repo.join(copy, file), data)),
+      { concurrency: 8, discard: true }
+    )
+    const answer = yield* repo.run("bun", ["install", "--lockfile-only", "--offline"], { cwd: copy })
+    if (answer.code !== 0) {
+      const said = A.takeRight(Str.split(Str.trim(`${answer.stdout}\n${answer.stderr}`), "\n"), 12)
+      return [LockfileFinding.cases.Unresolved.make({ output: A.join(said, "\n") })]
+    }
+    const committed = yield* repo.text(fromRoot("bun.lock"))
+    const resolved = yield* repo.text(repo.join(copy, "bun.lock"))
+    if (committed === resolved) return [LockfileFinding.cases.Current.make({ manifests: A.length(manifests) + 1 })]
+    const diff = yield* repo.run("git", [
+      "diff",
+      "--no-index",
+      "--no-color",
+      "-U0",
+      "--",
+      fromRoot("bun.lock"),
+      repo.join(copy, "bun.lock")
+    ])
+    return [LockfileFinding.cases.Behind.make({ changes: changedLines(diff.stdout) })]
+  })
+
+  return yield* resolve.pipe(
+    Effect.ensuring(
+      Effect.ignore(repo.remove(copy), {
+        log: "Debug",
+        message: `deps lockfile: the copy in ${lockfileScratch} was not removed; the next run removes it first`
+      })
+    )
+  )
+})
+
+/**
+ * What `deps lockfile` prints for a finding.
+ *
+ * @category rendering
+ */
+export const lockfileSentence: (finding: LockfileFinding) => Line = LockfileFinding.match({
+  Current: ({ manifests }) =>
+    out(`lockfile:check  bun.lock holds what the ${manifests} package.json files ask for: bun install changes nothing`),
+  Behind: ({ changes }) =>
+    err(
+      A.join(
+        [
+          "lockfile:check  bun.lock is behind the package.json files: a `bun install` would change these lines",
+          ...A.map(changes, (line) => `  ${line}`),
+          "Run `bun install` and commit bun.lock."
+        ],
+        "\n"
+      )
+    ),
+  Unresolved: ({ output }) =>
+    err(
+      `lockfile:check  bun could not resolve the package.json files from bun.lock and its cache, offline:\n${output}\nRun \`bun install\`, then commit bun.lock if it changed.`
+    )
+})

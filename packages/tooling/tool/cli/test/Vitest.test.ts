@@ -8,17 +8,24 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { inTree } from "./support/tree.ts"
 
 // The stand-in: the files it is given are its tests, `--root` its folder; a file named `hang` never ends.
-const standIn = `import { writeFileSync } from "node:fs"
+const standIn = `import { renameSync, writeFileSync, writeSync } from "node:fs"
+import { spawn } from "node:child_process"
 const args = process.argv.slice(2)
 const after = (flag) => args[args.indexOf(flag) + 1]
 const root = after("--root")
@@ -26,9 +33,22 @@ const output = args.find((arg) => arg.startsWith("--outputFile.json=")).slice("-
 const files = args.filter((arg) => arg.endsWith(".test.ts"))
 console.log("ran " + files.join(" "))
 if (files.some((file) => file.includes("hang"))) {
-  writeFileSync(root + "/pid", String(process.pid))
-  console.error("still proving the rule")
-  setInterval(() => {}, 1000)
+  process.on("SIGTERM", () => {
+    // Let Node reap the child when the group is signalled. Exit even if the child missed the signal.
+    setTimeout(() => process.exit(0), 300).unref()
+  })
+  setTimeout(() => {
+    const child = spawn(process.execPath, ["-e", "process.send('ready'); setInterval(() => {}, 1000)"], {
+      stdio: ["ignore", "ignore", "ignore", "ipc"]
+    })
+    // Reap the descendant before exiting, including when both receive the group signal.
+    child.once("exit", () => process.exit(0))
+    child.once("message", () => {
+      writeSync(2, "still proving the rule\\n")
+      writeFileSync(root + "/ready.tmp", JSON.stringify([process.pid, child.pid]))
+      renameSync(root + "/ready.tmp", root + "/ready.json")
+    })
+  }, 2100)
 } else {
   const test = { title: "it holds", fullName: "it holds", status: "passed", failureMessages: [] }
   const results = files.map((file) => ({ name: root + "/" + file, status: "passed", message: "", assertionResults: [test] }))
@@ -52,6 +72,17 @@ const withVitest = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.scoped
   )
 
+const ProcessIds = S.Tuple([S.Int, S.Int])
+
+const waitForReady = Effect.fn("test.waitForReady")(function* (
+  path: string
+): Effect.fn.Return<readonly [number, number], RepoError, Repo> {
+  const repo = yield* Repo
+  if (yield* repo.exists(path)) return yield* repo.json(ProcessIds)(path)
+  yield* Effect.sleep("20 millis")
+  return yield* waitForReady(path)
+})
+
 describe("the mutants' Vitest service", () => {
   it.live("reads the report vitest wrote, and keeps what it printed", () =>
     inTree(
@@ -60,9 +91,8 @@ describe("the mutants' Vitest service", () => {
         const repo = yield* Repo
         const vitest = yield* Vitest
         const copy = repo.join(repo.root, "copy")
-        const answer = yield* vitest.run({ copy, files: ["test/a.test.ts"], nice: 0, limit: 20 })
-        expect(answer.stopped).toBe(false)
-        expect(answer.exit).toEqual(O.some(0))
+        const answer = yield* vitest.run(Vitest.Request.make({ copy, files: ["test/a.test.ts"], nice: 0, limit: 20 }))
+        expect(Vitest.Answer.guards.Completed(answer) && answer.exit === 0).toBe(true)
         expect(O.map(answer.report, (report) => report.testResults.length)).toEqual(O.some(1))
         expect(Str.trim(answer.tail)).toBe("ran test/a.test.ts")
         const log = yield* repo.text(repo.join(copy, "vitest.log"))
@@ -78,31 +108,47 @@ describe("the mutants' Vitest service", () => {
         const repo = yield* Repo
         const vitest = yield* Vitest
         const copy = repo.join(repo.root, "copy")
-        const answer = yield* vitest.run({ copy, files: ["test/unhandled.test.ts"], nice: 0, limit: 20 })
-        expect(answer.exit).toEqual(O.some(1))
+        const answer = yield* vitest.run(
+          Vitest.Request.make({ copy, files: ["test/unhandled.test.ts"], nice: 0, limit: 20 })
+        )
+        expect(Vitest.Answer.guards.Completed(answer) && answer.exit === 1).toBe(true)
         expect(O.map(answer.report, (report) => report.testResults.length)).toEqual(O.some(1))
       }).pipe(withVitest)
     )
   )
 
-  it.live("stops a run at its limit with its process, and keeps what it printed before", () =>
+  it.effect("stops a run at its limit with its descendant, and keeps what it printed before", () =>
     inTree(
       tree,
       Effect.gen(function* () {
         const repo = yield* Repo
         const vitest = yield* Vitest
         const copy = repo.join(repo.root, "copy")
-        const answer = yield* vitest.run({ copy, files: ["test/hang.test.ts"], nice: 0, limit: 2 })
-        expect(answer.stopped).toBe(true)
-        expect(O.isNone(answer.exit)).toBe(true)
+        const ready = repo.join(copy, "ready.json")
+        yield* Effect.addFinalizer((exit) =>
+          Exit.isSuccess(exit)
+            ? Effect.void
+            : Effect.gen(function* () {
+                if (!(yield* repo.exists(ready))) return
+                const [leader, child] = yield* repo.json(ProcessIds)(ready)
+                yield* repo.run("kill", ["-TERM", String(child)])
+                yield* repo.run("kill", ["-TERM", String(leader)])
+              }).pipe(Effect.ignore)
+        )
+        const fiber = yield* vitest
+          .run(Vitest.Request.make({ copy, files: ["test/hang.test.ts"], nice: 0, limit: 2 }))
+          .pipe(Effect.forkScoped)
+        const pids = yield* TestClock.withLive(waitForReady(ready).pipe(Effect.timeout("8 seconds")))
+        yield* TestClock.adjust("2 seconds")
+        const answer = yield* Fiber.join(fiber)
+        expect(Vitest.Answer.guards.Stopped(answer)).toBe(true)
         expect(O.isNone(answer.report)).toBe(true)
         expect(Str.includes("ran test/hang.test.ts")(answer.tail)).toBe(true)
         expect(Str.includes("still proving the rule")(answer.tail)).toBe(true)
         const log = yield* repo.text(repo.join(copy, "vitest.log"))
         expect(Str.includes("still proving the rule")(log)).toBe(true)
-        const pid = yield* repo.text(repo.join(copy, "pid"))
-        const alive = yield* repo.run("kill", ["-0", Str.trim(pid)])
-        expect(alive.code).not.toBe(0)
+        const checks = yield* Effect.forEach(pids, (pid) => repo.run("kill", ["-0", String(pid)]), { concurrency: 1 })
+        expect(A.map(checks, ({ code }) => code === 0)).toEqual([false, false])
       }).pipe(withVitest)
     )
   )

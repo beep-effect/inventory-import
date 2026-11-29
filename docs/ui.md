@@ -13,17 +13,17 @@ Moved here from `CLAUDE.md` word for word on 2026-11-26 (goals/focus-and-frictio
 The house style for screens of dense business tables: quiet chrome, a hairline grid, numbers that line up, and colour
 only where it means something.
 
-- Components are in `packages/ui/src/components` (`@inventory/ui`) (shadcn, all installed). Compose them. Do not add another UI library.
+- Components are in `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`) (shadcn, all installed). Compose them. Do not add another UI library.
   `bun run check` holds this: a raw `button`, `input`, `select`, `textarea`, `label` or table outside `ui/` fails, and so
   does a colour, size or restyle that does not come from the theme (`docs/kit.md`, "The two design lints").
-- Colour comes from tokens in `packages/ui/src/theme.css` (`bg-background`, `text-muted-foreground`, `bg-success
+- Colour comes from tokens in `packages/foundation/ui-system/ui/src/theme.css` (`bg-background`, `text-muted-foreground`, `bg-success
   text-success-foreground`, and so on). No hex values, no Tailwind palette colours like `text-red-500`. Both themes
   must work. Colour carries meaning only: status, errors, negatives. The filled button, the mark and the focus ring
   are the brand's forest green; ticks, links and progress are ink. Nothing decorative: no glow, gradient or
   decorative colour.
 - Class names are in Tailwind's order, read from the theme (`sortTailwindcss` in `.oxfmtrc.json`, also inside `cn(...)`
   and `cva(...)`). `bun run format:check` refuses a class string out of order and `bun run format -- <files>` repairs
-  it; the copied components in `packages/ui/src/components` keep the order they came with.
+  it; the copied components in `packages/foundation/ui-system/ui/src/components` keep the order they came with.
 - **Type** is IBM Plex Sans for text, names, quantities and money. Codes are set in a monospace face (JetBrains Mono)
   whose 0 and O, and 1, l and I, cannot be confused, and numbers keep plain figures that line up.
 - **Red text is `text-destructive`.** `bg-danger text-danger-foreground` is the tinted pair for chips and cells;
@@ -51,7 +51,7 @@ only where it means something.
 - **AI output is a proposal.** It lands as Draft or Needs a decision, shows its reason, and the person confirms it.
   Show what the model did as past-tense lines ("Mapped 12 columns", "Flagged 3 rows").
 - Every async view has four states: loading (skeleton), empty (what to do next), error (what happened and what to
-  try), and data. Skeletons in the real boxes are in `@inventory/ui/Skeletons` (`packages/ui/src/Skeletons.component.tsx`).
+  try), and data. Skeletons in the real boxes are in `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`).
 - **Codes in `font-mono`**: a record's code, a SKU, a part number, a barcode, a lot or serial, a document number,
   anything a person compares character by character, wherever a table or card shows it. In `ReviewRegion` that is
   `code: true` on the column; elsewhere wrap the value in `Code`. Names, descriptions, quantities and money stay in the text face.
@@ -74,7 +74,7 @@ only where it means something.
   function for the component's life. `bun run check` refuses `useState`, `useReducer`, `useMemo`, `useCallback`,
   `useContext` and every effect hook in our own code, with no exception for effects, and refuses a `ref` that is not
   a DOM ref or a callback that stays the same across draws (`refs:check`). `useRef` is for a DOM node only. The
-  vendored kit (`packages/ui/src/components`, `packages/ui/src/hooks`) keeps its own.
+  vendored kit (`packages/foundation/ui-system/ui/src/components`, `packages/foundation/ui-system/ui/src/hooks`) keeps its own.
 - **Saved views** ("All 30", "Needs attention 7") are ghost `Button size="sm"` with `aria-pressed`; the button draws the
   selected one (`bg-muted`), so pass no class for it.
 - **Columns**: name, Status, Reason, then the file's columns, then Line. Reason text is ink; grey is for "Not set".

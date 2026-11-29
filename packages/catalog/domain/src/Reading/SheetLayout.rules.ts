@@ -118,8 +118,8 @@ const numberLike = /^[\s\d.,+\-$€£%()]*$/
 const hasDigit = /\d/
 /** A header cell is words: text that is not a number in disguise. */
 const isLabel = (cell: Cell): boolean =>
-  CellType.is.empty(cell.type) ||
-  (CellType.is.text(cell.type) && !(numberLike.test(cell.text) && hasDigit.test(cell.text)))
+  CellType.is.empty(cell.type)
+  || (CellType.is.text(cell.type) && !(numberLike.test(cell.text) && hasDigit.test(cell.text)))
 const totalWord = /^\s*(grand\s+|sub-?)?totals?\b/i
 
 /**
@@ -332,9 +332,9 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       continue
     }
     if (
-      A.isReadonlyArrayNonEmpty(pendingBlank) &&
-      filledCount(row) >= 2 &&
-      A.every(
+      A.isReadonlyArrayNonEmpty(pendingBlank)
+      && filledCount(row) >= 2
+      && A.every(
         row.cells,
         (cell) => CellType.is.empty(cell.type) || (CellType.is.text(cell.type) && !hasDigit.test(cell.text))
       )

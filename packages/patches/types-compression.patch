@@ -1,0 +1,34 @@
+Package: @types/compression
+Applies-to: 1.8.1
+Upstream: not yet reported
+Why: The typings say `compression()` returns Express's `RequestHandler`, whose request and response carry Express's
+  own members. The middleware reads only Node's request and response (headers, `setHeader`, `write`, `end`), so a
+  server that hands it those, such as Vite's Connect in `apps/inventory/vite.config.ts`, gets a type error (TS2345)
+  for a call that works, and the app had to make a compiler claim through `unsafeAssert` to use it. Typed as a handler
+  of Node's request and response, it is still one an Express app takes, since Express's request and response are
+  Node's with more members.
+Remove-when: DefinitelyTyped's `@types/compression` types the middleware against `http.IncomingMessage` and
+  `http.ServerResponse`. `bun run beep patches prove` then says this patch's test passes without it.
+Test: test/types-compression/01-a-node-handler/ANodeHandler.test.ts
+
+diff --git a/index.d.ts b/index.d.ts
+index aa1d4c3..48c4056 100644
+--- a/index.d.ts
++++ b/index.d.ts
+@@ -1,4 +1,5 @@
+ import express = require("express");
++import * as http from "http";
+ import * as zlib from "zlib";
+ 
+ // This module adds a res.flush() method to force the partially-compressed response to be flushed to the client.
+@@ -22,7 +23,9 @@ declare global {
+  *
+  * @see {@link https://github.com/expressjs/compression#compressionoptions|`compression([options]) documentation`}
+  */
+-declare function compression(options?: compression.CompressionOptions): express.RequestHandler;
++declare function compression(
++    options?: compression.CompressionOptions,
++): (req: http.IncomingMessage, res: http.ServerResponse, next: (err?: unknown) => void) => void;
+ 
+ declare namespace compression {
+     /**

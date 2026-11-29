@@ -1,3 +1,9 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
 /**
  * One test per member of every rule's finding union: the member, made with its own constructor, is a value of its schema
  * and prints its sentence.
@@ -5,12 +11,7 @@
  *
  * @packageDocumentation
  */
-
-import { describe, expect, it } from "@effect/vitest"
-import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
+import { expectTypeOf } from "vitest"
 
 import type { Line } from "../src/Report.schema.ts"
 import { OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
@@ -26,7 +27,11 @@ import {
 } from "../src/commands/Laws/EffectImports.schema.ts"
 import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
 import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.check.ts"
+import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
 import { ScreensFinding, screensSentence } from "../src/commands/Laws/Screens.check.ts"
+import type { TryFinding } from "../src/commands/Laws/Try.check.ts"
+import type { PromiseUse } from "../src/commands/Laws/internal/promiseCode.ts"
+import type { TryForm } from "../src/commands/Laws/internal/tryCode.ts"
 import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
 import { StrictFinding, strictSentence } from "../src/commands/Quality/Strict.check.ts"
 import { VendorCheckFinding, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
@@ -91,7 +96,10 @@ members<DeprecatedApisFinding>("laws deprecated-apis", DeprecatedApisFinding, de
 })
 
 members<CeilingsFinding>("quality ceilings", CeilingsFinding, ceilingsSentence, {
-  Ceiling: [CeilingsFinding.cases.Ceiling.make({ where: "packages/ui", ceiling: 52 }), "out:   packages/ui: 52"],
+  Ceiling: [
+    CeilingsFinding.cases.Ceiling.make({ where: "packages/foundation/ui-system/ui", ceiling: 52 }),
+    "out:   packages/foundation/ui-system/ui: 52"
+  ],
   Sum: [CeilingsFinding.cases.Sum.make({ sum: 666, cap: 678 }), "out: ceilings:check  sum 666, cap 678"],
   AboveCap: [
     CeilingsFinding.cases.AboveCap.make({ sum: 679, cap: 678 }),
@@ -204,11 +212,11 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
   ],
   UndeclaredThirdParty: [
     BoundariesFinding.cases.UndeclaredThirdParty.make({
-      where: "packages/ui/src/a.tsx",
+      where: "packages/foundation/ui-system/ui/src/a.tsx",
       imported: "use-callback-ref",
       name: "@inventory/ui"
     }),
-    "err:   packages/ui/src/a.tsx imports use-callback-ref, which @inventory/ui does not declare (add it where it is used)"
+    "err:   packages/foundation/ui-system/ui/src/a.tsx imports use-callback-ref, which @inventory/ui does not declare (add it where it is used)"
   ],
   TestOnly: [
     BoundariesFinding.cases.TestOnly.make({
@@ -263,14 +271,14 @@ members<ScreensFinding>("laws screens", ScreensFinding, screensSentence, {
   NoSource: [
     ScreensFinding.cases.NoSource.make({
       name: "@inventory/ui",
-      where: "packages/ui",
-      add: "../../../../packages/ui/src"
+      where: "packages/foundation/ui-system/ui",
+      add: "../../../../packages/foundation/ui-system/ui/src"
     }),
-    'err:   @inventory/ui has screens (packages/ui/src) and no `@source` line in apps/inventory/src/web/index.css: add @source "../../../../packages/ui/src";'
+    'err:   @inventory/ui has screens (packages/foundation/ui-system/ui/src) and no `@source` line in apps/inventory/src/web/index.css: add @source "../../../../packages/foundation/ui-system/ui/src";'
   ],
   NotListed: [
-    ScreensFinding.cases.NotListed.make({ name: "@inventory/ui", where: "packages/ui" }),
-    "err:   @inventory/ui has screens and is not in `screenPackages` in apps/inventory/vite.config.ts with its folder (packages/ui): the production stylesheet would lack its classes"
+    ScreensFinding.cases.NotListed.make({ name: "@inventory/ui", where: "packages/foundation/ui-system/ui" }),
+    "err:   @inventory/ui has screens and is not in `screenPackages` in apps/inventory/vite.config.ts with its folder (packages/foundation/ui-system/ui): the production stylesheet would lack its classes"
   ],
   NoPackage: [
     ScreensFinding.cases.NoPackage.make({ name: "@inventory/ghost", where: "packages/ghost" }),
@@ -507,4 +515,9 @@ members<EffectImportsFinding>("laws imports", EffectImportsFinding, effectImport
     }),
     `err:   src/a.ts:12  in a comment, re-export from "effect", a barrel. Re-export from the module's own path`
   ]
+})
+
+it("keeps Promise and try finding fields aligned with their scanners", () => {
+  expectTypeOf<Extract<PromiseFinding, { readonly use: PromiseUse }>["use"]>().toEqualTypeOf<PromiseUse>()
+  expectTypeOf<Extract<TryFinding, { readonly form: TryForm }>["form"]>().toEqualTypeOf<TryForm>()
 })

@@ -31,6 +31,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Sync.rules.ts"
+import { patchHeader, patchReadGuards } from "./Patches.schema.ts"
 import { PatchedManifest, notYetReported, patchesFolder } from "./Patches.schema.ts"
 import type { PatchFile, PatchSet, Refused } from "./PatchesRead.task.ts"
 import {
@@ -370,18 +371,20 @@ const ofItself = Effect.fn("PatchesCheck.ofItself")(function* (
   file: PatchFile
 ): Effect.fn.Return<ReadonlyArray<PatchesCheckFinding>, never, Repo> {
   const repo = yield* Repo
-  const test = O.map(file.read.header, (header) => `${patchesFolder}/${header.test}`)
+  const test = O.map(patchHeader(file.read), (header) => `${patchesFolder}/${header.test}`)
   const testThere = yield* O.match(test, {
     onNone: () => Effect.succeed(true),
     onSome: (path) => repo.exists(repo.join(repo.root, path))
   })
   return A.flatten([
     named.test(file.name) ? none : one(cases.BadName.make({ patch: file.file })),
-    file.read.hasHeader
-      ? A.map(file.read.missing, (field) => cases.MissingField.make({ patch: file.file, field }))
-      : one(cases.NoHeader.make({ patch: file.file })),
+    patchReadGuards.Absent(file.read)
+      ? one(cases.NoHeader.make({ patch: file.file }))
+      : patchReadGuards.Incomplete(file.read)
+        ? A.map(file.read.missing, (field) => cases.MissingField.make({ patch: file.file, field }))
+        : none,
     A.isReadonlyArrayEmpty(file.read.touched) ? one(cases.NoDiff.make({ patch: file.file })) : none,
-    O.match(file.read.header, {
+    O.match(patchHeader(file.read), {
       onNone: () => none,
       onSome: (header) =>
         header.upstream === notYetReported || address.test(header.upstream)
@@ -402,11 +405,14 @@ class TurboTasks extends S.Class<TurboTasks, { readonly brand: unique symbol }>(
       S.String,
       S.Struct({
         dependsOn: S.Array(S.String).pipe(
-          S.optionalKey,
-          S.annotateKey({ description: "The tasks this one waits for: `name`, `^name`, `package#name` or `//#name`" })
+          S.annotateKey({ description: "The tasks this one waits for: `name`, `^name`, `package#name` or `//#name`" }),
+          S.OptionFromOptionalKey
         )
       })
-    ).pipe(S.optionalKey, S.annotateKey({ description: "The tasks, a root task as //#name" }))
+    ).pipe(
+      S.annotateKey({ description: "The tasks, a root task as //#name" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
+    )
   },
   $I.annote("TurboTasks", { description: "Which task of a turbo.json waits for which" })
 ) {}
@@ -455,7 +461,7 @@ const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* (): Effect.fn.
   ): Effect.fn.Return<Record<string, ReadonlyArray<string>>, RepoError> {
     const text = yield* repo.text(absolute)
     const config = yield* decodeJsonc(TurboTasks)(repo.relative(absolute, repo.root), text)
-    return R.map(config.tasks ?? {}, (task) => task.dependsOn ?? A.empty<string>())
+    return R.map(config.tasks, (task) => O.getOrElse(task.dependsOn, A.empty<string>))
   })
   const root = yield* read(rootFile)
   const reaches = waits(root)
@@ -471,8 +477,10 @@ const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* (): Effect.fn.
       const text = yield* repo.text(absolute)
       const file = repo.relative(absolute, repo.root)
       const config = yield* decodeJsonc(TurboTasks)(file, text)
-      return A.flatMap(R.toEntries(config.tasks ?? {}), ([task, stated]) =>
-        stated.dependsOn === undefined || reaches(stated.dependsOn) ? none : one(cases.NotWaiting.make({ file, task }))
+      return A.flatMap(R.toEntries(config.tasks), ([task, stated]) =>
+        O.isNone(stated.dependsOn) || reaches(stated.dependsOn.value)
+          ? none
+          : one(cases.NotWaiting.make({ file, task }))
       )
     }),
     { concurrency: 1 }
@@ -494,7 +502,7 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
   const repo = yield* Repo
   const { sets, builtFiles } = yield* readPatches()
   const manifest = yield* repo.json(PatchedManifest)(repo.join(repo.root, "package.json"))
-  const registered = R.toEntries(manifest.patchedDependencies ?? {})
+  const registered = R.toEntries(manifest.patchedDependencies)
   const lockFile = repo.join(repo.root, "bun.lock")
   const lock = (yield* repo.exists(lockFile)) ? yield* repo.text(lockFile) : ""
 
@@ -561,7 +569,9 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
   // A test is one patch's: the first to name it keeps it, and each later one is told whose it is.
   const naming = A.flatMap(sets, (set) =>
     A.flatMap(set.patches, (file) =>
-      O.toArray(O.map(file.read.header, (header) => ({ patch: file.file, test: `${patchesFolder}/${header.test}` })))
+      O.toArray(
+        O.map(patchHeader(file.read), (header) => ({ patch: file.file, test: `${patchesFolder}/${header.test}` }))
+      )
     )
   )
   const shared = A.flatMap(naming, (one, index) =>

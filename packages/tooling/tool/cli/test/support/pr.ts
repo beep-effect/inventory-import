@@ -7,7 +7,9 @@
 
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -55,51 +57,54 @@ export const thread = (shown: {
   })
 
 /** A stand-in service, and what it was asked. */
-export interface StandInSources {
+interface SessionFixtureShape {
   readonly asked: Ref.Ref<ReadonlyArray<string>>
+  readonly table: Ref.Ref<SourceTable>
   readonly service: SessionSourcesShape
 }
 
 /** The stand-in sources, and the lookups they were asked, in order. */
-export const standInSources = Effect.fn("test.standInSources")(function* (
-  table: SourceTable
-): Effect.fn.Return<StandInSources> {
+const standInSources = Effect.fn("test.standInSources")(function* (): Effect.fn.Return<SessionFixtureShape> {
+  const table = yield* Ref.make<SourceTable>({})
   const asked = yield* Ref.make<ReadonlyArray<string>>(A.empty())
-  const ask = <A>(lookup: string, answer: O.Option<Answer<A>>, empty: A) =>
+  const ask = <A>(lookup: string, answer: (table: SourceTable) => Answer<A> | undefined, empty: A) =>
     Ref.update(asked, A.append(lookup)).pipe(
-      Effect.andThen(
-        O.match(answer, { onNone: () => Effect.succeed(empty), onSome: (found) => answered(lookup, found) })
+      Effect.andThen(Ref.get(table)),
+      Effect.flatMap((current) =>
+        O.match(O.fromUndefinedOr(answer(current)), {
+          onNone: () => Effect.succeed(empty),
+          onSome: (found) => answered(lookup, found)
+        })
       )
     )
   const t3Thread: SessionSourcesShape["t3Thread"] = (lookup) =>
     Ref.update(asked, A.append(`t3 ${lookup.threadId}`)).pipe(
-      Effect.andThen(
-        O.match(
-          O.flatMap(O.fromUndefinedOr(table.t3), (threads) => R.get(threads, lookup.threadId)),
-          {
-            onNone: () => Effect.fail(LookupFailed.make({ lookup: "t3 thread show", reason: "no such thread" })),
-            onSome: (answer) => answered("t3 thread show", answer)
-          }
-        )
-      )
+      Effect.andThen(Ref.get(table)),
+      Effect.flatMap((current) => {
+        const entry = O.flatMap(O.fromUndefinedOr(current.t3), (threads) => R.get(threads, lookup.threadId))
+        return O.match(entry, {
+          onNone: () => Effect.fail(LookupFailed.make({ lookup: "t3 thread show", reason: "no such thread" })),
+          onSome: (answer) => answered("t3 thread show", answer)
+        })
+      })
     )
   const claudeIndex: SessionSourcesShape["claudeIndex"] = () =>
-    ask("claudeIndex", O.fromUndefinedOr(table.claudeIndex), O.none())
+    ask("claudeIndex", (table) => table.claudeIndex, O.none())
   const claudeTitle: SessionSourcesShape["claudeTitle"] = () =>
-    ask("claudeTitle", O.fromUndefinedOr(table.claudeTitle), O.none())
+    ask("claudeTitle", (table) => table.claudeTitle, O.none())
   const claudeModel: SessionSourcesShape["claudeModel"] = () =>
-    ask("claudeModel", O.fromUndefinedOr(table.claudeModel), O.none())
-  const codexRoot: SessionSourcesShape["codexRoot"] = () =>
-    ask("codexRoot", O.fromUndefinedOr(table.codexRoot), O.none())
+    ask("claudeModel", (table) => table.claudeModel, O.none())
+  const codexRoot: SessionSourcesShape["codexRoot"] = () => ask("codexRoot", (table) => table.codexRoot, O.none())
   const codexIndexName: SessionSourcesShape["codexIndexName"] = () =>
-    ask("codexIndexName", O.fromUndefinedOr(table.codexIndexName), O.none())
+    ask("codexIndexName", (table) => table.codexIndexName, O.none())
   const titlesSetting: SessionSourcesShape["titlesSetting"] = ask(
     "titlesSetting",
-    O.fromUndefinedOr(table.titlesSetting),
+    (table) => table.titlesSetting,
     O.none()
   )
   return {
     asked,
+    table,
     service: SessionSources.of({
       t3Thread,
       claudeIndex,
@@ -110,6 +115,27 @@ export const standInSources = Effect.fn("test.standInSources")(function* (
       titlesSetting
     })
   }
+})
+
+/** The input table and evidence of the session stand-in for one test. */
+export class SessionFixture extends Context.Service<SessionFixture, SessionFixtureShape>()(
+  "@beep/repo-cli/test/support/pr/SessionFixture"
+) {}
+
+export const sessionFixtureLayer = Layer.effectContext(
+  Effect.map(standInSources(), (fixture) =>
+    Context.make(SessionSources, fixture.service).pipe(Context.add(SessionFixture, fixture))
+  )
+)
+
+/** Start a scenario with its own answers and empty lookup evidence. */
+export const seedSources = Effect.fn("test.seedSources")(function* (
+  table: SourceTable
+): Effect.fn.Return<SessionFixtureShape, never, SessionFixture> {
+  const fixture = yield* SessionFixture
+  yield* Ref.set(fixture.table, table)
+  yield* Ref.set(fixture.asked, [])
+  return fixture
 })
 
 /** `effect` with the session's variables set to `env` and nothing else. */
@@ -131,18 +157,18 @@ export const pullRequest = (fields: { readonly number: number; readonly body: st
   })
 
 /** A stand-in GitHub, and what it was asked to do. */
-export interface StandInGitHub {
+interface GitHubFixtureShape {
   readonly prs: Ref.Ref<ReadonlyArray<PullRequest>>
   readonly created: Ref.Ref<ReadonlyArray<NewPullRequest>>
   readonly writes: Ref.Ref<ReadonlyArray<{ readonly number: number; readonly body: string }>>
   readonly service: GitHubShape
 }
 
+export type StandInGitHub = GitHubFixtureShape
+
 /** A GitHub that holds pull requests in memory, and what it was asked to write. */
-export const standInGitHub = Effect.fn("test.standInGitHub")(function* (
-  open: ReadonlyArray<PullRequest>
-): Effect.fn.Return<StandInGitHub> {
-  const prs = yield* Ref.make<ReadonlyArray<PullRequest>>(open)
+const standInGitHub = Effect.fn("test.standInGitHub")(function* (): Effect.fn.Return<GitHubFixtureShape> {
+  const prs = yield* Ref.make<ReadonlyArray<PullRequest>>([])
   const created = yield* Ref.make<ReadonlyArray<NewPullRequest>>(A.empty())
   const writes = yield* Ref.make<ReadonlyArray<{ readonly number: number; readonly body: string }>>(A.empty())
   const openFor: GitHubShape["openFor"] = (branch) =>
@@ -176,3 +202,14 @@ export const standInGitHub = Effect.fn("test.standInGitHub")(function* (
   })
   return { prs, created, writes, service: GitHub.of({ openFor, view, create, setBody }) }
 })
+
+/** The in-memory pull requests and recorded calls for one test. */
+export class GitHubFixture extends Context.Service<GitHubFixture, GitHubFixtureShape>()(
+  "@beep/repo-cli/test/support/pr/GitHubFixture"
+) {}
+
+export const githubFixtureLayer = Layer.effectContext(
+  Effect.map(standInGitHub(), (fixture) =>
+    Context.make(GitHub, fixture.service).pipe(Context.add(GitHubFixture, fixture))
+  )
+)

@@ -13,18 +13,20 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
-import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/Change.read"
+import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import {
   RowDecision,
   RowDecisionFlags,
-  SavedDecisions,
   decisionFromFlags
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import { TakeBackState } from "@inventory/catalog-contract/Import/Import.read"
-import { ColumnMatch, MappingChoice, UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+} from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
+import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
@@ -36,7 +38,7 @@ import {
   storedSuggestion,
   suggestionFromStored,
   suggestionToStored
-} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"

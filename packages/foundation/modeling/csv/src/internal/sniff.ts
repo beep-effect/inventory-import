@@ -9,6 +9,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -21,11 +22,10 @@ export const SNIFF_WINDOW = 256 * 1024
 const PREVIEW = 10
 const PIECE = 4096
 
-const widthsWith = (
-  sample: string,
-  delimiter: CsvDelimiter,
-  limits: CsvReadOptions["limits"]
-): ReadonlyArray<number> => {
+const widthsWith: {
+  (delimiter: CsvDelimiter, limits: CsvReadOptions["limits"]): (sample: string) => ReadonlyArray<number>
+  (sample: string, delimiter: CsvDelimiter, limits: CsvReadOptions["limits"]): ReadonlyArray<number>
+} = dual(3, (sample: string, delimiter: CsvDelimiter, limits: CsvReadOptions["limits"]): ReadonlyArray<number> => {
   const config = MachineConfig.make({
     delimiter,
     quotes: "lenient",
@@ -50,7 +50,7 @@ const widthsWith = (
     if (endsAtBoundary) widths.push(1)
   }
   return A.take(widths, PREVIEW)
-}
+})
 
 /**
  * The detected delimiter, or none when no candidate splits the first records consistently into two or more cells.

@@ -44,7 +44,7 @@
     "version-sync": "bun packages/tooling/tool/cli/src/bin.main.ts version-sync",
     "config-sync": "bun packages/tooling/tool/cli/src/bin.main.ts config-sync",
     "config-sync:check": "bun packages/tooling/tool/cli/src/bin.main.ts config-sync --check",
-    "lockfile:check": "bun install --lockfile-only --frozen-lockfile --offline",
+    "lockfile:check": "bun packages/tooling/tool/cli/src/bin.main.ts deps lockfile",
     "private-paths:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws private-paths",
     "patches:check": "bun packages/tooling/tool/cli/src/bin.main.ts patches check",
     "patches:installed": "bun packages/tooling/tool/cli/src/bin.main.ts patches installed",
@@ -195,7 +195,8 @@
   },
   "patchedDependencies": {
     "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-449ba5c.tgz": "packages/patches/alchemy-domain.patch",
-    "cloudflare@5.2.0": "packages/patches/cloudflare.patch"
+    "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
+    "@types/compression@1.8.1": "packages/patches/types-compression.patch"
   },
   "trustedDependencies": [
     "esbuild",

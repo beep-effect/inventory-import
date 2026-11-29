@@ -10,6 +10,7 @@
 import * as A from "effect/Array"
 import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -35,20 +36,29 @@ const hex = (unit: number): string => Str.padStart(4, "0")(Str.toUpperCase(unit.
 const isHexDigit = (letter: string | undefined): boolean => letter !== undefined && /^[0-9A-Fa-f]$/.test(letter)
 
 /** Whether an Excel escape `_xHHHH_` starts at a place in a text, so its underscore must itself be escaped. */
-const escapeStartsAt = (text: string, at: number): boolean =>
-  text[at + 1] === "x" &&
-  isHexDigit(text[at + 2]) &&
-  isHexDigit(text[at + 3]) &&
-  isHexDigit(text[at + 4]) &&
-  isHexDigit(text[at + 5]) &&
-  text[at + 6] === "_"
+const escapeStartsAt: {
+  (at: number): (text: string) => boolean
+  (text: string, at: number): boolean
+} = dual(
+  2,
+  (text: string, at: number): boolean =>
+    text[at + 1] === "x" &&
+    isHexDigit(text[at + 2]) &&
+    isHexDigit(text[at + 3]) &&
+    isHexDigit(text[at + 4]) &&
+    isHexDigit(text[at + 5]) &&
+    text[at + 6] === "_"
+)
 
 /**
  * Text for an element. `&`, `<` and `>` become entities. With `cell`, a character XML cannot hold becomes Excel's
  * `_xHHHH_`, as does a carriage return, and an underscore that would read as such an escape is escaped itself;
  * without it, a tab or a line break becomes a character reference, which is what a formula or an attribute needs.
  */
-const escaped = (text: string, cell: boolean): string => {
+const escaped: {
+  (cell: boolean): (text: string) => string
+  (text: string, cell: boolean): string
+} = dual(2, (text: string, cell: boolean): string => {
   let out = ""
   for (let i = 0; i < text.length; i += 1) {
     const letter = text[i] ?? ""
@@ -71,11 +81,14 @@ const escaped = (text: string, cell: boolean): string => {
     else out += letter
   }
   return out
-}
+})
 
 const numberText = S.encodeResult(S.FiniteFromString)
 
-const cellXml = (cell: Cell, row: number, styleOf: (id: number) => number): Result.Result<string, S.SchemaError> => {
+const cellXml: {
+  (row: number, styleOf: (id: number) => number): (cell: Cell) => Result.Result<string, S.SchemaError>
+  (cell: Cell, row: number, styleOf: (id: number) => number): Result.Result<string, S.SchemaError>
+} = dual(3, (cell: Cell, row: number, styleOf: (id: number) => number): Result.Result<string, S.SchemaError> => {
   const reference = `${columnLetters(cell.column)}${row}`
   const style = styleOf(cell.format.id)
   const open = `<c r="${reference}"${style === 0 ? "" : ` s="${style}"`}`
@@ -92,9 +105,12 @@ const cellXml = (cell: Cell, row: number, styleOf: (id: number) => number): Resu
     Unreadable: ({ raw }) =>
       Result.succeed(`${open} t="e">${formula}<v xml:space="preserve">${escaped(raw, true)}</v></c>`)
   })
-}
+})
 
-const sheetXml = (sheet: Sheet, styleOf: (id: number) => number): Result.Result<string, S.SchemaError> => {
+const sheetXml: {
+  (styleOf: (id: number) => number): (sheet: Sheet) => Result.Result<string, S.SchemaError>
+  (sheet: Sheet, styleOf: (id: number) => number): Result.Result<string, S.SchemaError>
+} = dual(2, (sheet: Sheet, styleOf: (id: number) => number): Result.Result<string, S.SchemaError> => {
   const dimension = O.match(sheet.info.declared, {
     onNone: () => "",
     onSome: (range) => `<dimension ref="${XlsxRange.format(range)}"/>`
@@ -128,7 +144,7 @@ const sheetXml = (sheet: Sheet, styleOf: (id: number) => number): Result.Result<
       (Str.isEmpty(merges) ? "" : `<mergeCells count="${sheet.merges.length}">${merges}</mergeCells>`) +
       "</worksheet>"
   )
-}
+})
 
 /** The parts of a canonical workbook, each with its path in the archive. */
 export const partsOf = (
