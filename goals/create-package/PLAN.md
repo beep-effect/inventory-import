@@ -14,8 +14,8 @@ from: explorations/ideal-architecture
 | # | Step | Owner | Status |
 | --- | --- | --- | --- |
 | 0 | Three rounds answered and recorded; this packet | Benjamin, agent | done |
-| 1 | The input schema (name, family, layer, kind) and the name and folder it derives; the refusals, with tests | agent | todo |
-| 2 | The file plan as data, one family at a time, with the fast parity test against a sibling | agent | todo |
+| 1 | The input schema (name, family, layer, kind) and the name and folder it derives; the refusals, with tests | agent | done |
+| 2 | The file plan as data, one family at a time, with the fast parity test against a sibling | agent | doing |
 | 3 | The empty-shell proof: a slow test generates each family and layer and runs the laws and the type-check on it | agent | todo |
 | 4 | Registration: workspaces, `.fallowrc.jsonc`, the two screen lists, then `config-sync` and the install; `--dry-run` | agent | todo |
 | 5 | The command on `Root.command.ts`; a real run in a scratch worktree, then `bun run check` | agent | todo |
@@ -39,4 +39,13 @@ None.
 
 ## Choices made along the way
 
-None yet.
+- A request is checked whole before anything is read from the tree (`targetOf` in `CreatePackage.rules.ts`): the
+  name (small letters and digits, at most four words joined by hyphens, at most 40 characters, so `@beep/identity`
+  can spell its accessor), then the family, then its layer or kind. A layer or kind given to a family that takes none
+  is refused, not ignored.
+- A ui-system package's layers are the two the existing ones carry in `beep.layer`: `review` (`packages/review`) and
+  `library` (`packages/ui`).
+- A tooling package goes to `packages/tooling/tool/<name>` with `beep.kind` `tool`: the kind registry has only that
+  layer for tooling, the one sibling sits there, and beep-effect's layout uses `tooling/tool/` too.
+- A ui-system package goes to `packages/foundation/ui-system/<name>`, as SPEC's table says, though the two that exist
+  sit at `packages/ui` and `packages/review` (asked under Needs Benjamin in the hand-back).
