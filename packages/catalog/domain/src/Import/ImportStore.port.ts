@@ -12,6 +12,9 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -113,44 +116,81 @@ export declare namespace Draft {
   }
 }
 
+// The fields of a confirm as it is written: given on their own, so a generated write is drawn from them.
+const confirmWriteFields = {
+  draft: ImportId,
+  fileName: S.String.pipe(S.annotateKey({ description: "The import's file, for the audit line" })),
+  confirm: ConfirmId,
+  expected: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+    S.annotateKey({
+      description:
+        "The draft's revision the plan was worked out from: the confirm is written only while the draft is still at it"
+    })
+  ),
+  unsaved: DecisionDelta.pipe(
+    S.annotateKey({
+      description:
+        "The confirming person's own decisions not saved yet, already in the plan: saved under their name in the same write"
+    })
+  ),
+  // The stored items, created rows and suggestions the confirm's judgement of its decisions across a re-match read:
+  // the confirm is written only while they are still so. Given as the class itself, which an annotation would
+  // rebuild into a plain struct.
+  read: ItemsAsRead,
+  plan: ConfirmPlan,
+  itemIds: S.Array(ItemId).pipe(
+    S.annotateKey({ description: "One id per row the plan creates, in the plan's order, made by the handler" })
+  ),
+  audit: Activity.pipe(
+    S.annotateKey({ description: '"Imported items": its detail is filled in by the batch from what it counted' })
+  )
+}
+
+// A store pairs the rows the plan creates with the ids in order, and a pairing stops at the shorter list: with an id
+// missing, a ready row would be left out of the write without a word.
+const PairedWriteWire = S.Struct(confirmWriteFields).check(
+  S.makeFilter((write) => write.itemIds.length === A.filter(write.plan.rows, PlannedRow.guards.ready).length, {
+    description: "One id for each row the plan creates"
+  })
+)
+type PairedWriteShape = typeof PairedWriteWire.Type
+const isPairedWrite: (input: unknown) => input is PairedWriteShape = S.is(PairedWriteWire)
+
+// What a generated write is drawn from: every field but the ids, and some ids to start from. The rows the plan creates
+// are then counted, and one id given to each (a drawn one while they last), so every write generated is one a store
+// can be handed: a plan and ids drawn on their own almost never agree.
+class ConfirmWriteSource extends S.Opaque<ConfirmWriteSource, { readonly brand: unique symbol }>()(
+  S.Struct({ ...Struct.omit(confirmWriteFields, ["itemIds"]), drawnIds: confirmWriteFields.itemIds })
+) {}
+
+// The id a generated write gives its `index`th created row once the drawn ids run out: a version 4 UUID of its own.
+const generatedItemId = (index: number): ItemId =>
+  ItemId.make(`00000000-0000-4000-8000-${Str.padStart(12, "0")(index.toString(16))}`)
+
+// The wire's own check already holds that every created row has its id: the declaration is here for what it generates.
+const PairedWrite = S.declare(isPairedWrite, {
+  identifier: "PairedWrite",
+  description: "A confirm with one id for each row its plan creates",
+  expected: "a confirm with one id for each row its plan creates",
+  toCodecArbitrary: () =>
+    S.link<PairedWriteShape>()(ConfirmWriteSource, {
+      decode: SchemaGetter.transform((source: ConfirmWriteSource) => {
+        const { drawnIds, ...fields } = source
+        const itemIds = A.map(A.filter(source.plan.rows, PlannedRow.guards.ready), (_, index) =>
+          O.getOrElse(A.get(drawnIds, index), () => generatedItemId(index))
+        )
+        return { ...fields, itemIds }
+      }),
+      encode: SchemaGetter.forbiddenEncoding
+    })
+})
+
 /** One confirm, as it is written: its plan, the ids its new items take, and its audit line, in one atomic batch. */
 export class ConfirmWrite extends S.Opaque<ConfirmWrite, { readonly brand: unique symbol }>()(
-  S.Struct({
-    draft: ImportId,
-    fileName: S.String.pipe(S.annotateKey({ description: "The import's file, for the audit line" })),
-    confirm: ConfirmId,
-    expected: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
-      S.annotateKey({
-        description:
-          "The draft's revision the plan was worked out from: the confirm is written only while the draft is still at it"
-      })
-    ),
-    unsaved: DecisionDelta.pipe(
-      S.annotateKey({
-        description:
-          "The confirming person's own decisions not saved yet, already in the plan: saved under their name in the same write"
-      })
-    ),
-    // The stored items, created rows and suggestions the confirm's judgement of its decisions across a re-match read:
-    // the confirm is written only while they are still so. Given as the class itself, which an annotation would
-    // rebuild into a plain struct.
-    read: ItemsAsRead,
-    plan: ConfirmPlan,
-    itemIds: S.Array(ItemId).pipe(
-      S.annotateKey({ description: "One id per row the plan creates, in the plan's order, made by the handler" })
-    ),
-    audit: Activity.pipe(
-      S.annotateKey({ description: '"Imported items": its detail is filled in by the batch from what it counted' })
-    )
+  PairedWriteWire.pipe(S.decodeTo(PairedWrite)).annotate({
+    identifier: "ConfirmWrite",
+    description: "One confirm of an import, as it is written"
   })
-    // A store pairs the rows the plan creates with the ids in order, and a pairing stops at the shorter list: with
-    // an id missing, a ready row would be left out of the write without a word.
-    .check(
-      S.makeFilter((write) => write.itemIds.length === A.filter(write.plan.rows, PlannedRow.guards.ready).length, {
-        description: "One id for each row the plan creates"
-      })
-    )
-    .annotate({ identifier: "ConfirmWrite", description: "One confirm of an import, as it is written" })
 ) {}
 /** `ConfirmWrite` on the wire. */
 export declare namespace ConfirmWrite {

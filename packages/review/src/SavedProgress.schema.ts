@@ -107,7 +107,12 @@ export class StoredFile extends S.Opaque<StoredFile, { readonly brand: unique sy
     name: S.String.check(S.isMinLength(1), S.isMaxLength(255)).pipe(
       S.annotateKey({ description: "The file's name as it was chosen" })
     ),
-    size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "The file's size" })),
+    // A size as a File gives it is a safe integer, and only one is stored. The decoded `ByteSize` admits more, which
+    // the stored number cannot hold, so the check keeps the decoded side to what can be stored: no stored size reads
+    // differently, and a generated size is always one that can be written.
+    size: S.ByteSizeFromNumber.check(
+      S.isLessThanOrEqualToBigInt(BigInt(Number.MAX_SAFE_INTEGER), { expected: "a size a stored number can hold" })
+    ).pipe(S.annotateKey({ description: "The file's size" })),
     lastModified: S.DateTimeUtcFromMillis.pipe(S.annotateKey({ description: "When the file was last changed" })),
     sheet: S.OptionFromNullOr(S.String.check(S.isMinLength(1), S.isMaxLength(200))).pipe(
       S.annotateKey({ description: "The sheet the person picked; null for the first read" })

@@ -16,11 +16,13 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { Csv } from "@beep/csv/Csv"
 import { CsvFatal, InvalidUtf8, StrayQuote, UnterminatedQuote } from "@beep/csv/CsvDiagnostic"
 import { CsvParseError } from "@beep/csv/CsvError"
 import {
+  CsvCodecOptions,
   CsvDelimiter,
   CsvDetectEncoding,
   CsvFixedDelimiter,
@@ -64,8 +66,16 @@ describe("round trip", () => {
     }
   }
 
+  // The codec with a fixed delimiter, as the laws above read: the default one detects the delimiter, so a table whose
+  // cells are ";" and a line break is written with commas and read back split on ";". That one is held on one table.
+  it.effect("the Schema codec with a fixed delimiter round-trips every table", () =>
+    new TestSchema.Asserts(
+      Csv.fromString(CsvCodecOptions.make({ read: readWith(CsvWriteOptions.default.delimiter) }))
+    ).verifyRoundTripEffect(runs.arbitrary)
+  )
+
   it.effect(
-    "the Schema codec round-trips",
+    "the default Schema codec round-trips a table with a comma and quotes in a cell",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const table = CsvTable.make({
         records: [

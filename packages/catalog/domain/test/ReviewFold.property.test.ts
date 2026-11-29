@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { RowDecision, decisionOf } from "@inventory/catalog-contract/Import/Decision.payload"
 import { placeKept, placeLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"
@@ -250,13 +251,12 @@ describe("the fold, over any instances", () => {
     })
   )
 
-  it.effect.prop("a group's two texts carry its parts there and back", [S.Array(GeneratedPart)], ([parts]) =>
-    Effect.gen(function* () {
-      const patch = yield* S.encodeEffect(GroupPatches)(A.map(parts, (part) => part.patch))
-      const rows = yield* S.encodeEffect(GroupRows)(A.map(parts, (part) => part.rows))
-      const patches = yield* S.decodeEffect(GroupPatches)(patch)
-      const named = yield* S.decodeEffect(GroupRows)(rows)
-      expect(A.zipWith(patches, named, (patch, rows) => ({ patch, rows }))).toEqual(parts)
-    })
+  // Each text read back as it was written, in order: the n-th patch still goes with the n-th list of rows.
+  it.effect("a group's patches text carries its patches there and back", () =>
+    new TestSchema.Asserts(GroupPatches).verifyRoundTripEffect()
+  )
+
+  it.effect("a group's rows text carries the rows of each patch there and back", () =>
+    new TestSchema.Asserts(GroupRows).verifyRoundTripEffect()
   )
 })

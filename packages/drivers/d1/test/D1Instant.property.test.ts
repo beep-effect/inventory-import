@@ -7,35 +7,37 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
-import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { D1Instant } from "@beep/d1/D1Instant"
 
 const runs = { arbitrary: { runs: 500 } }
 const bound = S.encodeEffect(D1Instant)
 const read = S.decodeEffect(D1Instant)
+const instants = new TestSchema.Asserts(D1Instant)
 
 describe("a moment as D1 stores it", () => {
-  it.effect("includes both four-digit year endpoints and rejects their adjacent instants", () =>
+  // The first and the last moment with a four-digit year.
+  it.effect.each(["0000-01-01T00:00:00.000Z", "9999-12-31T23:59:59.999Z"])("reads %s and binds it as itself", (text) =>
     Effect.gen(function* () {
-      const endpoints = ["0000-01-01T00:00:00.000Z", "9999-12-31T23:59:59.999Z"]
-      const outside = ["-000001-12-31T23:59:59.999Z", "+010000-01-01T00:00:00.000Z"]
-      const instants = yield* Effect.forEach(endpoints, (text) => read(text), { concurrency: 1 })
-      const encoded = yield* Effect.forEach(instants, (instant) => bound(instant), { concurrency: 1 })
-      expect(encoded).toEqual(endpoints)
-      const decodeFailures = yield* Effect.forEach(outside, (text) => read(text).pipe(Effect.flip), { concurrency: 1 })
-      const encodeFailures = yield* Effect.forEach(
-        A.map(outside, DateTime.makeUnsafe),
-        (instant) => bound(instant).pipe(Effect.flip),
-        { concurrency: 1 }
-      )
-      expect(A.every(decodeFailures, S.isSchemaError)).toBe(true)
-      expect(A.every(encodeFailures, S.isSchemaError)).toBe(true)
+      const moment = DateTime.makeUnsafe(text)
+      yield* instants.decoding().succeedEffect(text, moment)
+      yield* instants.encoding().succeedEffect(moment, text)
     })
+  )
+
+  // The moment just outside each: written with a sign and six digits, which would sort before 1970.
+  it.effect.each(["-000001-12-31T23:59:59.999Z", "+010000-01-01T00:00:00.000Z"])(
+    "refuses to read %s, or to bind it",
+    (text) =>
+      Effect.gen(function* () {
+        expect(S.isSchemaError(yield* Effect.flip(read(text)))).toBe(true)
+        expect(S.isSchemaError(yield* Effect.flip(bound(DateTime.makeUnsafe(text))))).toBe(true)
+      })
   )
 
   it.effect.prop(
@@ -49,14 +51,5 @@ describe("a moment as D1 stores it", () => {
     runs
   )
 
-  it.effect.prop(
-    "reads back as the moment it was bound as",
-    [Arbitrary.schema(D1Instant)],
-    Effect.fnUntraced(function* ([moment]: readonly [D1Instant]): Effect.fn.Return<void, S.SchemaError> {
-      const text = yield* bound(moment)
-      const decoded = yield* read(text)
-      expect(DateTime.toEpochMillis(decoded)).toBe(DateTime.toEpochMillis(moment))
-    }),
-    runs
-  )
+  it.effect("reads back as the moment it was bound as", () => instants.verifyRoundTripEffect(runs.arbitrary))
 })

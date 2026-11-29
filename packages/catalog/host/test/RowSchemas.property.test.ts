@@ -8,8 +8,8 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
-import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
 import {
@@ -51,15 +51,7 @@ describe("every row schema generates only valid values", () => {
 })
 
 describe("the staged head as the store keeps it", () => {
-  it.effect.prop(
-    "a head written as JSON text reads back as the same head",
-    [Arbitrary.schema(StagedHeadJson)],
-    ([head]) =>
-      Effect.gen(function* () {
-        const text = yield* S.encodeEffect(StagedHeadJson)(head)
-        const read = yield* S.decodeEffect(StagedHeadJson)(text)
-        expect(read).toEqual(head)
-      }),
-    runs
+  it.effect("a head written as JSON text reads back as the same head", () =>
+    new TestSchema.Asserts(StagedHeadJson).verifyRoundTripEffect(runs.arbitrary)
   )
 })

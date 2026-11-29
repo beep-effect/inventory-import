@@ -11,6 +11,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { Instant } from "@inventory/kernel/Text"
 
@@ -49,15 +50,8 @@ describe("a moment the server recorded", () => {
     runs
   )
 
-  it.effect.prop(
-    "reads back as the moment it was written as",
-    [Arbitrary.schema(Instant)],
-    ([moment]) =>
-      Effect.gen(function* () {
-        const text = yield* written(moment)
-        const read = yield* S.decodeEffect(Instant)(text)
-        expect(DateTime.toEpochMillis(read)).toBe(DateTime.toEpochMillis(moment))
-      }),
-    runs
+  // Compared as moments are, by their milliseconds since 1970.
+  it.effect("reads back as the moment it was written as", () =>
+    new TestSchema.Asserts(Instant).verifyRoundTripEffect(runs.arbitrary)
   )
 })
