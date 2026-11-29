@@ -32,7 +32,9 @@ import type {
   DecisionRow,
   DraftCompared,
   DraftFact,
+  DraftStart,
   DraftStoreShape,
+  DraftUploadActivity,
   DraftWrite,
   HistoryRow,
   InputPlace
@@ -40,15 +42,15 @@ import type {
 import { DraftPlace, DraftRead, DraftStore } from "./DraftStore.port.ts"
 
 /**
- * What the drafts in memory hold, each by its import: the facts written, each row's decision, the history of acts on
- * rows in the order written, the parts its matches took back, its place, what its review is compared against, and the
- * place of every write already made.
+ * What each draft holds in memory: its start and upload Activity, facts, row decisions, acts in the order written,
+ * parts a match took back, its place, what its review is compared against, and the marks of completed writes.
  *
  * @category models
  * @since 0.0.0
  */
 export type DraftRowsState = {
-  readonly organizations: HashMap.HashMap<string, string>
+  readonly starts: HashMap.HashMap<string, DraftStart>
+  readonly activity: HashMap.HashMap<string, ReadonlyArray<DraftUploadActivity>>
   readonly facts: HashMap.HashMap<string, ReadonlyArray<DraftFact>>
   readonly decisions: HashMap.HashMap<string, HashMap.HashMap<RowKey, DecisionRow>>
   readonly history: HashMap.HashMap<string, ReadonlyArray<HistoryRow>>
@@ -65,7 +67,8 @@ export type DraftRowsState = {
  * @since 0.0.0
  */
 export const emptyDrafts: DraftRowsState = {
-  organizations: HashMap.empty(),
+  starts: HashMap.empty(),
+  activity: HashMap.empty(),
   facts: HashMap.empty(),
   decisions: HashMap.empty(),
   history: HashMap.empty(),
@@ -134,9 +137,13 @@ const applied = (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
   )
   return {
     ...state,
-    organizations: O.match(write.organizationId, {
-      onNone: () => state.organizations,
-      onSome: (organizationId) => HashMap.set(state.organizations, key, organizationId)
+    starts: O.match(write.start, {
+      onNone: () => state.starts,
+      onSome: (start) => HashMap.set(state.starts, key, start)
+    }),
+    activity: O.match(write.start, {
+      onNone: () => state.activity,
+      onSome: ({ activity }) => appended(state.activity, key, [activity])
     }),
     facts: appended(state.facts, key, write.facts),
     decisions: HashMap.set(state.decisions, key, rows),
@@ -167,7 +174,7 @@ export const writeOnce: {
  * @since 0.0.0
  */
 export interface DraftRowsMemoryShape {
-  /** The facts, rows, history, take-backs, places and marks, as the last batch left them. */
+  /** The drafts and Activity, as the last batch left them. */
   readonly ref: Ref.Ref<DraftRowsState>
 }
 
@@ -205,7 +212,7 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
       importId: string
     ): Effect.fn.Return<O.Option<string>> {
       const state = yield* Ref.get(ref)
-      return HashMap.get(state.organizations, importId)
+      return O.map(HashMap.get(state.starts, importId), (start) => start.organizationId)
     })
     const facts: DraftStoreShape["facts"] = Effect.fn("DraftStore.facts")(function* (
       importId: string
@@ -233,6 +240,7 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
         onSome: (rows) => rows.pipe(HashMap.values, A.fromIterable, A.sort(byRow))
       })
       return DraftRead.make({
+        start: HashMap.get(state.starts, importId),
         decisions: rows,
         takenBack: O.match(HashMap.get(state.takenBack, importId), { onNone: A.empty<TakenBack>, onSome: identity }),
         place: O.match(HashMap.get(state.places, importId), { onNone: () => asStaged, onSome: identity })

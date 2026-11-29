@@ -77,7 +77,7 @@ import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import type { Review } from "../Review/Review.rules.ts"
-import { carryDecisions, firstDecisions, noHistory, review, ruleFixes } from "../Review/Review.rules.ts"
+import { carryDecisions, needsAtStart, noHistory, review, ruleFixes } from "../Review/Review.rules.ts"
 import { stagingProblem } from "../Staging/Staging.rules.ts"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
@@ -948,16 +948,7 @@ export const importsEndpoints = Effect.gen(function* () {
       () => stagingProblem({ fileName: head.fileName, rowCount: table.rows.length, columnCount: head.columns.length })
     )
     if (O.isSome(problem)) return Result.fail(problem.value)
-    const start = review({
-      table,
-      choices: [],
-      decisions: firstDecisions({ table, choices: [], mode: ruleFixes, itemsOf }),
-      storedItems: [],
-      createdIds: [],
-      suggestions: [],
-      itemsOf
-    })
-    yield* imports.finishUpload(upload, actor, start.counts.needs)
+    yield* imports.finishUpload(upload, actor, needsAtStart({ table, itemsOf }))
     // Another request finished it in between (a double send): either way the import now exists, or the upload
     // was cancelled meanwhile and there is nothing.
     const draft = yield* imports.find(upload.id, actor.organizationId)

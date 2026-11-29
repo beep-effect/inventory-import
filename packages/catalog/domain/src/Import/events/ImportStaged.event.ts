@@ -11,16 +11,23 @@ import * as Domain from "@alchemy.run/domain"
 
 import * as ImportState from "../Import.state.ts"
 import { Columns } from "../values/Columns.value.ts"
+import { StagedFileName } from "../values/StagedFileName.value.ts"
 
 /**
- * A file was staged for review: how many rows it has and which column fills each field by its heading.
+ * A file was staged for review, with its name, row count and columns matched by heading.
  *
  * @category events
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ImportStaged",
-  { organizationId: S.String, rows: S.Natural, columns: Columns, by: S.String },
+  {
+    organizationId: S.String,
+    fileName: StagedFileName.annotateKey({ description: "The file's name when it was staged" }),
+    rows: S.Natural,
+    columns: Columns,
+    by: S.String
+  },
   { description: "A file was staged for review" }
 ) {}
 
@@ -38,7 +45,7 @@ export class Event extends Domain.Event(
  * import * as ImportState from "../Import.state.ts"
  * import * as ImportStaged from "./ImportStaged.event.ts"
  *
- * const staged = ImportStaged.Event.make({ organizationId: "org-1", rows: 120, columns: "sku=A", by: "member-1" })
+ * const staged = ImportStaged.Event.make({ organizationId: "org-1", fileName: "items.csv", rows: 120, columns: "sku=A", by: "member-1" })
  * const after = ImportStaged.evolve(ImportState.Unstaged.make({}), staged)
  *
  * if (ImportState.guards.Open(after)) {

@@ -48,10 +48,12 @@ import { Session } from "../Actor/Session.middleware.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
 import { mayRead, notThere, organizationOf } from "../Import/ImportReader.rules.ts"
+import { ImportStatus } from "../Import/ImportStatus.view.ts"
+import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import { ColumnsAt, MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
 import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
-import { carryDecisions, firstDecisions, itemsOfRow, review, ruleFixes } from "../Review/Review.rules.ts"
+import { carryDecisions, itemsOfRow, needsAtStart, review, ruleFixes } from "../Review/Review.rules.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { DraftRows } from "./DraftRows.projection.ts"
 import { DecisionRow, DraftFact, DraftPlace, DraftStore } from "./DraftStore.port.ts"
@@ -234,6 +236,7 @@ export const ImportReviewLive = ImportReview.toLayer(
     const store = yield* DraftStore
     const sessions = yield* SessionLookup
     const imports = yield* Import
+    const status = yield* ImportStatus
     return Effect.fn("ImportReview")(function* ({
       importId
     }): Effect.fn.Return<ImportReviewRead, ImportNotFound, CurrentActor> {
@@ -244,6 +247,20 @@ export const ImportReviewLive = ImportReview.toLayer(
       const facts = yield* store.facts(importId)
       const compared = yield* store.compared(importId)
       const { table } = compared
+      // A read without a receipt can come before DraftRows has written the start: it is read from the committed
+      // staging, with the same initial review.
+      const start = yield* O.match(written.start, {
+        onSome: (recorded) => Effect.succeed({ fileName: recorded.fileName, needsAtStart: recorded.needsAtStart }),
+        onNone: Effect.fnUntraced(function* (): Effect.fn.Return<
+          { readonly fileName: string; readonly needsAtStart: number },
+          ImportNotFound
+        > {
+          const page = yield* status.list(Import.ref(importId), { take: 1 })
+          const first = A.head(page.entries)
+          if (O.isNone(first) || !S.is(ImportStaged.Event)(first.value.event)) return yield* notThere
+          return { fileName: first.value.event.fileName, needsAtStart: needsAtStart({ table, itemsOf: itemsOfRow }) }
+        })
+      })
       const columnsAt = columnsUpTo(facts, written.place)
       // A file of no columns is what the memory twin answers for an import it holds no file for (`noFile`): no column
       // to choose, so no choices, and no head built, since a staged head has one column at least.
@@ -259,27 +276,17 @@ export const ImportReviewLive = ImportReview.toLayer(
         itemsOf: itemsOfRow
       })
       const current = review({ ...compared, choices, decisions, itemsOf: itemsOfRow })
-      // What needed the person when the file was staged: the staging's own review, as the upload's finish worked it.
-      const atStart = review({
-        table,
-        choices: [],
-        decisions: firstDecisions({ table, choices: [], mode: ruleFixes, itemsOf: itemsOfRow }),
-        storedItems: [],
-        createdIds: [],
-        suggestions: [],
-        itemsOf: itemsOfRow
-      })
       return ImportReviewRead.make({
         place: written.place,
         decisions: written.decisions,
         takenBack: written.takenBack,
         columnsAt,
-        fileName: table.fileName,
+        fileName: start.fileName,
         choices,
         mapping: current.mapping,
         unusedColumns: current.unusedColumns,
         progress: ReviewProgress.make({
-          needsAtStart: atStart.counts.needs,
+          needsAtStart: start.needsAtStart,
           needs: current.counts.needs,
           decision: current.counts.decision,
           cannot: current.counts.cannot,

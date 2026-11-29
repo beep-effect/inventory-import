@@ -1,7 +1,7 @@
 /**
  * Each act of an import's review written where its rows are stored: every row's decision as it reads now, the history
- * of every act on a row, what each match took back, and the import's place. Keyed by the import, so the handler is
- * given one import's inputs at a time; each import is one batch of the store, never across imports. Delivery is at
+ * of every act on a row, what each match took back, and the import's start, upload Activity and place. The handler
+ * gets one import's inputs at a time and writes them in one batch. Delivery is at
  * least once, so every write carries its event's place and the store writes each place once (decision 18).
  *
  * An act on a group is two events on two streams, the import's `GroupCounted` and the group's `GroupDecided`, and the
@@ -50,8 +50,9 @@ import { MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
 import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import type { OutOfForce } from "../Import/values/OutOfForce.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
-import { itemsOfRow } from "../Review/Review.rules.ts"
+import { itemsOfRow, needsAtStart } from "../Review/Review.rules.ts"
 import { GroupPatches, GroupRows, Part } from "../Review/ReviewFold.rules.ts"
+import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import type { DraftCompared, DraftStanding } from "./DraftStore.port.ts"
@@ -59,7 +60,9 @@ import {
   DecisionRow,
   DraftFact,
   DraftPlace,
+  DraftStart,
   DraftStore,
+  DraftUploadActivity,
   DraftWrite,
   HistoryRow,
   InputPlace
@@ -97,7 +100,7 @@ export class DraftRows extends Domain.Projection(
   },
   {
     description:
-      "Each row's decision of an import as it reads now, the history of its acts, what its matches took back and its place"
+      "The draft's start, upload Activity and place, its row decisions and history, and what its matches took back"
   }
 ) {}
 
@@ -406,7 +409,19 @@ export const writesOf = (input: {
     writes.push(
       DraftWrite.make({
         importId: one.key.id,
-        organizationId: isStaged(event) ? O.some(event.organizationId) : O.none(),
+        start: isStaged(event)
+          ? O.some(
+              DraftStart.make({
+                organizationId: event.organizationId,
+                fileName: event.fileName,
+                needsAtStart: needsAtStart({ table: input.compared.table, itemsOf: itemsOfRow }),
+                activity: DraftUploadActivity.make({
+                  by: event.by,
+                  ...uploadedLine({ fileName: event.fileName, rowCount: event.rows })
+                })
+              })
+            )
+          : O.none(),
         place: InputPlace.make({ stream: one.envelope.stream, seq: one.envelope.seq }),
         facts: added,
         decisions: A.getSomes(A.map(rows, ({ written }) => written)),

@@ -714,7 +714,13 @@ describe("the columns at each matching, from the import's events", () => {
     Effect.gen(function* () {
       const text = (choices: ReadonlyArray<MappingChoice>) =>
         S.encodeEffect(ColumnsText)(columnsUnder(reviewed, choices))
-      const staged = ImportStaged.Event.make({ organizationId: "org-1", rows: 5, columns: yield* text([]), by: "m" })
+      const staged = ImportStaged.Event.make({
+        organizationId: "org-1",
+        fileName: "items.csv",
+        rows: 5,
+        columns: yield* text([]),
+        by: "m"
+      })
       const matched = ColumnMatched.Event.make({
         change: 4,
         matching: 1,

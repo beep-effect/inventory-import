@@ -38,8 +38,16 @@ import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.mode
 import type { DraftRowsMemoryShape } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftRowsMemory, DraftStoreMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftCompared, DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
-import { DecisionRow, DraftFact, DraftPlace, DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
-import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
+import {
+  DecisionRow,
+  DraftFact,
+  DraftPlace,
+  DraftStore,
+  DraftUploadActivity
+} from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { ColumnsText } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -161,6 +169,7 @@ type Hosted = {
   readonly clientsAs: (session: Layer.Layer<Session>) => Effect.Effect<Clients, never, Scope.Scope>
   readonly remove: (who: Actor) => Effect.Effect<void>
   readonly written: DraftRowsMemoryShape["ref"]
+  readonly commits: () => number
 }
 
 /**
@@ -176,9 +185,10 @@ const hostedOn = Effect.fnUntraced(function* (
     ...state,
     compared: HashMap.set(state.compared, importId, compared)
   }))
+  const memory = InMemory.make()
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
-      Layer.provide(InMemory.make().layer),
+      Layer.provide(memory.layer),
       Layer.provide(recordOf(removed)),
       Layer.provide(itemRowsMemory),
       Layer.provide(Layer.succeedContext(store))
@@ -196,7 +206,12 @@ const hostedOn = Effect.fnUntraced(function* (
     }
   })
   const remove = (who: Actor) => Ref.update(removed, HashSet.add(who.memberId))
-  return { clientsAs, remove, written: Context.get(store, DraftRowsMemory).ref }
+  return {
+    clientsAs,
+    remove,
+    written: Context.get(store, DraftRowsMemory).ref,
+    commits: () => memory.control.commits.length
+  }
 })
 
 /** The draft rows' twin in memory, as every other test of the model gives it. */
@@ -206,7 +221,12 @@ const drafts = DraftStoreMemory.pipe(Layer.provideMerge(DraftRowsMemory.layer))
 const staged = Effect.gen(function* () {
   const host = yield* hostedOn(drafts)
   const asAna = yield* host.clientsAs(sessionAs(ana))
-  const receipt = yield* asAna.server.StageImport({ importId, rows: 20, columns: columnsByHeading })
+  const receipt = yield* asAna.server.StageImport({
+    importId,
+    fileName: "items.csv",
+    rows: 20,
+    columns: columnsByHeading
+  })
   return { ...host, asAna, receipt }
 })
 
@@ -238,6 +258,89 @@ const leaveOutThreeAndFour = {
   count: 2,
   label: "2 rows"
 }
+
+describe("StageImport through CatalogServerApi", () => {
+  // Deliberately differs from the comparison table's name so the review must read the event's name.
+  const upload = { importId, fileName: "November stock.csv", rows: 3, columns: columnsByHeading }
+  const finish = { commandId: importId }
+
+  it.effect("the same command id returns the original receipt and records one staging event", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const host = yield* hostedOn(drafts)
+        const { member, server } = yield* host.clientsAs(sessionAs(ana))
+        const withPadding = { ...upload, fileName: `  ${upload.fileName}  ` }
+        const first = yield* server.StageImport(withPadding, { ...finish, consistency: "strong" })
+        const again = yield* server.StageImport(withPadding, finish)
+        expect(again).toEqual(first)
+        const history = yield* member.ImportStatus.list(importId, { atLeast: again.commits })
+        expect(A.map(history.entries, (entry) => entry.event)).toEqual([
+          ImportStaged.Event.make({
+            organizationId: ana.organizationId,
+            fileName: upload.fileName,
+            rows: upload.rows,
+            columns: upload.columns,
+            by: ana.memberId
+          })
+        ])
+        expect(host.commits()).toBe(1)
+      })
+    )
+  )
+
+  it.effect("a viewer cannot stage a file", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const host = yield* hostedOn(drafts)
+        const { server } = yield* host.clientsAs(sessionAs(priya))
+        const refused = yield* Effect.flip(server.StageImport(upload, finish))
+        expect(refused).toEqual(NotPermitted.make({ required: "editor" }))
+        expect(host.commits()).toBe(0)
+      })
+    )
+  )
+
+  it.effect("a second command id for the same import is refused", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const host = yield* hostedOn(drafts)
+        const { server } = yield* host.clientsAs(sessionAs(ana))
+        yield* server.StageImport(upload, finish)
+        const refused = yield* Effect.flip(server.StageImport(upload, { commandId: "second-finish" }))
+        expect(refused).toEqual(AlreadyStaged.make({}))
+        expect(host.commits()).toBe(1)
+      })
+    )
+  )
+
+  it.effect("staging opens the named draft at change 0 with the initial count and one upload Activity line", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const host = yield* hostedOn(drafts)
+        const { member, server } = yield* host.clientsAs(sessionAs(ana))
+        const receipt = yield* server.StageImport(upload, finish)
+        const read = yield* member.ImportReview({ importId }, { atLeast: receipt.commits })
+        expect(read.place).toEqual(DraftPlace.make({ standing: "open", change: 0 }))
+        expect(read.fileName).toBe("November stock.csv")
+        expect(read.progress.needsAtStart).toBe(3)
+        const written = yield* Ref.get(host.written)
+        expect(HashMap.get(written.starts, importId)).toMatchObject({
+          value: { fileName: "November stock.csv", needsAtStart: 3 }
+        })
+        expect(HashMap.get(written.places, importId)).toEqual(O.some(read.place))
+        expect(HashMap.get(written.activity, importId)).toEqual(
+          O.some([
+            DraftUploadActivity.make({
+              by: ana.memberId,
+              action: "Uploaded a file",
+              detail: "November stock.csv: 3 rows staged, nothing imported yet"
+            })
+          ])
+        )
+      })
+    )
+  )
+})
 
 describe("ImportReview, read right after the act it follows", () => {
   it.effect("a fresh import: no row decided, change 0, the staging's columns, and what it is compared against", () =>
@@ -364,9 +467,14 @@ describe("ImportReview, on an import the twin holds no file for", () => {
   it.effect("reads as a file of no columns: no choices, nothing to count, and no defect", () =>
     Effect.gen(function* () {
       const { asAna } = yield* staged
-      const receipt = yield* asAna.server.StageImport({ importId: noFileStaged, rows: 2, columns: columnsByHeading })
+      const receipt = yield* asAna.server.StageImport({
+        importId: noFileStaged,
+        fileName: "items.csv",
+        rows: 2,
+        columns: columnsByHeading
+      })
       const read = yield* asAna.member.ImportReview({ importId: noFileStaged }, { atLeast: receipt.commits })
-      expect(read.fileName).toBe("")
+      expect(read.fileName).toBe("items.csv")
       expect(read.choices).toEqual([])
       expect(read.progress.rows).toBe(0)
     }).pipe(Effect.scoped)
@@ -430,11 +538,17 @@ describe("ImportReview, when the rows do not come", () => {
       Effect.gen(function* () {
         const host = yield* hostedOn(stalled)
         const asAna = yield* host.clientsAs(sessionAs(ana))
-        const receipt = yield* asAna.server.StageImport({ importId, rows: 20, columns: columnsByHeading })
+        const receipt = yield* asAna.server.StageImport({
+          importId,
+          fileName: "items.csv",
+          rows: 20,
+          columns: columnsByHeading
+        })
         const late = yield* answer(asAna.member.ImportReview({ importId }, { atLeast: receipt.commits }))
         expect(late).toEqual({ refused: "ConsistencyTimeout" })
-        // Read without waiting, it answers what is written: nothing, as staged.
+        // Without a receipt, the initial reading uses the committed staging before DraftRows has written it.
         const now = yield* asAna.member.ImportReview({ importId })
+        expect(now.fileName).toBe("items.csv")
         expect(now.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
       }).pipe(Effect.scoped),
     { timeout: 30_000 }

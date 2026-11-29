@@ -24,6 +24,7 @@ import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 
 import { Columns } from "../Import/values/Columns.value.ts"
+import { StagedFileName } from "../Import/values/StagedFileName.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { Change } from "../values/Change.value.ts"
 import { Flags } from "../values/Flags.value.ts"
@@ -327,11 +328,59 @@ export declare namespace DraftPlace {
 }
 
 /**
+ * The line written when the file is staged. The adapter looks up the member's name when writing it.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class DraftUploadActivity extends S.Opaque<DraftUploadActivity, { readonly brand: unique symbol }>()(
+  S.Struct({
+    by: S.String.annotateKey({ description: "The member who staged the file" }),
+    action: S.Literal("Uploaded a file").annotateKey({ description: "The title shown in Activity" }),
+    detail: S.String.annotateKey({ description: "The staged file name and row count shown in Activity" })
+  }).annotate({ description: "The Activity line for a staged upload" })
+) {}
+
+/** `DraftUploadActivity` on the wire. */
+export declare namespace DraftUploadActivity {
+  export interface Encoded {
+    readonly by: string
+    readonly action: "Uploaded a file"
+    readonly detail: string
+  }
+}
+
+/**
+ * What staging writes with the draft's initial place and its Activity line.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class DraftStart extends S.Opaque<DraftStart, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: S.String.annotateKey({ description: "The organization the import was staged in" }),
+    fileName: StagedFileName.annotateKey({ description: "The file name recorded at staging" }),
+    needsAtStart: S.Natural.annotateKey({ description: "Rows that needed a decision when the file was staged" }),
+    activity: DraftUploadActivity
+  }).annotate({ description: "The draft's starting details and upload Activity" })
+) {}
+
+/** `DraftStart` on the wire. */
+export declare namespace DraftStart {
+  export interface Encoded {
+    readonly organizationId: string
+    readonly fileName: StagedFileName.Encoded
+    readonly needsAtStart: number
+    readonly activity: DraftUploadActivity.Encoded
+  }
+}
+
+/**
  * **Details**
  *
  * What one input of `DraftRows` writes for its import: the facts it adds, the decisions of the rows it touched (and
  * the rows that hold none now), the act it adds to the history, the parts a match took back that it names, and the
- * import's place after it.
+ * import's place after it. Staging adds the draft's start and upload Activity to that same write.
  *
  * **Gotchas**
  *
@@ -343,10 +392,7 @@ export declare namespace DraftPlace {
 export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique symbol }>()(
   S.Struct({
     importId: ImportKey.pipe(S.annotateKey({ description: "The import written" })),
-    organizationId: S.String.pipe(
-      S.annotateKey({ description: "The import's organization at staging" }),
-      S.OptionFromOptionalKey
-    ),
+    start: DraftStart.pipe(S.OptionFromOptionalKey),
     place: InputPlace,
     facts: S.Array(DraftFact).pipe(S.annotateKey({ description: "The facts the input adds" })),
     decisions: S.Array(DecisionRow).pipe(S.annotateKey({ description: "Each touched row's decision as it reads now" })),
@@ -367,7 +413,7 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
 export declare namespace DraftWrite {
   export interface Encoded {
     readonly importId: string
-    readonly organizationId?: string
+    readonly start?: DraftStart.Encoded
     readonly place: InputPlace.Encoded
     readonly facts: ReadonlyArray<DraftFact.Encoded>
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>
@@ -382,8 +428,8 @@ export declare namespace DraftWrite {
  * **Details**
  *
  * What `DraftRows` has written of one import, as `ImportReview` reads it: every row that holds a decision, as it reads
- * now, the parts its matches took back, and its place. An import nothing was written for yet reads as staged: no row,
- * nothing taken back, change 0, open.
+ * now, the parts its matches took back, its place and its recorded start. An import nothing was written for has no
+ * start, rows or take-backs and its place defaults to change 0, open.
  *
  * **Gotchas**
  *
@@ -398,9 +444,10 @@ export class DraftRead extends S.Opaque<DraftRead, { readonly brand: unique symb
       S.annotateKey({ description: "Every row that holds a decision, as it reads" })
     ),
     takenBack: S.Array(TakenBack).pipe(S.annotateKey({ description: "The parts the import's matches took back" })),
-    place: DraftPlace
+    place: DraftPlace,
+    start: DraftStart.pipe(S.OptionFromOptionalKey)
   }).annotate({
-    description: "What is written of one import's review: its rows, what its matches took back, its place"
+    description: "The draft's start, its rows, what its matches took back and its place"
   })
 ) {}
 /**
@@ -414,6 +461,7 @@ export declare namespace DraftRead {
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>
     readonly takenBack: ReadonlyArray<TakenBack.Encoded>
     readonly place: DraftPlace.Encoded
+    readonly start?: DraftStart.Encoded
   }
 }
 
@@ -444,7 +492,7 @@ export interface DraftStoreShape {
   readonly facts: (importId: ImportKey) => Effect.Effect<ReadonlyArray<DraftFact>>
   /** What the import's review is compared against. */
   readonly compared: (importId: ImportKey) => Effect.Effect<DraftCompared>
-  /** What is written of the import: its rows, what its matches took back, its place; as staged when nothing is. */
+  /** What is written of the import: its start, rows, take-backs and place. */
   readonly read: (importId: ImportKey) => Effect.Effect<DraftRead>
   /** Writes one import's writes, in order, each at most once by its place. */
   readonly write: (writes: ReadonlyArray<DraftWrite>) => Effect.Effect<void>
