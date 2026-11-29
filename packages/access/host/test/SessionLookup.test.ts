@@ -9,8 +9,7 @@ import { expect, layer } from "@effect/vitest"
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
-import { accessMemory } from "@inventory/access-model/Access.memory"
-import type { MemoryMembership } from "@inventory/access-model/Access.memory"
+import { accessMemory, MemoryMembership } from "@inventory/access-model/Access.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -21,12 +20,13 @@ import * as Headers from "effect/http/Headers"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
-const membership = (member: Member, removed: boolean): MemoryMembership => ({
-  member,
-  userId: removed ? O.none() : O.some(UserId.make(`usr_${member.id}`)),
-  joinedAt: O.none(),
-  removed
-})
+const membership = (member: Member, removed: boolean): MemoryMembership =>
+  MemoryMembership.make({
+    member,
+    userId: removed ? O.none() : O.some(UserId.make(`usr_${member.id}`)),
+    joinedAt: O.none(),
+    removed
+  })
 
 const dana = Member.make({
   id: MemberId.make("mem_dana"),

@@ -20,8 +20,8 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { $AccessModelId } from "../internal/identity.ts"
-import { AccessMemoryRef } from "../internal/memory.ts"
-import type { AccessMemoryState, MemoryMembership } from "../internal/memory.ts"
+import { AccessMemoryRef, MemoryMembership } from '../internal/memory.ts';
+import type { AccessMemoryState } from '../internal/memory.ts';
 import { keepsAnAdmin } from "./LastAdmin.rules.ts"
 
 // Spans of this port are named `People.<method>`, in memory as on D1: the names the traces have always carried.
@@ -184,7 +184,7 @@ export class PeopleStore extends Context.Service<
               A.findFirst(state.memberships, (row) => row.member.organizationId === organization),
               { onNone: () => write.audit.actorName, onSome: (row) => row.member.organizationName }
             )
-            const row: MemoryMembership = {
+            const row = MemoryMembership.make({
               member: Member.make({
                 id: write.member,
                 name: write.account.name,
@@ -195,7 +195,7 @@ export class PeopleStore extends Context.Service<
               userId: O.some(write.account.userId),
               joinedAt: O.some(write.audit.createdAt),
               removed: false
-            }
+            })
             const next = {
               ...state,
               memberships: A.append(state.memberships, row),
