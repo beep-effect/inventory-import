@@ -18,7 +18,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import type { LockRefused } from "./Locks.browser.ts"
 import { holdLock, waitForLock } from "./Locks.browser.ts"
-import { tabStorage, browserLocks } from "./Storage.browser.ts"
+import { browserLocks, tabStorage } from "./Storage.browser.ts"
 
 /** Where a tab keeps its id: in the tab's own storage, which a reload of the tab keeps and a new tab does not. */
 const tabSlot = "inventory:tab"

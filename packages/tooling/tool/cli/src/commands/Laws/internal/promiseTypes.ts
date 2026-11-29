@@ -23,6 +23,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
@@ -273,7 +274,7 @@ const slotAsks = Effect.fnUntraced(function* (input: {
 })
 
 /** The line of a place in a file, from 1. */
-const lineAt = (file: SourceFile, at: number): number =>
+const lineAt = ({ at, file }: { readonly file: SourceFile; readonly at: number }): number =>
   O.match(
     A.findLastIndex(file.getLineStarts(), (start) => start <= at),
     { onNone: () => 1, onSome: (index) => index + 1 }
@@ -300,7 +301,7 @@ const placesOf = Effect.fnUntraced(function* (input: {
         const code = Str.replace(/\s+/g, " ")(Str.slice(start, node.end)(input.source.text))
         return O.some<CheckedPlace>({
           file: input.file,
-          line: lineAt(input.source, start),
+          line: lineAt({ file: input.source, at: start }),
           code: Str.takeLeft(60)(code)
         })
       }),
@@ -328,7 +329,11 @@ export const checkedPromises = Effect.fn("promiseTypes.checkedPromises")(functio
           message: `TypeScript's checker could not start: ${Formatter.format(cause)}`
         })
     }),
-    (opened) => Effect.ignore(ask({ what: "stop", call: () => opened.close() }))
+    (opened) =>
+      Effect.ignore(ask({ what: "stop", call: () => opened.close() }), {
+        log: "Debug",
+        message: "TypeScript's checker did not stop cleanly; everything it read is already said"
+      })
   )
   const snapshot = yield* ask({
     what: "open the files",

@@ -318,7 +318,11 @@ const claiming = (locks: LockManager, entry: Entry, then: () => void): void => {
     onSome: (tab) => claimTaking({ locks, entry, then, tab })
   })
   // A lock the browser refuses to ask for: nothing is taken up, as if another tab had claimed it.
-  Effect.runFork(claim.pipe(Effect.ignore))
+  Effect.runFork(
+    claim.pipe(
+      Effect.ignore({ log: "Debug", message: "The browser refused a lock of a take-up: nothing was taken up" })
+    )
+  )
 }
 
 /**
