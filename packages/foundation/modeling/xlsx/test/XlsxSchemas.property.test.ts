@@ -305,6 +305,12 @@ describe("displayed text", () => {
     expect(XlsxCell.shown(date(46_085, '"";yyyy'), "1900")).toEqual(O.some(""))
   })
 
+  it("leaves serial zero without a date display when the format has a zero section", () => {
+    const code = 'yyyy-mm-dd;yyyy-mm-dd;"zero"'
+    expect(XlsxCell.shown(date(0, code), "1900")).toEqual(O.none())
+    expect(XlsxCell.shown(date(61, code), "1900")).toEqual(O.some("1900-03-01"))
+  })
+
   it("is refused for a format that is not rendered, never guessed", () => {
     expect(XlsxCell.shown(number(0.5, "# ?/?"), "1900")).toEqual(O.none())
     expect(XlsxCell.shown(number(1200, "0.00E+00"), "1900")).toEqual(O.none())

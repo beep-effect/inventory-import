@@ -21,7 +21,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import { XlsxBlank, XlsxCell, XlsxNumberFormat, XlsxText, XlsxValue, recordHeading } from "./XlsxCell.schema.ts"
+import { XlsxBlank, XlsxCell, XlsxText, XlsxValue, recordHeading } from "./XlsxCell.schema.ts"
 import { MissingPart } from "./XlsxDiagnostic.schema.ts"
 import type { XlsxContainer, XlsxFatal, XlsxWarning } from "./XlsxDiagnostic.schema.ts"
 import { XlsxParseError, XlsxStringifyError } from "./XlsxError.errors.ts"
@@ -75,7 +75,7 @@ const settled = (rows: ReadonlyArray<ReadRow>, unordered: boolean): ReadonlyArra
 
 const readerOf = (opened: Opened, entry: SheetEntry): SheetReader =>
   new SheetReader({
-    sheet: Str.slice(0, 255)(entry.name),
+    sheet: entry.name,
     path: entry.path,
     styles: opened.styles,
     strings: opened.strings,
@@ -274,10 +274,7 @@ const fromRecords = (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): X
         A.map(headings, (heading, column) =>
           O.map(
             O.filter(R.get(record, heading), (value) => value.kind !== "Blank"),
-            (value) =>
-              value.kind === "Date"
-                ? XlsxCell.make({ column, value, format: XlsxNumberFormat.shortDate })
-                : XlsxCell.make({ column, value })
+            (value) => XlsxCell.make({ column, value })
           )
         )
       )
@@ -485,7 +482,7 @@ export class Xlsx {
                 })
             ).pipe(Effect.withSpan("Xlsx.recordsFromBytes.decode")),
           encode: (records: ReadonlyArray<XlsxRecord>) =>
-            write(fromRecords(records, input.sheet), options.write).pipe(
+            Effect.suspend(() => write(fromRecords(records, input.sheet), options.write)).pipe(
               Effect.mapError((error) => issue(error, records)),
               Effect.withSpan("Xlsx.recordsFromBytes.encode")
             )

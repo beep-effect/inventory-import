@@ -10,17 +10,22 @@ import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import { Xlsx } from "@beep/xlsx/Xlsx"
 import type { XlsxParseError, XlsxStringifyError } from "@beep/xlsx/XlsxError"
 import type { XlsxRecord } from "@beep/xlsx/Xlsx"
 import { XlsxAddress, XlsxRange } from "@beep/xlsx/XlsxAddress"
 import {
+  MAX_CELL_CHARS,
   XlsxBlank,
   XlsxBoolean,
   XlsxCell,
@@ -31,7 +36,7 @@ import {
   XlsxText,
   XlsxUnreadable
 } from "@beep/xlsx/XlsxCell"
-import { XlsxWriteOptions, XlsxReadOptions, XlsxCodecOptions, XlsxFirstSheet } from "@beep/xlsx/XlsxOptions"
+import { XlsxWriteOptions, XlsxReadOptions, XlsxCodecOptions, XlsxFirstSheet, XlsxLimits } from "@beep/xlsx/XlsxOptions"
 import { XlsxRow, XlsxSheetInfo, XlsxWorkbook, XlsxWorksheet, XlsxSheetNameKey } from "@beep/xlsx/XlsxWorkbook"
 
 import { $XlsxId } from "../src/internal/identity.ts"
@@ -235,7 +240,8 @@ describe("the codecs", () => {
           return span
         }
       })
-      const records = [{ SKU: XlsxText.make({ text: "BRK-040" }) }]
+      const sku = XlsxText.make({ text: "BRK-040" })
+      const records = [{ SKU: sku }]
       const recordCodec = Xlsx.bind(
         Xlsx.recordsFromBytes({ sheet: "Items", header: "first" }, XlsxCodecOptions.default)
       )
@@ -254,6 +260,17 @@ describe("the codecs", () => {
         ["Xlsx.fromBytes.decode", 0],
         ["Xlsx.fromBytes.encode", 0]
       ])
+
+      const heading = Str.repeat(MAX_CELL_CHARS + 1)("x")
+      const failure = yield* recordCodec.encode([{ [heading]: sku }]).pipe(Effect.withTracer(tracer), Effect.exit)
+      expect(Exit.isFailure(failure)).toBe(true)
+      const span = spans[4]
+      assertDefined(span)
+      expect(span.name).toBe("Xlsx.recordsFromBytes.encode")
+      expect(span.attributes.size).toBe(0)
+      const status = span.status
+      assertTrue(P.hasProperty(status, "exit"))
+      expect(Exit.isFailure(status.exit)).toBe(true)
     })
   )
 
@@ -286,6 +303,32 @@ describe("the codecs", () => {
         ["First", [row]],
         ["Second", []]
       ])
+    })
+  )
+
+  it.effect("uses the record codec's supplied read and write options", () =>
+    Effect.gen(function* () {
+      const input = { sheet: "Items", header: "first" } as const
+      const limited = Xlsx.bind(
+        Xlsx.recordsFromBytes(
+          input,
+          XlsxCodecOptions.make({
+            read: XlsxReadOptions.make({ limits: XlsxLimits.make({ maxRows: 1 }) }),
+            write: XlsxWriteOptions.make({ compression: "store" })
+          })
+        )
+      )
+      const records = [{ Quantity: XlsxNumber.make({ value: 7 }) }]
+      const bytes = yield* limited.encode(records)
+      const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+      expect(header.getUint32(0, true)).toBe(0x04034b50)
+      expect(header.getUint16(8, true)).toBe(0)
+      const limitedRead = yield* Effect.result(limited.decode(bytes))
+      assertTrue(Result.isFailure(limitedRead))
+      expect(limitedRead.failure.message).toContain("the file went past its cap on rows in xl/worksheets/sheet1.xml")
+      const standard = Xlsx.bind(Xlsx.recordsFromBytes(input, XlsxCodecOptions.default))
+      const decoded = yield* standard.decode(bytes)
+      expect(decoded).toEqual(records)
     })
   )
 
@@ -331,6 +374,15 @@ describe("the codecs", () => {
       expect(back).toEqual(items)
       const read = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
       expect(A.map(read.workbook.sheets, (sheet) => [sheet.info.name, sheet.rows.length])).toEqual([["Items", 3]])
+      const counted = A.getSomes(
+        A.map(read.workbook.sheets[0].rows, (row) =>
+          A.findFirst(row.cells, (cell) => cell.column === 3 && cell.value.kind === "Date")
+        )
+      )
+      expect(A.map(counted, ({ value, format }) => [value, format.id, format.code])).toEqual([
+        [items[0]?.Counted, 14, "m/d/yy"],
+        [items[1]?.Counted, 14, "m/d/yy"]
+      ])
     })
   )
 

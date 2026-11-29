@@ -5,11 +5,14 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Zip from "effect/encoding/Zip"
 import * as Stream from "effect/Stream"
+
+import { XlsxSheetState } from "@beep/xlsx/XlsxWorkbook"
 
 import { $XlsxId } from "../../src/internal/identity.ts"
 
@@ -30,15 +33,7 @@ const archiveWith =
     Stream.fromIterable(A.map(parts, ([path, text]) => Zip.file(path, text, options))).pipe(
       Stream.pipeThroughChannel(Zip.encode()),
       Stream.runCollect,
-      Effect.map((chunks) => {
-        const out = new Uint8Array(A.reduce(chunks, 0, (n, chunk) => n + chunk.length))
-        let at = 0
-        for (const chunk of chunks) {
-          out.set(chunk, at)
-          at += chunk.length
-        }
-        return out
-      }),
+      Effect.map(Bytes.concat),
       Effect.orDie
     )
 
@@ -60,7 +55,7 @@ export class Recipe extends S.Opaque<Recipe, { readonly brand: unique symbol }>(
       S.Struct({
         name: S.String.annotateKey({ description: "The name recorded for the sheet" }),
         xml: S.String.annotateKey({ description: "The worksheet XML part as written" }),
-        state: S.Literals(["hidden", "veryHidden"])
+        state: XlsxSheetState.omit(["visible"])
           .annotateKey({ description: "Hidden sheet state; left out for a visible sheet" })
           .pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
       }).annotateKey({ description: "One sheet and its worksheet XML" })

@@ -14,6 +14,7 @@ import * as P from "effect/Predicate"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import { MAX_FORMAT_CHARS, XlsxNumberFormat } from "../XlsxCell.schema.ts"
@@ -26,12 +27,13 @@ import {
   XlsxSheetInfo,
   XlsxSheetName,
   XlsxSheetNameKey,
-  XlsxSheetState
+  XlsxSheetState,
+  XlsxWorkbook
 } from "../XlsxWorkbook.schema.ts"
 import type { XlsxDroppedKind } from "../XlsxWorkbook.schema.ts"
 import { bytesOf, census, collect, sniffContainer, stop } from "./container.ts"
 import { $XlsxId } from "./identity.ts"
-import { builtinFormats, classify, isDateFormat, renderDate } from "./numberFormat.ts"
+import { classify, isDateFormat, renderDate } from "./numberFormat.ts"
 import {
   attribute,
   child,
@@ -68,6 +70,23 @@ class StyleFormat extends S.Opaque<StyleFormat, { readonly brand: unique symbol 
     notShown: S.Boolean.annotateKey({ description: "Whether the format has no supported display text" })
   }).pipe($XlsxId.annoteSchema("StyleFormat", { description: "Cached rendering information for a worksheet style" }))
 ) {}
+
+/** The workbook properties used by the reader. */
+class WorkbookProperties extends S.Opaque<WorkbookProperties, { readonly brand: unique symbol }>()(
+  S.Struct({ dateSystem: XlsxWorkbook.fields.dateSystem }).pipe(
+    $XlsxId.annoteSchema("WorkbookProperties", { description: "Date settings carried by the workbook properties" })
+  )
+) {}
+
+const workbookPropertiesFromXml = S.Option(S.String).pipe(
+  S.decodeTo(WorkbookProperties, {
+    decode: SchemaGetter.transform((token) => (O.exists(token, isTrue) ? { dateSystem: "1904" } : {})),
+    encode: SchemaGetter.transform(({ dateSystem }) => (dateSystem === "1904" ? O.some("1") : O.none()))
+  }),
+  $XlsxId.annoteSchema("WorkbookPropertiesFromXml", {
+    description: "Workbook properties decoded from the date1904 attribute"
+  })
+)
 
 /** A workbook opened: everything but its sheets' rows. */
 class Opened extends S.Opaque<Opened, { readonly brand: unique symbol }>()(
@@ -128,11 +147,13 @@ const stylesOf = Effect.fnUntraced(function* (input: {
   const formatOf = (id: number): StyleFormat => {
     const known = MutableHashMap.get(formats, id)
     if (O.isSome(known)) return known.value
-    const code = O.orElse(HashMap.get(codes, id), () => R.get(builtinFormats, String(id)))
-    const made = O.match(code, {
-      onNone: () => (id === 0 ? generalStyle : styleOf(XlsxNumberFormat.make({ id, code: "General" }))),
-      onSome: (text) => styleOf(XlsxNumberFormat.make({ id, code: text }))
-    })
+    const format = O.orElse(
+      O.map(HashMap.get(codes, id), (code) => XlsxNumberFormat.make({ id, code })),
+      () => XlsxNumberFormat.builtin(id)
+    )
+    const made = O.getOrElse(O.map(format, styleOf), () =>
+      id === 0 ? generalStyle : styleOf(XlsxNumberFormat.make({ id }))
+    )
     MutableHashMap.set(formats, id, made)
     return made
   }
@@ -317,11 +338,10 @@ export const open = Effect.fnUntraced(function* (input: {
     cellChars: limits.maxCellChars
   })
   const properties = child({ of: root, name: "workbookPr" })
-  const dateSystem: XlsxDateSystem = O.exists(properties, (element) =>
-    O.exists(R.get(element.attributes, "date1904"), isTrue)
+  const date1904 = O.flatMap(properties, (element) => R.get(element.attributes, "date1904"))
+  const { dateSystem } = yield* S.decodeEffect(workbookPropertiesFromXml)(date1904).pipe(
+    Effect.mapError((error) => malformed(workbookPath, error.message))
   )
-    ? "1904"
-    : "1900"
   const listed = child({ of: root, name: "sheets" })
   const sheets: Array<SheetEntry> = []
   const names = MutableHashSet.empty<O.Option<XlsxSheetNameKey>>()

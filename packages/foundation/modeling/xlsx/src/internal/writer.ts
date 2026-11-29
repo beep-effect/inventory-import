@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import * as Zip from "effect/encoding/Zip"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -228,13 +229,5 @@ export const archiveOf = (input: {
   Stream.fromIterable(A.map(input.parts, ([path, text]) => Zip.file(path, text, { method: input.method }))).pipe(
     Stream.pipeThroughChannel(Zip.encode()),
     Stream.runCollect,
-    Effect.map((chunks) => {
-      const out = new Uint8Array(A.reduce(chunks, 0, (n, chunk) => n + chunk.length))
-      let at = 0
-      for (const chunk of chunks) {
-        out.set(chunk, at)
-        at += chunk.length
-      }
-      return out
-    })
+    Effect.map(Bytes.concat)
   )

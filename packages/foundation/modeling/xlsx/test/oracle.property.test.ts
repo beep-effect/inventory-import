@@ -90,6 +90,9 @@ class Book extends S.Opaque<Book, { readonly brand: unique symbol }>()(
 
 const named = (book: Book) => A.map(book.names, (name, index) => `${name}${index}`)
 
+const markedTable = (book: Book, name: string) =>
+  A.append(book.table, [Value.cases.text.make({ text: `Sheet ${name}` })])
+
 const dateFormat = XlsxNumberFormat.make({ id: 164, code: "yyyy-mm-dd" })
 
 /** A generated table as a workbook of this package. */
@@ -100,7 +103,7 @@ const ours = (book: Book): XlsxWorkbook =>
       sheets: A.map(named(book), (name, index) =>
         XlsxWorksheet.make({
           info: XlsxSheetInfo.make({ name, state: index === 0 ? "visible" : book.state }),
-          rows: A.map(book.table, (cells, r) =>
+          rows: A.map(markedTable(book, name), (cells, r) =>
             XlsxRow.make({
               number: r * 2 + 1,
               cells: A.map(cells, (cell, index) => {
@@ -208,27 +211,38 @@ const sheetJsCells = (sheet: WorkSheet | undefined) =>
 
 const large = XlsxReadOptions.make({ limits: XlsxLimits.make({}) })
 
-it.effect("keeps C3 beyond an empty row and column in both directions", () =>
+it.effect("keeps sheet values distinct and preserves gaps in both directions", () =>
   Effect.gen(function* () {
+    const firstMarker = XlsxText.make({ text: "First sheet" })
+    const marker = XlsxText.make({ text: "Second sheet" })
     const expected = [
-      [1, 0, "n", 1, O.none(), O.none()],
+      [1, 0, "s", firstMarker.text, O.none(), O.none()],
       [3, 2, "n", 7, O.some("3+4"), O.some("0.00")]
     ]
+    const second = [[1, 0, "s", marker.text, O.none(), O.none()]]
     const theirs = utils.book_new()
     utils.book_append_sheet(
       theirs,
-      utils.aoa_to_sheet([[1], [], [null, null, { t: "n", v: 7, f: "3+4", z: "0.00" }]], { dense: true }),
+      utils.aoa_to_sheet([[firstMarker.text], [], [null, null, { t: "n", v: 7, f: "3+4", z: "0.00" }]], {
+        dense: true
+      }),
       "Gaps"
     )
+    utils.book_append_sheet(theirs, utils.aoa_to_sheet([[marker.text]], { dense: true }), "Marker")
     const input = yield* S.decodeUnknownEffect(S.instanceOf(ArrayBuffer))(
       write(theirs, { type: "array", bookType: "xlsx" })
     )
     const ours = yield* Xlsx.parse(new Uint8Array(input), large)
-    expect(workbookCells(ours.workbook.sheets[0])).toEqual(expected)
+    expect(A.map(ours.workbook.sheets, (sheet) => [sheet.info.name, workbookCells(sheet)])).toEqual([
+      ["Gaps", expected],
+      ["Marker", second]
+    ])
 
     const output = yield* Xlsx.stringify(ours.workbook, XlsxWriteOptions.default)
     const back = read(output, { type: "array", dense: true, cellFormula: true, cellNF: true })
+    expect(back.SheetNames).toEqual(["Gaps", "Marker"])
     expect(sheetJsCells(back.Sheets["Gaps"])).toEqual(expected)
+    expect(sheetJsCells(back.Sheets["Marker"])).toEqual(second)
   })
 )
 
@@ -273,7 +287,7 @@ describe("the package reads what SheetJS writes", () => {
     > {
       const theirs = utils.book_new()
       for (const name of named(book)) {
-        const rows = A.map(book.table, (cells) =>
+        const rows = A.map(markedTable(book, name), (cells) =>
           A.map(cells, (cell) =>
             Value.match(cell, {
               text: ({ text }): CellObject => ({ t: "s", v: text }),
