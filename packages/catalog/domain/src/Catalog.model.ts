@@ -13,6 +13,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 
@@ -21,6 +22,8 @@ import * as Domain from "@alchemy.run/domain"
 import { DraftRows, DraftRowsLive } from "./Draft/DraftRows.projection.ts"
 import { ImportActs, ImportActsLive } from "./Draft/ImportActs.stream.ts"
 import { ImportReview, ImportReviewLive } from "./Draft/ImportReview.query.ts"
+import { MyStepUnder, MyStepUnderLive } from "./Draft/MyStepUnder.query.ts"
+import { MySteps, MyStepsLive } from "./Draft/MySteps.query.ts"
 import { Group } from "./Group/Group.aggregate.ts"
 import * as GroupState from "./Group/Group.state.ts"
 import { GroupEvent } from "./Group/events/GroupEvent.union.ts"
@@ -185,15 +188,17 @@ export class Catalog extends Domain.Model(
     views: [ImportStatus],
     streams: [ImportActs],
     projections: [ItemRows, DraftRows],
-    queries: [ImportReview],
+    queries: [ImportReview, MySteps, MyStepUnder],
     relations: {
       // A row that was decided belongs to the organization of its import.
       ARowBelongsToItsImportsOrganization: Domain.Relation({
         over: { life: Import, row: Row },
-        holds: ({ life, row }) =>
-          RowState.guards.Untouched(row.state) ||
-          row.state.importId !== life.id ||
-          (!ImportState.guards.Unstaged(life.state) && row.state.organizationId === life.state.organizationId)
+        holds: ({ life, row }) => {
+          if (RowState.guards.Untouched(row.state)) return true
+          const organization = ImportState.guards.Unstaged(life.state) ? undefined : life.state.organizationId
+          // In one predicate, ask whether the row names this import and its organization differs.
+          return !Eq.equals([row.state.importId === life.id, row.state.organizationId !== organization], [true, true])
+        }
       }),
       // And so does an act on a group.
       AGroupBelongsToItsImportsOrganization: Domain.Relation({
@@ -279,8 +284,8 @@ export class Catalog extends Domain.Model(
 
 /**
  * What the model's blocks need to be hosted, merged: the validators of `ImportStatus` and `ImportActs`, the handlers
- * of its two projections, `ItemRows` and `DraftRows`, and of its query, `ImportReview`. A host gives it to
- * `Catalog.layer` with the kernel's `SessionLookup`, an `ItemRowStore` and a `DraftStore`.
+ * of its two projections, `ItemRows` and `DraftRows`, and of its queries, `ImportReview` and both history reads. A
+ * host gives it to `Catalog.layer` with the kernel's `SessionLookup`, an `ItemRowStore` and a `DraftStore`.
  *
  * @category layers
  * @since 0.0.0
@@ -290,5 +295,7 @@ export const CatalogHandlers = Layer.mergeAll(
   ImportActsLive,
   ItemRowsLive,
   DraftRowsLive,
-  ImportReviewLive
+  ImportReviewLive,
+  MyStepsLive,
+  MyStepUnderLive
 )

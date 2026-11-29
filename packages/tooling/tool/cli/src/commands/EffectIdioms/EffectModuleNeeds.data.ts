@@ -516,7 +516,12 @@ export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
  * be reached for instead of the module (a driver, a codec, a schema kit),
  * never one that only re-exports or uses it: `effect/Array` stays imported
  * from `effect/Array` (docs/standards/effect-imports.md), so `@beep/utils`
- * has no row, and `@beep/xlsx` wraps no Effect module.
+ * has no row, and `@beep/xlsx` wraps no Effect module. `@beep/csv` is the home
+ * of a lenient or one-shot CSV read and write (any dialect, findings with
+ * where they were, progress over a large file); a strict read or write of a
+ * stream is `effect/encoding/Csv` itself, since `@beep/csv` has no channels
+ * (Benjamin, 2026-11-29). A cell holds one package name, so that split is
+ * said here and not in the index.
  *
  * @category configuration
  */
