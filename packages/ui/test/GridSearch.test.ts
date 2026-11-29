@@ -1,9 +1,11 @@
 import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import * as A from "effect/Array"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 
-import { expect, it } from "vitest"
+import { expect, it, vi } from "vitest"
 import { makeTable } from "./support/Table.twin.ts"
 
 class GridRow extends S.Opaque<GridRow, { readonly brand: unique symbol }>()(
@@ -73,4 +75,40 @@ it.each([31, 32])("finds and highlights matches across %s columns", (count) => {
     { id: "1", columns: [last] }
   ])
   expect(table.getActiveSearchMatch()).toEqual(first)
+})
+
+class EditRow extends S.Opaque<EditRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    first: S.String.annotateKey({ description: "Text in the first editable cell" }),
+    last: S.String.annotateKey({ description: "Text in the last editable cell" })
+  }).annotate({ description: "A row whose search match can move between cells." })
+) {}
+
+it.each([31, 32])("moves the match and highlight after a committed edit across %s columns", (count) => {
+  const columns = [
+    { id: "first", accessorFn: (row: EditRow) => row.first },
+    ...A.makeBy(count - 2, (index) => ({ id: `column-${index}`, accessorFn: () => "" })),
+    { id: "last", accessorFn: (row: EditRow) => row.last }
+  ]
+  const onDataChange = vi.fn((data: EditRow[]): void => {
+    table.setOptions((options) => ({ ...options, data }))
+  })
+  const table = makeTable({
+    features: dataGridFeatures,
+    data: [EditRow.make({ first: "brass", last: "" })],
+    columns,
+    enableSearch: true,
+    onDataChange
+  })
+  const highlights = () => O.map(MutableHashMap.get(table.getSearchMatchesByRowId(), "0"), A.fromIterable)
+  table.openSearch()
+  table.setSearchQuery("brass")
+  expect(table.getSearchMatches()).toEqual([{ rowId: "0", columnId: "first" }])
+  expect(highlights()).toEqual(O.some(["first"]))
+
+  table.updateCells({ rowId: "0", values: { first: "", last: "brass" } })
+  expect(onDataChange).toHaveBeenCalledOnce()
+  expect(table.getSearchQuery()).toBe("brass")
+  expect(table.getSearchMatches()).toEqual([{ rowId: "0", columnId: "last" }])
+  expect(highlights()).toEqual(O.some(["last"]))
 })

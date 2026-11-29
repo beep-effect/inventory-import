@@ -29,15 +29,13 @@ class SearchText extends S.Class<SearchText, { readonly brand: unique symbol }>(
     return readSearch(this.text)
   }
 }
-const readSearchText = S.decodeOption(
-  S.String.pipe(
-    S.decodeTo(
-      SearchText,
-      SchemaTransformation.transform({
-        decode: (text) => ({ text }),
-        encode: ({ text }) => text
-      })
-    )
+const SearchTextFromString = S.String.pipe(
+  S.decodeTo(
+    SearchText,
+    SchemaTransformation.transform({
+      decode: (text) => ({ text }),
+      encode: ({ text }) => text
+    })
   )
 )
 const CommandKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase())).annotate({
@@ -57,10 +55,12 @@ const typingIn = (target: EventTarget | null) =>
 /** What the person typed, and the search the table held when they typed it. */
 class Typed extends S.Opaque<Typed, { readonly brand: unique symbol }>()(
   S.Struct({
-    entry: S.toType(SearchText).annotateKey({ description: "The spelling and normalized search at entry" }),
+    entry: SearchTextFromString.annotateKey({ description: "The spelling and normalized search at entry" }),
     over: S.String.annotateKey({ description: "The table search held when the entry was typed" })
   }).annotate({ description: "A draft search and its reference value." })
 ) {}
+
+const readTyped = S.decodeOption(Typed)
 
 const lastAsk = S.Option(S.String).pipe(
   S.annotateKey({ description: "The last search sent to the table" }),
@@ -86,13 +86,15 @@ const draftOf = Box.match({ Idle: (box) => box.typed, Pending: (box) => O.some(b
 const isWaiting = Box.match({ Idle: () => false, Pending: () => true })
 
 /** What the box shows: the text in the field, the search it stands for, and whether an ask is on its way. */
-interface Shown {
-  readonly draft: string
-  readonly asked: string
-  readonly search: O.Option<string>
-  readonly askedSearch: O.Option<string>
-  readonly waiting: boolean
-}
+class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
+  S.Struct({
+    draft: S.String.annotateKey({ description: "The text displayed in the search field" }),
+    asked: S.String.annotateKey({ description: "The search currently held by the table" }),
+    search: S.Option(S.String).annotateKey({ description: "The search represented by the displayed text" }),
+    askedSearch: S.Option(S.String).annotateKey({ description: "The normalized search held by the table" }),
+    waiting: S.Boolean.annotateKey({ description: "Whether the next search is waiting to be sent" })
+  }).annotate({ description: "The current display and pending search state of the search box." })
+) {}
 
 /** The part of a data table the box works with: the search it holds, and the way to ask it for another. */
 export type Searched = {
@@ -146,18 +148,17 @@ export const makeBox: {
         (typed) => O.match(now.asked, { onNone: () => typed.over, onSome: (asked) => asked }) === value
       )
       return O.match(draft, {
-        onNone: () => ({ draft: value, asked: value, search: askedSearch, askedSearch, waiting: false }),
-        onSome: ({ entry }) => ({
-          draft: entry.text,
-          asked: value,
-          search: entry.search,
-          askedSearch,
-          waiting: isWaiting(now)
-        })
+        onNone: () => Shown.make({ draft: value, asked: value, search: askedSearch, askedSearch, waiting: false }),
+        onSome: ({ entry }) =>
+          Shown.make({
+            draft: entry.text,
+            asked: value,
+            search: entry.search,
+            askedSearch,
+            waiting: isWaiting(now)
+          })
       })
     })
-    const readTyped = (text: string) =>
-      O.flatMap(readSearchText(text), (entry) => Typed.makeOption({ entry, over: heldNow() }))
     const ask = (text: string) => {
       registry.update(box, (now) => Box.cases.Idle.make({ typed: draftOf(now), asked: O.some(text) }))
       table.setGlobalFilter(text)
@@ -207,7 +208,7 @@ export const makeBox: {
         0
       ),
       type: (text) => {
-        const read = readTyped(text)
+        const read = readTyped({ entry: text, over: heldNow() })
         if (O.isNone(read)) return
         const same = Eq.equals(registry.get(shown).askedSearch, read.value.entry.search)
         // Typing starts again from the search the table holds now: the last ask is behind it.
@@ -222,7 +223,7 @@ export const makeBox: {
       },
       clear: () => {
         const { asked } = registry.get(shown)
-        registry.set(box, Box.cases.Idle.make({ typed: readTyped("") }))
+        registry.set(box, Box.cases.Idle.make({ typed: readTyped({ entry: "", over: heldNow() }) }))
         if (Str.isNonEmpty(asked)) ask("")
         field()?.focus()
       }

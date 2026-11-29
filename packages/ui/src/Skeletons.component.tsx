@@ -9,7 +9,6 @@ import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
-import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as A from "effect/Array"
@@ -53,7 +52,11 @@ class Column extends S.Opaque<Column, { readonly brand: unique symbol }>()(
       S.OptionFromOptionalKey
     )
   }).annotate({ description: "The heading, width and alignment of a loading table column." })
-) {}
+) {
+  static minimumWidth(column: Column): number {
+    return O.match(column.width, { onNone: () => 240, onSome: identity })
+  }
+}
 
 export type SkeletonColumn = { readonly label: O.Option<string>; readonly width?: number; readonly align?: "right" }
 const readColumn = S.decodeResult(Column)
@@ -137,17 +140,6 @@ export function TableSkeleton(props: {
   )
 }
 
-/** The grid's layout keeps a flexible column distinct from the space it contributes to the minimum width. */
-class GridLayoutColumn extends S.Opaque<GridLayoutColumn, { readonly brand: unique symbol }>()(
-  S.Struct({
-    width: S.Option(S.Finite).annotateKey({ description: "Fixed pixels, or a flexible column" }),
-    minimumWidth: S.Finite.pipe(
-      S.annotateKey({ description: "Pixels contributed to the grid's minimum width, including flexible columns" }),
-      S.withConstructorDefault(Effect.succeed(240))
-    )
-  }).annotate({ description: "A skeleton grid column's fixed or flexible layout and minimum room" })
-) {}
-
 /**
  * The review's grid while its rows are on their way: the review region's own frame (the sticky table it draws, with
  * its pinned first column), so the review does not move when it arrives.
@@ -161,13 +153,12 @@ function GridSkeleton({
   readonly columns: ReadonlyArray<Column>
   readonly rows?: number
 }) {
-  const layout = A.map(columns, ({ width }) => GridLayoutColumn.make({ width, ...R.getSomes({ minimumWidth: width }) }))
-  const minWidth = A.reduce(layout, 0, (total, column) => total + column.minimumWidth)
+  const minWidth = A.reduce(columns, 0, (total, column) => total + Column.minimumWidth(column))
   return (
     <StickyTableFrame label={`${caption}, loading`} aria-busy="true">
       <StickyTable
         caption={caption}
-        widths={A.map(layout, (column) => O.match(column.width, { onNone: () => undefined, onSome: (width) => width }))}
+        widths={A.map(columns, (column) => O.match(column.width, { onNone: () => undefined, onSome: identity }))}
         minWidth={minWidth}
         rowCount={rows + 1}
       >

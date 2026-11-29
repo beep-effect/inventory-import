@@ -42,7 +42,10 @@ export class HistoryWindow extends EventTarget {
   }
 
   private move(delta: number) {
-    MutableRef.update(this.index, (index) => index + delta)
-    this.dispatchEvent(new Event("popstate"))
+    const next = MutableRef.get(this.index) + delta
+    O.map(A.get(MutableRef.get(this.entries), next), () => {
+      MutableRef.set(this.index, next)
+      this.dispatchEvent(new Event("popstate"))
+    })
   }
 }

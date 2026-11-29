@@ -1,9 +1,15 @@
 /**
- * Runs the real picker and stepper in Chromium so refs, keyboard focus and input attachment behave as in the app.
+ * Runs the real picker, stepper, search and review skeleton in Chromium.
  *
  * @packageDocumentation
  */
 import { RegistryContext } from "@effect/atom-react"
+import { isNarrow } from "@inventory/ui/ContentWidth"
+import { ReviewSkeleton } from "@inventory/ui/Skeletons"
+import { TableSearch } from "@inventory/ui/TableSearch"
+import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { Input } from "@inventory/ui/components/input"
+import { useTable } from "@tanstack/react-table"
 import { FileUpload } from "@inventory/ui/components/file-upload"
 import type { FileUploadProps } from "@inventory/ui/components/file-upload"
 import { Stepper, StepperItem, StepperList, StepperTrigger } from "@inventory/ui/components/stepper"
@@ -160,14 +166,102 @@ const stepperCases = Effect.gen(function* () {
   check(trigger("b").getAttribute("aria-selected") === "true", "The caller ref's activation should survive settling")
 }).pipe(Effect.scoped)
 
-Effect.runCallback(pickerCases.pipe(Effect.andThen(stepperCases), Effect.ensuring(Effect.sync(() => root.unmount()))), {
-  onExit: Exit.match({
-    onSuccess: () => {
-      document.body.dataset.result = "passed"
-    },
-    onFailure: (cause) => {
-      document.body.dataset.result = "failed"
-      document.body.textContent = Cause.pretty(cause)
-    }
-  })
-})
+const searchCases = Effect.gen(function* () {
+  const registry = AtomRegistry.make()
+  yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
+  yield* Effect.addFinalizer(() => clearRoot)
+  function SearchFixture() {
+    const table = useTable({
+      features: dataTableFeatures,
+      data: [],
+      columns: [],
+      initialState: { globalFilter: "brass" }
+    })
+    return (
+      <>
+        <div tabIndex={-1} data-page />
+        <Input aria-label="Editor" />
+        <div role="dialog" aria-label="Edit item">
+          <Input aria-label="Dialog editor" />
+        </div>
+        <TableSearch table={table} placeholder="Search items" working={false} maxLength={100} shortcutHint={true} />
+      </>
+    )
+  }
+  flushSync(() =>
+    root.render(
+      <RegistryContext.Provider value={registry}>
+        <SearchFixture />
+      </RegistryContext.Provider>
+    )
+  )
+  const page = find<HTMLElement>("[data-page]")
+  const search = find<HTMLInputElement>("[role=searchbox]")
+  const editor = find<HTMLInputElement>('input[aria-label="Editor"]')
+  const dialog = find<HTMLInputElement>("[role=dialog] input")
+  const press = (target: HTMLElement, key: string, modifiers?: KeyboardEventInit) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...modifiers })
+    target.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  page.focus()
+  check(press(page, "/"), "Slash from the page should be prevented")
+  check(document.activeElement === search, "Slash from the page should focus search")
+  check(search.selectionStart === 0 && search.selectionEnd === 5, "Slash should select all of the held search")
+
+  search.setSelectionRange(2, 2)
+  editor.focus()
+  check(!press(editor, "/"), "Slash in an editor should keep its default action")
+  check(document.activeElement === editor, "Slash should leave focus in the editor")
+  check(search.selectionStart === 2 && search.selectionEnd === 2, "Slash in an editor should leave search selection")
+
+  dialog.focus()
+  for (const modifiers of [{ ctrlKey: true }, { metaKey: true }]) {
+    check(!press(dialog, "k", modifiers), "A command shortcut in a dialog should keep its default action")
+    check(document.activeElement === dialog, "A command shortcut should leave focus in the dialog")
+    check(search.selectionStart === 2 && search.selectionEnd === 2, "A dialog shortcut should leave search selection")
+  }
+}).pipe(Effect.scoped)
+
+const skeletonCase = Effect.gen(function* () {
+  const registry = AtomRegistry.make({ initialValues: [[isNarrow, false]] })
+  yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
+  yield* Effect.addFinalizer(() => clearRoot)
+  flushSync(() =>
+    root.render(
+      <RegistryContext.Provider value={registry}>
+        <ReviewSkeleton />
+      </RegistryContext.Provider>
+    )
+  )
+  const grid = find<HTMLTableElement>('[data-slot="sticky-table"]')
+  const columns = A.fromIterable(host.querySelectorAll<HTMLTableColElement>("colgroup col"))
+  const widths = A.map(columns, (column) => column.style.width)
+  const expected = ["240px", ...A.makeBy(8, () => "120px"), ""]
+  check(
+    widths.length === expected.length && A.every(widths, (width, index) => O.contains(A.get(expected, index), width)),
+    "The ten review columns should keep their widths, with the last column flexible"
+  )
+  check(grid.style.minWidth === "1440px", "The flexible review column should contribute 240px to the minimum width")
+}).pipe(Effect.scoped)
+
+Effect.runCallback(
+  pickerCases.pipe(
+    Effect.andThen(stepperCases),
+    Effect.andThen(searchCases),
+    Effect.andThen(skeletonCase),
+    Effect.ensuring(Effect.sync(() => root.unmount()))
+  ),
+  {
+    onExit: Exit.match({
+      onSuccess: () => {
+        document.body.dataset.result = "passed"
+      },
+      onFailure: (cause) => {
+        document.body.dataset.result = "failed"
+        document.body.textContent = Cause.pretty(cause)
+      }
+    })
+  }
+)

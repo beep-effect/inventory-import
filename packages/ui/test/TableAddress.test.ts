@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import { makeTable } from "./support/Table.twin.ts"
 import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
-import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
+import { filterFixture } from "./support/Filter.fixture.ts"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { afterEach, expect, it, vi } from "vitest"
 import { location } from "@inventory/ui/Route"
@@ -46,7 +46,7 @@ afterEach(() => {
 it("cancels a queued name filter when cleared back to the current address", () => {
   vi.useFakeTimers()
   const { store, query, dispose } = table(startAddress, config)
-  const typed: ColumnFilterItem = { id: "name", value: "brass", variant: "text", operator: "iLike", filterId: "name-0" }
+  const typed = filterFixture({ id: "name", value: "brass", variant: "text", operator: "iLike", filterId: "name-0" })
   store.onColumnFiltersChange([typed])
   expect(store.now().columnFilters).toEqual([typed])
   vi.advanceTimersByTime(150)
@@ -69,13 +69,13 @@ class SelectedRow extends S.Opaque<SelectedRow, { readonly brand: unique symbol 
 it("restores a copied selection with commas and quotes and filters the same rows", () => {
   const { store, address, dispose } = table(startAddress, config)
   const value = ["Nuts, bolts", 'Washers "wide"']
-  const selected: ColumnFilterItem = {
+  const selected = filterFixture({
     id: "category",
     variant: "select",
     operator: "inArray",
     value,
     filterId: "category-0"
-  }
+  })
   store.onColumnFiltersChange([selected])
   const copiedLink = address()
   dispose()
@@ -133,9 +133,9 @@ it.each([
 ])("writes repeated typed filters in order after a %s flush", (trigger, expectedQuery, expectedPage) => {
   vi.useFakeTimers()
   const { store, query, dispose } = table(startAddress, config)
-  const filters: ColumnFilterItem[] = [
-    { id: "name", value: "brass", variant: "text", operator: "iLike", filterId: "name-0" },
-    { id: "name", value: "steel", variant: "text", operator: "iLike", filterId: "name-1" }
+  const filters = [
+    filterFixture({ id: "name", value: "brass", variant: "text", operator: "iLike", filterId: "name-0" }),
+    filterFixture({ id: "name", value: "steel", variant: "text", operator: "iLike", filterId: "name-1" })
   ]
   Effect.runSync(
     Effect.sync(() => {
@@ -165,4 +165,58 @@ it("keeps string search text, formats numbers and clears absent input", () => {
       expect(query()).toBe("")
     }).pipe(Effect.ensuring(Effect.sync(dispose)))
   )
+})
+
+const sortingConfig = createDataTableConfig({
+  columns: { name: {}, "price,list": {} },
+  defaultSorting: [{ id: "name", desc: false }]
+})
+
+it("restores an ordered JSON sort containing a column ID with a comma", () => {
+  const sorting = [
+    { id: "price,list", desc: true },
+    { id: "name", desc: false }
+  ]
+  const original = table(startAddress, sortingConfig)
+  original.store.onSortingChange(sorting)
+  const copied = original.address()
+  expect(new URL(copied).searchParams.get("sort")).toBe('[{"id":"price,list","desc":true},{"id":"name","desc":false}]')
+  original.dispose()
+
+  const restored = table(copied, sortingConfig)
+  expect(restored.store.now().sorting).toEqual(sorting)
+  restored.dispose()
+})
+
+it.each(['[{"id":"name","desc":"true"}]', '[{"id":"unknown","desc":true}]'])(
+  "uses the configured default for invalid JSON sort %s",
+  (sort) => {
+    const restored = table(`https://inventory.test/items?sort=${encodeURIComponent(sort)}`, sortingConfig)
+    expect(restored.store.now().sorting).toEqual([{ id: "name", desc: false }])
+    restored.dispose()
+  }
+)
+
+class NameRow extends S.Opaque<NameRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.annotateKey({ description: "The row identifier used in filtered results" }),
+    name: S.String.annotateKey({ description: "The value tested by the restored name filter" })
+  }).annotate({ description: "A row used to distinguish empty and nonempty names." })
+) {}
+
+it.each([
+  ["?name=is.empty", ["blank"]],
+  ["?name=not.is.empty", ["filled"]],
+  ["?name=", ["blank", "filled"]]
+])("restores %s and shows only the rows it permits", (query, expected) => {
+  const restored = table(`https://inventory.test/items${query}`, config)
+  const client = makeTable({
+    features: dataTableFeatures,
+    columns: [{ accessorKey: "name", enableColumnFilter: true }],
+    data: [NameRow.make({ id: "blank", name: "" }), NameRow.make({ id: "filled", name: "Brass" })],
+    getRowId: (row) => row.id,
+    initialState: { columnFilters: restored.store.now().columnFilters }
+  })
+  expect(A.map(client.getFilteredRowModel().rows, (row) => row.id)).toEqual(expected)
+  restored.dispose()
 })
