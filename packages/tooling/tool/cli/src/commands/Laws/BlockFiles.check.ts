@@ -59,7 +59,9 @@
  * as `Event` or `Command`, and in a model `evolve` or `decide` is exported beside it; and no file of the four layers
  * picks `Event` or `Command` by name out of such a file, a type included. A model's or a contract's `.event.ts` holds
  * its event alone. A module's files of a kind that takes a folder (`commands/`, `events/`) sit in that folder whatever
- * their count (decision 25a), with the union that joins them.
+ * their count (decision 25a), with the union that joins them. A model's or a contract's `.value.ts` and `.id.ts` sit in
+ * `values/` by the same rule, each exports the name its file is named for, and an id's file holds one id (decisions 22
+ * and 23c).
  *
  * The blocks are read from each file's syntax tree (`internal/blocksCode.ts`), never from its text, so a comment, a
  * string or a fixture that names one is not taken for it, and a callee is read through what only wraps it
@@ -464,6 +466,9 @@ const pickedByName = (file: string, read: BlocksRead): ReadonlyArray<BlockFilesF
     )
   )
 
+/** The endings whose file is named for the one thing it declares: a value and an id (decisions 22 and 23c). */
+const namedForIt: ReadonlyArray<string> = ["value", "id"]
+
 /**
  * What decision 25a asks of a package's folders: a module's files of a kind that takes a folder sit in a folder named
  * for the kind, whatever their count, with the union that joins them.
@@ -480,11 +485,48 @@ const foldered = (files: ReadonlyArray<string>, folderOf: (file: string) => stri
             BlockFilesFinding.cases.Unkind.make({
               file: dir,
               says: `holds ${plural(count, `${ending} file`, `${ending} files`)} outside ${folder}/`,
-              write: `move them into ${dir}/${folder}/, with the union that joins them`
+              write: `move them into ${dir}/${folder}/${A.contains(namedForIt, ending) ? "" : ", with the union that joins them"}`
             })
           ]
     })
   })
+
+/**
+ * What decisions 22 and 23c ask of a model's or a contract's `.value.ts` and `.id.ts`: the file exports the name it
+ * is named for, and an id's file exports no second name written as a schema's is, with a capital.
+ */
+const named = (file: string, exported: ReadonlyArray<string>): ReadonlyArray<BlockFilesFinding> =>
+  O.match(
+    O.filter(endingOf(file), (ending) => A.contains(namedForIt, ending)),
+    {
+      onNone: () => [],
+      onSome: (ending) => {
+        const stem = stemOf(file)
+        const extension = extensionOf(file)
+        const others = A.filter(exported, (name) => name !== stem && /^[A-Z]/.test(name))
+        return A.appendAll(
+          A.contains(exported, stem)
+            ? []
+            : [
+                BlockFilesFinding.cases.Unkind.make({
+                  file,
+                  says: `ends .${ending}.${extension} and exports no ${stem}`,
+                  write: `name the file for the ${ending} it declares, one to a file`
+                })
+              ],
+          ending === "id"
+            ? A.map(others, (name) =>
+                BlockFilesFinding.cases.Unkind.make({
+                  file,
+                  says: `exports ${name} beside its id`,
+                  write: `one id to a file: move it to ${name}.id.${extension}, beside this file`
+                })
+              )
+            : []
+        )
+      }
+    }
+  )
 
 /** What one package's files show the law, read once: the package's one file that declares a model, when it has one. */
 interface Package {
@@ -744,11 +786,18 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
           O.toArray(unkind(file, workspace.layer)),
           declares ? declared : [],
           declares ? shaped(file, blocks, workspace.model) : [],
+          declares && !R.has(waiting, file) ? named(file, blocks.exported) : [],
           pickedByName(file, blocks)
         ])
       })
       const relative = A.map(read, (one) => one.file)
-      const folds = declares ? foldered(relative, (file) => repo.dirname(file)) : []
+      // A file that waits for its step is not asked its folder either.
+      const folds = declares
+        ? foldered(
+            A.filter(relative, (file) => !R.has(waiting, file)),
+            (file) => repo.dirname(file)
+          )
+        : []
       return { files: files.length, seen: relative, findings: A.appendAll(A.flatten(findings), folds) }
     }),
     { concurrency: 1 }

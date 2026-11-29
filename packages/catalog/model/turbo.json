@@ -14,7 +14,7 @@
     },
     // The proofs of the review's model. A proof reads the model's own blocks (the aggregates, the decisions, who is
     // asking, the middleware that provides it, and the schemas they share), named by their endings: every file ending
-    // `.context.ts`, `.middleware.ts` or `.schema.ts` is read, and every file a block is split into (`.command.ts`,
+    // `.context.ts`, `.middleware.ts`, `.schema.ts`, `.value.ts` or `.id.ts` is read, and every file a block is split into (`.command.ts`,
     // `.event.ts`, `.state.ts`, `.transition.ts`, `.union.ts`, `.rejection.ts`). `bun run beep laws model-inputs` walks the relative
     // imports of every aggregate and decision, and of every code file of the package these inputs read (the proofs,
     // `test/proving.ts`, `vitest.config.ts`), and fails on a file no input here reads. A proof also reads the kernel
@@ -39,6 +39,8 @@
         "src/**/*.context.ts",
         "src/**/*.middleware.ts",
         "src/**/*.schema.ts",
+        "src/**/*.value.ts",
+        "src/**/*.id.ts",
         "src/Actor/**",
         "src/Review/Change.schema.ts",
         "test/**/*.prove.test.ts",

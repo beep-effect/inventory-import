@@ -26,7 +26,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/ui` | step 5 | done |
 | 11 | The models' `.rules.ts` files renamed by their group's rule, each model's lock unchanged | 17 of catalog's model, 5 of access's, 1 of usage's, 1 of catalog's contract | step 4 | done |
 | 12 | The other `.rules.ts` files renamed by their group's rule | 41 of the CLI, 9 elsewhere | step 4; step 8 for the CLI | done |
-| 13 | `.value.ts` as a kind of a model and a contract, always in a `values/` folder (decision 25a), a module's or the model's own; `.id.ts` held to one id; the models' `turbo.json` inputs read the ending | `Kinds.schema.ts` (its `schema` row says "value schemas" today), `BlockFiles.check.ts` (`foldered` knows two folders), `packages/*/model/turbo.json` | [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md) | todo |
+| 13 | `.value.ts` as a kind of a model and a contract, always in a `values/` folder (decision 25a), a module's or the model's own; `.id.ts` held to one id; the models' `turbo.json` inputs read the ending | `Kinds.schema.ts` (its `schema` row says "value schemas" today), `BlockFiles.check.ts` (`foldered` knows two folders), `packages/*/model/turbo.json` | [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md) | done |
 | 14 | The models' values and ids in files of their kind: each value a second file reads, one to a file; a single-reader value and a record of fields stay (decision 23) | the 66 values of `packages/catalog/model`, `packages/access/model` and `packages/usage/model` in research 01; `Review/Change.schema.ts` first, until no file of `Import/`, `Row/` or `Group/` imports `Review/` (decision 25d) | step 13; step 11 for a value that sits in a `.rules.ts` file | todo |
 | 15 | The registry names no file by its path; `docs/architecture.md`, `docs/laws.md` and `docs/kit.md` say the layout as it is | the docs' "Layout" and "What the type-check enforces" | steps 6 to 14, 16 to 20 and 22 | todo |
 | 16 | A kind's folder whatever the count (decision 25a): `block-files`' count replaced by the folder; `Review/`'s four commands, `Row/`'s and `Group/`'s events with their unions and usage's `Allowance` moved, each model's lock unchanged | `BlockFiles.check.ts` (`foldered`); module-kinds' step 5 | step 2 for `Allowance` | done |
@@ -341,6 +341,26 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
 - **Seen on screen**, fresh database, port 5179: "Use items_messy.csv" read Ready 155, Needs a decision 24, Cannot
   import 21, All 200; "Import 155, skip 45" then "Import 155 items" read Imported 155, Not imported 45, Already
   there 0, All 200; Items read "155 items".
+
+## Choices made in step 13
+
+- **The registry holds `value`** for a model and a contract, with the folder `values/`; `id` takes the same folder
+  there, and `schema` now says what it is left with: a schema that is no value object.
+- **What the law asks of a `.value.ts` and of a model's or a contract's `.id.ts`**: the file exports the name it is
+  named for, and it sits in `values/`, a module's or the package's own. An id's file exports no second name written
+  with a capital, so `LineId.id.ts` may hold `LineId` and `lineIdPattern`, never `CartId`. Read from the names the
+  file exports, in its syntax tree.
+- **What the law does not ask**: that a `.value.ts` holds one value. A union and its cases are one value (decision
+  23, "placed by the agent"), so a second capitalised export is allowed there; nothing in a file's syntax tells a
+  case from a second value. Whether a `.schema.ts` of a model should be a value is not asked either: step 14 moves
+  them by research 01's list.
+- **The kernel's `Ids.id.ts` is not asked**: it is outside a context, and holds the ids every context shares.
+- **`Catalog.id.ts` of the catalog's contract waits for step 19** in the registry's `waiting` table: six ids in one
+  file, outside `values/`.
+- **The models' `prove` and `verify` inputs read `src/**/*.value.ts` and `src/**/*.id.ts`** beside
+  `src/**/*.schema.ts` (the catalog's and usage's `turbo.json`; access's names no ending). No file has either
+  ending in a model yet, and `laws model-inputs` passes.
+- **Not looked at on screen**: no file of `packages/catalog`, `packages/client` or an app was renamed.
 
 ## Benjamin's
 
