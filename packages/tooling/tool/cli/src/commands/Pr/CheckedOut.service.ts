@@ -50,14 +50,3 @@ export const CheckedOutLive: Layer.Layer<CheckedOut, never, Repo> = Layer.effect
     return CheckedOut.of({ branchIn })
   })
 )
-
-/**
- * No folder has a branch: what the hook runs with when the repository cannot be read, so it still refuses what the
- * command's words alone say, and a push that names no destination.
- *
- * @category layers
- */
-export const CheckedOutNone: Layer.Layer<CheckedOut> = Layer.sync(CheckedOut, () => {
-  const branchIn: CheckedOutShape["branchIn"] = () => Effect.succeed(O.none<string>())
-  return CheckedOut.of({ branchIn })
-})

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Before an agent runs a Bash command: refuses `gh pr create`, and `gh pr edit` with --body, --body-file, -b or -F,
+# Before an agent runs a Bash command, through `bun run beep hook bash`: refuses `gh pr create`, and `gh pr edit` with --body, --body-file, -b or -F,
 # since either writes a pull request's body without the provenance footer, and says the line to write instead
 # (`bun run beep pr open …` or `bun run beep pr body <n> …`; CLAUDE.md, "Finished work becomes a pull request").
 # It also refuses the pushes CLAUDE.md keeps for Benjamin: a force push, a push of every branch or tag, and a push to
@@ -13,11 +13,11 @@ case "$payload" in
   *) exit 0 ;;
 esac
 root=$(cd "$(dirname "$0")/../.." && pwd) || exit 0
-entry="$root/packages/tooling/tool/cli/src/commands/Pr/PrHook.main.ts"
+entry="$root/packages/tooling/tool/cli/src/bin.main.ts"
 [ -f "$entry" ] || exit 0
 PATH="$HOME/.local/share/mise/shims:$PATH"
 command -v bun >/dev/null 2>&1 || exit 0
-said=$(printf '%s' "$payload" | (cd "$root" && bun "$entry") 2>/dev/null) || exit 0
+said=$(printf '%s' "$payload" | (cd "$root" && bun "$entry" hook bash) 2>/dev/null) || exit 0
 [ -n "$said" ] || exit 0
 printf '%s\n' "$said" >&2
 exit 2

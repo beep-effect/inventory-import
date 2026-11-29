@@ -3069,3 +3069,20 @@ once green. Answer: I chose each; the agent recommended the same each time.
 
 Reverse: a kept push asked about, `.claude/hooks/bash-guard.sh` printing the hook's "ask" JSON on standard output
 instead of exiting 2, once it is shown that a hook's "ask" prompts in bypassPermissions mode.
+
+### 2026-11-29 — the push guard, round four: the guard is a command, `beep hook bash`
+
+Question: Benjamin asked for the guard to become a tooling CLI command; which part he meant, the guard or the audit
+of approval prompts that found its cause. Answer: the guard. I chose it; the agent recommended the same.
+
+- `bun run beep hook bash` reads a PreToolUse payload for Bash on standard input and prints the refusal for its
+  command, if any: the gh pull request checks and the push guard. `.claude/hooks/bash-guard.sh` runs it through
+  `bin.main.ts`, as `defaults.sh` and `shapes.sh` run `laws`, and turns a printed refusal into exit 2. The separate
+  Bun entry `PrHook.main.ts` is gone. Measured warm, the whole CLI starts in about 0.23 s, as that entry did.
+- A repository the CLI cannot read now lets every command run, as no Bun does; the entry's fallback that still
+  refused on a command's words alone went with it.
+
+Rejected: the prompt audit as a command (`beep agents prompts`, tallying the transcripts' approval prompts by
+command and rule) for now, and both.
+
+Reverse: give the hook its own Bun entry again (`PrHook.main.ts`, from git history) and point `bash-guard.sh` at it.
