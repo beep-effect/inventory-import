@@ -82,6 +82,14 @@ describe("requireRole", () => {
     })
   )
 
+  it.effect("an editor with no agent is allowed to write", () =>
+    Effect.gen(function* () {
+      const expected = person("editor")
+      const actor = yield* requireRole("editor").pipe(Effect.provideService(CurrentActor, expected))
+      expect(actor).toBe(expected)
+    })
+  )
+
   it.effect("an agent within both roles is allowed, and acts as the person", () =>
     Effect.gen(function* () {
       const expected = person("admin")
@@ -122,6 +130,30 @@ describe("asAgent", () => {
       })
     )
   })
+})
+
+describe("RequestSource codec", () => {
+  const request = { method: "POST", own: ["https://inventory.example"] }
+
+  it.effect("round-trips omitted headers", () =>
+    Effect.gen(function* () {
+      const decoded = yield* S.decodeEffect(RequestSource)(request)
+      assertNone(decoded.fetchSite)
+      assertNone(decoded.origin)
+      const encoded = yield* S.encodeEffect(RequestSource)(decoded)
+      expect(encoded).toStrictEqual(request)
+    })
+  )
+
+  it.effect.each([
+    { header: "fetchSite", input: { ...request, fetchSite: undefined } },
+    { header: "origin", input: { ...request, origin: undefined } }
+  ])("refuses explicit undefined at $header", ({ header, input }) =>
+    Effect.gen(function* () {
+      const refused = yield* S.decodeUnknownEffect(RequestSource)(input).pipe(Effect.flip)
+      expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([{ path: [header] }])
+    })
+  )
 })
 
 // Which requests may write. The claim that would hurt most if wrong: a write that a page on another site made the

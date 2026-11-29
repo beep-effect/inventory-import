@@ -9,10 +9,11 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
 import { CrossSiteRequest, Forbidden, NotSignedIn, TooManyRequests } from "@inventory/kernel/AccessError"
@@ -112,6 +113,7 @@ describe("ids", () => {
   })
 
   const uuid = "8f0c4d2e-1a2b-4c3d-8e9f-0a1b2c3d4e5f"
+  const invalid: unknown = "not-a-uuid"
   const uuidSchemas = [
     { name: "RequestId", schema: RequestId },
     { name: "ActivityId", schema: ActivityId }
@@ -119,7 +121,12 @@ describe("ids", () => {
   it.each(uuidSchemas)("$name decodes a UUID", ({ schema }) => {
     assertSuccess(S.decodeResult(schema)(uuid), schema.make(uuid))
   })
-  it.each(uuidSchemas)("$name refuses non-UUID text", ({ schema }) => {
-    expect(Result.isFailure(S.decodeResult(schema)("not-a-uuid"))).toBe(true)
-  })
+  it.effect.each(uuidSchemas)("$name refuses non-UUID text", ({ schema }) =>
+    Effect.gen(function* () {
+      const refused = yield* S.decodeUnknownEffect(schema)(invalid).pipe(Effect.flip)
+      expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toStrictEqual([
+        { path: [], message: "Expected a UUID" }
+      ])
+    })
+  )
 })

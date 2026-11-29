@@ -10,8 +10,8 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 
 import { Instant } from "@inventory/kernel/Text"
 
@@ -22,6 +22,13 @@ const lastText = "9999-12-31T23:59:59.999Z"
 
 /** Text compared code unit by code unit, as SQLite's BINARY collation and a plain sort do. */
 const textOrder = (a: string, b: string): -1 | 0 | 1 => (a < b ? -1 : a > b ? 1 : 0)
+
+const assertYearRangeRefusal = Effect.fnUntraced(function* (input: unknown): Effect.fn.Return<void, DateTime.Utc> {
+  const refused = yield* S.decodeUnknownEffect(Instant)(input).pipe(Effect.flip)
+  expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toStrictEqual([
+    { path: [], message: `Expected a value between DateTime.Utc(${firstText}) and DateTime.Utc(${lastText})` }
+  ])
+})
 
 // The moments just past each end of the four-digit years, generated: what a clock gone wrong or a typed year could be.
 const isAfter = S.makeIsGreaterThan({ order: DateTime.Order })
@@ -48,20 +55,18 @@ describe("a moment the server recorded", () => {
       const [encodedFirst, encodedLast] = [yield* written(first), yield* written(last)]
       expect([encodedFirst, encodedLast]).toEqual([firstText, lastText])
 
-      const decode = S.decodeUnknownResult(Instant)
-      expect(Result.isFailure(decode("-000001-12-31T23:59:59.999Z"))).toBe(true)
-      expect(Result.isFailure(decode("+010000-01-01T00:00:00.000Z"))).toBe(true)
+      yield* assertYearRangeRefusal("-000001-12-31T23:59:59.999Z")
+      yield* assertYearRangeRefusal("+010000-01-01T00:00:00.000Z")
     })
   )
 
-  it.prop(
+  it.effect.prop(
     "past year 9999 or before year 0 is refused",
     [Arbitrary.schema(AfterYear9999), Arbitrary.schema(BeforeYear0)],
-    ([late, early]) => {
-      const decode = S.decodeUnknownResult(Instant)
-      expect(Result.isFailure(decode(DateTime.formatIso(late)))).toBe(true)
-      expect(Result.isFailure(decode(DateTime.formatIso(early)))).toBe(true)
-    },
+    Effect.fnUntraced(function* ([late, early]): Effect.fn.Return<void, DateTime.Utc> {
+      yield* late.pipe(DateTime.formatIso, assertYearRangeRefusal)
+      yield* early.pipe(DateTime.formatIso, assertYearRangeRefusal)
+    }),
     runs
   )
 

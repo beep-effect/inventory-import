@@ -75,6 +75,15 @@ describe("Option wire fields", () => {
     })
   )
 
+  it.effect("refuses a null recordedAt", () =>
+    Effect.gen(function* () {
+      const refused = yield* S.decodeUnknownEffect(Times)({ occurredAt: null, recordedAt: null }).pipe(Effect.flip)
+      expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([
+        { path: ["recordedAt"] }
+      ])
+    })
+  )
+
   it("keeps field descriptions on the wire and the ontology mark on the decoded key", () => {
     const piped = Instant.pipe(nullAsNone(nullable))
     const direct = absentAsNone(Instant, optional)
@@ -128,7 +137,7 @@ describe("a key left out while empty", () => {
   it.effect("writes the empty values as nothing, and the others as they are", () =>
     Effect.gen(function* () {
       const empty = yield* S.encodeEffect(Flags)(Flags.make({ accepted: [], edits: {}, out: false }))
-      expect(empty).toEqual({})
+      expect(empty).toStrictEqual({})
       const full = yield* S.encodeEffect(Flags)(Flags.make({ accepted: ["uom"], edits: { name: "Bolt" }, out: true }))
       expect(full).toEqual({ accepted: ["uom"], edits: { name: "Bolt" }, out: true })
     })
