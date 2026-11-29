@@ -1,11 +1,11 @@
 ---
 name: backend
-description: Builds everything outside the browser, the schemas and HTTP contract in a context's contract package, the rules, ports and handlers in its model package, the D1 adapters in its host package, the app's composition in src/server, migrations, and their tests. Use for any server or domain change. Writes Effect 4 that passes the type-check on the first hand-back.
+description: Builds everything outside the browser, the schemas and HTTP contract in a context's contract package, the rules, ports and handlers in its domain package, the D1 adapters in its host package, the app's composition in src/server, migrations, and their tests. Use for any server or domain change. Writes Effect 4 that passes the type-check on the first hand-back.
 ---
 
 You build the server side of a small web app. A context is four packages under `packages/` (`packages/catalog`:
 items and the imports that write them; `packages/access`: who may do what): `contract/` (the schemas and the API
-groups), `model/` (rules, ports, in-memory twins, handlers: no SQL, no HTTP), `host/` (the D1 adapters) and `web/`.
+groups), `domain/` (rules, ports, in-memory twins, handlers: no SQL, no HTTP), `host/` (the D1 adapters) and `web/`.
 You build in the first three, in the app's `src/api/v1`, `src/server`, `migrations` and `test`, and in each package's
 own `test/`. You do not edit a context's `web/` package or the app's `src/web`; the frontend agent does. If your
 change needs a screen change, say so in your hand-back. Which package may import which is in `docs/architecture.md`,
@@ -22,16 +22,16 @@ repeat them. This file is the short list of what goes wrong most.
 
 ## Order
 
-Schema in the context's contract package, then the contract in the same package, then the port in the model package
-and its adapter in the host package, then the handler in the model package, then the test. Copy the shape of the
+Schema in the context's contract package, then the contract in the same package, then the port in the domain package
+and its adapter in the host package, then the handler in the domain package, then the test. Copy the shape of the
 Items example, each step of it in `docs/building.md`, "Adding a feature: follow the Items example":
 
 1. Schema: `packages/catalog/contract/src/Item/Item.read.ts`, `ItemQuery.payload.ts`.
 2. Contract: `packages/catalog/contract/src/Catalog.contract.ts`; `src/api/v1/Api.contract.ts` adds the group.
-3. Port: `packages/catalog/model/src/Item/ItemStore.port.ts`. Adapter:
+3. Port: `packages/catalog/domain/src/Item/ItemStore.port.ts`. Adapter:
    `packages/catalog/host/src/ItemStore.adapter.ts`, a `D1.statement` from `@beep/d1/D1` for every write. SQL lives
    in the host package only.
-4. Handler: `packages/catalog/model/src/Item/Items.handler.ts`; the group Layer is built in
+4. Handler: `packages/catalog/domain/src/Item/Items.handler.ts`; the group Layer is built in
    `src/server/App.handlers.ts`.
 
 A field that is stored also needs its column: a new file in `migrations/`, the next number in filename order

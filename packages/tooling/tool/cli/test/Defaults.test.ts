@@ -193,13 +193,13 @@ while (O.isSome(x)) break`
       "5 absence Exit.isSuccess(x)",
       "6 absence Exit.isFailure(x)"
     ]
-    deepStrictEqual(places(source, "packages/a/model/test/A.test.ts"), expected)
+    deepStrictEqual(places(source, "packages/a/domain/test/A.test.ts"), expected)
     deepStrictEqual(places(source, "apps/a/test/helper.tsx"), expected)
     deepStrictEqual(places(source, "packages/a/src/A.spec.ts"), expected)
-    deepStrictEqual(places(source, "packages/a/model/src/a.ts"), [])
+    deepStrictEqual(places(source, "packages/a/domain/src/a.ts"), [])
   })
 
-  it("counts only literal expression arrows named onNone in contract, model or host", () => {
+  it("counts only literal expression arrows named onNone in contract, domain or host", () => {
     const source = `const a = { onNone: () => 0 }
 const b = { onNone: () => "" }
 const c = { "onNone": () => [] }
@@ -226,7 +226,7 @@ const w = { onNone: () => 1.5 }
 const x = { onNone: () => 1n }
 const y = { onNone: () => \`\` }
 const z = { onNone: () => ({ value: 1 }) }`
-    for (const layer of ["contract", "model", "host"])
+    for (const layer of ["contract", "domain", "host"])
       deepStrictEqual(places(source, `packages/a/${layer}/src/a.ts`), [
         "1 fallback onNone: () => 0",
         '2 fallback onNone: () => ""',
@@ -284,7 +284,7 @@ const j = option.pipe(O.getOrThrow)`
       "packages/a/src/a.ts",
       "packages/a/web/src/a.tsx",
       "packages/a/contract/src/a.ts",
-      "packages/a/model/src/a.ts",
+      "packages/a/domain/src/a.ts",
       "packages/a/host/src/a.ts"
     ])
       deepStrictEqual(places(source, file), counted)
@@ -462,7 +462,7 @@ describe("new places still only fall", () => {
   it.effect("records the fuller reader once, refuses growth for every addition, and permits reductions", () =>
     Effect.gen(function* () {
       const optional = "packages/a/contract/src/Optional.ts"
-      const fallback = "packages/a/model/src/Fallback.ts"
+      const fallback = "packages/a/domain/src/Fallback.ts"
       const guard = "packages/a/host/test/Guard.test.ts"
       const calls = "packages/a/src/Calls.ts"
       const sources = {
@@ -521,8 +521,8 @@ describe("new places still only fall", () => {
 describe("the exemptions", () => {
   it.effect("exempts only the absence of a Cell, keeping its other kinds and other files counted", () =>
     Effect.gen(function* () {
-      const spreadsheet = "packages/catalog/model/src/Reading/values/Cell.value.ts"
-      const sibling = "packages/catalog/model/src/Reading/values/Other.value.ts"
+      const spreadsheet = "packages/catalog/domain/src/Reading/values/Cell.value.ts"
+      const sibling = "packages/catalog/domain/src/Reading/values/Other.value.ts"
       const absence = `export const Cell = S.Struct({ shown: S.optionalKey(S.String), formula: S.optionalKey(S.String) })\n`
       const exempt = A.filter(exemptions, (one) => one.file === spreadsheet)
       strictEqual(exempt.length, 1)

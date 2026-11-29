@@ -120,22 +120,22 @@ profile, its copied tests included, with no override.
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
 [architecture](architecture.md), "Layout"):
 
-- **`laws block-files`** reads every package's `src`, and a model's `test`. It refuses a file whose ending names no
+- **`laws block-files`** reads every package's `src`, and a domain's `test`. It refuses a file whose ending names no
   kind, a kind its layer does not hold, or one another kind says (`.store.ts` is `.port.ts`), and a file with no
   ending outside a library. A file under `internal/`, a library's file named for its module and one vendored from
-  beep-effect are not asked; the registry names no file by its path, so nothing else is let off. In a model and a
+  beep-effect are not asked; the registry names no file by its path, so nothing else is let off. In a domain and a
   contract it holds each block of `@alchemy.run/domain` to the file its ending names: a command and an event each in
   a file of its own, never in an aggregate's or a decision's file, in the module's `commands/` and `events/` whatever
   their count; a value or an id in `values/`, the file exporting the name it is named for and an id's file one id. An
   event's or a command's file is named for its tag, exports `Event` and `evolve` or `Command` and `decide`, and is read
-  as a namespace: no file picks `Event` or `Command` out of it by name, a type included, and a model's tests do not
+  as a namespace: no file picks `Event` or `Command` out of it by name, a type included, and a domain's tests do not
   pick `decide` or `evolve` either. Each refusal names the file and what to write. Its tests are
   `packages/tooling/tool/cli/test/BlockFiles.test.ts`.
 - **`laws boundaries`** holds which package may import which, and which kind of file of a context's package each
-  importer may load. A model and a contract export by one pattern key for each kind they open, `"./*.port":
+  importer may load. A domain and a contract export by one pattern key for each kind they open, `"./*.port":
   "./src/*.port.ts"`, and the law refuses a key there that names one file and a pattern of a kind the registry does not
   open to that layer (`exportedBy`). It resolves an import as node does, the key as written first, then the pattern
-  with the longest prefix, so `@inventory/catalog-model/Review/commands/DecideRow.command` is a command's file, and a
+  with the longest prefix, so `@inventory/catalog-domain/Review/commands/DecideRow.command` is a command's file, and a
   screen that loads a port, a handler or an in-memory twin through a pattern is refused as through a key of its own.
   Its tests are `packages/tooling/tool/cli/test/Boundaries.test.ts`.
 

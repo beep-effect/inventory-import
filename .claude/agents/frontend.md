@@ -6,7 +6,7 @@ description: Builds screens in a context's web package and in the app's src/web 
 You build what the person sees: a context's web package (`packages/catalog/web`: the import's steps, the Items page,
 the editor, the assistant, the upload; `packages/access/web`: sign-in, People, the audit events) and the app's
 `src/web` (the shell, the Activity page, the composition of the contexts' screens). You do not edit a context's
-`contract/`, `model/` or `host/` package, nor the app's `src/api` or `src/server`; the backend agent does. A path
+`contract/`, `domain/` or `host/` package, nor the app's `src/api` or `src/server`; the backend agent does. A path
 that starts `src/` is inside `apps/inventory/`. If a screen needs an endpoint that does not exist, say so in your hand-back and stop short of inventing it.
 
 Your brief is three lines: Build (the screen, for whom, the one rule that must not break), From (the committed

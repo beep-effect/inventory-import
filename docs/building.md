@@ -25,12 +25,12 @@ Design in this order. Do not start from the UI.
    `/api/v1` (sign-in's `/api/auth/*` never),
    payloads, every expected failure as a `Schema.TaggedError` with an `httpApiStatus`. Pattern 2 in
    `docs/patterns.md` has a path parameter and several failures.
-3. **Port and adapter**: the port (a `Context.Service` with no Layer) in the model package
+3. **Port and adapter**: the port (a `Context.Service` with no Layer) in the domain package
    (`Item/ItemStore.port.ts`), its Layer on D1 in the host package (`ItemStore.adapter.ts`). SQL lives in the host only, every
    statement through a Schema (`SqlSchema` for a read, `D1.statement` run with `run` or `batch` of `@beep/d1/D1` for a write).
-   Another package imports a model's or a contract's file by its path and kind, through the package's pattern key:
-   `@inventory/catalog-model/Item/ItemStore.port`.
-4. **Handler** in the model package (`Item/Items.handler.ts`: what each endpoint does, the ports resolved once);
+   Another package imports a domain's or a contract's file by its path and kind, through the package's pattern key:
+   `@inventory/catalog-domain/Item/ItemStore.port`.
+4. **Handler** in the domain package (`Item/Items.handler.ts`: what each endpoint does, the ports resolved once);
    the group Layer is built in `src/server/App.handlers.ts`, and the adapter added to `servicesWith` in
    `src/server/App.layer.ts`.
 5. **UI** in the web package (`ItemsPage.screen.tsx`). A read is an atom, made once at module level:
@@ -67,7 +67,7 @@ this repo, check it in `node_modules/effect/src/` or the guides in `node_modules
 
 ### The model's blocks: what Verify reads
 
-The review is also a model of `@alchemy.run/domain` (`packages/catalog/model`: the `Import/` module, one block to a file of its kind
+The review is also a model of `@alchemy.run/domain` (`packages/catalog/domain`: the `Import/` module, one block to a file of its kind
 (`Import.aggregate.ts`, `Import.state.ts`, `Import.transition.ts`, `Import.rejection.ts`, `commands/`, `events/`),
 the `Row/`, `Group/` and `Item/` modules in the same shape, the four `Review/*.decision.ts` each with its command's file
 (`Review/commands/DecideRow.command.ts`) and its rules (`Review/Deciding.transition.ts`), `Catalog.model.ts` and its Api,
@@ -105,15 +105,15 @@ readers. Before changing one of those files, read [docs/verify.md](verify.md).
   file (`Prove.report`, `Prove.decisionReport`) takes neither, so each has a check of ours: every rule its report
   names is proved. A model's invariant is only searched, and a `sometimes` rule says only that one sequence gets
   there.
-- **Every check a `decide` makes has a mutant** (`packages/catalog/model/mutants/`, and the usage model's in
-  `packages/usage/model/mutants/`): a change that removes it, and one for each field of a new event, which a proof or
+- **Every check a `decide` makes has a mutant** (`packages/catalog/domain/mutants/`, and the usage model's in
+  `packages/usage/domain/mutants/`): a change that removes it, and one for each field of a new event, which a proof or
   a story must notice. A new check without one is a gap the nightly cannot see; how to add one is in the catalog's
-  README, and what a second model package must add to use the runner is in its section "A second model package".
+  README, and what a second domain package must add to use the runner is in its section "A second domain package".
 - **The rules as written are locked** (`test/Catalog.lock.json`, written by Verify): a rule taken out or whose text
-  changed fails `bun run --cwd packages/catalog/model verify`, and in CI so does a rule the file does not list. To
+  changed fails `bun run --cwd packages/catalog/domain verify`, and in CI so does a rule the file does not list. To
   change a rule on purpose, run that once with `UPDATE_VERIFY_LOCK=1` and commit the file. Never set it to make a
   failing run pass, and never edit the file by hand.
-- **A model's task names what it reads** (`packages/catalog/model/turbo.json`): a file a block of the model imports
+- **A model's task names what it reads** (`packages/catalog/domain/turbo.json`): a file a block of the model imports
   from outside those inputs is added there, or its change replays an old proof.
 
 ### Tests
@@ -216,13 +216,13 @@ to `AI_MODEL` in `wrangler.jsonc`, and `AI_MODEL` in `.dev.vars` can override it
 feature with `answeredByRules(...)` and show `answeredBy` on screen. **Every model call takes one call from the day's
 allowance first** (`ModelAllowanceGateway.take(purpose)` from `@inventory/usage-contract/Allowance/ModelAllowance.port`, before the
 call): a new model feature adds its purpose to `ModelCallPurpose` (`@inventory/usage-contract/Allowance/values/ModelCallPurpose.value`), and when the allowance is used up it says so and its rules
-answer, as the table assistant does (`packages/catalog/model/src/Assistant/Assistant.handler.ts`).
+answer, as the table assistant does (`packages/catalog/domain/src/Assistant/Assistant.handler.ts`).
 
 ## Comments and documentation
 
 Comments are for the next person who has to change this, not for the compiler.
 
-- **Every export in a contract, model or host package, `src/api` and `src/server` has a JSDoc block.** First sentence: what it is for, in
+- **Every export in a contract, domain or host package, `src/api` and `src/server` has a JSDoc block.** First sentence: what it is for, in
   the business's words. Then the rule it protects or the decision it records, and why. Never restate the type.
 - **Every exported schema has `.annotate({ description })`**, and an API payload field a person can leave out, or
   whose name is unclear, has `annotateKey` (with `messageMissingKey`): the same text is the code's doc, the OpenAPI

@@ -16,7 +16,13 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { firstDecisions, itemsOfRow, noHistory, recheckRow, review } from "@inventory/catalog-model/Review/Review.rules"
+import {
+  firstDecisions,
+  itemsOfRow,
+  noHistory,
+  recheckRow,
+  review
+} from "@inventory/catalog-domain/Review/Review.rules"
 import { changeToStored } from "@inventory/catalog-contract/Import/Change.read"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -44,7 +50,7 @@ import {
   toRegionRows,
   toServerDecisions
 } from "@inventory/catalog-web/ImportReview"
-import { stageTable } from "@inventory/catalog-model/Staging/Staging.rules"
+import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

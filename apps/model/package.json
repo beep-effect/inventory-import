@@ -26,10 +26,10 @@
     "@beep/better-auth": "workspace:*",
     "@beep/d1": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
+    "@inventory/access-domain": "workspace:*",
     "@inventory/access-host": "workspace:*",
-    "@inventory/access-model": "workspace:*",
     "@inventory/kernel": "workspace:*",
-    "@inventory/usage-model": "workspace:*",
+    "@inventory/usage-domain": "workspace:*",
     "alchemy": "2.0.0-beta.87-449ba5c",
     "better-auth": "catalog:",
     "effect": "catalog:"

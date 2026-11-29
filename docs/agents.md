@@ -44,7 +44,7 @@ one you can run yourself, to put open decisions to him as questions.
 
 The agents in `.claude/agents/` each read their own rules: a brief never restates them.
 
-- **`backend`** builds everything outside the browser: the contract, model and host packages of a context
+- **`backend`** builds everything outside the browser: the contract, domain and host packages of a context
   (`packages/catalog`, `packages/access`), `src/api`, `src/server`, `migrations` and their tests. **`frontend`**
   builds screens in a context's web package and in `src/web` from the installed components.
 - **Who writes what.** Write the Schemas and the contract (a context's contract package) yourself and commit them first; then screens

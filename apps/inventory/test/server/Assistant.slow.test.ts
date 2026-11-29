@@ -18,7 +18,7 @@ import { ModelCallsUsedUp, usedUpWords } from "@inventory/usage-contract/Allowan
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { usedUpSentence } from "@inventory/catalog-model/Assistant/Assistant.handler"
+import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { items } from "./support/columns.ts"
 import { as, TypedApp as TestApp, testAppWith } from "./support/app.ts"
 

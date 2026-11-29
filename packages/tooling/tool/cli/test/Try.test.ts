@@ -243,7 +243,7 @@ describe("laws try", () => {
     "refuses every try statement: a catch, a finally, both, nested, in a method and an arrow, each at its line",
     () =>
       Effect.gen(function* () {
-        const file = "packages/catalog/model/src/Forms.ts"
+        const file = "packages/catalog/domain/src/Forms.ts"
         const report = yield* inTree({ [file]: forms }, inRepository)
         expect(report.failed).toBe(true)
         expect(printed(report)).toEqual([

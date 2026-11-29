@@ -38,12 +38,12 @@
         "@fontsource-variable/jetbrains-mono": "catalog:",
         "@hookform/resolvers": "^7.0.9",
         "@inventory/access-contract": "workspace:*",
+        "@inventory/access-domain": "workspace:*",
         "@inventory/access-host": "workspace:*",
-        "@inventory/access-model": "workspace:*",
         "@inventory/access-web": "workspace:*",
         "@inventory/catalog-contract": "workspace:*",
+        "@inventory/catalog-domain": "workspace:*",
         "@inventory/catalog-host": "workspace:*",
-        "@inventory/catalog-model": "workspace:*",
         "@inventory/catalog-web": "workspace:*",
         "@inventory/client": "workspace:*",
         "@inventory/kernel": "workspace:*",
@@ -51,7 +51,7 @@
         "@inventory/review": "workspace:*",
         "@inventory/ui": "workspace:*",
         "@inventory/usage-contract": "workspace:*",
-        "@inventory/usage-model": "workspace:*",
+        "@inventory/usage-domain": "workspace:*",
         "@shadcn/react": "catalog:",
         "@tanstack/react-table": "catalog:",
         "@tanstack/react-virtual": "catalog:",
@@ -116,10 +116,10 @@
         "@beep/better-auth": "workspace:*",
         "@beep/d1": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
+        "@inventory/access-domain": "workspace:*",
         "@inventory/access-host": "workspace:*",
-        "@inventory/access-model": "workspace:*",
         "@inventory/kernel": "workspace:*",
-        "@inventory/usage-model": "workspace:*",
+        "@inventory/usage-domain": "workspace:*",
         "alchemy": "2.0.0-beta.87-449ba5c",
         "better-auth": "catalog:",
         "effect": "catalog:",
@@ -147,6 +147,22 @@
         "vitest": "catalog:",
       },
     },
+    "packages/access/domain": {
+      "name": "@inventory/access-domain",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@inventory/access-contract": "workspace:*",
+        "@inventory/kernel": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/access/host": {
       "name": "@inventory/access-host",
       "version": "0.0.0",
@@ -156,25 +172,9 @@
         "@beep/identity": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
         "@inventory/access-contract": "workspace:*",
-        "@inventory/access-model": "workspace:*",
+        "@inventory/access-domain": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "better-auth": "catalog:",
-        "effect": "catalog:",
-      },
-      "devDependencies": {
-        "@effect/vitest": "catalog:",
-        "@types/node": "catalog:",
-        "vitest": "catalog:",
-      },
-    },
-    "packages/access/model": {
-      "name": "@inventory/access-model",
-      "version": "0.0.0",
-      "dependencies": {
-        "@beep/identity": "workspace:*",
-        "@beep/schema": "workspace:*",
-        "@inventory/access-contract": "workspace:*",
-        "@inventory/kernel": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -224,27 +224,8 @@
         "vitest": "catalog:",
       },
     },
-    "packages/catalog/host": {
-      "name": "@inventory/catalog-host",
-      "version": "0.0.0",
-      "dependencies": {
-        "@beep/d1": "workspace:*",
-        "@beep/openrouter": "workspace:*",
-        "@beep/schema": "workspace:*",
-        "@inventory/catalog-contract": "workspace:*",
-        "@inventory/catalog-model": "workspace:*",
-        "@inventory/kernel": "workspace:*",
-        "@inventory/usage-contract": "workspace:*",
-        "effect": "catalog:",
-      },
-      "devDependencies": {
-        "@effect/vitest": "catalog:",
-        "@types/node": "catalog:",
-        "vitest": "catalog:",
-      },
-    },
-    "packages/catalog/model": {
-      "name": "@inventory/catalog-model",
+    "packages/catalog/domain": {
+      "name": "@inventory/catalog-domain",
       "version": "0.0.0",
       "dependencies": {
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
@@ -261,6 +242,25 @@
         "vitest": "catalog:",
       },
     },
+    "packages/catalog/host": {
+      "name": "@inventory/catalog-host",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/d1": "workspace:*",
+        "@beep/openrouter": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@inventory/catalog-contract": "workspace:*",
+        "@inventory/catalog-domain": "workspace:*",
+        "@inventory/kernel": "workspace:*",
+        "@inventory/usage-contract": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/catalog/web": {
       "name": "@inventory/catalog-web",
       "version": "0.0.0",
@@ -271,7 +271,7 @@
         "@beep/xlsx": "workspace:*",
         "@effect/atom-react": "catalog:",
         "@inventory/catalog-contract": "workspace:*",
-        "@inventory/catalog-model": "workspace:*",
+        "@inventory/catalog-domain": "workspace:*",
         "@inventory/client": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "@inventory/review": "workspace:*",
@@ -670,8 +670,8 @@
         "vitest": "catalog:",
       },
     },
-    "packages/usage/model": {
-      "name": "@inventory/usage-model",
+    "packages/usage/domain": {
+      "name": "@inventory/usage-domain",
       "version": "0.0.0",
       "dependencies": {
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
@@ -1057,9 +1057,9 @@
 
     "@inventory/access-contract": ["@inventory/access-contract@workspace:packages/access/contract"],
 
-    "@inventory/access-host": ["@inventory/access-host@workspace:packages/access/host"],
+    "@inventory/access-domain": ["@inventory/access-domain@workspace:packages/access/domain"],
 
-    "@inventory/access-model": ["@inventory/access-model@workspace:packages/access/model"],
+    "@inventory/access-host": ["@inventory/access-host@workspace:packages/access/host"],
 
     "@inventory/access-web": ["@inventory/access-web@workspace:packages/access/web"],
 
@@ -1067,9 +1067,9 @@
 
     "@inventory/catalog-contract": ["@inventory/catalog-contract@workspace:packages/catalog/contract"],
 
-    "@inventory/catalog-host": ["@inventory/catalog-host@workspace:packages/catalog/host"],
+    "@inventory/catalog-domain": ["@inventory/catalog-domain@workspace:packages/catalog/domain"],
 
-    "@inventory/catalog-model": ["@inventory/catalog-model@workspace:packages/catalog/model"],
+    "@inventory/catalog-host": ["@inventory/catalog-host@workspace:packages/catalog/host"],
 
     "@inventory/catalog-web": ["@inventory/catalog-web@workspace:packages/catalog/web"],
 
@@ -1089,7 +1089,7 @@
 
     "@inventory/usage-contract": ["@inventory/usage-contract@workspace:packages/usage/contract"],
 
-    "@inventory/usage-model": ["@inventory/usage-model@workspace:packages/usage/model"],
+    "@inventory/usage-domain": ["@inventory/usage-domain@workspace:packages/usage/domain"],
 
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.0", "", {}, "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="],
 

@@ -8,10 +8,10 @@
  * @packageDocumentation
  */
 import type { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { AuditTrailStore } from "@inventory/access-model/Activity/AuditTrailStore.port"
-import { accessHandlers } from "@inventory/access-model/Access.handlers"
-import { MemberDirectory } from "@inventory/access-model/Session/MemberDirectory.port"
-import { PeopleStore } from "@inventory/access-model/People/PeopleStore.port"
+import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { accessHandlers } from "@inventory/access-domain/Access.handlers"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { MemberId } from "@inventory/kernel/Ids"
 import * as Effect from "effect/Effect"

@@ -25,7 +25,7 @@ import { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read
 import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import type { ItemForm } from "@inventory/catalog-model/Item/ItemEdit.rules"
+import type { ItemForm } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import { editItem, itemEditor, saveOut } from "../src/ItemEditor.screen.tsx"
 import { itemsPage } from "../src/ItemsPage.screen.tsx"
 import { registryFor, registryStart } from "./support/catalog.ts"

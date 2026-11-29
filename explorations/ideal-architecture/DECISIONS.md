@@ -52,7 +52,8 @@ the published packages when they exist.
 Question: how is the app's code cut and named? Answer: two contexts, `access` and `catalog`, each as contract, model,
 host and web; `@beep/*` for product-neutral foundation, drivers and infra; `@inventory/*` for kernel, contexts, ui and
 the app. Rationale: items and imports share one atomic write; `@beep/ui` would collide with beep-effect's. Rejected
-were one scope and a package per feature. Reverse: a context can be split when it gains its own invariant.
+were one scope and a package per feature. Reverse: a context can be split when it gains its own invariant. The `model`
+package was renamed `domain` on 2026-11-29 ("slice layers: `model` becomes `domain`", below).
 
 ### 2026-11-18 — file naming
 
@@ -2731,3 +2732,27 @@ the same each time.
 Reverse: numbering, renumber SF-6 to SF-9 and every reference to them. Scope, add a path to `isSourceModule`'s
 exceptions in `packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts` and to ID-2 in
 `docs/standards/idioms.md`.
+
+### 2026-11-29 — slice layers: `model` becomes `domain`
+
+Question: are a context's four packages still named contract, model, host and web, or do they take beep-effect's earlier
+names (contract, server, client, domain, web or ui)? Answer: contract, domain, host and web. Benjamin, after the agent's
+comparison: "I like it". The agent recommended the same.
+
+- `model` becomes `domain`: `packages/<context>/model` is now `packages/<context>/domain`, `@inventory/<context>-model`
+  is now `@inventory/<context>-domain`, and the layer in `beep.layer` and the laws is `domain`. Rationale: "model"
+  already means the library's `Domain.Model`, the app's model service (OpenRouter), Effect's `Model.Class` and the
+  model's Worker (`apps/model`); "domain" means one thing here, and `@alchemy.run/domain`'s own example names its package
+  `domain`. The `.model.ts` file kind, the review's model and `apps/model` keep their names: each is a model.
+- `host` stays. Rejected: `server`, which already names a caller (`CatalogServer.api.ts` beside `CatalogMember.api.ts`,
+  the model Worker's `/server` route) and the app's Worker (`apps/inventory/src/server`), while a host's adapters also
+  run on the model Worker's Durable Objects.
+- `web` stays. Rejected: `ui`, which is `@inventory/ui`, the shared component kit.
+- No `client` package in a context. The browser's atoms and runtime stay in its web package until something other
+  than React needs them; `@inventory/client` is the shared browser seam already. Rejected: a fifth package with one
+  importer.
+- Dated records keep the names they were written with: research, goals, the QA log, the scratchpad and the decisions
+  above. Where one names `packages/<context>/model` or `@inventory/<context>-model`, read `domain`.
+
+Reverse: rename the three folders back, `domain` to `model` in each package's name and `beep.layer`, and the layer in
+`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts` and the checks that compare it.

@@ -47,7 +47,7 @@ jobs:
       # fewer times (`PROPERTY_RUNS=short`, vitest.shared.ts); here the variable is unset, as on a push to main.
       - name: The model's properties at today's counts, nothing replayed
         timeout-minutes: 20
-        run: bunx turbo run test --filter=@inventory/catalog-model --force --summarize
+        run: bunx turbo run test --filter=@inventory/catalog-domain --force --summarize
       - name: Open the issue, or add to it
         if: failure()
         uses: actions/github-script@v9
@@ -65,7 +65,7 @@ jobs:
               await github.rest.issues.create({ ...context.repo, title: "The nightly proofs failed", body, labels: [label] })
             }
 
-  # More walks over the whole model (packages/catalog/model/test/Catalog.explore.test.ts): the rules over every import,
+  # More walks over the whole model (packages/catalog/domain/test/Catalog.explore.test.ts): the rules over every import,
   # row and group at once, searched again at three commands deep and then on 5,000 walks from a seed taken from the
   # day, which the test prints: a failing night is run again with `EXPLORE_SEED=<that number>`. It is a search, never a
   # proof. Measured on a busy workstation: 364 s. At half that speed here about twelve minutes; not measured on this
@@ -88,7 +88,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Walk the model
         timeout-minutes: 100
-        run: bunx turbo run explore --filter=@inventory/catalog-model --summarize
+        run: bunx turbo run explore --filter=@inventory/catalog-domain --summarize
       - name: Open the issue, or add to it
         if: failure()
         uses: actions/github-script@v9
@@ -106,7 +106,7 @@ jobs:
               await github.rest.issues.create({ ...context.repo, title: "The nightly proofs failed", body, labels: [label] })
             }
 
-  # Every mutant of the model but the slow one (packages/catalog/model/mutants/README.md): 228 changes, each run
+  # Every mutant of the model but the slow one (packages/catalog/domain/mutants/README.md): 228 changes, each run
   # against its proof and the story files its mutants file names, by the repository's own runner
   # (`beep-cli mutants`, the package's `mutants` script). Measured on a busy workstation for the first 148, four at a
   # time: 5,402 s of test time in 24 minutes. On this runner, four cores each about half as fast, four at a time:
@@ -132,7 +132,7 @@ jobs:
         # The model's package only: the flags after `--` are its runner's, and turbo hands them to every package with a
         # `mutants` script. `@inventory/patches` has one of its own (the prover patch's wrong readings), which refuses
         # them, and its failure stopped this run every night from 2026-11-23 to 2026-11-25 (issue 7).
-        run: bunx turbo run mutants --filter=@inventory/catalog-model --force --summarize -- --jobs 4 --except row-open
+        run: bunx turbo run mutants --filter=@inventory/catalog-domain --force --summarize -- --jobs 4 --except row-open
       - name: Open the issue, or add to it
         if: failure()
         uses: actions/github-script@v9
@@ -150,7 +150,7 @@ jobs:
               await github.rest.issues.create({ ...context.repo, title: "The nightly proofs failed", body, labels: [label] })
             }
 
-  # Every mutant of the usage model (packages/usage/model/mutants/mutants.json): 39 changes to the allowance's
+  # Every mutant of the usage model (packages/usage/domain/mutants/mutants.json): 39 changes to the allowance's
   # `decide` and `evolve`, its view's fold and `validate`, and `leftOn` and `dayOf`, each run against the allowance's
   # proof and the three test files its mutants file names, by the same runner. Measured on a busy workstation, six at
   # a time: 16 s of wall time, each mutant about 2 s. Not measured on this runner. A job of its own, so a failure here
@@ -174,7 +174,7 @@ jobs:
       - name: Run every mutant of the usage model, nothing replayed
         timeout-minutes: 20
         # The usage model's package only, as above: the flags after `--` are its runner's.
-        run: bunx turbo run mutants --filter=@inventory/usage-model --force --summarize -- --jobs 4
+        run: bunx turbo run mutants --filter=@inventory/usage-domain --force --summarize -- --jobs 4
       - name: Open the issue, or add to it
         if: failure()
         uses: actions/github-script@v9
@@ -221,7 +221,7 @@ jobs:
       - run: bun run patches:installed
       - name: Run the slow mutant
         timeout-minutes: 130
-        run: bun run beep mutants packages/catalog/model --only row-open --jobs 1 --nice 0 --proof-limit 6000 --timeout 6600
+        run: bun run beep mutants packages/catalog/domain --only row-open --jobs 1 --nice 0 --proof-limit 6000 --timeout 6600
       - name: Open the issue, or add to it
         if: failure()
         uses: actions/github-script@v9

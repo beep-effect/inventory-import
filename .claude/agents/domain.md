@@ -51,7 +51,7 @@ library file is cited as `node_modules/@alchemy.run/domain/src/<File>.ts:<line>`
 **Where a file lives is the registry's word, not this page's and not the brief's** (his answer of 2026-11-28,
 `goals/alchemy-domain-uptake/SPEC.md`, Constraints). The registry is
 `packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the design is `explorations/module-taxonomy/BRIEF.md`
-and its decisions, and `packages/catalog/model/src` is the worked example. One event to `<Tag>.event.ts` exporting
+and its decisions, and `packages/catalog/domain/src` is the worked example. One event to `<Tag>.event.ts` exporting
 `Event` and `evolve`; one command to `<Tag>.command.ts` exporting `Command`, `decide` and the rejections only it
 returns; each read as a namespace named for its stem (`ImportStaged.Event`, `StageImport.decide`), never by a named
 import of `Event` or `Command`. A state in `<Noun>.state.ts`, the rules of a step in `<Noun>.transition.ts`, a
@@ -62,7 +62,7 @@ brief, and you say so in your hand-back. You build new blocks; a file that exist
 `module-kinds-everywhere`, not by you.
 
 `Domain` is `import * as Domain from "@alchemy.run/domain"`; a subpath is `@alchemy.run/domain/<Name>`. "Here" is where
-the block lives under decision 32 (a context's `model` package, one folder per aggregate) and the suffix the files
+the block lives under decision 32 (a context's `domain` package, one folder per aggregate) and the suffix the files
 already there use (`Catalog.api.ts`, `Actor/Session.middleware.ts`); for a kind with no file yet, the library's own
 suffix (`.view.ts`, `.query.ts`, `.projection.ts`, `.stream.ts`, `.policy.ts`, `.saga.ts`, `.external.ts`,
 `.rewrite.ts`, `.compaction.ts`). `bun run beep laws block-files` holds every kind to its file: a model in
@@ -72,7 +72,7 @@ or stream that emits it, a rejection beside the saga that fails with it, a share
 request context in `.context.ts`, and no port in any of those files. A contract package declares no block of the
 library but a command, with its events and rejections, in `.command.ts` and an external system in `.external.ts`, and
 those two files hold nothing else, ports and middleware included. A payload schema left in a contract package ends
-`.payload.ts`, and a hand-written port in a model package `.port.ts` (`Answer/Answerer.port.ts`,
+`.payload.ts`, and a hand-written port in a domain package `.port.ts` (`Answer/Answerer.port.ts`,
 `Answer/ModelAllowance.port.ts`), so `.command.ts` and `.external.ts` name only their blocks.
 
 | Block | What it is | Declared with | Here | Checked by |
@@ -281,7 +281,7 @@ not installed until move 2).
 | `organizationId` on a table, in every `WHERE` and first in every index; `Tenancy.slow.test.ts` | The organization in the instance's id or its state; a Relation that a child belongs to its parent's organization; a view's `validate` and a query handler's own check | A stream is `<Name>/<id>`, global to the model; an Api test with a member of the second organization against every command, view and stream (the brief's "View security" row) |
 | A rule in `*.rules.ts` that a handler checks before a write and the adapter asserts again in SQL (`LastAdmin.rules.ts`, `AddPerson.rules.ts`, `ItemEdit.rules.ts`) | An invariant or a transition, a Rejection, and for a rule across records a Decision or a Relation (`AMemberWhoIsInIsCounted`) | It is proved only if it is one comparison the prover reads; the sentence the person reads does not change |
 | A pure rule that reads a file or judges a row (`Review.rules.ts`, `CellReading.rules.ts`, `CellRules.rules.ts`, `Mapping.rules.ts`, `Spreadsheet.rules.ts`, `SheetLayout.rules.ts`, `Confirm.rules.ts`, `Words.rules.ts`) | None: it stays a function the screen and the server both call | The no-go: `review` does not move into `decide` |
-| A count kept in a table and read by an endpoint (`modelCall`); the day's window worked out in a rule. Built: usage's `Allowance` aggregate and `AllowanceToday` view (`packages/usage/model/src/Allowance/`), what is left of a day in `AllowanceLeft.rules.ts` | Aggregate and View: one `Allowance` per organization, the day a day number in its state | Decisions 25, 26, 28; a period in the id (closing the books) only for a record with no bound |
+| A count kept in a table and read by an endpoint (`modelCall`); the day's window worked out in a rule. Built: usage's `Allowance` aggregate and `AllowanceToday` view (`packages/usage/domain/src/Allowance/`), what is left of a day in `AllowanceLeft.rules.ts` | Aggregate and View: one `Allowance` per organization, the day a day number in its state | Decisions 25, 26, 28; a period in the id (closing the books) only for a record with no bound |
 | A list endpoint with paging, sort and filter in a `*.adapter.ts` | Query over a Projection's table | No total: where does "N of M" come from? Decision 42 |
 | A table written in the same batch as its source (`importChange`, a full-text table) | Projection | Idempotent by `stream:seq` |
 | A table that keeps the value before a write so it can be put back, or a batch's outcome (`importReplaced`, `importBatch`, `importOutcome`) | Events that carry the outcome; the take-back as a reversing command (`TakeBackImport`; an item's restore under decision 17) | The brief's "What each table becomes": still written, by the confirm's and take-back's batches with their markers |
@@ -330,7 +330,7 @@ a finding with "The brief: not in the brief" and "Blocked by: a new decision by 
 
 ## What is already here
 
-`packages/catalog/model` holds the review as a model, in memory only; nothing a person sees uses it and nothing is
+`packages/catalog/domain` holds the review as a model, in memory only; nothing a person sees uses it and nothing is
 stored through it. The `Import/` module with one block to a file of its kind (`Import.aggregate.ts` lists them;
 `commands/<Tag>.command.ts` holds a command and its `decide`, `events/<Tag>.event.ts` an event and its `evolve`, each
 read as a namespace: `StageImport.Command`, `ImportStaged.Event`), `Row/` and `Group/` the same; the four
@@ -374,7 +374,7 @@ list):
   /imports/:id/table`, `/api/auth/*`, `GET /identity/session`, `GET /system/status`, `POST /assistant/view`. A browser
   reaches only `MemberApi`; `ServerApi` only through the service binding; the site's Worker applies `SameOrigin` before
   it forwards.
-- **32, 33**: blocks live in the context's `model` package, a folder per aggregate; `.make` everywhere.
+- **32, 33**: blocks live in the context's `domain` package, a folder per aggregate; `.make` everywhere.
 - **34**: proofs in `bun run check`, the search in `check:full`.
 - **35**, the rule: a new field is an optional key, a new meaning a new event, a changed state a union of old and new.
   Each doubles a decision's paths, so run `Prove.decision` before merging one.
@@ -452,7 +452,7 @@ one; split one that crosses a move. End the file with what you looked at and fou
 5. **Host wiring and the screen**, only when the item and its move say so.
 
 Before step 2 on any file with a `decide` or an `evolve`, read `docs/building.md`, "The model's blocks: what Verify reads",
-and `docs/verify.md`, "Before changing the model". Run `bun run --cwd packages/catalog/model prove` after each change
+and `docs/verify.md`, "Before changing the model". Run `bun run --cwd packages/catalog/domain prove` after each change
 to such a file and `verify` before you hand back; state the path counts the proof tests print. `bun run check` before
 you say done.
 

@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { AuditTrailStore } from "@inventory/access-model/Activity/AuditTrailStore.port"
+import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { Activity } from "@inventory/kernel/Activity"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import * as Effect from "effect/Effect"

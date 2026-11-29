@@ -1,0 +1,505 @@
+/**
+ * The catalog's ports in memory: the twins a test runs the handlers on. One state holds what the tables hold, and
+ * each write is one pure step from a state to the next, as each write on D1 is one atomic batch. The one thing not
+ * to break: a twin answers what the D1 adapter answers. Where the adapter guards a write ("the import is still
+ * open", "this confirm is in force", "the item is at revision 1"), the twin checks the same thing in the same order.
+ *
+ * Two things a twin does not imitate, and a test of them belongs on D1: the size limits of a stored value, and the
+ * search's forgiveness of one wrong letter (the twin finds a word only as it is typed).
+ *
+ * @packageDocumentation
+ */
+import { dual } from "effect/Function"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { discontinuedOn, isActive, Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
+import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
+import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
+import type {
+  ItemFacets,
+  ItemFilter,
+  ItemPage,
+  ItemQuery,
+  ItemSort
+} from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { Activity } from "@inventory/kernel/Activity"
+import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
+import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+import * as Str from "effect/String"
+import { identity } from "effect/Function"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as S from "effect/Schema"
+import { Answerer } from "./Answer/Answerer.port.ts"
+import { ModelAllowance } from "./Answer/ModelAllowance.port.ts"
+import { AssistantLog } from "./Assistant/AssistantLog.port.ts"
+import type { CatalogPorts } from "./Catalog.ports.ts"
+import { ImportStore } from "./Import/ImportStore.port.ts"
+import { EditOutcome, ItemStore } from "./Item/ItemStore.port.ts"
+import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
+import type { StoreSuggestions } from "./Suggestion/SuggestionStore.port.ts"
+import { searchWords } from "./Item/ItemSearch.rules.ts"
+import type {
+  MemChange,
+  MemConfirm,
+  MemDraft,
+  MemItem,
+  MemOutcome,
+  MemReplaced,
+  MemSuggestion,
+  MemUpload
+} from "./internal/memoryRows.ts"
+import { isOpen, line } from "./internal/memoryState.ts"
+import { memoryConfirms } from "./internal/memoryConfirms.ts"
+import { memoryDrafts } from "./internal/memoryDrafts.ts"
+import { memoryUploads } from "./internal/memoryUploads.ts"
+
+/** Everything the catalog keeps, as the twins hold it. */
+export type CatalogState = {
+  readonly uploads: ReadonlyArray<MemUpload>
+  readonly drafts: ReadonlyArray<MemDraft>
+  readonly items: ReadonlyArray<MemItem>
+  readonly confirms: ReadonlyArray<MemConfirm>
+  readonly outcomes: ReadonlyArray<MemOutcome>
+  readonly changes: ReadonlyArray<MemChange>
+  readonly replaced: ReadonlyArray<MemReplaced>
+  readonly suggestions: ReadonlyArray<MemSuggestion>
+  /** Every audit line the catalog wrote, oldest first: what a test reads to see that a write left its line. */
+  readonly activity: ReadonlyArray<Activity>
+}
+
+const empty: CatalogState = {
+  uploads: [],
+  drafts: [],
+  items: [],
+  confirms: [],
+  outcomes: [],
+  changes: [],
+  replaced: [],
+  suggestions: [],
+  activity: []
+}
+
+/** The state the catalog's twins share. A test reads it to see what a handler stored. */
+export class CatalogMemoryRef extends Context.Service<CatalogMemoryRef, Ref.Ref<CatalogState>>()(
+  "@inventory/catalog-domain/Catalog.memory/CatalogMemoryRef"
+) {
+  /** An empty catalog. */
+  static readonly layer: Layer.Layer<CatalogMemoryRef> = Layer.effect(CatalogMemoryRef, Ref.make(empty))
+}
+
+// Whether two stockings say the same: the same case, and the same day for a discontinued one.
+const sameStocking = S.toEquivalence(Stocking)
+
+// -- Items: the page's questions, answered over a list --------------------------------------------------------
+
+const textOf: {
+  (item: StoredItem, column: ItemFilter["id"]): O.Option<string>
+  (column: ItemFilter["id"]): (item: StoredItem) => O.Option<string>
+} = dual(2, (item: StoredItem, column: ItemFilter["id"]): O.Option<string> =>
+  ItemFilterColumn.match(column, {
+    name: () => O.some(item.name),
+    sku: () => O.some(item.sku),
+    description: () => item.description,
+    category: () => O.some(item.category),
+    uom: () => O.some(item.uom),
+    isActive: () => O.some(`${isActive(item.stocking)}`),
+    lotTracked: () => O.some(`${item.lotTracked}`),
+    quantityOnHand: () => O.some(`${item.quantityOnHand}`),
+    unitCost: () => item.unitCost.pipe(costDigits, O.some)
+  })
+)
+
+const numberOf: {
+  (item: StoredItem, column: ItemFilter["id"]): O.Option<number>
+  (column: ItemFilter["id"]): (item: StoredItem) => O.Option<number>
+} = dual(2, (item: StoredItem, column: ItemFilter["id"]): O.Option<number> =>
+  column === "quantityOnHand"
+    ? O.some(item.quantityOnHand)
+    : column === "unitCost"
+      ? O.some(Number(costDigits(item.unitCost)))
+      : O.none()
+)
+
+const listOf = (value: ItemFilter["value"]): ReadonlyArray<string> => (P.isString(value) ? [value] : value)
+
+const asNumber = (text: string): O.Option<number> =>
+  Str.trim(text) === "" || !Number.isFinite(Number(text)) ? O.none() : O.some(Number(text))
+
+/**
+ * The text a value an item leaves out is compared as: empty, as the adapter's `IS NULL OR ... NOT LIKE` and
+ * `IS NULL OR = ''` treat a column with no value.
+ */
+const leftOutText = ""
+
+// None: the filter is half-typed or does not suit its column, and is left out, as the adapter leaves it out.
+const passes: {
+  (item: StoredItem, filter: ItemFilter): O.Option<boolean>
+  (filter: ItemFilter): (item: StoredItem) => O.Option<boolean>
+} = dual(2, (item: StoredItem, filter: ItemFilter): O.Option<boolean> => {
+  const has = O.filter(textOf(item, filter.id), Str.isNonEmpty)
+  const values = listOf(filter.value)
+  const typed = O.filter(A.head(values), Str.isNonEmpty)
+  const filled = O.isSome(has)
+  if (filter.operator === "isEmpty") return O.some(!filled)
+  if (filter.operator === "isNotEmpty") return O.some(filled)
+  const text = O.match(has, { onNone: () => leftOutText, onSome: Str.toLowerCase })
+  return FilterOperator.matchOrElse(
+    filter.operator,
+    {
+      iLike: () => O.map(typed, (first) => Str.includes(Str.toLowerCase(first))(text)),
+      notILike: () => O.map(typed, (first) => !Str.includes(Str.toLowerCase(first))(text)),
+      inArray: () =>
+        values.length === 0 ? O.none() : O.some(A.some(values, (value) => Str.toLowerCase(value) === text)),
+      notInArray: () =>
+        values.length === 0 ? O.none() : O.some(!A.some(values, (value) => Str.toLowerCase(value) === text))
+    },
+    (operator) => {
+      const number = numberOf(item, filter.id)
+      if (O.isNone(number)) {
+        if (operator === "eq") return O.map(typed, (first) => Str.toLowerCase(first) === text)
+        if (operator === "ne") return O.map(typed, (first) => Str.toLowerCase(first) !== text)
+        return O.none()
+      }
+      const n = number.value
+      if (operator === "isBetween") {
+        const low = O.flatMap(A.get(values, 0), asNumber)
+        const high = O.flatMap(A.get(values, 1), asNumber)
+        if (O.isNone(low) && O.isNone(high)) return O.none()
+        return O.some(!O.exists(low, (min) => n < min) && !O.exists(high, (max) => n > max))
+      }
+      return O.map(O.flatMap(typed, asNumber), (wanted) =>
+        FilterOperator.matchOrElse(
+          operator,
+          {
+            eq: () => n === wanted,
+            ne: () => n !== wanted,
+            lt: () => n < wanted,
+            lte: () => n <= wanted,
+            gt: () => n > wanted
+          },
+          () => n >= wanted
+        )
+      )
+    }
+  )
+})
+
+/** Where an item that leaves a sorted value out goes: before every value, as SQLite orders an empty column first. */
+const sortsFirst = { count: -1, day: "" } as const
+
+const sortKey: {
+  (item: StoredItem, column: ItemSort["id"]): string | number
+  (column: ItemSort["id"]): (item: StoredItem) => string | number
+} = dual(2, (item: StoredItem, column: ItemSort["id"]): string | number =>
+  ItemSortColumn.match(column, {
+    name: () => Str.toLowerCase(item.name),
+    sku: () => item.sku,
+    category: () => item.category,
+    uom: () => item.uom,
+    unitCost: () => Number(costDigits(item.unitCost)),
+    quantityOnHand: () => item.quantityOnHand,
+    reorderPoint: () => O.match(item.reorderPoint, { onNone: () => sortsFirst.count, onSome: identity }),
+    firstReceivedOn: () => O.match(item.firstReceivedOn, { onNone: () => sortsFirst.day, onSome: identity }),
+    createdAt: () => DateTime.toEpochMillis(item.createdAt)
+  })
+)
+
+const compareBy =
+  (sorting: ReadonlyArray<ItemSort>) =>
+  (a: StoredItem, b: StoredItem): -1 | 0 | 1 => {
+    for (const sort of sorting) {
+      const left = sortKey(a, sort.id)
+      const right = sortKey(b, sort.id)
+      if (left !== right) {
+        const up = left < right ? -1 : 1
+        return sort.desc ? (up === -1 ? 1 : -1) : up
+      }
+    }
+    return a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0
+  }
+
+const pageOf: {
+  (items: ReadonlyArray<StoredItem>, query: ItemQuery): ItemPage
+  (query: ItemQuery): (items: ReadonlyArray<StoredItem>) => ItemPage
+} = dual(2, (items: ReadonlyArray<StoredItem>, query: ItemQuery): ItemPage => {
+  const words = A.map(searchWords(query.search), Str.toLowerCase)
+  const haystack = (item: StoredItem): string =>
+    Str.toLowerCase(
+      A.join([item.sku, item.name, ...A.fromOption(item.description), item.category, A.join(item.tags, " ")], " ")
+    )
+  const searched = A.filter(items, (item) => A.every(words, (word) => Str.includes(word)(haystack(item))))
+  const narrowed = A.filter(searched, (item) => {
+    const verdicts = A.getSomes(A.map(query.filters, (filter) => passes(item, filter)))
+    if (verdicts.length === 0) return true
+    return query.joinOperator === "and" ? A.every(verdicts, (ok) => ok) : A.some(verdicts, (ok) => ok)
+  })
+  const sorted = A.sort(narrowed, Order.make(compareBy(query.sorting)))
+  const from = (query.page - 1) * query.perPage
+  return {
+    data: A.take(A.drop(sorted, from), query.perPage),
+    pageCount: Math.ceil(sorted.length / query.perPage),
+    total: sorted.length
+  }
+})
+
+const facetsOf = (items: ReadonlyArray<StoredItem>): ItemFacets => {
+  const counts = (read: (item: StoredItem) => string) =>
+    A.map(
+      A.sort(
+        R.toEntries(A.groupBy(items, read)),
+        Order.mapInput(Order.String, ([value]: readonly [string, unknown]) => value)
+      ),
+      ([value, group]) => ({ value, count: group.length })
+    )
+  const range = (read: (item: StoredItem) => number) => {
+    const values = A.map(items, read)
+    return A.isReadonlyArrayNonEmpty(values)
+      ? { min: O.some(Math.min(...values)), max: O.some(Math.max(...values)) }
+      : { min: O.none<number>(), max: O.none<number>() }
+  }
+  return {
+    total: items.length,
+    category: counts((item) => item.category),
+    uom: counts((item) => item.uom),
+    isActive: counts((item) => `${isActive(item.stocking)}`),
+    lotTracked: counts((item) => `${item.lotTracked}`),
+    quantityOnHand: range((item) => item.quantityOnHand),
+    unitCost: range((item) => Number(costDigits(item.unitCost)))
+  }
+}
+
+const sameAsEdit: {
+  (item: StoredItem, edit: ItemEdit): boolean
+  (edit: ItemEdit): (item: StoredItem) => boolean
+} = dual(
+  2,
+  (item: StoredItem, edit: ItemEdit): boolean =>
+    item.name === edit.name &&
+    Eq.equals(item.description, edit.description) &&
+    item.category === edit.category &&
+    item.uom === edit.uom &&
+    BigDecimal.equals(item.unitCost, edit.unitCost) &&
+    item.quantityOnHand === edit.quantityOnHand &&
+    Eq.equals(item.reorderPoint, edit.reorderPoint) &&
+    sameStocking(item.stocking, edit.stocking) &&
+    Eq.equals(discontinuedOn(item.stocking), discontinuedOn(edit.stocking)) &&
+    item.lotTracked === edit.lotTracked &&
+    Eq.equals(item.firstReceivedOn, edit.firstReceivedOn)
+)
+
+// -- The twins ------------------------------------------------------------------------------------------------------
+
+/** `ImportStore` in memory. */
+export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef> = Layer.effect(
+  ImportStore,
+  Effect.gen(function* () {
+    const ref = yield* CatalogMemoryRef
+    const random = yield* SecureRandom.SecureRandom
+    return ImportStore.of({
+      ...memoryUploads({ ref, random }),
+      ...memoryDrafts({ ref, random }),
+      ...memoryConfirms({ ref, random })
+    })
+  })
+).pipe(Layer.provide(SecureRandom.layerWebCrypto))
+
+/** `ItemStore` in memory, over the same items the import store writes. */
+export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = Layer.effect(
+  ItemStore,
+  Effect.gen(function* () {
+    const ref = yield* CatalogMemoryRef
+    const random = yield* SecureRandom.SecureRandom
+    const of = (state: CatalogState, organizationId: OrganizationId): ReadonlyArray<StoredItem> =>
+      A.map(
+        A.filter(state.items, (entry) => entry.organizationId === organizationId),
+        (entry) => entry.item
+      )
+    const edit = Effect.fnUntraced(function* (actor: Member, id: string, change: ItemEdit) {
+      const lineId = yield* random.uuidV4()
+      const at = yield* DateTime.now
+      return yield* Ref.modify(ref, (state): readonly [EditOutcome, CatalogState] => {
+        const org = actor.organizationId
+        const found = A.findFirst(state.items, (entry) => entry.organizationId === org && entry.item.id === id)
+        if (O.isNone(found)) return [EditOutcome.cases.Missing.make({}), state]
+        const stored = found.value.item
+        const same = sameAsEdit(stored, change)
+        // Written only while the item is at the revision the edit was made on and holds something else.
+        if (stored.revision !== change.revision || same) {
+          return [
+            same ? EditOutcome.cases.Same.make({ item: stored }) : EditOutcome.cases.Changed.make({ item: stored }),
+            state
+          ]
+        }
+        const item: StoredItem = {
+          ...stored,
+          name: change.name,
+          description: change.description,
+          category: change.category,
+          uom: change.uom,
+          unitCost: change.unitCost,
+          quantityOnHand: change.quantityOnHand,
+          reorderPoint: change.reorderPoint,
+          stocking: change.stocking,
+          lotTracked: change.lotTracked,
+          firstReceivedOn: change.firstReceivedOn,
+          revision: stored.revision + 1
+        }
+        return [
+          EditOutcome.cases.Edited.make({ item }),
+          {
+            ...state,
+            items: A.map(state.items, (entry) =>
+              entry === found.value
+                ? { ...entry, item, updatedBy: O.some<string>(actor.name), updatedAt: O.some(at) }
+                : entry
+            ),
+            activity: A.append(
+              state.activity,
+              line({
+                id: lineId,
+                organizationId: org,
+                actorId: actor.id,
+                actorName: actor.name,
+                action: "Edited an item",
+                detail: `${stored.sku} ${change.name}`,
+                at
+              })
+            )
+          }
+        ]
+      })
+    })
+    return ItemStore.of({
+      page: dual(2, (self: ItemQuery, organizationId: OrganizationId) => {
+        const perform = Effect.fnUntraced(function* (organizationId: OrganizationId, query: ItemQuery) {
+          const state = yield* Ref.get(ref)
+          return pageOf(of(state, organizationId), query)
+        })
+        return perform(organizationId, self)
+      }),
+      facets: Effect.fnUntraced(function* (organizationId: OrganizationId) {
+        const state = yield* Ref.get(ref)
+        return facetsOf(of(state, organizationId))
+      }),
+      edit: dual(3, (self: string, actor: Member, change: ItemEdit) => edit(actor, self, change))
+    })
+  })
+).pipe(Layer.provide(SecureRandom.layerWebCrypto))
+
+/** `SuggestionStore` in memory. */
+export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogMemoryRef> = Layer.effect(
+  SuggestionStore,
+  Effect.gen(function* () {
+    const ref = yield* CatalogMemoryRef
+    const where = (suggestion: Suggestion): string =>
+      Suggestion.match(suggestion, {
+        column: (column) => `:${column.field}`,
+        name: (cell) => `${cell.rowId}:name`,
+        category: (cell) => `${cell.rowId}:category`
+      })
+    return SuggestionStore.of({
+      list: dual(2, (self: ImportId, organizationId: OrganizationId) => {
+        const perform = Effect.fnUntraced(function* (organizationId: OrganizationId, importId: ImportId) {
+          const state = yield* Ref.get(ref)
+          return A.map(
+            A.filter(
+              state.suggestions,
+              (entry) => entry.organizationId === organizationId && entry.importId === importId
+            ),
+            (entry) => entry.suggestion
+          )
+        })
+        return perform(organizationId, self)
+      }),
+      store: Effect.fnUntraced(function* (write: StoreSuggestions) {
+        return yield* Ref.modify(ref, (state): readonly [ReadonlyArray<Suggestion>, CatalogState] => {
+          const org = write.audit.organizationId
+          // The audit line is written whatever is stored; a suggestion only while the import is open, and only where
+          // the row and field have none yet.
+          const open = isOpen(state, org, write.draft)
+          const made = A.reduce(write.suggestions, A.empty<Suggestion>(), (kept, suggestion) =>
+            open &&
+            !A.some(
+              state.suggestions,
+              (old) =>
+                old.organizationId === org &&
+                old.importId === write.draft &&
+                where(old.suggestion) === where(suggestion)
+            ) &&
+            !A.some(kept, (other) => where(other) === where(suggestion))
+              ? A.append(kept, suggestion)
+              : kept
+          )
+          return [
+            made,
+            {
+              ...state,
+              suggestions: [
+                ...state.suggestions,
+                ...A.map(made, (suggestion) => ({ organizationId: org, importId: write.draft, suggestion }))
+              ],
+              activity: A.append(state.activity, write.audit)
+            }
+          ]
+        })
+      })
+    })
+  })
+)
+
+/** `AssistantLog` in memory: the line joins the others. */
+export const AssistantLogMemory: Layer.Layer<AssistantLog, never, CatalogMemoryRef> = Layer.effect(
+  AssistantLog,
+  Effect.gen(function* () {
+    const ref = yield* CatalogMemoryRef
+    return AssistantLog.of({
+      record: Effect.fnUntraced(function* (entry: Activity) {
+        yield* Ref.update(ref, (state) => ({ ...state, activity: A.append(state.activity, entry) }))
+      })
+    })
+  })
+)
+
+/** What the catalog in memory is set up with: the model that answers, and how many calls the day allows. */
+export interface CatalogMemoryOptions {
+  readonly answerer: Layer.Layer<Answerer>
+  readonly calls: number
+}
+
+/**
+ * The catalog in memory as most tests want it: no model, and the day's 40 calls, the access context's
+ * `dailyModelCalls` (the domain package does not depend on the access context, so the number is written here).
+ */
+export const offline: CatalogMemoryOptions = { answerer: Answerer.off, calls: 40 }
+
+/**
+ * Every port of the catalog in memory, and the state they share, set up as `options` says: a test that wants a model
+ * passes `Answerer.scripted(...)`, and one that wants the allowance used passes `calls: 0`.
+ */
+export const catalogMemoryWith = (options: CatalogMemoryOptions): Layer.Layer<CatalogPorts | CatalogMemoryRef> =>
+  Layer.mergeAll(
+    ImportStoreMemory,
+    ItemStoreMemory,
+    SuggestionStoreMemory,
+    AssistantLogMemory,
+    options.answerer,
+    ModelAllowance.memory(options.calls)
+  ).pipe(Layer.provideMerge(CatalogMemoryRef.layer))
+
+/** Every port of the catalog in memory, `offline`: no model and the day's 40 calls. */
+export const catalogMemory: Layer.Layer<CatalogPorts | CatalogMemoryRef> = catalogMemoryWith(offline)
