@@ -4,7 +4,12 @@
  *
  * @packageDocumentation
  */
-import { AccountEmail, Membership, OrganizationChoice, TestAccount } from "@inventory/access-contract/SessionState"
+import {
+  AccountEmail,
+  Membership,
+  OrganizationChoice,
+  TestAccount
+} from "@inventory/access-contract/Session/SessionState.read"
 import { type MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import * as Context from "effect/Context"

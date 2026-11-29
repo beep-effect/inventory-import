@@ -9,9 +9,13 @@
  * @packageDocumentation
  */
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import { type SessionState, SignInFeatures, TestAccountsOffer } from "@inventory/access-contract/SessionState"
-import { accessHandlers } from "@inventory/access-model/Handlers"
-import { MemberDirectory } from "@inventory/access-model/MemberDirectory"
+import {
+  type SessionState,
+  SignInFeatures,
+  TestAccountsOffer
+} from "@inventory/access-contract/Session/SessionState.read"
+import { accessHandlers } from "@inventory/access-model/Access.handlers"
+import { MemberDirectory } from "@inventory/access-model/Session/MemberDirectory.port"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import { UserId } from "@inventory/kernel/Ids"
@@ -22,7 +26,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
-import { signUpOfferOf } from "@inventory/access-model/SignUp"
+import { signUpOfferOf } from "@inventory/access-model/Session/SignUp.rules"
 import { authSettings } from "./Auth.config.ts"
 import { $AccessHostId } from "./internal/identity.ts"
 import { signedIn } from "./internal/signedIn.ts"

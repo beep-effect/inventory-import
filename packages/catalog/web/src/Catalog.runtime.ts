@@ -1,7 +1,7 @@
 // The catalog screens' way to the API: the client for the imports, items and assistant groups, as a tag the app's
 // runtime provides, and the calls bound to it. A screen here can reach these three groups and nothing else. The app
 // binds them once, at start (`configureCatalog`), because an upload and a prefetch run outside any component.
-import type { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog"
+import type { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
 import type { Api, Call, Fork } from "@inventory/client/ApiRuntime"
 import { makeApiAtoms } from "@inventory/client/Api"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"

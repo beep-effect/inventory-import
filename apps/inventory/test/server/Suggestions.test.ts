@@ -9,20 +9,24 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
-import { AnsweredBy } from "@inventory/catalog-contract/Answer"
-import { SuggestionId } from "@inventory/catalog-contract/Ids"
+import { AnsweredBy } from "@inventory/catalog-contract/Answer/AnsweredBy.read"
+import { SuggestionId } from "@inventory/catalog-contract/Catalog.id"
 import messy from "../../public/samples/items_messy.csv?raw"
-import { noHistory, review } from "@inventory/catalog-model/Review"
-import { decisionFromFlags, type RowDecisionFlags } from "@inventory/catalog-contract/Decision"
-import { storedSuggestion, suggestedByModel, type Suggestion } from "@inventory/catalog-contract/Suggestion"
-import { digest, guard, type SuggestSource } from "@inventory/catalog-model/Suggest"
+import { noHistory, review } from "@inventory/catalog-model/Review/Review.rules"
+import { decisionFromFlags, type RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import {
+  storedSuggestion,
+  suggestedByModel,
+  type Suggestion
+} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { digest, guard, type SuggestSource } from "@inventory/catalog-model/Suggestion/Suggest.rules"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { propose } from "@inventory/catalog-model/SuggestionsHandler"
-import { taken as callTaken, usedUp as callsUsedUp } from "@inventory/catalog-model/ModelAllowance"
+import { propose } from "@inventory/catalog-model/Suggestion/Suggestions.handler"
+import { taken as callTaken, usedUp as callsUsedUp } from "@inventory/catalog-model/Answer/ModelAllowance.port"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
-import { usedUpWords } from "@inventory/usage-contract/ModelAllowance"
+import { usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { stage } from "./support/files.ts"
 
 const sourceOf = (suggestions: ReadonlyArray<Suggestion>, flags: Readonly<Record<string, RowDecisionFlags.Encoded>>) =>

@@ -2,7 +2,14 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { Category, Uom, StoredItem, costDigits, discontinuedOn, isActive } from "@inventory/catalog-contract/Item"
+import {
+  Category,
+  Uom,
+  StoredItem,
+  costDigits,
+  discontinuedOn,
+  isActive
+} from "@inventory/catalog-contract/Item/Item.read"
 
 /** Text fields of an edit form, including the blank starting value of each optional box. */
 export const EditorForm = S.Struct({

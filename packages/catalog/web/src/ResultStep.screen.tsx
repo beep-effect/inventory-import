@@ -26,7 +26,7 @@ import { type RecordColumn, RecordsTable } from "@inventory/ui/components/data-t
 import { whenShort } from "@inventory/ui/Dates"
 import { importView, reopenImport, takeBackImport } from "./Imports.atoms.ts"
 import { answerOf, invalidate, perKey } from "@inventory/client/Api"
-import type { ImportId } from "@inventory/catalog-contract/Ids"
+import type { ImportId } from "@inventory/catalog-contract/Catalog.id"
 import { navigate } from "@inventory/ui/Route"
 import { importAddress } from "./internal/route.ts"
 import {
@@ -36,14 +36,14 @@ import {
   type ImportView,
   outcomeReasonOf,
   type RowOutcome
-} from "@inventory/catalog-contract/Import"
-import { rowPlace } from "@inventory/catalog-model/Review"
-import { rowId } from "@inventory/catalog-contract/Decision"
-import { type StagedTable } from "@inventory/catalog-contract/Staged"
+} from "@inventory/catalog-contract/Import/Import.read"
+import { rowPlace } from "@inventory/catalog-model/Review/Review.rules"
+import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { download, importWords, notImportedColumn, OutcomePill, Text, when } from "./internal/format.tsx"
 import { toastError } from "@inventory/client/SayError"
 import { catalogKeys } from "./Catalog.data.ts"
-import { notImportedCsv } from "@inventory/catalog-model/NotImported"
+import { notImportedCsv } from "@inventory/catalog-model/Review/NotImported.rules"
 
 type Filter = "all" | RowOutcome["outcome"]
 

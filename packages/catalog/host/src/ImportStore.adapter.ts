@@ -1,5 +1,5 @@
-import { type ImportListQuery } from "@inventory/catalog-model/ImportStore"
-import { StoredDecisions } from "@inventory/catalog-model/StoredDecisions"
+import { type ImportListQuery } from "@inventory/catalog-model/Import/ImportStore.port"
+import { StoredDecisions } from "@inventory/catalog-model/Import/values/StoredDecisions.value"
 // Storage for imports: the staged file, what each confirm did with each row, the items it created, and taking a
 // confirm back. SQL lives here only; every statement filters on the organization, and goes through a Schema both ways
 // (`SqlSchema` for a read, `D1.statement` from @beep/d1 for a write). The rules not to break: a confirm is the only
@@ -16,14 +16,19 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import { chunkRows } from "@inventory/catalog-contract/Upload"
+import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import * as S from "effect/Schema"
-import { StagedHead, StagedHeadJson, StagedRow, Field } from "@inventory/catalog-contract/Staged"
-import { RowDecision, DecisionDelta } from "@inventory/catalog-contract/Decision"
-import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Mapping"
+import { StagedHead, StagedHeadJson, StagedRow, Field } from "@inventory/catalog-contract/Staging/Staged.read"
+import { RowDecision, DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
-import { ChangeSource, Confidence, changeToStored, changeFromStored } from "@inventory/catalog-contract/Change"
-import { ImportId, ConfirmId, ItemId, UploadKey } from "@inventory/catalog-contract/Ids"
+import {
+  ChangeSource,
+  Confidence,
+  changeToStored,
+  changeFromStored
+} from "@inventory/catalog-contract/Import/Change.read"
+import { ImportId, ConfirmId, ItemId, UploadKey } from "@inventory/catalog-contract/Catalog.id"
 import { Instant } from "@inventory/kernel/Text"
 import {
   PastImport,
@@ -32,7 +37,7 @@ import {
   ChangedItem,
   ChangeRecord,
   MatchTakeBack
-} from "@inventory/catalog-contract/Import"
+} from "@inventory/catalog-contract/Import/Import.read"
 import {
   ImportStore,
   Draft,
@@ -52,8 +57,8 @@ import {
   decisionsRematched,
   decisionsMoved,
   decisionsItemsChanged
-} from "@inventory/catalog-model/ImportStore"
-import { type ChoicesSaved } from "@inventory/catalog-model/ChoicesSaved"
+} from "@inventory/catalog-model/Import/ImportStore.port"
+import { type ChoicesSaved } from "@inventory/catalog-model/Import/values/ChoicesSaved.value"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import type * as Statement from "effect/sql/Statement"
@@ -61,8 +66,8 @@ import { D1, NoRows } from "@beep/d1/D1"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import { Member } from "@inventory/kernel/Member"
 import { ItemRow, itemColumns, storedItem } from "./internal/itemRow.ts"
-import { abandonedAfterMinutes, maxChunkChars } from "@inventory/catalog-model/Upload"
-import { fileProblem } from "@inventory/catalog-contract/FileProblem"
+import { abandonedAfterMinutes, maxChunkChars } from "@inventory/catalog-model/Staging/Upload.rules"
+import { fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
 import { lineOf } from "./internal/auditLine.ts"
 import { jsonPieces, piece } from "./internal/pieces.ts"
 import {
@@ -77,8 +82,8 @@ import {
   UploadInsert
 } from "./internal/importRows.ts"
 import { D1Instant } from "@beep/d1/D1Instant"
-import { plannedItems } from "@inventory/catalog-model/Confirm"
-import { PlannedRow } from "@inventory/catalog-model/PlannedRow"
+import { plannedItems } from "@inventory/catalog-model/Confirm/Confirm.rules"
+import { PlannedRow } from "@inventory/catalog-model/values/PlannedRow.value"
 import {
   type CompareAtMatch,
   planMatch,
@@ -86,8 +91,8 @@ import {
   takenBackWords,
   withTakeBacks,
   sameColumn
-} from "@inventory/catalog-model/Rematch"
-import { type ItemsAsRead, noItemsRead } from "@inventory/catalog-model/ItemsAsRead"
+} from "@inventory/catalog-model/Import/Rematch.rules"
+import { type ItemsAsRead, noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
 
 const RowsJson = StagedRow.pipe(S.Array, S.fromJsonString)
 const DecisionJson = S.fromJsonString(RowDecision)

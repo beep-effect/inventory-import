@@ -8,7 +8,7 @@
 // by name, and so does a command of the model that neither serves or both do.
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { describe, expect, it } from "@effect/vitest"
-import { ImportId, RowId } from "@inventory/catalog-contract/Ids"
+import { ImportId, RowId } from "@inventory/catalog-contract/Catalog.id"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"

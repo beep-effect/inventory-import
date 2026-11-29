@@ -3,18 +3,18 @@
 // The one thing not to break: nothing here says how it is stored. The D1 adapter is in `catalog-host`.
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
-import { ImportId, ConfirmId, ItemId, type UploadKey } from "@inventory/catalog-contract/Ids"
+import { ImportId, ConfirmId, ItemId, type UploadKey } from "@inventory/catalog-contract/Catalog.id"
 import { Instant } from "@inventory/kernel/Text"
-import { StoredItem } from "@inventory/catalog-contract/Item"
-import { DecisionDelta } from "@inventory/catalog-contract/Decision"
+import { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Tuple from "effect/Tuple"
 import { Member } from "@inventory/kernel/Member"
-import { type Field, StagedHead, StagedRow, StagedTable } from "@inventory/catalog-contract/Staged"
-import { FileProblem } from "@inventory/catalog-contract/FileProblem"
+import { type Field, StagedHead, StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { FileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import {
   PastImport,
@@ -23,8 +23,8 @@ import {
   type MatchTakeBack,
   TakeBackState,
   RowOutcome
-} from "@inventory/catalog-contract/Import"
-import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Mapping"
+} from "@inventory/catalog-contract/Import/Import.read"
+import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { type CompareAtMatch } from "./Rematch.rules.ts"

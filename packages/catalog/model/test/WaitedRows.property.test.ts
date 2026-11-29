@@ -7,11 +7,15 @@
 // also stored, just before, as a decision she named, her own, or one the server held at her screen's revision. A row
 // named is left as it was. Over the in-memory twins, the store's own state read for what was stored.
 import { describe, expect, layer } from "@effect/vitest"
-import { decisionFromFlags, RowDecision, type RowDecisionFlags } from "@inventory/catalog-contract/Decision"
-import type { ImportId } from "@inventory/catalog-contract/Ids"
-import type { Field, StagedTable } from "@inventory/catalog-contract/Staged"
-import { importsEndpoints } from "@inventory/catalog-model/ImportsHandler"
-import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-model/Memory"
+import {
+  decisionFromFlags,
+  RowDecision,
+  type RowDecisionFlags
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import type { Field, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
+import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-model/Catalog.memory"
 import type { Member } from "@inventory/kernel/Member"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

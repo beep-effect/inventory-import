@@ -7,12 +7,12 @@ import { dual } from "effect/Function"
 // is not read; and an item stocked or a suggestion stored between a judgement and its write makes it be worked out
 // again, never adding a take-back. The D1 side of the same rules is in the app's Rematch and MatchAtomic slow tests.
 import { describe, expect, it, layer } from "@effect/vitest"
-import { decisionFromFlags, type RowDecisionFlags } from "@inventory/catalog-contract/Decision"
-import { ItemId, RowId, SuggestionId } from "@inventory/catalog-contract/Ids"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import"
-import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-contract/ImportRejection"
-import type { StagedTable } from "@inventory/catalog-contract/Staged"
-import { storedSuggestion, suggestedByRule } from "@inventory/catalog-contract/Suggestion"
+import { decisionFromFlags, type RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ItemId, RowId, SuggestionId } from "@inventory/catalog-contract/Catalog.id"
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { storedSuggestion, suggestedByRule } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import {
   confirmItemsChanged,
   type ConfirmWrite,
@@ -20,12 +20,12 @@ import {
   decisionsRematched,
   draftTries,
   ImportStore
-} from "@inventory/catalog-model/ImportStore"
-import { importsEndpoints } from "@inventory/catalog-model/ImportsHandler"
-import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-model/Memory"
-import { ItemsAsRead, noItemsRead } from "@inventory/catalog-model/ItemsAsRead"
-import { stillAsRead, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-model/Rematch"
-import { StoreSuggestions, SuggestionStore } from "@inventory/catalog-model/SuggestionStore"
+} from "@inventory/catalog-model/Import/ImportStore.port"
+import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
+import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-model/Catalog.memory"
+import { ItemsAsRead, noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
+import { stillAsRead, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-model/Import/Rematch.rules"
+import { StoreSuggestions, SuggestionStore } from "@inventory/catalog-model/Suggestion/SuggestionStore.port"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 import * as A from "effect/Array"

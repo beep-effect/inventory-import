@@ -31,7 +31,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 15 | The registry names no file by its path; `docs/architecture.md`, `docs/laws.md` and `docs/kit.md` say the layout as it is | the docs' "Layout" and "What the type-check enforces" | steps 6 to 14, 16 to 20 and 22 | todo |
 | 16 | A kind's folder whatever the count (decision 25a): `block-files`' count replaced by the folder; `Review/`'s four commands, `Row/`'s and `Group/`'s events with their unions and usage's `Allowance` moved, each model's lock unchanged | `BlockFiles.check.ts` (`foldered`); module-kinds' step 5 | step 2 for `Allowance` | done |
 | 17 | The experiment: a pattern export key per kind on a copy of the catalog's model and contract, read by the type-check, Vite, the Worker's build, Verify, the docs check and the app's two `.mjs` scripts; a NET-NEW report in `explorations/module-taxonomy/research/` | `scratchpad/experiments/kind-registry` (its resolving of an import through `exports`) | nothing | done |
-| 18 | The three models and the three contracts export by a pattern for each kind; every import of them rewritten; a law refuses a key that names one file; `laws boundaries` reads a pattern key, with a test | 113 keys (58, 21, 15, 7, 9, 3) and their imports; `Kinds.schema.ts` (which kinds a layer opens) | step 17, and **Benjamin's** word if a tool did not resolve the key; steps 11, 14 and 16, so each import is rewritten once | todo |
+| 18 | The three models and the three contracts export by a pattern for each kind; every import of them rewritten; a law refuses a key that names one file; `laws boundaries` reads a pattern key, with a test | 113 keys (58, 21, 15, 7, 9, 3) and their imports; `Kinds.schema.ts` (which kinds a layer opens) | step 17, and **Benjamin's** word if a tool did not resolve the key; steps 11, 14 and 16, so each import is rewritten once | done |
 | 19 | The contracts' values and ids in files of their kind, as step 14 did the models' | the 87 values of the three contracts in research 01 | steps 13 and 18 | todo |
 | 20 | `laws block-files` reads a model's tests: a block is read as a namespace there too (decision 25f) | `BlockFiles.check.ts`; the census' count | step 3 | done |
 | 21 | An upstream note for patch `04` and one for patch `05`, listed in `docs/index.md`. Sending either is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the third patch's note; `packages/patches/alchemy-domain` | nothing | done |
@@ -424,6 +424,44 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   155, All 200; "Import 155, skip 45", then "Import 155 items", reached the Result step; Items read "155 items".
   The Result step's own counts were not read.
 - **The markdown still names the old paths** of these values; step 15 says the layout as it is.
+
+## Choices made in step 18
+
+- **One pattern key per kind**, in the shape step 17 proved: `"./*.event": "./src/*.event.ts"`. An import names the
+  file by its path under `src` and its kind: `@inventory/catalog-model/Review/commands/DecideRow.command`.
+  Keys, before and after: the catalog's model 77 to 15, its contract 21 to 7, access's model 18 to 8, its contract
+  7 to 5, usage's model 12 to 10, its contract 3 to 3; each keeps `./package.json`. The plan's 113 was counted
+  before main added keys.
+- **The keys as written.** The catalog's model: aggregate, command, context, event, handler, memory, model, port,
+  ports, reference, rejection, rules, state, value. Its contract: contract, id, payload, read, rejection, rules.
+  Access's model: handler, handlers, memory, port, ports, rules, value; its contract: contract, payload, read,
+  rejection. Usage's model: aggregate, api, command, context, event, middleware, model, rejection, view; its
+  contract: payload, port.
+- **A kind no file outside the package's `src` reads has no key**: the catalog model's `api`, `decision`,
+  `handlers`, `middleware` and `view`, and usage's `rules`. The contract's `./Described`, a file under `internal/`
+  that nothing imports, was dropped. `ports`, `reference` and access's `handler` are read by the model's own tests
+  only and stay open, as in step 17. Placed by the agent, his to overturn.
+- **The registry says which kinds a layer opens**: `exportedBy` on a kind's row in `Kinds.schema.ts`, and
+  `patternKey(kind)`. It lists the kinds read today, so `value` is closed to a contract until step 19 opens it.
+  Whether the registry should instead open every kind a layer holds and leave each package to choose is his to
+  overturn; nothing rests on it but the list.
+- **`laws boundaries` reads a pattern key**, in the commit before the first one was written: it resolves an import
+  as node does, the key as written first, then the pattern with the longest prefix, so the kind is the specifier's
+  own ending. Its test has a screen load a port through `./*.port` and be refused.
+- **The law that refuses a key naming one file** lives in `laws boundaries` (`keysAgainstKinds`). In a model or a
+  contract it refuses `OneFileKey`, and `NotAKindPattern`: a pattern that is not `./*.<kind>` to `./src/*.<kind>.ts`
+  or whose kind the registry does not open to that layer. `laws exports` still asks `packages/ui` for exact keys;
+  its comment says which packages each law reads.
+- **768 specifiers in 243 code files rewritten**, and four files of `docs/`. Dated records under `explorations/`
+  and `goals/` are as written. Merged with main afterwards: the review fold's three files read the old keys, 32
+  more specifiers.
+- **Left for a hand**: `scratchpad/experiments/pattern-keys/PatternKeys.test.ts` reads the live packages and no
+  longer matches them; it is outside `bun run check` and was not run.
+- **No lock changed.** The proofs ran again, a model's `package.json` being their input. Verify, the mutants and
+  the slow tests were not run.
+- **Seen on screen**, on a fresh database: "Use items_messy.csv" read Needs a decision 24, Cannot import 21, Ready
+  155, All 200; "Import 155, skip 45", then "Import 155 items"; the Result step read Not imported 45, Imported 155,
+  Already there 0, All 200; Items read "155 items".
 
 ## Benjamin's
 

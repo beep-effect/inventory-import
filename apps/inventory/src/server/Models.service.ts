@@ -11,16 +11,21 @@
 // cookie", the same day); nothing here says who acts.
 import * as Domain from "@alchemy.run/domain"
 import type { ClientOf } from "@alchemy.run/domain/Api"
-import { pageMemberHeader } from "@inventory/access-contract/Access"
+import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { modelsOn } from "@inventory/model-app/Models"
 import { memberPrefix, serverPrefix } from "@inventory/model-app/ModelRoutes"
-import { UsageMemberApi } from "@inventory/usage-model/MemberApi"
-import { UsageServerApi } from "@inventory/usage-model/ServerApi"
-import { type Session, SessionSaidPerCall } from "@inventory/usage-model/Session"
-import { ModelAllowanceGateway, taken, usedUp, usedUpSentence } from "@inventory/usage-contract/ModelAllowance"
-import type { ModelCallPurpose } from "@inventory/usage-contract/ModelCall"
+import { UsageMemberApi } from "@inventory/usage-model/UsageMember.api"
+import { UsageServerApi } from "@inventory/usage-model/Usage.api"
+import { type Session, SessionSaidPerCall } from "@inventory/usage-model/Actor/Session.middleware"
+import {
+  ModelAllowanceGateway,
+  taken,
+  usedUp,
+  usedUpSentence
+} from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"

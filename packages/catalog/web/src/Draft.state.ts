@@ -42,7 +42,7 @@ import {
   storedUndecided,
   StaleAccept,
   type TakenBackKind
-} from "@inventory/catalog-contract/Decision"
+} from "@inventory/catalog-contract/Import/Decision.payload"
 
 /** One row's decision, as the server keeps it. */
 export type RowDecision = SavedDecisions[string]
@@ -63,7 +63,7 @@ export interface Picture {
  * A decision the server did not apply: a column it rests on was matched again after it was made. `kind` says which
  * part of the row's decision it was (an accept when not said); `field` the field whose column was matched again.
  */
-export type { StaleAccept } from "@inventory/catalog-contract/Decision"
+export type { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 
 /** A row of a save the server did not write: it waited, and what the server holds of it now is none of its `over`. */
 export interface DecidedSince {

@@ -1,5 +1,5 @@
 import * as DateTime from "effect/DateTime"
-import { ImportResult, RowOutcome } from "@inventory/catalog-contract/Import"
+import { ImportResult, RowOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { assertTrue } from "@effect/vitest/utils"
 // A confirm, wired to the import's read and to the server, without the screen. The machine (`Draft.state.ts`) says
 // when a confirm goes and what it carries; what is held here is that the request is that and nothing more (the
@@ -20,10 +20,10 @@ import {
   decisionFromFlags,
   type SaveRequest,
   type DecidedSince
-} from "@inventory/catalog-contract/Decision"
-import { ImportId } from "@inventory/catalog-contract/Ids"
-import type { ImportView } from "@inventory/catalog-contract/Import"
-import { AcceptsTakenBack, AlreadyImported, DraftMoved } from "@inventory/catalog-contract/ImportRejection"
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { AcceptsTakenBack, AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftEvent } from "../src/Draft.state.ts"
 import { importView, importViewShown } from "../src/Imports.atoms.ts"
 import {

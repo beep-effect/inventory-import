@@ -8,7 +8,7 @@ import {
   maxDescriptionLength,
   maxNameLength,
   stockingOf
-} from "@inventory/catalog-contract/Item"
+} from "@inventory/catalog-contract/Item/Item.read"
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as O from "effect/Option"

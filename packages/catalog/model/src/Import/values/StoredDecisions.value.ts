@@ -1,5 +1,5 @@
 // The saved draft of a review as the store holds it, and the draft with nothing stored.
-import { SavedDecisions } from "@inventory/catalog-contract/Decision"
+import { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 

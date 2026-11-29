@@ -4,9 +4,9 @@
  *
  * @packageDocumentation
  */
-import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/PeoplePayload"
-import { LastAdmin, PersonNotFound } from "@inventory/access-contract/PeopleRejection"
-import type { Person } from "@inventory/access-contract/Person"
+import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
+import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import type { Person } from "@inventory/access-contract/People/Person.read"
 import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, MemberId } from "@inventory/kernel/Ids"

@@ -11,7 +11,7 @@ import { StatusPill, type Tone } from "@inventory/ui/StatusPill"
 import { type ListColumn, ListTable } from "@inventory/ui/ListTable"
 import { whenShort } from "@inventory/ui/Dates"
 import { importAddress } from "./internal/route.ts"
-import type { PastImport } from "@inventory/catalog-contract/Import"
+import type { PastImport } from "@inventory/catalog-contract/Import/Import.read"
 import { when } from "./internal/format.tsx"
 
 const statusWords: Readonly<Record<PastImport["status"], { readonly words: string; readonly tone: Tone }>> = {

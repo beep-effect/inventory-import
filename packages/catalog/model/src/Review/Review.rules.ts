@@ -17,9 +17,15 @@ import {
   fieldLabels,
   fieldWords,
   requiredFields
-} from "@inventory/catalog-contract/Staged"
-import { Confidence, Change, typedChange, acceptedProposal, appliedByRule } from "@inventory/catalog-contract/Change"
-import { RowId } from "@inventory/catalog-contract/Ids"
+} from "@inventory/catalog-contract/Staging/Staged.read"
+import {
+  Confidence,
+  Change,
+  typedChange,
+  acceptedProposal,
+  appliedByRule
+} from "@inventory/catalog-contract/Import/Change.read"
+import { RowId } from "@inventory/catalog-contract/Catalog.id"
 import {
   ItemFields,
   skuPattern,
@@ -30,9 +36,14 @@ import {
   unitsToDecimal,
   decimalUnits,
   Vendor
-} from "@inventory/catalog-contract/Item"
-import { skuKey } from "@inventory/catalog-contract/SkuKey"
-import { ColumnMatch, UnusedColumn, MappingChoice, matchedColumn } from "@inventory/catalog-contract/Mapping"
+} from "@inventory/catalog-contract/Item/Item.read"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import {
+  ColumnMatch,
+  UnusedColumn,
+  MappingChoice,
+  matchedColumn
+} from "@inventory/catalog-contract/Import/Mapping.read"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -69,7 +80,7 @@ import {
   type SuggestionByKind,
   suggestionField as suggestionFieldOf,
   suggestionFits
-} from "@inventory/catalog-contract/Suggestion"
+} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import {
   canonical,
   cellAt,
@@ -98,7 +109,7 @@ import {
   isLeftOut,
   hasKeep,
   StoredChoice
-} from "@inventory/catalog-contract/Decision"
+} from "@inventory/catalog-contract/Import/Decision.payload"
 import { RowStatus } from "../values/RowStatus.value.ts"
 
 const preferredOf = (vendors: ReadonlyArray<Vendor>): ReadonlyArray<Vendor> =>

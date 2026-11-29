@@ -4,9 +4,9 @@ import * as Effect from "effect/Effect"
 import { ImportStore } from "../Import/ImportStore.port.ts"
 import { EditOutcome, ItemStore } from "./ItemStore.port.ts"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
-import { ItemQueryParams, ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog"
-import { ItemId } from "@inventory/catalog-contract/Ids"
-import { ItemEdit } from "@inventory/catalog-contract/Item"
+import { ItemQueryParams, ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemId } from "@inventory/catalog-contract/Catalog.id"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 
 /**
  * What each endpoint of the items group does. Any member may read them, and only their own organization's: the

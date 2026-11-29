@@ -22,10 +22,14 @@ import { vi } from "vitest"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
-import { decisionFromFlags, type SavedDecisions, type SaveRequest } from "@inventory/catalog-contract/Decision"
-import { ImportId } from "@inventory/catalog-contract/Ids"
-import type { ImportView } from "@inventory/catalog-contract/Import"
-import { ImportNotFound } from "@inventory/catalog-contract/ImportRejection"
+import {
+  decisionFromFlags,
+  type SavedDecisions,
+  type SaveRequest
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import * as Order from "effect/Order"
 import { noticeWords } from "../src/internal/notices.ts"
 

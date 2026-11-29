@@ -2,9 +2,9 @@
 // wire changed for keep the bytes the brief promises: a signed-out session has no null keys, a person's absent email
 // is null on the wire and none in code, and the email an admin types is the lookup key.
 import { describe, expect, it } from "@effect/vitest"
-import { AuditTrail } from "@inventory/access-contract/AuditTrail"
-import { AddPerson, AddPersonProblem, ChangeRole, EmailToFind } from "@inventory/access-contract/PeoplePayload"
-import { Person } from "@inventory/access-contract/Person"
+import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+import { AddPerson, AddPersonProblem, ChangeRole, EmailToFind } from "@inventory/access-contract/People/People.payload"
+import { Person } from "@inventory/access-contract/People/Person.read"
 import {
   AccountEmail,
   actorOfSession,
@@ -13,7 +13,7 @@ import {
   SignedOut,
   SignInFeatures,
   TestAccount
-} from "@inventory/access-contract/SessionState"
+} from "@inventory/access-contract/Session/SessionState.read"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Arbitrary from "effect/Arbitrary"

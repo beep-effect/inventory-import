@@ -1,5 +1,5 @@
 // Everything one confirm will do: the import it confirms, and its rows, one per item of the file.
-import { ImportId } from "@inventory/catalog-contract/Ids"
+import { ImportId } from "@inventory/catalog-contract/Catalog.id"
 import * as S from "effect/Schema"
 import { PlannedRow } from "./PlannedRow.value.ts"
 

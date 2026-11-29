@@ -6,8 +6,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { ViewChange } from "@inventory/catalog-contract/TableView"
-import type { CatalogColumn, ColumnCatalog, ViewOperator } from "@inventory/catalog-contract/TableView"
+import { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
+import type { CatalogColumn, ColumnCatalog, ViewOperator } from "@inventory/catalog-contract/Assistant/View.read"
 const Sort = S.Struct({ id: S.String, desc: S.Boolean })
 export const ViewFilter = S.Struct({
   id: S.String,

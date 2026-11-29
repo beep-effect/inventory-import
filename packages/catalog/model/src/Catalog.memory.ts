@@ -8,10 +8,10 @@ import { StoredDecisions } from "./Import/values/StoredDecisions.value.ts"
 //
 // Two things a twin does not imitate, and a test of them belongs on D1: the size limits of a stored value, and the
 // search's forgiveness of one wrong letter (the twin finds a word only as it is typed).
-import { Change, changeDecidedBy } from "@inventory/catalog-contract/Change"
-import { RowDecision, type DecisionDelta } from "@inventory/catalog-contract/Decision"
-import type { FileProblem } from "@inventory/catalog-contract/FileProblem"
-import { type ConfirmId, ImportId, type ItemId, type UploadKey } from "@inventory/catalog-contract/Ids"
+import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
+import { RowDecision, type DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { type ConfirmId, ImportId, type ItemId, type UploadKey } from "@inventory/catalog-contract/Catalog.id"
 import {
   ChangedItem,
   type ChangeRecord,
@@ -25,7 +25,7 @@ import {
   type PastImport,
   type RowOutcome,
   type TakeBackState
-} from "@inventory/catalog-contract/Import"
+} from "@inventory/catalog-contract/Import/Import.read"
 import {
   costDigits,
   discontinuedOn,
@@ -34,19 +34,25 @@ import {
   type ItemFields,
   Stocking,
   type StoredItem
-} from "@inventory/catalog-contract/Item"
-import { skuKey } from "@inventory/catalog-contract/SkuKey"
-import { FilterOperator, ItemFilterColumn, ItemSortColumn } from "@inventory/catalog-contract/ItemQuery"
-import type { ItemFacets, ItemFilter, ItemPage, ItemQuery, ItemSort } from "@inventory/catalog-contract/ItemQuery"
-import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Mapping"
+} from "@inventory/catalog-contract/Item/Item.read"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { FilterOperator, ItemFilterColumn, ItemSortColumn } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import type {
+  ItemFacets,
+  ItemFilter,
+  ItemPage,
+  ItemQuery,
+  ItemSort
+} from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import {
   type Field,
   type StagedHead,
   StagedHeadJson,
   type StagedRow,
   type StagedTable
-} from "@inventory/catalog-contract/Staged"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion"
+} from "@inventory/catalog-contract/Staging/Staged.read"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, type MemberId, type OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"

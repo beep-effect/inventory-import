@@ -1,7 +1,7 @@
 // What a judgement of the decisions across a re-match read beyond the draft: the stored items under its SKU
 // keys, the rows an earlier confirm created, and the import's suggestions.
 import * as S from "effect/Schema"
-import { ItemId, SuggestionId } from "@inventory/catalog-contract/Ids"
+import { ItemId, SuggestionId } from "@inventory/catalog-contract/Catalog.id"
 
 const ItemAsRead = S.Struct({
   id: ItemId.annotateKey({ description: "The stored item's id" }),

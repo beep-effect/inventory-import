@@ -33,14 +33,19 @@ import * as Schedule from "effect/Schedule"
 import * as Stream from "effect/Stream"
 import * as S from "effect/Schema"
 import { toast } from "sonner"
-import type { ImportView } from "@inventory/catalog-contract/Import"
-import { FileProblem } from "@inventory/catalog-contract/FileProblem"
-import { type ImportId, UploadKey } from "@inventory/catalog-contract/Ids"
-import { UploadNotFound } from "@inventory/catalog-contract/ImportRejection"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { FileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { type ImportId, UploadKey } from "@inventory/catalog-contract/Catalog.id"
+import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-import { matchedColumn } from "@inventory/catalog-contract/Mapping"
-import { requiredFields, StagedHead, StagedRow, type StagedTable } from "@inventory/catalog-contract/Staged"
-import { savedRows } from "@inventory/catalog-model/Upload"
+import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import {
+  requiredFields,
+  StagedHead,
+  StagedRow,
+  type StagedTable
+} from "@inventory/catalog-contract/Staging/Staged.read"
+import { savedRows } from "@inventory/catalog-model/Staging/Upload.rules"
 import { rowsOf, UploadState } from "./Upload.state.ts"
 import { type Client, fork, runExit, apiPrefixOf } from "./Catalog.runtime.ts"
 import { importTable, importView, openWorkbook } from "./Imports.atoms.ts"

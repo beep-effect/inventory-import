@@ -2,14 +2,14 @@
 // rows are done than there are ("Saving 51,000 of 50,000 rows"), whatever the estimate did and however often a piece
 // was sent again.
 import { describe, expect, it } from "@effect/vitest"
-import { ImportId } from "@inventory/catalog-contract/Ids"
-import { rowsAbout, savedRows } from "@inventory/catalog-model/Upload"
+import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { rowsAbout, savedRows } from "@inventory/catalog-model/Staging/Upload.rules"
 import { progressOf, rowsOf, UploadState } from "@inventory/catalog-web/UploadMachine"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { assertTrue } from "@effect/vitest/utils"
 import * as S from "effect/Schema"
-import { chunkRows } from "@inventory/catalog-contract/Upload"
+import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 
 const reading = (rowsRead: number, about: number | null): UploadState =>
   UploadState.cases.Reading.make({

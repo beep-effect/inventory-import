@@ -6,11 +6,11 @@
  */
 import { SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
 import { shownOf } from "../Reading/Spreadsheet.rules.ts"
-import { StagedTable, maxColumns, maxNotes, maxStagedRows } from "@inventory/catalog-contract/Staged"
+import { StagedTable, maxColumns, maxNotes, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
-import { FileProblem, fileProblem } from "@inventory/catalog-contract/FileProblem"
+import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
 export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedTable => {
   const { table } = input
   return {

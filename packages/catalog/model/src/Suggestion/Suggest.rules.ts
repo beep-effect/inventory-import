@@ -1,12 +1,12 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import { categories, maxNameLength } from "@inventory/catalog-contract/Item"
+import { categories, maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
 import { isCategory } from "../Review/CellReading.rules.ts"
 import { plural } from "../Words.rules.ts"
 import { type Review, type ReviewedRow } from "../Review/Review.rules.ts"
-import { matchedColumn } from "@inventory/catalog-contract/Mapping"
-import { type Field, fieldLabels, fields, type StagedTable } from "@inventory/catalog-contract/Staged"
+import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { type Field, fieldLabels, fields, type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { cellValue, filledAt, isBlank, nameFromDescription, wordsIn } from "../Review/CellRules.rules.ts"
 import {
   type NewSuggestion,
@@ -16,7 +16,7 @@ import {
   type SuggestionKind,
   suggestionField,
   suggestionFits
-} from "@inventory/catalog-contract/Suggestion"
+} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 
 /**
