@@ -1,0 +1,212 @@
+/**
+ * Schemas for the shared idiom `PostToolUse` hook: the Claude Code payloads it reads, the output it prints, the
+ * source every scanner reads, and the key and state a shown hint is remembered by. The rule not to break: a hint key
+ * is the JSON array `[session, file, ...key parts]` and the state holds only SHA-256 digests of those keys, so a
+ * schema idiom hint shown before the shared core existed is still recognised as seen.
+ *
+ * @packageDocumentation
+ */
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import type * as A from "effect/Array"
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+const $I = $RepoCliId.create("commands/IdiomHook/IdiomHook.schema")
+
+/**
+ * The fields the hook reads from an Edit payload.
+ *
+ * @category schemas
+ */
+export class IdiomEditHookInput extends S.Opaque<IdiomEditHookInput, { readonly brand: unique symbol }>()(
+  S.Struct({
+    session_id: S.NonEmptyString.pipe(S.annotateKey({ description: "The Claude Code session identifier" })),
+    tool_name: S.tag("Edit").pipe(S.annotateKey({ description: "The tool called by Claude Code" })),
+    tool_input: S.Struct({
+      file_path: S.String.pipe(S.annotateKey({ description: "The edited TypeScript file" })),
+      new_string: S.String.pipe(S.annotateKey({ description: "The replacement text" }))
+    }).pipe(S.annotateKey({ description: "The arguments passed to the editing tool" }))
+  }).pipe(
+    $I.annoteSchema("IdiomEditHookInput", {
+      description: "A PostToolUse payload for a Claude Code Edit call: the session, the edited file and the new string."
+    })
+  )
+) {}
+
+/**
+ * `IdiomEditHookInput` as it is written.
+ *
+ * @category models
+ */
+export declare namespace IdiomEditHookInput {
+  export interface Encoded {
+    readonly session_id: string
+    readonly tool_name: "Edit"
+    readonly tool_input: { readonly file_path: string; readonly new_string: string }
+  }
+}
+
+/**
+ * The fields the hook reads from a Write payload.
+ *
+ * @category schemas
+ */
+export class IdiomWriteHookInput extends S.Opaque<IdiomWriteHookInput, { readonly brand: unique symbol }>()(
+  S.Struct({
+    session_id: S.NonEmptyString.pipe(S.annotateKey({ description: "The Claude Code session identifier" })),
+    tool_name: S.tag("Write").pipe(S.annotateKey({ description: "The tool called by Claude Code" })),
+    tool_input: S.Struct({
+      file_path: S.String.pipe(S.annotateKey({ description: "The written TypeScript file" })),
+      content: S.String.pipe(S.annotateKey({ description: "The new file content" }))
+    }).pipe(S.annotateKey({ description: "The arguments passed to the editing tool" }))
+  }).pipe(
+    $I.annoteSchema("IdiomWriteHookInput", {
+      description: "A PostToolUse payload for a Claude Code Write call: the session, the written file and its content."
+    })
+  )
+) {}
+
+/**
+ * `IdiomWriteHookInput` as it is written.
+ *
+ * @category models
+ */
+export declare namespace IdiomWriteHookInput {
+  export interface Encoded {
+    readonly session_id: string
+    readonly tool_name: "Write"
+    readonly tool_input: { readonly file_path: string; readonly content: string }
+  }
+}
+
+const HookToolName = LiteralKit(["Edit", "Write"])
+
+/**
+ * The PostToolUse payloads the hook accepts; a `MultiEdit` or any other tool does not decode.
+ *
+ * @category schemas
+ */
+export const IdiomHookInput = HookToolName.mapMembers(() =>
+  Tuple.make(
+    IdiomEditHookInput.annotateKey({ description: "An Edit payload" }),
+    IdiomWriteHookInput.annotateKey({ description: "A Write payload" })
+  )
+).pipe(
+  S.toTaggedUnion("tool_name"),
+  $I.annoteSchema("IdiomHookInput", {
+    description: "The Claude Code PostToolUse payloads the idiom hook reads, keyed by tool_name: Edit or Write."
+  })
+)
+export type IdiomHookInput = typeof IdiomHookInput.Type
+export declare namespace IdiomHookInput {
+  export type Encoded = IdiomEditHookInput.Encoded | IdiomWriteHookInput.Encoded
+}
+
+/**
+ * The advisory context sent to Claude Code.
+ *
+ * @category schemas
+ */
+export class IdiomHookOutput extends S.Opaque<IdiomHookOutput, { readonly brand: unique symbol }>()(
+  S.Struct({
+    hookSpecificOutput: S.Struct({
+      hookEventName: S.tag("PostToolUse").pipe(
+        S.annotateKey({ description: "The event that receives the advisory output" })
+      ),
+      additionalContext: S.String.pipe(S.annotateKey({ description: "The advisory message shown to Claude Code" }))
+    }).pipe(S.annotateKey({ description: "The output passed to Claude Code" }))
+  }).pipe(
+    $I.annoteSchema("IdiomHookOutput", {
+      description: "The PostToolUse hook output that injects the advisory message into the model's context."
+    })
+  )
+) {}
+
+/**
+ * `IdiomHookOutput` as it is written.
+ *
+ * @category models
+ */
+export declare namespace IdiomHookOutput {
+  export interface Encoded {
+    readonly hookSpecificOutput: { readonly hookEventName: "PostToolUse"; readonly additionalContext: string }
+  }
+}
+
+/**
+ * What every idiom scanner reads of one edited file.
+ *
+ * @category schemas
+ */
+export class IdiomScanSource extends S.Opaque<IdiomScanSource, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: S.String.pipe(S.annotateKey({ description: "The edited file's path, as the payload names it" })),
+    text: S.String.pipe(S.annotateKey({ description: "The edited file's full text, read after the edit" })),
+    written: S.String.pipe(
+      S.annotateKey({ description: "One fragment the edit wrote" }),
+      S.NonEmptyArray,
+      S.Option,
+      S.annotateKey({ description: "The new string of an Edit; none for a Write, so the whole file is scanned" })
+    )
+  }).pipe(
+    $I.annoteSchema("IdiomScanSource", {
+      description:
+        "What every idiom scanner reads: the edited file's path and full text, and for an Edit the new string it wrote; a Write leaves `written` empty, so the whole file is scanned."
+    })
+  )
+) {}
+
+/**
+ * `IdiomScanSource` as it is written.
+ *
+ * @category models
+ */
+export declare namespace IdiomScanSource {
+  export interface Encoded {
+    readonly file: string
+    readonly text: string
+    readonly written: O.Option<A.NonEmptyReadonlyArray<string>>
+  }
+}
+
+/**
+ * The `(session, file, ...key parts)` array a shown hint is remembered by, before it is digested. Its JSON text is
+ * what the digest is taken of, so its encoding is the state's compatibility.
+ *
+ * @category schemas
+ */
+export const IdiomHintKey = S.NonEmptyArray(S.String.pipe(S.annotateKey({ description: "One part of the key" }))).pipe(
+  $I.annoteSchema("IdiomHintKey", {
+    description: "The (session, file, ...key parts) array a shown hint is remembered by, before it is digested."
+  })
+)
+export type IdiomHintKey = typeof IdiomHintKey.Type
+export declare namespace IdiomHintKey {
+  export type Encoded = A.NonEmptyReadonlyArray<string>
+}
+
+/**
+ * The entries of the hint state file, oldest first.
+ *
+ * @category schemas
+ */
+export const IdiomSeenHints = S.Array(S.String.pipe(S.annotateKey({ description: "A stored state entry" }))).pipe(
+  $I.annoteSchema("IdiomSeenHints", {
+    description: "Entries of the hint state file, oldest first; only SHA-256 digest entries are kept."
+  })
+)
+export type IdiomSeenHints = typeof IdiomSeenHints.Type
+export declare namespace IdiomSeenHints {
+  export type Encoded = ReadonlyArray<string>
+}
+
+const Sha256Hex = S.String.check(S.isPattern(/^[0-9a-f]{64}$/))
+
+/**
+ * Whether a state entry is a SHA-256 digest in lowercase hexadecimal; any other entry is dropped when read.
+ *
+ * @category guards
+ */
+export const isSeenDigest = S.is(Sha256Hex)
