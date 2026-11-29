@@ -6,6 +6,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import {
   emptyChecks,
   emptyChecksSentence,
@@ -23,7 +24,7 @@ import {
   isSourceModule,
   nativeArrayCalls
 } from "../src/commands/Laws/internal/idiomsCode.ts"
-import { readListed } from "../src/commands/Laws/internal/listed.ts"
+import { listedLawOf, readListed } from "../src/commands/Laws/internal/listed.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -169,7 +170,7 @@ export const d = xs["at"](0)
 })
 
 describe("the idiom-rules laws over a repository", () => {
-  it.effect("refuses a file their ledgers do not name, and names the line with what to write", () =>
+  it.effect("with no ledger, refuses every place and names the line with what to write", () =>
     Effect.gen(function* () {
       const said = yield* inTree(
         {
@@ -179,10 +180,6 @@ describe("the idiom-rules laws over a repository", () => {
           "packages/ui/src/components/c.tsx": `${header}export const has = (xs: ReadonlyArray<number>) => xs.includes(1)\n`
         },
         Effect.gen(function* () {
-          const repo = yield* Repo
-          for (const spec of [emptyChecksSpec, moduleHeadersSpec, nativeArraysSpec]) {
-            yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
-          }
           yield* onMain()
           const empty = yield* emptyChecks([])
           const headed = yield* moduleHeaders([])
@@ -201,6 +198,26 @@ describe("the idiom-rules laws over a repository", () => {
     })
   )
 
+  it.effect("passes a named exception at its number of places, and refuses one place more", () =>
+    Effect.gen(function* () {
+      const file = "packages/foundation/modeling/csv/src/internal/machine.ts"
+      const source = (tests: string) => `${header}declare const cells: { readonly length: number }\n${tests}`
+      const law = (tests: string) =>
+        inTree(
+          { [file]: source(tests) },
+          Effect.gen(function* () {
+            yield* onMain()
+            const found = yield* emptyChecks([])
+            return A.join(printed(render(emptyChecksSentence)(found)), "\n")
+          })
+        )
+      const one = yield* law("export const a = cells.length === 0\n")
+      const two = yield* law("export const a = cells.length === 0\nexport const b = cells.length > 0\n")
+      expect(one).toContain("empty-checks:check OK")
+      expect(two).toContain(`err: ${file}:8`)
+    })
+  )
+
   it.effect(
     "given files, reads only those, as an edit is answered: a new place is refused, a fallen number is not",
     () =>
@@ -213,10 +230,13 @@ describe("the idiom-rules laws over a repository", () => {
           },
           Effect.gen(function* () {
             const repo = yield* Repo
-            yield* repo.write(repo.join(repo.root, emptyChecksSpec.ledger), json({ "packages/x/src/b.ts": 2 }))
+            // The law as it was while the sweep ran, with a ledger: one file held at two places.
+            const spec = { ...emptyChecksSpec, ledger: O.some("packages/x/ledger.json") }
+            yield* repo.write(repo.join(repo.root, "packages/x/ledger.json"), json({ "packages/x/src/b.ts": 2 }))
             yield* onMain()
-            const named = yield* emptyChecks(["packages/x/src/a.ts", repo.join(repo.root, "packages/x/src/b.ts")])
-            const fell = yield* emptyChecks(["packages/x/src/b.ts"])
+            const law = (only: ReadonlyArray<string>) => listedLawOf({ spec, only })
+            const named = yield* law(["packages/x/src/a.ts", repo.join(repo.root, "packages/x/src/b.ts")])
+            const fell = yield* law(["packages/x/src/b.ts"])
             return {
               named: A.join(printed(render(emptyChecksSentence)(named)), "\n"),
               fell: A.join(printed(render(emptyChecksSentence)(fell)), "\n")

@@ -186,7 +186,9 @@ function build(
   const edits = O.isSome(decision) ? decision.value.edits : noEdits
   // Only a write needs its own sparse working copy; a plain row already has an immutable source record.
   const cells: Record<string, string> =
-    row.applied.length === 0 && accepted.length === 0 && R.isEmptyRecord(edits) ? row.cells : { ...row.cells }
+    A.isReadonlyArrayEmpty(row.applied) && A.isReadonlyArrayEmpty(accepted) && R.isEmptyRecord(edits)
+      ? row.cells
+      : { ...row.cells }
   let auto = false
   let took = false
 
@@ -263,7 +265,7 @@ function build(
         A.filter(standings, ([, standing]) => !(standing === "gone" || (kept && standing === "undecided"))),
         ([id]) => id
       )
-      if (contending.length === 0) continue
+      if (A.isReadonlyArrayEmpty(contending)) continue
       if (O.isNone(problem))
         problem = O.some(contending.length === named.length ? candidate : { ...candidate, rivals: O.some(contending) })
       continue

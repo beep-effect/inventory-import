@@ -7,6 +7,7 @@
 import { CountStart } from "../CountStart.schema.ts"
 import { ReviewText } from "../ReviewText.rules.ts"
 import * as HashMap from "effect/HashMap"
+import * as Str from "effect/String"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import type { Counts, FilterId, Fix, FixGroup, RowView } from "@inventory/review/ReviewTypes"
@@ -144,7 +145,7 @@ export const variantsText = dual<
   A.join(
     A.map(
       group.variants,
-      (variant) => `${variant.from === "" ? spellingOf(variant.from) : display(variant.from)} (${variant.count})`
+      (variant) => `${Str.isEmpty(variant.from) ? spellingOf(variant.from) : display(variant.from)} (${variant.count})`
     ),
     " · "
   )
@@ -155,4 +156,4 @@ export const variantsText = dual<
  * with spaces at its ends, because `Foot ` beside `Foot` otherwise reads as no change at all.
  */
 export const spellingOf = (from: string): string =>
-  from === "" ? "empty" : from !== ReviewText.comparison(from) ? `“${from}”` : from
+  Str.isEmpty(from) ? "empty" : from !== ReviewText.comparison(from) ? `“${from}”` : from

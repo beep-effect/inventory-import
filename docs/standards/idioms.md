@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Emptiness tests, module headers and list methods
-description: Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, every module opens with a JSDoc header, never a // comment, and every list method the type-check misses is an effect/Array call; each held by a law whose ledger only falls.
+description: Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, every module opens with a JSDoc header, never a // comment, and every list method the type-check misses is an effect/Array call; each held by a law that refuses every place outside a named exception.
 tags: [effect, engineering]
 status: draft
 ---
@@ -104,12 +104,16 @@ whose keys are case names) or on a computed member, nor a plain `.mjs` script, n
 ## The laws' lists
 
 Each law reads every code file git would commit but `.agents/`, `.codex/`, `scratchpad/`, `vendor/` and the files
-beep-effect's kit holds by their hashes, and the first two read the vendored ui components as well (ID-3 leaves them out). Each has a ledger in
-`packages/tooling/tool/cli/ledgers/` (`empty-checks.json`, `module-headers.json`, `native-arrays.json`, empty from the start) naming a file with its number of
-places, which only falls and is compared with main's (`docs/laws.md`). An old place in a file you are changing is not
-yours to clean unless the task says so; a new one is refused. The sweep that empties the ledgers is goals/idiom-rules.
+beep-effect's kit holds by their hashes. The first two read the vendored ui components as well; ID-3 leaves them out.
+No law has a ledger: the sweep of goals/idiom-rules emptied the first two and deleted them, and `native-arrays:check`
+came in with none, so every place is refused. The lists left are the named exceptions in each law's source
+(`emptyChecksSpec` and `nativeArraysSpec` in `packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts`), each
+a file with its number of places and its reason. `empty-checks:check` names two, each a `.length` on a value that is
+neither a list nor a text (an item's measured length in `CellReading.rules.ts`, a `MutableList`'s count in csv's
+`internal/machine.ts`); `native-arrays:check` names three, the files that scan a `Uint8Array` of a file's bytes. A file
+holds exactly its number, so one place fixed is a lower number to write. Adding one is Benjamin's decision ("idiom
+rules, round three" and "native array and string methods, round two" in `explorations/ideal-architecture/DECISIONS.md`).
 
-Given files (`bun run beep laws empty-checks <file>…`, `laws module-headers <file>…`, `laws native-arrays <file>…`), each law reads only those and
-refuses only a new place: one in a file its ledger does not name, or one more than the number it names. That is how
-the Claude Code edit hook (`.claude/hooks/idioms.sh`) answers an edit at once, with the line and what to write; a
-number that fell, and the ledger against main's, are the run over the whole tree's.
+Given files (`bun run beep laws empty-checks <file>…`, `laws module-headers <file>…`, `laws native-arrays <file>…`),
+each law reads only those. That is how the Claude Code edit hook (`.claude/hooks/idioms.sh`) answers an edit at once,
+with the line and what to write.

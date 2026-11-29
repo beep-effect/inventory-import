@@ -163,7 +163,7 @@ export const membersOf =
       const piece = Str.slice(from + 1, cut)(blanked)
       const trimmed = Str.trim(piece)
       const start = from + 1 + (piece.length - Str.trimStart(piece).length)
-      return trimmed === "" ? [] : [{ start, end: start + trimmed.length }]
+      return Str.isEmpty(trimmed) ? [] : [{ start, end: start + trimmed.length }]
     })
   }
 
@@ -300,7 +300,7 @@ export const entriesOf =
 export const renderObject =
   (indent: string) =>
   (entries: ReadonlyArray<readonly [string, string]>): string =>
-    entries.length === 0
+    A.isReadonlyArrayEmpty(entries)
       ? "{}"
       : `{\n${A.join(
           A.map(entries, ([name, value]) => `${indent}  "${name}": "${value}"`),

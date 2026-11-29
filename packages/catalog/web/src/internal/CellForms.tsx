@@ -5,13 +5,13 @@
  *
  * @packageDocumentation
  */
-import * as Str from "effect/String"
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import { PlusIcon, Trash2Icon } from "lucide-react"
 import { useAtom } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import { useId } from "react"
 import { stringify } from "@inventory/ui/Json"
@@ -129,9 +129,9 @@ const vendorsCell = (vendors: ReadonlyArray<VendorDraft>): string =>
   stringify(
     A.map(vendors, (vendor) => ({
       vendor_name: Str.trim(vendor.name),
-      vendor_sku: Str.trim(vendor.sku) === "" ? null : Str.trim(vendor.sku),
-      ...(Str.trim(vendor.cost) === "" ? {} : { unit_cost: numberOrText(vendor.cost) }),
-      lead_time_days: Str.trim(vendor.lead) === "" ? null : numberOrText(vendor.lead),
+      vendor_sku: Str.isEmpty(Str.trim(vendor.sku)) ? null : Str.trim(vendor.sku),
+      ...(Str.isEmpty(Str.trim(vendor.cost)) ? {} : { unit_cost: numberOrText(vendor.cost) }),
+      lead_time_days: Str.isEmpty(Str.trim(vendor.lead)) ? null : numberOrText(vendor.lead),
       is_preferred: vendor.preferred
     }))
   )
@@ -152,7 +152,7 @@ function VendorsFields(props: CellFormProps) {
     onSome: (vendors) => vendors,
     onNone: () => {
       const found = vendorsDraft(props.value)
-      return found.length === 0 ? [emptyVendor] : found
+      return A.isReadonlyArrayEmpty(found) ? [emptyVendor] : found
     }
   })
   const { error } = held

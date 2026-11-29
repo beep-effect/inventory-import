@@ -89,7 +89,7 @@ vi.mock("sonner", () => ({
 
 /** Lets every frame asked for so far pass, and the ones those ask for. */
 const passFrames = () => {
-  for (let round = 0; round < 8 && page.frames.length > 0; round += 1) {
+  for (let round = 0; round < 8 && A.isReadonlyArrayNonEmpty(page.frames); round += 1) {
     for (const frame of page.frames.splice(0)) frame()
   }
 }
@@ -493,7 +493,7 @@ describe("the review region's atoms", () => {
         A.filter(all, (id) => Str.includes(word)(nameOf(id))),
         ","
       )
-    const narrows = (word: string) => word.length > 3 && found(word) !== "" && found(word) !== A.join(all, ",")
+    const narrows = (word: string) => word.length > 3 && Str.isNonEmpty(found(word)) && found(word) !== A.join(all, ",")
     const firstWord = A.findFirst(words, narrows)
     assertTrue(O.isSome(firstWord), "expected a present test value")
     const first = firstWord.value

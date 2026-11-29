@@ -1,3 +1,9 @@
+/**
+ * This page opens the import step named in the address. Keep the import and step in the address so a refresh
+ * or a copied link can reopen the server's staged import.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { Dom } from "./internal/dom.adapter.ts"
 import { parameter } from "./internal/browser.ts"

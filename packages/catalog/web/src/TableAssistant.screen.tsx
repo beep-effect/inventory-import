@@ -1,3 +1,9 @@
+/**
+ * The table assistant reads requests and applies the answers to the table's view. Apply an answer only while
+ * it still belongs to the person, organization and drawing of the table that asked for it.
+ *
+ * @packageDocumentation
+ */
 import { dual } from "effect/Function"
 import { stringify } from "@inventory/ui/Json"
 import { ArrowUp, ChevronRight, MessageSquarePlus, Sparkles, Undo2, X } from "lucide-react"
@@ -134,7 +140,7 @@ const suggestionsFor = (columns: ColumnCatalog): ReadonlyArray<string> => [
     { onNone: A.empty, onSome: (column) => [`Sort by ${column.label}`] }
   ),
   ...O.match(
-    A.findFirst(columns, (column) => column.type === "select" && column.values.length > 0),
+    A.findFirst(columns, (column) => column.type === "select" && A.isReadonlyArrayNonEmpty(column.values)),
     { onNone: A.empty, onSome: (column) => [`Only ${column.values[0]}`] }
   ),
   ...O.match(
@@ -541,7 +547,7 @@ export function TableAssistant(props: {
             size="icon-sm"
             aria-label="New conversation"
             title="New conversation"
-            disabled={conversation.entries.length === 0 || O.isSome(pending)}
+            disabled={A.isReadonlyArrayEmpty(conversation.entries) || O.isSome(pending)}
             onClick={() => save({ ...conversation, entries: [] })}
           >
             <MessageSquarePlus />
@@ -551,7 +557,7 @@ export function TableAssistant(props: {
           </Button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto py-2" aria-live="polite">
-          {conversation.entries.length === 0 && O.isNone(pending) ? (
+          {A.isReadonlyArrayEmpty(conversation.entries) && O.isNone(pending) ? (
             <p className="py-4 text-sm text-muted-foreground">
               {props.searchable
                 ? "Ask for a view: find items, sort, filter, hide or show columns."
@@ -580,7 +586,7 @@ export function TableAssistant(props: {
                       <p className="text-xs text-muted-foreground">{note}</p>
                     )
                 })}
-                {entry.applied.length === 0 ? null : (
+                {A.isReadonlyArrayEmpty(entry.applied) ? null : (
                   <Collapsible defaultOpen>
                     <div className="flex items-center gap-1">
                       <CollapsibleTrigger asChild>

@@ -59,9 +59,8 @@ export const keysSentence: (finding: KeysFinding) => Line = KeysFinding.match({
 export const keys = Effect.fn("Keys.keys")(function* () {
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["grep", "--untracked", "-I", "-n", "-E", pattern, "--", "."])
-  const found = A.map(
-    A.filter(Str.split("\n")(answer.stdout), (line) => line !== ""),
-    (line) => A.join(A.take(Str.split(":")(line), 2), ":")
+  const found = A.map(A.filter(Str.split("\n")(answer.stdout), Str.isNonEmpty), (line) =>
+    A.join(A.take(Str.split(":")(line), 2), ":")
   )
   return A.isArrayNonEmpty(found)
     ? A.prepend<KeysFinding, KeysFinding>(

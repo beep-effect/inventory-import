@@ -1,3 +1,9 @@
+/**
+ * A visible log of an agent or rules run, with a line for each step.
+ * Keep the producer and the step details available so a person can see who did what and what it returned.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { CheckIcon, ChevronRightIcon, CircleAlertIcon, LoaderIcon } from "lucide-react"

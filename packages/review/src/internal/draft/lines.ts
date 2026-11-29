@@ -36,7 +36,7 @@ export function entries(input: {
 }): ReadonlyArray<Entry> {
   const rows = (views: ReadonlyArray<RowView>): ReadonlyArray<Entry> =>
     A.map(views, (view) => ({ type: "row" as const, view }))
-  if (input.groups.length === 0) return rows(input.list)
+  if (A.isReadonlyArrayEmpty(input.groups)) return rows(input.list)
   const owner = MutableHashMap.empty<string, string>()
   for (const group of input.groups) for (const rowId of group.rowIds) MutableHashMap.set(owner, rowId, group.id)
   const ownerOf = (view: RowView): O.Option<string> => MutableHashMap.get(owner, view.row.id)
@@ -63,9 +63,9 @@ export function sections(input: {
   const out: Array<Entry> = []
   for (const kind of input.problemKinds) {
     const rows = A.filter(input.list, (view) => O.exists(view.problem, (problem) => problem.kind === kind.id))
-    if (rows.length === 0) continue
+    if (A.isReadonlyArrayEmpty(rows)) continue
     const groups = A.filter(input.groups, (group) => group.kind === kind.id)
-    const collapsed = input.collapsed(kind, groups.length > 0)
+    const collapsed = input.collapsed(kind, A.isReadonlyArrayNonEmpty(groups))
     const safe = A.map(
       A.filter(rows, (view) =>
         O.exists(
@@ -81,8 +81,8 @@ export function sections(input: {
     // The rows of no group come last. Straight after a group's rows they read as part of it ("1 row" over six),
     // so a line of their own says where the group ends.
     const grouped = MutableHashSet.fromIterable(A.flatMap(groups, (group) => group.rowIds))
-    const loose = A.filter(rows, (view) => !MutableHashSet.has(grouped, view.row.id)).length
-    if (groups.length === 0 || loose === 0) out.push(...lines)
+    const loose = A.length(A.filter(rows, (view) => !MutableHashSet.has(grouped, view.row.id)))
+    if (A.isReadonlyArrayEmpty(groups) || loose === 0) out.push(...lines)
     else out.push(...A.dropRight(lines, loose), { type: "rest" as const, count: loose }, ...A.takeRight(lines, loose))
   }
   return out

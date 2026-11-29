@@ -1,11 +1,15 @@
+/**
+ * The one place a failure becomes words for the person: what went wrong and what to do next. The rule this file
+ * protects: the screen never shows a status code, a stack, a URL or a provider's own text. Those go to the console,
+ * once per failure, for whoever is debugging; the person reads a sentence. Every screen calls `sayError`, so a new
+ * kind of failure is worded here once, not in each component.
+ *
+ * @packageDocumentation
+ */
 import { UnknownError } from "./internal/unknownError.adapter.ts"
 import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import { dual } from "effect/Function"
-// The one place a failure becomes words for the person: what went wrong and what to do next. The rule this file
-// protects: the screen never shows a status code, a stack, a URL or a provider's own text. Those go to the console,
-// once per failure, for whoever is debugging; the person reads a sentence. Every screen calls `sayError`, so a new
-// kind of failure is worded here once, not in each component.
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as Effect from "effect/Effect"

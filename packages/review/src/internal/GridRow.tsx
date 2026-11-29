@@ -12,6 +12,7 @@ import type { ReactNode } from "react"
 import type { GroupActions, RowActionFor, RowActions } from "../ReviewRegion.atoms.ts"
 import { cn } from "cn"
 import * as HashMap from "effect/HashMap"
+import * as Str from "effect/String"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -55,7 +56,7 @@ const isCellMarkProposed = CellMark.guards.proposed
 
 const nameOf = (view: RowView, first: O.Option<ReviewColumn>): string => {
   const name = O.match(first, { onNone: () => "", onSome: (column) => cellText(view.cells, column.id) })
-  return name === "" ? `row ${rowName(view.row)}` : name
+  return Str.isEmpty(name) ? `row ${rowName(view.row)}` : name
 }
 
 /** Two rows that cannot both be imported, side by side: the cells where they differ, and which one to keep. */
@@ -148,7 +149,7 @@ export const Row = memo(function Row(props: {
   const choices = O.flatMap(fix, choicesOf)
   // One status mark per row: the tag. Only a required cell with nothing in it is also tinted, because an empty cell
   // has no ink to point at; a bad value is red text, a proposal is its own mark.
-  const subjectEmpty = O.isSome(subject) && cellText(view.cells, subject.value) === ""
+  const subjectEmpty = O.isSome(subject) && Str.isEmpty(cellText(view.cells, subject.value))
   const hiddenSubject =
     out ||
     O.isNone(subject) ||
@@ -296,7 +297,7 @@ export const Row = memo(function Row(props: {
       // The whole reason, on as many lines as it takes: it is the sentence the person acts on. A row left out
       // because another row was kept says which row; one the person left out says that they did.
       const said = view.status === "out" && O.isNone(view.leftOut) ? leftOutByPerson : reason
-      return said === "" || view.status === "stored" ? null : (
+      return Str.isEmpty(said) || view.status === "stored" ? null : (
         <span className="block py-1.5 leading-snug whitespace-normal">{said}</span>
       )
     }
@@ -311,7 +312,7 @@ export const Row = memo(function Row(props: {
           isSubject && bad && O.isNone(fix) && "font-medium text-destructive"
         )}
       >
-        {(out || O.isNone(R.get(view.marks, column.id))) && text !== "" ? (
+        {(out || O.isNone(R.get(view.marks, column.id))) && Str.isNonEmpty(text) ? (
           // A plain value that does not fit ends in an ellipsis; its whole text is one hover, focus or tap away.
           <CutText text={shownWith(column, text, view.cells)} className="min-w-0" />
         ) : (
@@ -595,7 +596,7 @@ export const Row = memo(function Row(props: {
             tone={O.contains(subject, first.id) && subjectEmpty ? "danger" : undefined}
           >
             <span className="flex items-center gap-2.5">
-              {props.folded.length === 0 ? null : (
+              {A.isReadonlyArrayEmpty(props.folded) ? null : (
                 <Button
                   variant="ghost"
                   size="icon-xs"
@@ -618,13 +619,13 @@ export const Row = memo(function Row(props: {
                   <del className="block font-normal text-muted-foreground">
                     <CutText text={name} />
                   </del>
-                ) : cellText(view.cells, first.id) === "" && O.isNone(R.get(view.marks, first.id)) ? (
+                ) : Str.isEmpty(cellText(view.cells, first.id)) && O.isNone(R.get(view.marks, first.id)) ? (
                   // An empty name with a suggestion for it shows the suggestion (who made it, Why?, Reject) instead.
                   <span className="font-normal text-destructive">Empty</span>
                 ) : (
                   <span className="flex min-w-0">{value(first)}</span>
                 )}
-                {props.under.length === 0 && O.isNone(hiddenSubject) ? null : (
+                {A.isReadonlyArrayEmpty(props.under) && O.isNone(hiddenSubject) ? null : (
                   <span
                     className={cn(
                       "flex gap-2 truncate font-normal text-muted-foreground",

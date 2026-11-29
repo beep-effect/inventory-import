@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -135,7 +136,7 @@ export const sessionStandIn = (first: Who) => {
           if (now === on.current.for) return
           on.current.stop?.()
           on.current = { ...on.current, for: now }
-          on.current = { ...on.current, stop: now === "" ? undefined : what(registry) }
+          on.current = { ...on.current, stop: Str.isEmpty(now) ? undefined : what(registry) }
         },
         { immediate: true }
       )

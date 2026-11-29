@@ -1,8 +1,11 @@
+/**
+ * This module translates between the catalog review and the review region. A row's problem must be the first
+ * one still open after applying the current decisions, since accepting a fix does not make the region
+ * check the row again.
+ *
+ * @packageDocumentation
+ */
 import { dual, identity } from "effect/Function"
-// Turns the domain's review into what the review region takes, and back. The region holds no item words; this file
-// holds no rules. The one thing a reader must not break: a row's `problem` is always the first thing still open
-// *given the decisions so far*, because the region re-checks a row only after the person types, not after they
-// accept a fix.
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as O from "effect/Option"
@@ -61,11 +64,11 @@ const toFix = (proposal: Proposal, reason: O.Option<string>): Fix =>
       basis: proposal.basis,
       // What each value means, when the values do not speak for themselves ("2024-04-06 (month first)"): the words on
       // the buttons that take them.
-      ...(proposal.labels.length === 0 ? {} : { labels: proposal.labels }),
-      ...(proposal.alternatives.length === 0 ? {} : { alternatives: proposal.alternatives }),
+      ...(A.isReadonlyArrayEmpty(proposal.labels) ? {} : { labels: proposal.labels }),
+      ...(A.isReadonlyArrayEmpty(proposal.alternatives) ? {} : { alternatives: proposal.alternatives }),
       // An answer that writes another column ("No discontinued date" on a question asked on Active): the region
       // writes it there as a typed value, which the domain's `recheckRow` and the commit read alike.
-      ...(proposal.targets.length === 0 ? {} : { targets: proposal.targets })
+      ...(A.isReadonlyArrayEmpty(proposal.targets) ? {} : { targets: proposal.targets })
     }
   })
 
@@ -87,7 +90,7 @@ const storedWords: Readonly<Record<string, string>> = {
  * domain's (`Problem.choices`). None is proposed in the cell and none is suggested.
  */
 const choicesFor = (problem: Problem): O.Option<{ readonly ask: string; readonly choices: ReadonlyArray<Choice> }> => {
-  if (O.isSome(problem.proposal) || problem.choices.length === 0) return O.none()
+  if (O.isSome(problem.proposal) || A.isReadonlyArrayEmpty(problem.choices)) return O.none()
   return O.map(problem.field, (field) => ({
     ask:
       problem.kind === "changed"
@@ -126,7 +129,7 @@ export const toRegionProblem: {
     choices: O.map(pick, (pick) => pick.choices),
     note: problem.note,
     fix: O.map(problem.proposal, (proposal) => toFix(proposal, O.none())),
-    rivals: problem.rivals.length === 0 || options.withoutRivals ? O.none() : O.some(problem.rivals)
+    rivals: A.isReadonlyArrayEmpty(problem.rivals) || options.withoutRivals ? O.none() : O.some(problem.rivals)
   })
 })
 
@@ -196,7 +199,7 @@ const toRegionRow = (row: ReviewedRow, decisions: SavedDecisions): ReviewRow => 
     blocked: row.status === "needs" ? O.some(row.outcome === "cannot") : O.none(),
     // Left out because another row with its SKU was kept: the review's own sentence, which names the kept row.
     leftOut: O.flatMap(row.leftOutFor, () => row.reason),
-    ...(applied.length === 0 ? {} : { applied }),
+    ...(A.isReadonlyArrayEmpty(applied) ? {} : { applied }),
     problem: O.orElse(
       O.map(open, (open) => ({
         ...toRegionProblem(open, { withoutRivals: stricter }),
@@ -345,7 +348,8 @@ const itemColumns = (
   A.map(order, (field) => {
     const match = A.findFirst(mapping, (candidate) => candidate.field === field)
     const column = O.flatMap(match, matchedColumn)
-    const missing = O.isSome(match) && O.isNone(column) && A.contains(requiredFields, field) && unused.length > 0
+    const missing =
+      O.isSome(match) && O.isNone(column) && A.contains(requiredFields, field) && A.isReadonlyArrayNonEmpty(unused)
     return ReviewColumn.make({
       id: field,
       label: fieldLabels[field],

@@ -1,3 +1,9 @@
+/**
+ * This module opens an item for editing and saves the person's changes. Keep a save alive after its row
+ * leaves the table, and use the server's latest accepted revision as the base for the next edit.
+ *
+ * @packageDocumentation
+ */
 import { query } from "./internal/browser.ts"
 import * as Match from "effect/Match"
 import { EditorState, formOf } from "./ItemEditor.state.ts"
@@ -77,7 +83,7 @@ function FromTheFile(props: { readonly item: StoredItem }) {
     <dl className="flex flex-col gap-2 text-sm">
       <div className="flex gap-2">
         <dt className="w-24 shrink-0 text-muted-foreground">Tags</dt>
-        <dd>{item.tags.length === 0 ? <NotSet /> : A.join(item.tags, ", ")}</dd>
+        <dd>{A.isReadonlyArrayEmpty(item.tags) ? <NotSet /> : A.join(item.tags, ", ")}</dd>
       </div>
       <div className="flex gap-2">
         <dt className="w-24 shrink-0 text-muted-foreground">Dimensions</dt>
@@ -88,7 +94,7 @@ function FromTheFile(props: { readonly item: StoredItem }) {
       <div className="flex gap-2">
         <dt className="w-24 shrink-0 text-muted-foreground">Vendors</dt>
         <dd className="min-w-0 flex-1">
-          {item.vendors.length === 0 ? (
+          {A.isReadonlyArrayEmpty(item.vendors) ? (
             <NotSet />
           ) : (
             <ul className="flex flex-col gap-1">

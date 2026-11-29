@@ -1,3 +1,9 @@
+/**
+ * Reads and writes JSON for browser state and cells.
+ * Keep property order and omit absent optional values when writing. The caller runs the decode at its boundary.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"

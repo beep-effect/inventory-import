@@ -183,7 +183,7 @@ const extensionOf = (fileName: string): O.Option<string> =>
  */
 const looksLikeTable = (table: SpreadsheetTable): boolean => {
   const width = table.columns.length
-  if (table.rows.length === 0 || width < 2) return false
+  if (A.isReadonlyArrayEmpty(table.rows) || width < 2) return false
   if (A.some(table.columns, (column) => O.isNone(readPlainTextHeading(column.label)))) return false
   // Rows come padded to the heading's width; the reader's notes name the ones that were short or too long.
   const ragged = A.dedupe(

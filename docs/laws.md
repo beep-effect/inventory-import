@@ -101,9 +101,11 @@ profile, its copied tests included, with no override.
   one (`module-headers:check`). Both read the vendored ui components too. And every list method the type-check's
   `preferEffectArray` leaves alone (`.includes`, `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`,
   `.concat`, and `Array.from`/`Array.of`) is an `effect/Array` call (`native-arrays:check`, ID-3), outside the vendored
-  ui components and the `.mjs` scripts, with three byte-reading files named as its exceptions. Each ledger only falls, compared with main's;
-  goals/idiom-rules empties them. Given files (`bun run beep laws empty-checks <file>…`), each reads only those and
-  refuses only a new place, and in a Claude Code session both read each file as it is edited and name the new line
+  ui components and the `.mjs` scripts. No law has a ledger (goals/idiom-rules emptied and deleted the first two, the
+  third came in with none): every place is refused but the named exceptions in each law's source,
+  `empty-checks:check`'s two, each a `.length` on a value that is not a list, and `native-arrays:check`'s three, the
+  files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
+  in a Claude Code session all three read each file as it is edited and name the new line
   and what to write (`.claude/hooks/idioms.sh`, beside `defaults.sh`).
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.

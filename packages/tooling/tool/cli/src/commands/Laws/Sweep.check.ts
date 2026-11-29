@@ -208,7 +208,9 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
   const each = yield* Effect.forEach(
     sweptSpecs,
     Effect.fnUntraced(function* (spec: ListedSpec): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
-      const ledger = yield* readLedger(spec.ledger)
+      if (O.isNone(spec.ledger)) return []
+      const path = spec.ledger.value
+      const ledger = yield* readLedger(path)
       if (Result.isFailure(ledger)) return [SweepFinding.cases.Unlisted.make({ why: ledger.failure })]
       const read = yield* linesOf(spec)
       if (Result.isFailure(read)) return [SweepFinding.cases.Unlisted.make({ why: read.failure })]
@@ -217,7 +219,7 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
       )
       const rose = A.flatMap(R.toEntries(now), ([file, count]) => {
         const held = O.match(R.get(ledger.success, file), { onNone: () => 0, onSome: (n) => n })
-        return count > held ? [SweepFinding.cases.Rose.make({ ledger: spec.ledger, file, held, now: count })] : []
+        return count > held ? [SweepFinding.cases.Rose.make({ ledger: path, file, held, now: count })] : []
       })
       const kept = A.flatMap(R.toEntries(ledger.success), ([file, held]) =>
         O.match(R.get(now, file), {
@@ -230,7 +232,7 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
           A.findFirst(kept, ([kept]) => kept === file),
           { onNone: () => 0, onSome: ([, n]) => n }
         )
-        return to < held ? [SweepFinding.cases.Lowered.make({ ledger: spec.ledger, file, from: held, to })] : []
+        return to < held ? [SweepFinding.cases.Lowered.make({ ledger: path, file, from: held, to })] : []
       })
       if (A.isReadonlyArrayNonEmpty(lowered)) {
         const sorted = A.sort(
@@ -238,7 +240,7 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
           Order.mapInput(Order.String, ([file]: [string, number]) => file)
         )
         const text = yield* pretty(R.fromEntries(sorted)).pipe(Effect.orDie)
-        yield* repo.write(repo.join(repo.root, spec.ledger), `${text}\n`)
+        yield* repo.write(repo.join(repo.root, path), `${text}\n`)
       }
       return [...lowered, ...rose]
     }),
@@ -278,7 +280,9 @@ export const sweepFiles = Effect.fn("Sweep.files")(function* (
   const each = yield* Effect.forEach(
     sweptSpecs,
     Effect.fnUntraced(function* (spec: ListedSpec): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
-      const ledger = yield* readLedger(spec.ledger)
+      if (O.isNone(spec.ledger)) return []
+      const path = spec.ledger.value
+      const ledger = yield* readLedger(path)
       if (Result.isFailure(ledger)) return [SweepFinding.cases.Unlisted.make({ why: ledger.failure })]
       const readable = A.filter(read, ({ file }) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)))
       return A.flatMap(readable, ({ file, source }) => {

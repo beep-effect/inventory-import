@@ -156,7 +156,7 @@ export const nameFromDescription = (description: string): O.Option<string> => {
     ),
     " "
   )
-  return name === "" || name.length > maxNameLength ? O.none() : O.some(name)
+  return Str.isEmpty(name) || name.length > maxNameLength ? O.none() : O.some(name)
 }
 
 /**
@@ -214,7 +214,7 @@ export const ruleFor = (input: {
 }): O.Option<{ readonly to: string; readonly rule: string }> => {
   const { field, text } = input
   const trimmed = Str.trim(text)
-  if (trimmed === "") return O.none()
+  if (Str.isEmpty(trimmed)) return O.none()
   if (field === "sku") {
     return text !== trimmed && skuPattern.test(trimmed)
       ? O.some({ to: trimmed, rule: "spaces around the value" })
@@ -248,7 +248,7 @@ export const ruleFor = (input: {
   }
   if (field === "tags") {
     const to = canonicalTags(text)
-    return to !== text && to !== "" ? O.some({ to, rule: "lower case, each tag once" }) : O.none()
+    return to !== text && Str.isNonEmpty(to) ? O.some({ to, rule: "lower case, each tag once" }) : O.none()
   }
   // A year written with two digits is a guess at the century: never a form-only fix, and never proposed at all.
   if (isDateField(field) && O.isNone(readDate(text)) && !twoDigitYear(text)) {

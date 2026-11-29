@@ -1,7 +1,14 @@
+/**
+ * Shared review pieces for values, reasons, editing, and detail panels. A low-confidence reading stays a question
+ * when a cell displays it.
+ *
+ * @packageDocumentation
+ */
 import { ReviewText } from "./ReviewText.rules.ts"
 import { refCallback } from "./browser.ts"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
+import * as Str from "effect/String"
 import { CellMark } from "@inventory/review/ReviewTypes"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -357,9 +364,9 @@ export function CellValue(props: {
   readonly stated?: boolean
 }) {
   const { empty = null, display = identity } = props
-  const shown = (text: string): string => (text === "" ? text : display(text))
+  const shown = (text: string): string => (Str.isEmpty(text) ? text : display(text))
   return O.match(props.mark, {
-    onNone: () => (props.value === "" ? empty : <>{shown(props.value)}</>),
+    onNone: () => (Str.isEmpty(props.value) ? empty : <>{shown(props.value)}</>),
     onSome: (raw) => {
       const mark = { ...raw, from: shown(raw.from), to: shown(raw.to) }
       if (mark.from === mark.to) return <>{mark.to}</>
@@ -367,7 +374,7 @@ export function CellValue(props: {
         // A question, marked with who asks it: a sparkle only when the caller says a model made it.
         return (
           <span className="inline-flex items-center gap-1.5">
-            {mark.from === "" ? "empty" : mark.from}
+            {Str.isEmpty(mark.from) ? "empty" : mark.from}
             <span className="inline-flex items-center gap-1 text-muted-foreground">
               <FixMark by={mark.by} />
               {mark.to}?
@@ -376,7 +383,7 @@ export function CellValue(props: {
         )
       }
       // A value typed into an empty cell has nothing to strike through: the value and a check say it changed.
-      if (mark.from === "" && isCellMarkApplied(mark)) {
+      if (Str.isEmpty(mark.from) && isCellMarkApplied(mark)) {
         return (
           <span className="inline-flex items-center gap-1">
             {mark.to}
@@ -389,9 +396,9 @@ export function CellValue(props: {
       // that only loses the spaces around it. The proposed value stands alone.
       // A short value that loses its spaces is shown in quotation marks beside the new one (“Foot ” → Foot), so the
       // change can be seen; a long one (a name) would not fit twice and stands alone.
-      const spacesOnly = mark.from !== "" && ReviewText.comparison(mark.from) === mark.to
+      const spacesOnly = Str.isNonEmpty(mark.from) && ReviewText.comparison(mark.from) === mark.to
       const alone = spacesOnly && mark.to.length > longValue
-      if (isCellMarkProposed(mark) && ((mark.from === "" && props.stated === true) || alone)) {
+      if (isCellMarkProposed(mark) && ((Str.isEmpty(mark.from) && props.stated === true) || alone)) {
         return (
           <Tooltip>
             <TooltipTrigger asChild>

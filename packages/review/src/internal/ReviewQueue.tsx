@@ -1,3 +1,9 @@
+/**
+ * The phone review shows one decision at a time or a list of rows. Use the region's actions for each decision
+ * so the queue and table see the same result.
+ *
+ * @packageDocumentation
+ */
 import { $ReviewId } from "./identity.ts"
 import { TotalCells } from "@inventory/review/ReviewDraft"
 import { defaultReviewWords } from "@inventory/review/ReviewWords"
@@ -5,6 +11,7 @@ import { CellMark, Entry } from "@inventory/review/ReviewTypes"
 import { OtherAnswer } from "@inventory/review/ReviewDraft"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import * as HashMap from "effect/HashMap"
+import * as Str from "effect/String"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -120,7 +127,7 @@ const makeQueue = (region: Region): Queue => {
           const now = cardKey(entry)
           return Card.make({
             key: now,
-            moved: now !== "" && O.exists(before, (was) => was.key !== "" && was.key !== now)
+            moved: Str.isNonEmpty(now) && O.exists(before, (was) => Str.isNonEmpty(was.key) && was.key !== now)
           })
         }
       })
@@ -160,7 +167,7 @@ const cellText = (cells: TotalCells, column: string): string =>
 
 const nameOf = (view: RowView, first: O.Option<ReviewColumn>): string => {
   const name = O.match(first, { onNone: () => "", onSome: (column) => cellText(view.cells, column.id) })
-  return name === "" ? `Row ${rowName(view.row)}` : name
+  return Str.isEmpty(name) ? `Row ${rowName(view.row)}` : name
 }
 
 /** One line of context under the name: the columns the caller marked, with their labels; a code in its own face. */
@@ -169,7 +176,7 @@ const contextOf = (view: RowView, columns: ReadonlyArray<ReviewColumn>, skip: st
     A.take(
       A.filter(
         columns,
-        (column) => column.context === true && column.id !== skip && cellText(view.cells, column.id) !== ""
+        (column) => column.context === true && column.id !== skip && Str.isNonEmpty(cellText(view.cells, column.id))
       ),
       3
     ),
@@ -701,7 +708,7 @@ function QueueBody(props: QueueProps & { readonly region: Region }) {
         data-queue=""
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-y"
       >
-        {list.length === 0 ? (
+        {A.isReadonlyArrayEmpty(list) ? (
           <div className="py-10 text-center text-sm text-muted-foreground">{props.empty}</div>
         ) : (
           <ItemGroup>

@@ -1,5 +1,12 @@
+/**
+ * The review region draws the table or phone queue, counts, and import controls.
+ * The caller owns the decisions. The region hands back each action and the resulting state.
+ *
+ * @packageDocumentation
+ */
 import { ReviewText } from "./internal/ReviewText.rules.ts"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import { facetColumn } from "./internal/facetColumn.ts"
 import { platform, byId } from "./internal/browser.ts"
 import { ColumnMatch } from "@inventory/review/ReviewTypes"
@@ -314,31 +321,30 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       Show all {whole.format(counts.total)}
     </Button>
   )
-  const empty: ReactNode =
-    rows.length === 0 ? (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>No rows in this file</EmptyTitle>
-          <EmptyDescription>The file has a header and nothing under it.</EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>{props.emptyAction}</EmptyContent>
-      </Empty>
-    ) : (
-      <span className="inline-flex items-center gap-1">
-        {filter === "needs" && search === ""
-          ? counts.needs > 0 && O.isSome(activeLabel)
-            ? `Nothing left under ${activeLabel.value}.`
-            : "Nothing left to decide."
-          : `No ${noun} here.`}
-        {filter === "needs" && counts.needs > 0 && search === "" ? (
-          <Button variant="link" size="sm" onClick={() => step(false)}>
-            Next problem
-          </Button>
-        ) : (
-          showAll
-        )}
-      </span>
-    )
+  const empty: ReactNode = A.isReadonlyArrayEmpty(rows) ? (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>No rows in this file</EmptyTitle>
+        <EmptyDescription>The file has a header and nothing under it.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>{props.emptyAction}</EmptyContent>
+    </Empty>
+  ) : (
+    <span className="inline-flex items-center gap-1">
+      {filter === "needs" && Str.isEmpty(search)
+        ? counts.needs > 0 && O.isSome(activeLabel)
+          ? `Nothing left under ${activeLabel.value}.`
+          : "Nothing left to decide."
+        : `No ${noun} here.`}
+      {filter === "needs" && counts.needs > 0 && Str.isEmpty(search) ? (
+        <Button variant="link" size="sm" onClick={() => step(false)}>
+          Next problem
+        </Button>
+      ) : (
+        showAll
+      )}
+    </span>
+  )
 
   // Undo and redo, each saying the step it would take back or bring back, and its keys. With nothing to do they stay
   // in place, dimmed, and say so.
@@ -433,40 +439,39 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   // The data table's own filter control, one per facet, with the review's filter state behind it: the component
   // reads and sets a column's filter value, so it is handed those two over `facetPicked`. The rows are filtered by the
   // region's own atom (`shown`), not by the table.
-  const filterMenu =
-    facets.length === 0 ? null : (
-      <>
-        {A.map(facets, (facet) =>
-          O.match(O.fromUndefinedOr(table.getColumn(facet.column.id)), {
-            onNone: () => null,
-            onSome: (column) => (
-              <DataTableFacetedFilter
-                key={facet.column.id}
-                column={facetColumn({
-                  table,
-                  column,
-                  picked: facet.picked,
-                  pick: (next: unknown) =>
-                    setFacetPicked((before) => ({
-                      ...before,
-                      [facet.column.id]: A.isArray(next)
-                        ? A.filter(next, (value): value is string => typeof value === "string")
-                        : []
-                    }))
-                })}
-                title={facet.column.label}
-                options={A.map(facet.options, (option) => ({
-                  label: option.label,
-                  value: option.key,
-                  count: option.n
-                }))}
-                multiple
-              />
-            )
-          })
-        )}
-      </>
-    )
+  const filterMenu = A.isReadonlyArrayEmpty(facets) ? null : (
+    <>
+      {A.map(facets, (facet) =>
+        O.match(O.fromUndefinedOr(table.getColumn(facet.column.id)), {
+          onNone: () => null,
+          onSome: (column) => (
+            <DataTableFacetedFilter
+              key={facet.column.id}
+              column={facetColumn({
+                table,
+                column,
+                picked: facet.picked,
+                pick: (next: unknown) =>
+                  setFacetPicked((before) => ({
+                    ...before,
+                    [facet.column.id]: A.isArray(next)
+                      ? A.filter(next, (value): value is string => typeof value === "string")
+                      : []
+                  }))
+              })}
+              title={facet.column.label}
+              options={A.map(facet.options, (option) => ({
+                label: option.label,
+                value: option.key,
+                count: option.n
+              }))}
+              multiple
+            />
+          )
+        })
+      )}
+    </>
+  )
 
   const densityMenu = (
     <DropdownMenu>
@@ -529,12 +534,12 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
           <SheetHeader>
             <SheetTitle>Why flagged?</SheetTitle>
             <SheetDescription>
-              {flaggedOnScreen.length === 0
+              {A.isReadonlyArrayEmpty(flaggedOnScreen)
                 ? "No row on screen is flagged. Choose another view, or clear the search."
                 : `The ${flaggedOnScreen.length} flagged ${flaggedOnScreen.length === 1 ? "row" : "rows"} on screen, each with every reason. Narrow the view or search to ask about fewer.`}
             </SheetDescription>
           </SheetHeader>
-          {whyOpen && flaggedOnScreen.length > 0 ? (
+          {whyOpen && A.isReadonlyArrayNonEmpty(flaggedOnScreen) ? (
             <div className="px-4 pb-6">{props.explain(flaggedOnScreen)}</div>
           ) : null}
         </SheetContent>
@@ -567,7 +572,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const finished = isPrimaryDone(main)
   const idle = isPrimaryIdle(main)
   const importButtonNode =
-    readOnly || loading || rows.length === 0 || embedded
+    readOnly || loading || A.isReadonlyArrayEmpty(rows) || embedded
       ? O.none()
       : O.some(
           finished ? (
@@ -597,7 +602,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         )
 
   // The one line under the title: what the run found, and the rules' own fixes when they arrived applied.
-  const facts = props.summary.length > 0 ? props.summary : [`${whole.format(counts.total)} rows`]
+  const facts = A.isReadonlyArrayNonEmpty(props.summary) ? props.summary : [`${whole.format(counts.total)} rows`]
   const titleLine = (
     <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
       <span className="min-w-0">{A.join(facts, " · ")}</span>
@@ -633,7 +638,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                 heldLine(counts, words),
                 // The caller's sums are of the rows it will import, so they are said as that.
                 // With nothing to import there is nothing to add up.
-                ...(totals.length === 0 || counts.ready === 0
+                ...(A.isReadonlyArrayEmpty(totals) || counts.ready === 0
                   ? []
                   : [
                       `${whole.format(counts.ready)} to import: ${A.join(
@@ -642,7 +647,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                       )}`
                     ])
               ],
-              (part) => part !== ""
+              Str.isNonEmpty
             ),
             " · "
           )

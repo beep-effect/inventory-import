@@ -20,7 +20,7 @@ export const emptyState: ReviewState = { decisions: HashMap.empty(), undo: [], r
 export function proposing(rows: ReadonlyArray<ReviewRow>): ReviewState {
   const decisions: Array<readonly [string, RowDecision]> = []
   for (const row of rows) {
-    if (row.applied.length > 0) {
+    if (A.isReadonlyArrayNonEmpty(row.applied)) {
       decisions.push([row.id, ReviewDecision.make({ reverted: A.map(row.applied, (fix) => fix.column) })])
     }
   }

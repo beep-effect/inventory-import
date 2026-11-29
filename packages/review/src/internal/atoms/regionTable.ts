@@ -25,6 +25,7 @@ import { stringify } from "@inventory/ui/Json"
 import type { Table } from "@tanstack/react-table"
 import { table_setOptions } from "@tanstack/react-table/static-functions"
 import * as A from "effect/Array"
+import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -220,7 +221,7 @@ export const makeRegionTable: {
         fixable: registry.get(region.fixable),
         rejects: registry.get(region.rejects)
       })
-      if (outcome.label === "") return
+      if (Str.isEmpty(outcome.label)) return
       const narrow = registry.get(regionLayout) === "narrow"
       const history = isActionUndo(action) || isActionRedo(action)
       let unfold: O.Option<string> = O.none()

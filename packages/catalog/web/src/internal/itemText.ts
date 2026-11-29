@@ -1,9 +1,15 @@
-import * as Str from "effect/String"
+/**
+ * These formatters turn stored item values and raw spreadsheet cells into display text. Keep monetary
+ * rounding in the digits so converting through a float cannot change a displayed amount.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
@@ -176,7 +182,9 @@ export const vendorsCellText = (text: string): string =>
             O.fromUndefinedOr(found[1])
           )
         )
-        return Str.startsWith("[")(Str.trimStart(text)) && names.length > 0 ? `Cut off · ${A.join(names, ", ")}` : text
+        return Str.startsWith("[")(Str.trimStart(text)) && A.isReadonlyArrayNonEmpty(names)
+          ? `Cut off · ${A.join(names, ", ")}`
+          : text
       },
       onSome: (values) => {
         const vendors: Array<VendorShown> = []
@@ -184,7 +192,7 @@ export const vendorsCellText = (text: string): string =>
           if (!isObject(entry) || typeof entry["vendor_name"] !== "string") return text
           vendors.push({ name: entry["vendor_name"], preferred: entry["is_preferred"] === true })
         }
-        return vendors.length === 0 ? text : vendorsText(vendors)
+        return A.isReadonlyArrayEmpty(vendors) ? text : vendorsText(vendors)
       }
     }
   )

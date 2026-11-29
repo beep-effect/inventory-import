@@ -5,12 +5,12 @@
  *
  * @packageDocumentation
  */
-import * as Str from "effect/String"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 /** The cell's JSON, or nothing where it is not JSON (a cell cut off): then it is read piece by piece. */
@@ -23,7 +23,7 @@ const textOf = (value: unknown): string => (typeof value === "number" || typeof 
 /** A number as JSON writes it, or the typed text itself when it is no number (the reader then says what is wrong). */
 export const numberOrText = (text: string): number | string => {
   const trimmed = Str.trim(text)
-  return trimmed !== "" && Number.isFinite(Number(trimmed)) ? Number(trimmed) : trimmed
+  return Str.isNonEmpty(trimmed) && Number.isFinite(Number(trimmed)) ? Number(trimmed) : trimmed
 }
 
 export const DimensionsDraft = S.Struct({
@@ -157,7 +157,7 @@ export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
     }
   )
   const vendors = A.take(
-    A.filter(entries, (vendor) => vendor.name !== "" || vendor.sku !== ""),
+    A.filter(entries, (vendor) => Str.isNonEmpty(vendor.name) || Str.isNonEmpty(vendor.sku)),
     3
   )
   const preferred = A.findFirstIndex(vendors, (vendor) => vendor.preferred)

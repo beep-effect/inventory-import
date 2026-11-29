@@ -25,10 +25,11 @@ import { StepTaken } from "../src/Review/commands/DecideGroup.command.ts"
 import { noLevel } from "../src/values/Level.value.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, sessionAs } from "./session.ts"
+import * as O from "effect/Option"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
+const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
 
 /** Ana's press on row 2, drawn on a screen that shows no decision there. */
 const press = {

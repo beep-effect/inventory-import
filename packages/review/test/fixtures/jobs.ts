@@ -395,7 +395,7 @@ export function reviewJobs(input: {
     const open = A.filter(answers, (item) => item.answer === "open")
     const out = A.filter(answers, (item) => item.answer === "out").length
     const importing = answers.length - out - open.length
-    if (open.length > 0) {
+    if (A.isReadonlyArrayNonEmpty(open)) {
       const what = A.map(open, ({ entry }, index) =>
         O.match(entry.problem, {
           onNone: () =>

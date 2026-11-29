@@ -355,7 +355,7 @@ export const unreadable = (source: string): Stopped | undefined => {
     // A line ended between two words neither of which joins the other: what was before it has ended.
     if (lineEnded && !joins && !isOperator(char) && !A.contains(joiningWords, word)) end()
     lineEnded = false
-    if (word !== "") {
+    if (Str.isNonEmpty(word)) {
       at = after
       const chains = A.contains(joiningWords, word) || A.contains(leadingWords, word)
       if (chains && !count()) return nested(at)

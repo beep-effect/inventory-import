@@ -506,7 +506,7 @@ const browserWithServer = Effect.fnUntraced(function* () {
         assertSome(pageMember, "mem_dana/org_prairie")
         const named = pageMember.value
         server.named.push(`${request.method} for ${named}`)
-        if (named !== "" && named !== server.cookie) {
+        if (Str.isNonEmpty(named) && named !== server.cookie) {
           return HttpClientResponse.fromWeb(request, new Response(null, { status: 401 }))
         }
         if (request.method !== "GET") server.done.push(`${request.method} as ${server.cookie}`)

@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+import * as A from "effect/Array"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { markersIn } from "./production-identity-markers.mjs"
 
@@ -29,7 +30,7 @@ const found = files.flatMap((file) => {
   const text = readFileSync(new URL(file, dir), "utf8")
   return markersIn(text).map((marker) => `${file}: "${marker}"`)
 })
-if (found.length > 0) {
+if (A.isReadonlyArrayNonEmpty(found)) {
   console.error(
     `Production identity check FAILED: the header identity is in the Worker bundle.\n  ${found.join("\n  ")}`
   )

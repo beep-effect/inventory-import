@@ -243,7 +243,7 @@ export const authEndpointOf = (request: { readonly url: string; readonly basePat
   const basePath = request.basePath
   const path = new URL(request.url).pathname
   const endpoint = Str.startsWith(basePath)(path) ? Str.slice(basePath.length)(path) : path
-  return endpoint === "" ? "/" : Str.slice(0, 200)(endpoint)
+  return Str.isEmpty(endpoint) ? "/" : Str.slice(0, 200)(endpoint)
 }
 
 /** The shortest secret accepted: Better Auth's own warning threshold. */

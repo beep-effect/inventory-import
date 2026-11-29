@@ -6,13 +6,13 @@
  *
  * @packageDocumentation
  */
-import * as Str from "effect/String"
 import * as Order from "effect/Order"
 import { Code } from "@inventory/ui/Code"
 import type { ReviewRow } from "@inventory/review/ReviewTypes"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
 import type { Proposal, Review } from "@inventory/catalog-domain/Review/Review.rules"
 
@@ -32,10 +32,10 @@ const proposalWords = (proposal: Proposal): string => {
   )
   return proposal.confidence === "low"
     ? `${who} asks: ${A.join(
-        A.map(values, (value) => (value === "" ? "empty" : value)),
+        A.map(values, (value) => (Str.isEmpty(value) ? "empty" : value)),
         " or "
       )}?`
-    : `${who} proposes ${values[0] === "" ? "empty" : values[0]} (${proposal.confidence} confidence).`
+    : `${who} proposes ${O.exists(A.head(values), Str.isEmpty) ? "empty" : values[0]} (${proposal.confidence} confidence).`
 }
 
 /** Every reason of each flagged row on screen, the rows named, counted by kind first. */
@@ -55,7 +55,7 @@ export function WhyFlagged(props: { readonly rows: ReadonlyArray<ReviewRow>; rea
                   proposal.lossless && O.exists(problem.field, (field) => reviewed.values[field] === proposal.to)
               )
           )
-          return open.length === 0 ? O.none() : O.some({ ...reviewed, problems: open })
+          return A.isReadonlyArrayEmpty(open) ? O.none() : O.some({ ...reviewed, problems: open })
         }
       )
     )
@@ -89,8 +89,12 @@ export function WhyFlagged(props: { readonly rows: ReadonlyArray<ReviewRow>; rea
             <span className="font-medium">
               Row {rowPlace({ rowNumber: row.rowNumber, label: O.map(row.part, (part) => part.label) })}
               {" · "}
-              {Str.trim(row.file.name) === "" ? <span className="text-muted-foreground">no name</span> : row.file.name}
-              {Str.trim(row.file.sku) === "" ? null : (
+              {Str.isEmpty(Str.trim(row.file.name)) ? (
+                <span className="text-muted-foreground">no name</span>
+              ) : (
+                row.file.name
+              )}
+              {Str.isEmpty(Str.trim(row.file.sku)) ? null : (
                 <>
                   {" · "}
                   <Code>{row.file.sku}</Code>

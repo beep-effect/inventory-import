@@ -29,11 +29,19 @@ import { asAgent } from "@inventory/kernel/Agent"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { CurrentActor } from "@inventory/kernel/Actor"
+import type { Actor } from "../Actor/Actor.context.ts"
 import { SuggestionStore, StoreSuggestions } from "./SuggestionStore.port.ts"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
+
+/**
+ * Who `RecordSuggestion` is sent as: the person, with `suggester` acting for them, as the model's `CurrentActor`. The
+ * code that sends the command provides it where today's code runs the model call inside `asAgent(suggester)`, so the
+ * import's `decide` holds the agent to its cap and its event names it.
+ */
+export const asSuggester = (actor: Actor): Actor => ({ ...actor, agent: O.some(suggester) })
 
 /** Why the rules answered when the organization has used the day's model calls, from the allowance's own words. */
 export const usedUpSentence = (words: string): string => `${words}, so the rules answered.`
@@ -144,7 +152,7 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
   const allowance = yield* ModelAllowance
   const random = yield* SecureRandom.SecureRandom
   const proposed = yield* propose({ source: input.source, fileName: input.fileName, take: allowance.take("suggest") })
-  if (proposed.suggestions.length === 0) {
+  if (A.isReadonlyArrayEmpty(proposed.suggestions)) {
     const none: ReadonlyArray<Suggestion> = []
     return { made: none, answeredBy: proposed.answeredBy, lines: proposed.lines }
   }

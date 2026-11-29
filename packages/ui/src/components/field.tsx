@@ -184,7 +184,7 @@ function FieldError({
       return children
     }
 
-    if (!errors?.length) {
+    if (errors == null || A.isReadonlyArrayEmpty(errors)) {
       return null
     }
 

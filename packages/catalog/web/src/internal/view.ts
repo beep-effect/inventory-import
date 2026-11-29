@@ -1,13 +1,16 @@
-import * as Str from "effect/String"
+/**
+ * These pure functions apply assistant changes and take them back. Keep the table's own view as the source
+ * of truth, and let a take-back undo only the change it names.
+ *
+ * @packageDocumentation
+ */
 import { dual } from "effect/Function"
 import * as R from "effect/Record"
-// The pure part of applying an assistant's answer to a table: the view before, a change, the view after, and the patch
-// that takes back just that change. The table's own state is read and written by `useTableView`, so the sort and filter
-// menus show exactly what the assistant set: it is the same state, never a copy beside it.
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
 import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
@@ -117,7 +120,7 @@ export const describe: {
         onSome: (values) => `${leading} ${values}`
       })
     },
-    search: (change) => (change.text === "" ? "Stopped searching" : `Searched for “${change.text}”`),
+    search: (change) => (Str.isEmpty(change.text) ? "Stopped searching" : `Searched for “${change.text}”`),
     hide: (change) => `Hid ${labelOf(columns, change.column)}`,
     show: (change) => `Showed ${labelOf(columns, change.column)}`,
     clear: (change) =>
