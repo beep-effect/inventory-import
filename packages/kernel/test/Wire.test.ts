@@ -12,8 +12,8 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 
 import { aboutProperty } from "@inventory/kernel/TermsPointer"
 import { Instant } from "@inventory/kernel/Text"
@@ -21,15 +21,22 @@ import { absentAsNone, emptyWhenLeftOut, nullAsNone } from "@inventory/kernel/Wi
 
 class Flags extends S.Opaque<Flags, { readonly brand: unique symbol }>()(
   S.Struct({
-    accepted: emptyWhenLeftOut(S.Array(S.String), { empty: [], isEmpty: A.isReadonlyArrayEmpty }).pipe(
-      S.annotateKey({ description: "Fields the person accepted" })
+    accepted: emptyWhenLeftOut(
+      S.Array(S.String.annotateKey({ description: "One field the person accepted" })).annotateKey({
+        description: "Fields the person accepted"
+      }),
+      { empty: [], isEmpty: A.isReadonlyArrayEmpty }
     ),
-    edits: emptyWhenLeftOut(S.Record(S.String, S.String), { empty: {}, isEmpty: R.isEmptyRecord }).pipe(
-      S.annotateKey({ description: "Replacement values keyed by field" })
+    edits: emptyWhenLeftOut(
+      S.Record(S.String, S.String.annotateKey({ description: "The replacement value for one field" })).annotateKey({
+        description: "Replacement values keyed by field"
+      }),
+      { empty: {}, isEmpty: R.isEmptyRecord }
     ),
-    out: emptyWhenLeftOut(S.Boolean, { empty: false, isEmpty: (out) => !out }).pipe(
-      S.annotateKey({ description: "Whether the person left the row out" })
-    )
+    out: emptyWhenLeftOut(S.Boolean.annotateKey({ description: "Whether the person left the row out" }), {
+      empty: false,
+      isEmpty: (out) => !out
+    })
   }).annotate({ description: "Draft decisions with empty fields left out of storage" })
 ) {}
 
@@ -52,7 +59,10 @@ describe("Option wire fields", () => {
       assertNone(none.recordedAt)
       const encodedNone = yield* S.encodeEffect(Times)(none)
       expect(encodedNone).toStrictEqual(absent)
-      expect(Result.isFailure(S.decodeUnknownResult(Times)({}))).toBe(true)
+      const missing = yield* S.decodeUnknownEffect(Times, { errors: "all" })({}).pipe(Effect.flip)
+      expect(SchemaIssue.makeFormatterStandardSchemaV1()(missing.issue).issues).toEqual([
+        { path: ["occurredAt"], message: "Missing key" }
+      ])
 
       const timestamp = "2026-11-27T09:00:00.000Z"
       const present = { occurredAt: timestamp, recordedAt: timestamp }
@@ -87,6 +97,17 @@ describe("Option wire fields", () => {
 })
 
 describe("a key left out while empty", () => {
+  it("keeps the optional key descriptions in the encoded JSON Schema", () => {
+    const { schema } = Flags.pipe(S.toEncoded, S.toJsonSchemaDocument)
+    expect(schema).toMatchObject({
+      properties: {
+        accepted: { allOf: [{ description: "Fields the person accepted" }] },
+        edits: { allOf: [{ description: "Replacement values keyed by field" }] },
+        out: { allOf: [{ description: "Whether the person left the row out" }] }
+      }
+    })
+  })
+
   it.effect("reads a record that leaves every key out as empty", () =>
     Effect.gen(function* () {
       const flags = yield* S.decodeEffect(Flags)({})

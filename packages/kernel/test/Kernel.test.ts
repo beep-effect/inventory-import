@@ -11,6 +11,8 @@ import * as Effect from "effect/Effect"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
+import * as Str from "effect/String"
 
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
@@ -62,6 +64,17 @@ describe("requireRole", () => {
     })
   )
 
+  it.effect("gives the person's reason when both the person and the agent are viewers", () =>
+    Effect.gen(function* () {
+      const run = yield* AgentRun.makeEffect({ agent: "Assistant", maxRole: "viewer" })
+      const refused = yield* attempt("viewer", O.some(run), "editor")
+      expect(refused.required).toBe("editor")
+      expect(refused.reason).toBe(
+        "You are a viewer in Example Works (test). This needs the editor role: ask an admin there."
+      )
+    })
+  )
+
   it.effect("a viewer with no agent is refused a write", () =>
     Effect.gen(function* () {
       const refused = yield* attempt("viewer", O.none(), "editor")
@@ -85,10 +98,11 @@ describe("asAgent", () => {
   const run = AgentRun.make({ agent: "Assistant", maxRole: "editor" })
 
   it("provides the agent and preserves the actor requirement", () => {
-    const agent = asAgent(run)(CurrentAgent)
-    const both = asAgent(run)(Effect.all([CurrentAgent, CurrentActor], { concurrency: 1 }))
-    expectTypeOf<Effect.Services<typeof agent>>().toEqualTypeOf<never>()
-    expectTypeOf<Effect.Services<typeof both>>().toEqualTypeOf<CurrentActor>()
+    const both = Effect.all([CurrentAgent, CurrentActor], { concurrency: 1 })
+    expectTypeOf(asAgent(CurrentAgent, run)).toEqualTypeOf(asAgent(run)(CurrentAgent))
+    expectTypeOf(asAgent(both, run)).toEqualTypeOf(asAgent(run)(both))
+    expectTypeOf(CurrentAgent.pipe(asAgent(run))).toEqualTypeOf<Effect.Effect<AgentRun>>()
+    expectTypeOf(both.pipe(asAgent(run))).toEqualTypeOf<Effect.Effect<[AgentRun, Member], never, CurrentActor>>()
   })
 
   let logged: Readonly<Record<string, unknown>> = {}
@@ -136,6 +150,10 @@ describe("RequestSource.allows", () => {
         })
       )
     ).toBe(true)
+  })
+
+  it("takes a write with same-origin fetch site even when Origin differs", () => {
+    expect(from("POST", "same-origin", "https://elsewhere.example")).toBe(true)
   })
 
   it("refuses a write another site asked for", () => {
@@ -196,6 +214,29 @@ describe("Activity", () => {
       const encodedSome = yield* S.encodeEffect(Activity.json)(some)
       expect(encodedNone).toStrictEqual(row)
       expect(encodedSome).toStrictEqual({ ...row, agent: "Assistant" })
+    })
+  )
+
+  const longestAction = Str.repeat(120)("a")
+  const longestDetail = Str.repeat(4_000)("d")
+  it.effect("accepts the longest action and a detail that is empty or at its limit", () =>
+    Effect.gen(function* () {
+      const empty = yield* S.decodeEffect(Activity.json)({ ...row, action: longestAction, detail: "" })
+      expect(empty).toMatchObject({ action: longestAction, detail: "" })
+      const full = yield* S.decodeEffect(Activity.json)({ ...row, detail: longestDetail })
+      expect(full.detail).toBe(longestDetail)
+    })
+  )
+
+  it.effect.each([
+    { name: "an empty action", field: "action", value: "" },
+    { name: "an overlong action", field: "action", value: Str.repeat(121)("a") },
+    { name: "an overlong detail", field: "detail", value: Str.repeat(4_001)("d") }
+  ])("refuses $name", ({ field, value }) =>
+    Effect.gen(function* () {
+      const refused = yield* S.decodeEffect(Activity.json)({ ...row, [field]: value }).pipe(Effect.flip)
+      const { issues } = SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue)
+      expect(issues).toMatchObject([{ path: [field] }])
     })
   )
 })

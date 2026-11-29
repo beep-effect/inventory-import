@@ -58,8 +58,9 @@ describe("a moment the server recorded", () => {
     "past year 9999 or before year 0 is refused",
     [Arbitrary.schema(AfterYear9999), Arbitrary.schema(BeforeYear0)],
     ([late, early]) => {
-      expect(S.is(Instant)(late)).toBe(false)
-      expect(S.is(Instant)(early)).toBe(false)
+      const decode = S.decodeUnknownResult(Instant)
+      expect(Result.isFailure(decode(DateTime.formatIso(late)))).toBe(true)
+      expect(Result.isFailure(decode(DateTime.formatIso(early)))).toBe(true)
     },
     runs
   )

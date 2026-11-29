@@ -10,6 +10,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -28,9 +29,6 @@ const ReadMethod = LiteralKit(["GET", "HEAD", "OPTIONS"]).pipe(
 const OwnFetchSite = LiteralKit(["same-origin", "none"]).pipe(
   $I.annoteSchema("OwnFetchSite", { description: "Sec-Fetch-Site values that allow a write" })
 )
-const isReadMethod = S.is(ReadMethod)
-const isOwnFetchSite = S.is(OwnFetchSite)
-
 const Method = S.String.pipe(
   S.decodeTo(S.String, SchemaTransformation.toUpperCase()),
   $I.annoteSchema("Method", { description: "The request method compared without case" })
@@ -48,7 +46,7 @@ class ComparedSource extends S.Opaque<ComparedSource, { readonly brand: unique s
     origin: S.Option(Origin).pipe(
       S.annotateKey({ description: "The Origin header, lowercased for comparison with the app's origins" })
     ),
-    own: S.Array(Origin).pipe(
+    own: S.Array(Origin.pipe(S.annotateKey({ description: "One configured origin used for comparison" }))).pipe(
       S.annotateKey({ description: "The app's configured origins, lowercased for comparison with the Origin header" })
     )
   }).pipe(
@@ -106,12 +104,12 @@ export class RequestSource extends S.Opaque<RequestSource, { readonly brand: uni
   static readonly allows = (source: Pick<RequestSource, "method" | "fetchSite" | "origin" | "own">): boolean =>
     // A source that somehow fails to decode is refused: O.exists returns false for None.
     O.exists(S.decodeOption(ComparedSource)(source), (compared) => {
-      if (isReadMethod(compared.method)) return true
-      return O.match(compared.fetchSite, {
-        onSome: isOwnFetchSite,
-        onNone: () =>
-          O.match(compared.origin, { onNone: () => true, onSome: (origin) => A.contains(compared.own, origin) })
-      })
+      if (S.is(ReadMethod)(compared.method)) return true
+      return compared.fetchSite.pipe(
+        O.map(S.is(OwnFetchSite)),
+        O.orElse(() => O.map(compared.origin, (origin) => A.contains(compared.own, origin))),
+        O.match({ onNone: () => true, onSome: identity })
+      )
     })
 }
 

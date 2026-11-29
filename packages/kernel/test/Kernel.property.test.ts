@@ -6,11 +6,12 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -38,7 +39,11 @@ const schemas: Readonly<Record<string, S.Top>> = {
   Member,
   AgentRun,
   Activity,
+  ActivityInsert: Activity.insert,
+  ActivityUpdate: Activity.update,
   ActivityJson: Activity.json,
+  ActivityJsonCreate: Activity.jsonCreate,
+  ActivityJsonUpdate: Activity.jsonUpdate,
   RequestSource,
   SessionVerdict,
   NotSignedIn,
@@ -104,5 +109,17 @@ describe("ids", () => {
     expect(S.is(MemberId)(Str.repeat(65)("x"))).toBe(false)
     expect(S.is(MemberId)("mem dana")).toBe(false)
     expect(S.is(MemberId)("")).toBe(false)
+  })
+
+  const uuid = "8f0c4d2e-1a2b-4c3d-8e9f-0a1b2c3d4e5f"
+  const uuidSchemas = [
+    { name: "RequestId", schema: RequestId },
+    { name: "ActivityId", schema: ActivityId }
+  ]
+  it.each(uuidSchemas)("$name decodes a UUID", ({ schema }) => {
+    assertSuccess(S.decodeResult(schema)(uuid), schema.make(uuid))
+  })
+  it.each(uuidSchemas)("$name refuses non-UUID text", ({ schema }) => {
+    expect(Result.isFailure(S.decodeResult(schema)("not-a-uuid"))).toBe(true)
   })
 })
