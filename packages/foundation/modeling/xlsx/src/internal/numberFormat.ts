@@ -29,6 +29,9 @@ export const RawFormatKind = LiteralKit(["General", "Date", "ZeroPadded", "Fixed
 /** The decoded value of `RawFormatKind`. */
 export type RawFormatKind = typeof RawFormatKind.Type
 
+/** Excel's built-in short date. */
+export const shortDateFormat = { id: 14, code: "m/d/yy" }
+
 /** The format codes Excel has built in, by id (ECMA-376 part 1, 18.8.30), as far as a file may leave them unwritten. */
 export const builtinFormats: { readonly [id: number]: string } = {
   0: "General",
@@ -41,7 +44,7 @@ export const builtinFormats: { readonly [id: number]: string } = {
   11: "0.00E+00",
   12: "# ?/?",
   13: "# ??/??",
-  14: "m/d/yy",
+  [shortDateFormat.id]: shortDateFormat.code,
   15: "d-mmm-yy",
   16: "d-mmm",
   17: "mmm-yy",
@@ -195,24 +198,26 @@ const grouped = (digits: string): string => {
   return A.join(groups, ",")
 }
 
-/** A number under a `ZeroPadded` or `Fixed` format, or undefined when it is too large to write out in digits. */
+/** A number under a `ZeroPadded` or `Fixed` format, or None when it is too large to write out in digits. */
 export const renderNumber = (input: {
   readonly kind: Extract<RawFormatKind, { readonly kind: "ZeroPadded" | "Fixed" }>
   readonly value: number
-}): string | undefined => {
+}): O.Option<string> => {
   const { kind, value } = input
   const sign = value < 0 ? "-" : ""
   const size = Math.abs(value)
   if (kind.kind === "ZeroPadded") {
     const whole = Math.round(size)
-    return whole < 1e21 ? `${sign}${Str.padStart(kind.width, "0")(String(whole))}` : undefined
+    return whole < 1e21 ? O.some(`${sign}${Str.padStart(kind.width, "0")(String(whole))}`) : O.none()
   }
   const scaled = Math.round(size * (kind.percent ? 100 : 1) * 10 ** kind.decimals)
-  if (!(scaled < 1e21)) return undefined
+  if (!(scaled < 1e21)) return O.none()
   const digits = Str.padStart(kind.decimals + 1, "0")(String(scaled))
   const whole = Str.slice(0, digits.length - kind.decimals)(digits)
   const decimals = kind.decimals === 0 ? "" : `.${Str.slice(digits.length - kind.decimals)(digits)}`
-  return `${sign}${kind.prefix}${kind.thousands ? grouped(whole) : whole}${decimals}${kind.percent ? "%" : ""}${kind.suffix}`
+  return O.some(
+    `${sign}${kind.prefix}${kind.thousands ? grouped(whole) : whole}${decimals}${kind.percent ? "%" : ""}${kind.suffix}`
+  )
 }
 
 /** How many letters a date token ran to ("yyyy" is 4). */
@@ -269,8 +274,8 @@ const firstSection = (code: string): readonly [section: string, sections: number
   return [cut === -1 ? code : Str.slice(0, cut)(code), sections]
 }
 
-/** The tokens of a date format, or undefined when it holds something this package does not render. */
-const dateTokens = (section: string): ReadonlyArray<DateToken> | undefined => {
+/** The tokens of a date format, or None when it holds something this package does not render. */
+const dateTokens = (section: string): O.Option<ReadonlyArray<DateToken>> => {
   const out: Array<DateToken> = []
   let last = ""
   let i = 0
@@ -291,7 +296,7 @@ const dateTokens = (section: string): ReadonlyArray<DateToken> | undefined => {
     } else if (c === "*") i += 2
     else if (c === "[") {
       const end = blockEnd(section, i)
-      if (elapsed.test(Str.slice(i, end)(section))) return undefined
+      if (elapsed.test(Str.slice(i, end)(section))) return O.none()
       i = end
     } else if (lower === "a") {
       const upper = Str.toUpperCase(Str.slice(i, i + 5)(section))
@@ -315,7 +320,7 @@ const dateTokens = (section: string): ReadonlyArray<DateToken> | undefined => {
     } else if (Str.includes(c)(dateLiteral) || Str.includes(c)("cfijklopqrtuvwxzP")) {
       out.push({ t: "text", v: c })
       i += 1
-    } else return undefined
+    } else return O.none()
   }
   // A month letter just before seconds is minutes: "mm:ss".
   let after = ""
@@ -325,7 +330,7 @@ const dateTokens = (section: string): ReadonlyArray<DateToken> | undefined => {
     if (token.t === "m" && after === "s") out[k] = { t: "M", n: token.n }
     else after = token.t
   }
-  return out
+  return O.some(out)
 }
 
 const isDateLetter = (letter: string): letter is "y" | "m" | "d" | "h" | "s" =>
@@ -351,45 +356,48 @@ const rounded = (parts: SerialParts, date1904: boolean): SerialParts => {
 }
 
 /**
- * A serial as a date format shows it, or undefined for a format this package does not render: elapsed time,
+ * A serial as a date format shows it, or None for a format this package does not render: elapsed time,
  * fractions of a second, eras, or a zero under a format with a section of its own for zero.
  */
 export const renderDate = (input: {
   readonly code: string
   readonly serial: number
   readonly date1904: boolean
-}): string | undefined => {
+}): O.Option<string> => {
   const { code, serial, date1904 } = input
   const [section, sections] = firstSection(code)
-  if (sections >= 3 && serial === 0) return undefined
-  const tokens = dateTokens(section)
-  if (tokens === undefined) return undefined
+  if (sections >= 3 && serial === 0) return O.none()
+  const parsed = dateTokens(section)
+  if (O.isNone(parsed)) return O.none()
+  const tokens = parsed.value
   const timed = A.some(tokens, (token) => token.t === "h" || token.t === "M" || token.t === "s")
   const twelve = A.some(tokens, (token) => token.t === "ampm")
   const exact = partsOf({ serial, date1904 })
   const parts = timed ? rounded(exact, date1904) : exact
-  // What one token shows, or undefined for a run this package does not render (three or more of h, m or s).
+  // What one token shows, or None for a run this package does not render (three or more of h, m or s).
   const shown = DateToken.match({
-    text: ({ v }): string | undefined => v,
-    ampm: ({ am, pm }): string | undefined => (parts.hour >= 12 ? pm : am),
-    y: ({ n }): string | undefined => (n <= 2 ? padded(parts.year % 100, 2) : padded(parts.year % 10_000, 4)),
-    m: ({ n }): string | undefined => {
+    text: ({ v }) => O.some(v),
+    ampm: ({ am, pm }) => O.some(parts.hour >= 12 ? pm : am),
+    y: ({ n }) => O.some(n <= 2 ? padded(parts.year % 100, 2) : padded(parts.year % 10_000, 4)),
+    m: ({ n }) => {
       const name = months[parts.month - 1] ?? ""
-      return n <= 2 ? padded(parts.month, n) : n === 3 ? Str.slice(0, 3)(name) : n === 5 ? Str.slice(0, 1)(name) : name
+      return O.some(
+        n <= 2 ? padded(parts.month, n) : n === 3 ? Str.slice(0, 3)(name) : n === 5 ? Str.slice(0, 1)(name) : name
+      )
     },
-    d: ({ n }): string | undefined => {
+    d: ({ n }) => {
       const name = weekdays[parts.weekday] ?? ""
-      return n <= 2 ? padded(parts.day, n) : n === 3 ? Str.slice(0, 3)(name) : name
+      return O.some(n <= 2 ? padded(parts.day, n) : n === 3 ? Str.slice(0, 3)(name) : name)
     },
-    h: ({ n }) => (n > 2 ? undefined : padded(twelve ? 1 + ((parts.hour + 11) % 12) : parts.hour, n)),
-    M: ({ n }) => (n > 2 ? undefined : padded(parts.minute, n)),
-    s: ({ n }) => (n > 2 ? undefined : padded(parts.second, n))
+    h: ({ n }) => (n > 2 ? O.none() : O.some(padded(twelve ? 1 + ((parts.hour + 11) % 12) : parts.hour, n))),
+    M: ({ n }) => (n > 2 ? O.none() : O.some(padded(parts.minute, n))),
+    s: ({ n }) => (n > 2 ? O.none() : O.some(padded(parts.second, n)))
   })
   let text = ""
   for (const token of tokens) {
     const piece = shown(token)
-    if (piece === undefined) return undefined
-    text += piece
+    if (O.isNone(piece)) return piece
+    text += piece.value
   }
-  return text
+  return O.some(text)
 }

@@ -10,6 +10,7 @@
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as Zip from "effect/encoding/Zip"
+import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
@@ -110,7 +111,7 @@ export const census = Effect.fnUntraced(function* (input: {
   readonly caps: Caps
   readonly keep: (path: string) => boolean
 }): Effect.fn.Return<
-  { readonly paths: ReadonlyArray<string>; readonly kept: MutableHashMap.MutableHashMap<string, Uint8Array> },
+  { readonly paths: ReadonlyArray<string>; readonly kept: HashMap.HashMap<string, Uint8Array> },
   XlsxFatal
 > {
   const { caps, keep } = input
@@ -153,14 +154,14 @@ export const census = Effect.fnUntraced(function* (input: {
     }),
     Stream.runDrain
   )
-  return { paths, kept }
+  return { paths, kept: HashMap.fromIterable(kept) }
 })
 
 /** A later pass: the named parts held, every other part skipped. The census has already counted them all. */
 export const collect = Effect.fnUntraced(function* (input: {
   readonly bytes: Uint8Array
   readonly wanted: (path: string) => boolean
-}): Effect.fn.Return<MutableHashMap.MutableHashMap<string, Uint8Array>, XlsxFatal> {
+}): Effect.fn.Return<HashMap.HashMap<string, Uint8Array>, XlsxFatal> {
   const kept = MutableHashMap.empty<string, Uint8Array>()
   yield* entriesOf(input.bytes).pipe(
     Stream.mapError(damaged),
@@ -186,7 +187,7 @@ export const collect = Effect.fnUntraced(function* (input: {
     }),
     Stream.runDrain
   )
-  return kept
+  return HashMap.fromIterable(kept)
 })
 
 /**

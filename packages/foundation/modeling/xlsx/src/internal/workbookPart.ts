@@ -82,7 +82,7 @@ export const styleOf = (format: XlsxNumberFormat): StyleFormat => {
     format,
     dated,
     notShown: dated
-      ? renderDate({ code: format.code, serial: 1, date1904: false }) === undefined
+      ? O.isNone(renderDate({ code: format.code, serial: 1, date1904: false }))
       : classify(format.code).kind === "Other"
   }
 }
@@ -101,8 +101,8 @@ const stylesOf = Effect.fnUntraced(function* (input: {
   const root = yield* rootOf({ path: input.path, bytes: input.bytes, cellChars: input.caps.cellChars })
   let codes = HashMap.empty<number, string>()
   const numFmts = child({ of: root, name: "numFmts" })
-  if (numFmts !== undefined) {
-    for (const numFmt of children({ of: numFmts, name: "numFmt" })) {
+  if (O.isSome(numFmts)) {
+    for (const numFmt of children({ of: numFmts.value, name: "numFmt" })) {
       const id = Number(numFmt.attributes["numFmtId"])
       const code = numFmt.attributes["formatCode"] ?? ""
       if (Number.isInteger(id) && id >= 0 && id <= 65_535 && code.length <= MAX_FORMAT_CHARS && isXmlSafe(code)) {
@@ -123,13 +123,19 @@ const stylesOf = Effect.fnUntraced(function* (input: {
     return made
   }
   const cellXfs = child({ of: root, name: "cellXfs" })
-  const styles = A.map(cellXfs === undefined ? [] : children({ of: cellXfs, name: "xf" }), (xf) => {
-    const id = Number(xf.attributes["numFmtId"] ?? "0")
-    return Number.isInteger(id) && id >= 0 && id <= 65_535 ? formatOf(id) : general
-  })
+  const styles = A.map(
+    O.getOrElse(
+      O.map(cellXfs, (of) => children({ of, name: "xf" })),
+      A.empty
+    ),
+    (xf) => {
+      const id = Number(xf.attributes["numFmtId"] ?? "0")
+      return Number.isInteger(id) && id >= 0 && id <= 65_535 ? formatOf(id) : general
+    }
+  )
   const countOf = (name: string): number => {
     const element = child({ of: root, name })
-    return element === undefined ? 0 : A.length(A.filter(element.children, (c) => !P.isString(c)))
+    return O.match(element, { onNone: () => 0, onSome: ({ children }) => A.countBy(children, (c) => !P.isString(c)) })
   }
   const more = countOf("fonts") > 1 || countOf("fills") > 2 || countOf("borders") > 1 || countOf("dxfs") > 0
   return { styles, more }
@@ -241,7 +247,7 @@ export const open = Effect.fnUntraced(function* (input: {
     readonly kept: typeof first.kept
     readonly path: string
   }): Effect.fn.Return<Uint8Array, XlsxFatal> {
-    const found = MutableHashMap.get(from.kept, from.path)
+    const found = HashMap.get(from.kept, from.path)
     return O.isSome(found)
       ? found.value
       : yield* Effect.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(from.path) })))
@@ -278,29 +284,36 @@ export const open = Effect.fnUntraced(function* (input: {
   const wanted = MutableHashSet.fromIterable(
     A.filter(
       [workbookPath, ...O.toArray(stylesPath), ...O.toArray(stringsPath)],
-      (path) => !MutableHashMap.has(first.kept, path)
+      (path) => !HashMap.has(first.kept, path)
     )
   )
-  const second =
+  const kept =
     MutableHashSet.size(wanted) === 0
       ? first.kept
-      : yield* collect({ bytes, wanted: (path) => MutableHashSet.has(wanted, path) })
-  for (const [path, part] of first.kept) if (!MutableHashMap.has(second, path)) MutableHashMap.set(second, path, part)
+      : yield* collect({ bytes, wanted: (path) => MutableHashSet.has(wanted, path) }).pipe(
+          Effect.map((second) => HashMap.union(first.kept, second))
+        )
   const root = yield* rootOf({
     path: workbookPath,
-    bytes: yield* partOf({ kept: second, path: workbookPath }),
+    bytes: yield* partOf({ kept, path: workbookPath }),
     cellChars: caps.cellChars
   })
   const properties = child({ of: root, name: "workbookPr" })
-  const dateSystem: XlsxDateSystem =
-    properties !== undefined && isTrue(properties.attributes["date1904"]) ? "1904" : "1900"
+  const dateSystem: XlsxDateSystem = O.exists(properties, (element) =>
+    O.exists(R.get(element.attributes, "date1904"), isTrue)
+  )
+    ? "1904"
+    : "1900"
   const listed = child({ of: root, name: "sheets" })
   const sheets: Array<SheetEntry> = []
   const names = MutableHashSet.empty<O.Option<XlsxSheetNameKey>>()
   const read = MutableHashSet.make(workbookPath, ...O.toArray(stylesPath), ...O.toArray(stringsPath))
-  for (const sheet of listed === undefined ? [] : children({ of: listed, name: "sheet" })) {
+  for (const sheet of O.getOrElse(
+    O.map(listed, (of) => children({ of, name: "sheet" })),
+    A.empty
+  )) {
     const id = attribute({ attributes: sheet.attributes, name: "id" })
-    const link = A.findFirst(links, (r) => r.id === id)
+    const link = O.flatMap(id, (value) => A.findFirst(links, (r) => r.id === value))
     if (O.isNone(link))
       return yield* Effect.fail(malformed(workbookPath, "a sheet names a relationship the workbook lacks"))
     if (!endsWith(link.value.type, "worksheet")) continue
@@ -330,14 +343,14 @@ export const open = Effect.fnUntraced(function* (input: {
   const styled = O.isSome(stylesPath)
     ? yield* stylesOf({
         path: stylesPath.value,
-        bytes: yield* partOf({ kept: second, path: stylesPath.value }),
+        bytes: yield* partOf({ kept, path: stylesPath.value }),
         caps
       })
     : { styles: [], more: false }
   const strings = O.isSome(stringsPath)
     ? yield* stringsOf({
         path: stringsPath.value,
-        bytes: yield* partOf({ kept: second, path: stringsPath.value }),
+        bytes: yield* partOf({ kept, path: stringsPath.value }),
         caps
       })
     : []

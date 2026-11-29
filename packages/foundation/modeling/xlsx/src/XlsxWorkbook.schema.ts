@@ -7,7 +7,9 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -46,7 +48,15 @@ export declare namespace XlsxSheetState {
 
 const uniqueBy = <T>(key: (value: T) => unknown, expected: string) =>
   S.makeFilter<ReadonlyArray<T>>(
-    (values) => A.dedupeWith(values, (a, b) => Eq.equals(key(a), key(b))).length === values.length,
+    (values) => {
+      const seen = MutableHashSet.empty<unknown>()
+      for (const value of values) {
+        const comparison = key(value)
+        if (MutableHashSet.has(seen, comparison)) return false
+        MutableHashSet.add(seen, comparison)
+      }
+      return true
+    },
     $I.annote("UniqueBy", {
       title: "Unique keys",
       description: "Each value has a distinct comparison key",
@@ -132,6 +142,15 @@ export type XlsxSheetNameKey = typeof XlsxSheetNameKey.Type
 export declare namespace XlsxSheetNameKey {
   export type Encoded = string
 }
+
+/** Finds the first sheet with the requested name, ignoring case. */
+export const findSheetByName: {
+  <T>(name: string, nameOf: (sheet: T) => string): (sheets: ReadonlyArray<T>) => O.Option<T>
+  <T>(sheets: ReadonlyArray<T>, name: string, nameOf: (sheet: T) => string): O.Option<T>
+} = dual(3, <T>(sheets: ReadonlyArray<T>, name: string, nameOf: (sheet: T) => string): O.Option<T> => {
+  const comparison = S.decodeOption(XlsxSheetNameKey)(name)
+  return A.findFirst(sheets, (sheet) => Eq.equals(S.decodeOption(XlsxSheetNameKey)(nameOf(sheet)), comparison))
+})
 
 const forbiddenInName = /[:\\/?*[\]]/
 
@@ -471,10 +490,7 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
   static readonly sheet = (
     workbook: Pick<XlsxWorkbook, "sheets">,
     name: string
-  ): O.Option<XlsxWorkbook["sheets"][number]> =>
-    A.findFirst(workbook.sheets, (sheet) =>
-      Eq.equals(S.decodeOption(XlsxSheetNameKey)(sheet.info.name), S.decodeOption(XlsxSheetNameKey)(name))
-    )
+  ): O.Option<XlsxWorkbook["sheets"][number]> => findSheetByName(workbook.sheets, name, (sheet) => sheet.info.name)
 
   /** The sheets a person sees in Excel's tabs. */
   static readonly visible = (workbook: Pick<XlsxWorkbook, "sheets">): ReadonlyArray<XlsxWorkbook["sheets"][number]> =>

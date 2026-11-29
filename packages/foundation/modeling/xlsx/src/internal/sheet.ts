@@ -18,6 +18,7 @@ import * as Order from "effect/Order"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import { MAX_COLUMN, MAX_ROW, XlsxAddress, XlsxRange } from "../XlsxAddress.schema.ts"
 import {
@@ -48,7 +49,7 @@ import {
   XlsxWarning
 } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxFatal, XlsxLimit } from "../XlsxDiagnostic.schema.ts"
-import { MAX_SERIAL } from "../XlsxSerial.schema.ts"
+import { MAX_SERIAL, XlsxSerial } from "../XlsxSerial.schema.ts"
 import { XlsxSheetOutline } from "../XlsxRead.schema.ts"
 import { XlsxRow, XlsxSheetCount, XlsxSheetInfo } from "../XlsxWorkbook.schema.ts"
 import { stop } from "./container.ts"
@@ -105,10 +106,28 @@ type CellType = typeof CellType.Type
 
 const cellTypeByName: Readonly<Record<string, CellType>> = CellType.Enum
 
-const numberText = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/
+const XmlNumber = S.Trim.pipe(
+  S.decodeTo(S.String.check(S.isPattern(/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/))),
+  S.decodeTo(S.FiniteFromString),
+  $XlsxId.annoteSchema("XmlNumber", { description: "A finite decimal number in a worksheet cell" })
+)
+const XmlBoolean = S.Trim.pipe(
+  S.decode(SchemaTransformation.toLowerCase()),
+  S.decodeTo(S.Literals(["0", "1", "false", "true"])),
+  S.decodeTo(
+    S.Boolean,
+    SchemaTransformation.transform({
+      decode: (token) => token === "1" || token === "true",
+      encode: (value) => (value ? "1" : "0")
+    })
+  ),
+  $XlsxId.annoteSchema("XmlBoolean", { description: "A worksheet boolean written as 0, 1, false or true" })
+)
+const decodeNumber = S.decodeOption(XmlNumber)
+const decodeBoolean = S.decodeOption(XmlBoolean)
 const isoDate = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?Z?)?$/
 const general: StyleFormat = { format: XlsxNumberFormat.general, dated: false, notShown: false }
-const shortDate: StyleFormat = styleOf(XlsxNumberFormat.make({ id: 14, code: "m/d/yy" }))
+const shortDate: StyleFormat = styleOf(XlsxNumberFormat.shortDate)
 const blank = XlsxBlank.make({})
 const yes = XlsxBoolean.make({ value: true })
 const no = XlsxBoolean.make({ value: false })
@@ -305,7 +324,7 @@ export class SheetReader {
       {
         declared: this.declared.current,
         merges: MutableList.toArray(this.merges),
-        hiddenColumns: MutableList.toArray(this.hiddenColumns),
+        hiddenColumns: A.dedupe(MutableList.toArray(this.hiddenColumns)),
         rows: this.rowCount.current,
         rowsWithValues: this.rowsWithValues.current,
         cellsWithValues: this.cellsWithValues.current,
@@ -535,8 +554,8 @@ export class SheetReader {
           },
           str: () => XlsxText.make({ kind: "Text", text: detached(unescaped(raw)) }, { disableChecks: true }),
           b: () => {
-            const text = Str.toLowerCase(Str.trim(raw))
-            return text === "1" || text === "true" ? yes : text === "0" || text === "false" ? no : unreadable("boolean")
+            const decoded = decodeBoolean(raw)
+            return O.match(decoded, { onNone: () => unreadable("boolean"), onSome: (value) => (value ? yes : no) })
           },
           e: (): XlsxValue => (S.is(XlsxErrorCode)(raw) ? XlsxError.make({ code: raw }) : unreadable("errorCode")),
           d: () => {
@@ -564,9 +583,10 @@ export class SheetReader {
         () => {
           const text = Str.trim(raw)
           if (Str.isEmpty(text)) return blank
-          const number = numberText.test(text) ? Number(text) : Number.NaN
-          if (!Number.isFinite(number)) return unreadable("number")
-          return style.dated && number >= 0 && number <= MAX_SERIAL
+          const decoded = decodeNumber(raw)
+          if (O.isNone(decoded)) return unreadable("number")
+          const number = decoded.value
+          return style.dated && S.is(XlsxSerial)(number)
             ? XlsxDate.make({ kind: "Date", serial: number }, { disableChecks: true })
             : XlsxNumber.make({ kind: "Number", value: number }, { disableChecks: true })
         }

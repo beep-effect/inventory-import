@@ -7,10 +7,13 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import {
+  MAX_COLUMN,
   XlsxAddress,
   XlsxColumn,
   XlsxRange,
@@ -37,7 +40,7 @@ import {
   XlsxWriteOptions
 } from "@beep/xlsx/XlsxOptions"
 import { XlsxContainer, XlsxOutline, XlsxRead, XlsxSheetOutline } from "@beep/xlsx/XlsxRead"
-import { XlsxCalendar, XlsxDateSystem, XlsxSerial } from "@beep/xlsx/XlsxSerial"
+import { MAX_SERIAL, XlsxCalendar, XlsxDateSystem, XlsxSerial } from "@beep/xlsx/XlsxSerial"
 import {
   XlsxDroppedPart,
   XlsxRow,
@@ -131,6 +134,9 @@ const schemas: Record<string, S.Top> = {
   XlsxOtherFormat,
   XlsxBlank,
   XlsxBoolean,
+  XlsxDate,
+  XlsxNumber,
+  XlsxText,
   XlsxError,
   XlsxUnreadable,
   NotAWorkbook,
@@ -289,6 +295,10 @@ describe("displayed text", () => {
     expect(XlsxCell.shown(date(46_085.604_166_666_66, "yyyy-mm-dd hh:mm"), "1900")).toEqual(O.some("2026-03-04 14:30"))
     expect(XlsxCell.shown(date(44_623, "yyyy-mm-dd"), "1904")).toEqual(O.some("2026-03-04"))
   })
+  it("retains an empty display from a rendered date section", () => {
+    expect(XlsxCell.shown(date(46_085, '"";yyyy'), "1900")).toEqual(O.some(""))
+  })
+
   it("is refused for a format that is not rendered, never guessed", () => {
     expect(XlsxCell.shown(number(0.5, "# ?/?"), "1900")).toEqual(O.none())
     expect(XlsxCell.shown(number(1200, "0.00E+00"), "1900")).toEqual(O.none())
@@ -305,5 +315,54 @@ describe("displayed text", () => {
     expect(XlsxCell.canonical(date(5, "0.00")).format).toMatchObject({ id: 14, code: "m/d/yy" })
     expect(XlsxCell.canonical(number(5, "yyyy")).value).toMatchObject({ kind: "Date", serial: 5 })
     expect(XlsxCell.canonical(number(-5, "yyyy")).value).toMatchObject({ kind: "Number", value: -5 })
+    expect(XlsxCell.canonical(number(0, "yyyy")).value).toEqual(XlsxDate.make({ serial: 0 }))
+    expect(XlsxCell.canonical(number(MAX_SERIAL, "yyyy")).value).toEqual(XlsxDate.make({ serial: MAX_SERIAL }))
+    const beyond = MAX_SERIAL + 0.001
+    expect(XlsxCell.canonical(number(beyond, "yyyy")).value).toEqual(XlsxNumber.make({ value: beyond }))
   })
+})
+
+describe("workbook shape", () => {
+  it("assigns built-in IDs and reuses custom IDs in encounter order across sheets", () => {
+    const makeSheet = (name: string, codes: ReadonlyArray<string>) =>
+      XlsxWorksheet.make({
+        info: XlsxSheetInfo.make({ name }),
+        rows: [
+          XlsxRow.make({
+            number: 1,
+            cells: A.map(codes, (code, column) => XlsxCell.make({ ...number(1, code), column }))
+          })
+        ]
+      })
+    const workbook = XlsxWorkbook.make({
+      sheets: [makeSheet("First", ["m/d/yy", "yyyy-mm-dd", "0.000"]), makeSheet("Second", ["yyyy-mm-dd"])]
+    })
+    const canonical = XlsxWorkbook.canonical(workbook)
+    expect(
+      A.flatMap(canonical.sheets, (sheet) => A.flatMap(sheet.rows, (row) => A.map(row.cells, (cell) => cell.format.id)))
+    ).toEqual([14, 164, 165, 164])
+  })
+
+  it("accepts a row containing every distinct column", () => {
+    const cells = A.makeBy(MAX_COLUMN + 1, (column) =>
+      XlsxCell.make({ column, value: XlsxNumber.make({ value: column }) })
+    )
+    expect(XlsxRow.make({ number: 1, cells }).cells).toHaveLength(MAX_COLUMN + 1)
+  })
+
+  it.effect("rejects repeated columns and repeated row numbers at construction", () =>
+    Effect.gen(function* () {
+      const cell = number(1, "General")
+      const repeatedColumn = yield* Effect.flip(XlsxRow.makeEffect({ number: 1, cells: [cell, number(2, "General")] }))
+      expect(SchemaIssue.makeFormatterDefault()(repeatedColumn)).toContain("cells with no column twice")
+
+      const repeatedRow = yield* Effect.flip(
+        XlsxWorksheet.makeEffect({
+          info: XlsxSheetInfo.make({ name: "S" }),
+          rows: [XlsxRow.make({ number: 1, cells: [cell] }), XlsxRow.make({ number: 1, cells: [] })]
+        })
+      )
+      expect(SchemaIssue.makeFormatterDefault()(repeatedRow)).toContain("rows with no number twice")
+    })
+  )
 })

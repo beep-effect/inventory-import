@@ -8,7 +8,6 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Effect from "effect/Effect"
-import * as Eq from "effect/Equal"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableList from "effect/MutableList"
@@ -34,7 +33,8 @@ import {
   XlsxSheetInfo,
   XlsxSheetNameKey,
   XlsxWorkbook,
-  XlsxWorksheet
+  XlsxWorksheet,
+  findSheetByName
 } from "./XlsxWorkbook.schema.ts"
 import type { XlsxSheetName } from "./XlsxWorkbook.schema.ts"
 import { bodiesOf, capsOf, sniffContainer, stop } from "./internal/container.ts"
@@ -149,21 +149,11 @@ const infoOf = (entry: SheetEntry, layout: O.Option<ReturnType<SheetReader["fini
   })
 
 const readWorkbook: {
-  (
-    options: ReadOptions
-  ): (
-    bytes: Uint8Array
-  ) => Effect.Effect<{ readonly workbook: XlsxWorkbook; readonly warnings: ReadonlyArray<XlsxWarning> }, XlsxFatal>
-  (
-    bytes: Uint8Array,
-    options: ReadOptions
-  ): Effect.Effect<{ readonly workbook: XlsxWorkbook; readonly warnings: ReadonlyArray<XlsxWarning> }, XlsxFatal>
+  (options: ReadOptions): (bytes: Uint8Array) => Effect.Effect<XlsxRead, XlsxFatal>
+  (bytes: Uint8Array, options: ReadOptions): Effect.Effect<XlsxRead, XlsxFatal>
 } = dual(
   2,
-  Effect.fnUntraced(function* (
-    bytes: Uint8Array,
-    options: ReadOptions
-  ): Effect.fn.Return<{ readonly workbook: XlsxWorkbook; readonly warnings: ReadonlyArray<XlsxWarning> }, XlsxFatal> {
+  Effect.fnUntraced(function* (bytes: Uint8Array, options: ReadOptions): Effect.fn.Return<XlsxRead, XlsxFatal> {
     const opened = yield* open({ bytes, caps: capsOf(options.limits) })
     const reads = yield* readSheets({ opened, wanted: chosen(opened, options), keep: true })
     const warnings: Array<XlsxWarning> = []
@@ -186,27 +176,27 @@ const readWorkbook: {
               )
           }),
           merges: O.match(layout, { onNone: A.empty, onSome: (found) => found.merges }),
-          hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => A.dedupe(found.hiddenColumns) })
+          hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => found.hiddenColumns })
         },
         { disableChecks: true }
       )
     })
-    return {
-      workbook: XlsxWorkbook.make(
-        {
-          dateSystem: opened.dateSystem,
-          sheets,
-          dropped: opened.dropped
-        },
-        { disableChecks: true }
-      ),
-      warnings
-    }
+    return XlsxRead.make(
+      {
+        workbook: XlsxWorkbook.make(
+          {
+            dateSystem: opened.dateSystem,
+            sheets,
+            dropped: opened.dropped
+          },
+          { disableChecks: true }
+        ),
+        warnings
+      },
+      { disableChecks: true }
+    )
   })
 )
-
-const readOf = (found: { readonly workbook: XlsxWorkbook; readonly warnings: ReadonlyArray<XlsxWarning> }): XlsxRead =>
-  XlsxRead.make(found, { disableChecks: true })
 
 const parseError = (fatal: XlsxFatal): XlsxParseError => XlsxParseError.make({ fatal })
 
@@ -273,7 +263,6 @@ const fromRecords = (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): X
       headings.push(heading)
     }
   }
-  const shortDate = XlsxNumberFormat.make({ id: 14, code: "m/d/yy" })
   const header = XlsxRow.make({
     number: 1,
     cells: A.map(headings, (heading, column) => XlsxCell.make({ column, value: XlsxText.make({ text: heading }) }))
@@ -287,7 +276,7 @@ const fromRecords = (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): X
             O.filter(R.get(record, heading), (value) => value.kind !== "Blank"),
             (value) =>
               value.kind === "Date"
-                ? XlsxCell.make({ column, value, format: shortDate })
+                ? XlsxCell.make({ column, value, format: XlsxNumberFormat.shortDate })
                 : XlsxCell.make({ column, value })
           )
         )
@@ -333,7 +322,7 @@ export class Xlsx {
 
   /** Reads a workbook: its sheets with their rows, and the oddities read past. */
   static readonly parse = Effect.fn("Xlsx.parse")((bytes: Uint8Array, options: XlsxReadOptions | ReadOptions) =>
-    readWorkbook(bytes, options).pipe(Effect.mapBoth({ onSuccess: readOf, onFailure: parseError }))
+    readWorkbook(bytes, options).pipe(Effect.mapError(parseError))
   )
 
   /** `parse` as a `Result`: reading has no asynchronous step. */
@@ -341,9 +330,7 @@ export class Xlsx {
     bytes: Uint8Array,
     options: XlsxReadOptions | ReadOptions
   ): Result.Result<XlsxRead, XlsxParseError> {
-    return Effect.runSync(
-      readWorkbook(bytes, options).pipe(Effect.mapBoth({ onSuccess: readOf, onFailure: parseError }), Effect.result)
-    )
+    return Effect.runSync(readWorkbook(bytes, options).pipe(Effect.mapError(parseError), Effect.result))
   }
 
   /**
@@ -373,7 +360,7 @@ export class Xlsx {
             lastRow
           }),
           merges,
-          hiddenColumns: A.dedupe(hiddenColumns)
+          hiddenColumns
         })
       })
     })
@@ -395,9 +382,7 @@ export class Xlsx {
   ): Stream.Stream<XlsxRow, XlsxParseError> {
     return Stream.unwrap(
       Effect.map(open({ bytes, caps: capsOf(options.limits) }), (opened) => {
-        const entry = A.findFirst(opened.sheets, (found) =>
-          Eq.equals(S.decodeOption(XlsxSheetNameKey)(found.name), S.decodeOption(XlsxSheetNameKey)(sheet))
-        )
+        const entry = findSheetByName(opened.sheets, sheet, (found) => found.name)
         if (O.isNone(entry)) {
           return Stream.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) })))
         }
@@ -426,9 +411,7 @@ export class Xlsx {
     options: XlsxReadOptions | ReadOptions
   ): Effect.fn.Return<XlsxWorksheet, XlsxFatal> {
     const opened = yield* open({ bytes, caps: capsOf(options.limits) })
-    const entry = A.findFirst(opened.sheets, (found) =>
-      Eq.equals(S.decodeOption(XlsxSheetNameKey)(found.name), S.decodeOption(XlsxSheetNameKey)(sheet))
-    )
+    const entry = findSheetByName(opened.sheets, sheet, (found) => found.name)
     if (O.isNone(entry)) {
       return yield* Effect.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) })))
     }
@@ -437,7 +420,7 @@ export class Xlsx {
     return XlsxWorksheet.make({
       info: infoOf(entry.value, layout),
       merges: O.match(layout, { onNone: A.empty, onSome: (found) => found.merges }),
-      hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => A.dedupe(found.hiddenColumns) })
+      hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => found.hiddenColumns })
     })
   }, Effect.mapError(parseError))
 
@@ -463,9 +446,12 @@ export class Xlsx {
             Effect.mapBoth(readWorkbook(bytes, options.read), {
               onSuccess: (read) => read.workbook,
               onFailure: (fatal) => issue(parseError(fatal), bytes)
-            }),
+            }).pipe(Effect.withSpan("Xlsx.fromBytes.decode")),
           encode: (workbook: XlsxWorkbook) =>
-            Effect.mapError(write(workbook, options.write), (error) => issue(error, workbook))
+            write(workbook, options.write).pipe(
+              Effect.mapError((error) => issue(error, workbook)),
+              Effect.withSpan("Xlsx.fromBytes.encode")
+            )
         })
       )
     )
@@ -495,9 +481,12 @@ export class Xlsx {
                   onSome: (sheet) =>
                     Effect.mapError(Effect.fromResult(toRecords(sheet)), (message) => issue({ message }, bytes))
                 })
-            ),
+            ).pipe(Effect.withSpan("Xlsx.recordsFromBytes.decode")),
           encode: (records: ReadonlyArray<XlsxRecord>) =>
-            Effect.mapError(write(fromRecords(records, input.sheet), options.write), (error) => issue(error, records))
+            write(fromRecords(records, input.sheet), options.write).pipe(
+              Effect.mapError((error) => issue(error, records)),
+              Effect.withSpan("Xlsx.recordsFromBytes.encode")
+            )
         })
       )
     )

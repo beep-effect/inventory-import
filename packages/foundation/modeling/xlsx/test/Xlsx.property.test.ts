@@ -14,6 +14,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as R from "effect/Record"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as Stream from "effect/Stream"
+import * as Tracer from "effect/Tracer"
 import { Xlsx } from "@beep/xlsx/Xlsx"
 import type { XlsxParseError, XlsxStringifyError } from "@beep/xlsx/XlsxError"
 import type { XlsxRecord } from "@beep/xlsx/Xlsx"
@@ -29,11 +31,11 @@ import {
   XlsxText,
   XlsxUnreadable
 } from "@beep/xlsx/XlsxCell"
-import { XlsxWriteOptions, XlsxReadOptions, XlsxCodecOptions } from "@beep/xlsx/XlsxOptions"
+import { XlsxWriteOptions, XlsxReadOptions, XlsxCodecOptions, XlsxFirstSheet } from "@beep/xlsx/XlsxOptions"
 import { XlsxRow, XlsxSheetInfo, XlsxWorkbook, XlsxWorksheet, XlsxSheetNameKey } from "@beep/xlsx/XlsxWorkbook"
 
 import { $XlsxId } from "../src/internal/identity.ts"
-import { sheet, workbook } from "./support/workbooks.ts"
+import { sheet, styles, workbook } from "./support/workbooks.ts"
 
 const runs = { arbitrary: { runs: 150 } }
 const workbooks = Arbitrary.schema(XlsxWorkbook)
@@ -223,6 +225,70 @@ describe("the codecs", () => {
     { arbitrary: { runs: 50 } }
   )
 
+  it.effect("uses separate payload-free encode and decode spans for both codecs", () =>
+    Effect.gen(function* () {
+      const spans: Array<Tracer.Span> = []
+      const tracer = Tracer.make({
+        span: (options) => {
+          const span = Tracer.nativeTracer.span(options)
+          spans.push(span)
+          return span
+        }
+      })
+      const records = [{ SKU: XlsxText.make({ text: "BRK-040" }) }]
+      const recordCodec = Xlsx.bind(
+        Xlsx.recordsFromBytes({ sheet: "Items", header: "first" }, XlsxCodecOptions.default)
+      )
+      const workbookCodec = Xlsx.bind(Xlsx.XlsxFromBytes)
+
+      const recordBytes = yield* recordCodec.encode(records).pipe(Effect.withTracer(tracer))
+      const back = yield* recordCodec.decode(recordBytes).pipe(Effect.withTracer(tracer))
+      expect(back).toEqual(records)
+      const book = yield* workbookCodec.decode(recordBytes).pipe(Effect.withTracer(tracer))
+      const bookBytes = yield* workbookCodec.encode(book).pipe(Effect.withTracer(tracer))
+      const workbookBack = yield* workbookCodec.decode(bookBytes)
+      expect(workbookBack).toEqual(book)
+      expect(A.map(spans, (span) => [span.name, span.attributes.size])).toEqual([
+        ["Xlsx.recordsFromBytes.encode", 0],
+        ["Xlsx.recordsFromBytes.decode", 0],
+        ["Xlsx.fromBytes.decode", 0],
+        ["Xlsx.fromBytes.encode", 0]
+      ])
+    })
+  )
+
+  it.effect("uses the workbook codec's supplied read and write options", () =>
+    Effect.gen(function* () {
+      const row = XlsxRow.make({
+        number: 1,
+        cells: [XlsxCell.make({ column: 0, value: XlsxNumber.make({ value: 7 }) })]
+      })
+      const book = XlsxWorkbook.make({
+        sheets: [
+          XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name: "First" }), rows: [row] }),
+          XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name: "Second" }), rows: [row] })
+        ]
+      })
+      const codec = Xlsx.bind(
+        Xlsx.fromBytes(
+          XlsxCodecOptions.make({
+            read: XlsxReadOptions.make({ sheets: XlsxFirstSheet.make({}) }),
+            write: XlsxWriteOptions.make({ compression: "store" })
+          })
+        )
+      )
+      const bytes = yield* codec.encode(book)
+      const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+      expect(header.getUint32(0, true)).toBe(0x04034b50)
+      expect(header.getUint16(8, true)).toBe(0)
+      const decoded = yield* codec.decode(bytes)
+      expect(A.map(decoded.sheets, (sheet) => [sheet.info.name, sheet.rows])).toEqual([
+        ["First", [row]],
+        ["Second", []]
+      ])
+    })
+  )
+
   it.effect("refuses bytes that are no workbook as a schema issue", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(S.decodeEffect(Xlsx.XlsxFromBytes)(new Uint8Array([1, 2, 3])))
@@ -275,6 +341,7 @@ describe("the codecs", () => {
         const codec = Xlsx.bind(Xlsx.recordsFromBytes({ sheet: "S", header: "first" }, XlsxCodecOptions.default))
         const build = (headingCells: string) =>
           workbook({
+            styles: styles(["0.00"]),
             sheets: [
               {
                 name: "S",
@@ -282,14 +349,14 @@ describe("the codecs", () => {
               }
             ]
           })
-        const numericHeading = "<c><v>12</v></c>"
+        const numericHeading = '<c s="1"><v>0.30000000000000004</v></c>'
         const valid = yield* build(numericHeading + '<c t="inlineStr"><is><t xml:space="preserve"> </t></is></c>')
         const records = yield* codec.decode(valid)
-        expect(records).toEqual([{ "12": XlsxNumber.make({ value: 24 }), " ": XlsxNumber.make({ value: 25 }) }])
+        expect(records).toEqual([{ "0.3": XlsxNumber.make({ value: 24 }), " ": XlsxNumber.make({ value: 25 }) }])
         for (const [headings, message] of [
           ['<c t="inlineStr"><is><t></t></is></c>', 'the heading in column 1 of "S" is not text'],
           ['<c t="b"><v>1</v></c>', 'the heading in column 1 of "S" is not text'],
-          [numericHeading + '<c t="inlineStr"><is><t>12</t></is></c>', "the heading 12 is used twice"]
+          [numericHeading + '<c t="inlineStr"><is><t>0.3</t></is></c>', "the heading 0.3 is used twice"]
         ] as const) {
           const bytes = yield* build(headings)
           const failure = yield* Effect.flip(codec.decode(bytes))
@@ -302,6 +369,19 @@ describe("the codecs", () => {
         const failure = yield* Effect.flip(codec.decode(missing))
         expect(failure.message).toBe("the workbook has no sheet S")
       })
+  )
+
+  it.effect("uses the columns of sparse headings and ignores unheaded data", () =>
+    Effect.gen(function* () {
+      const rows =
+        '<row r="1"><c r="A1" t="inlineStr"><is><t>SKU</t></is></c><c r="C1" t="inlineStr"><is><t>Quantity</t></is></c></row>' +
+        '<row r="2"><c r="B2"><v>12</v></c><c r="C2"><v>37</v></c></row>'
+      const bytes = yield* workbook({ sheets: [{ name: "S", xml: sheet(rows) }] })
+      const codec = Xlsx.bind(Xlsx.recordsFromBytes({ sheet: "S", header: "first" }, XlsxCodecOptions.default))
+      const actual = yield* codec.decode(bytes)
+      expect(A.map(actual, R.keys)).toEqual([["SKU", "Quantity"]])
+      expect(actual).toEqual([{ SKU: XlsxBlank.make({}), Quantity: XlsxNumber.make({ value: 37 }) }])
+    })
   )
 
   it.effect("writes new headings from later records in encounter order and fills missing values with Blank", () =>
@@ -344,10 +424,6 @@ describe("the codecs", () => {
 })
 
 describe("sheet comparison keys", () => {
-  it.prop("generate only valid values", [Arbitrary.schema(XlsxSheetNameKey)], ([key]) => {
-    expect(S.is(S.toType(XlsxSheetNameKey))(key)).toBe(true)
-  })
-
   it.effect("compare case without changing the sheet name or its encoding", () =>
     Effect.gen(function* () {
       const name = "MiXeD İ Σ"
@@ -359,6 +435,10 @@ describe("sheet comparison keys", () => {
       const bytes = yield* Xlsx.stringify(workbook, XlsxWriteOptions.default)
       const read = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
       expect(read.workbook.sheets[0].info.name).toBe(name)
+      const layout = yield* Xlsx.sheetLayout(bytes, "MIXED İ Σ", XlsxReadOptions.default)
+      expect(layout.info.name).toBe(name)
+      const rows = yield* Stream.runCollect(Xlsx.rows(bytes, "MIXED İ Σ", XlsxReadOptions.default))
+      expect(rows).toEqual([])
       const duplicate = yield* Effect.flip(
         XlsxWorkbook.makeEffect({
           sheets: [workbook.sheets[0], XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name: "MIXED İ Σ" }) })]

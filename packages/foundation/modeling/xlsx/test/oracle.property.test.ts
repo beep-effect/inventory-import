@@ -34,6 +34,8 @@ import { XlsxLimits, XlsxReadOptions, XlsxWriteOptions } from "@beep/xlsx/XlsxOp
 import { XlsxDateSystem } from "@beep/xlsx/XlsxSerial"
 import { XlsxRow, XlsxSheetInfo, XlsxSheetState, XlsxWorkbook, XlsxWorksheet } from "@beep/xlsx/XlsxWorkbook"
 
+import { $XlsxId } from "../src/internal/identity.ts"
+
 const runs = { arbitrary: { runs: 100 } }
 // What SheetJS shows for a value under a format: nothing where SheetJS refuses the format.
 const formatted = (code: string, value: number, date1904: boolean): O.Option<string> =>
@@ -49,17 +51,20 @@ const Value = S.Union([
   S.Struct({ kind: S.tag("error"), code: XlsxErrorCode }),
   S.Struct({ kind: S.tag("date"), day: S.Int.check(S.isBetween({ minimum: 1, maximum: 80_000 })) }),
   S.Struct({ kind: S.tag("formula"), hundredths: Decimal })
-]).pipe(S.toTaggedUnion("kind"))
+]).pipe(
+  S.toTaggedUnion("kind"),
+  $XlsxId.annoteSchema("OracleValue", { description: "A generated cell value shared by both workbook writers" })
+)
 const Table = S.Array(S.Array(Value).check(S.isMaxLength(8))).check(S.isMaxLength(12))
 // Each name gets its place in the workbook after it, so no two are the same.
 const SheetNames = S.NonEmptyArray(S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9 ]{0,20}$/))).check(S.isMaxLength(3))
 class Book extends S.Opaque<Book, { readonly brand: unique symbol }>()(
   S.Struct({
-    dateSystem: XlsxDateSystem,
-    names: SheetNames,
-    state: XlsxSheetState,
-    table: Table
-  })
+    dateSystem: XlsxDateSystem.pipe(S.annotateKey({ description: "The workbook's date system" })),
+    names: SheetNames.pipe(S.annotateKey({ description: "The base names of the worksheets" })),
+    state: XlsxSheetState.pipe(S.annotateKey({ description: "The visibility of sheets after the first" })),
+    table: Table.pipe(S.annotateKey({ description: "The cell values written on each sheet" }))
+  }).pipe($XlsxId.annoteSchema("OracleBook", { description: "A workbook generated for comparison with SheetJS" }))
 ) {}
 
 const named = (book: Book) => A.map(book.names, (name, index) => `${name}${index}`)

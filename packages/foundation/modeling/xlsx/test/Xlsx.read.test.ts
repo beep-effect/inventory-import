@@ -11,18 +11,20 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Tracer from "effect/Tracer"
 import * as Str from "effect/String"
 import { Xlsx } from "@beep/xlsx/Xlsx"
-import { XlsxCell } from "@beep/xlsx/XlsxCell"
+import { XlsxCell, XlsxDate, XlsxNumber, XlsxValue } from "@beep/xlsx/XlsxCell"
 import { XlsxFirstSheet, XlsxLimits, XlsxNamedSheets, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
 import type { XlsxRead } from "@beep/xlsx/XlsxRead"
-import { XlsxCalendar } from "@beep/xlsx/XlsxSerial"
-import { XlsxWorkbook, XlsxWorksheet } from "@beep/xlsx/XlsxWorkbook"
+import { MAX_SERIAL, XlsxCalendar } from "@beep/xlsx/XlsxSerial"
+import { XlsxDroppedPart, XlsxWorkbook, XlsxWorksheet } from "@beep/xlsx/XlsxWorkbook"
 import { archive, partsOf, sheet, sheetWith, strict, strings, styles, workbook, Recipe } from "./support/workbooks.ts"
-import type { RecipeInput } from "./support/workbooks.ts"
+import type { Part, RecipeInput } from "./support/workbooks.ts"
 
 const read = (bytes: Uint8Array, options: XlsxReadOptions) =>
   Xlsx.parse(bytes, options).pipe(
@@ -37,25 +39,19 @@ type Sheet = XlsxRead["workbook"]["sheets"][number]
 const first = (found: XlsxRead): Sheet => found.workbook.sheets[0]
 
 /** A sheet as rows of `column:what it holds`, for an expectation a person can read. */
-const grid = (found: Sheet) =>
+const grid = (found: Pick<Sheet, "rows">) =>
   A.map(found.rows, (row) => [
     row.number,
     ...A.map(row.cells, (cell) => {
-      const value = cell.value
-      const held =
-        value.kind === "Text"
-          ? `"${value.text}"`
-          : value.kind === "Number"
-            ? String(value.value)
-            : value.kind === "Date"
-              ? `date ${value.serial}`
-              : value.kind === "Boolean"
-                ? String(value.value)
-                : value.kind === "Error"
-                  ? value.code
-                  : value.kind === "Unreadable"
-                    ? `unreadable ${`"${value.raw}"`}`
-                    : "blank"
+      const held = XlsxValue.match(cell.value, {
+        Text: ({ text }) => `"${text}"`,
+        Number: ({ value }) => String(value),
+        Date: ({ serial }) => `date ${serial}`,
+        Boolean: ({ value }) => String(value),
+        Error: ({ code }) => code,
+        Unreadable: ({ raw }) => `unreadable "${raw}"`,
+        Blank: () => "blank"
+      })
       return `${cell.column}:${held}${O.match(cell.formula, { onNone: () => "", onSome: (f) => ` =${f}` })}`
     })
   ])
@@ -132,6 +128,65 @@ describe("cells", () => {
       const date = laterRow.cells[4]
       assertDefined(date)
       expect(XlsxCell.shown(date, "1904")).toEqual(O.some("2030-03-05"))
+    })
+  )
+
+  it.effect("keeps the worksheet number and boolean text grammar", () =>
+    Effect.gen(function* () {
+      const rows =
+        '<row r="1"><c r="A1"><v>  </v></c><c r="B1"><v> -0 </v></c><c r="C1"><v> +.5E+2 </v></c>' +
+        '<c r="D1"><v>1e309</v></c><c r="E1"><v>0x10</v></c><c r="F1" t="b"><v> TrUe </v></c>' +
+        '<c r="G1" t="b"><v>FaLsE</v></c><c r="H1" t="b"><v>0</v></c><c r="I1" t="b"><v>yes</v></c></row>'
+      const found = yield* readOf({ sheets: [{ name: "S", xml: sheet(rows) }] }, XlsxReadOptions.default)
+      expect(grid(first(found))).toEqual([
+        [
+          1,
+          "1:0",
+          "2:50",
+          '3:unreadable "1e309"',
+          '4:unreadable "0x10"',
+          "5:true",
+          "6:false",
+          "7:false",
+          '8:unreadable "yes"'
+        ]
+      ])
+      expect(first(found).rows[0]?.cells[0]?.value).toEqual(XlsxNumber.make({ value: -0 }))
+      expect(A.map(found.warnings, (warning) => warning.finding)).toMatchObject([
+        { kind: "UnreadableCell", reason: "number", address: { column: 3, row: 1 } },
+        { kind: "UnreadableCell", reason: "number", address: { column: 4, row: 1 } },
+        { kind: "UnreadableCell", reason: "boolean", address: { column: 8, row: 1 } }
+      ])
+    })
+  )
+
+  it.effect("uses the workbook's style zero when the cell omits its style", () =>
+    Effect.gen(function* () {
+      const found = yield* readOf(
+        {
+          styles: Str.replace('numFmtId="0"', 'numFmtId="14"')(styles([])),
+          sheets: [{ name: "S", xml: sheet('<row r="1"><c r="A1"><v>46085</v></c></row>') }]
+        },
+        XlsxReadOptions.default
+      )
+      const cell = first(found).rows[0]?.cells[0]
+      assertDefined(cell)
+      expect(cell.value).toEqual(XlsxDate.make({ serial: 46_085 }))
+      expect(cell.format.code).toBe("m/d/yy")
+      expect(XlsxCell.shown(cell, found.workbook.dateSystem)).toEqual(O.some("3/4/26"))
+      expect(found.warnings).toEqual([])
+    })
+  )
+
+  it.effect("promotes only numbers within the serial range under a date format", () =>
+    Effect.gen(function* () {
+      const rows = `<row r="1"><c s="1"><v>0</v></c><c s="1"><v>${MAX_SERIAL}</v></c><c s="1"><v>-1</v></c><c s="1"><v>${MAX_SERIAL + 0.001}</v></c></row>`
+      const found = yield* readOf(
+        { styles: styles(["yyyy"]), sheets: [{ name: "S", xml: sheet(rows) }] },
+        XlsxReadOptions.default
+      )
+      expect(grid(first(found))).toEqual([[1, "0:date 0", `1:date ${MAX_SERIAL}`, "2:-1", `3:${MAX_SERIAL + 0.001}`]])
+      expect(found.warnings).toEqual([])
     })
   )
 
@@ -327,12 +382,20 @@ describe("layout", () => {
     Effect.gen(function* () {
       const rows =
         '<row r="3"><c r="B3"><v>2</v></c><c r="A3"><v>1</v></c></row><row r="1"><c r="A1"><v>0</v></c></row><row r="3"><c r="A3"><v>9</v></c></row>'
-      const found = yield* readOf({ sheets: [{ name: "S", xml: sheet(rows) }] }, XlsxReadOptions.default)
+      const bytes = yield* workbook({ sheets: [{ name: "S", xml: sheet(rows) }] })
+      const streamed = yield* Stream.runCollect(Xlsx.rows(bytes, "s", XlsxReadOptions.default))
+      expect(grid({ rows: streamed })).toEqual([
+        [3, "0:1", "1:2"],
+        [1, "0:0"],
+        [3, "0:9"]
+      ])
+      const found = yield* read(bytes, XlsxReadOptions.default)
       expect(grid(first(found))).toEqual([
         [1, "0:0"],
         [3, "0:1", "1:2"]
       ])
       expect(findings(found)).toEqual(["RowOutOfOrder", "RowOutOfOrder"])
+      expect(Xlsx.parseResult(bytes, XlsxReadOptions.default)).toEqual(Result.succeed(found))
     })
   )
 
@@ -340,14 +403,21 @@ describe("layout", () => {
     Effect.gen(function* () {
       const xml = sheetWith({
         rows: '<row r="1" hidden="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="D2"><v>2</v></c></row>',
-        before: '<dimension ref="A1:D2"/><cols><col min="2" max="3" hidden="1"/><col min="5" max="5"/></cols>',
+        before:
+          '<dimension ref="A1:D2"/><cols><col min="3" max="4" hidden="1"/><col min="2" max="3" hidden="1"/><col min="5" max="5"/></cols>',
         after: '<mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>'
       })
-      const bytes = yield* workbook({ sheets: [{ name: "S", xml }] })
+      const bytes = yield* workbook({
+        workbookPr: '<workbookPr date1904="1"/>',
+        sheets: [
+          { name: "S", xml },
+          { name: "Second", xml: sheet("") }
+        ]
+      })
       const whole = yield* read(bytes, XlsxReadOptions.default)
       const found = first(whole)
       expect(A.map(found.rows, (row) => row.hidden)).toEqual([true, false])
-      expect(found.hiddenColumns).toEqual([1, 2])
+      expect(found.hiddenColumns).toEqual([2, 3, 1])
       expect(found.merges).toEqual([{ first: { column: 0, row: 1 }, last: { column: 1, row: 1 } }])
       expect(found.info.declared).toEqual(
         O.some({
@@ -356,7 +426,14 @@ describe("layout", () => {
         })
       )
       const layout = yield* Xlsx.sheetLayout(bytes, "s", XlsxReadOptions.default)
-      expect([layout.rows, layout.merges, layout.hiddenColumns]).toEqual([[], found.merges, [1, 2]])
+      expect([layout.rows, layout.merges, layout.hiddenColumns]).toEqual([[], found.merges, [2, 3, 1]])
+      const outline = yield* Xlsx.outline(bytes, XlsxReadOptions.default)
+      expect(outline.dateSystem).toBe("1904")
+      expect(A.map(outline.sheets, (entry) => entry.count.info.name)).toEqual(["S", "Second"])
+      expect(outline.sheets[0]).toMatchObject({
+        merges: [{ first: { column: 0, row: 1 }, last: { column: 1, row: 1 } }],
+        hiddenColumns: [2, 3, 1]
+      })
     })
   )
 
@@ -404,6 +481,55 @@ describe("the file's own form", () => {
     })
   )
 
+  it.effect("follows an absolute relationship target outside the conventional worksheet folder", () =>
+    Effect.gen(function* () {
+      const parts = yield* partsOf({
+        sheets: [{ name: "Items", xml: sheet('<row r="1"><c r="A1"><v>37</v></c></row>') }]
+      })
+      const bytes = yield* archive(
+        A.map(parts, ([path, text]): Part => {
+          if (path === "xl/worksheets/sheet1.xml") return ["xl/custom/items.xml", text]
+          if (path !== "xl/_rels/workbook.xml.rels") return [path, text]
+          assertTrue(P.isString(text))
+          return [path, Str.replace('Target="worksheets/sheet1.xml"', 'Target="/xl/custom/items.xml"')(text)]
+        })
+      )
+      const rows = yield* Stream.runCollect(Xlsx.rows(bytes, "items", XlsxReadOptions.default))
+      expect(grid({ rows })).toEqual([[1, "0:37"]])
+    })
+  )
+
+  it.effect("prefers an exact relationship attribute and reports a missing relationship", () =>
+    Effect.gen(function* () {
+      const parts = yield* partsOf({
+        sheets: [{ name: "S", xml: sheet('<row r="1"><c r="A1"><v>37</v></c></row>') }],
+        styles: "<styleSheet/>"
+      })
+      const withId = (attributes: string) =>
+        archive(
+          A.map(parts, ([path, text]): Part => {
+            if (path !== "xl/workbook.xml") return [path, text]
+            assertTrue(P.isString(text))
+            return [path, Str.replace('r:id="rId1"', attributes)(text)]
+          })
+        )
+      const exact = yield* withId('r:id="missing" id="rId1"')
+      const found = yield* read(exact, XlsxReadOptions.default)
+      expect(found.workbook.dateSystem).toBe("1900")
+      expect(grid(first(found))).toEqual([[1, "0:37"]])
+      expect(found.warnings).toEqual([])
+      const missing = yield* withId("")
+      const error = yield* Effect.flip(Xlsx.parse(missing, XlsxReadOptions.default))
+      expect(error.fatal.finding).toMatchObject({
+        kind: "DamagedXml",
+        path: "xl/workbook.xml",
+        reason: "a sheet names a relationship the workbook lacks"
+      })
+      const result = Xlsx.parseResult(missing, XlsxReadOptions.default)
+      expect(Result.mapError(result, (failed) => failed.message)).toEqual(Result.fail(error.message))
+    })
+  )
+
   it.effect("reads a Strict workbook, with its dates written out", () =>
     Effect.gen(function* () {
       const rows =
@@ -429,6 +555,56 @@ describe("the file's own form", () => {
       assertTrue(timed.kind === "Date")
       expect(XlsxCalendar.fromSerial(timed.serial, "1900")).toMatchObject({ hour: 14, minute: 30, second: 0 })
       expect(XlsxCell.shown(date, "1900")).toEqual(O.some("3/4/26"))
+    })
+  )
+
+  it.effect("rejects a well-shaped ISO date that rolls outside its month", () =>
+    Effect.gen(function* () {
+      const rows = '<row r="1"><c r="A1" t="d"><v>2026-02-30</v></c><c r="B1" t="d"><v>2026-02-28</v></c></row>'
+      const found = yield* readOf({ sheets: [{ name: "S", xml: sheet(rows) }] }, XlsxReadOptions.default)
+      const cells = first(found).rows[0]?.cells
+      assertDefined(cells)
+      const [invalid, valid] = cells
+      assertDefined(invalid)
+      assertDefined(valid)
+      expect(invalid.value).toMatchObject({ kind: "Unreadable", raw: "2026-02-30" })
+      expect(XlsxCell.shown(valid, found.workbook.dateSystem)).toEqual(O.some("2/28/26"))
+      expect(A.map(found.warnings, (warning) => warning.finding)).toMatchObject([
+        { kind: "UnreadableCell", reason: "date", address: { column: 0, row: 1 } }
+      ])
+    })
+  )
+
+  it.effect("reports extra style content while retaining number formats", () =>
+    Effect.gen(function* () {
+      const recipe = {
+        sheets: [{ name: "S", xml: sheet('<row r="1"><c s="1"><v>12.5</v></c></row>') }],
+        styles: styles(["0.00"])
+      }
+      const plain = yield* readOf(recipe, XlsxReadOptions.default)
+      const extra = yield* readOf(
+        {
+          ...recipe,
+          styles: Str.replace('<fonts count="1"><font/>', '<fonts count="2"><font/><font/>')(recipe.styles)
+        },
+        XlsxReadOptions.default
+      )
+      expect(first(plain).rows[0]?.cells[0]?.format).toMatchObject({ id: 164, code: "0.00" })
+      expect(extra.workbook.sheets).toEqual(plain.workbook.sheets)
+      expect(plain.workbook.dropped).toEqual([])
+      expect(extra.workbook.dropped).toEqual([XlsxDroppedPart.make({ path: "xl/styles.xml", kind: "styles" })])
+
+      const parts = yield* partsOf(recipe)
+      const relocated = yield* archive(
+        A.map(parts, ([path, text]): Part => {
+          if (path === "xl/styles.xml") return ["xl/custom/styles.data", text]
+          if (path !== "xl/_rels/workbook.xml.rels") return [path, text]
+          assertTrue(P.isString(text))
+          return [path, Str.replace('Target="styles.xml"', 'Target="custom/styles.data"')(text)]
+        })
+      )
+      const secondPass = yield* read(relocated, XlsxReadOptions.default)
+      expect(secondPass).toEqual(plain)
     })
   )
 

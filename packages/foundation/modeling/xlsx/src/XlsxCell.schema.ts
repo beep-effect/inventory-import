@@ -12,7 +12,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 import { XlsxColumn } from "./XlsxAddress.schema.ts"
-import { MAX_SERIAL, XlsxSerial } from "./XlsxSerial.schema.ts"
+import { XlsxSerial } from "./XlsxSerial.schema.ts"
 import type { XlsxDateSystem } from "./XlsxSerial.schema.ts"
 import { $XlsxId } from "./internal/identity.ts"
 import {
@@ -22,7 +22,8 @@ import {
   isDateFormat,
   renderDate,
   renderGeneral,
-  renderNumber
+  renderNumber,
+  shortDateFormat
 } from "./internal/numberFormat.ts"
 import { isXmlSafe } from "./internal/text.ts"
 
@@ -230,6 +231,9 @@ export class XlsxNumberFormat extends S.Opaque<XlsxNumberFormat, { readonly bran
 ) {
   /** The General format, which every cell has until it is given another. */
   static readonly general: XlsxNumberFormat = XlsxNumberFormat.make({})
+
+  /** Excel's built-in short date. */
+  static readonly shortDate: XlsxNumberFormat = XlsxNumberFormat.make(shortDateFormat)
 
   /** The format Excel has built in under an id, for the ids a file may leave unwritten. */
   static readonly builtin = (id: number): O.Option<XlsxNumberFormat> =>
@@ -481,9 +485,9 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
   ): C | XlsxCell => {
     const dated = isDateFormat(cell.format.code)
     if (cell.value.kind === "Date" && !dated) {
-      return XlsxCell.make({ ...cell, format: XlsxNumberFormat.make({ id: 14, code: "m/d/yy" }) })
+      return XlsxCell.make({ ...cell, format: XlsxNumberFormat.shortDate })
     }
-    if (cell.value.kind === "Number" && dated && cell.value.value >= 0 && cell.value.value <= MAX_SERIAL) {
+    if (cell.value.kind === "Number" && dated && S.is(XlsxSerial)(cell.value.value)) {
       return XlsxCell.make({ ...cell, value: XlsxDate.make({ serial: cell.value.value }) })
     }
     return cell
@@ -498,15 +502,13 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
    */
   static readonly shown = (cell: Pick<XlsxCell, "value" | "format">, system: XlsxDateSystem): O.Option<string> => {
     if (cell.value.kind === "Date") {
-      return O.fromUndefinedOr(
-        renderDate({ code: cell.format.code, serial: cell.value.serial, date1904: system === "1904" })
-      )
+      return renderDate({ code: cell.format.code, serial: cell.value.serial, date1904: system === "1904" })
     }
     if (cell.value.kind !== "Number") return O.none()
     const kind = classify(cell.format.code)
     if (kind.kind === "General") return O.some(renderGeneral(cell.value.value))
     if (kind.kind === "ZeroPadded" || kind.kind === "Fixed") {
-      return O.fromUndefinedOr(renderNumber({ kind, value: cell.value.value }))
+      return renderNumber({ kind, value: cell.value.value })
     }
     return O.none()
   }
