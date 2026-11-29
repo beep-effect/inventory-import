@@ -10,7 +10,9 @@ import { TestDatabase } from "./support/app.ts"
 // import finds its changes by `importChange_import`; and the item index changes no other plan, since without
 // statistics SQLite may pick any index that starts with organizationId for a scan it does not suit.
 
-const PlanRow = S.Struct({ detail: S.String })
+class PlanRow extends S.Opaque<PlanRow, { readonly brand: unique symbol }>()(
+  S.Struct({ detail: S.String }).annotate({ description: "One row of the SQLite query plan." })
+) {}
 const decodePlan = S.decodeUnknownEffect(S.Array(PlanRow))
 
 const columns = "id, sku, name, category, uom, unitCost, quantityOnHand, createdAt, createdBy, revision"

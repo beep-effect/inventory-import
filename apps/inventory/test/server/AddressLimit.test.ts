@@ -78,7 +78,11 @@ const ask = (address: O.Option<string>) =>
     headers: R.getSomes({ "cf-connecting-ip": address })
   })
 
-const Document = S.Struct({ paths: S.Record(S.String, S.Record(S.String, S.Unknown)) })
+class Document extends S.Opaque<Document, { readonly brand: unique symbol }>()(
+  S.Struct({ paths: S.Record(S.String, S.Record(S.String, S.Unknown)) }).annotate({
+    description: "The OpenAPI paths inspected by the address-limit test."
+  })
+) {}
 
 describe("which requests count", () => {
   it("sign-in, sign-up and the three endpoints that ask a model, as a POST", () => {

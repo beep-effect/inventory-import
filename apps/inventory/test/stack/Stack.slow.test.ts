@@ -129,25 +129,41 @@ afterAll(
   { timeout: 120_000 }
 )
 
-const Offer = S.Struct({
-  status: S.Literal("signed-out"),
-  features: S.Struct({
-    testAccounts: S.Struct({ password: S.String, accounts: S.Array(S.Struct({ email: S.String })) })
+class Offer extends S.Opaque<Offer, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.Literal("signed-out"),
+    features: S.Struct({
+      testAccounts: S.Struct({ password: S.String, accounts: S.Array(S.Struct({ email: S.String })) })
+    })
+  }).annotate({ description: "The sign-in offer sent by the app." })
+) {}
+class SignInSecret extends S.Opaque<SignInSecret, { readonly brand: unique symbol }>()(
+  S.Struct({ attr: S.Struct({ text: S.Redacted(S.String) }) }).annotate({
+    description: "The redacted sign-in secret persisted by the stack."
   })
-})
-const SignInSecret = S.Struct({ attr: S.Struct({ text: S.Redacted(S.String) }) })
+) {}
 
 /** What the site says of a signed-in session: the member it acts as (ids only are read here). */
-const Ready = S.Struct({
-  status: S.Literal("ready"),
-  actor: S.Struct({ id: S.String, organizationId: S.String })
-})
+class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.Literal("ready"),
+    actor: S.Struct({ id: S.String, organizationId: S.String })
+  }).annotate({ description: "The signed-in member reported by the stack." })
+) {}
 
 /** The model's Worker as the stack's state records it: the address `alchemy dev` serves it on. */
-const ServedAt = S.Struct({ attr: S.Struct({ url: S.String }) })
+class ServedAt extends S.Opaque<ServedAt, { readonly brand: unique symbol }>()(
+  S.Struct({ attr: S.Struct({ url: S.String }) }).annotate({
+    description: "The persisted address where the app is served."
+  })
+) {}
 
 /** What the site says of a signed-in session, the member whole: what the in-memory run's session lookup reads. */
-const ReadyMember = S.Struct({ status: S.Literal("ready"), actor: Member })
+class ReadyMember extends S.Opaque<ReadyMember, { readonly brand: unique symbol }>()(
+  S.Struct({ status: S.Literal("ready"), actor: Member }).annotate({
+    description: "The ready member returned by the session endpoint."
+  })
+) {}
 
 /**
  * A test account signed in on the site over HTTP, as the sign-in page does: the first the page offers, or the one with

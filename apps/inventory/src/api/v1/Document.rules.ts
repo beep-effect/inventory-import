@@ -36,38 +36,42 @@ type Json = Record<string, any>
 const methods = ["get", "put", "post", "delete", "patch", "head", "options"]
 
 /** The generated operation fields this document transform reads; other fields stay on the original object. */
-const Operation = S.Struct({
-  responses: S.Record(S.String, S.Unknown).pipe(
-    S.annotateKey({ description: "Responses the generated operation can send" }),
-    S.OptionFromOptionalKey
-  ),
-  parameters: S.Array(S.Unknown).pipe(
-    S.annotateKey({ description: "Path and query parameters" }),
-    S.OptionFromOptionalKey
-  ),
-  requestBody: S.Unknown.pipe(
-    S.annotateKey({ description: "Request body, when the operation accepts one" }),
-    S.OptionFromOptionalKey
-  )
-}).annotate({ description: "The read view of a generated OpenAPI operation" })
+class Operation extends S.Opaque<Operation, { readonly brand: unique symbol }>()(
+  S.Struct({
+    responses: S.Record(S.String, S.Unknown).pipe(
+      S.annotateKey({ description: "Responses the generated operation can send" }),
+      S.OptionFromOptionalKey
+    ),
+    parameters: S.Array(S.Unknown).pipe(
+      S.annotateKey({ description: "Path and query parameters" }),
+      S.OptionFromOptionalKey
+    ),
+    requestBody: S.Unknown.pipe(
+      S.annotateKey({ description: "Request body, when the operation accepts one" }),
+      S.OptionFromOptionalKey
+    )
+  }).annotate({ description: "The read view of a generated OpenAPI operation" })
+) {}
 
 /** The response reference used to recognize the cross-site refusal; inline schemas carry no reference. */
-const ResponseReference = S.Struct({
-  content: S.Record(
-    S.String,
-    S.Struct({
-      schema: S.Struct({
-        $ref: S.String.pipe(S.annotateKey({ description: "Component reference" }), S.OptionFromOptionalKey)
-      }).pipe(S.annotateKey({ description: "Response schema" }), S.OptionFromOptionalNullOr)
-    })
-  ).pipe(S.annotateKey({ description: "Response media types" }), S.OptionFromOptionalNullOr)
-}).annotate({ description: "Reference fields of an OpenAPI response" })
+class ResponseReference extends S.Opaque<ResponseReference, { readonly brand: unique symbol }>()(
+  S.Struct({
+    content: S.Record(
+      S.String,
+      S.Struct({
+        schema: S.Struct({
+          $ref: S.String.pipe(S.annotateKey({ description: "Component reference" }), S.OptionFromOptionalKey)
+        }).pipe(S.annotateKey({ description: "Response schema" }), S.OptionFromOptionalNullOr)
+      })
+    ).pipe(S.annotateKey({ description: "Response media types" }), S.OptionFromOptionalNullOr)
+  }).annotate({ description: "Reference fields of an OpenAPI response" })
+) {}
 
 /** Every operation of the document, decoded where read, beside its original mutable write target. */
 const operationsOf = (
   spec: Json
-): Array<{ readonly method: string; readonly operation: Json; readonly read: typeof Operation.Type }> => {
-  const found: Array<{ readonly method: string; readonly operation: Json; readonly read: typeof Operation.Type }> = []
+): Array<{ readonly method: string; readonly operation: Json; readonly read: Operation }> => {
+  const found: Array<{ readonly method: string; readonly operation: Json; readonly read: Operation }> = []
   const paths = O.map(O.fromNullishOr(spec["paths"]), (paths) => R.values<string, Json>(paths))
   for (const item of O.match(paths, { onNone: A.empty, onSome: identity })) {
     for (const method of methods) {

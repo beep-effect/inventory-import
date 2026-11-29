@@ -112,11 +112,13 @@ const choices: ReadonlyArray<MappingChoice> = [
 const moves: ReadonlyArray<ColumnMove> = [
   ColumnMove.make({ field: "unitCost", at: 1, was: O.some(unitCost), column: O.some(listCost), knownFrom: O.none() })
 ]
-const Stored = S.Struct({
-  head: StagedHeadJson,
-  choices: MappingChoice.pipe(S.Array, S.fromJsonString),
-  moves: ColumnMove.pipe(S.Array, S.fromJsonString)
-})
+class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
+  S.Struct({
+    head: StagedHeadJson,
+    choices: MappingChoice.pipe(S.Array, S.fromJsonString),
+    moves: ColumnMove.pipe(S.Array, S.fromJsonString)
+  }).annotate({ description: "The staged head, choices and moves stored by the fixture." })
+) {}
 
 /** The id the seeding gives the nth item, and the SKU of the nth row of the file. */
 const itemId = (n: number): ItemId => ItemId.make(`00000000-0000-4000-8000-${Str.padStart(12, "0")(`${n}`)}`)
@@ -134,7 +136,7 @@ const counted = <A>(n: number, each: (index: number) => A): ReadonlyArray<A> => 
  */
 const seeded = Effect.fn("seeded")(function* (id: ImportId, stored: number) {
   const sql = yield* SqlClient.SqlClient
-  const json = yield* S.encodeEffect(Stored)({ head, choices, moves })
+  const json = yield* S.encodeEffect(Stored)(Stored.make({ head, choices, moves }, { disableChecks: true }))
   yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
       createdAt, revision, choicesJson, movesJson)
     VALUES (${id}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'large.csv', ${json.head}, ${maxStagedRows}, 'open', ${at},
