@@ -1,7 +1,8 @@
 // The shape-rules laws (goals/shape-rules, R1 to R6): each refuses a broken case and passes the form it asks for.
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import { readListed } from "../src/commands/Laws/internal/listed.ts"
+import * as Str from "effect/String"
+import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import {
   generatorsNotDual,
   generatorsUntyped,
@@ -209,6 +210,36 @@ describe("the shape-rules laws over a repository", () => {
         `err: ${fnReturnSpec.ledger}  packages/x/src/b.ts  rose from 0 to 1: the law refuses it; write what its lines say instead`
       )
       expect(said.ledger).toBe('{\n  "packages/x/src/a.ts": 1\n}\n')
+    })
+  )
+
+  it.effect("passes a file at exactly its exception, and refuses one above it or below it", () =>
+    Effect.gen(function* () {
+      const generator = 'export const f = Effect.fn("f")(function* () { return 1 })\n'
+      const source = (count: number) => `import * as Effect from "effect/Effect"\n${Str.repeat(count)(generator)}`
+      const spec = {
+        ...fnReturnSpec,
+        exceptions: [{ file: "packages/x/src/a.ts", places: 2, reason: "a test" }]
+      }
+      const run = (count: number) =>
+        inTree(
+          { "packages/x/src/a.ts": source(count) },
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
+            yield* onMain()
+            const found = yield* listedLaw(spec)
+            return printed(render(listedSentence(spec))(found))
+          })
+        )
+      const exact = yield* run(2)
+      const above = yield* run(3)
+      const below = yield* run(1)
+      expect(exact[0]).toMatch(/^out: fn-return:check OK/)
+      expect(above).toContain(`err: packages/x/src/a.ts:2  ${fnReturnSpec.instead}`)
+      expect(below).toContain(
+        "err: packages/x/src/a.ts  holds 1 places, and its exception in fn-return:check's source allows 2: lower the exception to what it holds"
+      )
     })
   )
 })

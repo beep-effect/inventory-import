@@ -19,7 +19,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, type Line, out } from "../../Report.schema.ts"
 import { readLedger } from "./internal/ledger.ts"
-import { listedFiles, type ListedSpec, readListed } from "./internal/listed.ts"
+import { exceptedIn, listedFiles, type ListedSpec, readListed } from "./internal/listed.ts"
 import {
   dualGeneratorsSpec,
   fnReturnSpec,
@@ -126,7 +126,7 @@ interface FileLines {
   readonly found: ReadonlyArray<number>
 }
 
-/** Each file the law reads with the lines that break `spec`'s rule, for the files with one at least. */
+/** Each file the law reads with the lines that break `spec`'s rule, for the files with more than its exceptions allow. */
 const linesOf = Effect.fnUntraced(function* (
   spec: ListedSpec
 ): Effect.fn.Return<Result.Result<ReadonlyArray<FileLines>, string>, RepoError, Repo> {
@@ -142,7 +142,8 @@ const linesOf = Effect.fnUntraced(function* (
       })),
     { concurrency: 1 }
   )
-  return Result.succeed(A.filter(read, (each) => A.isReadonlyArrayNonEmpty(each.found)))
+  // A file its law's exceptions allow at exactly what it holds is not one the sweep has left to do.
+  return Result.succeed(A.filter(read, (each) => A.length(each.found) > exceptedIn(spec)(each.file)))
 })
 
 /**
@@ -188,7 +189,9 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
       if (Result.isFailure(ledger)) return [SweepFinding.cases.Unlisted.make({ why: ledger.failure })]
       const read = yield* linesOf(spec)
       if (Result.isFailure(read)) return [SweepFinding.cases.Unlisted.make({ why: read.failure })]
-      const now = R.fromEntries(A.map(read.success, ({ file, found }): [string, number] => [file, A.length(found)]))
+      const now = R.fromEntries(
+        A.map(read.success, ({ file, found }): [string, number] => [file, A.length(found) - exceptedIn(spec)(file)])
+      )
       const rose = A.flatMap(R.toEntries(now), ([file, count]) => {
         const held = O.match(R.get(ledger.success, file), { onNone: () => 0, onSome: (n) => n })
         return count > held ? [SweepFinding.cases.Rose.make({ ledger: spec.ledger, file, held, now: count })] : []

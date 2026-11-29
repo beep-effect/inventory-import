@@ -48,7 +48,8 @@ export const dualSpec: ListedSpec = {
   ledger: `${ledgersFolder}/dual.json`,
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: helpersNotDual
+  offsets: helpersNotDual,
+  exceptions: []
 }
 
 /** What the readonly law is. */
@@ -60,7 +61,8 @@ export const readonlySpec: ListedSpec = {
   ledger: `${ledgersFolder}/readonly.json`,
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: mutableProperties
+  offsets: mutableProperties,
+  exceptions: []
 }
 
 /**

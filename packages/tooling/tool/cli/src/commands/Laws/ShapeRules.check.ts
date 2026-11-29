@@ -17,7 +17,7 @@
  * @packageDocumentation
  */
 import { ledgersFolder } from "./internal/ledger.ts"
-import { type ListedSpec, listedLaw, listedSentence } from "./internal/listed.ts"
+import { type ListedException, type ListedSpec, listedLaw, listedSentence } from "./internal/listed.ts"
 import {
   generatorsNotDual,
   generatorsUntyped,
@@ -26,6 +26,53 @@ import {
   servicesUnshaped
 } from "./internal/shapesCode.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
+
+/**
+ * R1's exceptions: a layer whose service is a value it does not make, so `X.of({ member, … })` has nothing to name.
+ * Adding one is Benjamin's decision ("shape rules, round three").
+ */
+export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
+  {
+    file: "packages/drivers/d1/src/D1.service.ts",
+    places: 1,
+    reason: "the layer passes the platform's D1 binding through; rebuilding it with X.of would lose each method's this"
+  },
+  {
+    file: "packages/drivers/d1/src/D1.test-layer.ts",
+    places: 1,
+    reason: "the twin passes a D1 binding through; rebuilding it with X.of would lose each method's this"
+  },
+  {
+    file: "packages/client/test/Counting.fixture.ts",
+    places: 2,
+    reason: "the Judged and Signed layers build RpcMiddleware services, whose value is a function with no members"
+  }
+]
+
+/** A patch test's aggregate, which the patch's own test reads as source. */
+const patchTest = (path: string, places: number): ListedException => ({
+  file: `packages/patches/test/alchemy-domain/${path}`,
+  places,
+  reason: "the patch's test reads this file as source and proves what a plain struct does"
+})
+
+/**
+ * R6's exceptions: a struct that cannot be an Opaque class without changing what the code does. Adding one is
+ * Benjamin's decision ("shape rules, round three").
+ */
+export const opaqueStructsExceptions: ReadonlyArray<ListedException> = [
+  patchTest("03-a-schemas-own-guards/Exact.aggregate.ts", 1),
+  patchTest("03-a-schemas-own-guards/Unread.aggregate.ts", 1),
+  patchTest("05-a-structs-defaults/Clocked.aggregate.ts", 1),
+  patchTest("05-a-structs-defaults/Listed.aggregate.ts", 1),
+  patchTest("05-a-structs-defaults/Meter.aggregate.ts", 3),
+  {
+    file: "packages/review/src/ReviewRegion.schema.ts",
+    places: 12,
+    reason:
+      "the per-press structs stay plain: make copies its input, and the grid redraws a row only when it is a new object"
+  }
+]
 
 /** What the service-shape law is (R1). */
 export const serviceShapeSpec: ListedSpec = {
@@ -36,7 +83,8 @@ export const serviceShapeSpec: ListedSpec = {
   ledger: `${ledgersFolder}/service-shape.json`,
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: servicesUnshaped
+  offsets: servicesUnshaped,
+  exceptions: serviceShapeExceptions
 }
 
 /** What the generator return-type law is (R2). */
@@ -48,7 +96,8 @@ export const fnReturnSpec: ListedSpec = {
   ledger: `${ledgersFolder}/fn-return.json`,
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: generatorsUntyped
+  offsets: generatorsUntyped,
+  exceptions: []
 }
 
 /** What R3 adds to the dual law: a named generator of two values or more, whatever its values are called. */
@@ -60,7 +109,8 @@ export const dualGeneratorsSpec: ListedSpec = {
   ledger: `${ledgersFolder}/dual-generators.json`,
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: generatorsNotDual
+  offsets: generatorsNotDual,
+  exceptions: []
 }
 
 /** What the schema-types law is (R4, R5). */
@@ -72,7 +122,8 @@ export const schemaTypesSpec: ListedSpec = {
   ledger: `${ledgersFolder}/schema-types.json`,
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: schemaTypesBroken
+  offsets: schemaTypesBroken,
+  exceptions: []
 }
 
 /** What the opaque-structs law is (R6). */
@@ -84,7 +135,8 @@ export const opaqueStructsSpec: ListedSpec = {
   ledger: `${ledgersFolder}/opaque-structs.json`,
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: namedStructs
+  offsets: namedStructs,
+  exceptions: opaqueStructsExceptions
 }
 
 /** `laws service-shape`. */

@@ -29,6 +29,19 @@ export interface ListedRead {
   readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
 }
 
+/**
+ * A file that may hold a number of places that break a law's rule for good, with the reason: code that cannot follow
+ * the rule without changing what it does. Adding one is Benjamin's decision ("shape rules, round three").
+ */
+export interface ListedException {
+  /** The file, from the root. */
+  readonly file: string
+  /** How many places it may hold: exactly these, so one fixed lowers it. */
+  readonly places: number
+  /** Why the code cannot follow the rule, in words. */
+  readonly reason: string
+}
+
 /** One law of this shape: its name, its words, what it leaves out, its list, and how it reads a file's tree. */
 export interface ListedSpec {
   /** The root script's name, as the output starts: `dual:check`. */
@@ -45,7 +58,22 @@ export interface ListedSpec {
   readonly leavesHashedKit: boolean
   /** The offsets in a file's tree that break the rule. */
   readonly offsets: (program: Node) => ReadonlyArray<number>
+  /** The files that may hold places for good, each with its number and reason. */
+  readonly exceptions: ReadonlyArray<ListedException>
 }
+
+/**
+ * How many of a file's places its law's exceptions allow: none for a file they do not name.
+ *
+ * @example exceptedIn({ exceptions: [{ file: "a.ts", places: 2, reason: "…" }] })("a.ts") // 2
+ */
+export const exceptedIn =
+  (spec: Pick<ListedSpec, "exceptions">) =>
+  (file: string): number =>
+    O.match(
+      A.findFirst(spec.exceptions, (exception) => exception.file === file),
+      { onNone: () => 0, onSome: (exception) => exception.places }
+    )
 
 /**
  * What a law of this shape finds.
@@ -197,9 +225,19 @@ export const listedLaw = Effect.fn("listed.listedLaw")(function* (spec: ListedSp
             })
           )
         }
-        return O.match(standingOf(ledger.success, { file, now: A.length(read.found) }), {
+        const excepted = exceptedIn(spec)(file)
+        if (A.length(read.found) < excepted) {
+          return A.of(
+            ListedFinding.cases.Ledger.make({
+              said: `${file}  holds ${A.length(read.found)} places, and its exception in ${spec.check}'s source allows ${excepted}: lower the exception to what it holds`
+            })
+          )
+        }
+        return O.match(standingOf(ledger.success, { file, now: A.length(read.found) - excepted }), {
           onNone: () =>
-            A.map(A.dedupe(read.found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` })),
+            A.length(read.found) === excepted
+              ? []
+              : A.map(A.dedupe(read.found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` })),
           onSome: (standing) =>
             O.match(standingWords(standing, spec.ledger), {
               onNone: () => [],
