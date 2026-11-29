@@ -15,6 +15,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { Actor, CurrentActor } from "../src/Actor/Actor.context.ts"
 import { Catalog } from "../src/Catalog.model.ts"
+import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
 import * as ConfirmImport from "../src/Import/commands/ConfirmImport.command.ts"
 import * as MatchColumn from "../src/Import/commands/MatchColumn.command.ts"
 import * as ReopenImport from "../src/Import/commands/ReopenImport.command.ts"
@@ -250,6 +251,28 @@ const undoneToNothing = (
 const counts = { created: 155, updated: 0, already: 0, notImported: 49_845 }
 const confirm = (seen: number) =>
   ConfirmImport.Command.make({ importId: id, shown: "155", plan: "155", seen, planAt: seen, ...counts })
+
+it.effect("ImportActs records a row act and both parts of a group act once before its undo", () => {
+  const rowAct = { change: 1, step: "d1", by: "ana", flags: leftOut }
+  const count = GroupCounted.Event.make({ change: 2, step: "g1", rows: 2, label: danasLabel, by: "ana", top: 2 })
+  const groupAct = groupDecided({ change: 2, rows: danasRows, count: 2, label: danasLabel })
+  const undoCount = GroupCounted.Event.make({ ...count, change: 3, label: "undo", top: 0 })
+  return story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(act({ step: rowAct.step, saw: 0, sawGroup: 0, covered: false, flags: rowAct.flags })),
+    Story.then(row12, decided(rowAct)),
+    Story.then(life, counted(rowAct)),
+    Story.when(group({ seen: 1, rows: danasRows, count: 2, label: danasLabel })),
+    Story.then(g1, groupAct),
+    Story.then(life, count),
+    Story.when(undoGroup({ undo: 2 })),
+    Story.then(life, undoCount),
+    Story.then(g1, GroupUndone.Event.make({ change: 3 })),
+    Story.streamed(ImportActs, life, counted(rowAct), groupAct, count, undoCount),
+    Story.streamed(ImportActs, life)
+  )
+})
 
 it.effect("a group of 6,000 rows is one act and one change, and a confirm has to have received it", () =>
   story(

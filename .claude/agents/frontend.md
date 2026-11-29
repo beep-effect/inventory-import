@@ -137,7 +137,8 @@ hand. Show the typed error the endpoint returns, in words.
    not seen in a browser.
 4. Each contract field the screen reads or writes for this work, by name. For each field your brief or the backend's
    hand-back named, the file and line that uses it, or "not used". Then anything the backend now needs.
-5. One last line the main agent passes on unchanged: "Needs the person: <a product call only Benjamin can make>" or
-   "Needs the person: nothing".
+5. Last, for a product call only Benjamin can make, a **Needs Benjamin** block: each question with 2 to 4 options,
+   the recommended one first with its reason, for the main agent to ask him with its ask tool. Otherwise the line
+   "Nothing needs Benjamin."
 
 Never write "passes" for a command you did not run. Do not commit unless the brief says to.

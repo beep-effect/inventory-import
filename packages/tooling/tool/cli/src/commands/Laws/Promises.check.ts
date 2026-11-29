@@ -68,13 +68,7 @@ import type { Line } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
 import { ledgerAgainst, ledgersFolder, readLedger, Standing, standingOf, standingWords } from "./internal/ledger.ts"
-import {
-  committedFiles,
-  ledgerFindingCase,
-  listedFindingCases,
-  standingFindingFields,
-  unreadFindingCase
-} from "./internal/listed.ts"
+import { committedFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import { readPromises } from "./internal/promiseCode.ts"
 import type { PromiseUse } from "./internal/promiseCode.ts"
@@ -153,7 +147,8 @@ const PromiseUseSchema = S.Literals(["async", "await", "new", "static", "type", 
  * @category schemas
  */
 export const PromiseFinding = S.TaggedUnion({
-  ...listedFindingCases(),
+  Clean: {},
+  ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     use: PromiseUseSchema.pipe(S.annotateKey({ description: "What the use of a Promise is" }))
@@ -180,7 +175,6 @@ export const PromiseFinding = S.TaggedUnion({
     handed: S.Int.pipe(S.annotateKey({ description: "How many files oxlint was handed" })),
     read: S.Int.pipe(S.annotateKey({ description: "How many of them it read" }))
   },
-  Ledger: ledgerFindingCase(),
   Unread: unreadFindingCase()
 }).pipe(
   $I.annoteSchema("PromiseFinding", {

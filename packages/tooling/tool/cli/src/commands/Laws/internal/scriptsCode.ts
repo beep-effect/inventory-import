@@ -232,41 +232,61 @@ const isBlankOrComment = (line: string): boolean => {
   return Str.isEmpty(trimmed) || Str.startsWith("#")(trimmed)
 }
 
-// A key holds lines that are blank or indented deeper than the key.
-const workflowKeyEnd = (lines: ReadonlyArray<string>, start: number, keyIndent: number): number => {
-  let end = start
-  while (end < lines.length) {
-    const below = O.getOrElse(A.get(lines, end), () => "")
-    if (Str.isNonEmpty(Str.trim(below)) && indentOf(below) <= keyIndent) break
-    end += 1
-  }
-  return end
-}
-
-const workflowStepPlaces = ({
-  name,
-  value,
-  block,
-  body,
-  line
-}: {
+/** A key of a workflow as a line gives it: how far it is indented, its name, what follows it, and whether a block does. */
+interface WorkflowKey {
+  readonly indent: number
   readonly name: string
   readonly value: string
   readonly block: boolean
-  readonly body: ReadonlyArray<string>
-  readonly line: number
-}): ReadonlyArray<WorkflowPlace> => {
-  const places: Array<WorkflowPlace> = []
-  if (name === "run") {
-    if (block && body.length > runLinesAllowed) places.push({ line, kind: "long-run" })
-    if (A.some(A.prepend(body, value), (part) => inlineEval.test(part))) {
-      places.push({ line, kind: "inline-eval" })
-    }
+}
+
+/** The key the line at `at` starts, or none for a blank line, a comment and a line that is no key. */
+const keyAt = (lines: ReadonlyArray<string>, at: number): O.Option<WorkflowKey> => {
+  const line = O.getOrElse(A.get(lines, at), () => "")
+  const key = isBlankOrComment(line) ? null : keyLine.exec(line)
+  if (key === null) return O.none()
+  const value = key[4] ?? ""
+  return O.some({
+    indent: (key[1] ?? "").length + (key[2] ?? "").length,
+    name: key[3] ?? "",
+    value,
+    block: blockHeader.test(Str.trim(value))
+  })
+}
+
+/** Where what a key holds below its own line ends: the first line that is neither blank nor indented deeper than it. */
+const endOfKey = (lines: ReadonlyArray<string>, key: { readonly at: number; readonly indent: number }): number =>
+  O.match(
+    A.findFirstIndex(
+      A.drop(lines, key.at + 1),
+      (below) => Str.isNonEmpty(Str.trim(below)) && indentOf(below) <= key.indent
+    ),
+    { onNone: () => lines.length, onSome: (index) => key.at + 1 + index }
+  )
+
+/** The lines a key holds below its own, blank lines and comments left out. */
+const bodyOf = (
+  lines: ReadonlyArray<string>,
+  span: { readonly at: number; readonly end: number }
+): ReadonlyArray<string> =>
+  A.filter(A.take(A.drop(lines, span.at + 1), span.end - span.at - 1), (below) => !isBlankOrComment(below))
+
+/** The places one key holds: a long `run:` block, inline code in a `run:`, and a step that uses `github-script`. */
+const placesOfKey = (
+  key: WorkflowKey & { readonly line: number; readonly body: ReadonlyArray<string> }
+): ReadonlyArray<WorkflowPlace> => {
+  if (key.name === "uses") {
+    return /^['"]?actions\/github-script(@|['"\s]|$)/.test(Str.trim(key.value))
+      ? [{ line: key.line, kind: "github-script" }]
+      : []
   }
-  if (name === "uses" && /^['"]?actions\/github-script(@|['"\s]|$)/.test(Str.trim(value))) {
-    places.push({ line, kind: "github-script" })
-  }
-  return places
+  if (key.name !== "run") return []
+  const long: ReadonlyArray<WorkflowPlace> =
+    key.block && key.body.length > runLinesAllowed ? [{ line: key.line, kind: "long-run" }] : []
+  const inline: ReadonlyArray<WorkflowPlace> = A.some(A.prepend(key.body, key.value), (part) => inlineEval.test(part))
+    ? [{ line: key.line, kind: "inline-eval" }]
+    : []
+  return A.appendAll(long, inline)
 }
 
 /**
@@ -281,21 +301,15 @@ export const workflowPlaces = (text: string): ReadonlyArray<WorkflowPlace> => {
   const places: Array<WorkflowPlace> = []
   let at = 0
   while (at < lines.length) {
-    const line = O.getOrElse(A.get(lines, at), () => "")
-    const key = keyLine.exec(line)
-    if (isBlankOrComment(line) || key === null) {
+    const key = keyAt(lines, at)
+    if (O.isNone(key)) {
       at += 1
       continue
     }
-    const keyIndent = (key[1] ?? "").length + (key[2] ?? "").length
-    const name = key[3] ?? ""
-    const value = key[4] ?? ""
-    const end = workflowKeyEnd(lines, at + 1, keyIndent)
-    const body = A.filter(A.take(A.drop(lines, at + 1), end - at - 1), (below) => !isBlankOrComment(below))
-    const block = blockHeader.test(Str.trim(value))
-    places.push(...workflowStepPlaces({ name, value, block, body, line: at + 1 }))
+    const end = endOfKey(lines, { at, indent: key.value.indent })
+    places.push(...placesOfKey({ ...key.value, line: at + 1, body: bodyOf(lines, { at, end }) }))
     // A block scalar's lines are its text, never keys; a mapping's lines below are read as keys in their turn.
-    at = block ? end : at + 1
+    at = key.value.block ? end : at + 1
   }
   return places
 }

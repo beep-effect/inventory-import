@@ -53,7 +53,7 @@ import {
   standingWords
 } from "./internal/ledger.ts"
 import type { Ledger } from "./internal/ledger.ts"
-import { listPresentFiles, ledgerFindingCase, listedFindingCases, standingFindingFields } from "./internal/listed.ts"
+import { committedFiles, ledgerLawCases, standingFindingFields } from "./internal/listed.ts"
 import { runLinesAllowed, scriptFileKind, ScriptsKind, scriptLines, workflowPlaces } from "./internal/scriptsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Scripts.rules")
@@ -101,7 +101,8 @@ const isManifest = (file: string): boolean => file === "package.json" || Str.end
  * @category schemas
  */
 export const ScriptsFinding = S.TaggedUnion({
-  ...listedFindingCases(),
+  Clean: {},
+  ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file, and the line where there is one, as file:line" })),
     kind: ScriptsKind.pipe(S.annotateKey({ description: "What kind of place runs a script" })),
@@ -114,7 +115,6 @@ export const ScriptsFinding = S.TaggedUnion({
     ),
     ...standingFindingFields()
   },
-  Ledger: ledgerFindingCase(),
   Unread: {
     place: S.String.pipe(S.annotateKey({ description: "The file the law could not read, or an exception's path" })),
     why: S.String.pipe(S.annotateKey({ description: "Why, in words" }))
@@ -297,7 +297,8 @@ export const scripts = Effect.fn("Scripts.scripts")(function* (
       ScriptsFinding.cases.Ledger.make({ said: ledger.failure })
     )
   }
-  const listed = yield* listPresentFiles({ keep: Str.isNonEmpty, concurrency: 16 })
+  // Every file, code or not; one git still lists but the change deleted holds no place.
+  const listed = yield* committedFiles(Str.isNonEmpty)
   if (Result.isFailure(listed)) {
     return A.make(
       ScriptsFinding.cases.Refused.make({ broken: false }),

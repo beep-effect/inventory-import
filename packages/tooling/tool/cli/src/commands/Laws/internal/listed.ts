@@ -93,9 +93,13 @@ export const exceptedIn =
       { onNone: () => 0, onSome: (exception) => exception.places }
     )
 
-/** Refusal and listing cases shared by laws that keep a ledger. */
-export const listedFindingCases = () => ({
-  Clean: {},
+/**
+ * The fields of the cases every law with a ledger answers with, whatever it reads: that it refused, that git could
+ * not list the files, and what the ledger says. A law's own finding spreads them beside its own cases.
+ *
+ * @category schemas
+ */
+export const ledgerLawCases = {
   Refused: {
     broken: S.Boolean.pipe(
       S.annotateKey({ description: "Whether a place breaks the rule, or only the ledger or what it reads fails" })
@@ -103,17 +107,15 @@ export const listedFindingCases = () => ({
   },
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
+  },
+  Ledger: {
+    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
   }
-})
+}
 
 /** The fields that say how a file's standing moved and what to do. */
 export const standingFindingFields = () => ({
   words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-})
-
-/** The case carrying what a ledger says against the files and against main. */
-export const ledgerFindingCase = () => ({
-  said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
 })
 
 /** The location and reason a law stopped reading a file. */
@@ -128,7 +130,8 @@ export const unreadFindingCase = () => ({
  * @category schemas
  */
 export const ListedFinding = S.TaggedUnion({
-  ...listedFindingCases(),
+  Clean: {},
+  ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
   },
@@ -139,7 +142,6 @@ export const ListedFinding = S.TaggedUnion({
     ),
     ...standingFindingFields()
   },
-  Ledger: ledgerFindingCase(),
   Unread: unreadFindingCase()
 }).pipe($I.annoteSchema("ListedFinding", { description: "What a law with a list of today's files finds" }))
 
