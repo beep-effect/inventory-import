@@ -1,5 +1,5 @@
 import * as A from "effect/Array"
-import { useId } from "react"
+import * as React from "react"
 import { Field, FieldDescription, FieldLabel } from "@inventory/ui/components/field"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 import type { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
@@ -21,7 +21,7 @@ export function SheetChooser({
   readonly onChoose: (sheetName: string) => void
   readonly disabled?: boolean
 }) {
-  const id = useId()
+  const id = React.useId()
   const readable = A.filter(sheets, (sheet) => sheet.rowCount > 0)
   if (readable.length < 2) return null
   return (

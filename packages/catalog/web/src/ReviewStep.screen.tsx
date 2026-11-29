@@ -6,8 +6,7 @@ import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
-import { useDeferredValue } from "react"
-import type { ReactNode } from "react"
+import * as React from "react"
 import { TriangleAlertIcon } from "lucide-react"
 import { toast } from "sonner"
 import { ReviewSkeleton } from "@inventory/ui/Skeletons"
@@ -159,7 +158,7 @@ export function ReviewStep(props: {
   readonly table: StagedTable
   readonly canImport: boolean
 }) {
-  const painted = useDeferredValue(true, false)
+  const painted = React.useDeferredValue(true, false)
   return painted ? <ReviewBody {...props} /> : <ReviewSkeleton title={`Review ${props.view.fileName}`} />
 }
 
@@ -382,7 +381,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
  * The review with the lines that stand above it, in the step's fixed height: however many lines there are, they scroll
  * in their own part of it and the review takes the rest, so Import never leaves the screen.
  */
-export function AboveReview(props: { readonly lines: ReactNode; readonly children: ReactNode }) {
+export function AboveReview(props: { readonly lines: React.ReactNode; readonly children: React.ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="max-h-2/5 flex-none overflow-y-auto">{props.lines}</div>

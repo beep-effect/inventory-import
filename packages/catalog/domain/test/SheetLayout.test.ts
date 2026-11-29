@@ -10,10 +10,10 @@ import {
   describeWorkbook,
   emptyCell,
   numberText
-} from "../src/Reading/SheetLayout.rules.ts"
-import type { GridRow, SheetGrid } from "../src/Reading/SheetLayout.rules.ts"
-import type { Cell } from "../src/Reading/values/Cell.value.ts"
-import { WorkbookFormat } from "../src/Reading/values/WorkbookFormat.value.ts"
+} from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+import type { GridRow, SheetGrid } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+import type { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
+import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
 
 const t = (text: string): Cell => (text === "" ? emptyCell : { type: "text", text })
 const n = (value: number): Cell => ({ type: "number", text: numberText(value) })

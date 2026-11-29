@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react"
+import * as React from "react"
 import { AppShell } from "@/components/app/AppShell.component"
 import { appPages, AppSidebar } from "@/components/app/AppSidebar.component"
 import type { AppPage } from "@/components/app/AppSidebar.component"
@@ -32,17 +32,19 @@ import { linkTo, location } from "@inventory/ui/Route"
 // Each page is its own chunk, fetched when it is first opened: the shell loads without the review table, the
 // spreadsheet reader or the other pages.
 const importPage = () => import("@inventory/catalog-web/ImportPage")
-const ImportPage = lazy(() => importPage().then((module) => ({ default: module.ImportPage })))
+const ImportPage = React.lazy(() => importPage().then((module) => ({ default: module.ImportPage })))
 // A signed-in person most likely lands on the import page: its code is fetched with this chunk, not after it. An
 // import the address names is already on its way (`Preload.browser.ts` asks for its view and rows early).
 if (window.location.pathname === "/") void importPage()
-const ItemsPage = lazy(() =>
+const ItemsPage = React.lazy(() =>
   import("@inventory/catalog-web/ItemsPage").then((module) => ({ default: module.ItemsPage }))
 )
-const ActivityPage = lazy(() =>
+const ActivityPage = React.lazy(() =>
   import("@/pages/ActivityPage.screen").then((module) => ({ default: module.ActivityPage }))
 )
-const PeoplePage = lazy(() => import("@inventory/access-web/People").then((module) => ({ default: module.PeoplePage })))
+const PeoplePage = React.lazy(() =>
+  import("@inventory/access-web/People").then((module) => ({ default: module.PeoplePage }))
+)
 
 const peoplePath = "/people"
 
@@ -202,7 +204,7 @@ function WorkspaceFrame(props: { readonly current: AppPage; readonly path: strin
         <KeptNotices />
         <SessionNotice />
         <div className="min-h-0 flex-1">
-          <Suspense fallback={<PageSkeleton path={path} params={params} />}>
+          <React.Suspense fallback={<PageSkeleton path={path} params={params} />}>
             {current.path === peoplePath ? (
               <PeoplePage />
             ) : current.path === "/items" ? (
@@ -212,7 +214,7 @@ function WorkspaceFrame(props: { readonly current: AppPage; readonly path: strin
             ) : (
               <ImportPage />
             )}
-          </Suspense>
+          </React.Suspense>
         </div>
       </div>
     </AppShell>

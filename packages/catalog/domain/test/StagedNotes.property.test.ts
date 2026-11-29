@@ -1,4 +1,4 @@
-import { Row } from "../src/Reading/values/Row.value.ts"
+import { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
 // A workbook can make the reader write thousands of notes (one for each number format Excel shows another way), and an
 // upload sends at most `maxNotes`: so staging keeps every note when they fit, and past it the warnings first, then
 // every other information note (called layout notes here: rows above the heading, blank rows), then the number-format

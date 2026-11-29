@@ -9,7 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { vi } from "vitest"
-import { thisTab } from "../src/Tab.atoms.ts"
+import { thisTab } from "@inventory/client/TabAtoms"
 
 const refused = (): never => {
   throw new DOMException("The operation is insecure.", "SecurityError")

@@ -1,7 +1,8 @@
 /**
- * Every Effect import follows `docs/standards/effect-imports.md`, held to account. The rules are beep-effect's
- * (`standards/effect-laws-v1.md` laws 1 and 2, `.patterns/effect-module-paths.md`); its own checker is a command of
- * the same name in its CLI, and this is the same law.
+ * Every import follows `docs/standards/effect-imports.md` and `docs/standards/imports.md`, held to account. The Effect
+ * rules are beep-effect's (`standards/effect-laws-v1.md` laws 1 and 2, `.patterns/effect-module-paths.md`); its own
+ * checker is its CLI's `laws effect-imports`, and this is the same law. The rules of `imports.md` it holds are the
+ * paths and React's names (`internal/importPathsCode.ts`): IM-4, IM-5, IM-7 and IM-8.
  *
  * What fails:
  *
@@ -11,7 +12,11 @@
  * - `alias`: a namespace import whose name is not the module's (A, O, P, R, S, Str, Eq, Bool, F, BI, Regex, Num, and
  *   the module's own name for every other), unless that name is already taken in the file;
  * - `named-import`: a value picked by name from a module's own path; only `effect/Function` is imported that way;
- * - `unknown-path`: a path the installed package does not have.
+ * - `unknown-path`: a path the installed package does not have;
+ * - `test-relative`: a test that reaches a file its package exports by `../src/` (IM-4);
+ * - `own-name`: a package's `src` that imports its own name (IM-5);
+ * - `react-named`: a value or a type picked by name out of `react` or `react-dom` (IM-7);
+ * - `app-path`: in the app's web code, `../` out of a folder, `@/` with an extension, or `@/` beside (IM-8).
  *
  * It reads code under `apps`, `packages`, `scripts` and `test`, the examples in their comments, and the standing
  * documents. The vendored kit packages (a `vendor.json` at their root) are not this repository's to change and are
@@ -34,11 +39,17 @@ import { EffectImportsFinding } from "./EffectImports.schema.ts"
 import { judgeCode, repairCode } from "./internal/effectImportsCode.ts"
 import { judgeText, lineOf } from "./internal/effectImportsJudge.ts"
 import type { Installed } from "./internal/effectImportsJudge.ts"
+import { judgePaths, repairPaths } from "./internal/importPathsCode.ts"
+import type { Layout } from "./internal/importPathsCode.ts"
 
 /** The standard shows wrong imports on purpose. */
 const standard = "docs/standards/effect-imports.md"
 
 const codeRoots = ["apps", "packages", "scripts", "test"] as const
+/** The folder the app's `@/` names. */
+const web = "apps/inventory/src/web"
+/** The shadcn components of `@inventory/ui`, which keep the aliases `components.json` writes (IM-5). */
+const aliased = ["packages/ui/src/components/", "packages/ui/src/hooks/"] as const
 const extensions = ["ts", "tsx", "mts", "mjs"] as const
 
 /**
@@ -46,10 +57,7 @@ const extensions = ["ts", "tsx", "mts", "mjs"] as const
  *
  * @category rules
  */
-export const effectImports = Effect.fn("EffectImports.effectImports")(function* (
-  write: boolean,
-  only: ReadonlyArray<string>
-) {
+export const imports = Effect.fn("EffectImports.imports")(function* (write: boolean, only: ReadonlyArray<string>) {
   const repo = yield* Repo
   const named = A.map(only, (file) => repo.relative(repo.resolve(file), repo.root))
   const lines = (text: string) => A.filter(Str.split("\n")(text), (line) => line !== "")
@@ -116,8 +124,26 @@ export const effectImports = Effect.fn("EffectImports.effectImports")(function* 
     A.flatMap(codeRoots, (root) => A.map(extensions, (extension) => `${root}/**/*.${extension}`))
   )
   const inScripts = yield* tracked(["scripts/*.mjs", "scripts/*.ts"])
-  const wanted = (file: string) => named.length === 0 || A.contains(named, file)
+  const wanted = (file: string) => A.isReadonlyArrayEmpty(named) || A.contains(named, file)
   const codeFiles = A.filter(A.dedupe(A.appendAll(inRoots, inScripts)), (file) => !isVendored(file) && wanted(file))
+  // The packages and the files there are, for the paths of imports.md.
+  const workspaces = yield* repo.workspaces
+  const layout: Layout = {
+    packages: A.flatMap(workspaces, (workspace) =>
+      workspace.manifest.name === undefined
+        ? []
+        : [
+            {
+              name: String(workspace.manifest.name),
+              dir: repo.relative(workspace.dir, repo.root),
+              exports: { ...workspace.manifest.exports }
+            }
+          ]
+    ),
+    files: HashSet.fromIterable(inRoots),
+    web,
+    aliased
+  }
   // The standing documents: what an agent or a person reads as current guidance. Evidence (docs/session, docs/qa),
   // research and vendored skills are other people's words or a record, and are not rewritten.
   const documents = yield* tracked(["*.md", "docs/**/*.md", ".claude/agents/*.md"])
@@ -139,19 +165,25 @@ export const effectImports = Effect.fn("EffectImports.effectImports")(function* 
     > {
       const absolute = repo.join(repo.root, file)
       const original = yield* repo.text(absolute)
-      const repaired = write ? repairCode(installed)(file, original) : { text: original, left: [] }
+      const effectRepaired = write ? repairCode(installed)(file, original) : { text: original, left: [] }
+      const pathsRepaired = write
+        ? repairPaths(layout)(file, effectRepaired.text)
+        : { text: effectRepaired.text, left: [] }
+      const repaired = { text: pathsRepaired.text, left: A.appendAll(effectRepaired.left, pathsRepaired.left) }
       if (repaired.text !== original) yield* repo.write(absolute, repaired.text)
       const line = lineOf(repaired.text)
       return {
         problems: A.appendAll<EffectImportsFinding, EffectImportsFinding>(
           A.map(repaired.left, (left) => EffectImportsFinding.cases.Left.make({ file, left })),
-          A.map(judgeCode(installed)(file, repaired.text), (hit) =>
-            EffectImportsFinding.cases.Fault.make({
-              file,
-              line: line(hit.offset),
-              inComment: hit.inComment,
-              fault: hit.fault
-            })
+          A.map(
+            A.appendAll(judgeCode(installed)(file, repaired.text), judgePaths(layout)(file, repaired.text)),
+            (hit) =>
+              EffectImportsFinding.cases.Fault.make({
+                file,
+                line: line(hit.offset),
+                inComment: hit.inComment,
+                fault: hit.fault
+              })
           )
         ),
         changed: repaired.text !== original

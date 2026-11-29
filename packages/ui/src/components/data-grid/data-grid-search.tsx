@@ -14,8 +14,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { ReactTable, RowData } from "@tanstack/react-table"
 
 import * as Atom from "effect/reactivity/Atom"
-import { memo, useId } from "react"
-import type { ChangeEvent, CompositionEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent } from "react"
+import * as React from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 
@@ -122,7 +121,7 @@ interface DataGridSearchContentProps<TData extends RowData> extends DataGridSear
   matchCount: number
 }
 
-const DataGridSearchContent = memo(DataGridSearchContentImpl, (prev, next) => {
+const DataGridSearchContent = React.memo(DataGridSearchContentImpl, (prev, next) => {
   if (prev.table !== next.table) return false
   if (prev.searchOpen !== next.searchOpen) return false
 
@@ -138,7 +137,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
   matchIndex,
   matchCount
 }: DataGridSearchContentProps<TData>) {
-  const id = useId()
+  const id = React.useId()
   const box = useAtomValue(searchBox(id))
   const typed = useAtomValue(searchHasQuery(id))
   const hasQuery = typed ?? searchQuery.length > 0
@@ -153,14 +152,14 @@ function DataGridSearchContentImpl<TData extends RowData>({
     box.setComposing(true)
   }
 
-  function onCompositionEnd(event: CompositionEvent<HTMLInputElement>) {
+  function onCompositionEnd(event: React.CompositionEvent<HTMLInputElement>) {
     box.setComposing(false)
     const value = event.currentTarget.value
     setHasQuery(value.length > 0)
     debouncedSearch(value)
   }
 
-  function onKeyDown(event: ReactKeyboardEvent) {
+  function onKeyDown(event: React.KeyboardEvent) {
     event.stopPropagation()
 
     if (event.key === "Enter") {
@@ -174,7 +173,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
     }
   }
 
-  function onChange(event: ChangeEvent<HTMLInputElement>) {
+  function onChange(event: React.ChangeEvent<HTMLInputElement>) {
     if (box.isComposing()) return
     const value = event.target.value
     setHasQuery(value.length > 0)
@@ -261,7 +260,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
   )
 }
 
-function onTriggerPointerDown(event: PointerEvent<HTMLButtonElement>) {
+function onTriggerPointerDown(event: React.PointerEvent<HTMLButtonElement>) {
   const target = event.target
   if (!(target instanceof HTMLElement)) return
   if (target.hasPointerCapture(event.pointerId)) {

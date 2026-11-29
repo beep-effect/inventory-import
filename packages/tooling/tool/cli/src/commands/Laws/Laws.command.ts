@@ -18,7 +18,7 @@ import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
 import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
 import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
 import { encodedSentence, encodedTests } from "./Encoded.check.ts"
-import { effectImports } from "./EffectImports.check.ts"
+import { imports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
 import { emptyChecks, emptyChecksSentence, moduleHeaders, moduleHeadersSentence } from "./IdiomRules.check.ts"
@@ -246,9 +246,12 @@ export const fastRefreshCommand = Command.make("fast-refresh", {}, () =>
   Effect.flatMap(fastRefresh(), emit(fastRefreshSentence))
 ).pipe(Command.withDescription("Every file of screens exports components only, so fast refresh keeps its state"))
 
-/** `laws effect-imports [--write] [files]`: every Effect import from its own path under its own name. */
-export const effectImportsCommand = Command.make("effect-imports", { write, check, files }, (flags) =>
-  Effect.flatMap(effectImports(flags.write, flags.files), emit(effectImportsSentence))
+/**
+ * `laws imports [--write] [files]`: every Effect import from its own path under its own name, and every path and React
+ * import as `docs/standards/imports.md` writes it.
+ */
+export const importsCommand = Command.make("imports", { write, check, files }, (flags) =>
+  Effect.flatMap(imports(flags.write, flags.files), emit(effectImportsSentence))
 ).pipe(Command.withDescription("Every Effect import comes from its module's own path under its one name"))
 
 /**
@@ -286,7 +289,7 @@ export const lawsCommand = Command.make("laws").pipe(
     deprecatedApisCommand,
     diagnosticsCommand,
     dualCommand,
-    effectImportsCommand,
+    importsCommand,
     emptyChecksCommand,
     encodedCommand,
     exportsCommand,

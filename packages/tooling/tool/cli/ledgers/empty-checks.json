@@ -137,7 +137,7 @@
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.rules.ts": 5,
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/Assertions.check.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Laws/EffectImports.check.ts": 2,
+  "packages/tooling/tool/cli/src/commands/Laws/EffectImports.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/Encoded.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/Keys.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/OntologyTerms.check.ts": 3,

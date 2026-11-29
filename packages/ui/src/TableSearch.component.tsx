@@ -10,11 +10,11 @@ import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { useId } from "react"
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@inventory/ui/components/input-group"
-import { Kbd } from "@inventory/ui/components/kbd"
-import { Spinner } from "@inventory/ui/components/spinner"
+import * as React from "react"
+import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./components/input-group.tsx"
+import { Kbd } from "./components/kbd.tsx"
+import { Spinner } from "./components/spinner.tsx"
 
 class SearchText extends S.Opaque<SearchText, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -256,7 +256,7 @@ type TableSearchProps<Row extends RowData> = {
  * address, where the table keeps it there), so the assistant, Reset or a link changes what the box shows.
  */
 export function TableSearch<Row extends RowData>(props: TableSearchProps<Row>) {
-  const fieldId = useId()
+  const fieldId = React.useId()
   return (
     // One scope serves every kind of row: the box reads the table's search and nothing of its rows.
     <BoxScope.Provider

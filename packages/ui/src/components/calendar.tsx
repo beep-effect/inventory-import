@@ -3,7 +3,7 @@
  *
  * @packageDocumentation
  */
-import type { ComponentProps } from "react"
+import type * as React from "react"
 import { cn } from "cn"
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { DayPicker, getDefaultClassNames } from "react-day-picker"
@@ -20,8 +20,8 @@ function Calendar({
   formatters,
   components,
   ...props
-}: ComponentProps<typeof DayPicker> & {
-  buttonVariant?: ComponentProps<typeof Button>["variant"]
+}: React.ComponentProps<typeof DayPicker> & {
+  buttonVariant?: React.ComponentProps<typeof Button>["variant"]
 }) {
   const defaultClassNames = getDefaultClassNames()
 
@@ -136,7 +136,7 @@ function Calendar({
 // React calls a new ref with the button, as upstream's effect on `modifiers.focused` did.
 const focusDay = (node: HTMLButtonElement | null) => node?.focus()
 
-function CalendarDayButton({ className, day, modifiers, ...props }: ComponentProps<typeof DayButton>) {
+function CalendarDayButton({ className, day, modifiers, ...props }: React.ComponentProps<typeof DayButton>) {
   const defaultClassNames = getDefaultClassNames()
 
   return (

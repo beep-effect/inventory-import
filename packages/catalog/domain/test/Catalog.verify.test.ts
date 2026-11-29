@@ -27,7 +27,7 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import { CatalogApi } from "../src/Catalog.api.ts"
-import { Catalog } from "../src/Catalog.model.ts"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogHandlersAnyone } from "./session.ts"
 
 /** The lock file as Verify writes it: each rule's kind and text, under the model's name. */

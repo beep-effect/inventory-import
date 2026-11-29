@@ -9,7 +9,7 @@ import type { DateRange } from "react-day-picker"
 
 import { Subscribe } from "@tanstack/react-table"
 import type { Column, RowData } from "@tanstack/react-table"
-import type { MouseEvent } from "react"
+import type * as React from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
@@ -70,7 +70,7 @@ function DataTableDateFilterContent<TData extends RowData>({
     }
   }
 
-  function onReset(event: MouseEvent) {
+  function onReset(event: React.MouseEvent) {
     event.stopPropagation()
     column.setFilterValue(undefined)
   }

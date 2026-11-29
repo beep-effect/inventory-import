@@ -17,8 +17,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as Str from "effect/String"
-import { useId } from "react"
-import type { SubmitEvent } from "react"
+import * as React from "react"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@inventory/ui/components/field"
@@ -135,7 +134,7 @@ const refusalOf = (result: AsyncResult.AsyncResult<void, BetterAuthRefused>): O.
 
 /** The first screen when nobody is signed in: the test accounts in one click, sign in, or create an account. */
 export function SignIn(props: { readonly features: O.Option<SignInFeatures>; readonly onSignedIn: () => void }) {
-  const id = useId()
+  const id = React.useId()
   const [current, setMode] = useAtom(mode)
   const [email, setEmail] = useAtom(emailTyped)
   const [password, setPassword] = useAtom(passwordTyped)
@@ -153,7 +152,7 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures>; rea
     setLast(O.some(attempt))
     submit({ attempt, onSignedIn: props.onSignedIn })
   }
-  const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+  const onSubmit = (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     send(
       current === "sign-in"
@@ -332,7 +331,7 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures>; rea
 
 /** Signed in, but in no organization yet (an account whose organization was not created): create one. */
 export function CreateOrganization(props: { readonly onCreated: () => void; readonly onSignOut: () => void }) {
-  const id = useId()
+  const id = React.useId()
   const [name, setName] = useAtom(organizationName)
   const result = useAtomValue(createOrganization)
   const create = useAtomSet(createOrganization)

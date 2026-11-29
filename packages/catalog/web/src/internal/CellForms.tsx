@@ -11,7 +11,7 @@ import { useAtom } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
-import { useId } from "react"
+import * as React from "react"
 import { stringify } from "@inventory/ui/Json"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@inventory/ui/components/field"
@@ -59,7 +59,7 @@ export function DimensionsForm(props: CellFormProps) {
 }
 
 function DimensionsFields(props: CellFormProps) {
-  const id = useId()
+  const id = React.useId()
   const [held, setHeld] = useAtom(DimensionsScope.use())
   const draft = O.match(held.typed, {
     onNone: () => dimensionsDraft(props.value),
@@ -144,7 +144,7 @@ export function VendorsForm(props: CellFormProps) {
 }
 
 function VendorsFields(props: CellFormProps) {
-  const id = useId()
+  const id = React.useId()
   const [held, setHeld] = useAtom(VendorsScope.use())
   const vendors = O.match(held.typed, {
     onSome: (vendors) => vendors,

@@ -17,7 +17,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { Columns } from "../src/Import/values/Columns.value.ts"
+import { Columns } from "@inventory/catalog-domain/Import/values/Columns.value"
 import {
   ColumnAt,
   columnRead,
@@ -27,13 +27,13 @@ import {
   fieldColumnsOf,
   NoneOnPurpose,
   NotMatched
-} from "../src/Import/values/FieldColumns.value.ts"
-import { GroupPatches, GroupRows, Patch, rowsOf } from "../src/Review/ReviewFold.rules.ts"
-import { NO_DECISION } from "../src/Row/Row.state.ts"
-import { Flags } from "../src/values/Flags.value.ts"
-import { Patch as PatchText } from "../src/values/Patch.value.ts"
+} from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { GroupPatches, GroupRows, Patch, rowsOf } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
+import { Flags } from "@inventory/catalog-domain/values/Flags.value"
+import { Patch as PatchText } from "@inventory/catalog-domain/values/Patch.value"
 import { RowKey } from "../src/values/RowKey.id.ts"
-import { Rows } from "../src/values/Rows.value.ts"
+import { Rows } from "@inventory/catalog-domain/values/Rows.value"
 
 const FlagsText = S.fromJsonString(RowDecision)
 const sameColumn = S.toEquivalence(FieldColumn)

@@ -19,7 +19,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { coherenceFindings, decisionHeadings, ExceptionList } from "../src/Rules.rules.ts"
+import { coherenceFindings, decisionHeadings, ExceptionList } from "@beep/vocabulary/Rules"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
 const decodeVocabulary = S.decodeUnknownEffect(Vocabulary, strict)

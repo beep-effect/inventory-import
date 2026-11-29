@@ -13,8 +13,7 @@ import { flexRender } from "@tanstack/react-table"
 import type { Cell, RowData } from "@tanstack/react-table"
 import { useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { memo, useId } from "react"
-import type { ComponentType, RefCallback } from "react"
+import * as React from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { DataGridCellProps } from "@inventory/ui/components/data-grid/data-grid-types"
@@ -48,7 +47,10 @@ interface DataGridDataCellProps<TData extends RowData> extends DataGridCellProps
  */
 interface CellKept {
   readonly isPreview: (rowId: string, isScrolling: boolean) => boolean
-  readonly ref: (deps: ReadonlyArray<unknown>, make: () => RefCallback<HTMLDivElement>) => RefCallback<HTMLDivElement>
+  readonly ref: (
+    deps: ReadonlyArray<unknown>,
+    make: () => React.RefCallback<HTMLDivElement>
+  ) => React.RefCallback<HTMLDivElement>
 }
 
 /** A cell's `CellKept`, made for each instance (its `useId`) and let go when the cell leaves the screen. */
@@ -56,7 +58,7 @@ const cellKept = Atom.family((_instance: string) =>
   Atom.readable((): CellKept => {
     let previewing = false
     let drawnFor: string | undefined
-    let kept: { readonly deps: ReadonlyArray<unknown>; readonly ref: RefCallback<HTMLDivElement> } | undefined
+    let kept: { readonly deps: ReadonlyArray<unknown>; readonly ref: React.RefCallback<HTMLDivElement> } | undefined
     return {
       // Upstream's state, step for step: a preview from the first draw while scrolling; a preview again when the cell
       // is drawn for another row while scrolling, kept until scrolling ends whatever row it is drawn for next; a full
@@ -90,7 +92,7 @@ const cellKept = Atom.family((_instance: string) =>
   }).pipe(Atom.setIdleTTL(0))
 )
 
-export const DataGridDataCell = memo(DataGridDataCellImpl, (prev, next) => {
+export const DataGridDataCell = React.memo(DataGridDataCellImpl, (prev, next) => {
   // Only the end of a scroll matters, when previews switch to full cells.
   if (prev.isScrolling && !next.isScrolling) return false
   if (prev.columnIndex !== next.columnIndex) return false
@@ -132,7 +134,7 @@ function DataGridDataCellImpl<TData extends RowData>({ isScrolling, ...props }: 
   const hasCustomDisplay = getHasCustomDisplay(cell.column)
 
   const rowId = cell.row.id
-  const isPreview = useAtomValue(cellKept(useId())).isPreview(rowId, isScrolling)
+  const isPreview = useAtomValue(cellKept(React.useId())).isPreview(rowId, isScrolling)
 
   if (writeCell) {
     return <DataGridWrittenCell key={rowId} {...props} writeCell={writeCell} />
@@ -168,7 +170,7 @@ function DataGridDataCellImpl<TData extends RowData>({ isScrolling, ...props }: 
 
   const variant = cell.column.columnDef.meta?.variant ?? "text"
 
-  type CellComponent = ComponentType<DataGridCellProps<TData>>
+  type CellComponent = React.ComponentType<DataGridCellProps<TData>>
 
   const Comp = ColumnVariants.match(variant, {
     text: (): CellComponent => ShortTextCell,
@@ -195,7 +197,7 @@ function DataGridWrittenCell<TData extends RowData>({ writeCell, ...props }: Dat
   const columnId = props.cell.column.id
   // The node is written when it comes and on each update of its cell, until it goes: upstream's layout effect on the
   // same four.
-  const ref = useAtomValue(cellKept(useId())).ref([table, rowId, columnId, writeCell], () => (element) => {
+  const ref = useAtomValue(cellKept(React.useId())).ref([table, rowId, columnId, writeCell], () => (element) => {
     if (element === null) return
     const write = () => {
       const row = table.getRowModel().rowsById[rowId]
@@ -212,7 +214,7 @@ interface DataGridCustomCellContentProps<TData extends RowData> {
   cell: Cell<DataGridFeatures, TData>
 }
 
-const DataGridCustomCellContent = memo(DataGridCustomCellContentImpl) as typeof DataGridCustomCellContentImpl
+const DataGridCustomCellContent = React.memo(DataGridCustomCellContentImpl) as typeof DataGridCustomCellContentImpl
 
 function DataGridCustomCellContentImpl<TData extends RowData>({
   cell: cellProp

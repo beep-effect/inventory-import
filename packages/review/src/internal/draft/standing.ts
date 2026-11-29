@@ -5,12 +5,12 @@
  *
  * @packageDocumentation
  */
-import { isKept, isLeftOut, leftOut, ReviewDecision, RowPlace } from "@inventory/review/ReviewDecision"
+import { isKept, isLeftOut, leftOut, ReviewDecision, RowPlace } from "../../ReviewDecision.schema.ts"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
-import { Problem } from "@inventory/review/ReviewTypes"
+import { Problem } from "../../ReviewRegion.schema.ts"
 import type {
   CellMark,
   Decided,
@@ -21,7 +21,7 @@ import type {
   ReviewState,
   RowDecision,
   RowView
-} from "@inventory/review/ReviewTypes"
+} from "../../ReviewRegion.schema.ts"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import { identity } from "effect/Function"

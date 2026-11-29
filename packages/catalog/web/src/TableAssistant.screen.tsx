@@ -7,8 +7,7 @@ import * as O from "effect/Option"
 import * as Eq from "effect/Equal"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { useRef } from "react"
-import type { SubmitEvent } from "react"
+import * as React from "react"
 import * as DateTime from "effect/DateTime"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
@@ -300,7 +299,7 @@ export function TableAssistant(props: {
   const setOpen = (next: boolean) => setUi((now) => ({ ...now, open: next }))
   const setPrompt = (next: string) => setUi((now) => ({ ...now, prompt: next }))
   const view = useTableView(props.table, props.searchable)
-  const promptField = useRef<HTMLInputElement>(null)
+  const promptField = React.useRef<HTMLInputElement>(null)
   const ask = useAtomSet(askAssistant, { mode: "promiseExit" })
 
   // Added to the conversation as it stands when the answer lands, not as it stood when the question was asked.
@@ -481,7 +480,7 @@ export function TableAssistant(props: {
   const suggestions = suggestionsFor(props.columns)
   const latest = O.orElse(pending, () => O.map(A.last(conversation.entries), (entry) => entry.prompt))
 
-  const submit = (event: SubmitEvent) => {
+  const submit = (event: React.SubmitEvent) => {
     event.preventDefault()
     send(prompt)
   }

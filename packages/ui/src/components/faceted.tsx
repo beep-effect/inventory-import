@@ -14,15 +14,7 @@ import { cn } from "cn"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import { Slot } from "radix-ui"
-import {
-  createContext,
-  // The parts of a `Faceted` read what it was drawn with (its value, items and handlers) in the same draw; an atom
-  // would need them written during the draw or after it, in an effect.
-  // oxlint-disable-next-line no-restricted-imports
-  useContext,
-  useId
-} from "react"
-import type { ComponentProps, ReactNode, Ref, RefCallback } from "react"
+import * as React from "react"
 
 import {
   Command,
@@ -109,7 +101,7 @@ function composeEventHandlers<E extends { readonly defaultPrevented: boolean }>(
 }
 
 /** One ref callback that hands the node to each ref, and cleans up after each when the node goes. */
-function composeRefs<T>(...refs: ReadonlyArray<Ref<T> | undefined>): RefCallback<T> {
+function composeRefs<T>(...refs: ReadonlyArray<React.Ref<T> | undefined>): React.RefCallback<T> {
   return (node) => {
     const cleanups = refs.map((ref) => {
       if (typeof ref === "function") return ref(node)
@@ -127,17 +119,20 @@ function composeRefs<T>(...refs: ReadonlyArray<Ref<T> | undefined>): RefCallback
   }
 }
 
-const FacetedContext = createContext<FacetedState | null>(null)
+const FacetedContext = React.createContext<FacetedState | null>(null)
 
 function useFacetedState(name: string) {
-  const state = useContext(FacetedContext)
+  // The parts of a `Faceted` read what it was drawn with (its value, items and handlers) in the same draw; an atom
+  // would need them written during the draw or after it, in an effect.
+  // oxlint-disable-next-line no-restricted-properties
+  const state = React.useContext(FacetedContext)
   if (!state) {
     throw new Error(`\`${name}\` must be used within \`Faceted\`.`)
   }
   return state
 }
 
-interface FacetedProps<Multiple extends boolean = false> extends ComponentProps<typeof Popover> {
+interface FacetedProps<Multiple extends boolean = false> extends React.ComponentProps<typeof Popover> {
   value?: FacetedSelectedValue<Multiple> | undefined
   defaultValue?: FacetedSelectedValue<Multiple>
   onValueChange?: (value: FacetedSelectedValue<Multiple> | undefined) => void
@@ -156,7 +151,7 @@ function Faceted<Multiple extends boolean = false>({
   multiple = false as Multiple,
   ...props
 }: FacetedProps<Multiple>) {
-  const instance = useId()
+  const instance = React.useId()
   const [openKept, setOpenKept] = useAtom(facetedOpen(instance))
   const [valueKept, setValueKept] = useAtom(facetedValue(instance))
   const open = openProp ?? O.getOrElse(openKept, () => defaultOpen)
@@ -205,7 +200,7 @@ function Faceted<Multiple extends boolean = false>({
   )
 }
 
-function FacetedTrigger({ className, ...props }: ComponentProps<typeof PopoverTrigger>) {
+function FacetedTrigger({ className, ...props }: React.ComponentProps<typeof PopoverTrigger>) {
   return (
     <PopoverTrigger
       data-slot="faceted-trigger"
@@ -219,8 +214,8 @@ function FacetedTrigger({ className, ...props }: ComponentProps<typeof PopoverTr
 }
 
 interface FacetedValueProps {
-  placeholder?: ReactNode
-  children?: ReactNode | ((selected: FacetedOption[]) => ReactNode)
+  placeholder?: React.ReactNode
+  children?: React.ReactNode | ((selected: FacetedOption[]) => React.ReactNode)
 }
 
 function FacetedValue({ placeholder = "Select options...", children }: FacetedValueProps) {
@@ -262,7 +257,7 @@ function FacetedValue({ placeholder = "Select options...", children }: FacetedVa
   )
 }
 
-function FacetedBadgeList({ className, ...props }: ComponentProps<"div">) {
+function FacetedBadgeList({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="faceted-badge-list"
@@ -272,7 +267,7 @@ function FacetedBadgeList({ className, ...props }: ComponentProps<"div">) {
   )
 }
 
-interface FacetedBadgeProps extends ComponentProps<"span"> {
+interface FacetedBadgeProps extends React.ComponentProps<"span"> {
   asChild?: boolean
 }
 
@@ -293,8 +288,8 @@ function FacetedBadge({ className, asChild = false, ...props }: FacetedBadgeProp
 
 interface FacetedContentProps
   extends
-    ComponentProps<typeof PopoverContent>,
-    Pick<ComponentProps<typeof Command>, "shouldFilter" | "filter" | "loop"> {}
+    React.ComponentProps<typeof PopoverContent>,
+    Pick<React.ComponentProps<typeof Command>, "shouldFilter" | "filter" | "loop"> {}
 
 function FacetedContent({ className, children, shouldFilter, filter, loop, ...props }: FacetedContentProps) {
   return (
@@ -316,7 +311,7 @@ function FacetedContent({ className, children, shouldFilter, filter, loop, ...pr
   )
 }
 
-interface FacetedInputProps extends ComponentProps<typeof CommandPrimitive.Input> {
+interface FacetedInputProps extends React.ComponentProps<typeof CommandPrimitive.Input> {
   variant?: "default" | "line"
 }
 
@@ -377,15 +372,15 @@ function FacetedInput({ variant = "default", className, ref, ...props }: Faceted
   return <CommandInput ref={composedRef} data-slot="faceted-input" className={className} {...props} />
 }
 
-function FacetedList({ ...props }: ComponentProps<typeof CommandList>) {
+function FacetedList({ ...props }: React.ComponentProps<typeof CommandList>) {
   return <CommandList data-slot="faceted-list" {...props} />
 }
 
-function FacetedEmpty({ ...props }: ComponentProps<typeof CommandEmpty>) {
+function FacetedEmpty({ ...props }: React.ComponentProps<typeof CommandEmpty>) {
   return <CommandEmpty data-slot="faceted-empty" {...props} />
 }
 
-function FacetedLoading({ className, ...props }: ComponentProps<typeof CommandPrimitive.Loading>) {
+function FacetedLoading({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Loading>) {
   return (
     <CommandPrimitive.Loading
       data-slot="faceted-loading"
@@ -395,7 +390,7 @@ function FacetedLoading({ className, ...props }: ComponentProps<typeof CommandPr
   )
 }
 
-function FacetedGroup({ ...props }: ComponentProps<typeof CommandGroup>) {
+function FacetedGroup({ ...props }: React.ComponentProps<typeof CommandGroup>) {
   return <CommandGroup data-slot="faceted-group" {...props} />
 }
 
@@ -404,7 +399,7 @@ function FacetedCommandItem({
   onPointerDownCapture,
   onMouseDown,
   ...props
-}: ComponentProps<typeof CommandPrimitive.Item>) {
+}: React.ComponentProps<typeof CommandPrimitive.Item>) {
   return (
     <CommandPrimitive.Item
       className={cn(
@@ -426,7 +421,7 @@ function FacetedCommandItem({
   )
 }
 
-interface FacetedItemProps extends ComponentProps<typeof CommandPrimitive.Item> {
+interface FacetedItemProps extends React.ComponentProps<typeof CommandPrimitive.Item> {
   value: string
 }
 
@@ -451,7 +446,7 @@ function FacetedItem({ value, onSelect, ...props }: FacetedItemProps) {
   )
 }
 
-function FacetedItemIndicator({ className, children, ...props }: ComponentProps<"span">) {
+function FacetedItemIndicator({ className, children, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       data-slot="faceted-item-indicator"
@@ -471,7 +466,7 @@ function FacetedClear({
   children = "Clear",
   onSelect,
   ...props
-}: ComponentProps<typeof CommandPrimitive.Item>) {
+}: React.ComponentProps<typeof CommandPrimitive.Item>) {
   const faceted = useFacetedState("FacetedClear")
   const hasSelection = getSelectedValues(faceted.value).length > 0
 
@@ -497,7 +492,7 @@ function FacetedClear({
   )
 }
 
-function FacetedSeparator({ ...props }: ComponentProps<typeof CommandSeparator>) {
+function FacetedSeparator({ ...props }: React.ComponentProps<typeof CommandSeparator>) {
   return <CommandSeparator data-slot="faceted-separator" aria-hidden="true" className="mx-0 my-0.5 w-full" {...props} />
 }
 

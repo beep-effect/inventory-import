@@ -1,5 +1,5 @@
-import type { ReactNode } from "react"
-import { Skeleton } from "@inventory/ui/components/skeleton"
+import type * as React from "react"
+import { Skeleton } from "./components/skeleton.tsx"
 
 /** The grey line under a page's title while the fact it states is on its way: as tall as that line. */
 export function LineSkeleton() {
@@ -18,8 +18,8 @@ export function LineSkeleton() {
  */
 export function PageHeader(props: {
   readonly title: string
-  readonly line?: ReactNode | "loading"
-  readonly actions?: ReactNode
+  readonly line?: React.ReactNode | "loading"
+  readonly actions?: React.ReactNode
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-4 px-4 pt-5 pb-3 sm:px-9">
@@ -37,7 +37,7 @@ export function PageHeader(props: {
 }
 
 /** A row of saved views ("All 178", "Ready 137"): each a ghost button that says whether it is the one showing. */
-export function Views(props: { readonly label: string; readonly children: ReactNode }) {
+export function Views(props: { readonly label: string; readonly children: React.ReactNode }) {
   return (
     <div role="group" aria-label={props.label} className="flex flex-wrap gap-1 px-4 pb-2 sm:px-8">
       {props.children}

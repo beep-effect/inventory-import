@@ -408,3 +408,41 @@ describe("a row already in the system", () => {
     ).toBe("")
   })
 })
+
+describe("the table fits at 1440", () => {
+  // At 1440 by 900 with the sidebar open the review's table has about 1,130 px, less the work list on Needs you.
+  const room = 1134
+  const fit = (id: string, need: number, priority: number): SizedColumn => ({
+    id,
+    size: "fit",
+    need,
+    priority,
+    keep: false
+  })
+  const fill = (id: string, need: number, priority: number): SizedColumn => ({
+    id,
+    size: "fill",
+    need,
+    priority,
+    keep: false
+  })
+
+  it("moves columns into the row's detail, a second description included, before it scrolls sideways", () => {
+    const columns = [
+      { ...fill("name", 200, 0), keep: true },
+      { ...fill("reason", 180, 0), keep: true },
+      fill("description", 200, 1),
+      fill("supplier", 200, 1),
+      fit("part", 150, 2),
+      fit("pack", 140, 1),
+      fit("price", 110, 2),
+      fit("lead", 90, 0),
+      fit("date", 110, 0),
+      fill("note", 200, 0)
+    ]
+    const plan = planColumns({ columns, fixed: 360 + 120, room })
+    expect(plan.scrolls).toBe(false)
+    expect(plan.minWidth).toBeLessThanOrEqual(room)
+    expect(A.map(plan.shown, (column) => column.id)).toContain("reason")
+  })
+})

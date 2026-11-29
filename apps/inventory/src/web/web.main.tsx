@@ -1,6 +1,6 @@
 import * as O from "effect/Option"
-import { StrictMode } from "react"
-import { createRoot } from "react-dom/client"
+import * as React from "react"
+import * as ReactDOMClient from "react-dom/client"
 import { appRuntime } from "@/lib/Api.runtime"
 import { modelSentences } from "@inventory/catalog-web/AnsweredByWords"
 import { startTelemetry } from "@/lib/Telemetry.layer"
@@ -26,9 +26,9 @@ O.match(O.fromNullOr(document.getElementById("root")), {
     throw new Error("The page's root element is missing.")
   },
   onSome: (root) =>
-    createRoot(root).render(
-      <StrictMode>
+    ReactDOMClient.createRoot(root).render(
+      <React.StrictMode>
         <Root />
-      </StrictMode>
+      </React.StrictMode>
     )
 })

@@ -9,7 +9,7 @@ import * as Order from "effect/Order"
 import { createColumnHelper } from "@tanstack/react-table"
 import type { Column, ReactTable } from "@tanstack/react-table"
 import { ArrowDownUp, ListFilter } from "lucide-react"
-import { lazy, Suspense } from "react"
+import * as React from "react"
 import { Code } from "@inventory/ui/Code"
 import { PageHeader } from "@inventory/ui/PageHeader"
 import { NotSet } from "@inventory/ui/NotSet"
@@ -55,12 +55,12 @@ import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and
 // words, switched off, so nothing moves when it arrives.
-const DataTableSortMenu = lazy(() =>
+const DataTableSortMenu = React.lazy(() =>
   import("@inventory/ui/components/data-table/data-table-sort-menu").then((module) => ({
     default: module.DataTableSortMenu<StoredItem>
   }))
 )
-const DataTableFilterMenu = lazy(() =>
+const DataTableFilterMenu = React.lazy(() =>
   import("@inventory/ui/components/data-table/data-table-filter-menu").then((module) => ({
     default: module.DataTableFilterMenu<StoredItem>
   }))
@@ -70,7 +70,7 @@ const DataTableFilterMenu = lazy(() =>
 function TableMenus(props: { readonly table: ReactTable<DataTableFeatures, StoredItem, unknown> }) {
   return (
     <>
-      <Suspense
+      <React.Suspense
         fallback={
           <Button variant="outline" disabled>
             <ArrowDownUp className="text-muted-foreground" />
@@ -79,8 +79,8 @@ function TableMenus(props: { readonly table: ReactTable<DataTableFeatures, Store
         }
       >
         <DataTableSortMenu table={props.table} align="end" />
-      </Suspense>
-      <Suspense
+      </React.Suspense>
+      <React.Suspense
         fallback={
           <Button variant="outline" disabled>
             <ListFilter className="text-muted-foreground" />
@@ -89,7 +89,7 @@ function TableMenus(props: { readonly table: ReactTable<DataTableFeatures, Store
         }
       >
         <DataTableFilterMenu table={props.table} align="end" />
-      </Suspense>
+      </React.Suspense>
     </>
   )
 }

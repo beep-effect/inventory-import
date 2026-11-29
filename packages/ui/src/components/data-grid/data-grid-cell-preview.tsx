@@ -8,7 +8,7 @@
 import type { Cell, ColumnPinningPosition, RowData } from "@tanstack/react-table"
 
 import { cn } from "cn"
-import type { ReactNode } from "react"
+import type * as React from "react"
 
 import * as Match from "effect/Match"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
@@ -122,7 +122,7 @@ export function DataGridCellPreview<TData extends RowData>({
 
 type CellPreview = {
   className?: string
-  content: ReactNode
+  content: React.ReactNode
 }
 
 function getPreviewContent<TData extends RowData>({

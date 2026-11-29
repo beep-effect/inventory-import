@@ -1,8 +1,8 @@
 import { $ReviewId } from "./identity.ts"
-import { TotalCells } from "@inventory/review/ReviewDraft"
-import { defaultReviewWords } from "@inventory/review/ReviewWords"
-import { CellMark, Entry } from "@inventory/review/ReviewTypes"
-import { OtherAnswer } from "@inventory/review/ReviewDraft"
+import { TotalCells } from "../ReviewDraft.rules.ts"
+import { defaultReviewWords } from "../ReviewWords.data.ts"
+import { CellMark, Entry } from "../ReviewRegion.schema.ts"
+import { OtherAnswer } from "../ReviewDraft.rules.ts"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -14,8 +14,7 @@ import * as A from "effect/Array"
 import { useAtom, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Atom from "effect/reactivity/Atom"
-import { Fragment } from "react"
-import type { ReactNode } from "react"
+import * as React from "react"
 import { RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
 import type { Region } from "../ReviewRegion.atoms.ts"
 import { Button } from "@inventory/ui/components/button"
@@ -46,7 +45,7 @@ import {
   shownWith,
   valueWords,
   weakGuess
-} from "@inventory/review/ReviewDraft"
+} from "../ReviewDraft.rules.ts"
 import { CellValue, ColumnText, DecisionTag, EditForm, GroupChange, Overlay, Reason, ReasonTag } from "./parts.tsx"
 import type { GroupActions, RowActions } from "./ReviewGrid.tsx"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
@@ -57,7 +56,7 @@ import type {
   ReviewColumn,
   ReviewRegionProps,
   RowView
-} from "@inventory/review/ReviewTypes"
+} from "../ReviewRegion.schema.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkProposed = CellMark.guards.proposed
@@ -164,22 +163,22 @@ const nameOf = (view: RowView, first: O.Option<ReviewColumn>): string => {
 }
 
 /** One line of context under the name: the columns the caller marked, with their labels; a code in its own face. */
-const contextOf = (view: RowView, columns: ReadonlyArray<ReviewColumn>, skip: string | undefined): ReactNode =>
+const contextOf = (view: RowView, columns: ReadonlyArray<ReviewColumn>, skip: string | undefined): React.ReactNode =>
   columns
     .filter((column) => column.context === true && column.id !== skip && cellText(view.cells, column.id) !== "")
     .slice(0, 3)
     .map((column, at) => (
-      <Fragment key={column.id}>
+      <React.Fragment key={column.id}>
         {at === 0 ? "" : " · "}
         {column.label}{" "}
         <ColumnText column={column}>{shownWith(column, cellText(view.cells, column.id), view.cells)}</ColumnText>
-      </Fragment>
+      </React.Fragment>
     ))
 
 const first = { "data-first-action": "" }
 
 /** "Why?" on a card: who made the proposal, how sure it is and its evidence, in a sheet that rises from the bottom. */
-function WhySheet(props: { readonly title: string; readonly about: string; readonly children: ReactNode }) {
+function WhySheet(props: { readonly title: string; readonly about: string; readonly children: React.ReactNode }) {
   return (
     <span>
       <Overlay
@@ -371,7 +370,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   const others = otherAnswers({ view, extra })
   const picks = O.flatMap(problem, (problem) => problem.choices)
 
-  let main: O.Option<ReactNode> = O.none()
+  let main: O.Option<React.ReactNode> = O.none()
   if (O.isSome(picks) && O.isSome(subject)) {
     // A pick with no default: every choice is the same outline button; a suggestion says so in words.
     main = O.some(
@@ -622,10 +621,10 @@ type QueueProps = {
   readonly progress: { readonly total: number; readonly left: number }
   /** A group to go through row by row. Kept by the region, so its count of decisions agrees. */
   readonly onSplit: (groupId: string) => void
-  readonly undo: ReactNode
+  readonly undo: React.ReactNode
   readonly loading: boolean
   readonly caption: string
-  readonly empty: ReactNode
+  readonly empty: React.ReactNode
   readonly cellEditor: O.Option<NonNullable<ReviewRegionProps["cellEditor"]>>
 }
 

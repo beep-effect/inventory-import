@@ -10,7 +10,7 @@ import { createColumnHelper } from "@tanstack/react-table"
 import type { ColumnDef, RowData } from "@tanstack/react-table"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import type { ReactNode } from "react"
+import type * as React from "react"
 
 import { DataTable } from "@inventory/ui/components/data-table/data-table"
 import { DataTableCards } from "@inventory/ui/components/data-table/data-table-cards"
@@ -37,7 +37,7 @@ export type RecordColumn<Row> = {
   /** Pixels. Leave it out on one column to give it the space that is left. */
   width?: number
   align?: "right"
-  cell: (row: Row) => ReactNode
+  cell: (row: Row) => React.ReactNode
   /** Shown on hover. Left out, a cell that is plain text shows its own text: the column may be too narrow for it. */
   title?: (row: Row) => string
   /** True when this row has nothing in this column: a phone card then leaves the line out. */
@@ -130,7 +130,7 @@ export function RecordsTable<Row extends RowData>(props: {
   rows: ReadonlyArray<Row>
   rowKey: (row: Row) => string
   /** Shown in place of rows when there are none. */
-  empty: ReactNode
+  empty: React.ReactNode
 }) {
   const narrow = useAtomValue(isNarrow)
   const room = useAtomValue(contentWidth)

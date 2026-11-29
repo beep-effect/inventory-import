@@ -15,7 +15,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { aggregateFailures, whatBroke } from "./proving.ts"
-import { Group } from "../src/Group/Group.aggregate.ts"
+import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import { DecidingGroup } from "../src/Review/DecidingGroup.decision.ts"
 import { UndoingGroup } from "../src/Review/UndoingGroup.decision.ts"
 

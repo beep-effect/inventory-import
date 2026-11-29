@@ -31,7 +31,7 @@ import {
   SchemaMarks,
   TermReading,
   Unmarked
-} from "../src/Pointer.ts"
+} from "@beep/vocabulary/Pointer"
 
 const $I = $VocabularyId.create("PointerTest")
 const iri = "https://example.org/library/ontology/"

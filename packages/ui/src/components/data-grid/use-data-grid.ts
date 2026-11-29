@@ -35,15 +35,7 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 // Local change: `Result`, for the `try` statement upstream has here (none in this repository).
 import * as Result from "effect/Result"
-import { useId } from "react"
-import type {
-  ComponentProps,
-  CSSProperties,
-  KeyboardEvent as ReactKeyboardEvent,
-  MouseEvent as ReactMouseEvent,
-  RefObject,
-  SyntheticEvent
-} from "react"
+import * as React from "react"
 import { toast } from "sonner"
 
 import type {
@@ -132,14 +124,14 @@ type SelectedTableState = ReturnType<typeof selectTableState>
 /** What `useDataGrid` hands `DataGrid`, as upstream's hook returned it. */
 interface DataGridState<TData extends RowData> {
   readonly table: ReactTable<DataGridFeatures, TData, SelectedTableState>
-  readonly dataGridRef: RefObject<HTMLDivElement | null>
-  readonly headerRef: RefObject<HTMLDivElement | null>
-  readonly footerRef: RefObject<HTMLDivElement | null>
-  readonly rowMapRef: RefObject<Map<number, HTMLDivElement>>
-  readonly rowVirtualizerRef: RefObject<Virtualizer<HTMLDivElement, Element> | null>
-  readonly columnVirtualizerRef: RefObject<Virtualizer<HTMLDivElement, Element> | null>
+  readonly dataGridRef: React.RefObject<HTMLDivElement | null>
+  readonly headerRef: React.RefObject<HTMLDivElement | null>
+  readonly footerRef: React.RefObject<HTMLDivElement | null>
+  readonly rowMapRef: React.RefObject<Map<number, HTMLDivElement>>
+  readonly rowVirtualizerRef: React.RefObject<Virtualizer<HTMLDivElement, Element> | null>
+  readonly columnVirtualizerRef: React.RefObject<Virtualizer<HTMLDivElement, Element> | null>
   readonly rowVirtualizerOptions: Pick<VirtualizerOptions<HTMLDivElement, Element>, "overscan">
-  readonly dataGridBodyProps: ComponentProps<"div"> & { readonly style: CSSProperties }
+  readonly dataGridBodyProps: React.ComponentProps<"div"> & { readonly style: React.CSSProperties }
   readonly columnSizeVars: { readonly [key: string]: number }
   readonly dir: Direction
   readonly adjustLayout: boolean
@@ -149,18 +141,18 @@ interface DataGridState<TData extends RowData> {
 /** One grid on screen: its boxes, its handlers (made once) and the slots that keep what upstream memoized. */
 interface Grid<TData extends RowData> {
   readonly registry: AtomRegistry.AtomRegistry
-  readonly dataGridRef: RefObject<HTMLDivElement | null>
-  readonly headerRef: RefObject<HTMLDivElement | null>
-  readonly footerRef: RefObject<HTMLDivElement | null>
-  readonly rowMapRef: RefObject<Map<number, HTMLDivElement>>
-  readonly rowVirtualizerRef: RefObject<Virtualizer<HTMLDivElement, Element> | null>
-  readonly columnVirtualizerRef: RefObject<Virtualizer<HTMLDivElement, Element> | null>
+  readonly dataGridRef: React.RefObject<HTMLDivElement | null>
+  readonly headerRef: React.RefObject<HTMLDivElement | null>
+  readonly footerRef: React.RefObject<HTMLDivElement | null>
+  readonly rowMapRef: React.RefObject<Map<number, HTMLDivElement>>
+  readonly rowVirtualizerRef: React.RefObject<Virtualizer<HTMLDivElement, Element> | null>
+  readonly columnVirtualizerRef: React.RefObject<Virtualizer<HTMLDivElement, Element> | null>
   /** The table as it was first drawn, as upstream's `tableRef` held it. */
-  readonly tableRef: RefObject<Table<DataGridFeatures, TData> | null>
-  readonly pendingFocusRef: RefObject<{ readonly cell: CellPosition; readonly shouldScroll: boolean } | null>
+  readonly tableRef: React.RefObject<Table<DataGridFeatures, TData> | null>
+  readonly pendingFocusRef: React.RefObject<{ readonly cell: CellPosition; readonly shouldScroll: boolean } | null>
   /** What the latest draw was given; `committed` is it once committed, which the handlers read, as upstream's refs. */
-  readonly rendered: RefObject<GridDraw<TData> | null>
-  readonly committed: RefObject<GridDraw<TData> | null>
+  readonly rendered: React.RefObject<GridDraw<TData> | null>
+  readonly committed: React.RefObject<GridDraw<TData> | null>
   readonly pendingEdit: Atom.Writable<PendingEdit<TData> | null>
   readonly handlers: ReturnType<typeof gridHandlers<TData>>
   readonly keep: {
@@ -169,7 +161,7 @@ interface Grid<TData extends RowData> {
     readonly options: Keep<TableOptions<DataGridFeatures, TData>>
     readonly sizes: Keep<{ readonly [key: string]: number }>
     readonly virtualizer: Keep<Pick<VirtualizerOptions<HTMLDivElement, Element>, "overscan">>
-    readonly body: Keep<ComponentProps<"div"> & { readonly style: CSSProperties }>
+    readonly body: Keep<React.ComponentProps<"div"> & { readonly style: React.CSSProperties }>
     readonly result: Keep<DataGridState<TData>>
   }
 }
@@ -414,7 +406,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     tableRef.current?.setEditingCell(null)
   }
 
-  function onCellClick(rowId: string, columnId: string, event?: ReactMouseEvent) {
+  function onCellClick(rowId: string, columnId: string, event?: React.MouseEvent) {
     if (event?.button === 2) return
 
     const currentTable = tableRef.current
@@ -459,13 +451,13 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     }
   }
 
-  function onCellDoubleClick(rowId: string, columnId: string, event?: ReactMouseEvent) {
+  function onCellDoubleClick(rowId: string, columnId: string, event?: React.MouseEvent) {
     if (event?.defaultPrevented) return
 
     startEditing(rowId, columnId)
   }
 
-  function onCellMouseDown(rowId: string, columnId: string, event: ReactMouseEvent) {
+  function onCellMouseDown(rowId: string, columnId: string, event: React.MouseEvent) {
     if (event.button === 2) return
 
     event.preventDefault()
@@ -492,7 +484,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     tableRef.current?.endCellDrag()
   }
 
-  function onCellContextMenu(rowId: string, columnId: string, event: ReactMouseEvent) {
+  function onCellContextMenu(rowId: string, columnId: string, event: React.MouseEvent) {
     event.preventDefault()
     event.stopPropagation()
 
@@ -573,7 +565,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
   // The body's handlers, made once: the hovered cell is this grid's own.
   let hoveredCellKey: string | null = null
 
-  function getEventCell(event: SyntheticEvent) {
+  function getEventCell(event: React.SyntheticEvent) {
     const container = dataGridRef.current
     const target = event.target
     if (!container || !(target instanceof Element)) return null
@@ -593,12 +585,12 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     return { rowId, columnId }
   }
 
-  function getPressedCell(event: ReactMouseEvent<HTMLElement>) {
+  function getPressedCell(event: React.MouseEvent<HTMLElement>) {
     if (getIsEventOnScrollbar(event)) return null
     return getEventCell(event)
   }
 
-  const dataGridBodyEventHandlers: ComponentProps<"div"> = {
+  const dataGridBodyEventHandlers: React.ComponentProps<"div"> = {
     onClick: (event) => {
       const cell = getPressedCell(event)
       if (!cell) return
@@ -646,7 +638,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
 
   const addRow = addRowOf(grid, focusCell)
 
-  function onRowAdd(event?: ReactMouseEvent<HTMLDivElement> | ReactKeyboardEvent<HTMLDivElement>) {
+  function onRowAdd(event?: React.MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>) {
     return addRow({ reason: "add-row-press", event }, getNavigableColumnIds().find(getIsDataColumnId))
   }
 
@@ -1661,7 +1653,7 @@ function useDataGrid<TData extends RowData>({
   onEscapeKeyDown,
   ...props
 }: UseDataGridProps<TData>): DataGridState<TData> {
-  const instance = useId()
+  const instance = React.useId()
   const grid: Grid<TData> = useAtomValue(gridInstance(instance))
   const pendingEdit = useAtomValue(grid.pendingEdit)
   const data = pendingEdit !== null && pendingEdit.from === dataProp ? pendingEdit.to : dataProp
@@ -1742,7 +1734,7 @@ function useDataGrid<TData extends RowData>({
     ...handlers.dataGridBodyEventHandlers,
     style: {
       contain: adjustLayout ? "layout paint" : "strict"
-    } satisfies CSSProperties
+    } satisfies React.CSSProperties
   }))
 
   return grid.keep.result(

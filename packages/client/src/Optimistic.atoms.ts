@@ -27,9 +27,9 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as Reactivity from "effect/reactivity/Reactivity"
-import { apiRuntime, invalidate } from "@inventory/client/Api"
-import { memberKey } from "@inventory/client/MemberAtoms"
-import { toastError } from "@inventory/client/SayError"
+import { apiRuntime, invalidate } from "./Api.atoms.ts"
+import { memberKey } from "./Member.atoms.ts"
+import { toastError } from "./SayError.rules.ts"
 
 /** One change on its way to the server, as it shows on a read: which press made it, and what it does to the value. */
 interface Pending<S> {

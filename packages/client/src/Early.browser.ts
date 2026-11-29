@@ -8,7 +8,7 @@
  */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import { request } from "@inventory/client/Http"
+import { request } from "./Http.runtime.ts"
 let started: ReadonlyArray<{ readonly path: string; readonly response: Promise<Response> }> = []
 
 /** Starts a GET of `path` (an address on this origin) now, unless one is already on its way. */

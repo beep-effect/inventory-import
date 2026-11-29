@@ -26,13 +26,7 @@ import type {
   TableState
 } from "@tanstack/react-table"
 import { cn } from "cn"
-import {
-  createContext,
-  memo,
-  // oxlint-disable-next-line no-restricted-imports -- the rows read what the grid was drawn with (file header)
-  useContext
-} from "react"
-import type { ComponentProps, Ref, RefCallback } from "react"
+import * as React from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { CellPresence, ColumnWindow, RowHeightValue } from "@inventory/ui/components/data-grid/data-grid-types"
@@ -63,7 +57,7 @@ interface RowMapRef {
   readonly current: Map<number, HTMLDivElement>
 }
 
-export const DataGridRowContext = createContext<DataGridRowContextValue | null>(null)
+export const DataGridRowContext = React.createContext<DataGridRowContextValue | null>(null)
 
 type RowRef = (node: HTMLDivElement | null) => void
 
@@ -94,7 +88,7 @@ function rowRefOf(rowMapRef: RowMapRef, index: number): RowRef {
 
 type Cleanup = () => void
 
-function setRef(ref: Ref<HTMLDivElement>, value: HTMLDivElement | null): Cleanup | undefined {
+function setRef(ref: React.Ref<HTMLDivElement>, value: HTMLDivElement | null): Cleanup | undefined {
   if (typeof ref === "function") {
     const cleanup = ref(value)
     return typeof cleanup === "function" ? cleanup : undefined
@@ -103,20 +97,20 @@ function setRef(ref: Ref<HTMLDivElement>, value: HTMLDivElement | null): Cleanup
   return undefined
 }
 
-const composedRefs = new WeakMap<RowRef, WeakMap<object, RefCallback<HTMLDivElement>>>()
+const composedRefs = new WeakMap<RowRef, WeakMap<object, React.RefCallback<HTMLDivElement>>>()
 
 /**
  * The row's own ref and the caller's, as one ref callback: the same function while both are, as Radix's
  * `useComposedRefs` gave. A cleanup one of them returns runs when the row goes; a ref that returned none is set to null.
  */
-function composedRefOf(ref: Ref<HTMLDivElement> | undefined, own: RowRef): Ref<HTMLDivElement> {
+function composedRefOf(ref: React.Ref<HTMLDivElement> | undefined, own: RowRef): React.Ref<HTMLDivElement> {
   if (ref === null || ref === undefined) return own
-  const byRef = composedRefs.get(own) ?? new WeakMap<object, RefCallback<HTMLDivElement>>()
+  const byRef = composedRefs.get(own) ?? new WeakMap<object, React.RefCallback<HTMLDivElement>>()
   composedRefs.set(own, byRef)
   const kept = byRef.get(ref)
   if (kept !== undefined) return kept
-  const refs: ReadonlyArray<Ref<HTMLDivElement>> = [ref, own]
-  const composed: RefCallback<HTMLDivElement> = (node) => {
+  const refs: ReadonlyArray<React.Ref<HTMLDivElement>> = [ref, own]
+  const composed: React.RefCallback<HTMLDivElement> = (node) => {
     const set = refs.map((each) => ({ ref: each, cleanup: setRef(each, node) }))
     if (!set.some(({ cleanup }) => cleanup !== undefined)) return undefined
     return () => {
@@ -130,7 +124,7 @@ function composedRefOf(ref: Ref<HTMLDivElement> | undefined, own: RowRef): Ref<H
   return composed
 }
 
-interface DataGridRowProps<TData extends RowData> extends ComponentProps<"div"> {
+interface DataGridRowProps<TData extends RowData> extends React.ComponentProps<"div"> {
   row: Row<DataGridFeatures, TData>
   leafColumns: Column<DataGridFeatures, TData>[]
   virtualItem: VirtualItem
@@ -138,7 +132,7 @@ interface DataGridRowProps<TData extends RowData> extends ComponentProps<"div"> 
   isScrolling: boolean
 }
 
-export const DataGridRow = memo(
+export const DataGridRow = React.memo(
   DataGridRowImpl,
   (prev, next) =>
     prev.row.id === next.row.id &&
@@ -340,7 +334,8 @@ function DataGridRowContent<TData extends RowData>({
 }
 
 function useDataGridRowContext() {
-  const context = useContext(DataGridRowContext)
+  // oxlint-disable-next-line no-restricted-properties -- the rows read what the grid was drawn with (file header)
+  const context = React.useContext(DataGridRowContext)
   if (!context) {
     throw new Error("`DataGridRow` must be rendered within `DataGrid`")
   }
@@ -360,7 +355,7 @@ interface DataGridUtilityCellProps<TData extends RowData> {
   showEndBorder: boolean
 }
 
-const DataGridUtilityCell = memo(DataGridUtilityCellImpl) as typeof DataGridUtilityCellImpl
+const DataGridUtilityCell = React.memo(DataGridUtilityCellImpl) as typeof DataGridUtilityCellImpl
 
 function DataGridUtilityCellImpl<TData extends RowData>({
   cell,

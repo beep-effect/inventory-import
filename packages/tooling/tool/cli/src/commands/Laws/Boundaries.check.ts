@@ -8,6 +8,9 @@
  *   in devDependencies too;
  * - a declared or imported workspace package the importer's row does not allow;
  * - a path into `apps/` from a package;
+ * - a relative path into another workspace (`docs/standards/imports.md`, IM-6): what another package offers comes
+ *   through its exports, by its name. A file no workspace owns (the root's configuration, `docs/`, `explorations/`)
+ *   has no name to be imported by and keeps its path;
  * - a third-party package imported but not declared by the importer (or, for what every workspace is run with, by
  *   the root: its dependencies for `src`, its devDependencies for `test` only): hoisting would let a package reach any
  *   hook or store another one installed, under its hoisted name, past the lint that refuses them by the names it
@@ -73,6 +76,10 @@ export const BoundariesFinding = S.TaggedUnion({
   IntoApps: {
     where: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
     specifier: S.String.pipe(S.annotateKey({ description: "The relative path that reaches into apps/" }))
+  },
+  OutOfPackage: {
+    where: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
+    specifier: S.String.pipe(S.annotateKey({ description: "The relative path that reaches into another package" }))
   },
   Undeclared: {
     where: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
@@ -141,6 +148,10 @@ export const boundariesSentence: (finding: BoundariesFinding) => Line = Boundari
   Refused: () => err("check-boundaries FAIL"),
   DeclaredAgainstRow: ({ name, dependency }) => err(`  ${name} declares ${dependency}, which its layer may not use`),
   IntoApps: ({ where, specifier }) => err(`  ${where} imports "${specifier}": a package never reaches into apps/`),
+  OutOfPackage: ({ where, specifier }) =>
+    err(
+      `  ${where} imports "${specifier}": a relative path never reaches into another package. Import it by that package's name, from what that package exports (imports.md, IM-6)`
+    ),
   Undeclared: ({ where, imported, name }) => err(`  ${where} imports ${imported}, which ${name} does not declare`),
   UndeclaredThirdParty: ({ where, imported, name }) =>
     err(`  ${where} imports ${imported}, which ${name} does not declare (add it where it is used)`),
@@ -414,6 +425,17 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
   const byName = R.fromEntries(A.map(workspaces, (workspace) => [String(workspace.manifest.name), workspace] as const))
+  // The workspace a path is in: the deepest whose folder holds it.
+  const ownerOf = (path: string): O.Option<string> =>
+    A.head(
+      A.sort(
+        A.filter(
+          A.map(workspaces, (workspace) => workspace.dir),
+          (dir) => Str.startsWith(`${dir}/`)(path)
+        ),
+        Order.mapInput(Order.flip(Order.Number), Str.length)
+      )
+    )
   // What the root declares is there for every workspace: its dependencies for code and tests alike, its
   // devDependencies (the test runner, the type-checker, the build's own tools) for tests only.
   const root = yield* repo.json(RootDeclared)(repo.join(repo.root, "package.json"))
@@ -639,6 +661,12 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
                   }
                   if (kind.family !== "app" && Str.startsWith(".")(specifier) && Str.includes("apps/")(specifier)) {
                     return A.of(BoundariesFinding.cases.IntoApps.make({ where, specifier }))
+                  }
+                  // Into another workspace; a file no package owns (the root's config, docs/, explorations/) has no
+                  // name to be imported by, and keeps its path (decision "import organization, round seven").
+                  const reached = ownerOf(repo.resolve(repo.dirname(file), Str.replace(/\?.*$/, "")(specifier)))
+                  if (Str.startsWith(".")(specifier) && O.isSome(reached) && reached.value !== workspace.dir) {
+                    return A.of(BoundariesFinding.cases.OutOfPackage.make({ where, specifier }))
                   }
                   const imported = packageOf(specifier)
                   if (imported === name) return A.empty<BoundariesFinding>()

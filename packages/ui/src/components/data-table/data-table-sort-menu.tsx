@@ -10,8 +10,7 @@ import { Subscribe } from "@tanstack/react-table"
 import type { ColumnSort, ReactTable, RowData, SortDirection, SortingState } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as Atom from "effect/reactivity/Atom"
-import { useId } from "react"
-import type { ComponentProps, KeyboardEvent as ReactKeyboardEvent } from "react"
+import * as React from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
@@ -96,7 +95,7 @@ const itemSelectors = Atom.family((_instance: string) =>
   Atom.make<{ readonly field: boolean; readonly direction: boolean }>({ field: false, direction: false })
 )
 
-interface DataTableSortMenuProps<TData extends RowData> extends ComponentProps<typeof PopoverContent> {
+interface DataTableSortMenuProps<TData extends RowData> extends React.ComponentProps<typeof PopoverContent> {
   table: ReactTable<DataTableFeatures, TData, unknown>
   disabled?: boolean
 }
@@ -119,9 +118,9 @@ function DataTableSortMenuContent<TData extends RowData>({
   sorting: SortingState
 }) {
   const dir = useDirection()
-  const id = useId()
-  const labelId = useId()
-  const descriptionId = useId()
+  const id = React.useId()
+  const labelId = React.useId()
+  const descriptionId = React.useId()
   const [open, setOpen] = useAtom(menuOpen(id))
   const setTrigger = useAtomSet(menuTrigger(id))
   useAtomMount(menuShortcut(id))
@@ -163,7 +162,7 @@ function DataTableSortMenuContent<TData extends RowData>({
     onSortingChange(table.initialState.sorting)
   }
 
-  function onTriggerKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
+  function onTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
     if (REMOVE_SORT_SHORTCUTS.includes(event.key.toLowerCase()) && sorting.length > 0) {
       event.preventDefault()
       onSortingReset()
@@ -266,11 +265,13 @@ function DataTableSortItem({
   const directionListboxId = `${sortItemId}-direction-listbox`
   const label = columnLabels.get(sort.id) ?? sort.id
 
-  const [{ field: showFieldSelector, direction: showDirectionSelector }, setSelectors] = useAtom(itemSelectors(useId()))
+  const [{ field: showFieldSelector, direction: showDirectionSelector }, setSelectors] = useAtom(
+    itemSelectors(React.useId())
+  )
   const setShowFieldSelector = (open: boolean) => setSelectors((previous) => ({ ...previous, field: open }))
   const setShowDirectionSelector = (open: boolean) => setSelectors((previous) => ({ ...previous, direction: open }))
 
-  function onItemKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+  function onItemKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
       return
     }

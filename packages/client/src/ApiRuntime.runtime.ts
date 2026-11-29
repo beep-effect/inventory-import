@@ -15,7 +15,7 @@ import type * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Schedule from "effect/Schedule"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import { RequestId } from "@inventory/kernel/Ids"
-import { isTransient } from "@inventory/client/SayError"
+import { isTransient } from "./SayError.rules.ts"
 
 /** Runs one program against the API as a Promise, for what runs outside an atom; a typed API error rejects as itself. */
 export type Call<Client> = <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Promise<A>

@@ -14,8 +14,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { progressKey, SavedProgress } from "@inventory/review/SavedProgress"
-import type { ProgressScope } from "@inventory/review/SavedProgress"
+import { progressKey, SavedProgress } from "./SavedProgress.schema.ts"
+import type { ProgressScope } from "./SavedProgress.schema.ts"
 import { keptRuntime } from "./internal/keptStore.ts"
 
 // The chosen file, kept as a Blob in IndexedDB: a whole spreadsheet does not fit localStorage, and a Blob is stored

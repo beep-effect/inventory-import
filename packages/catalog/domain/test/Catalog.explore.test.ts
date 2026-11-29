@@ -22,7 +22,7 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import { CatalogApi } from "../src/Catalog.api.ts"
-import { Catalog } from "../src/Catalog.model.ts"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 
 /** How many commands deep every sequence goes, as in `Catalog.verify.test.ts`: an undo takes three to reach. */
 const DEPTH = 3

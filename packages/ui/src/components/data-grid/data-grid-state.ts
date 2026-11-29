@@ -11,7 +11,7 @@
  * @packageDocumentation
  */
 import type { RowData, Table } from "@tanstack/react-table"
-import type { RefObject } from "react"
+import type * as React from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 
@@ -74,7 +74,7 @@ export function afterCommitOf<TData extends RowData>(
  * is replaced or taken back: where upstream's mount effects added listeners to the element, and their cleanups. It
  * runs in the commit that attaches the element, so nothing depends on when a store's subscribers are told.
  */
-export function onScreenRef<T>(start: (node: T) => () => void): RefObject<T | null> {
+export function onScreenRef<T>(start: (node: T) => () => void): React.RefObject<T | null> {
   let node: T | null = null
   let stop: (() => void) | null = null
   return {

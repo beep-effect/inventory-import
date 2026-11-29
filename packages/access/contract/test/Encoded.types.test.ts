@@ -5,18 +5,18 @@
  * @packageDocumentation
  */
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/Activity/AuditTrail.read.ts"
-import type * as M1 from "../src/People/People.payload.ts"
-import type * as M2 from "../src/People/People.rejection.ts"
-import type * as M3 from "../src/People/Person.read.ts"
-import type * as M4 from "../src/People/values/EmailToFind.value.ts"
-import type * as M5 from "../src/Session/SessionState.read.ts"
-import type * as M6 from "../src/Session/values/Membership.value.ts"
-import type * as M7 from "../src/Session/values/OrganizationChoice.value.ts"
-import type * as M8 from "../src/Session/values/SignInFeatures.value.ts"
-import type * as M9 from "../src/Session/values/TestAccount.value.ts"
-import type * as M10 from "../src/Session/values/TestAccountsOffer.value.ts"
-import type * as M11 from "../src/values/AccountEmail.value.ts"
+import type * as M0 from "@inventory/access-contract/Activity/AuditTrail.read"
+import type * as M1 from "@inventory/access-contract/People/People.payload"
+import type * as M2 from "@inventory/access-contract/People/People.rejection"
+import type * as M3 from "@inventory/access-contract/People/Person.read"
+import type * as M4 from "@inventory/access-contract/People/values/EmailToFind.value"
+import type * as M5 from "@inventory/access-contract/Session/SessionState.read"
+import type * as M6 from "@inventory/access-contract/Session/values/Membership.value"
+import type * as M7 from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import type * as M8 from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import type * as M9 from "@inventory/access-contract/Session/values/TestAccount.value"
+import type * as M10 from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
+import type * as M11 from "@inventory/access-contract/values/AccountEmail.value"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

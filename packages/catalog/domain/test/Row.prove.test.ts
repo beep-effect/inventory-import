@@ -16,7 +16,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { aggregateFailures, whatBroke } from "./proving.ts"
-import { Row } from "../src/Row/Row.aggregate.ts"
+import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 
 layer(NodeServices.layer)("Row", (it) => {
   it.effect(

@@ -17,7 +17,7 @@ import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { draftOf } from "../src/Draft.atoms.ts"
 import { emptyDraft, startAgain } from "../src/Draft.state.ts"
 import type { Draft, Side } from "../src/Draft.state.ts"
-import { importTable, openImports, openWorkbook, removeImport } from "../src/Imports.atoms.ts"
+import { importTable, openImports, openWorkbook, removeImport } from "@inventory/catalog-web/Imports"
 import { importNo, registryWith, viewAt } from "./support/catalog.ts"
 
 // Removing reads the browser's address (it leaves one that names the import: `RemoveImportAddress.test.ts`); here it

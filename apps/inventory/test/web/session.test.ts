@@ -23,9 +23,8 @@ import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { createElement, isValidElement } from "react"
-import type { ReactNode } from "react"
-import { renderToStaticMarkup } from "react-dom/server"
+import * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 import { inNoOrganization, nobody, openPage, signedInAs, pageStart } from "./support/page.ts"
 
@@ -425,15 +424,17 @@ describe("the workspace", () => {
   /** What the sign-in gate draws: the workspace, with the key it is drawn under (if any), or none for anything else. */
   const gate = Effect.fnUntraced(function* (t: { readonly registry: AtomRegistry.AtomRegistry }) {
     const { SignedIn } = yield* Effect.promise(() => import("../../src/web/components/app/SignedIn.component.tsx"))
-    const seen = MutableRef.make<ReactNode>(undefined)
+    const seen = MutableRef.make<React.ReactNode>(undefined)
     // The gate's own element, read where its hooks run; it is drawn only when it is not the workspace's.
-    const Probe = (): ReactNode => {
+    const Probe = (): React.ReactNode => {
       MutableRef.set(seen, SignedIn({ title: "Inventory import", children: "WORKSPACE" }))
       return null
     }
-    renderToStaticMarkup(createElement(RegistryContext, { value: t.registry }, createElement(Probe)))
+    ReactDOMServer.renderToStaticMarkup(
+      React.createElement(RegistryContext, { value: t.registry }, React.createElement(Probe))
+    )
     const drawn = MutableRef.get(seen)
-    return isValidElement<{ readonly children?: ReactNode }>(drawn) && drawn.props.children === "WORKSPACE"
+    return React.isValidElement<{ readonly children?: React.ReactNode }>(drawn) && drawn.props.children === "WORKSPACE"
       ? O.some(O.fromNullOr(drawn.key))
       : O.none()
   })

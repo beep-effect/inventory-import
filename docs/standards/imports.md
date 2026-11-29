@@ -7,7 +7,7 @@ status: draft
 ---
 
 My rules, 2026-11-29 (decision log: `explorations/ideal-architecture/DECISIONS.md`, "import organization", rounds
-one to three; the work is `goals/import-organization`). A reader sees what a file depends on, layer by layer, before
+one to seven; the work is `goals/import-organization`). A reader sees what a file depends on, layer by layer, before
 reading a line of it, and a path says whether it stays inside its package. The Effect rules (one path, one name) are
 [effect-imports.md](effect-imports.md), EI-1 to EI-5; these sit beside them.
 
@@ -58,7 +58,9 @@ does. Checked by `laws module-headers` (to build).
 ## IM-3. The names in braces are sorted
 
 `import { MemberId, OrganizationId } from "@inventory/kernel/Ids"`, case first, as the lines are. Checked by oxlint's
-`sort-imports` (`ignoreDeclarationSort`: the lines are IM-1's) in its own `.oxlintrc` (to build); `--fix` repairs it.
+`sort-imports` (`ignoreDeclarationSort`: the lines are IM-1's) in `.oxlintrc.sort-imports.jsonc`
+(`bun run sort-imports:check`; `bun run sort-imports:fix` repairs it), part of `bun run check` from the pull request
+that sorts the names (to build). oxfmt's `sortImports` orders the lines and leaves the names in braces alone.
 
 ## IM-4. A test imports its package by name
 
@@ -69,20 +71,23 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 ```
 
 A file the package does not export (`src/**/internal/`) is imported by its relative path, and so is an app's
-`src`, which exports nothing. Checked by `laws imports` (to build).
+`src`, which exports nothing. Checked by `laws imports` (`bun run imports:check`); `bun run imports:fix` writes the
+name.
 
 ## IM-5. Inside a package, a relative path
 
 A file of a package's `src` reaches another file of the same package by a relative path, never by the package's own
 name; the name is for its consumers and its tests. The shadcn registry components of `@inventory/ui`
-(`src/components/`, `src/hooks/`) keep the aliases `components.json` writes. Checked by `laws imports` (to build).
+(`src/components/`, `src/hooks/`) keep the aliases `components.json` writes. Checked by `laws imports`;
+`bun run imports:fix` writes the path.
 
 ## IM-6. No relative path leaves its package
 
-A relative path never climbs out of the package it is written in. What another package's file offers comes through
-that package's exports, by its name: the gallery imports `@inventory/review/fixtures/jobs`, which the package
-exports from its `test/fixtures/`. Checked by
-`laws boundaries` (to build).
+A relative path never climbs out of the package it is written in into another one. What another package's file offers
+comes through that package's exports, by its name: the gallery imports `@inventory/review/fixtures/jobs`, which the
+package exports from its `test/fixtures/`. A file no package owns (the root's `vitest.shared.ts`, a document of
+`docs/` or `explorations/` read as text with `?raw`) has no name to be imported by and keeps its path (round seven).
+Checked by `laws boundaries` (`bun run boundaries:check`).
 
 ## IM-7. React and react-dom are imported whole
 
@@ -96,10 +101,14 @@ import * as ReactDOMStatic from "react-dom/static"
 ```
 
 written `React.lazy`, `React.ReactNode`, `ReactDOMClient.createRoot`: one module, one name, as EI-1 holds for Effect and as the shadcn components
-write it. Checked by `laws imports` (to build).
+write it. Checked by `laws imports`; `bun run imports:fix` writes each use through the module's name. The hooks the
+atoms rule refuses are refused where they are used, `React.useEffect` and a hook taken out of `React` by
+destructuring, by `no-restricted-properties` in `.oxlintrc.atoms.jsonc` (round seven); an exception says why on the
+line above the use.
 
 ## IM-8. In the app, `@/` when an import leaves its folder
 
 In the app's web code (`apps/inventory/src/web`), an import that leaves its own folder is written from `@/`, as shadcn
 writes it (`apps/inventory/components.json`), with no extension, as a package path is written (`@/lib/Api.runtime`);
-a file beside it is `./`, with its extension. Checked by `laws imports` (to build).
+a file beside it is `./`, with its extension. A path below its folder may be written either way. Checked by
+`laws imports`; `bun run imports:fix` writes the path.

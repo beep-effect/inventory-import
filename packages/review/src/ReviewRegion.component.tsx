@@ -2,7 +2,7 @@ import { ReviewText } from "./internal/ReviewText.rules.ts"
 import * as S from "effect/Schema"
 import { facetColumn } from "./internal/facetColumn.ts"
 import { platform, byId } from "./internal/browser.ts"
-import { ColumnMatch } from "@inventory/review/ReviewTypes"
+import { ColumnMatch } from "./ReviewRegion.schema.ts"
 import {
   CheckIcon,
   CircleHelpIcon,
@@ -20,8 +20,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { useAtomMount, useAtomSet, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { Suspense, useId, useRef } from "react"
-import type { ReactNode } from "react"
+import * as React from "react"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   AlertDialog,
@@ -53,7 +52,7 @@ import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-gr
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 import { saveCsv } from "@inventory/ui/SaveFile"
-import { confirmLine, heldLine, importSummary, Primary, primary, result } from "@inventory/review/ReviewDraft"
+import { confirmLine, heldLine, importSummary, Primary, primary, result } from "./ReviewDraft.rules.ts"
 import { PhoneDrawer, regionLayout } from "./internal/parts.tsx"
 import { ReviewGrid } from "./internal/ReviewGrid.tsx"
 import { GridScope } from "./internal/ReviewGrid.atoms.ts"
@@ -61,8 +60,8 @@ import { ReviewQueue } from "./internal/ReviewQueue.tsx"
 import { WorkList } from "./internal/WorkList.tsx"
 import { Density, density as keptDensity, RegionScope, TableScope } from "./ReviewRegion.atoms.ts"
 import type { Region, RegionInput, RegionTable, RegionUi } from "./ReviewRegion.atoms.ts"
-import { FilterId } from "@inventory/review/ReviewTypes"
-import type { ReviewRegionProps, RowView } from "@inventory/review/ReviewTypes"
+import { FilterId } from "./ReviewRegion.schema.ts"
+import type { ReviewRegionProps, RowView } from "./ReviewRegion.schema.ts"
 import { ActivityPanel } from "./internal/region/ActivityPanel.tsx"
 import { ToolButton } from "./internal/region/ToolButton.tsx"
 
@@ -117,7 +116,7 @@ export function ReviewRegion(props: ReviewRegionProps) {
     readOnly = deciding,
     onAct = noActs
   } = props
-  const id = useId()
+  const id = React.useId()
   return (
     <RegionScope.Provider
       value={{
@@ -185,7 +184,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const grid = useAtomValue(GridScope.use())
   const layout = useAtomValue(regionLayout)
   const narrow = layout === "narrow"
-  const titleId = useId()
+  const titleId = React.useId()
   const loading = props.state === "loading"
   const failed = props.state === "error"
   const readOnly = useAtomValue(region.input.readOnly)
@@ -234,8 +233,8 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const chooseDensity = useAtomSet(keptDensity)
   const main = primary({ columns, counts, noun: props.noun, closing: O.fromNullishOr(props.closingLabel), words })
 
-  const importButton = useRef<HTMLButtonElement>(null)
-  const activityReturn = useRef<HTMLButtonElement>(null)
+  const importButton = React.useRef<HTMLButtonElement>(null)
+  const activityReturn = React.useRef<HTMLButtonElement>(null)
   const { run, step } = regionTable
 
   const chooseFilter = (next: FilterId) => {
@@ -314,7 +313,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       Show all {whole.format(counts.total)}
     </Button>
   )
-  const empty: ReactNode =
+  const empty: React.ReactNode =
     rows.length === 0 ? (
       <Empty>
         <EmptyHeader>
@@ -726,7 +725,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   )
 
   const confirmStep = narrow ? (
-    <Suspense fallback={null}>
+    <React.Suspense fallback={null}>
       <PhoneDrawer
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
@@ -746,7 +745,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       >
         <div className="px-4">{summary}</div>
       </PhoneDrawer>
-    </Suspense>
+    </React.Suspense>
   ) : (
     <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
       <AlertDialogContent onCloseAutoFocus={backToImport}>

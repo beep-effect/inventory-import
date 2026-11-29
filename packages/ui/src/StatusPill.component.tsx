@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type * as React from "react"
 import { cn } from "cn"
 
 const tones = {
@@ -16,8 +16,8 @@ export type Tone = keyof typeof tones
 /** A small status label. Colour is never the only signal: always pass words, and an icon where it helps. */
 export function StatusPill(props: {
   readonly tone: Tone
-  readonly icon?: ReactNode
-  readonly children: ReactNode
+  readonly icon?: React.ReactNode
+  readonly children: React.ReactNode
   readonly className?: string
 }) {
   return (

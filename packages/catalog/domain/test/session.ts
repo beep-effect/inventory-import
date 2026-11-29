@@ -12,11 +12,11 @@ import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import { CurrentActor } from "../src/Actor/Actor.context.ts"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import type { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Session } from "../src/Actor/Session.middleware.ts"
-import { CatalogHandlers } from "../src/Catalog.model.ts"
-import { itemRowsMemory } from "../src/Item/ItemRowStore.memory.ts"
+import { CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 
 /**
  * What a session given outright says of itself in its log lines. It is a string the Layer carries when it runs, so
