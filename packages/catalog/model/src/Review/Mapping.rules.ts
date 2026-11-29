@@ -105,11 +105,15 @@ export const matchColumns = (input: {
   )
   const totals = totalRowNumbers({ table, skuColumn })
   const itemRows = A.filter(table.rows, (row) => !A.contains(totals, row.rowNumber))
-  const pick = (column: StagedColumn): ColumnPick => ({
-    index: column.index,
-    header: column.label,
-    examples: A.take(A.dedupe(A.getSomes(A.map(itemRows, (row) => filledAt(row, column.index)))), 3)
-  })
+  const pick = (column: StagedColumn): ColumnPick =>
+    ColumnPick.make(
+      {
+        index: column.index,
+        header: column.label,
+        examples: A.take(A.dedupe(A.getSomes(A.map(itemRows, (row) => filledAt(row, column.index)))), 3)
+      },
+      { disableChecks: true }
+    )
   return A.map(picked, ({ field, column, how }): ColumnMatch => {
     const found = O.map(column, pick)
     // A heading that named a column always has one; without it the field is simply not matched.

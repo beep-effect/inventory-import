@@ -1,3 +1,5 @@
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { dual } from "effect/Function"
 import { assertTrue } from "@effect/vitest/utils"
 // A match and another person's write that fall into each other, on the real handlers and SQL, a fresh D1. Benjamin's
@@ -236,11 +238,11 @@ const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable => (
   kind: "csv",
   sheet: O.none(),
   headerRowNumber: 1,
-  columns: A.map(A.zip(headings, letters), ([label, letter], index) => ({ index, letter, label })),
+  columns: A.map(A.zip(headings, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
   notes: [],
   rows: A.map(lines, (line, index) => ({
     rowNumber: index + 2,
-    cells: A.map(headings, (heading) => ({ text: line[heading], shown: O.none() }))
+    cells: A.map(headings, (heading) => StagedCell.make({ text: line[heading], shown: O.none() }))
   }))
 })
 const item = {

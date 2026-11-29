@@ -1,3 +1,4 @@
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { assertExitFailure, assertTrue } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 import { expect, layer } from "@effect/vitest"
@@ -29,7 +30,7 @@ const head = (fileName: string) => ({
   kind: "csv",
   sheet: null,
   headerRowNumber: 1,
-  columns: [{ index: 0, letter: "A", label: "Code" }],
+  columns: [StagedColumn.make({ index: 0, letter: "A", label: "Code" })],
   notes: []
 })
 const begin = (fileName: string) => ({ key: `key-${fileName}`, head: head(fileName), rowCount: 1, chunkCount: 1 })

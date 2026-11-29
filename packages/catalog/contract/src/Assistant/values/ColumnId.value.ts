@@ -5,3 +5,9 @@ import * as S from "effect/Schema"
 export const ColumnId = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate({
   description: "A column's id, exactly as the catalog names it"
 })
+/** The decoded value of `ColumnId`. */
+export type ColumnId = typeof ColumnId.Type
+/** `ColumnId` as it is written and sent. */
+export declare namespace ColumnId {
+  export type Encoded = string
+}

@@ -37,3 +37,7 @@ export const EmailToFind = S.Trim.pipe(
  * @category models
  */
 export type EmailToFind = typeof EmailToFind.Type
+/** `EmailToFind` as it is written and sent. */
+export declare namespace EmailToFind {
+  export type Encoded = string
+}
