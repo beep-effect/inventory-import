@@ -1,0 +1,112 @@
+---
+type: Standard
+title: Service and generator shapes
+description: A service's shape is a named interface and its layers name each member; every Effect.fn generator states its return type; every named generator of two values or more is dual; each held by a law whose ledger only falls.
+tags: [effect, engineering]
+status: draft
+---
+
+My rules, 2026-11-29 (goals/shape-rules, R1 to R3; the schema rules R4 to R6 are SF-9 in
+[schema-first.md](schema-first.md)). A reader who opens a service sees its whole contract in one interface, finds
+each member's implementation under that member's name, reads what every generator returns without hovering it, and
+can pipe every function that acts on a value.
+
+In the examples, `Effect` is `effect/Effect`, `Layer` is `effect/Layer`, `Context` is `effect/Context`, and `dual`
+comes from `effect/Function`.
+
+## SH-1. A service's shape is a named interface, and its layers name each member
+
+The shape is `export interface XShape { … }`, declared beside the service with a doc comment on each member. The
+service is `class X extends Context.Service<X, XShape>()("…")`, never with an object type written in its type
+arguments. Every layer that builds `X` (`Layer.effect`, `Layer.succeed`, `Layer.sync`, a static twin such as
+`Answerer.off`, a memory layer, a test's layer) writes each member as its own `const member: XShape["member"] = …`
+and ends `return X.of({ member, … })`, with shorthand properties only and no logic inside `X.of(…)`. A layer of plain
+values that needs no Effect is `Layer.sync(X, () => { … })`, so its members are named inside it.
+
+```ts
+export interface AnswererShape {
+  /** Whether a model can be asked now. */
+  readonly status: ModelAvailability
+  /** One structured answer, decoded through `schema`. */
+  readonly ask: {
+    <Sc extends AnswerSchema>(schema: Sc): (self: ModelQuestion) => Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>
+    <Sc extends AnswerSchema>(self: ModelQuestion, schema: Sc): Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>
+  }
+}
+
+export class Answerer extends Context.Service<Answerer, AnswererShape>()("@inventory/catalog-model/Answer/Answerer") {}
+
+export const AnswererOpenRouter = Layer.effect(
+  Answerer,
+  Effect.gen(function* () {
+    const openRouter = yield* OpenRouter
+    const status: AnswererShape["status"] = availabilityOf(openRouter.status)
+    const ask: AnswererShape["ask"] = dual(
+      2,
+      Effect.fnUntraced(function* <Sc extends AnswerSchema>(
+        self: ModelQuestion,
+        schema: Sc
+      ): Effect.fn.Return<ModelAnswered<Sc["Type"]>, AiUnavailable> {
+        return yield* askModel(openRouter, { question: self, schema })
+      })
+    )
+    return Answerer.of({ status, ask })
+  })
+)
+```
+
+Check: `bun run beep laws service-shape` (`service-shape:check`, in `bun run check`) refuses a service whose second type
+argument is not the interface `XShape` of its own file, a layer whose service is not built by `X.of({ … })`, and a
+member of it that is not shorthand for a `const` typed `XShape["member"]`. A layer it cannot follow (a service made
+by a helper, `Layer.effect(X, Effect.map(…))`) is not read.
+
+## SH-2. Every generator states its return type
+
+Every `Effect.fn` and `Effect.fnUntraced` generator is written `function* (…): Effect.fn.Return<A, E, R> { … }`,
+with what it returns, how it fails and what it needs. This holds even where `XShape["member"]` already fixes the
+type: the line says it where the body is read.
+
+```ts
+export const pageOf = Effect.fn("Items.pageOf")(function* (
+  query: ItemQuery
+): Effect.fn.Return<ItemPage, ItemsUnavailable, ItemStore> {
+  const store = yield* ItemStore
+  return yield* store.page(query)
+})
+```
+
+Check: `bun run beep laws fn-return` (`fn-return:check`) refuses a generator handed to `Effect.fn` or
+`Effect.fnUntraced` whose return type is not `Effect.fn.Return<…>`. A function that is not a generator is not read.
+
+## SH-3. Every named generator of two values or more is dual
+
+A generator given a name (a `const`, or a service member through SH-1's `const`) that takes two values or more is
+`dual`, whatever its values are called, so it can be piped. The first value is the one it acts on (`self` in a
+service member). Its two signatures are written on the const: SH-1's `XShape["member"]`, or an overload type. An
+optional or a rest value becomes one required options value, so `dual(2, …)` stays exact. A generator handed to a
+call as an argument (`Effect.forEach(rows, Effect.fnUntraced(…))`) is outside the rule: the call sets its order.
+
+```ts
+export const markRow: {
+  (decision: Decision): (self: Row) => Effect.Effect<Row, RowRefused>
+  (self: Row, decision: Decision): Effect.Effect<Row, RowRefused>
+} = dual(
+  2,
+  Effect.fn("Review.markRow")(function* (self: Row, decision: Decision): Effect.fn.Return<Row, RowRefused> {
+    return yield* decide(self, decision)
+  })
+)
+```
+
+Check: `bun run beep laws dual` (`dual:check`) holds this with the older rule on helpers that name their subject
+`self`, `cause`, `error` or `input`. The older rule's places are in `ledgers/dual.json`; this rule's, the named
+generators it adds, are in `ledgers/dual-generators.json`, so main's list is not refused for the files the wider
+reader finds.
+
+## The laws' lists
+
+Each law reads every code file git would commit but `.agents/`, `.codex/`, `scratchpad/`, `vendor/` and the files
+beep-effect's kit holds by their hashes. Each has a ledger in `packages/tooling/tool/cli/ledgers/` naming a file with
+its number of places, which only falls and is compared with main's (`docs/laws.md`). An old place in a file you are
+changing is not yours to clean unless the task says so; a new one is refused. The sweep that empties the ledgers is
+goals/shape-rules.
