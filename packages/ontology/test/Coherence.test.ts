@@ -1,12 +1,16 @@
-// Gate 4, vocabulary coherence (report 14 section 6.4): the kernel's vocabulary literal, decoded strictly, the
-// committed exception list and the decision log's headings give no finding. The gate reads the three real inputs,
-// never copies of them: the literal from `@inventory/kernel/Terms`, the list from `exceptions/no-gist-parent.json`
-// and `explorations/erp-ontology/DECISIONS.md` as text. The log lives outside this package, so `turbo.json` names it
-// among the test's inputs; an edit to any of the three runs this file again.
-//
-// The planted mistake and the C12 negative are copies of the literal made in the test: no committed input changes.
-// So are the party slice's constructs (PLAN, step 2): a copy of the literal holding each of them, with a copy of the
-// list that adds `Party`'s entry, read beside the real log, and that copy with one mistake planted per new rule.
+/**
+ * Gate 4, vocabulary coherence (report 14 section 6.4): the kernel's vocabulary literal, decoded strictly, the
+ * committed exception list and the decision log's headings give no finding. The gate reads the three real inputs,
+ * never copies of them: the literal from `@inventory/kernel/Terms`, the list from `exceptions/no-gist-parent.json`
+ * and `explorations/erp-ontology/DECISIONS.md` as text. The log lives outside this package, so `turbo.json` names it
+ * among the test's inputs; an edit to any of the three runs this file again.
+ *
+ * The planted mistake and the C12 negative are copies of the literal made in the test: no committed input changes.
+ * So are the party slice's constructs (PLAN, step 2): a copy of the literal holding each of them, with a copy of the
+ * list that adds `Party`'s entry, read beside the real log, and that copy with one mistake planted per new rule.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { Vocabulary } from "@beep/vocabulary/Model"
 import { coherenceFindings, decisionHeadings, ExceptionList, type Finding } from "@beep/vocabulary/Rules"

@@ -1,9 +1,13 @@
-// `bun run reason`, gate 9: the machine `src/Reason.service.ts` asks its questions of, and nothing else. It finds the Javas
-// (JAVA_HOME, then `java` on the PATH, then each folder of /usr/lib/jvm, so a machine whose default Java is newer
-// still finds the pinned one), keeps the jar outside the repository, under the user's cache folder by its release,
-// fetches it from the pinned address when it is not there, and runs ROBOT on one document at a time in a temporary
-// folder it removes. What a run must come to, and every refusal, is decided in `src/Reason.service.ts`. The script exits 1
-// when the gate fails: it never skips.
+/**
+ * `bun run reason`, gate 9: the machine `src/Reason.service.ts` asks its questions of, and nothing else. It finds the Javas
+ * (JAVA_HOME, then `java` on the PATH, then each folder of /usr/lib/jvm, so a machine whose default Java is newer
+ * still finds the pinned one), keeps the jar outside the repository, under the user's cache folder by its release,
+ * fetches it from the pinned address when it is not there, and runs ROBOT on one document at a time in a temporary
+ * folder it removes. What a run must come to, and every refusal, is decided in `src/Reason.service.ts`. The script exits 1
+ * when the gate fails: it never skips.
+ *
+ * @packageDocumentation
+ */
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as A from "effect/Array"
