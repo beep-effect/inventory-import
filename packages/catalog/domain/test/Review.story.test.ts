@@ -16,7 +16,9 @@ import { Story } from "@alchemy.run/domain/Story"
 import { it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { AgentRun } from "@inventory/kernel/AgentRun"
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 import { CurrentActor } from "../src/Actor/Actor.context.ts"
 import type { Actor } from "../src/Actor/Actor.context.ts"
@@ -78,12 +80,12 @@ const row7 = Row.ref(`${id}/row-7`)
 const row12 = Row.ref(`${id}/row-12`)
 const g1 = Group.ref(`${id}/g1`)
 
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-const dana: Actor = { organizationId: "org_prairie", memberId: "dana", role: "editor" }
-const admin: Actor = { organizationId: "org_prairie", memberId: "ada", role: "admin" }
+const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
+const dana: Actor = { organizationId: "org_prairie", memberId: "dana", role: "editor", agent: O.none() }
+const admin: Actor = { organizationId: "org_prairie", memberId: "ada", role: "admin", agent: O.none() }
 const anaViewer: Actor = { ...ana, role: "viewer" }
 // An admin of another organization: a role is no key to an organization's imports.
-const oli: Actor = { organizationId: "org_other", memberId: "oli", role: "admin" }
+const oli: Actor = { organizationId: "org_other", memberId: "oli", role: "admin", agent: O.none() }
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   rows: 200,
@@ -338,11 +340,34 @@ it.effect("a suggestion is recorded as its asker's and changes no number; a view
     Story.given(life, staged),
     Story.provide(CurrentActor, dana),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
-    Story.then(life, SuggestionRecorded.Event.make({ by: "dana" })),
+    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.none() })),
     // The next change is still number 1.
     Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
     Story.then(life, ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "dana" })),
     Story.provide(CurrentActor, anaViewer),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.rejected(NotPermitted.make({ required: "editor" }))
+  )
+)
+// The Suggestions agent as the suggestions' handler runs it (`suggester` in `Suggestion/Suggestions.handler.ts`).
+const suggestions = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
+// An agent acts for the person: the suggestion is recorded as theirs and names the agent, a person's own ask names
+// none, and an agent held at viewer asks for nothing, whatever the person's role.
+it.effect("a suggestion the Suggestions agent asks for names it beside the person; one asked alone names none", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, { ...dana, agent: O.some(suggestions) }),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.some("Suggestions") })),
+    Story.provide(CurrentActor, dana),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.none() }))
+  )
+)
+it.effect("an agent held at viewer asks for no suggestion, though the person it acts for is an editor", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, { ...dana, agent: O.some(AgentRun.make({ agent: "Suggestions", maxRole: "viewer" })) }),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.rejected(NotPermitted.make({ required: "editor" }))
   )

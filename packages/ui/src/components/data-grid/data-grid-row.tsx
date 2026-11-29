@@ -11,6 +11,7 @@
  */
 "use client"
 
+import * as Str from "effect/String"
 import { useAtomValue } from "@effect/atom-react"
 import type { VirtualItem } from "@tanstack/react-virtual"
 
@@ -263,7 +264,7 @@ function DataGridRowContent<TData extends RowData>({
 
         const isCellFocused = focusedColumnId === columnId
         const isCellEditing = editingColumnId === columnId
-        const isCellSelected = cellSelectionKey !== "" && cell.getIsSelected()
+        const isCellSelected = Str.isNonEmpty(cellSelectionKey) && cell.getIsSelected()
         const isUtilityCell = !getIsDataColumn(cell.column)
 
         const isSearchMatch = searchMatchColumns?.has(columnId) ?? false

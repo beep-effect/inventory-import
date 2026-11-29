@@ -1,3 +1,9 @@
+/**
+ * The signed-in sidebar, with the organization switcher, page links and account menu.
+ * The one thing a reader must not break: switching organizations drops the old organization's import and filters.
+ *
+ * @packageDocumentation
+ */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
@@ -223,7 +229,7 @@ function UserMenu() {
   const offered = O.flatMap(features, (known) =>
     O.flatMap(known.testAccounts, (accounts) => {
       const others = A.filter(accounts.accounts, (account) => !O.contains(email, account.email))
-      return others.length === 0 ? O.none() : O.some({ password: accounts.password, others })
+      return A.isReadonlyArrayEmpty(others) ? O.none() : O.some({ password: accounts.password, others })
     })
   )
   const who = (

@@ -152,7 +152,7 @@ const quotedValue = /(?<=^|[\s(])"((?:(?!(?<=[\s(])"(?![\s.,;:)]|$))[\s\S])*)"(?
 // How many of a cell's characters, from its start, `said` shows: all of a short one, the first ones of a long one.
 const headOf = (cell: string): number => {
   const parts = saidParts(cell)
-  return parts.length === "" ? parts.text.length : parts.text.length - 1
+  return Str.isEmpty(parts.length) ? parts.text.length : parts.text.length - 1
 }
 
 // A reason read with its cells where `separator` puts them (each odd part of the split), each said again as the

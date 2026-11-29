@@ -1,4 +1,10 @@
 /**
+ * Types for the import walk that tells Tailwind which browser sources to scan.
+ * The one thing a reader must not break: resolve workspace imports through their exact package exports.
+ *
+ * @packageDocumentation
+ */
+/**
  * Every file under `root`, or inside one of the workspace `packages` (name to folder), reachable from `entry` by
  * static or dynamic imports, `@/` meaning `alias` and a package specifier meaning the file its exact export names.
  */

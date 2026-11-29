@@ -5,6 +5,7 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 /** A card was written by this person. */
 export class CardWritten extends Domain.Event("CardWritten", { by: S.String }) {}
@@ -15,7 +16,7 @@ export class Card extends Domain.Aggregate("Card", {
   state: S.Struct({ by: S.String }),
   initial: { by: "" },
   transitions: {
-    ACardKeepsItsAuthor: ({ before, after }) => before.by === "" || after.by === before.by
+    ACardKeepsItsAuthor: ({ before, after }) => Str.isEmpty(before.by) || after.by === before.by
   },
   events: [CardWritten],
   evolve: {

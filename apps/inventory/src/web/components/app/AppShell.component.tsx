@@ -1,3 +1,9 @@
+/**
+ * The frame shared by sign-in and the signed-in pages.
+ * The one thing a reader must not break: the skip link must reach the main content in both layouts.
+ *
+ * @packageDocumentation
+ */
 import { useAtom, useAtomSet } from "@effect/atom-react"
 import type { ReactNode } from "react"
 import { Separator } from "@inventory/ui/components/separator"

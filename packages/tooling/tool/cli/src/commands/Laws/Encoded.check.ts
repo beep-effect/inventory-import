@@ -156,7 +156,8 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
   const hashed = yield* hashedKitFiles()
   const tracked = A.filter(
     Str.split("\0")(git.stdout),
-    (file) => file !== "" && !A.some(shapesLeftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
+    (file) =>
+      Str.isNonEmpty(file) && !A.some(shapesLeftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
   )
   const packages = A.sort(
     A.flatMap(tracked, (file) =>

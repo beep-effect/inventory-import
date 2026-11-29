@@ -34,7 +34,8 @@ before calling a screen done.
 own path under its one name (`import * as O from "effect/Option"`, `import * as HttpClient from
 "effect/http/HttpClient"`), never from `"effect"` or a folder of modules such as `effect/http`; only `pipe`, `flow`,
 `identity` and `dual` are picked by name, from `effect/Function`. `bun run check` fails on anything else and prints
-the line to write; `bun run imports:fix` repairs code.
+the line to write; `bun run imports:fix` repairs code. The order of the imports, which path reaches which file, React and the app's `@/` follow
+`docs/standards/imports.md` (IM-1 to IM-8).
 
 ## How we work
 

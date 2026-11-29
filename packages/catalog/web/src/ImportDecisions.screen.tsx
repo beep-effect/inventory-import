@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import { answerOf } from "@inventory/client/Api"
 // became, who proposed it and who accepted or typed it. The app's Activity page shows it beside the audit trail.
@@ -86,7 +87,9 @@ export const importDecisionColumns: ReadonlyArray<ListColumn<ChangeRecord>> = [
     id: "change",
     label: "Was, now",
     width: O.some(150),
-    cell: O.some(({ change }) => <ProposedValue from={change.from === "" ? "empty" : change.from} to={change.to} />),
+    cell: O.some(({ change }) => (
+      <ProposedValue from={Str.isEmpty(change.from) ? "empty" : change.from} to={change.to} />
+    )),
     // Searched by both values; a pair has no one order to sort by.
     value: O.some(({ change }) => `${change.from} ${change.to}`),
     sortable: false

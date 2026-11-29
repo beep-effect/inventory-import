@@ -1,3 +1,9 @@
+/**
+ * Adapts review entries and scrollers to TanStack's virtualizer and computes the space around rendered rows.
+ * An index can outlast its entry while the list changes, so a missing entry is an ordinary result.
+ *
+ * @packageDocumentation
+ */
 import type { VirtualItem } from "@tanstack/react-virtual"
 import * as O from "effect/Option"
 

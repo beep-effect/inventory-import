@@ -1,3 +1,8 @@
+/**
+ * Reads an atom's previous value. The initializer runs only when the atom has no previous value.
+ *
+ * @packageDocumentation
+ */
 import type * as Atom from "effect/reactivity/Atom"
 import * as O from "effect/Option"
 

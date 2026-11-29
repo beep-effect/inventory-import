@@ -19,7 +19,7 @@ const terminatorText = CsvTerminator.match({ CRLF: () => "\r\n", LF: () => "\n" 
 const quote = (cell: string): string => `"${Str.replaceAll('"', '""')(cell)}"`
 
 const writeRecord = (record: CsvRecord, options: WriteOptions): string => {
-  if (record.length === 1 && record[0] === "") return '""'
+  if (record.length === 1 && Str.isEmpty(record[0])) return '""'
   return A.join(
     A.map(record, (raw) => {
       const cell = applyFormulaGuard(options.formulaGuard, raw)
@@ -40,6 +40,6 @@ export const writeTable = (input: {
     A.map(table.records, (record) => writeRecord(record, options)),
     terminator
   )
-  const ending = options.finalTerminator && table.records.length > 0 ? terminator : ""
+  const ending = options.finalTerminator && A.isReadonlyArrayNonEmpty(table.records) ? terminator : ""
   return `${options.bom ? "﻿" : ""}${body}${ending}`
 }

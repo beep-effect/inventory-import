@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import * as A from "effect/Array"
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
@@ -40,7 +41,7 @@ describe("the page's registry", () => {
       expect([
         isValidElement<{ readonly value?: unknown }>(drawn) && drawn.props.value === root.pageRegistry,
         root.pageRegistry.get(member.memberKey),
-        page.locks.length > 0
+        A.isReadonlyArrayNonEmpty(page.locks)
       ]).toEqual([true, "mem_dana/org_prairie", true])
       expect([/Registry/.test(mainSource), Str.includes("<Root />")(mainSource)]).toEqual([false, true])
       // The first screen's code, which the answer started, has loaded before the test ends.

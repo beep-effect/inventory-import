@@ -179,7 +179,7 @@ layer(TypedApp)("a row whose cell is thousands of characters long", (it) => {
                 result.notImported,
                 row.sku.length,
                 row.name.length,
-                O.exists(outcomeReasonOf(row), (reason) => reason.length > 0 && reason.length <= maxReason)
+                O.exists(outcomeReasonOf(row), (reason) => Str.isNonEmpty(reason) && reason.length <= maxReason)
               ]
             )
           ),

@@ -18,6 +18,7 @@
  */
 "use client"
 
+import * as A from "effect/Array"
 import { useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -211,7 +212,7 @@ function settle(stored: Stored, drawn: Drawn): Stored {
   let files = stored.files
   if (drawn.value !== undefined) {
     files = withFilesSetTo(files, drawn.value)
-  } else if (drawn.defaultValue && drawn.defaultValue.length > 0 && !files.size) {
+  } else if (drawn.defaultValue && A.isReadonlyArrayNonEmpty(drawn.defaultValue) && !files.size) {
     files = withFilesSetTo(files, drawn.defaultValue)
   }
   return {
@@ -591,7 +592,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
       MutableHashSet.add(invalidResets, reset)
     }
 
-    if (acceptedFiles.length > 0) {
+    if (A.isReadonlyArrayNonEmpty(acceptedFiles)) {
       dispatch({ type: "ADD_FILES", files: acceptedFiles })
 
       if (isControlled && props.onValueChange) {
@@ -923,7 +924,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
       }
     }
 
-    if (files.length === 0) return
+    if (A.isReadonlyArrayEmpty(files)) return
 
     const inputElement = instance.inputRef.current
     if (!inputElement) return

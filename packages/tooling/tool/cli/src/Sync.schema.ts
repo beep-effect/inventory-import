@@ -298,7 +298,7 @@ export const settle = Effect.fn("Sync.settle")(function* (
   })
 
   if (options.mode === "check") {
-    if (drifts.length === 0 && unrepaired.length === 0) {
+    if (A.isReadonlyArrayEmpty(drifts) && A.isReadonlyArrayEmpty(unrepaired)) {
       return A.of<SyncFinding>(SyncFinding.cases.Agrees.make({ command: options.command, checked: plan.checked }))
     }
     return A.flatten<ReadonlyArray<ReadonlyArray<SyncFinding>>>([
@@ -324,15 +324,15 @@ export const settle = Effect.fn("Sync.settle")(function* (
       ? SyncFinding.cases.Wrote.make({ command: options.command, places: drifts.length, files: files.length })
       : SyncFinding.cases.WouldWrite.make({ command: options.command, places: drifts.length, files: files.length })
   return A.flatten<ReadonlyArray<ReadonlyArray<SyncFinding>>>([
-    drifts.length === 0 && unrepaired.length === 0
+    A.isReadonlyArrayEmpty(drifts) && A.isReadonlyArrayEmpty(unrepaired)
       ? [SyncFinding.cases.Agrees.make({ command: options.command, checked: plan.checked })]
-      : drifts.length === 0
+      : A.isReadonlyArrayEmpty(drifts)
         ? []
         : [summary],
     A.map(drifts, (drift) =>
       options.mode === "write" ? SyncFinding.cases.Written.make(at(drift)) : SyncFinding.cases.Pending.make(at(drift))
     ),
-    unrepaired.length === 0 ? [] : [refusal],
+    A.isReadonlyArrayEmpty(unrepaired) ? [] : [refusal],
     unrepaired
   ])
 })
