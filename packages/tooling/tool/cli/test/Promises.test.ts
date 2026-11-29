@@ -5,6 +5,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import { vi } from "vitest"
 import { promises, promisesLedger, promisesProfile, promiseSentence } from "../src/commands/Laws/Promises.check.ts"
 import { readPromises } from "../src/commands/Laws/internal/promiseCode.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -208,6 +209,20 @@ export const d = go
           `err: ${listed}  is held at 3 in ${promisesLedger}, above the 2 main holds it to: a number only falls`
         )
       })
+  )
+
+  // In a JetBrains terminal oxlint names each file by a `file://` address; the typed half's places are still from
+  // the root, so a listed file's typed uses are counted against its own line of the ledger.
+  it.effect("reads a typed report whose files are file:// addresses as paths from the root", () =>
+    Effect.gen(function* () {
+      vi.stubEnv("TERMINAL_EMULATOR", "JetBrains-JediTerm")
+      const routed = `const g = globalThis\ng.Promise.all([])\nexport const made = () => g.Promise.resolve(1)\n`
+      const said = yield* inTree({ "packages/x/src/routed.ts": routed }, inRepository)
+      expect(said).toContain(
+        "err: packages/x/src/routed.ts:2  a value typed as a Promise: Promises must be awaited, add await operator. (typescript(no-floating-promises)). Write the Effect that does the work"
+      )
+      expect(A.filter(said, Str.includes("file://"))).toEqual([])
+    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())))
   )
 
   it.effect(

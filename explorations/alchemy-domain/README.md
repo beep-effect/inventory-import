@@ -2,8 +2,8 @@
 type: Exploration
 title: Alchemy domain
 description: Everything @alchemy.run/domain and what plugs into it offers, read at its main@dbfd0dd, concept by concept, with how inventory-import would use each. The reference the brief is built on, written so its pages can later become agent skills.
-status: active
-stage: shape
+status: graduated
+stage: graduated
 next: decisions 1 to 40 of the brief are answered (2026-11-22; 9 fell away, 24 stands on infra I8, 37 is start empty) but for 21a, open in DECISIONS.md and asked when move 6 opens; edge cases among several people on one import are settled by his standing rule and listed for him to overrule; 42 to 56 and 60 to 62 are asked each when its move opens; the pin is on main, and the review's model of move 1 is built on it and merged into main (0c4c5e5)
 goals: [alchemy-domain-uptake]
 ---
@@ -260,3 +260,6 @@ pages whose "Where this was read" names a file that changed.
   hand-written code ([08](research/08-the-library-at-e1c3e6d.md)); the sub-agent `domain` (`.claude/agents/domain.md`)
   written from it. Its sweep found 221 places a block replaces or adds to hand-written code, in the goal
   [alchemy-domain-uptake](../../goals/alchemy-domain-uptake/SPEC.md); Foldkit is left out (his answer, the same day). He signed the brief the same day: "I've approved".
+- 2026-11-29: set to `graduated`, at his word ("Set to graduated"): the brief was signed on 2026-11-26 and the goal
+  [alchemy-domain-uptake](../../goals/alchemy-domain-uptake/SPEC.md) is seeded from it. Decision 21a, and 42 to 56 and
+  60 to 62, stay open in [DECISIONS.md](DECISIONS.md), each asked when its move opens.

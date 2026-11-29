@@ -13,16 +13,16 @@ request of its own.
 
 | # | Step | Size | Status |
 | --- | --- | --- | --- |
-| 0 | Where main stands: `bun run check:full` on `main` | minutes | todo |
-| 1 | The laws that read oxlint's report pass in a JetBrains terminal | an hour | todo |
-| 2 | Loose ends: the push rule, `docs:check`'s warnings, the explorations' README | an hour | todo |
+| 0 | Where main stands: `bun run check:full` on `main` | minutes | done (2026-11-29) |
+| 1 | The laws that read oxlint's report pass in a JetBrains terminal | an hour | done (2026-11-29) |
+| 2 | Loose ends: the push rule, `docs:check`'s warnings, the explorations' README | an hour | done (2026-11-29) |
 | 3 | `CLAUDE.md` under 400 lines; the two agent files name folders that exist | half a day | `CLAUDE.md`: moved to [focus-and-friction](../focus-and-friction/PLAN.md), step 4, at 200 lines (2026-11-26); the agent files: todo |
 | 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | todo |
 | 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | todo |
 | 6 | The five longest files split | several days, one file a pull request | todo |
 | 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | todo |
 
-**Current blocker:** none. Step 0 is first.
+**Current blocker:** none. Next is step 3's other half, the two agent files; then step 4.
 
 ## What was done before this plan
 
@@ -173,6 +173,10 @@ Each is asked through `AskUserQuestion` when its step opens, and its answer writ
 | Step | Question | What I would recommend, and why |
 | --- | --- | --- |
 | 2 | An exploration that ended: does it stay as it is, or go? | Stay, with its README's `status` right. Git history is the archive, and the research is what the decisions cite |
+
+**Answered, step 2 (2026-11-29).** "Keep all": nothing is deleted, and each README's status is made right; the
+agent recommended the same. Asked beside it, whether `alchemy-domain` is `graduated`: "Set to graduated", as
+recommended.
 | 3 | May the long tables leave `CLAUDE.md` for `docs/standards/`? | Yes. It is his standing file, so no line moves before he says so |
 | 4 | If the patch is larger than the third, is it still wanted? | Ask then, with the hour's finding |
 | 6 | Is 1,000 lines the line, and does a test file count? | 1,000, tests not counted: a story file is long because the stories are many |
@@ -180,4 +184,38 @@ Each is asked through `AskUserQuestion` when its step opens, and its answer writ
 
 ## Choices made along the way
 
-None yet.
+### Step 0 (2026-11-29)
+
+`env -u TERMINAL_EMULATOR bun run check:full` on `main` at `cd64167d` passed: 130 of 130 tasks, the fold, the mutants'
+sample, the slow tests and the build among them. 109 of the 130 were answered from turbo's cache, so what ran anew
+there was the other 21. Nothing was left to fix.
+
+### Step 1 (2026-11-29)
+
+- **Three laws read oxlint's report**, not five: `fast-refresh`, `promises` and `deprecated-apis`. `quality strict`
+  reads the type-checker's report (`effect-tsgo diagnostics`) and `infra setup` reads 1Password's; neither asks
+  oxlint anything, and both passed with the variable set.
+- **The reader is a schema with the root as its argument**: `oxlintReport(root)` in
+  `packages/tooling/tool/cli/src/commands/Laws/internal/oxlintReport.ts`. A `file://` address holds the whole path,
+  and a path from the root needs the root, which only the running command knows; so the schema is made for a root,
+  and its `filename` is a transformation. It takes an address, an absolute path or a path from the root, and does
+  not look at `TERMINAL_EMULATOR`. The three laws' own copies of the report's schema are gone.
+- **Each law's test sets the variable** and runs the installed oxlint, so the law is fed the address oxlint itself
+  writes. A test of the reader fails if a later oxlint stops answering to the variable, since the three would then
+  be fed plain paths and prove nothing. With the transformation taken out, all five new tests fail.
+- **Seen with oxlint 1.95.0** too, the version installed now; the plan found it with 1.93.0.
+
+### Step 2 (2026-11-29)
+
+- **The push rule** was already as the plan says: `.claude/settings.json` on `main` has `Bash(git push:*)` under
+  `ask`. Nothing changed.
+- **`docs:check` takes a folder's statuses from its README.** The validator is vendored unchanged and still warns;
+  `Okf.rules.ts` reads its warning. In `explorations/` and `goals/` it reads the words in backticks after `status`
+  in the folder's `README.md`: a status named there is not printed, one not named there fails the check with the
+  file and the names, and a README that names none fails it too. `docs/` keeps the format's three statuses and the
+  validator's warning. The warnings were 25 by then (4 explorations, 21 goals), not 14; `bun run docs:check` now
+  prints three lines and no warning.
+- **Not done:** a status is not checked against the file's `type`. A research report with `status: done` in
+  `explorations/` would be refused only because the explorations' README does not name `done`.
+- **The explorations stay.** `alchemy-domain` is `graduated` in its README and in the index, which had said its brief
+  awaited his word; `ideal-architecture` stays `active`, its goals being built.
