@@ -40,13 +40,9 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { memberPrefix, serverPrefix } from "@inventory/model-app/ModelRoutes"
 import { modelsOn } from "@inventory/model-app/Models"
 import type { ModelAllowanceGatewayShape } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import type { AllowanceAnswer } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import {
-  ModelAllowanceGateway,
-  taken,
-  usedUp,
-  usedUpSentence
-} from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { ModelAllowanceGateway, usedUpSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import type { AllowanceAnswer } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
+import { taken, usedUp } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
