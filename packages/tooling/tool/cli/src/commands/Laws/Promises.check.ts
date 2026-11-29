@@ -67,8 +67,8 @@ import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
-import { ledgerAgainst, ledgersFolder, readLedger, Standing, standingOf, standingWords } from "./internal/ledger.ts"
-import { committedFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import { ledgerAgainst, ledgersFolder, Standing, standingOf, standingWords } from "./internal/ledger.ts"
+import { readLedgerScope, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import { readPromises } from "./internal/promiseCode.ts"
 import type { PromiseUse } from "./internal/promiseCode.ts"
@@ -76,7 +76,6 @@ import type { PromiseUse } from "./internal/promiseCode.ts"
 const $I = $RepoCliId.create("commands/Laws/Promises.rules")
 
 /** A code file, by its name: TypeScript or JavaScript, wherever it is. */
-const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 
 /**
  * What is not read, each from the root, a folder with its closing slash: the agent skills, copied as published and run
@@ -415,21 +414,11 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
   Repo
 > {
   const repo = yield* Repo
-  const ledger = yield* readLedger(promisesLedger)
-  if (Result.isFailure(ledger)) {
-    return A.make<[PromiseFinding, PromiseFinding]>(
-      PromiseFinding.cases.Refused.make({ broken: false }),
-      PromiseFinding.cases.Ledger.make({ said: ledger.failure })
-    )
+  const scope = yield* readLedgerScope(promisesLedger, (file) => !isLeftOut(file))
+  if (Result.isFailure(scope)) {
+    return A.make(PromiseFinding.cases.Refused.make({ broken: false }), scope.failure)
   }
-  const listed = yield* committedFiles((file) => isCode(file) && !isLeftOut(file))
-  if (Result.isFailure(listed)) {
-    return A.make<[PromiseFinding, PromiseFinding]>(
-      PromiseFinding.cases.Refused.make({ broken: false }),
-      PromiseFinding.cases.Unlisted.make({ why: listed.failure })
-    )
-  }
-  const files = listed.success
+  const { ledger, files } = scope.success
   // The typed half over every file: a listed file is read too, so it comes off the list only when neither half finds a
   // use in it; an entry point too, where only the line that runs an Effect as a Promise is passed over.
   const typed = yield* typedUses(files)
@@ -461,7 +450,7 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
           ({ line, note }) => !(A.contains(runLines, line) && Str.includes("no-floating-promises")(note))
         )
         // A listed file is held at its number of uses, by name and by type together, which only falls.
-        const standing = standingOf(ledger.success, { file, now: A.length(uses) + A.length(typedHere) })
+        const standing = standingOf(ledger, { file, now: A.length(uses) + A.length(typedHere) })
         if (O.isSome(standing)) {
           return O.match(standingWords(standing.value, promisesLedger), {
             onNone: () => [],
@@ -476,7 +465,7 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
       }),
     { concurrency: 1 }
   )
-  const against = yield* ledgerAgainst({ path: promisesLedger, now: ledger.success, files })
+  const against = yield* ledgerAgainst({ path: promisesLedger, now: ledger, files })
   const problems = A.appendAll(
     A.map(against, (said) => PromiseFinding.cases.Ledger.make({ said })),
     A.appendAll(typed.problems, A.flatten(found))
