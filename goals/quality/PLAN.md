@@ -13,14 +13,14 @@ request of its own.
 
 | # | Step | Size | Status |
 | --- | --- | --- | --- |
-| 0 | Where main stands: `bun run check:full` on `main` | minutes | done (2026-11-29) |
-| 1 | The laws that read oxlint's report pass in a JetBrains terminal | an hour | done (2026-11-29) |
-| 2 | Loose ends: the push rule, `docs:check`'s warnings, the explorations' README | an hour | done (2026-11-29) |
-| 3 | `CLAUDE.md` under 400 lines; the two agent files name folders that exist | half a day | `CLAUDE.md`: moved to [focus-and-friction](../focus-and-friction/PLAN.md), step 4, at 200 lines (2026-11-26); the agent files: done (2026-11-29) |
-| 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | done (2026-11-29) |
-| 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | done as "no" (2026-11-29) |
-| 6 | The five longest files split | several days, one file a pull request | done: 13 of 14 files split, `Terms.vocab.ts` left whole by his answer (2026-11-29) |
-| 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | doing: graduated into [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) on 2026-11-26; closes when that goal is `done` |
+| 0 | Where main stands: `bun run check:full` on `main` | minutes | done [notes](history/2026-11-29-status-notes.md) |
+| 1 | The laws that read oxlint's report pass in a JetBrains terminal | an hour | done [notes](history/2026-11-29-status-notes.md) |
+| 2 | Loose ends: the push rule, `docs:check`'s warnings, the explorations' README | an hour | done [notes](history/2026-11-29-status-notes.md) |
+| 3 | `CLAUDE.md` under 400 lines; the two agent files name folders that exist | half a day | done [notes](history/2026-11-29-status-notes.md) |
+| 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | done [notes](history/2026-11-29-status-notes.md) |
+| 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | done [notes](history/2026-11-29-status-notes.md) |
+| 6 | The five longest files split | several days, one file a pull request | done [notes](history/2026-11-29-status-notes.md) |
+| 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | doing [notes](history/2026-11-29-status-notes.md) |
 
 **Current blocker:** none of this goal's own. Step 6 is done: its last files were split in pull requests 115 (eight
 files) and 112. Step 7 is the goal alchemy-domain-uptake, whose move 3 another session is building (pull request 119
@@ -307,20 +307,20 @@ there was the other 21. Nothing was left to fix.
 
 | File | Lines | Status |
 | --- | --- | --- |
-| `packages/catalog/model/src/Review/Review.rules.ts` | 1,540 | done: 860 |
-| `packages/catalog/host/src/ImportStore.adapter.ts` | 1,781 | done: 353 |
-| `packages/catalog/model/src/Catalog.memory.ts` | 1,950 | done: 500 |
-| `packages/catalog/web/src/Draft.state.ts` | 2,257 | done: 849 |
-| `packages/review/src/internal/ReviewGrid.tsx` | 2,167 | done: 319 |
-| `packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts` | 1,958 | done: 845 |
-| `packages/review/src/ReviewDraft.rules.ts` | 1,706 | done: 833 |
-| `packages/review/src/ReviewRegion.schema.ts` | 1,330 | done: 968 |
-| `packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts` | 1,165 | done: 980 |
-| `packages/kernel/src/Terms.vocab.ts` | 1,112 | left whole: his answer, below |
-| `packages/review/src/ReviewRegion.component.tsx` | 1,084 | done: 964 |
-| `packages/tooling/tool/cli/src/commands/Release/Release.task.ts` | 1,079 | done: 935 |
-| `packages/review/src/ReviewRegion.atoms.ts` | 1,069 | done: 602 |
-| `packages/catalog/web/test/support/draftWorld.ts` | 1,880 | done: 654 |
+| `packages/catalog/model/src/Review/Review.rules.ts` | 1,540 | done [notes](history/2026-11-29-status-notes.md) |
+| `packages/catalog/host/src/ImportStore.adapter.ts` | 1,781 | done [notes](history/2026-11-29-status-notes.md) |
+| `packages/catalog/model/src/Catalog.memory.ts` | 1,950 | done [notes](history/2026-11-29-status-notes.md) |
+| `packages/catalog/web/src/Draft.state.ts` | 2,257 | done [notes](history/2026-11-29-status-notes.md) |
+| `packages/review/src/internal/ReviewGrid.tsx` | 2,167 | done [notes](history/2026-11-29-status-notes.md) |
+| `packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts` | 1,958 | done [notes](history/2026-11-29-status-notes.md) |
+| `packages/review/src/ReviewDraft.rules.ts` | 1,706 | done [notes](history/2026-11-29-status-notes.md) |
+| `packages/review/src/ReviewRegion.schema.ts` | 1,330 | done [notes](history/2026-11-29-status-notes.md) |
+| `packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts` | 1,165 | done [notes](history/2026-11-29-status-notes.md) |
+| `packages/kernel/src/Terms.vocab.ts` | 1,112 | dropped [notes](history/2026-11-29-status-notes.md) |
+| `packages/review/src/ReviewRegion.component.tsx` | 1,084 | done [notes](history/2026-11-29-status-notes.md) |
+| `packages/tooling/tool/cli/src/commands/Release/Release.task.ts` | 1,079 | done [notes](history/2026-11-29-status-notes.md) |
+| `packages/review/src/ReviewRegion.atoms.ts` | 1,069 | done [notes](history/2026-11-29-status-notes.md) |
+| `packages/catalog/web/test/support/draftWorld.ts` | 1,880 | done [notes](history/2026-11-29-status-notes.md) |
 
 **`Review.rules.ts`.**
 

@@ -15,7 +15,7 @@ A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). A
 | # | Move | Items | Sizes | Needs first | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 1: the review's model, in memory (built, on main) | 8: catalog-01, tests-01, tests-02, tests-03, tests-04, tests-05, tests-06, tests-07 | 7 S, 1 M | his signature on the brief, or his word that the item counts as part of the model on main | done |
-| 2 | 2: the host and the first slice: the model's Worker, the session, the allowance | 37: access-01, access-02, access-03, access-04, host-01, host-02, host-03, host-04, host-05, host-06, host-07, host-08, host-09, host-10, host-11, host-12, host-13, tests-08, tests-09, tests-10, tests-11, tests-12, tests-13, tests-14, usage-01, usage-02, usage-03, usage-04, usage-05, web-01, web-02, web-03, web-04, web-05, web-06, web-07, web-08 | 14 S, 17 M, 5 L, 1 XL | his signature; the pin widened to `@alchemy.run/better-auth` and `@alchemy.run/test` (his re-pin) | done, with what waits listed under "Carried from move 2" |
+| 2 | 2: the host and the first slice: the model's Worker, the session, the allowance | 37: access-01, access-02, access-03, access-04, host-01, host-02, host-03, host-04, host-05, host-06, host-07, host-08, host-09, host-10, host-11, host-12, host-13, tests-08, tests-09, tests-10, tests-11, tests-12, tests-13, tests-14, usage-01, usage-02, usage-03, usage-04, usage-05, web-01, web-02, web-03, web-04, web-05, web-06, web-07, web-08 | 14 S, 17 M, 5 L, 1 XL | his signature; the pin widened to `@alchemy.run/better-auth` and `@alchemy.run/test` (his re-pin) | done [notes](history/2026-11-29-status-notes.md) |
 | 3 | 3: the import's write side: stage, acts, confirm, take-back, `DraftRows`, `Item` and its saga | 72: access-05, catalog-02, catalog-03, catalog-04, catalog-05, catalog-06, catalog-07, catalog-08, catalog-09, catalog-10, catalog-11, catalog-12, catalog-13, catalog-14, catalog-15, catalog-16, catalog-17, catalog-18, catalog-19, catalog-20, catalog-21, catalog-22, catalog-23, catalog-24, catalog-25, catalog-26, catalog-27, catalog-28, catalog-29, catalog-30, host-14, host-15, host-16, host-17, host-18, host-19, host-20, host-21, host-22, host-23, tests-15, tests-16, tests-17, tests-18, tests-19, tests-20, tests-21, tests-22, tests-23, tests-24, tests-25, tests-26, web-09, web-10, web-11, web-12, web-13, web-14, web-15, web-16, web-17, web-18, web-19, web-20, web-21, web-22, web-23, web-24, web-25, web-26, web-27, web-28 | 11 S, 32 M, 23 L, 6 XL | move 2; the move's open decisions; a test stage he deploys | doing |
 | 4 | 4: the Items page as queries, `EditItem` as a command | 12: catalog-31, catalog-32, catalog-33, catalog-34, host-24, tests-27, tests-28, tests-29, web-29, web-30, web-31, web-32 | 2 S, 7 M, 3 L | move 3 | todo |
 | 5 | 5: the rest of the import: `Upload`, suggestions as a saga, the lists, `ImportHistory` | 20: catalog-35, catalog-36, catalog-37, catalog-38, catalog-39, catalog-40, catalog-41, catalog-42, catalog-43, catalog-44, host-25, host-26, tests-30, tests-31, tests-32, usage-06, usage-07, web-33, web-34, web-35 | 6 S, 11 M, 2 L, 1 XL | move 3; a stage he deploys with imports confirmed since move 3 | todo |
@@ -115,16 +115,16 @@ His answers of 2026-11-29 (the exploration's DECISIONS, "Move 3 opens"):
 
 | Layer | Items | Status |
 | --- | --- | --- |
-| 0: model, contract and the review region, in memory | catalog-04, catalog-11, web-16 (`edits`) | done (web-16's two lists wait on Q12) |
+| 0: model, contract and the review region, in memory | catalog-04, catalog-11, web-16 (`edits`) | done [notes](history/2026-11-29-status-notes.md) |
 | 0, once main had module-kinds 7, 11 and 12 | web-17 (the region's half), web-22 (the model's half) | done |
-| 0, after module-kinds 13, 14 and 16 | catalog-02, catalog-14, catalog-06's `reply` | done, in memory |
-| 1: the read side and the reactions, in memory | catalog-07, 08, 09, 10, 12, 13, 15, 18, 22, 23, 28, 29, access-05, host-15, host-23, tests-17, tests-18, web-18 | doing: catalog-29's, catalog-07's, catalog-08's, catalog-09's, catalog-10's, catalog-12's and catalog-15's model halves and web-18's rule and region half done; the rest one item to a pull request, before module-kinds' step 23 (his answer of 2026-11-29, "Layer 1, a PR per item") |
-| 2: D1 behind the ports, and the handlers | host-16, catalog-05, 16, 17, 19, 20, 21, 24, 25, host-18, host-21, host-22, tests-19, 22, 23, 24, 25 | todo, after module-kinds 9 |
+| 0, after module-kinds 13, 14 and 16 | catalog-02, catalog-14, catalog-06's `reply` | done [notes](history/2026-11-29-status-notes.md) |
+| 1: the read side and the reactions, in memory | catalog-07, 08, 09, 10, 12, 13, 15, 18, 22, 23, 28, 29, access-05, host-15, host-23, tests-17, tests-18, web-18 | doing [notes](history/2026-11-29-status-notes.md) |
+| 2: D1 behind the ports, and the handlers | host-16, catalog-05, 16, 17, 19, 20, 21, 24, 25, host-18, host-21, host-22, tests-19, 22, 23, 24, 25 | todo [notes](history/2026-11-29-status-notes.md) |
 | 3: hosted, under `alchemy dev` | host-14, host-17, host-20, tests-20 | todo |
 | 4: the screens | web-09 to 15, web-19, 20, 21, 23 to 28, catalog-03, tests-26 | todo |
 | 5: what leaves once nothing calls it | catalog-06 (the endpoint), catalog-30, host-19, tests-15, tests-16 | todo |
-| 6: his stage | tests-21 | his |
-| Held, against an answered decision | catalog-26, catalog-27 | his |
+| 6: his stage | tests-21 | todo [notes](history/2026-11-29-status-notes.md) |
+| Held, against an answered decision | catalog-26, catalog-27 | todo [notes](history/2026-11-29-status-notes.md) |
 
 His answers of the second round, the same day: the Result step reads "Writing your items" with no counts until the last item is written (Q7); the projection reads a member's name when it writes a line (Q6); `TakeBackItems`, `ImportBatches`, `TakeBackPreview` and an address per model go into the brief as named (Q9); a row's typed values are listed in the item's field order (web-16).
 
