@@ -57,19 +57,19 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
   $I.annoteError<D1Error>("D1Error", { description: "One D1 statement could not be encoded, run or decoded" })
 ) {
   /** Builds a cause mapper for a known stage and statement index. */
-  static readonly at =
+  static readonly during =
     (stage: D1Stage, statement: number) =>
     (cause: unknown): D1Error =>
       D1Error.make({ stage, statement, cause })
 
   /** Maps an SQL execution failure for which the adapter reports no statement index. */
-  static readonly atExecution = D1Error.at(D1Stage.Enum.execute, 0)
+  static readonly atExecution = D1Error.during(D1Stage.Enum.execute, 0)
 
   /** Assigns a batch position while preserving the stage and underlying error. */
   static readonly atStatement =
     (statement: number) =>
     (error: D1Error): D1Error =>
-      D1Error.at(error.stage, statement)(error.cause)
+      D1Error.during(error.stage, statement)(error.cause)
 
   /** A short sentence for the log: the stage and the statement's position. */
   override get message(): string {

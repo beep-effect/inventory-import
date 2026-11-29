@@ -6,6 +6,7 @@
 import { D1, D1Binding, NoRows } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+import { throwInTest } from "@beep/test-throw"
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types"
 import type * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import * as NodePath from "@effect/platform-node/NodePath"
@@ -186,9 +187,7 @@ it.effect("returns a typed seed error when prepare throws", () =>
   Effect.gen(function* () {
     const db = binding()
     const cause = new Cause.UnknownError("fixture", "Preparation failed")
-    db.prepare.mockImplementation(() => {
-      throw cause
-    })
+    db.prepare.mockImplementation(() => throwInTest(cause))
     const seed = D1Test.seed(new URL("seeds/notes.sql", fixtures)).pipe(
       Layer.provide(Layer.succeedContext(Context.make(D1Binding, db)))
     )
