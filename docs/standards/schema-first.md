@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Schema first
-description: Data is an Effect Schema that decodes into canonical Effect values, normalises and defaults at the boundary, models every finite variant as a tagged union, annotates keys as keys, and generates only valid values.
+description: Data is an Effect Schema that decodes into canonical Effect values, normalises and defaults at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, and exports its types under its own name, every struct an S.Opaque class.
 tags: [schema, effect, engineering]
 status: draft
 ---
@@ -209,11 +209,55 @@ module and take the schema's types.
 Check: a business module's first lines read as intent; `rg -n 'const (is|decode)\w+ = S\.(is|decodeUnknown)'` finds no
 helper wall.
 
-## SF-9. Which schema form
+## SF-9. Which schema form, and its types under its own name
 
 Plain data is `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annoteSchema(...))) {}`,
 built with `X.make(...)`. A schema with instance members, an `.extend` chain or a stored entity is `S.Class` or
-`S.TaggedClass`; an error is `S.TaggedError`. Every class and Opaque carries the brand. A non-class schema exports a
-same-name type: `export type X = typeof X.Type`.
+`S.TaggedClass`; an error is `S.TaggedError`. Every class and Opaque carries the brand.
+
+Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
+
+- **Every struct schema is an `S.Opaque` class** (R6). A named `const X = S.Struct({…})` or `S.TaggedStruct(…)`
+  becomes the Opaque form above. The brand is a type, so what is decoded and encoded stays the same, but an object
+  literal no longer type-checks as `X`: whatever builds one writes `X.make({…})`. A struct nested in another schema
+  stays as it is unless code outside its schema names its type. An `S.Class` or `S.TaggedClass` stays one.
+- **A schema that is not a class exports its types under its own name** (R4): its decoded type, and its encoded type
+  written out.
+
+  ```ts
+  export const Sku = S.String.pipe(S.brand("Sku"), $I.annoteSchema("Sku", { description: "A stock code" }))
+  export type Sku = typeof Sku.Type
+  export declare namespace Sku {
+    export type Encoded = string
+  }
+  ```
+
+  A tagged union's namespace also exports a type for each case and each case's encoded type, so code writes
+  `AnsweredBy.Model`, never `typeof AnsweredBy.cases.Model.Type`.
+- **A class or `S.Opaque` schema exports only its encoded type** (R5): the class already names the decoded type.
+
+  ```ts
+  export class Supplier extends S.Opaque<Supplier, { readonly brand: unique symbol }>()(
+    S.Struct({ name: S.NonEmptyString }).pipe($I.annoteSchema("Supplier", { description: "A company items are bought from" }))
+  ) {}
+  export declare namespace Supplier {
+    export interface Encoded {
+      readonly name: string
+    }
+  }
+  ```
+
+- **Code that uses a schema's type writes `Sku`, `Sku.Encoded` or `Supplier.Encoded`**, never `typeof Sku.Type` or
+  `typeof Supplier.Encoded`. The one place `typeof X.Type` stays is R4's own `export type X` line.
+- **A written-out `Encoded` cannot drift.** Each package whose schemas write it out holds a generated
+  `test/Encoded.types.test.ts` that compares each with the schema's own (`expectTypeOf<X.Encoded>().toEqualTypeOf<typeof X.Encoded>()`,
+  the one other place `typeof X.Encoded` is written), so a field changed on one side fails the package's type-check.
+  `bun run beep laws encoded --write` writes it; never edit it by hand.
 
 Check: `rg -n 'S\.Opaque<\w+>\(\)|S\.Class<\w+>\(' <package>/src` finds none without the brand.
+`bun run beep laws opaque-structs` (`opaque-structs:check`) refuses a named struct schema.
+`bun run beep laws schema-types` (`schema-types:check`) refuses an exported schema without its `export type` line or a
+written-out `Encoded`, an exported `S.Opaque`, `S.Class`, `S.TaggedClass` or `S.TaggedError` class without its
+`Encoded` interface, and every `typeof X.Type` or `typeof X.Encoded` but those two places. `bun run beep laws encoded`
+(`encoded:check`) refuses a drift test that is missing, stale or no longer needed. A library's own blocks
+(`Domain.Command`, `Model.Class`) are not read. Each listed law's ledger only falls (`docs/laws.md`).

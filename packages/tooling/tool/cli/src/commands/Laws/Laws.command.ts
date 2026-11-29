@@ -3,18 +3,20 @@
  *
  * @packageDocumentation
  */
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
-import { emit } from "../../Report.schema.ts"
+import { emit, type Line } from "../../Report.schema.ts"
 import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.check.ts"
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
 import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
 import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
 import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
+import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
@@ -26,6 +28,18 @@ import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promises, promiseSentence } from "./Promises.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
+import {
+  dualGenerators,
+  dualGeneratorsSentence,
+  fnReturns,
+  fnReturnSentence,
+  opaqueStructs,
+  opaqueStructsSentence,
+  schemaTypes,
+  schemaTypesSentence,
+  serviceShapes,
+  serviceShapeSentence
+} from "./ShapeRules.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
 import { tryStatements, trySentence } from "./Try.check.ts"
@@ -122,9 +136,51 @@ export const diagnosticsCommand = Command.make("diagnostics", {}, () =>
 )
 
 /** `laws dual`: every helper declared with two values or more takes the one it acts on first and is dual. */
-export const dualCommand = Command.make("dual", {}, () => Effect.flatMap(dualHelpers, emit(dualSentence))).pipe(
-  Command.withDescription("Every helper takes the value it acts on first and is dual, but in the files listed")
+export const dualCommand = Command.make("dual", {}, () =>
+  Effect.flatMap(Effect.all([dualHelpers, dualGenerators], { concurrency: 1 }), ([helpers, generators]) =>
+    emit((line: Line) => line)([...A.map(helpers, dualSentence), ...A.map(generators, dualGeneratorsSentence)])
+  )
+).pipe(
+  Command.withDescription(
+    "Every helper takes the value it acts on first and is dual, and so is every named generator of two values or more, but in the files listed"
+  )
 )
+
+/** `laws encoded [--write]`: each written-out Encoded has its generated drift test (R4, R5). */
+export const encodedCommand = Command.make(
+  "encoded",
+  {
+    write: Flag.Boolean("write").pipe(
+      Flag.withDescription("Write each package's drift test that is missing or stale, and remove one not needed"),
+      Flag.withDefault(false)
+    )
+  },
+  (flags) => Effect.flatMap(encodedTests(flags.write), emit(encodedSentence))
+).pipe(Command.withDescription("Each schema's written-out Encoded is compared with its own by a generated type test"))
+
+/** `laws service-shape`: a service's shape is a named interface, and its layers name each member (R1). */
+export const serviceShapeCommand = Command.make("service-shape", {}, () =>
+  Effect.flatMap(serviceShapes, emit(serviceShapeSentence))
+).pipe(Command.withDescription("Every service's shape is a named XShape interface and its layers name each member"))
+
+/** `laws fn-return`: every Effect.fn generator states its return type (R2). */
+export const fnReturnCommand = Command.make("fn-return", {}, () =>
+  Effect.flatMap(fnReturns, emit(fnReturnSentence))
+).pipe(Command.withDescription("Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>"))
+
+/** `laws schema-types`: every exported schema exports its types under its own name (R4, R5). */
+export const schemaTypesCommand = Command.make("schema-types", {}, () =>
+  Effect.flatMap(schemaTypes, emit(schemaTypesSentence))
+).pipe(
+  Command.withDescription(
+    "Every exported schema exports its types under its own name, and no code writes typeof X.Type"
+  )
+)
+
+/** `laws opaque-structs`: every named struct schema is an S.Opaque class (R6). */
+export const opaqueStructsCommand = Command.make("opaque-structs", {}, () =>
+  Effect.flatMap(opaqueStructs, emit(opaqueStructsSentence))
+).pipe(Command.withDescription("Every named struct schema is an S.Opaque class"))
 
 /** `laws readonly`: every property of an object type or an interface is readonly. */
 export const readonlyCommand = Command.make("readonly", {}, () =>
@@ -185,16 +241,21 @@ export const lawsCommand = Command.make("laws").pipe(
     diagnosticsCommand,
     dualCommand,
     effectImportsCommand,
+    encodedCommand,
     exportsCommand,
     fastRefreshCommand,
+    fnReturnCommand,
     keysCommand,
     modelInputsCommand,
     ontologyTermsCommand,
+    opaqueStructsCommand,
     privatePathsCommand,
     promisesCommand,
     readonlyCommand,
     refCallbacksCommand,
+    schemaTypesCommand,
     screensCommand,
+    serviceShapeCommand,
     tagsCommand,
     tryCommand
   ])
