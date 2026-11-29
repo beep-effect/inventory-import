@@ -208,16 +208,29 @@ type DecisionShape = {
 }
 
 /**
+ * The values typed, one pair a field, in the order of the item's fields (`fields`: Name before Unit cost), the order
+ * columns have everywhere on screen, whatever order they were typed in (Benjamin, 2026-11-29: "The item's field
+ * order"). The one order a decision's typed values are stored, sent and said in.
+ *
+ * @example editsInFieldOrder({ unitCost: "4.58", name: "Steel Tube" }) // [["name", "Steel Tube"], ["unitCost", "4.58"]]
+ */
+export const editsInFieldOrder = (edits: {
+  readonly [field: string]: string
+}): ReadonlyArray<readonly [field: string, value: string]> =>
+  A.flatMap(fields, (field) => A.fromOption(O.map(R.get(edits, field), (value) => Tuple.make(field, value))))
+
+/**
  * The flags of a decision; the flags' schema leaves out each one that says nothing when it is stored. It reads the
  * parts' `kind` as the data the encoding turns into flags (either side of the schema), not a decoded value's case: so
- * by its field.
+ * by its field. The typed values are written in the item's field order, so the same values typed in any order are the
+ * same stored text. The two lists stay in the order they were pressed in.
  */
 const flagsOf = (parts: DecisionShape): RowDecisionFlags => ({
   out: parts.place.kind === "leftOut",
   kept: parts.place.kind === "kept" || (parts.place.kind === "leftOut" && parts.place.wasKept),
   accepted: parts.accepted,
   reverted: parts.reverted,
-  edits: parts.edits,
+  edits: R.fromEntries(editsInFieldOrder(parts.edits)),
   stored: parts.stored.kind
 })
 

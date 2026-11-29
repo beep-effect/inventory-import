@@ -2,7 +2,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import { decisionFromFlags } from "@inventory/catalog-contract/Decision"
-import { leftOverLines } from "../src/internal/leftOver.ts"
+import { decisionWords, leftOverLines } from "../src/internal/leftOver.ts"
 
 describe("the rows left over", () => {
   it("are named in the file's order, each with what the person had decided", () => {
@@ -30,6 +30,18 @@ describe("the rows left over", () => {
       { id: "row-12:0", row: "Row 12", decided: "kept the stored item, in another tab of yours" },
       { id: "row-12:1", row: "Row 12", decided: "took your decision back, in another tab of yours" },
       { id: "row-55", row: "Row 55", decided: "took your decision back" }
+    ])
+  })
+
+  it("say typed values in the order of the item's fields, whatever order they were typed in", () => {
+    // Typed Unit cost first, then Name: an unsent decision as the screen holds it, and the same one as it is stored.
+    const typed = decisionFromFlags({ edits: { unitCost: "4.58", name: "Steel Tube 1in" } })
+    const stored = decisionFromFlags({ edits: { name: "Steel Tube 1in", unitCost: "4.58" } })
+    const said = "typed Name: Steel Tube 1in; typed Unit cost: 4.58"
+    expect(decisionWords(O.some(typed))).toBe(said)
+    expect(decisionWords(O.some(stored))).toBe(said)
+    expect(leftOverLines({ rows: { "row-3": O.some(typed) }, beside: {}, theirs: {} })).toEqual([
+      { id: "row-3", row: "Row 3", decided: said }
     ])
   })
 })
