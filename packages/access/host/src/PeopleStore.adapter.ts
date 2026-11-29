@@ -7,15 +7,13 @@
  * @packageDocumentation
  */
 import { D1 } from "@beep/d1/D1"
-import { Person } from "@inventory/access-contract/People/Person.read"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import {
-  Account,
-  AddWrite,
-  PeopleStore,
-  RemoveWrite,
-  RoleWrite
-} from "@inventory/access-domain/People/PeopleStore.port"
+import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
+import { Account } from "@inventory/access-domain/People/values/Account.value"
+import { AddWrite } from "@inventory/access-domain/People/values/AddWrite.value"
+import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.value"
+import { RoleWrite } from "@inventory/access-domain/People/values/RoleWrite.value"
 import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"

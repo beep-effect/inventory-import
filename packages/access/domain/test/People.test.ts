@@ -5,14 +5,15 @@
  * @packageDocumentation
  */
 import { describe, expect, layer } from "@effect/vitest"
-import { AddPerson, AddPersonProblem, ChangeRole } from "@inventory/access-contract/People/People.payload"
+import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
+import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { addPerson, changeRole, listPeople, removePerson } from "@inventory/access-domain/People/People.handler"
 import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import { actorOf } from "@inventory/access-domain/Session/Session.handler"
-import { SignedInUser } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import * as Effect from "effect/Effect"

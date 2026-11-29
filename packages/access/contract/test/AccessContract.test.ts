@@ -7,9 +7,10 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
-import { AddPerson, AddPersonProblem, ChangeRole } from "@inventory/access-contract/People/People.payload"
+import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
+import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
-import { Person } from "@inventory/access-contract/People/Person.read"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { actorOfSession, SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"

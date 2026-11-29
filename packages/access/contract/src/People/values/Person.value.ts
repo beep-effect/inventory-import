@@ -9,9 +9,10 @@ import { aboutClass, aboutPath, aboutProperty } from "@inventory/kernel/TermsPoi
 import { DisplayName, Instant } from "@inventory/kernel/Text"
 import { nullAsNone } from "@inventory/kernel/Wire"
 import * as S from "effect/Schema"
-import { $AccessContractId } from "../internal/identity.ts"
-import { AccountEmail } from "../values/AccountEmail.value.ts"
+import { $AccessContractId } from "../../internal/identity.ts"
+import { AccountEmail } from "../../values/AccountEmail.value.ts"
 
+// The identifier keeps the subject it had in Person.read.ts: the annotation reads "People/Person".
 const $I = $AccessContractId.create("People/Person")
 
 /**

@@ -11,7 +11,7 @@ import type { Member } from "@inventory/kernel/Member"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import { MemberDirectory } from "./MemberDirectory.port.ts"
-import type { SignedInUser } from "./MemberDirectory.port.ts"
+import type { SignedInUser } from "./values/SignedInUser.value.ts"
 import { noActorSentence, sessionStateOf, signInSentence } from "./Session.rules.ts"
 
 /**

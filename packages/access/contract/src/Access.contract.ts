@@ -16,7 +16,7 @@ import * as OpenApi from "effect/http-api/OpenApi"
 import { AuditTrail } from "./Activity/AuditTrail.read.ts"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "./People/People.payload.ts"
 import { LastAdmin, PersonNotFound } from "./People/People.rejection.ts"
-import { Person } from "./People/Person.read.ts"
+import { Person } from "./People/values/Person.value.ts"
 import { SessionState } from "./Session/SessionState.read.ts"
 
 /** The request header the test identity reads. The Worker ignores it: the session cookie alone names the actor. */

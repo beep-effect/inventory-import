@@ -3,14 +3,13 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import { Role } from "@inventory/kernel/Role"
-import { Sentence } from "@inventory/kernel/Text"
 import type * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import { $AccessContractId } from "../internal/identity.ts"
 import { emailDescription, EmailToFind } from "./values/EmailToFind.value.ts"
-import { Person } from "./Person.read.ts"
+import { AddPersonProblem } from "./values/AddPersonProblem.value.ts"
+import { Person } from "./values/Person.value.ts"
 
 const $I = $AccessContractId.create("People/People")
 
@@ -49,56 +48,6 @@ export class ChangeRole extends S.Opaque<ChangeRole, { readonly brand: unique sy
 export declare namespace ChangeRole {
   export interface Encoded {
     readonly role: Role.Encoded
-  }
-}
-
-/**
- * The two reasons an add comes to nothing: nobody signed up with the email, or they are already a member.
- *
- * @category schemas
- */
-export const AddPersonProblemKind = LiteralKit(["noAccount", "alreadyMember"]).pipe(
-  $I.annoteSchema("AddPersonProblemKind", {
-    description: "Nobody has signed up with the email, or they are already a member with another role"
-  })
-)
-
-/**
- * The decoded value of `AddPersonProblemKind`.
- *
- * @category models
- */
-export type AddPersonProblemKind = typeof AddPersonProblemKind.Type
-/** The encoded value of `AddPersonProblemKind`, written out. */
-export declare namespace AddPersonProblemKind {
-  export type Encoded = "noAccount" | "alreadyMember"
-}
-
-/**
- * Why an admin's "add a person" could not add them, as data the form shows beside the email typed: nobody has
- * signed up with that email (`noAccount`), or they are already in the organization with another role
- * (`alreadyMember`). A problem with what the person typed, so never a request error.
- *
- * @category schemas
- */
-export class AddPersonProblem extends S.Opaque<AddPersonProblem, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("AddPersonProblem", {
-    kind: AddPersonProblemKind,
-    problem: Sentence.pipe(S.annotateKey({ description: "What is wrong with the email given, in a sentence" })),
-    todo: Sentence.pipe(S.annotateKey({ description: "What the admin can do instead, in a sentence" }))
-  }).pipe(
-    $I.annoteSchema("AddPersonProblem", {
-      description: "Why a person could not be added, as data the form shows beside the email typed"
-    })
-  )
-) {}
-/** The encoded value of `AddPersonProblem`, written out. */
-export declare namespace AddPersonProblem {
-  export interface Encoded {
-    readonly _tag: "AddPersonProblem"
-    readonly kind: AddPersonProblemKind.Encoded
-    readonly problem: Sentence.Encoded
-    readonly todo: Sentence.Encoded
   }
 }
 

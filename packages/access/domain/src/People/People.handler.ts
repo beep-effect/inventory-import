@@ -6,7 +6,7 @@
  */
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
-import type { Person } from "@inventory/access-contract/People/Person.read"
+import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import { Activity } from "@inventory/kernel/Activity"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
@@ -20,7 +20,10 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import { alreadyMember, noAccount, sameAdd } from "./AddPerson.rules.ts"
 import { lastAdminSentence, personNotFoundSentence } from "./LastAdmin.rules.ts"
-import { AddWrite, PeopleStore, RemoveWrite, RoleWrite } from "./PeopleStore.port.ts"
+import { PeopleStore } from "./PeopleStore.port.ts"
+import { AddWrite } from "./values/AddWrite.value.ts"
+import { RemoveWrite } from "./values/RemoveWrite.value.ts"
+import { RoleWrite } from "./values/RoleWrite.value.ts"
 
 /** What an audit line says was done: its action and its detail. */
 type Said = { readonly action: string; readonly detail: string }

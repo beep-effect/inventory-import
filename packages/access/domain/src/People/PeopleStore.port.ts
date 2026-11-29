@@ -4,168 +4,29 @@
  *
  * @packageDocumentation
  */
-import { Person } from "@inventory/access-contract/People/Person.read"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { Activity } from "@inventory/kernel/Activity"
-import { UserId } from "@inventory/kernel/Ids"
 import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
-import { DisplayName } from "@inventory/kernel/Text"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Ref from "effect/Ref"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import { $AccessDomainId } from "../internal/identity.ts"
 import { AccessMemoryRef, MemoryMembership } from "../internal/memory.ts"
 import type { AccessMemoryState } from "../internal/memory.ts"
 import { keepsAnAdmin } from "./LastAdmin.rules.ts"
+import { Account } from "./values/Account.value.ts"
+import { AddWrite } from "./values/AddWrite.value.ts"
+import { RemoveWrite } from "./values/RemoveWrite.value.ts"
+import { RoleWrite } from "./values/RoleWrite.value.ts"
 
 // Spans of this port are named `People.<method>`, in memory as on D1: the names the traces have always carried.
 const $I = $AccessDomainId.create("People/PeopleStore")
-
-/**
- * A sign-in account an email found: who to add, and the name they signed up with.
- *
- * @category schemas
- */
-export class Account extends S.Opaque<Account, { readonly brand: unique symbol }>()(
-  S.Struct({ userId: UserId, name: DisplayName }).pipe(
-    $I.annoteSchema("Account", { description: "A sign-in account: who it is and the name they signed up with" })
-  )
-) {}
-/** The encoded value of `Account`, written out. */
-export declare namespace Account {
-  export interface Encoded {
-    readonly userId: UserId.Encoded
-    readonly name: DisplayName.Encoded
-  }
-}
-
-/**
- * What an add wrote: the person added, or nothing because the account is already a member (`existing` is them, none
- * if they left between the write and the read).
- *
- * @category schemas
- */
-export const AddWrite = S.TaggedUnion({
-  added: { person: Person },
-  alreadyMember: { existing: S.Option(Person) }
-}).pipe($I.annoteSchema("AddWrite", { description: "What an add wrote: the person, or that they were already there" }))
-
-/**
- * The decoded value of `AddWrite`.
- *
- * @category models
- */
-export type AddWrite = typeof AddWrite.Type
-/** Each case of `AddWrite`, and its encoded value written out. */
-export declare namespace AddWrite {
-  /** The person was added. */
-  export type added = Extract<AddWrite, { readonly _tag: "added" }>
-  export namespace added {
-    export interface Encoded {
-      readonly _tag: "added"
-      readonly person: Person.Encoded
-    }
-  }
-  /** The account was already a member. */
-  export type alreadyMember = Extract<AddWrite, { readonly _tag: "alreadyMember" }>
-  export namespace alreadyMember {
-    export interface Encoded {
-      readonly _tag: "alreadyMember"
-      readonly existing: O.Option<Person.Encoded>
-    }
-  }
-  export type Encoded = added.Encoded | alreadyMember.Encoded
-}
-
-/**
- * What a change of role wrote: the person with the new role, nothing because it would leave no admin, or nothing
- * because the member is gone.
- *
- * @category schemas
- */
-export const RoleWrite = S.TaggedUnion({ changed: { person: Person }, lastAdmin: {}, missing: {} }).pipe(
-  $I.annoteSchema("RoleWrite", { description: "What a change of role wrote" })
-)
-
-/**
- * The decoded value of `RoleWrite`.
- *
- * @category models
- */
-export type RoleWrite = typeof RoleWrite.Type
-/** Each case of `RoleWrite`, and its encoded value written out. */
-export declare namespace RoleWrite {
-  /** The role was changed. */
-  export type changed = Extract<RoleWrite, { readonly _tag: "changed" }>
-  export namespace changed {
-    export interface Encoded {
-      readonly _tag: "changed"
-      readonly person: Person.Encoded
-    }
-  }
-  /** Nothing was changed: it would leave no admin. */
-  export type lastAdmin = Extract<RoleWrite, { readonly _tag: "lastAdmin" }>
-  export namespace lastAdmin {
-    export interface Encoded {
-      readonly _tag: "lastAdmin"
-    }
-  }
-  /** Nothing was changed: the member is gone. */
-  export type missing = Extract<RoleWrite, { readonly _tag: "missing" }>
-  export namespace missing {
-    export interface Encoded {
-      readonly _tag: "missing"
-    }
-  }
-  export type Encoded = changed.Encoded | lastAdmin.Encoded | missing.Encoded
-}
-
-/**
- * What a removal wrote: the member removed, nothing because it would leave no admin, or nothing because they are gone.
- *
- * @category schemas
- */
-export const RemoveWrite = S.TaggedUnion({ removed: {}, lastAdmin: {}, missing: {} }).pipe(
-  $I.annoteSchema("RemoveWrite", { description: "What a removal wrote" })
-)
-
-/**
- * The decoded value of `RemoveWrite`.
- *
- * @category models
- */
-export type RemoveWrite = typeof RemoveWrite.Type
-/** Each case of `RemoveWrite`, and its encoded value written out. */
-export declare namespace RemoveWrite {
-  /** The member was removed. */
-  export type removed = Extract<RemoveWrite, { readonly _tag: "removed" }>
-  export namespace removed {
-    export interface Encoded {
-      readonly _tag: "removed"
-    }
-  }
-  /** Nothing was removed: it would leave no admin. */
-  export type lastAdmin = Extract<RemoveWrite, { readonly _tag: "lastAdmin" }>
-  export namespace lastAdmin {
-    export interface Encoded {
-      readonly _tag: "lastAdmin"
-    }
-  }
-  /** Nothing was removed: the member is gone. */
-  export type missing = Extract<RemoveWrite, { readonly _tag: "missing" }>
-  export namespace missing {
-    export interface Encoded {
-      readonly _tag: "missing"
-    }
-  }
-  export type Encoded = removed.Encoded | lastAdmin.Encoded | missing.Encoded
-}
 
 /**
  * What the people store does: read an organization's people, and add, change or remove one with its audit line.

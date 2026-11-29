@@ -5,27 +5,30 @@
  * @packageDocumentation
  */
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/People/PeopleStore.port.ts"
-import type * as M1 from "../src/Session/MemberDirectory.port.ts"
-import type * as M2 from "../src/Session/values/SignUpEmail.value.ts"
-import type * as M3 from "../src/Session/values/SignUpRule.value.ts"
-import type * as M4 from "../src/Session/values/SignUpSetting.value.ts"
-import type * as M5 from "../src/internal/memory.ts"
+import type * as M0 from "../src/People/values/Account.value.ts"
+import type * as M1 from "../src/People/values/AddWrite.value.ts"
+import type * as M2 from "../src/People/values/RemoveWrite.value.ts"
+import type * as M3 from "../src/People/values/RoleWrite.value.ts"
+import type * as M4 from "../src/Session/values/SignUpEmail.value.ts"
+import type * as M5 from "../src/Session/values/SignUpRule.value.ts"
+import type * as M6 from "../src/Session/values/SignUpSetting.value.ts"
+import type * as M7 from "../src/Session/values/SignedInUser.value.ts"
+import type * as M8 from "../src/internal/memory.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
     expectTypeOf<M0.Account.Encoded>().toEqualTypeOf<typeof M0.Account.Encoded>()
-    expectTypeOf<M0.AddWrite.Encoded>().toEqualTypeOf<typeof M0.AddWrite.Encoded>()
-    expectTypeOf<M0.RemoveWrite.Encoded>().toEqualTypeOf<typeof M0.RemoveWrite.Encoded>()
-    expectTypeOf<M0.RoleWrite.Encoded>().toEqualTypeOf<typeof M0.RoleWrite.Encoded>()
-    expectTypeOf<M1.SignedInUser.Encoded>().toEqualTypeOf<typeof M1.SignedInUser.Encoded>()
-    expectTypeOf<M2.SignUpEmail.Encoded>().toEqualTypeOf<typeof M2.SignUpEmail.Encoded>()
-    expectTypeOf<M3.SignUpInvited.Encoded>().toEqualTypeOf<typeof M3.SignUpInvited.Encoded>()
-    expectTypeOf<M3.SignUpOpen.Encoded>().toEqualTypeOf<typeof M3.SignUpOpen.Encoded>()
-    expectTypeOf<M3.SignUpRule.Encoded>().toEqualTypeOf<typeof M3.SignUpRule.Encoded>()
-    expectTypeOf<M4.SignUpSetting.Encoded>().toEqualTypeOf<typeof M4.SignUpSetting.Encoded>()
-    expectTypeOf<M5.AccessMemoryState.Encoded>().toEqualTypeOf<typeof M5.AccessMemoryState.Encoded>()
-    expectTypeOf<M5.MemoryAccount.Encoded>().toEqualTypeOf<typeof M5.MemoryAccount.Encoded>()
-    expectTypeOf<M5.MemoryMembership.Encoded>().toEqualTypeOf<typeof M5.MemoryMembership.Encoded>()
+    expectTypeOf<M1.AddWrite.Encoded>().toEqualTypeOf<typeof M1.AddWrite.Encoded>()
+    expectTypeOf<M2.RemoveWrite.Encoded>().toEqualTypeOf<typeof M2.RemoveWrite.Encoded>()
+    expectTypeOf<M3.RoleWrite.Encoded>().toEqualTypeOf<typeof M3.RoleWrite.Encoded>()
+    expectTypeOf<M4.SignUpEmail.Encoded>().toEqualTypeOf<typeof M4.SignUpEmail.Encoded>()
+    expectTypeOf<M5.SignUpInvited.Encoded>().toEqualTypeOf<typeof M5.SignUpInvited.Encoded>()
+    expectTypeOf<M5.SignUpOpen.Encoded>().toEqualTypeOf<typeof M5.SignUpOpen.Encoded>()
+    expectTypeOf<M5.SignUpRule.Encoded>().toEqualTypeOf<typeof M5.SignUpRule.Encoded>()
+    expectTypeOf<M6.SignUpSetting.Encoded>().toEqualTypeOf<typeof M6.SignUpSetting.Encoded>()
+    expectTypeOf<M7.SignedInUser.Encoded>().toEqualTypeOf<typeof M7.SignedInUser.Encoded>()
+    expectTypeOf<M8.AccessMemoryState.Encoded>().toEqualTypeOf<typeof M8.AccessMemoryState.Encoded>()
+    expectTypeOf<M8.MemoryAccount.Encoded>().toEqualTypeOf<typeof M8.MemoryAccount.Encoded>()
+    expectTypeOf<M8.MemoryMembership.Encoded>().toEqualTypeOf<typeof M8.MemoryMembership.Encoded>()
   })
 })

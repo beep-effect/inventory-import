@@ -9,7 +9,7 @@
  */
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
-import type { Person } from "@inventory/access-contract/People/Person.read"
+import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"

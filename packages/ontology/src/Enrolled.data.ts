@@ -9,7 +9,7 @@
  * @packageDocumentation
  */
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
-import { Person } from "@inventory/access-contract/People/Person.read"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { Activity } from "@inventory/kernel/Activity"
@@ -22,7 +22,7 @@ import type * as S from "effect/Schema"
 const member = "packages/kernel/src/Member.schema.ts#Member"
 const role = "packages/kernel/src/Role.schema.ts#Role"
 const activity = "packages/kernel/src/Activity.schema.ts#Activity"
-const person = "packages/access/contract/src/People/Person.read.ts#Person"
+const person = "packages/access/contract/src/People/values/Person.value.ts#Person"
 const auditTrail = "packages/access/contract/src/Activity/AuditTrail.read.ts#AuditTrail"
 const agentRun = "packages/kernel/src/AgentRun.schema.ts#AgentRun"
 const organizationChoice = "packages/access/contract/src/Session/values/OrganizationChoice.value.ts#OrganizationChoice"

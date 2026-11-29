@@ -3,8 +3,8 @@
  *
  * @packageDocumentation
  */
-import { AddPersonProblem } from "@inventory/access-contract/People/People.payload"
-import type { Person } from "@inventory/access-contract/People/Person.read"
+import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
+import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { Role } from "@inventory/kernel/Role"
 import type { DisplayName } from "@inventory/kernel/Text"

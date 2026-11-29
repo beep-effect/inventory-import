@@ -7,7 +7,7 @@
  */
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { SignedInUser } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import * as O from "effect/Option"
 

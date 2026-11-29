@@ -57,7 +57,7 @@ import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/nativ
 import { ofMember } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
 import { AddPerson as AddPersonCommand, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { Person } from "@inventory/access-contract/People/Person.read"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { MemberId } from "@inventory/kernel/Ids"
 import { hasRole, Role } from "@inventory/kernel/Role"
 import { when } from "@inventory/ui/Dates"

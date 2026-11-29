@@ -6,7 +6,7 @@
 import { expect, layer } from "@effect/vitest"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { SignedInUser } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { actorOf, membersOfActor, sessionState } from "@inventory/access-domain/Session/Session.handler"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
