@@ -602,8 +602,7 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
 Steps 1 to 23 are done. Research 01's list was re-run by a second reader on 2026-11-29
 ([research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md)): every row of it
 holds, and the same method found 48 schemas the list never named. Benjamin answered that they move (decision 35a),
-and step 23 moved them, on the branch `module-kinds-everywhere/step-23-values`; the two Acceptance lines close when
-it merges.
+and step 23 moved them, so the two Acceptance lines are ticked and the goal is done.
 
 **Current blocker:** none. Pull request 107 and the shape-rules goal's step 4, which step 23 waited on, are merged.
 
