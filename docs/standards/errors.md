@@ -56,3 +56,23 @@ can do about it.
   not keep is said in the Upload step beside the file's name for as long as it is true, in `sayError`'s words
   (`fileNotKept`), and logged at Warn. Check: `bun run swallow:check` refuses a bare `Effect.ignore`,
   `Effect.ignoreCause` and `.catch(() => {})`; with IndexedDB refused, choose a file and read the line.
+- **A crash leaves one record, with its stack**: a reader-worker crash, `worker.onerror`, a request to an app whose
+  layer did not build and a CLI failure at its root each write one record holding the whole cause, `Cause.pretty` with
+  its stack, and never two. The reader worker posts the cause to the page (`Crashed`), and the page writes it with
+  `Effect.logError("The file reader stopped", cause)`; the Worker's entry answers 500 with the security headers and an
+  empty body, and logs "The app could not answer" with the cause (`unanswered` in `apps/inventory/src/server/App.layer.ts`);
+  the CLI prints `sayEnding(cause)` (`packages/tooling/tool/cli/src/Ending.rules.ts`) and `runMain` prints nothing.
+  Check: `packages/catalog/web/test/ReaderWorker.test.ts`, `packages/catalog/web/test/UploadOwner.test.ts` ("an upload
+  whose reader failed"), `apps/inventory/test/server/Crashes.test.ts` and `packages/tooling/tool/cli/test/Ending.test.ts`.
+- **A stack crosses only between our own ends**: a defect carried from the reader worker to the page, the cause of a
+  wrapped driver error that is only logged, and a cause kept for the console are `S.Defect({ includeStack: true })`.
+  A schema encoded into an HTTP response body keeps `S.Defect()` or no defect at all, so no body ever holds a stack,
+  a file path or a defect's text. Check: `apps/inventory/test/server/Crashes.test.ts` sends a request whose handler
+  dies and reads the body; `rg 'includeStack: true'` names only page-internal and server-side schemas.
+- **A newer version and a moved file are said, never read as a bug**: a chunk of the page's code that did not load
+  (a deploy replaced it) is `ChunkNotLoaded` (`loadChunk` from `@inventory/client/Chunk`) and reads "A newer version is
+  out. Reload to carry on." with a Reload button, and the page never reloads by itself; a chosen file that can no
+  longer be read is `FileMoved` (`fileBytes` from `@inventory/client/File`) and reads "The file was moved or changed,
+  choose it again." Both words are in `sayError` (`newerVersion`, `reloadAction`). Check:
+  `packages/client/test/SayError.test.ts` ("a chunk of the page's code that did not load, and a file moved on disk")
+  and `packages/catalog/web/test/ReaderWorker.test.ts`.
