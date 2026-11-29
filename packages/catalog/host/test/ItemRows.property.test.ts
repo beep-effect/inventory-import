@@ -1,7 +1,11 @@
-// The items a confirm writes travel to D1 as JSON a statement reads with json_each, and the unique index on
-// (organizationId, skuKey) is what makes a second load of the same file add nothing. So every item written carries the
-// key its SKU is compared by, every piece bound is a JSON array of exactly the items it was cut from, and a list is cut
-// by the bytes its JSON really has, never past what D1 takes in one value.
+/**
+ * The items a confirm writes travel to D1 as JSON a statement reads with json_each, and the unique index on
+ * (organizationId, skuKey) is what makes a second load of the same file add nothing. So every item written carries the
+ * key its SKU is compared by, every piece bound is a JSON array of exactly the items it was cut from, and a list is cut
+ * by the bytes its JSON really has, never past what D1 takes in one value.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"

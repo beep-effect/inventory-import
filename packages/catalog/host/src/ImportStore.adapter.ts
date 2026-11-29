@@ -1,10 +1,14 @@
-// Storage for imports: the staged file, what each confirm did with each row, the items it created, and taking a
-// confirm back. SQL lives here only; every statement filters on the organization, and goes through a Schema both ways
-// (`SqlSchema` for a read, `D1.statement` from @beep/d1 for a write). The rules not to break: a confirm is the only
-// statement that adds to `item` (and keeps a copy of each item it replaces, in `importReplaced`), and a take-back the
-// only one that deletes from it or puts a replaced item back; each is one atomic batch whose
-// every statement checks the same condition (the import is still open; the confirm is still in force), so a second
-// press, a retry or another tab writes nothing.
+/**
+ * Storage for imports: the staged file, what each confirm did with each row, the items it created, and taking a
+ * confirm back. SQL lives here only; every statement filters on the organization, and goes through a Schema both ways
+ * (`SqlSchema` for a read, `D1.statement` from @beep/d1 for a write). The rules not to break: a confirm is the only
+ * statement that adds to `item` (and keeps a copy of each item it replaces, in `importReplaced`), and a take-back the
+ * only one that deletes from it or puts a replaced item back; each is one atomic batch whose
+ * every statement checks the same condition (the import is still open; the confirm is still in force), so a second
+ * press, a retry or another tab writes nothing.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"

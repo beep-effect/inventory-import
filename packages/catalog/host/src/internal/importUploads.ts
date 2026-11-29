@@ -1,5 +1,9 @@
-// An upload from its begin to the import it becomes, and the guards every write of a batch shares: a part of
-// `ImportStore.adapter.ts`. The one thing not to break: finishing an upload is one batch.
+/**
+ * An upload from its begin to the import it becomes, and the guards every write of a batch shares: a part of
+ * `ImportStore.adapter.ts`. The one thing not to break: finishing an upload is one batch.
+ *
+ * @packageDocumentation
+ */
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"

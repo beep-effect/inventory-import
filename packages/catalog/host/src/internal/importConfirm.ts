@@ -1,5 +1,9 @@
-// The confirm: a part of `ImportStore.adapter.ts`. The one thing not to break: it is the only statement that adds to
-// `item`, one atomic batch whose every statement checks that this confirm's own row was written.
+/**
+ * The confirm: a part of `ImportStore.adapter.ts`. The one thing not to break: it is the only statement that adds to
+ * `item`, one atomic batch whose every statement checks that this confirm's own row was written.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"

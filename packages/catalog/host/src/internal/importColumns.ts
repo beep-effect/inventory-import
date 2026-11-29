@@ -1,6 +1,10 @@
-// The columns people chose, a match of one field to a column, and what a review reads of stored items: a part of
-// `ImportStore.adapter.ts`. The one thing not to break: a match is one batch, written only while what it was worked
-// out from is still so.
+/**
+ * The columns people chose, a match of one field to a column, and what a review reads of stored items: a part of
+ * `ImportStore.adapter.ts`. The one thing not to break: a match is one batch, written only while what it was worked
+ * out from is still so.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
