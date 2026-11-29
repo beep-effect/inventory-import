@@ -11,8 +11,7 @@ import type { Column, ReactTable, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as A from "effect/Array"
 import * as Atom from "effect/reactivity/Atom"
-import { useId, useRef } from "react"
-import type { ComponentProps, KeyboardEvent as ReactKeyboardEvent } from "react"
+import * as React from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import type {
@@ -117,7 +116,7 @@ const menuShortcut = Atom.family((instance: string) =>
 /** Which of one filter row's lists is open, made for each row (its `useId`). */
 const activeSelectorOf = Atom.family((_instance: string) => Atom.make<FilterSelector | null>(null))
 
-interface DataTableFilterMenuProps<TData extends RowData> extends ComponentProps<typeof PopoverContent> {
+interface DataTableFilterMenuProps<TData extends RowData> extends React.ComponentProps<typeof PopoverContent> {
   table: ReactTable<DataTableFeatures, TData, unknown>
   disabled?: boolean
 }
@@ -150,12 +149,12 @@ function DataTableFilterMenuContent<TData extends RowData>({
   ...props
 }: DataTableFilterMenuContentProps<TData>) {
   const dir = useDirection()
-  const id = useId()
-  const labelId = useId()
-  const descriptionId = useId()
+  const id = React.useId()
+  const labelId = React.useId()
+  const descriptionId = React.useId()
   const [open, setOpen] = useAtom(menuOpen(id))
   const setTrigger = useAtomSet(menuTrigger(id))
-  const addButtonRef = useRef<HTMLButtonElement>(null)
+  const addButtonRef = React.useRef<HTMLButtonElement>(null)
   useAtomMount(menuShortcut(id))
 
   // Worked out in each draw: the table handed in is a new object in each draw of its owner, so upstream's memo on it
@@ -188,7 +187,7 @@ function DataTableFilterMenuContent<TData extends RowData>({
     table.resetJoinOperator()
   }
 
-  function onTriggerKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
+  function onTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
     const lastFilter = filters.at(-1)
     if (!lastFilter || !getIsRemoveKey(event)) return
 
@@ -280,7 +279,7 @@ function DataTableFilterMenuContent<TData extends RowData>({
   )
 }
 
-function getIsRemoveKey(event: ReactKeyboardEvent) {
+function getIsRemoveKey(event: React.KeyboardEvent) {
   return REMOVE_FILTER_SHORTCUTS.includes(event.key.toLowerCase())
 }
 
@@ -305,7 +304,7 @@ function DataTableFilterItem<TData extends RowData>({
   onFilterUpdate,
   onFilterRemove
 }: DataTableFilterItemProps<TData>) {
-  const [activeSelector, setActiveSelector] = useAtom(activeSelectorOf(useId()))
+  const [activeSelector, setActiveSelector] = useAtom(activeSelectorOf(React.useId()))
 
   const column = columns.find((column) => column.id === filter.id)
   if (!column) return null
@@ -319,7 +318,7 @@ function DataTableFilterItem<TData extends RowData>({
     }
   }
 
-  function onItemKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+  function onItemKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (activeSelector || getIsEditableTarget(event.target)) return
     if (!getIsRemoveKey(event)) return
 

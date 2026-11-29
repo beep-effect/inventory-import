@@ -206,7 +206,7 @@ const tab = (own: Record<string, string>, signedIn: O.Option<Member>) =>
     return Promise.all([
       import("../src/Draft.atoms.ts"),
       import("../src/ReviewDraft.atoms.ts"),
-      import("../src/Imports.atoms.ts"),
+      import("@inventory/catalog-web/Imports"),
       import("../src/Draft.state.ts"),
       import("@inventory/client/TabAtoms"),
       import("./support/catalog.ts"),

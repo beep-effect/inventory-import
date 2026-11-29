@@ -24,7 +24,7 @@ import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
 import * as O from "effect/Option"
 import { CatalogApi } from "../src/Catalog.api.ts"
-import { Catalog } from "../src/Catalog.model.ts"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 
 /** How many commands deep every sequence goes, as in `Catalog.verify.test.ts`: an undo takes three to reach. */
 const DEPTH = 3

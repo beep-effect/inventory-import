@@ -6,10 +6,9 @@
  */
 import { TanStackTable } from "./tanstackTable.adapter.ts"
 import { TanStackVirtual } from "./tanstackVirtual.adapter.ts"
-import { ColumnMatch } from "@inventory/review/ReviewTypes"
+import { ColumnMatch } from "../ReviewRegion.schema.ts"
 import type { Table as TanstackTable } from "@tanstack/react-table"
-import { Fragment } from "react"
-import type { ReactNode } from "react"
+import * as React from "react"
 import { useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import { density as keptDensity, RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
 import { cn } from "cn"
@@ -33,9 +32,9 @@ import {
   StickyTableHeader,
   StickyTableRow
 } from "@inventory/ui/components/sticky-table"
-import { choicesOf, rowsWord } from "@inventory/review/ReviewDraft"
-import { ReviewColumn } from "@inventory/review/ReviewTypes"
-import type { ReviewRegionProps, RowView } from "@inventory/review/ReviewTypes"
+import { choicesOf, rowsWord } from "../ReviewDraft.rules.ts"
+import { ReviewColumn } from "../ReviewRegion.schema.ts"
+import type { ReviewRegionProps, RowView } from "../ReviewRegion.schema.ts"
 import { GridScope, lineMatch, reasonColumn } from "./ReviewGrid.atoms.ts"
 import { Row } from "./GridRow.tsx"
 import { Detail, GroupRow, KindRow } from "./GridBands.tsx"
@@ -84,7 +83,7 @@ type GridProps = {
   readonly loading: boolean
   readonly caption: string
   /** One row across the table when the filter has nothing to show. */
-  readonly empty: ReactNode
+  readonly empty: React.ReactNode
   readonly onMatch: ((columnId: string, source: string) => void) | undefined
   /** The caller's own form for a value the person has to give: read when a row is drawn. */
   readonly cellEditor: O.Option<NonNullable<ReviewRegionProps["cellEditor"]>>
@@ -165,7 +164,7 @@ export function ReviewGrid(props: GridProps) {
             {A.map(columns, (column, index) => {
               const sortable = column.id === reasonColumn.id ? O.none() : TanStackTable.column(props.table, column.id)
               return (
-                <Fragment key={column.id}>
+                <React.Fragment key={column.id}>
                   <StickyTableColumn
                     pin={index === 0 ? "start" : undefined}
                     {...R.getSomes({ align: column.align })}
@@ -203,7 +202,7 @@ export function ReviewGrid(props: GridProps) {
                     )}
                   </StickyTableColumn>
                   {index === 0 && showStatus ? <StickyTableColumn>Status</StickyTableColumn> : null}
-                </Fragment>
+                </React.Fragment>
               )
             })}
             <StickyTableColumn pin="end">Resolve</StickyTableColumn>
@@ -238,7 +237,7 @@ export function ReviewGrid(props: GridProps) {
               {A.map(items, (item) => {
                 const entry = TanStackVirtual.entry(entries, item.index)
                 if (O.isNone(entry)) return null
-                return lineMatch<ReactNode>(entry.value, {
+                return lineMatch<React.ReactNode>(entry.value, {
                   Detail: ({ view }) => (
                     <StickyTableBand
                       key={`detail:${view.row.id}`}

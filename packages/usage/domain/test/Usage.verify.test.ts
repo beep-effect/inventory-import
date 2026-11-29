@@ -27,9 +27,9 @@ import type { BadArgument, PlatformError } from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import { AllowanceTodayAnyone } from "./session.ts"
-import { UsageServerApi } from "../src/Usage.api.ts"
-import { Usage } from "../src/Usage.model.ts"
-import { UsageMemberApi } from "../src/UsageMember.api.ts"
+import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
+import { Usage } from "@inventory/usage-domain/Usage.model"
+import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 /**
  * How many commands deep the search goes. Verify's own default is two; three is what the catalog's search runs, and

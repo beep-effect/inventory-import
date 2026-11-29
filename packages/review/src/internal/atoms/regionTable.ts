@@ -10,16 +10,9 @@ import { regionLayout } from "../parts.tsx"
 import { ReviewText } from "../ReviewText.rules.ts"
 import { TanStackTable } from "../tanstackTable.adapter.ts"
 import { isStopRow, Stop, Wanted } from "./moves.ts"
-import {
-  Action,
-  act,
-  actsOf,
-  entries as entriesOf,
-  nextKind,
-  sections as sectionsOf
-} from "@inventory/review/ReviewDraft"
-import { Entry, Step } from "@inventory/review/ReviewTypes"
-import type { RowView } from "@inventory/review/ReviewTypes"
+import { Action, act, actsOf, entries as entriesOf, nextKind, sections as sectionsOf } from "../../ReviewDraft.rules.ts"
+import { Entry, Step } from "../../ReviewRegion.schema.ts"
+import type { RowView } from "../../ReviewRegion.schema.ts"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { stringify } from "@inventory/ui/Json"
 import type { Table } from "@tanstack/react-table"

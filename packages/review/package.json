@@ -15,7 +15,8 @@
     "./ReviewDraft": "./src/ReviewDraft.rules.ts",
     "./SavedProgress": "./src/SavedProgress.schema.ts",
     "./SavedProgressHook": "./src/SavedProgress.hook.ts",
-    "./Kept": "./src/Kept.atoms.ts"
+    "./Kept": "./src/Kept.atoms.ts",
+    "./fixtures/*": "./test/fixtures/*.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/Member.atoms.ts"
+import type * as M0 from "@inventory/client/MemberAtoms"
 import type * as M1 from "../src/internal/consistencyTimeout.schema.ts"
 
 describe("each written-out Encoded", () => {

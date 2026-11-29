@@ -14,15 +14,15 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { createElement } from "react"
-import { prerender } from "react-dom/static"
+import * as React from "react"
+import * as ReactDOMStatic from "react-dom/static"
 import { vi } from "vitest"
 import { serverAnswered } from "@inventory/client/ConnectionAtoms"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { ImportPage, readAgainWhenBack } from "../src/ImportPage.screen.tsx"
-import { followRemoval, importTable, importView, importViewShown } from "../src/Imports.atoms.ts"
+import { ImportPage, readAgainWhenBack } from "@inventory/catalog-web/ImportPage"
+import { followRemoval, importTable, importView, importViewShown } from "@inventory/catalog-web/Imports"
 import { importNo, registryFor, viewAt, registryStart } from "./support/catalog.ts"
 import { memberStart, memberOf, sessionStandIn } from "./support/session.ts"
 
@@ -96,9 +96,9 @@ const world = (first: Effect.Effect<ImportView, Refusal>) => {
 const drawn = (registry: AtomRegistry.AtomRegistry) =>
   Effect.promise(() => {
     browser.mounted.length = 0
-    return prerender(createElement(RegistryContext, { value: registry }, createElement(ImportPage))).then(
-      ({ prelude }) => new Response(prelude).text()
-    )
+    return ReactDOMStatic.prerender(
+      React.createElement(RegistryContext, { value: registry }, React.createElement(ImportPage))
+    ).then(({ prelude }) => new Response(prelude).text())
   })
 
 const down = Effect.fail(HttpApiError.InternalServerErrorProblem.make({}))
