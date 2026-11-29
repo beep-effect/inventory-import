@@ -12,3 +12,7 @@ export const RowStatus = LiteralKit(["ready", "needs", "out", "already"]).annota
 })
 /** The decoded value of `RowStatus`. */
 export type RowStatus = typeof RowStatus.Type
+/** `RowStatus` on the wire. */
+export declare namespace RowStatus {
+  export type Encoded = "ready" | "needs" | "out" | "already"
+}

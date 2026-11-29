@@ -19,6 +19,11 @@ import * as R from "effect/Record"
 import { emptyText } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { inject } from "vitest"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import type * as Cause from "effect/Cause"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
@@ -118,7 +123,9 @@ const taken = MutableHashSet.empty<UploadKey>()
 
 // An upload key drawn from the contract's schema that no upload of this run has taken: the same draws on every run,
 // seeded by the count of uploads so far.
-const nextUploadKey = Effect.fnUntraced(function* (seed: number) {
+const nextUploadKey = Effect.fnUntraced(function* (
+  seed: number
+): Effect.fn.Return<UploadKey, Cause.NoSuchElementError> {
   const drawn = yield* Arbitrary.sampleEffect(Arbitrary.schema(UploadKey), { count: 64, seed }).pipe(Effect.orDie)
   const key = yield* Effect.fromOption(A.findFirst(drawn, (one) => !MutableHashSet.has(taken, one)))
   MutableHashSet.add(taken, key)
@@ -126,7 +133,13 @@ const nextUploadKey = Effect.fnUntraced(function* (seed: number) {
 })
 
 /** Stages `table` through the upload endpoints, as the screen does, and answers the import it became. */
-export const stage = Effect.fnUntraced(function* (table: StagedTable) {
+export const stage = Effect.fnUntraced(function* (
+  table: StagedTable
+): Effect.fn.Return<
+  ImportView,
+  FileProblem | Forbidden | Cause.NoSuchElementError | UploadNotFound,
+  Effect.Services<typeof importsEndpoints> | CurrentActor
+> {
   const imports = yield* importsEndpoints
   const { rows, ...head } = table
   uploads += 1

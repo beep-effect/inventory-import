@@ -2814,15 +2814,25 @@ Answer: I chose each; the agent recommended the same each time.
 Reverse: middleware, delete the four entries and teach the law to read the middleware's class. Lock, write the three
 return types and run the lock's write. `InfraStage`, wrap the plan and change each reader.
 
-### 2026-11-29 — shape rules, round six: the model app's `Session` middleware
+### 2026-11-29 — shape rules, round six: the catalog's locked rules, four more middleware services
 
-Question: after the `apps/model` lane (#150), two places stay in service-shape's ledger: the layer that builds the
-usage `Session` RPC middleware in `apps/model/src/Session.layer.ts` and its test twin in
-`apps/model/test/support/binding.ts`. Each one's value is one function with no members, the kind round five made
-exceptions. Name them? Answer: yes, both are R1 exceptions, as round five's four are. I chose; the agent recommended
-the same. Rejected: leaving them in the ledger, which could then never be deleted.
+Question: 24 places from wave C2 (catalog domain, `apps/model`) that cannot follow R1 or R2 without changing what
+the code does.
+Answer: I chose each; the agent recommended the same each time.
 
-Reverse: delete the two entries from `serviceShapeExceptions` and write the two places back into the ledger.
+- The 20 rules of the catalog's five `*.transition.ts` files (`Import` 3, `Deciding` 4, `DecidingGroup` 3,
+  `Undoing` 6, `UndoingGroup` 4) whose source text `test/Catalog.lock.json` stores are R2 exceptions, as round
+  five's `Allowance.transition.ts`: the proved rules and their lock stay as they are. Rejected: writing their return
+  types and locking the catalog again, which breaks the goal's "no lock file changed"; leaving them in the ledger,
+  which could then never be deleted.
+- Four more layers that build the `Session` RpcMiddleware, whose value is one function with no members, are R1
+  exceptions, as round five's four: catalog domain's `test/session.ts` (`sessionAs`, `noSession`), `apps/model`'s
+  `src/Session.layer.ts` (`UsageSession`) and `test/support/binding.ts`. The two in `apps/model` were asked again by
+  the session of its own lane (#150), with the same answer, and merged first as #163; this entry folds that one in.
+  Rejected: teaching `service-shape:check` to leave out every service whose shape is a function type.
+
+Reverse: lock, write the 20 return types and run the catalog lock's write. Middleware, delete the four entries and
+teach the law to read a function-typed service.
 
 ### 2026-11-29 — the type-check profile's mirror of beep-effect
 
