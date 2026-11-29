@@ -3059,6 +3059,8 @@ schema scanner. This repository had the schema-idiom port of `2fb6ca05b3a` (the 
    wrapper, so it gets no row. That covers `@beep/utils` over `effect/Array`, `Option`, `String` and nine more,
    since `effect/Array` is still imported from `effect/Array`. It also covers `@beep/better-auth` over
    `effect/http/HttpRouter` and `@beep/openrouter` over `effect/ai/LanguageModel`. Five rows in all.
+   Confirmed (2026-11-29), asked as "Only real wrappers, 5 rows (Recommended)" against "Codex's wider list, 21
+   rows": I chose; the agent recommended the same.
 3. **Names.** Answer: "Keep beep's names, add a gloss (Recommended)". I chose; the agent recommended the same.
    `IdiomHook`, `IdiomIndex` and `effect-idioms` stay as beep-effect has them, so a later port is a diff.
    `docs/laws.md` and `docs/standards/idioms.md` say the difference: the idiom rules are laws that refuse an edit;
