@@ -118,3 +118,55 @@ Step 6 values (1440, review open, after the model's message): page does not scro
 | 8 | Low-confidence model category is one press | Row 40 | A weak suggestion not offered as the row's main button | "Use finished-goods" on "Model · Low ... 1 of 12 other rows" |
 
 Not tested: a fresh copy (README counts Ready 155, the auto-fixed list and "Undo this fix" on a rule-fixed cell); the console; keyboard only; viewer role and the second organization; a wrong file; group accept and date readings; the downloads; Suggest fixes without a key; the review's filter and column menus; Items filters Active and Lot tracked; the take-back toast on a phone. Screenshots were saved, not opened. Left on the copy: one new open import of items_messy.csv (row 91's height typed), the first one taken back.
+
+## 2026-11-29: typed values in field order in the left-over line (commit 763ba8b5, asked for ff3b0012)
+
+Own browser (`playwright-qa`), 1440 x 900, dev server on port 5174, a database with nothing in it at the start. Asked
+to test ff3b0012; a merge of `origin/main` landed in the worktree while the page was open (the server answered 500 and
+the page went blank until the server was restarted), so everything below was read on 763ba8b5. `git diff ff3b0012
+763ba8b5 -- packages/catalog` is empty. A scoped pass: one change, not the whole job.
+
+What was done and read:
+
+- "Use items_messy.csv": "200 rows read · 20 values fixed for you", Needs a decision 24, Cannot import 21, Ready 155,
+  All 200. Row 25 (Oak Crate), "Type the unit cost", typed 2.44: Cannot import 20, Ready 156. The row then offers only
+  "Leave out": no row of the sample has two values to type, and no line with "typed" is shown.
+- A row with an empty name and a cost below zero (own four-row file, a real import) offers "Type the name" first and
+  the unit cost only after it. Unit cost before Name cannot be typed on screen: a row's problems come up in field
+  order, and a SKU shared with another row comes after them. So the reversed order was typed as Unit cost, then SKU.
+- File `two_problems_d.csv` (4 rows: row 2 Hinge X cost -4.58 and SKU QAW-0001, row 3 Hinge Y the same SKU, row 4
+  clean, row 5 no name and cost -4.58): Needs a decision 1, Cannot import 2, Ready 1, All 4.
+- Marcus (editor, a second browser context), offline, row 2: "Type the unit cost" 9.99 first, then "Type another SKU"
+  QAW-0007. Dana, row 2: "Type the unit cost" 4.58 first, then "Type another SKU" QAW-0009 (saved; the request sent
+  `{"sku":"QAW-0009","unitCost":"4.58"}`). Marcus online again, "Save again".
+- Review step, Marcus, before a reload: "1 row waits for you. 1 row was decided since by someone else or another tab:
+  pick whose decision stands. Row 2: decided since by someone else or another tab: typed SKU: QAW-0009; typed Unit
+  cost: 4.58. Yours: typed SKU: QAW-0007; typed Unit cost: 9.99." with "Use mine" and "Keep theirs". After a reload:
+  the same line, word for word. SKU before Unit cost both times, for the stored decision and the unsent one.
+- Dana confirmed ("Import 3 items"). Three numbers: file 4 rows; result "Not imported 1, Imported 3, Already there 0,
+  All 4"; Items "3 items" (Hinge X QAW-0009 $4.58). They agree.
+- Result step, Marcus, after "Use mine": "1 decision of yours was not part of this import. The import was confirmed
+  before it was saved, so the rows were imported as the review stood without it: Row 2: you typed SKU: QAW-0007; typed
+  Unit cost: 9.99". After a reload: the same line.
+- Console: no error but the ones the test caused (requests while offline, one 409 on the decision after the confirm,
+  the 500s during the merge).
+
+Step 6 values: not measured in this pass.
+
+| # | Harm | Steps | Expected | Happened |
+| --- | --- | --- | --- | --- |
+| 1 | A decision saved in one tab is replaced from another tab of the same person without a word | Dana, two tabs on one review (`two_problems_c.csv`). Tab A, row 2: unit cost 4.58, then SKU QAV-0009 (revision 2). Tab B, opened before and not reloaded, row 2: unit cost 9.99 | A line above the review asking which stands, as for another person | The server answered `"changed":true,"decidedSince":[]` to `madeOn {"row-2":0}`; no line in either tab; after a reload tab A's row 2 is back to "SKU clash", the typed SKU gone. Tab A went on showing "was QAV-0001 now QAV-0009" until reloaded |
+| 2 | A message promises a place that is not there | Marcus presses "Use mine" on an import Dana confirmed meanwhile | Words that fit a finished import | "Your last decision was not saved. two_problems_d.csv was already imported. Nothing was written a second time. It is listed above the review until you decide that row again or dismiss it; the review shows what was saved." on the Result step, where there is no review |
+| 3 | An open review does not learn the import was confirmed | Marcus's review open while Dana confirms | The review says it was imported | It kept "Import 3, skip 1" and the line until a button was pressed |
+| 4 | The same notice twice | Offline, two decisions on one row | One notice | "Not saved yet. Your last decision is kept in this browser, and the server did not take it..." with "Save again", shown twice |
+| 5 | The second reason of a row cannot be read | Any row whose reason ends "And 1 more." (rows 152, 193 of the sample) | The other reason on the row or behind a press | Only the first sentence; the opened row lists values, not reasons |
+| 6 | Development only: a tool's pill covers the totals | Review at 1440 | The footer readable | The react-grab pill sits on "Stock value $..." in the footer line |
+
+Not tested: ff3b0012 itself (the checkout moved to 763ba8b5); Unit cost typed before Name (the screen does not offer
+it); a closed tab's decision ("Your closed tab: ...") and a refused one; the notice of an import that was removed;
+step 6 measurements, dark theme, narrow window, keyboard only, viewer role, the second organization, a wrong file, the
+same file twice; whether finding 1 is meant (the same person, last decision wins).
+
+Screenshots: `.scratch/shots/763ba8b5-04-review-line-after-reload-1440.png`,
+`.scratch/shots/763ba8b5-05-result-left-over-1440.png` (both in the primary clone's `.scratch/shots/`, where the
+browser server writes).
