@@ -5,10 +5,16 @@ import { dual } from "effect/Function"
 import type { ImportListQuery } from "../Import/ImportStore.port.ts"
 import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { ChangedItem, changedItemsShown, ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
-import type { ChangeRecord, PastImport, TakeBackState } from "@inventory/catalog-contract/Import/Import.read"
-import { outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import {
+  ChangedItem,
+  ChangeRecord,
+  changedItemsShown,
+  ImportEvent,
+  PastImport,
+  TakeBackState
+} from "@inventory/catalog-contract/Import/Import.read"
+import { outcomeOf } from '@inventory/catalog-contract/Import/values/RowOutcome.value';
+import type { RowOutcome } from '@inventory/catalog-contract/Import/values/RowOutcome.value';
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -168,18 +174,22 @@ export const memoryConfirms = ({
         )
       const changed = changedOf(false)
       const kept = changedOf(true)
-      const answer: TakeBackState = {
-        confirms: A.map(confirms, (confirm) => confirm.id),
-        removable: A.filter(mine, (entry) => entry.item.revision === 1 && live(entry.confirm)).length,
-        restorable: A.filter(
-          copies,
-          (copy) => live(copy.confirm) && O.exists(itemOf(copy), (entry) => entry.item.revision === copy.revisionAfter)
-        ).length,
-        changed: named(changed),
-        changedCount: changed.length,
-        kept: named(kept),
-        keptCount: kept.length
-      }
+      const answer: TakeBackState = TakeBackState.make(
+        {
+          confirms: A.map(confirms, (confirm) => confirm.id),
+          removable: A.filter(mine, (entry) => entry.item.revision === 1 && live(entry.confirm)).length,
+          restorable: A.filter(
+            copies,
+            (copy) =>
+              live(copy.confirm) && O.exists(itemOf(copy), (entry) => entry.item.revision === copy.revisionAfter)
+          ).length,
+          changed: named(changed),
+          changedCount: changed.length,
+          kept: named(kept),
+          keptCount: kept.length
+        },
+        { disableChecks: true }
+      )
       return answer
     })
   )
@@ -214,19 +224,24 @@ export const memoryConfirms = ({
           Order.mapInput(DateTime.Order, (row: { readonly last: MemConfirm }) => row.last.at)
         )
       )
-      const imports = A.map(A.take(newest, limit), ({ entry, last }): PastImport => ({
-        id: entry.draft.id,
-        fileName: entry.draft.fileName,
-        rowCount: entry.draft.rowCount,
-        status: entry.draft.status,
-        confirmedByName: last.byName,
-        confirmedAt: last.at,
-        items: A.filter(
-          state.items,
-          (item) => item.organizationId === organizationId && item.importId === entry.draft.id
-        ).length,
-        notImported: last.notImported
-      }))
+      const imports = A.map(A.take(newest, limit), ({ entry, last }): PastImport =>
+        PastImport.make(
+          {
+            id: entry.draft.id,
+            fileName: entry.draft.fileName,
+            rowCount: entry.draft.rowCount,
+            status: entry.draft.status,
+            confirmedByName: last.byName,
+            confirmedAt: last.at,
+            items: A.filter(
+              state.items,
+              (item) => item.organizationId === organizationId && item.importId === entry.draft.id
+            ).length,
+            notImported: last.notImported
+          },
+          { disableChecks: true }
+        )
+      )
       return { imports, total: past.length }
     }),
     createdRows: dual(2, (self: string, organizationId: OrganizationId) => {
@@ -268,36 +283,41 @@ export const memoryConfirms = ({
       const mine = A.filter(state.changes, (entry) => entry.organizationId === organizationId)
       return A.getSomes(
         A.map(A.reverse(mine), (entry): O.Option<ChangeRecord> =>
-          O.map(A.findFirst(state.drafts, sameDraft(organizationId, entry.importId)), (draft) => ({
-            importId: entry.importId,
-            fileName: draft.draft.fileName,
-            rowNumber: entry.rowNumber,
-            part: entry.part === 0 ? O.none() : O.some(entry.part),
-            sku: entry.sku,
-            change: entry.change,
-            decidedByName: entry.decidedByName,
-            createdAt: entry.createdAt,
-            // Taken back when its confirm was and the item it went into is gone, or was put back as it was.
-            takenBack:
-              A.some(state.confirms, (confirm) => confirm.id === entry.confirm && !inForce(confirm)) &&
-              !A.some(
-                state.items,
-                (item) =>
-                  item.organizationId === organizationId &&
-                  item.confirm === entry.confirm &&
-                  item.rowNumber === entry.rowNumber &&
-                  item.part === entry.part
-              ) &&
-              !A.some(
-                state.replaced,
-                (copy) =>
-                  copy.organizationId === organizationId &&
-                  copy.confirm === entry.confirm &&
-                  copy.rowNumber === entry.rowNumber &&
-                  copy.part === entry.part &&
-                  !copy.restored
-              )
-          }))
+          O.map(A.findFirst(state.drafts, sameDraft(organizationId, entry.importId)), (draft) =>
+            ChangeRecord.make(
+              {
+                importId: entry.importId,
+                fileName: draft.draft.fileName,
+                rowNumber: entry.rowNumber,
+                part: entry.part === 0 ? O.none() : O.some(entry.part),
+                sku: entry.sku,
+                change: entry.change,
+                decidedByName: entry.decidedByName,
+                createdAt: entry.createdAt,
+                // Taken back when its confirm was and the item it went into is gone, or was put back as it was.
+                takenBack:
+                  A.some(state.confirms, (confirm) => confirm.id === entry.confirm && !inForce(confirm)) &&
+                  !A.some(
+                    state.items,
+                    (item) =>
+                      item.organizationId === organizationId &&
+                      item.confirm === entry.confirm &&
+                      item.rowNumber === entry.rowNumber &&
+                      item.part === entry.part
+                  ) &&
+                  !A.some(
+                    state.replaced,
+                    (copy) =>
+                      copy.organizationId === organizationId &&
+                      copy.confirm === entry.confirm &&
+                      copy.rowNumber === entry.rowNumber &&
+                      copy.part === entry.part &&
+                      !copy.restored
+                  )
+              },
+              { disableChecks: true }
+            )
+          )
         )
       )
     }),

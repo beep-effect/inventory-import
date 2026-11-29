@@ -9,8 +9,8 @@ import * as A from "effect/Array"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, StaleAccept } from '@inventory/catalog-contract/Import/Decision.payload';
+import type { SavedDecisions } from '@inventory/catalog-contract/Import/Decision.payload';
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import { DraftEffect, DraftEvent, emptyDraft, Keep, linesShown, step } from "../src/Draft.state.ts"
 import type { Draft, LineShown, Side, Stepped, Waiting } from "../src/Draft.state.ts"
@@ -185,7 +185,7 @@ describe("the confirm and a row that waits", () => {
       confirmed.draft,
       DraftEvent.ConfirmStale({
         id: confirmed.draft.lastId,
-        accepts: [{ rowId: "a", field: "unitCost", kind: "accept" as const }]
+        accepts: [StaleAccept.make({ rowId: "a", field: "unitCost", kind: "accept" as const }, { disableChecks: true })]
       })
     )
     expect(A.map(sends(stale), (send) => send.delta)).toEqual([{ set: { a: nothing }, clear: [] }])

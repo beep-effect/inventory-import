@@ -25,11 +25,11 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { progressKey } from "@inventory/review/SavedProgress"
 import { leavingApp } from "@inventory/ui/Route"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, DecidedSince } from '@inventory/catalog-contract/Import/Decision.payload';
+import type { SaveRequest } from '@inventory/catalog-contract/Import/Decision.payload';
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { MatchTakeBack, OpenImports } from '@inventory/catalog-contract/Import/Import.read';
+import type { ImportView } from '@inventory/catalog-contract/Import/Import.read';
 import { DraftBusy, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { DraftEvent } from "../src/Draft.state.ts"
@@ -215,7 +215,7 @@ const page = (
             commits.push(request.payload)
             return Deferred.await(Deferred.makeUnsafe<ImportView>())
           }),
-        open: () => Effect.succeed({ views: [], older: 0 }),
+        open: () => Effect.succeed(OpenImports.make({ views: [], older: 0 })),
         remove: () => Effect.void
       }
     },
@@ -652,7 +652,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
           revision: 5,
           changed: false,
           notApplied: [],
-          decidedSince: [{ rowId: "row-2", theirs: O.some(keptDecision) }]
+          decidedSince: [DecidedSince.make({ rowId: "row-2", theirs: O.some(keptDecision) })]
         })
         yield* settle
         expect(O.map(R.get(t.registry.get(reviewLines(id)), "row-2"), (one) => one.theirs)).toEqual(

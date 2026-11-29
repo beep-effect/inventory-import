@@ -15,13 +15,8 @@ import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import { vi } from "vitest"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type {
-  ConfirmRequest,
-  DecisionDelta,
-  SaveRequest,
-  DecidedSince
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, StaleAccept } from '@inventory/catalog-contract/Import/Decision.payload';
+import type { ConfirmRequest, SaveRequest, DecidedSince } from '@inventory/catalog-contract/Import/Decision.payload';
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack, AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -67,7 +62,7 @@ vi.mock("sonner", () => ({
 type Saved = {
   readonly revision: number
   readonly changed: boolean
-  readonly notApplied: ReadonlyArray<{ readonly rowId: string; readonly field: string; readonly kind: "accept" }>
+  readonly notApplied: ReadonlyArray<StaleAccept>
   readonly decidedSince: ReadonlyArray<DecidedSince>
 }
 
@@ -82,7 +77,7 @@ type Refusal = DraftMoved | AcceptsTakenBack | AlreadyImported
 const world = (id: ImportId) => {
   const gets: Array<Deferred.Deferred<ImportView>> = []
   const saves: Array<{
-    readonly delta: DecisionDelta
+    readonly delta: Omit<SaveRequest, "madeOn">
     readonly madeOn: Readonly<Record<string, number>>
     readonly answer: Deferred.Deferred<Saved, HttpApiError.InternalServerErrorProblem>
   }> = []
@@ -289,7 +284,7 @@ describe("a confirm", () => {
       yield* Deferred.succeed(requiredEntry6.value.answer, {
         revision: 11,
         changed: true,
-        notApplied: [{ rowId: "row-55", field: "unitCost", kind: "accept" }],
+        notApplied: [StaleAccept.make({ rowId: "row-55", field: "unitCost", kind: "accept" }, { disableChecks: true })],
         decidedSince: []
       })
       yield* settle

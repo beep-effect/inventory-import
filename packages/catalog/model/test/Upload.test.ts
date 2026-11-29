@@ -7,20 +7,25 @@ import * as S from "effect/Schema"
 import { chunkProblem, uploadChunks } from "../src/Staging/Upload.rules.ts"
 import { chunkRows, piecesCarry } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 describe("pieces", () => {
-  const rows = A.makeBy(1_201, (i) => ({
-    rowNumber: i + 2,
-    cells: [StagedCell.make({ text: `SKU-${i}`, shown: O.none() })]
-  }))
+  const rows = A.makeBy(1_201, (i) =>
+    StagedRow.make({
+      rowNumber: i + 2,
+      cells: [StagedCell.make({ text: `SKU-${i}`, shown: O.none() })]
+    })
+  )
 
   it.prop(
     "splits any file into pieces of at most 500, in order, losing none, that the server accepts as a whole",
     { count: S.Int.check(S.isBetween({ minimum: 1, maximum: 3_000 })) },
     ({ count }) => {
-      const file = A.makeBy(count, (i) => ({
-        rowNumber: i + 2,
-        cells: [StagedCell.make({ text: `SKU-${i}`, shown: O.none() })]
-      }))
+      const file = A.makeBy(count, (i) =>
+        StagedRow.make({
+          rowNumber: i + 2,
+          cells: [StagedCell.make({ text: `SKU-${i}`, shown: O.none() })]
+        })
+      )
       const pieces = uploadChunks({ rows: file })
       expect(A.every(pieces, (piece) => piece.length >= 1 && piece.length <= chunkRows)).toBe(true)
       expect(A.flatten(pieces)).toEqual(file)

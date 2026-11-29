@@ -8,10 +8,11 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Effect from "effect/Effect"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { type StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import { uploadChunks } from "@inventory/catalog-model/Staging/Upload.rules"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 type Client = HttpApiClient.ForApi<typeof Api>
 
 // Each upload a test starts gets its own key, a fresh version 4 UUID, as each file the browser starts to send does.
@@ -31,7 +32,7 @@ export const beginUpload = Effect.fn("beginUpload")(function* (input: {
   const chunks = uploadChunks({ rows })
   const key = yield* O.match(input.key, { onNone: () => nextKey, onSome: Effect.succeed })
   const begun = yield* client.imports.beginUpload({
-    payload: { key, head, rowCount: rows.length, chunkCount: chunks.length }
+    payload: { key, head: UploadHead.make(head), rowCount: rows.length, chunkCount: chunks.length }
   })
   const { id } = yield* Effect.fromResult(begun)
   return { id, chunks, key }
@@ -48,7 +49,7 @@ export const putChunk = (input: {
   assertTrue(O.isSome(rows), "expected the requested upload chunk")
   return input.client.imports.putChunk({
     params: { id: input.id },
-    payload: { seq: input.seq, rows: rows.value }
+    payload: UploadChunk.make({ seq: input.seq, rows: rows.value })
   })
 }
 

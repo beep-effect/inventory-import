@@ -5,8 +5,8 @@ import { dual } from "effect/Function"
 // The comparison and the write are one thing, whatever lands in between. Over the in-memory twins; the same on D1 is in
 // the app's WaitedRows and MatchAtomic slow tests.
 import { describe, expect, layer } from "@effect/vitest"
-import { decisionFromFlags, RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { DecidedSince } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, RowDecisionFlags, ConfirmRequest, SaveRequest, DecisionDelta } from '@inventory/catalog-contract/Import/Decision.payload';
+import type { DecidedSince } from '@inventory/catalog-contract/Import/Decision.payload';
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import {
   AlreadyImported,
@@ -68,7 +68,13 @@ const seeded = Effect.gen(function* () {
   const imports = yield* importsEndpoints
   const first = yield* stage(stocked).pipe(as(marcus))
   yield* imports
-    .commit({ params: { id: first.id }, payload: { revision: first.revision, madeOn: {}, set: {}, clear: [] } })
+    .commit({
+      params: { id: first.id },
+      payload: ConfirmRequest.make(
+        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { disableChecks: true }
+      )
+    })
     .pipe(as(marcus))
   const view = yield* stage(reviewed).pipe(as(marcus))
   return { imports, view, ...people(imports, view.id) }
@@ -90,12 +96,15 @@ const request = (input: Save) => {
   const save = Save.make(input)
   const set = flags(save.set)
   const { clear } = save
-  return {
-    madeOn: R.fromEntries(A.map([...R.keys(set), ...clear], (row) => [row, save.on] as const)),
-    set,
-    clear,
-    over: R.map(save.over, A.map(O.map(decisionFromFlags)))
-  }
+  return SaveRequest.make(
+    {
+      madeOn: R.fromEntries(A.map([...R.keys(set), ...clear], (row) => [row, save.on] as const)),
+      set,
+      clear,
+      over: R.map(save.over, A.map(O.map(decisionFromFlags)))
+    },
+    { disableChecks: true }
+  )
 }
 const people = (imports: Imports, id: ImportId) => {
   const params = { id }
@@ -409,7 +418,13 @@ const stockSack = Effect.gen(function* () {
   const staged = yield* stage(sackStock).pipe(as(marcus))
   const params = { id: staged.id }
   yield* imports
-    .commit({ params, payload: { revision: staged.revision, madeOn: {}, set: {}, clear: [] } })
+    .commit({
+      params,
+      payload: ConfirmRequest.make(
+        { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+        { disableChecks: true }
+      )
+    })
     .pipe(as(marcus))
   const done = yield* imports.get({ params }).pipe(as(marcus))
   return {
@@ -711,7 +726,13 @@ describe("a row that waited across a match, and the items since", () => {
         const { imports, params } = seeded
         const before = yield* imports.get({ params }).pipe(as(marcus))
         yield* imports
-          .commit({ params, payload: { revision: before.revision, madeOn: {}, set: {}, clear: [] } })
+          .commit({
+            params,
+            payload: ConfirmRequest.make(
+              { revision: before.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as(marcus))
         yield* imports.reopen({ params }).pipe(as(marcus))
         const saved = yield* waitedOver(seeded)
@@ -738,7 +759,10 @@ describe("a row that waited across a match, and the items since", () => {
       yield* imports
         .commit({
           params: { id: stocked.id },
-          payload: { revision: stocked.revision, madeOn: {}, set: {}, clear: [] }
+          payload: ConfirmRequest.make(
+            { revision: stocked.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
         })
         .pipe(as(marcus))
       const view = yield* stage(tableOf("many.csv", lines)).pipe(as(marcus))
@@ -920,7 +944,13 @@ describe("what lands between a save's comparison and its write", () => {
       Effect.gen(function* () {
         const { imports: plain, view, params } = yield* seeded
         const confirmed = plain
-          .commit({ params, payload: { revision: view.revision, madeOn: {}, set: {}, clear: [] } })
+          .commit({
+            params,
+            payload: ConfirmRequest.make(
+              { revision: view.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as(marcus))
         const { imports } = yield* windowed(Effect.orDie(confirmed), 1)
         const refused = yield* Effect.flip(people(imports, params.id).danaSaves(waiting(view.revision)))
@@ -988,11 +1018,17 @@ describe("what lands between a save's comparison and its write", () => {
         const refused = yield* store.decide(
           draft,
           dana,
-          { set: flags({ "row-4": { out: true } }), clear: [] },
+          DecisionDelta.make({ set: flags({ "row-4": { out: true } }), clear: [] }, { disableChecks: true }),
           noItemsRead,
           at
         )
-        const nothing = yield* store.decide(draft, dana, { set: {}, clear: [] }, noItemsRead, at)
+        const nothing = yield* store.decide(
+          draft,
+          dana,
+          DecisionDelta.make({ set: {}, clear: [] }, { disableChecks: true }),
+          noItemsRead,
+          at
+        )
         expect([refused, nothing]).toEqual([decisionsMoved, decisionsMoved])
         const now = yield* stored(["row-4"])
         expect(now).toEqual([O.none()])
@@ -1010,7 +1046,13 @@ describe("what lands between a save's comparison and its write", () => {
           // Confirmed (the burlap sack is created), then opened again: a take-back now has something to take back.
           const staged = yield* plain.get({ params }).pipe(as(marcus))
           yield* plain
-            .commit({ params, payload: { revision: staged.revision, madeOn: {}, set: {}, clear: [] } })
+            .commit({
+              params,
+              payload: ConfirmRequest.make(
+                { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+                { disableChecks: true }
+              )
+            })
             .pipe(as(marcus))
           const open = yield* plain.reopen({ params }).pipe(as(marcus))
           yield* danaSaves({ on: open.revision, set: { "row-2": mine } })
@@ -1053,7 +1095,10 @@ describe("what a save with rows that waited costs", () => {
         yield* plain
           .commit({
             params: { id: stocking.id },
-            payload: { revision: stocking.revision, madeOn: {}, set: {}, clear: [] }
+            payload: ConfirmRequest.make(
+              { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
           })
           .pipe(as(marcus))
         const view = yield* stage(tableOf("costed.csv", lines)).pipe(as(marcus))
@@ -1455,7 +1500,7 @@ describe("a row that waited, and who last saved what is stored", () => {
       const refused = yield* store.decide(
         draft,
         dana,
-        { set: flags({ "row-2": { out: true } }), clear: [] },
+        DecisionDelta.make({ set: flags({ "row-2": { out: true } }), clear: [] }, { disableChecks: true }),
         noItemsRead,
         O.some({ revision: draft.revision, saves: held.saves })
       )

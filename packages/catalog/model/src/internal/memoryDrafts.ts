@@ -7,8 +7,7 @@ import type { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Impo
 import { StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHeadJson, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
@@ -449,13 +448,16 @@ export const memoryDrafts = ({
         ): Effect.fn.Return<StagedTable, S.SchemaError> {
           const state = yield* Ref.get(ref)
           const head = yield* S.decodeEffect(StagedHeadJson)(draft.headJson)
-          const table: StagedTable = {
-            ...head,
-            rows: O.match(A.findFirst(state.drafts, sameDraft(organizationId, draft.id)), {
-              onNone: A.empty,
-              onSome: (entry) => entry.rows
-            })
-          }
+          const table: StagedTable = StagedTable.make(
+            {
+              ...head,
+              rows: O.match(A.findFirst(state.drafts, sameDraft(organizationId, draft.id)), {
+                onNone: A.empty,
+                onSome: (entry) => entry.rows
+              })
+            },
+            { disableChecks: true }
+          )
           return table
         }, Effect.orDie)
       )

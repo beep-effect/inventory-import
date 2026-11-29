@@ -12,14 +12,15 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { ImportView } from '@inventory/catalog-contract/Import/Import.read';
 import { maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, TypedApp } from "./support/app.ts"
 import { upload } from "./support/upload.ts"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 
 const columns = A.map(
   [
@@ -33,7 +34,7 @@ const columns = A.map(
   ([letter, label], index) => StagedColumn.make({ index, letter, label })
 )
 const longCategory = Str.repeat(4000)("x")
-const table: StagedTable = {
+const table = StagedTable.make({
   fileName: "long.csv",
   kind: "csv",
   sheet: O.none(),
@@ -54,7 +55,7 @@ const table: StagedTable = {
       )
     }
   ]
-}
+})
 const marcus = as("mem_marcus")
 
 /** The result's reason for row 2 of the file, as the import's view reads it back. */
@@ -72,7 +73,13 @@ layer(TypedApp)("a row whose cell is thousands of characters long", (it) => {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
       const staged = yield* upload({ client, table }).pipe(marcus)
       yield* client.imports
-        .commit({ params: { id: staged.id }, payload: { revision: staged.revision, madeOn: {}, set: {}, clear: [] } })
+        .commit({
+          params: { id: staged.id },
+          payload: ConfirmRequest.make(
+            { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
         .pipe(marcus)
       const view = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
       assertSome(
@@ -100,7 +107,13 @@ layer(TypedApp)("a row whose cell is thousands of characters long", (it) => {
         const client = yield* HttpApiTest.groups(Api, ["imports"])
         const staged = yield* upload({ client, table }).pipe(marcus)
         yield* client.imports
-          .commit({ params: { id: staged.id }, payload: { revision: staged.revision, madeOn: {}, set: {}, clear: [] } })
+          .commit({
+            params: { id: staged.id },
+            payload: ConfirmRequest.make(
+              { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(marcus)
         const sql = yield* SqlClient.SqlClient
         const stored = `Category "${Str.repeat(6000)("y")}" is not one of the 5 categories. Unit of measure "XX" is not one of EA, KG.`
@@ -121,7 +134,7 @@ layer(TypedApp)("a row whose cell is thousands of characters long", (it) => {
         const [longSku, longName] = [Str.repeat(32_767)("S"), Str.repeat(32_767)("é")]
         const staged = yield* upload({
           client,
-          table: {
+          table: StagedTable.make({
             ...table,
             fileName: "long-place.csv",
             rows: [
@@ -141,10 +154,16 @@ layer(TypedApp)("a row whose cell is thousands of characters long", (it) => {
                 )
               }
             ]
-          }
+          })
         }).pipe(marcus)
         yield* client.imports
-          .commit({ params: { id: staged.id }, payload: { revision: staged.revision, madeOn: {}, set: {}, clear: [] } })
+          .commit({
+            params: { id: staged.id },
+            payload: ConfirmRequest.make(
+              { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(marcus)
         const view = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
         assertSome(

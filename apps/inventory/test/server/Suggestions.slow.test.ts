@@ -8,7 +8,7 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { as, TypedApp } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
@@ -42,12 +42,15 @@ layer(TypedApp)("suggestions for an import", (it) => {
       yield* client.imports
         .decide({
           params: { id: staged.id },
-          payload: {
-            over: {},
-            madeOn: { "row-7": view.revision },
-            set: { "row-7": decisionFromFlags({ accepted: ["name"] }) },
-            clear: []
-          }
+          payload: SaveRequest.make(
+            {
+              over: {},
+              madeOn: { "row-7": view.revision },
+              set: { "row-7": decisionFromFlags({ accepted: ["name"] }) },
+              clear: []
+            },
+            { disableChecks: true }
+          )
         })
         .pipe(marcus)
       const accepted = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)

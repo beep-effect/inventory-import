@@ -35,6 +35,15 @@ export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand
   },
   { httpApiStatus: 503, description: "No model could answer. Features fall back to their non-AI path." }
 ) {}
+/** `AiUnavailable` on the wire. */
+export declare namespace AiUnavailable {
+  export interface Encoded {
+    readonly _tag: "AiUnavailable"
+    readonly reason: string
+    readonly kind: AiTrouble.Encoded
+    readonly retryable: boolean
+  }
+}
 
 /**
  * The failure of a model call of this kind, worded by `modelSentences`.

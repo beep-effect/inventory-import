@@ -39,12 +39,13 @@ const noEdits = { empty: {}, isEmpty: R.isEmptyRecord }
 const StoredFlag = S.Literals(["keep", "replace"])
 const isStoredFlag = S.is(StoredFlag)
 const StoredFlagRead = S.Literals(["undecided", "keep", "replace"])
+type StoredFlagRead = typeof StoredFlagRead.Type
 const storedFlag = S.optionalKey(StoredFlag).pipe(
   S.decodeTo(StoredFlagRead, {
-    decode: SchemaGetter.withDefault<typeof StoredFlagRead.Type>(Effect.succeed("undecided")),
+    decode: SchemaGetter.withDefault<StoredFlagRead>(Effect.succeed("undecided")),
     encode: SchemaGetter.transformOptional(O.filter(isStoredFlag))
   }),
-  S.withConstructorDefault(Effect.succeed<typeof StoredFlagRead.Type>("undecided"))
+  S.withConstructorDefault(Effect.succeed<StoredFlagRead>("undecided"))
 )
 
 // A row id as text: the key a draft has always held, checked against the row id's form (`RowId`). A key of any other
@@ -56,45 +57,52 @@ const rowKey = S.String.check(S.isPattern(rowIdPattern))
  * another row with the same SKU, proposals accepted or undone by field, values typed by field, and, for a row whose
  * SKU is stored with other values, whether the stored item stays or the file's row replaces it.
  */
-export const RowDecisionFlags = S.Struct({
-  out: emptyWhenLeftOut(S.Boolean, noFlag).annotateKey({
-    description: "True: the person left the row out. Leave the key out for a row that stays in",
-    examples: [true]
-  }),
-  kept: emptyWhenLeftOut(S.Boolean, noFlag).annotateKey({
+export class RowDecisionFlags extends S.Opaque<RowDecisionFlags, { readonly brand: unique symbol }>()(
+  S.Struct({
+    out: emptyWhenLeftOut(S.Boolean, noFlag).annotateKey({
+      description: "True: the person left the row out. Leave the key out for a row that stays in",
+      examples: [true]
+    }),
+    kept: emptyWhenLeftOut(S.Boolean, noFlag).annotateKey({
+      description:
+        "True: the person kept this row over another with the same SKU (rows 4 and 10 both say YDR-8742). Leave it out otherwise",
+      examples: [true]
+    }),
+    accepted: emptyWhenLeftOut(fieldList, noFields).annotateKey({
+      description:
+        "Fields whose proposal the person accepted: a rule's, or a stored suggestion's. Leave it out when none was accepted",
+      examples: [["unitCost"]]
+    }),
+    reverted: emptyWhenLeftOut(fieldList, noFields).annotateKey({
+      description:
+        "Fields whose fix or proposal the person undid: the file's value stands. Leave it out when nothing was undone. A field also in `accepted` is read as accepted: it was taken again after it was undone",
+      examples: [["uom"]]
+    }),
+    edits: emptyWhenLeftOut(editsByField, noEdits).annotateKey({
+      description:
+        "Values the person typed, by field. Leave it out when nothing was typed. A key that is no field is not read",
+      examples: [{ name: "Steel Tube 1in" }]
+    }),
+    stored: storedFlag.annotateKey({
+      description:
+        "For a row whose SKU is stored with other values: keep the stored item (the row is skipped) or replace it with the file's row. Leave it out while the person has not said"
+    })
+  }).annotate({
+    identifier: "RowDecision",
     description:
-      "True: the person kept this row over another with the same SKU (rows 4 and 10 both say YDR-8742). Leave it out otherwise",
-    examples: [true]
-  }),
-  accepted: emptyWhenLeftOut(fieldList, noFields).annotateKey({
-    description:
-      "Fields whose proposal the person accepted: a rule's, or a stored suggestion's. Leave it out when none was accepted",
-    examples: [["unitCost"]]
-  }),
-  reverted: emptyWhenLeftOut(fieldList, noFields).annotateKey({
-    description:
-      "Fields whose fix or proposal the person undid: the file's value stands. Leave it out when nothing was undone. A field also in `accepted` is read as accepted: it was taken again after it was undone",
-    examples: [["uom"]]
-  }),
-  edits: emptyWhenLeftOut(editsByField, noEdits).annotateKey({
-    description:
-      "Values the person typed, by field. Leave it out when nothing was typed. A key that is no field is not read",
-    examples: [{ name: "Steel Tube 1in" }]
-  }),
-  stored: storedFlag.annotateKey({
-    description:
-      "For a row whose SKU is stored with other values: keep the stored item (the row is skipped) or replace it with the file's row. Leave it out while the person has not said"
+      "What the person has decided about one row: left out, kept over another row with the same SKU, proposals accepted or undone by field, values typed by field, and stored item kept or replaced"
   })
-}).annotate({
-  identifier: "RowDecision",
-  description:
-    "What the person has decided about one row: left out, kept over another row with the same SKU, proposals accepted or undone by field, values typed by field, and stored item kept or replaced"
-})
-/** A row's flags as code reads them: every flag there, false or empty when it says nothing. */
-export type RowDecisionFlags = typeof RowDecisionFlags.Type
+) {}
 /** A row's flags as they are written and sent: only the flags that say something. */
 export declare namespace RowDecisionFlags {
-  export type Encoded = typeof RowDecisionFlags.Encoded
+  export interface Encoded {
+    readonly out?: boolean
+    readonly kept?: boolean
+    readonly accepted?: ReadonlyArray<string>
+    readonly reverted?: ReadonlyArray<string>
+    readonly edits?: { readonly [field: string]: string }
+    readonly stored?: "keep" | "replace"
+  }
 }
 
 /** A decision's parts as its decoded and its encoded side both have them. */
@@ -124,14 +132,15 @@ export const editsInFieldOrder = (edits: {
  * by its field. The typed values are written in the item's field order, so the same values typed in any order are the
  * same stored text. The two lists stay in the order they were pressed in.
  */
-const flagsOf = (parts: DecisionShape): RowDecisionFlags => ({
-  out: parts.place.kind === "leftOut",
-  kept: parts.place.kind === "kept" || (parts.place.kind === "leftOut" && parts.place.wasKept),
-  accepted: parts.accepted,
-  reverted: parts.reverted,
-  edits: R.fromEntries(editsInFieldOrder(parts.edits)),
-  stored: parts.stored.kind
-})
+const flagsOf = (parts: DecisionShape): RowDecisionFlags =>
+  RowDecisionFlags.make({
+    out: parts.place.kind === "leftOut",
+    kept: parts.place.kind === "kept" || (parts.place.kind === "leftOut" && parts.place.wasKept),
+    accepted: parts.accepted,
+    reverted: parts.reverted,
+    edits: R.fromEntries(editsInFieldOrder(parts.edits)),
+    stored: parts.stored.kind
+  })
 
 /**
  * The fields undone that the person did not take again: a field both accepted and undone was accepted after it was
@@ -169,17 +178,19 @@ const partsOfFlags = (flags: RowDecisionFlags) => ({
 // A decision as code holds it. Every part is there, empty when the person said nothing about it, and no field is
 // both accepted and undone.
 // A decision made in code starts with nothing said: open, the stored item undecided, nothing accepted, undone or typed.
-const RowDecisionParts = S.Struct({
-  place: RowPlace.pipe(S.withConstructorDefault(Effect.succeed(placeOpen))),
-  stored: StoredChoice.pipe(S.withConstructorDefault(Effect.succeed(storedUndecided))),
-  accepted: fieldList.pipe(S.withConstructorDefault(Effect.succeed([]))),
-  reverted: fieldList.pipe(S.withConstructorDefault(Effect.succeed([]))),
-  edits: editsByField.pipe(S.withConstructorDefault(Effect.succeed({})))
-}).check(
-  S.makeFilter((parts) => A.isReadonlyArrayEmpty(A.intersection(parts.accepted, parts.reverted)), {
-    expected: "a decision with no field both accepted and undone"
-  })
-)
+class RowDecisionParts extends S.Opaque<RowDecisionParts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    place: RowPlace.pipe(S.withConstructorDefault(Effect.succeed(placeOpen))),
+    stored: StoredChoice.pipe(S.withConstructorDefault(Effect.succeed(storedUndecided))),
+    accepted: fieldList.pipe(S.withConstructorDefault(Effect.succeed([]))),
+    reverted: fieldList.pipe(S.withConstructorDefault(Effect.succeed([]))),
+    edits: editsByField.pipe(S.withConstructorDefault(Effect.succeed({})))
+  }).check(
+    S.makeFilter((parts) => A.isReadonlyArrayEmpty(A.intersection(parts.accepted, parts.reverted)), {
+      expected: "a decision with no field both accepted and undone"
+    })
+  )
+) {}
 
 /**
  * What the person has decided about one row: where it stands, what happens to a stored item with its SKU, the
@@ -210,6 +221,10 @@ export const RowDecision = RowDecisionFlags.pipe(
 )
 /** The decoded value of `RowDecision`: what the person decided about one row. */
 export type RowDecision = typeof RowDecision.Type
+/** `RowDecision` on the wire. */
+export declare namespace RowDecision {
+  export type Encoded = RowDecisionFlags.Encoded
+}
 
 /**
  * A decision from the parts that say something; the rest start empty.
@@ -250,13 +265,13 @@ export const decisionToFlags = (decision: RowDecision): RowDecisionFlags => flag
  */
 export const decisionFromFlags = (flags: (typeof RowDecisionFlags)["~type.make.in"]): RowDecision => {
   const parts = partsOfFlags(RowDecisionFlags.make(flags))
-  return {
+  return RowDecisionParts.make({
     place: parts.out ? placeLeftOut(parts.kept) : parts.kept ? placeKept : placeOpen,
     stored: parts.stored === "keep" ? storedKeep : parts.stored === "replace" ? storedReplace : storedUndecided,
     accepted: parts.accepted,
     reverted: parts.reverted,
     edits: parts.edits
-  }
+  })
 }
 
 /** Every row's decision by row id (`row-56`). This is the draft the server keeps while the person reviews. */
@@ -265,6 +280,10 @@ export const SavedDecisions = S.Record(rowKey, RowDecision)
   .annotate({ description: "Every row's decision by row id (`row-56`)" })
 /** The decoded value of `SavedDecisions`: every row's decision by row id (`row-56`). */
 export type SavedDecisions = typeof SavedDecisions.Type
+/** `SavedDecisions` on the wire. */
+export declare namespace SavedDecisions {
+  export type Encoded = { readonly [rowId: string]: RowDecision.Encoded }
+}
 
 /**
  * The id the review screen, the saved decisions and the commit use for one item of the file: its row's number,
@@ -298,38 +317,45 @@ const clearsNoRowItSets = S.makeFilter(
  * What changed in the draft since the last save: the rows whose decision is new or different, and the rows whose
  * decision was taken back. Only the difference travels, so two screens deciding different rows do not collide.
  */
-export const DecisionDelta = S.Struct({
-  set: SavedDecisions.annotate({
-    description: "Decisions that are new or different, by row id (`row-7`)",
-    examples: [
-      {
-        "row-55": decisionOf({ accepted: ["unitCost"] }),
-        "row-142": decisionOf({ edits: { name: "Steel Tube 1in" } })
-      }
-    ]
-  }).annotateKey({
-    description: "The rows decided since the last save, each with its whole decision",
-    messageMissingKey: "Send `set`: the decisions that are new, by row id, or {} for none."
-  }),
-  clear: S.Array(rowKey)
-    .check(S.isUnique(), S.isMaxLength(50000))
-    .annotate({
-      description: "Row ids (`row-7`) whose decision was taken back: they go back to what the file says",
-      examples: [["row-18"]]
-    })
-    .annotateKey({
-      description: "The rows whose decision was undone since the last save",
-      messageMissingKey: "Send `clear`: the row ids whose decision was taken back, or [] for none."
-    })
-})
-  .check(clearsNoRowItSets)
-  .annotate({
-    identifier: "DecisionDelta",
-    description:
-      "What changed in the draft since the last save: the rows whose decision is new or different, and the rows whose decision was taken back"
+export class DecisionDelta extends S.Opaque<DecisionDelta, { readonly brand: unique symbol }>()(
+  S.Struct({
+    set: SavedDecisions.annotate({
+      description: "Decisions that are new or different, by row id (`row-7`)",
+      examples: [
+        {
+          "row-55": decisionOf({ accepted: ["unitCost"] }),
+          "row-142": decisionOf({ edits: { name: "Steel Tube 1in" } })
+        }
+      ]
+    }).annotateKey({
+      description: "The rows decided since the last save, each with its whole decision",
+      messageMissingKey: "Send `set`: the decisions that are new, by row id, or {} for none."
+    }),
+    clear: S.Array(rowKey)
+      .check(S.isUnique(), S.isMaxLength(50000))
+      .annotate({
+        description: "Row ids (`row-7`) whose decision was taken back: they go back to what the file says",
+        examples: [["row-18"]]
+      })
+      .annotateKey({
+        description: "The rows whose decision was undone since the last save",
+        messageMissingKey: "Send `clear`: the row ids whose decision was taken back, or [] for none."
+      })
   })
-/** The decoded value of `DecisionDelta`: what changed in the draft since the last save. */
-export type DecisionDelta = typeof DecisionDelta.Type
+    .check(clearsNoRowItSets)
+    .annotate({
+      identifier: "DecisionDelta",
+      description:
+        "What changed in the draft since the last save: the rows whose decision is new or different, and the rows whose decision was taken back"
+    })
+) {}
+/** `DecisionDelta` on the wire. */
+export declare namespace DecisionDelta {
+  export interface Encoded {
+    readonly set: SavedDecisions.Encoded
+    readonly clear: ReadonlyArray<string>
+  }
+}
 
 /** A draft's revision: 0 for a draft nobody has changed, one more for every change. Never negative. */
 const Revision = S.Int.check(S.isGreaterThanOrEqualTo(0))
@@ -356,20 +382,28 @@ const madeOn = S.Record(rowKey, Revision)
  * column when the re-match changed how the row compares with the stored item. `field` is the field whose column was
  * matched again. Stored answers from before `kind` existed decode as accepts.
  */
-export const StaleAccept = S.Struct({
-  rowId: S.String.annotateKey({ description: "The row (`row-7`)" }),
-  field: S.String.annotateKey({
-    description: "The field whose column was matched again (`unitCost`); for an accept, the field accepted"
-  }),
-  kind: TakenBackKind.pipe(S.withDecodingDefaultKey(Effect.succeed("accept" as const))).annotateKey({
-    description: "What was taken back: an accept, a Replace or Keep-stored, a keep-one-of-two, or an undone fix"
+export class StaleAccept extends S.Opaque<StaleAccept, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowId: S.String.annotateKey({ description: "The row (`row-7`)" }),
+    field: S.String.annotateKey({
+      description: "The field whose column was matched again (`unitCost`); for an accept, the field accepted"
+    }),
+    kind: TakenBackKind.pipe(S.withDecodingDefaultKey(Effect.succeed("accept" as const))).annotateKey({
+      description: "What was taken back: an accept, a Replace or Keep-stored, a keep-one-of-two, or an undone fix"
+    })
+  }).annotate({
+    identifier: "StaleAccept",
+    description: "A decision made before a column it rests on was matched again: not applied"
   })
-}).annotate({
-  identifier: "StaleAccept",
-  description: "A decision made before a column it rests on was matched again: not applied"
-})
-/** The decoded value of `StaleAccept`. */
-export type StaleAccept = typeof StaleAccept.Type
+) {}
+/** `StaleAccept` on the wire. */
+export declare namespace StaleAccept {
+  export interface Encoded {
+    readonly rowId: string
+    readonly field: string
+    readonly kind?: TakenBackKind.Encoded
+  }
+}
 
 /**
  * For each row of a save that waited (its first save failed, it was kept across a reload, or a closed tab kept it),
@@ -388,58 +422,83 @@ const over = S.Record(rowKey, RowDecision.pipe(S.OptionFromNullOr, S.Array, S.ch
   })
 
 /** A row of a save that was not written: it waited, and what is stored of it is none of the decisions named in `over`. */
-export const DecidedSince = S.Struct({
-  rowId: S.String.annotateKey({ description: "The row (`row-7`)" }),
-  theirs: RowDecision.pipe(nullAsNone({ description: "The decision stored of it now; null for none" }))
-}).annotate({
-  identifier: "DecidedSince",
-  description: "A row that waited and was decided otherwise since: not written, with what is stored of it"
-})
-/** The decoded value of `DecidedSince`. */
-export type DecidedSince = typeof DecidedSince.Type
+export class DecidedSince extends S.Opaque<DecidedSince, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowId: S.String.annotateKey({ description: "The row (`row-7`)" }),
+    theirs: RowDecision.pipe(nullAsNone({ description: "The decision stored of it now; null for none" }))
+  }).annotate({
+    identifier: "DecidedSince",
+    description: "A row that waited and was decided otherwise since: not written, with what is stored of it"
+  })
+) {}
+/** `DecidedSince` on the wire. */
+export declare namespace DecidedSince {
+  export interface Encoded {
+    readonly rowId: string
+    readonly theirs: RowDecision.Encoded | null
+  }
+}
 
 /**
  * What a save sends: the decisions made since the last save, and the revision of the draft they were made on. The
  * difference only, so two screens deciding different rows do not collide; what they were made on, so a decision made
  * before a column it rests on was matched again is not applied; and for rows that waited, what they may be written over.
  */
-export const SaveRequest = S.Struct({
-  madeOn,
-  over: emptyWhenLeftOut(over, noEdits),
-  ...DecisionDelta.fields
-})
-  .check(clearsNoRowItSets)
-  .annotate({
-    identifier: "SaveRequest",
-    description:
-      "A save of decisions: the revision of the draft they were made on, the rows whose decision is new or different, and the rows whose decision was taken back"
+export class SaveRequest extends S.Opaque<SaveRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    madeOn,
+    over: emptyWhenLeftOut(over, noEdits),
+    ...DecisionDelta.fields
   })
-/** The decoded value of `SaveRequest`. */
-export type SaveRequest = typeof SaveRequest.Type
+    .check(clearsNoRowItSets)
+    .annotate({
+      identifier: "SaveRequest",
+      description:
+        "A save of decisions: the revision of the draft they were made on, the rows whose decision is new or different, and the rows whose decision was taken back"
+    })
+) {}
+/** `SaveRequest` on the wire. */
+export declare namespace SaveRequest {
+  export interface Encoded {
+    readonly madeOn: { readonly [rowId: string]: number }
+    readonly over?: { readonly [rowId: string]: ReadonlyArray<RowDecision.Encoded | null> }
+    readonly set: SavedDecisions.Encoded
+    readonly clear: ReadonlyArray<string>
+  }
+}
 
 /**
  * What a confirm sends: the revision of the draft its screen shows, and the person's own decisions that screen
  * holds and the server has not been sent yet, with the revision those were made on. Never anybody else's decision,
  * and never one the screen did not show.
  */
-export const ConfirmRequest = S.Struct({
-  revision: Revision.annotate({
-    description:
-      "The draft's revision as the confirming screen last read it: `ImportView.revision`, or the `revision` a save of this screen's answered with, but only when that save answered `changed: true` with exactly one more than the revision the screen held. Otherwise somebody else's decision may be in it, and the screen reads the import again before it confirms",
-    examples: [12]
-  }).annotateKey({
-    description:
-      "The revision of the draft the screen shows. The confirm is written only while the stored draft is still at this revision",
-    messageMissingKey: "Send `revision`: the import's revision as this screen last read it."
-  }),
-  madeOn,
-  ...DecisionDelta.fields
-})
-  .check(clearsNoRowItSets)
-  .annotate({
-    identifier: "ConfirmRequest",
-    description:
-      "A confirm: the draft's revision as the screen shows it, and the decisions made on that screen that are not saved yet (new or different in `set`, taken back in `clear`)"
+export class ConfirmRequest extends S.Opaque<ConfirmRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    revision: Revision.annotate({
+      description:
+        "The draft's revision as the confirming screen last read it: `ImportView.revision`, or the `revision` a save of this screen's answered with, but only when that save answered `changed: true` with exactly one more than the revision the screen held. Otherwise somebody else's decision may be in it, and the screen reads the import again before it confirms",
+      examples: [12]
+    }).annotateKey({
+      description:
+        "The revision of the draft the screen shows. The confirm is written only while the stored draft is still at this revision",
+      messageMissingKey: "Send `revision`: the import's revision as this screen last read it."
+    }),
+    madeOn,
+    ...DecisionDelta.fields
   })
-/** The decoded value of `ConfirmRequest`. */
-export type ConfirmRequest = typeof ConfirmRequest.Type
+    .check(clearsNoRowItSets)
+    .annotate({
+      identifier: "ConfirmRequest",
+      description:
+        "A confirm: the draft's revision as the screen shows it, and the decisions made on that screen that are not saved yet (new or different in `set`, taken back in `clear`)"
+    })
+) {}
+/** `ConfirmRequest` on the wire. */
+export declare namespace ConfirmRequest {
+  export interface Encoded {
+    readonly revision: number
+    readonly madeOn: { readonly [rowId: string]: number }
+    readonly set: SavedDecisions.Encoded
+    readonly clear: ReadonlyArray<string>
+  }
+}

@@ -17,6 +17,14 @@ export class ImportNotFound extends S.TaggedError<ImportNotFound, { readonly bra
   },
   { description: "The import id in the address matches nothing in the caller's organization", httpApiStatus: 404 }
 ) {}
+/** `ImportNotFound` on the wire. */
+export declare namespace ImportNotFound {
+  export interface Encoded {
+    readonly _tag: "ImportNotFound"
+    readonly reason: string
+    readonly organizationId: string
+  }
+}
 
 /**
  * The column position in a match is not a column of the import's file. The screen offers only the file's own
@@ -27,6 +35,13 @@ export class ColumnNotFound extends S.TaggedError<ColumnNotFound, { readonly bra
   { reason: reasonForPerson },
   { description: "The column position in a match is not a column of the import's file", httpApiStatus: 404 }
 ) {}
+/** `ColumnNotFound` on the wire. */
+export declare namespace ColumnNotFound {
+  export interface Encoded {
+    readonly _tag: "ColumnNotFound"
+    readonly reason: string
+  }
+}
 
 /** The import was already confirmed. A second confirm is refused instead of running again. */
 export class AlreadyImported extends S.TaggedError<AlreadyImported, { readonly brand: unique symbol }>()(
@@ -34,6 +49,13 @@ export class AlreadyImported extends S.TaggedError<AlreadyImported, { readonly b
   { reason: reasonForPerson },
   { description: "The import was already confirmed: nothing was written", httpApiStatus: 409 }
 ) {}
+/** `AlreadyImported` on the wire. */
+export declare namespace AlreadyImported {
+  export interface Encoded {
+    readonly _tag: "AlreadyImported"
+    readonly reason: string
+  }
+}
 
 /**
  * The confirm was made on an older draft than the one stored: somebody else decided a row or matched a column since
@@ -53,6 +75,14 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
     httpApiStatus: 409
   }
 ) {}
+/** `DraftMoved` on the wire. */
+export declare namespace DraftMoved {
+  export interface Encoded {
+    readonly _tag: "DraftMoved"
+    readonly reason: string
+    readonly revision: number
+  }
+}
 
 /**
  * A save or a confirm named a revision of the draft the server has not reached: a `madeOn` of a row, or the confirm's
@@ -71,6 +101,14 @@ export class RevisionAhead extends S.TaggedError<RevisionAhead, { readonly brand
     httpApiStatus: 400
   }
 ) {}
+/** `RevisionAhead` on the wire. */
+export declare namespace RevisionAhead {
+  export interface Encoded {
+    readonly _tag: "RevisionAhead"
+    readonly reason: string
+    readonly revision: number
+  }
+}
 
 /**
  * What a save, a confirm or a match was worked out against kept changing, under every try: nothing was written. It is the
@@ -88,6 +126,13 @@ export class DraftBusy extends S.TaggedError<DraftBusy, { readonly brand: unique
     httpApiStatus: 409
   }
 ) {}
+/** `DraftBusy` on the wire. */
+export declare namespace DraftBusy {
+  export interface Encoded {
+    readonly _tag: "DraftBusy"
+    readonly reason: string
+  }
+}
 
 /**
  * The confirm carried a decision made before a column it rests on was matched again (judged row by row on its
@@ -112,6 +157,14 @@ export class AcceptsTakenBack extends S.TaggedError<AcceptsTakenBack, { readonly
     httpApiStatus: 409
   }
 ) {}
+/** `AcceptsTakenBack` on the wire. */
+export declare namespace AcceptsTakenBack {
+  export interface Encoded {
+    readonly _tag: "AcceptsTakenBack"
+    readonly reason: string
+    readonly accepts: ReadonlyArray<StaleAccept.Encoded>
+  }
+}
 
 /**
  * The import cannot be removed because it has already created items: it is confirmed, or it was confirmed once and
@@ -127,6 +180,13 @@ export class ImportKept extends S.TaggedError<ImportKept, { readonly brand: uniq
     httpApiStatus: 409
   }
 ) {}
+/** `ImportKept` on the wire. */
+export declare namespace ImportKept {
+  export interface Encoded {
+    readonly _tag: "ImportKept"
+    readonly reason: string
+  }
+}
 
 /**
  * The upload id matches no unfinished upload of the caller: it was cancelled, it finished already, or it was left
@@ -141,3 +201,10 @@ export class UploadNotFound extends S.TaggedError<UploadNotFound, { readonly bra
     httpApiStatus: 404
   }
 ) {}
+/** `UploadNotFound` on the wire. */
+export declare namespace UploadNotFound {
+  export interface Encoded {
+    readonly _tag: "UploadNotFound"
+    readonly reason: string
+  }
+}

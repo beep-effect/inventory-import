@@ -85,6 +85,48 @@ export const Suggestion = SuggestionKind.mapMembers(() =>
 )
 /** The decoded value of `Suggestion`. */
 export type Suggestion = typeof Suggestion.Type
+/** `Suggestion` on the wire. */
+export declare namespace Suggestion {
+  export type Encoded = Name.Encoded | Category.Encoded | Column.Encoded
+  export namespace Name {
+    export interface Encoded {
+      readonly kind: "name"
+      readonly id: string
+      readonly rowId: string
+      readonly rowNumber: number
+      readonly from: string
+      readonly to: string
+      readonly by: SuggestionBy.Encoded
+      readonly confidence: "medium" | "low"
+      readonly basis: string
+    }
+  }
+  export namespace Category {
+    export interface Encoded {
+      readonly kind: "category"
+      readonly id: string
+      readonly rowId: string
+      readonly rowNumber: number
+      readonly from: string
+      readonly to: string
+      readonly by: SuggestionBy.Encoded
+      readonly confidence: "medium" | "low"
+      readonly basis: string
+    }
+  }
+  export namespace Column {
+    export interface Encoded {
+      readonly kind: "column"
+      readonly id: string
+      readonly field: Field.Encoded
+      readonly column: number
+      readonly heading: string
+      readonly by: SuggestionBy.Encoded
+      readonly confidence: "medium" | "low"
+      readonly basis: string
+    }
+  }
+}
 
 /** A suggestion before it is stored: everything but its id. */
 export type NewSuggestion =

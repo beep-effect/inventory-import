@@ -2,7 +2,17 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
-import { ViewChange, maxSearchText, operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
+import {
+  ViewChange,
+  maxSearchText,
+  operatorsFor,
+  ClearChange,
+  FilterChange,
+  HideChange,
+  SearchChange,
+  ShowChange,
+  SortChange
+} from "@inventory/catalog-contract/Assistant/View.read"
 import { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { dual } from "effect/Function"
@@ -46,7 +56,7 @@ export const checkCommand = (input: {
       if (text.length > maxSearchText) {
         return Result.fail(`A search can be at most ${maxSearchText} characters, ${nothing}`)
       }
-      checked.push({ kind: "search", text })
+      checked.push(SearchChange.make({ text }))
       continue
     }
     const found = findColumn(input.columns, change.column)
@@ -150,12 +160,13 @@ const flagNamed = (columns: ColumnCatalog, words: string): O.Option<ViewChange> 
       (column) => column.type === "boolean" && A.contains(column.operators, "eq") && headedBy(column, name)
     )
     if (O.isSome(flag)) {
-      return O.some({
-        kind: "filter",
-        column: flag.value.id,
-        operator: "eq",
-        values: [negated ? "false" : "true"]
-      })
+      return O.some(
+        FilterChange.make({
+          column: flag.value.id,
+          operator: "eq",
+          values: [negated ? "false" : "true"]
+        })
+      )
     }
     const listed = A.findFirst(
       columns,
@@ -167,12 +178,13 @@ const flagNamed = (columns: ColumnCatalog, words: string): O.Option<ViewChange> 
     )
     if (O.isSome(listed)) {
       const yes = A.filter(listed.value.values, (value) => A.contains(yesWords, Str.toLowerCase(value)))
-      return O.some({
-        kind: "filter",
-        column: listed.value.id,
-        operator: negated ? "notInArray" : "inArray",
-        values: yes
-      })
+      return O.some(
+        FilterChange.make({
+          column: listed.value.id,
+          operator: negated ? "notInArray" : "inArray",
+          values: yes
+        })
+      )
     }
   }
   return O.none()
@@ -196,26 +208,28 @@ const readClause: {
   (columns: ColumnCatalog): (clause: string) => O.Option<ViewChange>
 } = dual(2, (clause: string, columns: ColumnCatalog): O.Option<ViewChange> => {
   if (/^(clear|reset)( all| everything| the view| it)?$/.test(clause) || /^show (all|everything)$/.test(clause)) {
-    return O.some({ kind: "clear", what: "everything" })
+    return O.some(ClearChange.make({ what: "everything" }))
   }
   const clearPart = groupOf(/^(?:clear|reset) (?:the )?(filters?|sort|sorting|order|search|columns)$/)(clause)
   if (O.isSome(clearPart)) {
     const part = clearPart.value
-    return O.some({
-      kind: "clear",
-      what: Str.startsWith("filter")(part)
-        ? "filters"
-        : part === "search"
-          ? "search"
-          : part === "columns"
-            ? "columns"
-            : "sorting"
-    })
+    return O.some(
+      ClearChange.make({
+        what: Str.startsWith("filter")(part)
+          ? "filters"
+          : part === "search"
+            ? "search"
+            : part === "columns"
+              ? "columns"
+              : "sorting"
+      })
+    )
   }
   // "Find the steel brackets", "search for gaskets", "look for BRK-04": the words after go into the table's search box,
   // which matches each of them in any order. A table without a search box refuses it in `checkCommand`.
   const find = groupOf(/^(?:find|search(?: for)?|look for|look up)\s+(?:(?:all|every)\s+)?(?:the\s+)?(.+)$/)(clause)
-  if (O.isSome(find)) return O.some({ kind: "search", text: find.value })
+  // The person's words, as typed: `checkCommand` refuses one too long with a sentence, so they are not checked here.
+  if (O.isSome(find)) return O.some(SearchChange.make({ text: find.value }, { disableChecks: true }))
   const sort = groupOf(/^(?:sort|order)(?: it| them| the items| items| the rows| rows| the table)? by (.+)$/)(clause)
   if (O.isSome(sort)) {
     const rest = sort.value
@@ -223,20 +237,20 @@ const readClause: {
     const named = Str.replace(ascending, "")(Str.replace(descending, "")(rest))
     return O.map(
       O.filter(columnNamed(columns, named), (column) => column.sortable),
-      (column): ViewChange => ({ kind: "sort", column: column.id, direction: desc ? "desc" : "asc" })
+      (column): ViewChange => SortChange.make({ column: column.id, direction: desc ? "desc" : "asc" })
     )
   }
   const hide = groupOf(/^hide (.+)$/)(clause)
   if (O.isSome(hide)) {
     return O.map(
       O.filter(columnNamed(columns, hide.value), (column) => column.hideable),
-      (column): ViewChange => ({ kind: "hide", column: column.id })
+      (column): ViewChange => HideChange.make({ column: column.id })
     )
   }
   const show = groupOf(/^show (.+)$/)(clause)
   if (O.isSome(show)) {
     const column = columnNamed(columns, show.value)
-    if (O.isSome(column)) return O.some({ kind: "show", column: column.value.id })
+    if (O.isSome(column)) return O.some(ShowChange.make({ column: column.value.id }))
   }
   const asked = O.orElse(
     groupOf(/^(?:show |list )?(?:only )?(?:the )?(?:items|rows) (?:that )?we (\w+)$/)(clause),
@@ -253,12 +267,13 @@ const readClause: {
       A.contains(column.operators, "inArray") &&
       A.some(column.values, (value) => Str.toLowerCase(value) === wanted)
   )
-  return O.map(valued, (column): ViewChange => ({
-    kind: "filter",
-    column: column.id,
-    operator: "inArray",
-    values: A.filter(column.values, (value) => Str.toLowerCase(value) === wanted)
-  }))
+  return O.map(valued, (column): ViewChange =>
+    FilterChange.make({
+      column: column.id,
+      operator: "inArray",
+      values: A.filter(column.values, (value) => Str.toLowerCase(value) === wanted)
+    })
+  )
 })
 
 /**

@@ -28,7 +28,8 @@ export type ItemRow = typeof ItemRow.Type
 /** The item a row holds: its two stocking columns read as one value (the table's CHECK refuses the impossible pair). */
 export const storedItem = (row: ItemRow): StoredItem => {
   const { discontinuedOn, isActive, ...rest } = row
-  return { ...rest, stocking: stockingOf({ isActive, discontinuedOn }) }
+  // Decoded from the row: not checked again.
+  return StoredItem.make({ ...rest, stocking: stockingOf({ isActive, discontinuedOn }) }, { disableChecks: true })
 }
 
 /** The columns of `item` that `ItemRow` reads, in one place for every query that answers items. */

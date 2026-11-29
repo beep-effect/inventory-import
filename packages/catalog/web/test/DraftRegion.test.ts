@@ -14,8 +14,8 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import { vi } from "vitest"
 import { act, saved } from "@inventory/review/ReviewDraft"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { DecisionDelta, SavedDecisions, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from '@inventory/catalog-contract/Import/Decision.payload';
+import type { SavedDecisions, SaveRequest } from '@inventory/catalog-contract/Import/Decision.payload';
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { draftOf } from "../src/Draft.atoms.ts"
@@ -68,7 +68,7 @@ const rows = [ReviewRow.make({ id: "row-2", line: 2, cells: {} }), ReviewRow.mak
  */
 const networkStart = { down: false }
 const world = (id: ImportId, network: { readonly down: boolean }, reads: boolean) => {
-  const saves: Array<DecisionDelta> = []
+  const saves: Array<Omit<SaveRequest, "madeOn">> = []
   const revision = { now: 10 }
   const stored: Record<string, SavedDecisions[string]> = {}
   const at = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })

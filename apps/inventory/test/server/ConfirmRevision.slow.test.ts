@@ -16,7 +16,7 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ConfirmPlan } from "@inventory/catalog-model/values/ConfirmPlan.value"
@@ -45,7 +45,15 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
         const theirs = yield* client.imports
           .decide({
             params,
-            payload: { over: {}, madeOn: R.map(acceptComma, () => staged.revision), set: acceptComma, clear: [] }
+            payload: SaveRequest.make(
+              {
+                over: {},
+                madeOn: R.map(acceptComma, () => staged.revision),
+                set: acceptComma,
+                clear: []
+              },
+              { disableChecks: true }
+            )
           })
           .pipe(dana)
         expect(theirs).toEqual({ revision: staged.revision + 1, changed: true, notApplied: [], decidedSince: [] })
@@ -55,12 +63,15 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
           client.imports
             .commit({
               params,
-              payload: {
-                revision: staged.revision,
-                madeOn: R.map(undoUnit, () => staged.revision),
-                set: undoUnit,
-                clear: ["row-55"]
-              }
+              payload: ConfirmRequest.make(
+                {
+                  revision: staged.revision,
+                  madeOn: R.map(undoUnit, () => staged.revision),
+                  set: undoUnit,
+                  clear: ["row-55"]
+                },
+                { disableChecks: true }
+              )
             })
             .pipe(marcus)
         )
@@ -76,12 +87,15 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
         const confirmed = yield* client.imports
           .commit({
             params,
-            payload: {
-              revision: still.revision,
-              madeOn: R.map(undoUnit, () => still.revision),
-              set: undoUnit,
-              clear: []
-            }
+            payload: ConfirmRequest.make(
+              {
+                revision: still.revision,
+                madeOn: R.map(undoUnit, () => still.revision),
+                set: undoUnit,
+                clear: []
+              },
+              { disableChecks: true }
+            )
           })
           .pipe(marcus)
         const resultOption = confirmed.result
@@ -106,12 +120,15 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const moved = yield* client.imports
         .decide({
           params,
-          payload: {
-            over: {},
-            madeOn: { "row-2": staged.revision },
-            set: { "row-2": decisionFromFlags({ out: true }) },
-            clear: []
-          }
+          payload: SaveRequest.make(
+            {
+              over: {},
+              madeOn: { "row-2": staged.revision },
+              set: { "row-2": decisionFromFlags({ out: true }) },
+              clear: []
+            },
+            { disableChecks: true }
+          )
         })
         .pipe(marcus)
       // The write a handler would send had it read the draft a moment before that save landed.
@@ -164,7 +181,10 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
         client.imports
           .commit({
             params: { id: staged.id },
-            payload: { revision: staged.revision, madeOn: {}, set: {}, clear: [] }
+            payload: ConfirmRequest.make(
+              { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
           })
           .pipe(marcus)
       )

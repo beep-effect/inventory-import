@@ -20,32 +20,36 @@ import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/va
 const unchecked = { disableChecks: true } as const
 export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedTable => {
   const { table } = input
-  return {
-    fileName: table.fileName,
-    kind: table.kind,
-    sheet: Match.valueTags(table.format, {
-      xlsx: (format) => O.some(format.chosen.name),
-      csv: () => O.none<string>()
-    }),
-    headerRowNumber: table.headerRowNumber,
-    columns: A.map(table.columns, (column) =>
-      StagedColumn.make({ index: column.index, letter: column.letter, label: column.label }, unchecked)
-    ),
-    rows: A.map(table.rows, (row) => ({
-      rowNumber: row.rowNumber,
-      // What Excel shows is kept only where it differs from the value.
-      cells: A.map(row.cells, (cell) =>
-        StagedCell.make(
-          {
-            text: cell.text,
-            shown: O.filter(shownOf(cell), (shown) => shown !== cell.text)
-          },
-          unchecked
+  // Staged before `stagingProblem` reads it, so its bounds are that check's to refuse, in words.
+  return StagedTable.make(
+    {
+      fileName: table.fileName,
+      kind: table.kind,
+      sheet: Match.valueTags(table.format, {
+        xlsx: (format) => O.some(format.chosen.name),
+        csv: () => O.none<string>()
+      }),
+      headerRowNumber: table.headerRowNumber,
+      columns: A.map(table.columns, (column) =>
+        StagedColumn.make({ index: column.index, letter: column.letter, label: column.label }, unchecked)
+      ),
+      rows: A.map(table.rows, (row) => ({
+        rowNumber: row.rowNumber,
+        // What Excel shows is kept only where it differs from the value.
+        cells: A.map(row.cells, (cell) =>
+          StagedCell.make(
+            {
+              text: cell.text,
+              shown: O.filter(shownOf(cell), (shown) => shown !== cell.text)
+            },
+            unchecked
+          )
         )
-      )
-    })),
-    notes: keptNotes(table.notes)
-  }
+      })),
+      notes: keptNotes(table.notes)
+    },
+    unchecked
+  )
 }
 
 /**

@@ -17,6 +17,10 @@ export const ChangeHow = LiteralKit(["appliedByRule", "acceptedProposal", "typed
 })
 /** The decoded value of `ChangeHow`. */
 export type ChangeHow = typeof ChangeHow.Type
+/** `ChangeHow` on the wire. */
+export declare namespace ChangeHow {
+  export type Encoded = "appliedByRule" | "acceptedProposal" | "typed"
+}
 
 // What every change says: the field, the file's value and the value written in its place.
 const changed = {
@@ -74,6 +78,28 @@ export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, Accep
 )
 /** The decoded value of `Change`: one value that differs from the file, and how it came to stand. */
 export type Change = typeof Change.Type
+/** `Change` on the wire. */
+export declare namespace Change {
+  export type Encoded =
+    | {
+        readonly how: "appliedByRule"
+        readonly field: Field.Encoded
+        readonly from: string
+        readonly to: string
+        readonly basis: string
+        readonly confidence?: Confidence.Encoded
+      }
+    | {
+        readonly how: "acceptedProposal"
+        readonly field: Field.Encoded
+        readonly from: string
+        readonly to: string
+        readonly source: "rule" | "model"
+        readonly basis: string
+        readonly confidence?: Confidence.Encoded
+      }
+    | { readonly how: "typed"; readonly field: Field.Encoded; readonly from: string; readonly to: string }
+}
 
 /** Where the new value came from: a rule, a model's suggestion, or the person. */
 export const changeSource = (change: Change): ChangeSource =>

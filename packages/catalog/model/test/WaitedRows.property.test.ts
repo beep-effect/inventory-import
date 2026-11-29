@@ -7,8 +7,8 @@
 // also stored, just before, as a decision she named, her own, or one the server held at her screen's revision. A row
 // named is left as it was. Over the in-memory twins, the store's own state read for what was stored.
 import { describe, expect, layer } from "@effect/vitest"
-import { decisionFromFlags, RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, RowDecision, ConfirmRequest, SaveRequest } from '@inventory/catalog-contract/Import/Decision.payload';
+import type { RowDecisionFlags } from '@inventory/catalog-contract/Import/Decision.payload';
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
@@ -159,7 +159,13 @@ const played = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>) {
     const staged = yield* stage(stockTable).pipe(as(marcus))
     const done = yield* Effect.exit(
       imports
-        .commit({ params: { id: staged.id }, payload: { revision: staged.revision, madeOn: {}, set: {}, clear: [] } })
+        .commit({
+          params: { id: staged.id },
+          payload: ConfirmRequest.make(
+            { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
         .pipe(as(marcus))
     )
     yield* Exit.match(done, { onFailure: () => Effect.void, onSuccess: () => Ref.update(stocks, A.append(staged.id)) })
@@ -180,7 +186,15 @@ const played = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>) {
   const confirm = Effect.gen(function* () {
     const now = yield* imports.get({ params }).pipe(as(marcus))
     yield* Effect.ignore(
-      imports.commit({ params, payload: { revision: now.revision, madeOn: {}, set: {}, clear: [] } }).pipe(as(marcus))
+      imports
+        .commit({
+          params,
+          payload: ConfirmRequest.make(
+            { revision: now.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
+        .pipe(as(marcus))
     )
     yield* Effect.ignore(imports.reopen({ params }).pipe(as(marcus)))
   })
@@ -192,12 +206,15 @@ const played = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>) {
       imports
         .decide({
           params,
-          payload: {
-            over: {},
-            madeOn: { [step.row]: now.revision },
-            set: { [step.row]: decisionFromFlags(picks[step.pick]) },
-            clear: []
-          }
+          payload: SaveRequest.make(
+            {
+              over: {},
+              madeOn: { [step.row]: now.revision },
+              set: { [step.row]: decisionFromFlags(picks[step.pick]) },
+              clear: []
+            },
+            { disableChecks: true }
+          )
         })
         .pipe(as(who))
     )
@@ -221,12 +238,15 @@ const played = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>) {
       imports
         .decide({
           params,
-          payload: {
-            madeOn: { [step.row]: screen.revision },
-            set: { [step.row]: decision },
-            clear: [],
-            over: { [step.row]: named }
-          }
+          payload: SaveRequest.make(
+            {
+              madeOn: { [step.row]: screen.revision },
+              set: { [step.row]: decision },
+              clear: [],
+              over: { [step.row]: named }
+            },
+            { disableChecks: true }
+          )
         })
         .pipe(as(who))
     )

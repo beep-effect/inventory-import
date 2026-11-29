@@ -1,6 +1,6 @@
 // A small file of items and three members, for the tests over the in-memory twins: no sample file, no database.
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -17,6 +17,7 @@ import { columnLetter } from "@inventory/catalog-model/Reading/SheetLayout.rules
 import { inject } from "vitest"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 
 const member = (id: string, name: string, role: Role, organization: string): Member =>
   Member.make({
@@ -53,7 +54,7 @@ export const stagedTableOf = <H extends string>(input: {
   readonly lines: ReadonlyArray<Partial<Record<H, string>>>
 }): StagedTable => {
   const blank = R.fromEntries(A.map(input.headings, (heading) => [heading, emptyText] as const))
-  return {
+  return StagedTable.make({
     fileName: input.fileName,
     kind: "csv",
     sheet: O.none(),
@@ -67,7 +68,7 @@ export const stagedTableOf = <H extends string>(input: {
         cells: A.map(input.headings, (heading) => StagedCell.make({ text: cells[heading], shown: O.none() }))
       }
     })
-  }
+  })
 }
 
 /** A staged file with the given rows under the seven headings, the first data row being row 2. */
@@ -129,13 +130,13 @@ export const stage = Effect.fnUntraced(function* (table: StagedTable) {
   const begun = yield* imports.beginUpload({
     payload: {
       key,
-      head,
+      head: UploadHead.make(head),
       rowCount: rows.length,
       chunkCount: 1
     }
   })
   const { id } = yield* Effect.fromResult(begun)
-  const put = yield* imports.putChunk({ params: { id }, payload: { seq: 0, rows } })
+  const put = yield* imports.putChunk({ params: { id }, payload: UploadChunk.make({ seq: 0, rows }) })
   yield* Effect.fromResult(put)
   const finished = yield* imports.finishUpload({ params: { id } })
   return yield* Effect.fromResult(finished)

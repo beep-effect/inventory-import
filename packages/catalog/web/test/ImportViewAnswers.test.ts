@@ -15,7 +15,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { type ImportView, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { importView, matchColumn, suggestFixes } from "../src/Imports.atoms.ts"
 import { importId, registryWith, viewAt } from "./support/catalog.ts"
 
@@ -46,12 +46,15 @@ describe("an answer put into the import's view", () => {
       // Three decisions are saved while the model works: the view moves to revision 13.
       const decisions = { "row-1": decisionFromFlags({ out: true }) }
       registry.set(read, viewAt({ revision: 13, decisions }))
-      yield* Deferred.succeed(answer, {
-        suggestions: [suggestion],
-        made: [suggestion],
-        answeredBy: AnsweredBy.cases.Rules.make({ reason: "Rules supplied the name" }),
-        lines: []
-      })
+      yield* Deferred.succeed(
+        answer,
+        SuggestOutcome.make({
+          suggestions: [suggestion],
+          made: [suggestion],
+          answeredBy: AnsweredBy.cases.Rules.make({ reason: "Rules supplied the name" }),
+          lines: []
+        })
+      )
       yield* settle
       const expectedSome1 = registry.get(read).pipe(AsyncResult.value)
       assertTrue(O.isSome(expectedSome1), "expected registry.get(read).pipe(AsyncResult.value)")

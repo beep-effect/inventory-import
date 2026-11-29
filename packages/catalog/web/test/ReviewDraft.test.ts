@@ -24,8 +24,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { act, saved } from "@inventory/review/ReviewDraft"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { DecisionDelta, SaveRequest, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecisionDelta, decisionFromFlags } from '@inventory/catalog-contract/Import/Decision.payload';
+import type { SaveRequest, SavedDecisions } from '@inventory/catalog-contract/Import/Decision.payload';
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -95,7 +95,7 @@ const world = (id: ImportId) => {
             const answer = Deferred.makeUnsafe<Saved, Refusal>()
             // What it was made on is kept beside the rows, so a test of the rows reads the rows.
             const { madeOn, over: _over, ...delta } = request.payload
-            saves.push({ delta, madeOn, answer })
+            saves.push({ delta: DecisionDelta.make(delta, { disableChecks: true }), madeOn, answer })
             return Deferred.await(answer)
           })
       }

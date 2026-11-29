@@ -8,7 +8,14 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as S from "effect/Schema"
 import { checkCommand, readByRules } from "../src/Assistant/TableView.rules.ts"
-import { ViewChange, ViewCommand } from "@inventory/catalog-contract/Assistant/View.read"
+import {
+  ViewChange,
+  ViewCommand,
+  FilterChange,
+  HideChange,
+  SearchChange,
+  SortChange
+} from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "label" | "type">): CatalogColumn =>
@@ -53,8 +60,8 @@ describe("the command a model may answer", () => {
 
   it("refuses a column the table does not have, with a sentence, and changes nothing", () => {
     const outcome = check([
-      { kind: "filter", column: "counted", operator: "eq", values: ["true"] },
-      { kind: "filter", column: "vendor", operator: "isEmpty", values: [] }
+      FilterChange.make({ kind: "filter", column: "counted", operator: "eq", values: ["true"] }),
+      FilterChange.make({ kind: "filter", column: "vendor", operator: "isEmpty", values: [] })
     ])
     expect(outcome).toEqual(
       Result.fail("The answer named a column this table does not have (“vendor”), so nothing was changed.")
@@ -62,23 +69,29 @@ describe("the command a model may answer", () => {
   })
 
   it("refuses an operator the column does not allow, a value not in its list and a yes-or-no that is neither", () => {
-    expect(Result.isFailure(check([{ kind: "filter", column: "unit", operator: "lt", values: ["Each"] }]))).toBe(true)
-    expect(check([{ kind: "filter", column: "unit", operator: "inArray", values: ["Pallet"] }])).toEqual(
-      Result.fail("“Pallet” is not one of the values of Unit, so nothing was changed.")
-    )
-    expect(Result.isFailure(check([{ kind: "filter", column: "counted", operator: "eq", values: ["maybe"] }]))).toBe(
-      true
-    )
-    expect(Result.isFailure(check([{ kind: "filter", column: "price", operator: "gt", values: ["ten"] }]))).toBe(true)
-    expect(Result.isFailure(check([{ kind: "hide", column: "name" }]))).toBe(true)
-    expect(Result.isFailure(check([{ kind: "sort", column: "note", direction: "asc" }]))).toBe(true)
-    expect(Result.isFailure(check([{ kind: "search", text: "bolt" }]))).toBe(true)
+    expect(
+      Result.isFailure(check([FilterChange.make({ kind: "filter", column: "unit", operator: "lt", values: ["Each"] })]))
+    ).toBe(true)
+    expect(
+      check([FilterChange.make({ kind: "filter", column: "unit", operator: "inArray", values: ["Pallet"] })])
+    ).toEqual(Result.fail("“Pallet” is not one of the values of Unit, so nothing was changed."))
+    expect(
+      Result.isFailure(
+        check([FilterChange.make({ kind: "filter", column: "counted", operator: "eq", values: ["maybe"] })])
+      )
+    ).toBe(true)
+    expect(
+      Result.isFailure(check([FilterChange.make({ kind: "filter", column: "price", operator: "gt", values: ["ten"] })]))
+    ).toBe(true)
+    expect(Result.isFailure(check([HideChange.make({ kind: "hide", column: "name" })]))).toBe(true)
+    expect(Result.isFailure(check([SortChange.make({ kind: "sort", column: "note", direction: "asc" })]))).toBe(true)
+    expect(Result.isFailure(check([SearchChange.make({ kind: "search", text: "bolt" })]))).toBe(true)
   })
 
   it("spells a list value as the table does", () => {
-    expect(check([{ kind: "filter", column: "unit", operator: "inArray", values: ["box", "BOX"] }])).toEqual(
-      Result.succeed([{ kind: "filter", column: "unit", operator: "inArray", values: ["Box"] }])
-    )
+    expect(
+      check([FilterChange.make({ kind: "filter", column: "unit", operator: "inArray", values: ["box", "BOX"] })])
+    ).toEqual(Result.succeed([{ kind: "filter", column: "unit", operator: "inArray", values: ["Box"] }]))
   })
 
   // Whatever a model answers, a change that passes names a column of the catalog, with an operator that column
@@ -140,10 +153,11 @@ describe("the fixed rules", () => {
     )
     expect(read("look for all the gaskets")).toEqual(Result.succeed([{ kind: "search", text: "gaskets" }]))
     expect(read("clear the search")).toEqual(Result.succeed([{ kind: "clear", what: "search" }]))
-    const searched = [{ kind: "search", text: "m8 washers" }] as const
+    const searched = [SearchChange.make({ text: "m8 washers" })]
     expect(checkCommand({ changes: searched, columns: items, searchable: true })).toEqual(Result.succeed(searched))
     expect(Result.isFailure(checkCommand({ changes: searched, columns: items, searchable: false }))).toBe(true)
-    const tooLong = [{ kind: "search", text: Str.repeat(201)("x") }] as const
+    // Past the bound on purpose: `checkCommand` is what refuses it.
+    const tooLong = [SearchChange.make({ text: Str.repeat(201)("x") }, { disableChecks: true })]
     expect(Result.isFailure(checkCommand({ changes: tooLong, columns: items, searchable: true }))).toBe(true)
   })
 

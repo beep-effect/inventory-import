@@ -46,6 +46,10 @@ export const DecidedBy = DecidedByKind.mapMembers(() => Tuple.make(DecidedByPers
 )
 /** The decoded value of `DecidedBy`. */
 export type DecidedBy = typeof DecidedBy.Type
+/** `DecidedBy` on the wire. */
+export declare namespace DecidedBy {
+  export type Encoded = { readonly kind: "person"; readonly name?: string } | { readonly kind: "nobody" }
+}
 
 /** `name` left the row out; none when a person did and no name is recorded for it. */
 export const decidedByPerson = (name: O.Option<DisplayName>): DecidedBy => DecidedByPerson.make({ name })

@@ -10,7 +10,12 @@ import { identity, dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import {
+  DecidedSince,
+  type DecisionDelta,
+  type SavedDecisions,
+  StaleAccept
+} from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   DraftEffect,
   DraftEvent,
@@ -186,8 +191,8 @@ export const takes: {
   (world: World, save: Pick<Save, "delta" | "madeOn" | "over" | "live">): Save["answer"]
 } = dual(2, (world: World, save: Pick<Save, "delta" | "madeOn" | "over" | "live">): Save["answer"] => {
   const decisions: Record<string, SavedDecisions[string]> = { ...world.current.server.decisions }
-  const notApplied: Array<{ readonly rowId: string; readonly field: string; readonly kind: "accept" }> = []
-  const decidedSince: Array<{ readonly rowId: string; readonly theirs: Value }> = []
+  const notApplied: Array<StaleAccept> = []
+  const decidedSince: Array<DecidedSince> = []
   for (const [row, value] of R.toEntries(rowsOf(save.delta))) {
     const stored = R.get(world.current.server.decisions, row)
     const names = R.get(save.over, row)
@@ -209,10 +214,14 @@ export const takes: {
     const leftOf = (one: Value): boolean =>
       sameDecision(stored, one) || ((matchedSince || takenFromHers(one)) && sameDecision(stored, withoutAccept(one)))
     if (O.exists(names, (values) => !sameDecision(stored, written) && !A.some(values, leftOf))) {
-      decidedSince.push({ rowId: row, theirs: O.filter(stored, (one) => !sameDecision(O.some(one), O.none())) })
+      decidedSince.push(
+        DecidedSince.make({ rowId: row, theirs: O.filter(stored, (one) => !sameDecision(O.some(one), O.none())) })
+      )
       continue
     }
-    if (stale) notApplied.push({ rowId: row, field: "unitCost", kind: "accept" })
+    // A row key of the test's own: not checked.
+    if (stale)
+      notApplied.push(StaleAccept.make({ rowId: row, field: "unitCost", kind: "accept" }, { disableChecks: true }))
     replaces(world, { row, value: written, named: names, isLive: A.contains(save.live, row) })
     keeps(world, row, written)
     updateWorld(world, {

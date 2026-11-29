@@ -4,7 +4,7 @@ import { dual } from "effect/Function"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import type { ItemFields, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { fieldsOf, type ItemFields, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { Activity } from "@inventory/kernel/Activity"
 import * as A from "effect/Array"
@@ -83,7 +83,10 @@ export const commitStep: {
         ? items
         : A.append(items, {
             organizationId: org,
-            item: { id, ...row.item, createdAt: at, createdBy: audit.actorName, revision: 1 },
+            item: StoredItem.make(
+              { id, ...row.item, createdAt: at, createdBy: audit.actorName, revision: 1 },
+              { disableChecks: true }
+            ),
             importId: write.draft,
             confirm: write.confirm,
             rowNumber: row.rowNumber,
@@ -384,7 +387,7 @@ export const takeBackStep: {
           onNone: () => entry,
           onSome: (copy) => ({
             ...entry,
-            item: { ...withFields(entry.item, copy.before.item), revision: copy.before.item.revision },
+            item: { ...withFields(entry.item, fieldsOf(copy.before.item)), revision: copy.before.item.revision },
             updatedBy: copy.before.updatedBy,
             updatedAt: copy.before.updatedAt
           })

@@ -23,15 +23,15 @@ import { noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, ConfirmRequest, DecisionDelta, SaveRequest } from '@inventory/catalog-contract/Import/Decision.payload';
+import type { RowDecisionFlags } from '@inventory/catalog-contract/Import/Decision.payload';
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { AlreadyImported, DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { decisionsSaved, draftTries, ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
 import { StoreSuggestions, SuggestionStore } from "@inventory/catalog-model/Suggestion/SuggestionStore.port"
@@ -45,6 +45,7 @@ import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 
 /** What runs around one of the store's next batches: just before it is sent, and just after it answered. */
 type Around = { readonly before: O.Option<Effect.Effect<unknown>>; readonly after: O.Option<Effect.Effect<unknown>> }
@@ -198,7 +199,13 @@ const marcusSaves = (
     const valueOption = draft
     assertTrue(O.isSome(valueOption), "expected value to be present")
     const value = valueOption.value
-    return store.decide(value, marcusAsMember, { set: flags(set), clear: [] }, noItemsRead, O.none())
+    return store.decide(
+      value,
+      marcusAsMember,
+      DecisionDelta.make({ set: flags(set), clear: [] }, { disableChecks: true }),
+      noItemsRead,
+      O.none()
+    )
   })
 
 /** The messy sample staged by Marcus, and the column Dana's matches give the unit cost: the reorder point's. */
@@ -234,18 +241,19 @@ const column = (heading: (typeof headings)[number]): number => {
   const value = valueOption.value
   return value
 }
-const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable => ({
-  fileName,
-  kind: "csv",
-  sheet: O.none(),
-  headerRowNumber: 1,
-  columns: A.map(A.zip(headings, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
-  notes: [],
-  rows: A.map(lines, (line, index) => ({
-    rowNumber: index + 2,
-    cells: A.map(headings, (heading) => StagedCell.make({ text: line[heading], shown: O.none() }))
-  }))
-})
+const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable =>
+  StagedTable.make({
+    fileName,
+    kind: "csv",
+    sheet: O.none(),
+    headerRowNumber: 1,
+    columns: A.map(A.zip(headings, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
+    notes: [],
+    rows: A.map(lines, (line, index) => ({
+      rowNumber: index + 2,
+      cells: A.map(headings, (heading) => StagedCell.make({ text: line[heading], shown: O.none() }))
+    }))
+  })
 const item = {
   sku: "",
   name: "",
@@ -321,7 +329,13 @@ const judgedAgainst = Effect.fn("judgedAgainst")(function* (sku: string) {
     .pipe(as("mem_dana"))
   const stock = Effect.orDie(
     client.imports
-      .commit({ params: { id: stocking.id }, payload: { revision: stocking.revision, madeOn: {}, set: {}, clear: [] } })
+      .commit({
+        params: { id: stocking.id },
+        payload: ConfirmRequest.make(
+          { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+          { disableChecks: true }
+        )
+      })
       .pipe(as("mem_marcus"))
   )
   return { client, view, params, matched, stock }
@@ -358,12 +372,15 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const saved = yield* client.imports
           .decide({
             params,
-            payload: {
-              over: {},
-              madeOn: { "row-55": view.revision + 1 },
-              set: { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) },
-              clear: []
-            }
+            payload: SaveRequest.make(
+              {
+                over: {},
+                madeOn: { "row-55": view.revision + 1 },
+                set: { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) },
+                clear: []
+              },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_marcus"))
         expect(saved.notApplied).toEqual([{ rowId: "row-55", field: "unitCost", kind: "accept" }])
@@ -398,12 +415,15 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const saved = yield* client.imports
           .decide({
             params,
-            payload: {
-              over: {},
-              madeOn: { "row-55": view.revision },
-              set: { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) },
-              clear: []
-            }
+            payload: SaveRequest.make(
+              {
+                over: {},
+                madeOn: { "row-55": view.revision },
+                set: { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) },
+                clear: []
+              },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_marcus"))
         expect(saved.notApplied).toEqual([{ rowId: "row-55", field: "unitCost", kind: "accept" }])
@@ -422,12 +442,15 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         yield* client.imports
           .decide({
             params,
-            payload: {
-              over: {},
-              madeOn: { "row-55": view.revision },
-              set: flags({ "row-55": { accepted: ["unitCost"] } }),
-              clear: []
-            }
+            payload: SaveRequest.make(
+              {
+                over: {},
+                madeOn: { "row-55": view.revision },
+                set: flags({ "row-55": { accepted: ["unitCost"] } }),
+                clear: []
+              },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_dana"))
         // What row 55 holds right after each of the match's batches.
@@ -482,7 +505,13 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           "row-5": { reverted: ["uom"] }
         })
         yield* client.imports
-          .decide({ params, payload: { over: {}, madeOn: R.map(set, () => view.revision), set, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: R.map(set, () => view.revision), set, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as("mem_dana"))
         yield* around([
           {
@@ -527,7 +556,10 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const confirmed = yield* client.imports
           .commit({
             params: { id: stocked.id },
-            payload: { revision: stocked.revision, madeOn: {}, set: {}, clear: [] }
+            payload: ConfirmRequest.make(
+              { revision: stocked.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_marcus"))
         const view = yield* upload({
@@ -541,12 +573,15 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         yield* client.imports
           .decide({
             params,
-            payload: {
-              over: {},
-              madeOn: { "row-3": view.revision },
-              set: flags({ "row-3": { stored: "replace" } }),
-              clear: []
-            }
+            payload: SaveRequest.make(
+              {
+                over: {},
+                madeOn: { "row-3": view.revision },
+                set: flags({ "row-3": { stored: "replace" } }),
+                clear: []
+              },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_marcus"))
         // Once Dana's match has asked the review (the stored item was there), the first import is taken back: no item
@@ -591,13 +626,22 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         }).pipe(as("mem_marcus"))
         const params = { id: view.id }
         yield* client.imports
-          .decide({ params, payload: { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as("mem_marcus"))
         // Once Dana's match has asked the review, the item is stocked and Marcus leaves row 3 out.
         const stock = client.imports
           .commit({
             params: { id: stocking.id },
-            payload: { revision: stocking.revision, madeOn: {}, set: {}, clear: [] }
+            payload: ConfirmRequest.make(
+              { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_marcus"))
         yield* around([
@@ -635,7 +679,10 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         yield* client.imports
           .commit({
             params: { id: stocking.id },
-            payload: { revision: stocking.revision, madeOn: {}, set: {}, clear: [] }
+            payload: ConfirmRequest.make(
+              { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_marcus"))
         // Row 2 compares the same under "unit_cost" and "Net cost"; "List cost" says otherwise.
@@ -654,7 +701,13 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         }).pipe(as("mem_marcus"))
         const params = { id: view.id }
         yield* client.imports
-          .decide({ params, payload: { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as("mem_marcus"))
         // Once Dana's match has asked the review, Marcus matches the cost to "List cost" and decides the Replace again.
         const theirs = client.imports
@@ -721,7 +774,13 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           { before: O.none(), after: O.none() }
         ])
         const saved = yield* client.imports
-          .decide({ params, payload: { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as("mem_marcus"))
         // Two batches: the first found an item it was not judged against, the second is the save worked out again.
         // Only an item changed, not a column: what the first try found stands, and the Replace with it.
@@ -744,7 +803,15 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const confirmed = yield* client.imports
           .commit({
             params,
-            payload: { revision: matched.revision, madeOn: { "row-2": view.revision }, set: replace, clear: [] }
+            payload: ConfirmRequest.make(
+              {
+                revision: matched.revision,
+                madeOn: { "row-2": view.revision },
+                set: replace,
+                clear: []
+              },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_marcus"))
         // The first batch wrote nothing (the import still open right after it); the confirm worked out again did.
@@ -765,7 +832,10 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         yield* client.imports
           .commit({
             params: { id: stocking.id },
-            payload: { revision: stocking.revision, madeOn: {}, set: {}, clear: [] }
+            payload: ConfirmRequest.make(
+              { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_marcus"))
         const view = yield* upload({
@@ -788,7 +858,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           client.items
             .edit({
               params: { id: stored.id },
-              payload: {
+              payload: ItemEdit.make({
                 revision: stored.revision,
                 name: "Brass Hinge, edited",
                 description: stored.description,
@@ -800,7 +870,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
                 stocking: stored.stocking,
                 lotTracked: stored.lotTracked,
                 firstReceivedOn: stored.firstReceivedOn
-              }
+              })
             })
             .pipe(as("mem_dana"))
         )
@@ -812,7 +882,15 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const confirmed = yield* client.imports
           .commit({
             params,
-            payload: { revision: matched.revision, madeOn: { "row-2": view.revision }, set: replace, clear: [] }
+            payload: ConfirmRequest.make(
+              {
+                revision: matched.revision,
+                madeOn: { "row-2": view.revision },
+                set: replace,
+                clear: []
+              },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_marcus"))
         // The first batch found X edited since it read it and wrote nothing; the confirm worked out again wrote.
@@ -843,7 +921,13 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           { before: O.none(), after: O.none() }
         ])
         const saved = yield* client.imports
-          .decide({ params, payload: { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as("mem_marcus"))
         expect([MutableRef.get(sent), saved.notApplied]).toEqual([2, []])
       })
@@ -867,7 +951,15 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const confirmed = yield* client.imports
           .commit({
             params,
-            payload: { revision: matched.revision, madeOn: { "row-2": view.revision }, set: replace, clear: [] }
+            payload: ConfirmRequest.make(
+              {
+                revision: matched.revision,
+                madeOn: { "row-2": view.revision },
+                set: replace,
+                clear: []
+              },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_marcus"))
         // The first batch found a suggestion it had not read and wrote nothing; the confirm worked out again wrote.
@@ -893,7 +985,15 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const confirmed = yield* client.imports
           .commit({
             params,
-            payload: { revision: view.revision, madeOn: R.map(first, () => view.revision), set: first, clear: [] }
+            payload: ConfirmRequest.make(
+              {
+                revision: view.revision,
+                madeOn: R.map(first, () => view.revision),
+                set: first,
+                clear: []
+              },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_marcus"))
         const reopened = yield* client.imports.reopen({ params }).pipe(as("mem_marcus"))
@@ -913,7 +1013,13 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           { before: O.none(), after: O.none() }
         ])
         yield* client.imports
-          .decide({ params, payload: { over: {}, madeOn: { "row-2": reopened.revision }, set: replace, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": reopened.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as("mem_marcus"))
         // Two batches: the first found the import's created rows otherwise than its judgement read them.
         expect(MutableRef.get(sent)).toBe(2)
@@ -935,7 +1041,10 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         yield* client.imports
           .commit({
             params: { id: stocking.id },
-            payload: { revision: stocking.revision, madeOn: {}, set: {}, clear: [] }
+            payload: ConfirmRequest.make(
+              { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_marcus"))
         // Row 2 compares the same under "unit_cost" and "List cost"; "Net cost" says otherwise.
@@ -964,7 +1073,13 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           { before: O.none(), after: O.none() }
         ])
         const saved = yield* client.imports
-          .decide({ params, payload: { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as("mem_marcus"))
         expect([MutableRef.get(sent), saved.notApplied]).toEqual([
           2,
@@ -1001,7 +1116,10 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const stock = client.imports
           .commit({
             params: { id: stocking.id },
-            payload: { revision: stocking.revision, madeOn: {}, set: {}, clear: [] }
+            payload: ConfirmRequest.make(
+              { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
           })
           .pipe(as("mem_marcus"))
         // Once Dana's match has asked the review, Marcus sees the item and presses row 2's Replace again, by way of Keep.
@@ -1031,12 +1149,16 @@ layer(App)("a match and another person's write that fall into each other", (it) 
   )
 
   /** Dana's save of row 3's leave-out, which waited over no decision, and of row 4's, which did not wait. */
-  const waited = (view: { readonly revision: number }) => ({
-    madeOn: { "row-3": view.revision, "row-4": view.revision },
-    set: flags({ "row-3": { edits: { name: "Copper Plate" } }, "row-4": { out: true } }),
-    clear: [],
-    over: { "row-3": [O.none()] }
-  })
+  const waited = (view: { readonly revision: number }) =>
+    SaveRequest.make(
+      {
+        madeOn: { "row-3": view.revision, "row-4": view.revision },
+        set: flags({ "row-3": { edits: { name: "Copper Plate" } }, "row-4": { out: true } }),
+        clear: [],
+        over: { "row-3": [O.none()] }
+      },
+      { disableChecks: true }
+    )
 
   it.effect(
     "a colleague's decision between a save's comparison of a row that waited and its batch: compared again, named with theirs, the other row written",
@@ -1086,7 +1208,13 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       Effect.gen(function* () {
         const { client, view, params } = yield* staged
         const confirm = client.imports
-          .commit({ params, payload: { revision: view.revision, madeOn: {}, set: {}, clear: [] } })
+          .commit({
+            params,
+            payload: ConfirmRequest.make(
+              { revision: view.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as("mem_marcus"))
         yield* around([
           { after: O.none(), before: confirm.pipe(Effect.orDie, O.some) },
@@ -1128,7 +1256,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           { before: O.none(), after: O.none() }
         ])
         const saved = yield* client.imports
-          .decide({ params, payload: { ...waited(view), over: {} } })
+          .decide({ params, payload: SaveRequest.make({ ...waited(view), over: {} }, { disableChecks: true }) })
           .pipe(as("mem_dana"))
         expect([saved.changed, MutableRef.get(sent)]).toEqual([true, 1])
       })
@@ -1178,7 +1306,10 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
     Effect.gen(function* () {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const confirmed = (id: ImportId, revision: number) =>
-        client.imports.commit({ params: { id }, payload: { revision, madeOn: {}, set: {}, clear: [] } })
+        client.imports.commit({
+          params: { id },
+          payload: ConfirmRequest.make({ revision, madeOn: {}, set: {}, clear: [] }, { disableChecks: true })
+        })
       const stocking = yield* upload({
         client,
         table: tableOf("sack-stock.csv", [{ ...item, sku: "CCC-0001", name: "Jute Sack", unit_cost: "5" }])
@@ -1199,7 +1330,10 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
       yield* client.imports
         .decide({
           params,
-          payload: { over: {}, madeOn: { "row-2": open.revision }, set: { "row-2": mine }, clear: [] }
+          payload: SaveRequest.make(
+            { over: {}, madeOn: { "row-2": open.revision }, set: { "row-2": mine }, clear: [] },
+            { disableChecks: true }
+          )
         })
         .pipe(as("mem_dana"))
       const match = yield* client.imports
@@ -1214,12 +1348,15 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
       const saved = yield* client.imports
         .decide({
           params,
-          payload: {
-            madeOn: { "row-2": open.revision },
-            set: flags({ "row-2": { out: true } }),
-            clear: [],
-            over: { "row-2": [O.none(), O.some(mine)] }
-          }
+          payload: SaveRequest.make(
+            {
+              madeOn: { "row-2": open.revision },
+              set: flags({ "row-2": { out: true } }),
+              clear: [],
+              over: { "row-2": [O.none(), O.some(mine)] }
+            },
+            { disableChecks: true }
+          )
         })
         .pipe(as("mem_dana"))
       const sentBySave = MutableRef.get(sent)

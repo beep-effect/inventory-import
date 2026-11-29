@@ -69,7 +69,7 @@ export const formOf = (item: StoredItem): EditorForm => {
 export const EditorState = S.TaggedUnion({
   Closed: {},
   Open: {
-    base: StoredItem.annotateKey({ description: "The item and revision this form edits" }),
+    base: S.Opaque<StoredItem>()(StoredItem.annotateKey({ description: "The item and revision this form edits" })),
     form: EditorForm.annotateKey({ description: "All fields as entered" }),
     problems: S.Record(S.String, S.String).annotateKey({ description: "Reasons to repair fields before saving" }),
     notice: S.Option(S.String).annotateKey({ description: "Why another person changed the item before this save" })

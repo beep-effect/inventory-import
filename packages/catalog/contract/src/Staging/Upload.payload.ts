@@ -15,6 +15,12 @@ export const UploadDiscardKind = LiteralKit(["discarded", "nothingToDiscard"]).a
   identifier: "UploadDiscardKind",
   description: "An unfinished upload was deleted, or there was none (it had finished, or was already gone)"
 })
+/** The decoded value of `UploadDiscardKind`. */
+export type UploadDiscardKind = typeof UploadDiscardKind.Type
+/** `UploadDiscardKind` on the wire. */
+export declare namespace UploadDiscardKind {
+  export type Encoded = "discarded" | "nothingToDiscard"
+}
 
 class UploadDiscarded extends S.Opaque<UploadDiscarded, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("discarded") }).annotate({
@@ -37,40 +43,47 @@ export const UploadDiscard = UploadDiscardKind.mapMembers(() => Tuple.make(Uploa
 )
 /** The decoded value of `UploadDiscard`. */
 export type UploadDiscard = typeof UploadDiscard.Type
+/** `UploadDiscard` on the wire. */
+export declare namespace UploadDiscard {
+  export type Encoded = { readonly kind: "discarded" } | { readonly kind: "nothingToDiscard" }
+}
 
 /** What cancelling an upload came to, from whether one was deleted. */
 export const uploadDiscard = (deleted: boolean): UploadDiscard =>
   deleted ? UploadDiscarded.make({}) : NothingToDiscard.make({})
 
-const UploadStartWire = S.Struct({
-  key: UploadKey.annotateKey({
-    description:
-      "Chosen by the browser for this one file: a begin sent again with the same key (a retry after a lost answer) " +
-      "is the same upload, not a second one"
-  }),
-  head: UploadHead,
-  rowCount: S.Int.check(S.isBetween({ minimum: 1, maximum: maxStagedRows })).annotateKey({
-    description: `Data rows the pieces will carry in all: 1 to ${maxStagedRows}, the most an import stages`,
-    examples: [13]
-  }),
-  chunkCount: S.Int.check(S.isBetween({ minimum: 1, maximum: maxStagedRows })).annotateKey({
-    description: `Pieces that will follow, numbered from 0: each carries one row at least and ${chunkRows} at most, so never more pieces than rows, nor fewer than the rows need`,
-    examples: [1]
-  })
-}).check(
-  // Named on `chunkCount`, so the 400 says which field: the pieces are what cannot carry the rows.
-  S.makeFilter((start) =>
-    piecesCarry(start)
-      ? true
-      : {
-          path: ["chunkCount"],
-          issue: `${start.chunkCount} pieces cannot carry ${start.rowCount} rows: each carries one row at least and ${chunkRows} at most`
-        }
+class UploadStartWire extends S.Opaque<UploadStartWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    key: UploadKey.annotateKey({
+      description:
+        "Chosen by the browser for this one file: a begin sent again with the same key (a retry after a lost answer) " +
+        "is the same upload, not a second one"
+    }),
+    head: UploadHead,
+    rowCount: S.Int.check(S.isBetween({ minimum: 1, maximum: maxStagedRows })).annotateKey({
+      description: `Data rows the pieces will carry in all: 1 to ${maxStagedRows}, the most an import stages`,
+      examples: [13]
+    }),
+    chunkCount: S.Int.check(S.isBetween({ minimum: 1, maximum: maxStagedRows })).annotateKey({
+      description: `Pieces that will follow, numbered from 0: each carries one row at least and ${chunkRows} at most, so never more pieces than rows, nor fewer than the rows need`,
+      examples: [1]
+    })
+  }).check(
+    // Named on `chunkCount`, so the 400 says which field: the pieces are what cannot carry the rows.
+    S.makeFilter((start) =>
+      piecesCarry(start)
+        ? true
+        : {
+            path: ["chunkCount"],
+            issue: `${start.chunkCount} pieces cannot carry ${start.rowCount} rows: each carries one row at least and ${chunkRows} at most`
+          }
+    )
   )
-)
-type UploadStartShape = typeof UploadStartWire.Type
+) {}
+// A start as plain values, not the wire class: what `UploadStart` decodes to, so a screen builds one as it is.
+type UploadStartShape = S.Struct.Type<typeof UploadStartWire.fields>
 
-const isStartWire = S.is(UploadStartWire)
+const isStartWire: (input: unknown) => input is UploadStartShape = S.is(UploadStartWire)
 
 /**
  * True when the pieces can carry the rows: each piece one row at least and `chunkRows` at most.
@@ -83,12 +96,14 @@ export const piecesCarry = (start: { readonly rowCount: number; readonly chunkCo
 
 // What a generated start is drawn from: the rows, and how many a piece carries. The pieces are then counted, so every
 // start generated is one whose pieces carry its rows.
-const UploadStartSource = S.Struct({
-  key: UploadStartWire.fields.key,
-  head: UploadHead,
-  rowCount: UploadStartWire.fields.rowCount,
-  perPiece: S.Int.check(S.isBetween({ minimum: 1, maximum: chunkRows }))
-})
+class UploadStartSource extends S.Opaque<UploadStartSource, { readonly brand: unique symbol }>()(
+  S.Struct({
+    key: UploadStartWire.fields.key,
+    head: UploadHead,
+    rowCount: UploadStartWire.fields.rowCount,
+    perPiece: S.Int.check(S.isBetween({ minimum: 1, maximum: chunkRows }))
+  })
+) {}
 
 // The wire's own check already holds that the pieces carry the rows: the declaration is here for what it generates.
 const PiecedStart = S.declare(isStartWire, {
@@ -97,7 +112,7 @@ const PiecedStart = S.declare(isStartWire, {
   expected: `a start whose pieces each carry one row at least and ${chunkRows} at most`,
   toCodecArbitrary: () =>
     S.link<UploadStartShape>()(UploadStartSource, {
-      decode: SchemaGetter.transform((source: typeof UploadStartSource.Type) => ({
+      decode: SchemaGetter.transform((source: UploadStartSource) => ({
         key: source.key,
         head: source.head,
         rowCount: source.rowCount,
@@ -117,19 +132,35 @@ export const UploadStart = UploadStartWire.pipe(S.decodeTo(PiecedStart)).annotat
 })
 /** The decoded value of `UploadStart`: the start of an upload. */
 export type UploadStart = typeof UploadStart.Type
+/** `UploadStart` on the wire. */
+export declare namespace UploadStart {
+  export interface Encoded {
+    readonly key: string
+    readonly head: UploadHead.Encoded
+    readonly rowCount: number
+    readonly chunkCount: number
+  }
+}
 
 /**
  * One piece of an upload's rows, in file order. `seq` is its place; sending the same piece again stores nothing new,
  * so a piece whose answer was lost on the network can simply be sent again.
  */
-export const UploadChunk = S.Struct({
-  seq: S.Int.check(S.isBetween({ minimum: 0, maximum: maxStagedRows - 1 })).annotateKey({
-    description: "The piece's place in the file, from 0: sending a piece again with the same number stores it once",
-    examples: [0]
-  }),
-  rows: S.Array(StagedRow)
-    .check(S.isMinLength(1), S.isMaxLength(chunkRows))
-    .annotateKey({ description: `The piece's rows, in file order: 1 to ${chunkRows}` })
-}).annotate({ identifier: "UploadChunk", description: "One piece of an upload's rows, in file order" })
-/** The decoded value of `UploadChunk`: one piece of an upload's rows, in file order. */
-export type UploadChunk = typeof UploadChunk.Type
+export class UploadChunk extends S.Opaque<UploadChunk, { readonly brand: unique symbol }>()(
+  S.Struct({
+    seq: S.Int.check(S.isBetween({ minimum: 0, maximum: maxStagedRows - 1 })).annotateKey({
+      description: "The piece's place in the file, from 0: sending a piece again with the same number stores it once",
+      examples: [0]
+    }),
+    rows: S.Array(StagedRow)
+      .check(S.isMinLength(1), S.isMaxLength(chunkRows))
+      .annotateKey({ description: `The piece's rows, in file order: 1 to ${chunkRows}` })
+  }).annotate({ identifier: "UploadChunk", description: "One piece of an upload's rows, in file order" })
+) {}
+/** `UploadChunk` on the wire. */
+export declare namespace UploadChunk {
+  export interface Encoded {
+    readonly seq: number
+    readonly rows: ReadonlyArray<StagedRow.Encoded>
+  }
+}

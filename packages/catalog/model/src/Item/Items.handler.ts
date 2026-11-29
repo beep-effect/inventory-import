@@ -7,6 +7,7 @@ import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ItemQueryParams, ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemQuery } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 
 /**
  * What each endpoint of the items group does. Any member may read them, and only their own organization's: the
@@ -23,14 +24,14 @@ export const itemsEndpoints = Effect.gen(function* () {
     page: Effect.fn("items.page")(function* ({ query }: { readonly query: ItemQueryParams }) {
       const actor = yield* CurrentActor
       return yield* items.page(
-        {
+        ItemQuery.make({
           page: query.page,
           perPage: query.perPage,
           sorting: query.sort,
           filters: query.filters,
           joinOperator: query.joinOperator,
           search: query.search
-        },
+        }),
         actor.organizationId
       )
     }),
