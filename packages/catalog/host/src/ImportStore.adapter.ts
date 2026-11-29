@@ -30,8 +30,11 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { Instant } from "@inventory/kernel/Text"
+import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ChangeRecord, MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Draft } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Upload } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as SqlClient from "effect/sql/SqlClient"
 import { D1 } from "@beep/d1/D1"
@@ -319,26 +322,32 @@ export const ImportStoreD1 = Layer.effect(
     const takeBacks = takeBackOf({ ...kit, ...reads })
 
     const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
-    const findUpload: ImportStoreShape["findUpload"] = dual(2, (self: string, actor: Member) => {
-      const perform = Effect.fn("Imports.findUpload")(function* (actor: Member, id: string) {
-        return yield* findUploadRow({ org: actor.organizationId, actor: actor.id, id }).pipe(Effect.orDie)
+    const findUpload: ImportStoreShape["findUpload"] = dual(
+      2,
+      Effect.fn("Imports.findUpload")(function* (
+        self: string,
+        actor: Member
+      ): Effect.fn.Return<O.Option<Upload>, never> {
+        return yield* findUploadRow({ org: actor.organizationId, actor: actor.id, id: self }).pipe(Effect.orDie)
       })
-      return perform(actor, self)
-    })
+    )
     const putChunk: ImportStoreShape["putChunk"] = uploads.putChunk
     const uploadChunks: ImportStoreShape["uploadChunks"] = uploads.uploadChunks
     const finishUpload: ImportStoreShape["finishUpload"] = uploads.finishUpload
     const discardUpload: ImportStoreShape["discardUpload"] = uploads.discardUpload
     const table: ImportStoreShape["table"] = staged.table
     const storedAmong: ImportStoreShape["storedAmong"] = columns.storedAmong
-    const fixed: ImportStoreShape["fixed"] = dual(2, (self: string, organizationId: OrganizationId) => {
-      const perform = Effect.fn("Imports.fixed")(function* (organizationId: OrganizationId, importId: string) {
+    const fixed: ImportStoreShape["fixed"] = dual(
+      2,
+      Effect.fn("Imports.fixed")(function* (
+        self: string,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<{ readonly rows: number; readonly cells: number }, never> {
         return yield* columns
-          .findFixed(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
+          .findFixed(Scope.make({ org: organizationId, id: self }, { disableChecks: true }))
           .pipe(Effect.orDie)
       })
-      return perform(organizationId, self)
-    })
+    )
     const commit: ImportStoreShape["commit"] = confirming.commit
     const takeBack: ImportStoreShape["takeBack"] = takeBacks.takeBack
     const history: ImportStoreShape["history"] = takeBacks.history
@@ -373,21 +382,29 @@ export const ImportStoreD1 = Layer.effect(
         })
       )
     })
-    const find: ImportStoreShape["find"] = dual(2, (self: string, organizationId: OrganizationId) => {
-      const perform = Effect.fn("Imports.find")(function* (organizationId: OrganizationId, id: string) {
-        return yield* findDraft(Scope.make({ org: organizationId, id }, { disableChecks: true })).pipe(Effect.orDie)
+    const find: ImportStoreShape["find"] = dual(
+      2,
+      Effect.fn("Imports.find")(function* (
+        self: string,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<O.Option<Draft>, never> {
+        return yield* findDraft(Scope.make({ org: organizationId, id: self }, { disableChecks: true })).pipe(
+          Effect.orDie
+        )
       })
-      return perform(organizationId, self)
-    })
-    const outcomes: ImportStoreShape["outcomes"] = dual(2, (self: string, organizationId: OrganizationId) => {
-      const perform = Effect.fn("Imports.outcomes")(function* (organizationId: OrganizationId, importId: string) {
-        const rows = yield* findOutcomes(
-          Scope.make({ org: organizationId, id: importId }, { disableChecks: true })
-        ).pipe(Effect.orDie)
+    )
+    const outcomes: ImportStoreShape["outcomes"] = dual(
+      2,
+      Effect.fn("Imports.outcomes")(function* (
+        self: string,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<ReadonlyArray<RowOutcome>, never> {
+        const rows = yield* findOutcomes(Scope.make({ org: organizationId, id: self }, { disableChecks: true })).pipe(
+          Effect.orDie
+        )
         return A.map(rows, storedOutcome)
       })
-      return perform(organizationId, self)
-    })
+    )
     const items: ImportStoreShape["items"] = Effect.fn("Imports.items")(function* (organizationId: OrganizationId) {
       return yield* findItems(organizationId).pipe(Effect.map(A.map(storedItem)), Effect.orDie)
     })

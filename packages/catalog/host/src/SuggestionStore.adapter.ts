@@ -14,6 +14,7 @@ import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { suggestionFromStored, suggestionToStored } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
 import { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
@@ -24,6 +25,7 @@ import * as Str from "effect/String"
 import { SuggestionStore, StoreSuggestions } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { SuggestionStoreShape } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import { D1 } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
@@ -117,10 +119,16 @@ export const SuggestionStoreD1 = Layer.effect(
                           ON CONFLICT (organizationId, importId, rowId, field) DO NOTHING RETURNING id`
     })
 
-    const listHandler = Effect.fn("Suggestions.list")(function* (organizationId: OrganizationId, importId: ImportId) {
-      const rows = yield* findAll({ org: organizationId, id: importId })
-      return A.getSomes(A.map(rows, suggestionFromStored))
-    }, Effect.orDie)
+    const list: SuggestionStoreShape["list"] = dual(
+      2,
+      Effect.fn("Suggestions.list")(function* (
+        self: ImportId,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<ReadonlyArray<Suggestion>, S.SchemaError | SqlError.SqlError> {
+        const rows = yield* findAll({ org: organizationId, id: self })
+        return A.getSomes(A.map(rows, suggestionFromStored))
+      }, Effect.orDie)
+    )
 
     const store: SuggestionStoreShape["store"] = Effect.fn("Suggestions.store")(function* (write: StoreSuggestions) {
       const audit = lineOf(write.audit)
@@ -141,10 +149,6 @@ export const SuggestionStoreD1 = Layer.effect(
       const written = A.flatMap(A.drop(answers, 1), (rowsBack) => A.map(rowsBack, (row) => row.id))
       return A.filter(write.suggestions, (suggestion) => A.contains(written, suggestion.id))
     }, Effect.orDie)
-
-    const list: SuggestionStoreShape["list"] = dual(2, (self: ImportId, organizationId: OrganizationId) =>
-      listHandler(organizationId, self)
-    )
 
     return SuggestionStore.of({
       list,

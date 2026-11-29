@@ -9,7 +9,13 @@
  * @packageDocumentation
  */
 import { dual } from "effect/Function"
-import { ItemSort, ItemFilter, itemFilterVariants, ItemQuery } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import {
+  ItemSort,
+  ItemFilter,
+  itemFilterVariants,
+  ItemPage,
+  ItemQuery
+} from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
 import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
@@ -27,6 +33,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import type * as Statement from "effect/sql/Statement"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import * as S from "effect/Schema"
 import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
@@ -39,6 +46,7 @@ import { EditOutcome, ItemStore } from "@inventory/catalog-domain/Item/ItemStore
 import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { D1, NoRows } from "@beep/d1/D1"
+import type { D1Error } from "@beep/d1/D1Error"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import { Member } from "@inventory/kernel/Member"
 import { wordsToCheck, plan, phrase, searchWords } from "@inventory/catalog-domain/Item/ItemSearch.rules"
@@ -207,60 +215,89 @@ export const ItemStoreD1 = Layer.effect(
 
     // A word compared as text: one of its LIKE patterns in one of the columns. The patterns travel as one JSON
     // value, so a word with forty near spellings is still one of D1's hundred bound parameters.
-    const anyLike = Effect.fn("Items.anyLike")(function* (
-      patterns: ReadonlyArray<string>,
-      columns: ReadonlyArray<"name" | "sku" | "description">
-    ) {
-      const json = yield* S.encodeEffect(StringList)(patterns).pipe(Effect.orDie)
-      const tests = A.map(columns, (column) => sql`${sql(column)} LIKE value ESCAPE '\\'`)
-      return sql`EXISTS (SELECT 1 FROM json_each(${json}) WHERE ${sql.or(tests)})`
-    })
+    const anyLike: {
+      (
+        columns: ReadonlyArray<"name" | "sku" | "description">
+      ): (patterns: ReadonlyArray<string>) => Effect.Effect<Statement.Fragment>
+      (
+        patterns: ReadonlyArray<string>,
+        columns: ReadonlyArray<"name" | "sku" | "description">
+      ): Effect.Effect<Statement.Fragment>
+    } = dual(
+      2,
+      Effect.fn("Items.anyLike")(function* (
+        patterns: ReadonlyArray<string>,
+        columns: ReadonlyArray<"name" | "sku" | "description">
+      ): Effect.fn.Return<Statement.Fragment, never> {
+        const json = yield* S.encodeEffect(StringList)(patterns).pipe(Effect.orDie)
+        const tests = A.map(columns, (column) => sql`${sql(column)} LIKE value ESCAPE '\\'`)
+        return sql`EXISTS (SELECT 1 FROM json_each(${json}) WHERE ${sql.or(tests)})`
+      })
+    )
     // Items whose index row holds an FTS5 query, in this organization. The subquery is read once, not per item.
     const inIndex = (org: string, query: string) =>
       sql`rowid IN (SELECT rowid FROM itemSearch WHERE itemSearch MATCH ${query} AND organizationId = ${org})`
     const everywhere = ["name", "sku", "description"] as const
 
     // Every word must be found (word order does not matter); the indexed ones are one MATCH of all of them.
-    const searchCondition = Effect.fn("Items.searchCondition")(function* (
-      org: string,
-      words: ReadonlyArray<WordMatch>
-    ) {
-      const indexed = A.flatMap(
-        words,
-        Match.valueTags({ Indexed: (word) => [word.phrase], Contains: () => [], Close: () => [] })
-      )
-      const asText = (word: { readonly patterns: ReadonlyArray<string> }) =>
-        Effect.asSome(anyLike(word.patterns, everywhere))
-      const texts = yield* Effect.forEach(
-        words,
-        Match.valueTags({ Indexed: () => Effect.succeedNone, Contains: asText, Close: asText }),
-        { concurrency: 1 }
-      )
-      const all = [
-        ...(A.isReadonlyArrayNonEmpty(indexed) ? [inIndex(org, A.join(indexed, " AND "))] : []),
-        ...A.getSomes(texts)
-      ]
-      return A.isReadonlyArrayNonEmpty(all) ? O.some(sql.and(all)) : O.none<Statement.Fragment>()
-    })
+    const searchCondition: {
+      (org: OrganizationId): (words: ReadonlyArray<WordMatch>) => Effect.Effect<O.Option<Statement.Fragment>>
+      (words: ReadonlyArray<WordMatch>, org: OrganizationId): Effect.Effect<O.Option<Statement.Fragment>>
+    } = dual(
+      2,
+      Effect.fn("Items.searchCondition")(function* (
+        words: ReadonlyArray<WordMatch>,
+        org: OrganizationId
+      ): Effect.fn.Return<O.Option<Statement.Fragment>, never> {
+        const indexed = A.flatMap(
+          words,
+          Match.valueTags({ Indexed: (word) => [word.phrase], Contains: () => [], Close: () => [] })
+        )
+        const asText = (word: { readonly patterns: ReadonlyArray<string> }) =>
+          Effect.asSome(anyLike(word.patterns, everywhere))
+        const texts = yield* Effect.forEach(
+          words,
+          Match.valueTags({ Indexed: () => Effect.succeedNone, Contains: asText, Close: asText }),
+          { concurrency: 1 }
+        )
+        const all = [
+          ...(A.isReadonlyArrayNonEmpty(indexed) ? [inIndex(org, A.join(indexed, " AND "))] : []),
+          ...A.getSomes(texts)
+        ]
+        return A.isReadonlyArrayNonEmpty(all) ? O.some(sql.and(all)) : O.none<Statement.Fragment>()
+      })
+    )
 
     // How many of the words one column holds, for the order of a search: 1 for each word found in it.
-    const hitsIn = Effect.fn("Items.hitsIn")(function* (
-      org: string,
-      words: ReadonlyArray<WordMatch>,
-      column: "name" | "sku"
-    ) {
-      const asText = (word: { readonly patterns: ReadonlyArray<string> }) => anyLike(word.patterns, [column])
-      const hits = yield* Effect.forEach(
-        words,
-        Match.valueTags({
-          Indexed: (word) => Effect.succeed(inIndex(org, `${column} : ${word.phrase}`)),
-          Contains: asText,
-          Close: asText
-        }),
-        { concurrency: 1 }
-      )
-      return sql.join(" + ", true, "0")(hits)
-    })
+    const hitsIn: {
+      (options: {
+        readonly org: OrganizationId
+        readonly column: "name" | "sku"
+      }): (words: ReadonlyArray<WordMatch>) => Effect.Effect<Statement.Fragment>
+      (
+        words: ReadonlyArray<WordMatch>,
+        options: { readonly org: OrganizationId; readonly column: "name" | "sku" }
+      ): Effect.Effect<Statement.Fragment>
+    } = dual(
+      2,
+      Effect.fn("Items.hitsIn")(function* (
+        words: ReadonlyArray<WordMatch>,
+        options: { readonly org: OrganizationId; readonly column: "name" | "sku" }
+      ): Effect.fn.Return<Statement.Fragment, never> {
+        const { org, column } = options
+        const asText = (word: { readonly patterns: ReadonlyArray<string> }) => anyLike(word.patterns, [column])
+        const hits = yield* Effect.forEach(
+          words,
+          Match.valueTags({
+            Indexed: (word) => Effect.succeed(inIndex(org, `${column} : ${word.phrase}`)),
+            Contains: asText,
+            Close: asText
+          }),
+          { concurrency: 1 }
+        )
+        return sql.join(" + ", true, "0")(hits)
+      })
+    )
     const countsOf = (column: "category" | "uom") =>
       D1.statement({
         Request: OrganizationId,
@@ -313,25 +350,36 @@ export const ItemStoreD1 = Layer.effect(
 
     // Category and unit. A list is one JSON parameter read with json_each, so fifty units are one bound value of
     // D1's hundred, however many filters there are.
-    const selectCondition = Effect.fn("Items.selectCondition")(function* (
-      column: Statement.Fragment,
-      operator: FilterOperator,
-      value: ItemFilter["value"]
-    ) {
-      if (operator === "isEmpty" || operator === "isNotEmpty") return emptyCondition(column, operator)
-      if (operator === "eq" || operator === "ne") {
-        if (typeof value !== "string" || Str.isEmpty(value)) return O.none()
-        return O.some(operator === "eq" ? sql`(${column} = ${value})` : sql`(${column} <> ${value})`)
-      }
-      if (operator !== "inArray" && operator !== "notInArray") return O.none()
-      if (typeof value === "string" || !A.isReadonlyArrayNonEmpty(value)) return O.none()
-      const json = yield* S.encodeEffect(StringList)(value).pipe(Effect.orDie)
-      return O.some(
-        operator === "inArray"
-          ? sql`(${column} IN (SELECT value FROM json_each(${json})))`
-          : sql`(${column} NOT IN (SELECT value FROM json_each(${json})))`
-      )
-    })
+    const selectCondition: {
+      (
+        filter: Pick<ItemFilter, "operator" | "value">
+      ): (column: Statement.Fragment) => Effect.Effect<O.Option<Statement.Fragment>>
+      (
+        column: Statement.Fragment,
+        filter: Pick<ItemFilter, "operator" | "value">
+      ): Effect.Effect<O.Option<Statement.Fragment>>
+    } = dual(
+      2,
+      Effect.fn("Items.selectCondition")(function* (
+        column: Statement.Fragment,
+        filter: Pick<ItemFilter, "operator" | "value">
+      ): Effect.fn.Return<O.Option<Statement.Fragment>, never> {
+        const { operator, value } = filter
+        if (operator === "isEmpty" || operator === "isNotEmpty") return emptyCondition(column, operator)
+        if (operator === "eq" || operator === "ne") {
+          if (typeof value !== "string" || Str.isEmpty(value)) return O.none()
+          return O.some(operator === "eq" ? sql`(${column} = ${value})` : sql`(${column} <> ${value})`)
+        }
+        if (operator !== "inArray" && operator !== "notInArray") return O.none()
+        if (typeof value === "string" || !A.isReadonlyArrayNonEmpty(value)) return O.none()
+        const json = yield* S.encodeEffect(StringList)(value).pipe(Effect.orDie)
+        return O.some(
+          operator === "inArray"
+            ? sql`(${column} IN (SELECT value FROM json_each(${json})))`
+            : sql`(${column} NOT IN (SELECT value FROM json_each(${json})))`
+        )
+      })
+    )
 
     // Active and lot tracked: "true" or "false", compared with the stored 1 or 0. A value that is neither drops
     // the filter, and so does a list with none of the two in it; both in a list is every item.
@@ -410,7 +458,7 @@ export const ItemStoreD1 = Layer.effect(
         select: () =>
           filter.id === "isActive" || filter.id === "lotTracked"
             ? Effect.succeed(flagCondition(column, filter.operator, filter.value))
-            : selectCondition(column, filter.operator, filter.value),
+            : selectCondition(column, filter),
         number: () =>
           Effect.succeed(
             numberCondition(column, filter.operator, filter.value, filter.id === "unitCost" ? dollarsOf : quantityOf)
@@ -433,59 +481,83 @@ export const ItemStoreD1 = Layer.effect(
 
     // How each search word is compared: a word long enough to be a typo is first looked up as typed, and read
     // with one letter different only when no item of the organization holds it.
-    const searchPlan = Effect.fn("Items.searchPlan")(function* (organizationId: OrganizationId, search: string) {
-      const words = searchWords(search)
-      const checks = wordsToCheck(words)
-      if (!A.isReadonlyArrayNonEmpty(checks)) return plan({ words, found: [] })
-      const answers = yield* asTyped(
-        AsTypedRequest.make({ org: organizationId, phrases: A.map(checks, phrase) }, { disableChecks: true })
-      )
-      const found = A.filter(checks, (word) =>
-        A.some(answers, (answer) => answer.found && answer.phrase === phrase(word))
-      )
-      // The count only: a word a person typed is theirs, and stays out of the logs.
-      const close = checks.length - found.length
-      if (close > 0) yield* Effect.logDebug(`Search: ${close} of ${checks.length} words read with one letter different`)
-      return plan({ words, found })
-    })
-
-    const pageHandler = Effect.fn("Items.page")(function* (organizationId: OrganizationId, query: ItemQuery) {
-      const read = yield* Effect.forEach(query.filters, condition, { concurrency: 1 })
-      const conditions = A.getSomes(read)
-      const filters = A.isReadonlyArrayNonEmpty(conditions)
-        ? O.some(query.joinOperator === "and" ? sql.and(conditions) : sql.or(conditions))
-        : O.none<Statement.Fragment>()
-      const words = yield* searchPlan(organizationId, query.search)
-      const search = yield* searchCondition(organizationId, words)
-      const narrowed: Narrowed = { search, filters }
-      // A person's chosen order wins. With none, a search puts its best matches first; otherwise by SKU.
-      const ranked =
-        A.isReadonlyArrayNonEmpty(query.sorting) || O.isNone(search)
-          ? []
-          : [
-              sql`${yield* hitsIn(organizationId, words, "name")} DESC`,
-              sql`${yield* hitsIn(organizationId, words, "sku")} DESC`
-            ]
-      const sorting = A.isReadonlyArrayNonEmpty(query.sorting) ? query.sorting : bySku
-      // The id last, so items that tie on every chosen column keep one order and no page repeats or skips one. It
-      // runs the way the last column does, so code Z to A is the index `record_org_code` read backwards, not a sort.
-      const tieBreak = A.last(sorting).pipe(O.exists((entry) => entry.desc)) ? sql`id DESC` : sql`id ASC`
-      const order = sql.csv([...ranked, ...A.map(sorting, orderBy), tieBreak])
-      const offset = (query.page - 1) * query.perPage
-      // One batch, so the page and the count describe the same moment.
-      const [data, count] = yield* batch([
-        pageRows(
-          narrowed,
-          order
-        )(PageRequest.make({ org: organizationId, perPage: query.perPage, offset }, { disableChecks: true })),
-        pageCount(narrowed)(organizationId)
-      ])
-      const total = yield* O.match(A.head(count), {
-        onNone: () => Effect.die("item count returned no row"),
-        onSome: (row) => Effect.succeed(row.n)
+    const searchPlan: {
+      (
+        organizationId: OrganizationId
+      ): (search: string) => Effect.Effect<ReadonlyArray<WordMatch>, S.SchemaError | SqlError.SqlError>
+      (
+        search: string,
+        organizationId: OrganizationId
+      ): Effect.Effect<ReadonlyArray<WordMatch>, S.SchemaError | SqlError.SqlError>
+    } = dual(
+      2,
+      Effect.fn("Items.searchPlan")(function* (
+        search: string,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<ReadonlyArray<WordMatch>, S.SchemaError | SqlError.SqlError> {
+        const words = searchWords(search)
+        const checks = wordsToCheck(words)
+        if (!A.isReadonlyArrayNonEmpty(checks)) return plan({ words, found: [] })
+        const answers = yield* asTyped(
+          AsTypedRequest.make({ org: organizationId, phrases: A.map(checks, phrase) }, { disableChecks: true })
+        )
+        const found = A.filter(checks, (word) =>
+          A.some(answers, (answer) => answer.found && answer.phrase === phrase(word))
+        )
+        // The count only: a word a person typed is theirs, and stays out of the logs.
+        const close = checks.length - found.length
+        if (close > 0)
+          yield* Effect.logDebug(`Search: ${close} of ${checks.length} words read with one letter different`)
+        return plan({ words, found })
       })
-      return { data: A.map(data, storedItem), total, pageCount: Math.ceil(total / query.perPage) }
-    }, Effect.orDie)
+    )
+
+    const page: ItemStoreShape["page"] = dual(
+      2,
+      Effect.fn("Items.page")(function* (
+        self: ItemQuery,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<ItemPage, S.SchemaError | SqlError.SqlError | D1Error> {
+        const read = yield* Effect.forEach(self.filters, condition, { concurrency: 1 })
+        const conditions = A.getSomes(read)
+        const filters = A.isReadonlyArrayNonEmpty(conditions)
+          ? O.some(self.joinOperator === "and" ? sql.and(conditions) : sql.or(conditions))
+          : O.none<Statement.Fragment>()
+        const words = yield* searchPlan(self.search, organizationId)
+        const search = yield* searchCondition(words, organizationId)
+        const narrowed: Narrowed = { search, filters }
+        // A person's chosen order wins. With none, a search puts its best matches first; otherwise by SKU.
+        const ranked =
+          A.isReadonlyArrayNonEmpty(self.sorting) || O.isNone(search)
+            ? []
+            : [
+                sql`${yield* hitsIn(words, { org: organizationId, column: "name" })} DESC`,
+                sql`${yield* hitsIn(words, { org: organizationId, column: "sku" })} DESC`
+              ]
+        const sorting = A.isReadonlyArrayNonEmpty(self.sorting) ? self.sorting : bySku
+        // The id last, so items that tie on every chosen column keep one order and no page repeats or skips one. It
+        // runs the way the last column does, so code Z to A is the index `record_org_code` read backwards, not a sort.
+        const tieBreak = A.last(sorting).pipe(O.exists((entry) => entry.desc)) ? sql`id DESC` : sql`id ASC`
+        const order = sql.csv([...ranked, ...A.map(sorting, orderBy), tieBreak])
+        const offset = (self.page - 1) * self.perPage
+        // One batch, so the page and the count describe the same moment.
+        const [data, count] = yield* batch([
+          pageRows(
+            narrowed,
+            order
+          )(PageRequest.make({ org: organizationId, perPage: self.perPage, offset }, { disableChecks: true })),
+          pageCount(narrowed)(organizationId)
+        ])
+        const total = yield* O.match(A.head(count), {
+          onNone: () => Effect.die("item count returned no row"),
+          onSome: (row) => Effect.succeed(row.n)
+        })
+        return ItemPage.make(
+          { data: A.map(data, storedItem), total, pageCount: Math.ceil(total / self.perPage) },
+          { disableChecks: true }
+        )
+      }, Effect.orDie)
+    )
 
     const facets: ItemStoreShape["facets"] = Effect.fn("Items.facets")(function* (organizationId: OrganizationId) {
       const [category, uom, isActive, lotTracked, summaries] = yield* batch([
@@ -562,30 +634,37 @@ export const ItemStoreD1 = Layer.effect(
       item.lotTracked === edit.lotTracked &&
       Eq.equals(item.firstReceivedOn, edit.firstReceivedOn)
 
-    const editHandler = Effect.fn("Items.edit")(function* (actor: Member, id: string, change: ItemEdit) {
-      const at = yield* DateTime.now
-      const activity = yield* random.uuidV4()
-      const request = EditRequest.make(
-        { org: actor.organizationId, actor: actor.id, name: actor.name, id, activity, at, edit: change },
-        { disableChecks: true }
-      )
-      const [, edited] = yield* batch([editedLine(request), editItem(request)])
-      const written = A.head(edited)
-      if (O.isSome(written)) return EditOutcome.cases.Edited.make({ item: storedItem(written.value) })
-      // Nothing was written: the item is gone, already says what the edit says, or was changed by someone else.
-      const now = yield* findItem({ org: actor.organizationId, id })
-      if (O.isNone(now)) return EditOutcome.cases.Missing.make({})
-      const stored = storedItem(now.value)
-      return same(stored, change)
-        ? EditOutcome.cases.Same.make({ item: stored })
-        : EditOutcome.cases.Changed.make({ item: stored })
-    }, Effect.orDie)
-
-    const page: ItemStoreShape["page"] = dual(2, (self: ItemQuery, organizationId: OrganizationId) =>
-      pageHandler(organizationId, self)
+    const editHandler: {
+      (options: { readonly actor: Member; readonly change: ItemEdit }): (self: string) => Effect.Effect<EditOutcome>
+      (self: string, options: { readonly actor: Member; readonly change: ItemEdit }): Effect.Effect<EditOutcome>
+    } = dual(
+      2,
+      Effect.fn("Items.edit")(function* (
+        self: string,
+        options: { readonly actor: Member; readonly change: ItemEdit }
+      ): Effect.fn.Return<EditOutcome, S.SchemaError | SqlError.SqlError | D1Error> {
+        const { actor, change } = options
+        const at = yield* DateTime.now
+        const activity = yield* random.uuidV4()
+        const request = EditRequest.make(
+          { org: actor.organizationId, actor: actor.id, name: actor.name, id: self, activity, at, edit: change },
+          { disableChecks: true }
+        )
+        const [, edited] = yield* batch([editedLine(request), editItem(request)])
+        const written = A.head(edited)
+        if (O.isSome(written)) return EditOutcome.cases.Edited.make({ item: storedItem(written.value) })
+        // Nothing was written: the item is gone, already says what the edit says, or was changed by someone else.
+        const now = yield* findItem({ org: actor.organizationId, id: self })
+        if (O.isNone(now)) return EditOutcome.cases.Missing.make({})
+        const stored = storedItem(now.value)
+        return same(stored, change)
+          ? EditOutcome.cases.Same.make({ item: stored })
+          : EditOutcome.cases.Changed.make({ item: stored })
+      }, Effect.orDie)
     )
+
     const edit: ItemStoreShape["edit"] = dual(3, (self: string, actor: Member, change: ItemEdit) =>
-      editHandler(actor, self, change)
+      editHandler(self, { actor, change })
     )
     return ItemStore.of({ page, facets, edit })
   })
