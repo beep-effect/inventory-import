@@ -19,10 +19,10 @@ request of its own.
 | 3 | `CLAUDE.md` under 400 lines; the two agent files name folders that exist | half a day | `CLAUDE.md`: moved to [focus-and-friction](../focus-and-friction/PLAN.md), step 4, at 200 lines (2026-11-26); the agent files: done (2026-11-29) |
 | 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | done (2026-11-29) |
 | 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | done as "no" (2026-11-29) |
-| 6 | The five longest files split | several days, one file a pull request | doing: 12 of 14 files; `Scratch.task.ts` and `Release.task.ts` are in pull requests 112 and 116; `Terms.vocab.ts` left whole by his answer (2026-11-29) |
+| 6 | The five longest files split | several days, one file a pull request | doing: 13 of 14 files; `Scratch.task.ts` is in pull request 112; `Terms.vocab.ts` left whole by his answer (2026-11-29) |
 | 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | todo |
 
-**Current blocker:** none. Step 6's last files are split in pull requests 115 (eight files), 112 and 116; step 7 is next.
+**Current blocker:** none. Step 6's last files are split in pull requests 115 (eight files) and 112; step 7 is next.
 
 ## What was done before this plan
 
@@ -308,7 +308,7 @@ there was the other 21. Nothing was left to fix.
 | `packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts` | 1,165 | in pull request 112 |
 | `packages/kernel/src/Terms.vocab.ts` | 1,112 | left whole: his answer, below |
 | `packages/review/src/ReviewRegion.component.tsx` | 1,084 | done: 964 |
-| `packages/tooling/tool/cli/src/commands/Release/Release.task.ts` | 1,079 | in pull request 116 |
+| `packages/tooling/tool/cli/src/commands/Release/Release.task.ts` | 1,079 | done: 935 |
 | `packages/review/src/ReviewRegion.atoms.ts` | 1,069 | done: 602 |
 | `packages/catalog/web/test/support/draftWorld.ts` | 1,880 | done: 654 |
 
@@ -381,7 +381,7 @@ there was the other 21. Nothing was left to fix.
   `InfraSetup.rules.ts` (the file names and variables, and the reading of the two references files and of the tools'
   words), `InfraSetupSteps.rules.ts` (the steps as data and what a run and a dry run say of them) and
   `InfraSetupProfile.task.ts` (the two steps of an Alchemy profile and its state store). The old path keeps
-  exporting every name the test imports; `Infra.command.ts` and `DatabaseDump.task.ts` import from the new files.
+  exporting every name the test imports, and the two other commands that import from it.
 - **Why the shape laws shape the cut.** A ledger refuses a file main does not list ("a ledger only loses files. Fix
   the file instead"), so a counted place cannot move with its number: what moves is fixed, and the old file's number
   falls. Everything counted that does not have to move stays: the answers' schemas (R6), the three `typeof X.Type`
@@ -401,9 +401,28 @@ there was the other 21. Nothing was left to fix.
   three values are `dual` too. Each is still called as before. The ledgers fall: `fn-return` 14 to 8,
   `dual-generators` 9 to 5, `schema-types` 14 to 4; `opaque-structs` stays at 7.
 
+**`Release.task.ts`.**
+
+- **The cut, said before it was made.** The file keeps `release` and `release verify`: their findings, what they
+  print, and every Effect that asks git. One part leaves it: `ReleaseVersion.rules.ts`, functions that ask for no
+  service, covering a version read and written, the branch of a version and the line of a branch, the notes, the
+  version file and the lockfile, and `git cherry`'s lines read whole. Nothing of it is counted by a shape law, so no
+  ledger moves. `next` stays because it reads `ReleaseKind`, a schema `schema-types` counts here; moving it would mean
+  moving that schema with its `Encoded` written out. The old path keeps exporting every name the test and the
+  command import.
+- **Made as said, but for the order.** `Release.task.ts` is 935 lines and `ReleaseVersion.rules.ts` 180. The order
+  of versions (`byVersion`) stays, and `highest` with it: an exported `Order` is a function of two values, which the
+  type-check refuses without a pipeable form, and wrapping an `Order` is a change to what it is.
+- **Moved by line, not retyped**, by the same script and comparison. What differs: the imports and the re-exports of
+  `comparedOf`, `notesOf` and `versionOf`, the new file's header, `export` on the five names the task file now
+  imports, and `withVersion` and `lockWithVersion`, of two values each, wrapped in `dual(2, …)`, their bodies
+  unchanged. No ledger moved.
+- **Checked:** `bun run check:changed` and `env -u TERMINAL_EMULATOR bun run check:full` (see the pull request), no
+  test file changed.
+
 **Eight more files** (pull request 115, lanes each in its own worktree). `ReviewGrid.tsx` and `InfraSetup.task.ts`
-were split on `main` by pull requests 109 and 111 meanwhile, and `Scratch.task.ts` and `Release.task.ts` are in 112
-and 116: those splits stand, and this one's lanes for them were dropped.
+and `Release.task.ts` were split on `main` by pull requests 109, 111 and 116 meanwhile, and `Scratch.task.ts` is in
+112: those splits stand, and this one's lanes for them were dropped.
 
 - **A file is never added to a ledger**, so code that moved into a new file passes every law there with no ledger
   line. That made this more than a move: a moved generator states its `Effect.fn.Return`, one of two values or more

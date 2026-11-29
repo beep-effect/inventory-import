@@ -2622,3 +2622,44 @@ This repository is public.
 Reverse: delete `packages/tooling/tool/cli/src/commands/Pr` and its tests, take the `gh` hook out of
 `.claude/settings.json` and `.claude/hooks/`, and put `gh pr create` back in `CLAUDE.md`'s pull request rule. A
 footer already on a pull request is text between two markers and can be deleted by hand.
+
+### 2026-11-29 — idiom rules: emptiness tests and module headers
+
+Question: how does code here test a list or a text for emptiness, and how does a module document itself? Answer:
+Benjamin set three rules, pointing at `packages/access/host/src/PeopleStore.adapter.ts:149`,
+`packages/ui/src/components/data-table/data-table-state.ts:104` and the opening lines of
+`packages/catalog/model/src/Import/Imports.handler.ts`. The goal [idiom-rules](../../goals/idiom-rules/SPEC.md) states
+them as I1 to I3. His words:
+
+- "For many of these cases when they are enforcing some constraint I would prefer the checks be handled at
+  boundaries in the schemas them selves with appropriate effect/Schema .check constraints or primitives like
+  S.NonEmptyArray" (I1).
+- "When it doesn't make sense to use a schema or the schema version isn't relevant I want `effect/Array` predicates
+  like `A.isReadonlyArrayNonEmpty`, `A.isReadonlyArrayEmpty`", and "similarly … for string length checks I want to use
+  effect/String predicates `Str.isNonEmpty`, `Str.isEmpty`" (I2).
+- "Instead of defining module level documentation in `//` comments … I want them to follow the beep-effect pattern
+  using JSDoc comments instead" (I3).
+- He asked for checks that enforce the rules repo-wide and for every violation to be migrated.
+
+Rationale: the agent recommended the same. It proposed a law for I2 and one for I3, and none for I1, because whether
+a test guards a rule on the data takes a reader to judge. Rejected: nothing was put to him as an alternative.
+Reverse: delete a law and its ledger, and take its rule out of the standards. Code already written to a rule stays
+valid.
+
+### 2026-11-29 — idiom rules, round one: which modules need a header, `@since`, comparisons with `""`
+
+Question: three questions the idiom-rules packet raised. Answer: I chose each; the agent recommended the same each
+time.
+
+- Every source module we wrote has a JSDoc header. The 618 `//` headers become JSDoc, and the 101 of our own source
+  modules with none get one written. The 78 vendored ui components, 31 config files and 130 tests with none may stay
+  without one, but if one of them has a header, it is JSDoc. Rejected: converting the existing headers only; a header
+  on every module, tests, configs and vendored components included.
+- A module header carries no `@since`. It is a lead paragraph and `@packageDocumentation`, as the 204 existing JSDoc
+  headers are, so decision 18 of `explorations/module-taxonomy` stands. Rejected: beep-effect's `@since 0.0.0` on
+  every header.
+- A comparison with `""` is an emptiness test under I2 (`Str.isEmpty`, `Str.isNonEmpty`), read by the same law: 219
+  places in 112 files. Rejected: `.length` comparisons only.
+
+Reverse: headers, have `module-headers:check` stop requiring a header where there is none. `@since`, add it to the
+law's form and to every header with a script. `""`, take the literal out of `empty-checks:check`.
