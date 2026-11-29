@@ -658,7 +658,6 @@
         "vaul": "catalog:",
       },
       "devDependencies": {
-        "@effect/platform-bun": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
         "oxlint": "catalog:",
