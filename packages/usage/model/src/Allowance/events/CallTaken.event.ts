@@ -3,7 +3,7 @@ import * as Domain from "@alchemy.run/domain"
 import { ModelCallPurpose } from "@inventory/usage-contract/ModelCall"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import { IdText } from "../../Actor/Id.schema.ts"
+import { IdText } from "../../values/IdText.value.ts"
 import * as AllowanceState from "../Allowance.state.ts"
 
 /**

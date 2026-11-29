@@ -10,7 +10,8 @@ import * as Redacted from "effect/Redacted"
 
 import * as S from "effect/Schema"
 import { PublicUrl } from "@beep/better-auth/BetterAuthConfig"
-import { SignUpSetting, SignUpInvited, SignUpOpen } from "@inventory/access-model/SignUp"
+import { SignUpSetting } from "@inventory/access-model/SignUpSetting"
+import { SignUpInvited, SignUpOpen } from "@inventory/access-model/SignUpRule"
 import { testAccountPassword } from "./internal/TestAccounts.ts"
 
 /** An address setting: unset or blank is none, anything else must be an http(s) origin (`PublicUrl`). */

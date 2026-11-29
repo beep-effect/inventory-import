@@ -11,7 +11,7 @@
 // comparison the prover reads, and the day is a number, never its date text (the prover has no order on text: trial
 // 9's second variant proved nothing).
 import * as Domain from "@alchemy.run/domain"
-import { IdText } from "../Actor/Id.schema.ts"
+import { IdText } from "../values/IdText.value.ts"
 import * as AllowanceState from "./Allowance.state.ts"
 import {
   ADayChangesOnlyForward,

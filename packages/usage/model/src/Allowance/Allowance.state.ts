@@ -6,7 +6,7 @@
 // (`AllowanceState.guards.Fresh(s)`): the lock holds a rule's text, and this is that text.
 import { dailyModelCalls } from "@inventory/usage-contract/ModelCall"
 import * as S from "effect/Schema"
-import { IdText } from "../Actor/Id.schema.ts"
+import { IdText } from "../values/IdText.value.ts"
 import * as AllowanceState from "./Allowance.state.ts"
 
 /**
