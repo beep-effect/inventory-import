@@ -108,13 +108,19 @@ export const ledgersFolder = "packages/tooling/tool/cli/ledgers"
 const LedgerJson = S.fromJsonString(S.Record(S.String, S.Int.check(S.isGreaterThanOrEqualTo(1))))
 
 /**
- * Reads the ledger at `path` (from the root): the ledger, or a sentence that says why it could not be read.
+ * Reads the ledger at `path` under another checkout's `root` (an edit hook reads the ledger of the checkout the file
+ * is in, which need not be the one the command runs from): the ledger, or a sentence that says why it could not be
+ * read.
  *
  * @category rules
  */
-export const readLedger = Effect.fn("ledger.readLedger")(function* (path: string) {
+export const readLedgerIn = Effect.fn("ledger.readLedgerIn")(function* (at: {
+  readonly root: string
+  readonly path: string
+}): Effect.fn.Return<Result.Result<Ledger, string>, RepoError, Repo> {
   const repo = yield* Repo
-  const full = repo.join(repo.root, path)
+  const path = at.path
+  const full = repo.join(at.root, path)
   if (!(yield* repo.exists(full))) return Result.fail(`${path} is not there: a ban's ledger is a file of its own`)
   const text = yield* repo.text(full)
   return O.match(S.decodeOption(LedgerJson)(text), {
@@ -122,6 +128,16 @@ export const readLedger = Effect.fn("ledger.readLedger")(function* (path: string
       Result.fail(`${path} is not a ledger: an object of files, each with a number of places, one at least`),
     onSome: (ledger) => Result.succeed<Ledger>(ledger)
   })
+})
+
+/**
+ * Reads the ledger at `path` (from the root): the ledger, or a sentence that says why it could not be read.
+ *
+ * @category rules
+ */
+export const readLedger = Effect.fn("ledger.readLedger")(function* (path: string) {
+  const repo = yield* Repo
+  return yield* readLedgerIn({ root: repo.root, path })
 })
 
 /** The commit `main` is at: `origin/main`, else `main`; none when neither is there. */
