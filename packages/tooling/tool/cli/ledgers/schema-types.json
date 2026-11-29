@@ -37,7 +37,6 @@
   "packages/catalog/contract/src/internal/Described.ts": 1,
   "packages/catalog/contract/test/ItemFields.arbitrary.test.ts": 1,
   "packages/catalog/host/src/Answerer.adapter.ts": 1,
-  "packages/catalog/host/src/ImportStore.adapter.ts": 3,
   "packages/catalog/host/src/ItemStore.adapter.ts": 1,
   "packages/catalog/host/src/internal/auditLine.ts": 1,
   "packages/catalog/host/src/internal/importRows.ts": 20,
