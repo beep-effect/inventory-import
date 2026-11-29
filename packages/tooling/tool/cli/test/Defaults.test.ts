@@ -58,7 +58,7 @@ const run: {
       concurrency: 1,
       discard: true
     })
-    const found = yield* defaults(write, only, exempt)
+    const found = yield* defaults(only, { write, exempt })
     return printed(render(defaultsSentence)(found))
   })
 )
@@ -432,7 +432,7 @@ describe("the baseline", () => {
             repo.join(repo.root, held),
             `export const b = 1\n${twoFallbacks}export const c = (z?: string) => z ?? ""\n`
           )
-          const found = yield* defaults(false, [held], [])
+          const found = yield* defaults([held], { write: false, exempt: [] })
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -503,14 +503,14 @@ describe("new places still only fall", () => {
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
-          const wrote = yield* defaults(true, [], [])
-          const initial = yield* defaults(false, [], [])
+          const wrote = yield* defaults([], { write: true, exempt: [] })
+          const initial = yield* defaults([], { write: false, exempt: [] })
           const grew = yield* Effect.forEach(
             R.toEntries(sources),
             ([file, source]) =>
               Effect.gen(function* () {
                 yield* repo.write(repo.join(repo.root, file), source + Str.replace("const a", "const b")(source))
-                const refused = yield* defaults(true, [], [])
+                const refused = yield* defaults([], { write: true, exempt: [] })
                 yield* repo.write(repo.join(repo.root, file), source)
                 return printed(render(defaultsSentence)(refused))
               }),
@@ -519,8 +519,8 @@ describe("new places still only fall", () => {
           yield* Effect.forEach(R.keys(sources), (file) => repo.write(repo.join(repo.root, file), "const a = 1\n"), {
             concurrency: 1
           })
-          const lowered = yield* defaults(true, [], [])
-          const final = yield* defaults(false, [], [])
+          const lowered = yield* defaults([], { write: true, exempt: [] })
+          const final = yield* defaults([], { write: false, exempt: [] })
           return { wrote, initial, grew, lowered, final }
         })
       )
@@ -632,7 +632,7 @@ describe("the exemptions", () => {
             const repo = yield* Repo
             yield* onMain()
             yield* repo.run("rm", [reader], { cwd: repo.root })
-            const found = yield* defaults(true, [], exempt)
+            const found = yield* defaults([], { write: true, exempt })
             return printed(render(defaultsSentence)(found))
           })
         )
@@ -690,7 +690,7 @@ describe("against main", () => {
           yield* onMain()
           yield* repo.run("git", ["mv", held, moved])
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [moved]: [2, 0, 0, 0] }))
-          const found = yield* defaults(false, [], [])
+          const found = yield* defaults([], { write: false, exempt: [] })
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -716,11 +716,11 @@ describe("against main", () => {
           const repo = yield* Repo
           yield* onMain()
           yield* repo.run("git", ["mv", held, moved])
-          const checkFound = yield* defaults(false, [], [])
+          const checkFound = yield* defaults([], { write: false, exempt: [] })
           const check = printed(render(defaultsSentence)(checkFound))
-          const wroteFound = yield* defaults(true, [], [])
+          const wroteFound = yield* defaults([], { write: true, exempt: [] })
           const wrote = printed(render(defaultsSentence)(wroteFound))
-          const afterFound = yield* defaults(false, [], [])
+          const afterFound = yield* defaults([], { write: false, exempt: [] })
           const after = printed(render(defaultsSentence)(afterFound))
           const stored = yield* repo.text(repo.join(repo.root, baselineFile))
           return { check, wrote, after, stored }
@@ -742,7 +742,7 @@ describe("against main", () => {
           const repo = yield* Repo
           yield* onMain()
           yield* repo.run("git", ["mv", held, "packages/a/src/held.d.ts"])
-          const found = yield* defaults(false, [], [])
+          const found = yield* defaults([], { write: false, exempt: [] })
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -761,7 +761,7 @@ describe("against main", () => {
           yield* onMain()
           yield* repo.run("git", ["mv", held, moved])
           yield* repo.write(repo.join(repo.root, held), twoFallbacks)
-          const found = yield* defaults(false, [], [])
+          const found = yield* defaults([], { write: false, exempt: [] })
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -799,7 +799,7 @@ describe("against main", () => {
                 "moves it, and writes a new file at its name"
               ])
             }
-            const found = yield* defaults(false, [], [])
+            const found = yield* defaults([], { write: false, exempt: [] })
             return printed(render(defaultsSentence)(found))
           })
         )
@@ -829,15 +829,15 @@ describe("--write", () => {
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
-          const firstFound = yield* defaults(true, [], [])
+          const firstFound = yield* defaults([], { write: true, exempt: [] })
           const first = printed(render(defaultsSentence)(firstFound))
           const stored = yield* repo.text(repo.join(repo.root, baselineFile))
           yield* repo.write(repo.join(repo.root, held), `export const a = (x?: number) => x ?? 0\n`)
-          const loweredFound = yield* defaults(true, [], [])
+          const loweredFound = yield* defaults([], { write: true, exempt: [] })
           const lowered = printed(render(defaultsSentence)(loweredFound))
           const after = yield* repo.text(repo.join(repo.root, baselineFile))
           yield* repo.write(repo.join(repo.root, held), `${twoFallbacks}export const c = (z?: string) => z ?? ""\n`)
-          const raisedFound = yield* defaults(true, [], [])
+          const raisedFound = yield* defaults([], { write: true, exempt: [] })
           const raised = printed(render(defaultsSentence)(raisedFound))
           const kept = yield* repo.text(repo.join(repo.root, baselineFile))
           return { first, stored, lowered, after, raised, kept }
@@ -872,12 +872,12 @@ describe("--write", () => {
           Effect.gen(function* () {
             const repo = yield* Repo
             yield* onMain()
-            const beforeFound = yield* defaults(false, [], [])
+            const beforeFound = yield* defaults([], { write: false, exempt: [] })
             const before = printed(render(defaultsSentence)(beforeFound))
-            const wroteFound = yield* defaults(true, [], [])
+            const wroteFound = yield* defaults([], { write: true, exempt: [] })
             const wrote = printed(render(defaultsSentence)(wroteFound))
             const stored = yield* repo.text(repo.join(repo.root, baselineFile))
-            const afterFound = yield* defaults(false, [], [])
+            const afterFound = yield* defaults([], { write: false, exempt: [] })
             const after = printed(render(defaultsSentence)(afterFound))
             return { before, wrote, stored, after }
           })
@@ -970,7 +970,7 @@ describe("main's baseline written for a reader that counted less", () => {
           yield* onMain()
           yield* repo.run("git", ["mv", held, moved])
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [moved]: [2, 0, 0, 0] }))
-          const found = yield* defaults(false, [], [])
+          const found = yield* defaults([], { write: false, exempt: [] })
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -991,7 +991,7 @@ describe("main's baseline written for a reader that counted less", () => {
           yield* onMain()
           yield* repo.run("git", ["mv", registry, moved])
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [moved]: [2, 0, 0, 0] }))
-          const found = yield* defaults(false, [], [])
+          const found = yield* defaults([], { write: false, exempt: [] })
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -1039,7 +1039,7 @@ describe("main's baseline written for a reader that counted less", () => {
               }
             )
           })
-          const found = yield* Effect.provideService(defaults(false, [], []), Repo, failing)
+          const found = yield* Effect.provideService(defaults([], { write: false, exempt: [] }), Repo, failing)
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -1077,7 +1077,7 @@ describe("what git lists", () => {
           yield* onMain()
           yield* repo.run("git", ["config", "color.ui", "always"])
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [quoted]: [2, 0, 0, 0] }))
-          const found = yield* defaults(false, [], [])
+          const found = yield* defaults([], { write: false, exempt: [] })
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -1098,7 +1098,7 @@ describe("what git lists", () => {
           // The folder stops being a kit: its code comes into the law's reach, and owes what it holds.
           yield* repo.run("git", ["rm", "-q", "packages/k/vendor.json"])
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [kept]: [2, 0, 0, 0] }))
-          const found = yield* defaults(false, [], [])
+          const found = yield* defaults([], { write: false, exempt: [] })
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -1139,7 +1139,7 @@ describe("what git lists", () => {
           yield* onMain()
           yield* repo.run("git", ["mv", held, moved])
           yield* repo.write(repo.join(repo.root, held), twoFallbacks)
-          const found = yield* defaults(false, [], [])
+          const found = yield* defaults([], { write: false, exempt: [] })
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -1171,7 +1171,7 @@ describe("what git says of a move, and when it cannot say", () => {
           yield* onMain()
           yield* repo.run("git", ["mv", quoted, moved])
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [moved]: [2, 0, 0, 0] }))
-          const found = yield* defaults(false, [], [])
+          const found = yield* defaults([], { write: false, exempt: [] })
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -1196,7 +1196,7 @@ describe("what git says of a move, and when it cannot say", () => {
             repo.join(repo.root, baselineFile),
             baseline({ [held]: [2, 0, 0, 0], [moved]: [2, 0, 0, 0] })
           )
-          const found = yield* defaults(false, [], [])
+          const found = yield* defaults([], { write: false, exempt: [] })
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -1244,7 +1244,7 @@ describe("what git says of a move, and when it cannot say", () => {
               }
             )
           })
-          const found = yield* Effect.provideService(defaults(false, [], []), Repo, failing)
+          const found = yield* Effect.provideService(defaults([], { write: false, exempt: [] }), Repo, failing)
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -1292,7 +1292,7 @@ describe("when git cannot list today's files", () => {
               }
             )
           })
-          const found = yield* Effect.provideService(defaults(false, [], []), Repo, failing)
+          const found = yield* Effect.provideService(defaults([], { write: false, exempt: [] }), Repo, failing)
           return printed(render(defaultsSentence)(found))
         })
       )

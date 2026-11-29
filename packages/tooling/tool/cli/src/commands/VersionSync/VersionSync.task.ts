@@ -751,5 +751,5 @@ export const versionSync = Effect.fn("VersionSync.versionSync")(function* (
   mode: Mode
 ): Effect.fn.Return<ReadonlyArray<SyncFinding>, RepoError, Repo> {
   const plan = yield* versionSyncPlan()
-  return yield* settle({ command: "version-sync", repair: "bun run version-sync -- --write", mode }, plan)
+  return yield* settle(plan, { command: "version-sync", repair: "bun run version-sync -- --write", mode })
 })

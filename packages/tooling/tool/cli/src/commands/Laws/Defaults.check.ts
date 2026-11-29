@@ -739,27 +739,25 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
 /**
  * Checks the files against the baseline, or with `write` lowers the baseline to what the tree holds.
  *
- * @param write Lower the baseline. Refused with files named, and when any file is over its baseline.
  * @param only The files to read, from the root or from the folder the command runs in; every file when none is named.
- * @param exempt The files that keep places on purpose: the command passes `exemptions`. It has no default, so a test
+ * @param options `write` lowers the baseline: refused with files named, and when any file is over its baseline.
+ *   `exempt` is the files that keep places on purpose: the command passes `exemptions`. It has no default, so a test
  *   in a made-up tree says which it means and is not failed for a file of this repository that its tree lacks.
  */
 export const defaults: {
+  (options: {
+    readonly write: boolean
+    readonly exempt: ReadonlyArray<DefaultsExemption>
+  }): (self: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo>
   (
-    only: ReadonlyArray<string>,
-    exempt: ReadonlyArray<DefaultsExemption>
-  ): (self: boolean) => Effect.Effect<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo>
-  (
-    self: boolean,
-    only: ReadonlyArray<string>,
-    exempt: ReadonlyArray<DefaultsExemption>
+    self: ReadonlyArray<string>,
+    options: { readonly write: boolean; readonly exempt: ReadonlyArray<DefaultsExemption> }
   ): Effect.Effect<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo>
 } = dual(
-  3,
+  2,
   Effect.fn("Defaults.defaults")(function* (
-    write: boolean,
     only: ReadonlyArray<string>,
-    exempt: ReadonlyArray<DefaultsExemption>
+    { write, exempt }: { readonly write: boolean; readonly exempt: ReadonlyArray<DefaultsExemption> }
   ): Effect.fn.Return<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo> {
     const repo = yield* Repo
     const git = (pathspec: ReadonlyArray<string>) =>

@@ -809,7 +809,7 @@ export const configSync: {
     install: Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
   ): Effect.fn.Return<ReadonlyArray<SyncFinding>, RepoError, Repo> {
     const plan = yield* configSyncPlan()
-    const said = yield* settle({ command: "config-sync", repair: "bun run config-sync", mode }, plan)
+    const said = yield* settle(plan, { command: "config-sync", repair: "bun run config-sync", mode })
     // A package.json it wrote (a package's scripts) changes what bun.lock must say, so
     // the lockfile is brought along at once, as `deps:update` does: committed without it, the change can make CI's
     // frozen install refuse the lockfile.

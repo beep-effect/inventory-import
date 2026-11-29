@@ -248,7 +248,7 @@ export const fastRefreshCommand = Command.make("fast-refresh", {}, () =>
 
 /** `laws effect-imports [--write] [files]`: every Effect import from its own path under its own name. */
 export const effectImportsCommand = Command.make("effect-imports", { write, check, files }, (flags) =>
-  Effect.flatMap(effectImports(flags.write, flags.files), emit(effectImportsSentence))
+  Effect.flatMap(effectImports(flags.files, flags.write), emit(effectImportsSentence))
 ).pipe(Command.withDescription("Every Effect import comes from its module's own path under its one name"))
 
 /**
@@ -265,7 +265,7 @@ export const defaultsCommand = Command.make(
     ),
     files
   },
-  (flags) => Effect.flatMap(defaults(flags.write, flags.files, exemptions), emit(defaultsSentence))
+  (flags) => Effect.flatMap(defaults(flags.files, { write: flags.write, exempt: exemptions }), emit(defaultsSentence))
 ).pipe(
   Command.withDescription("Absence, starting values and clean-ups are a schema's: no file holds more than its baseline")
 )

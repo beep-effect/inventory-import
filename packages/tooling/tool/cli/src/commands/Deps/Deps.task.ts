@@ -775,16 +775,18 @@ export const depsUpdate: {
     })
     yield* keep("bun.lock")
     yield* Effect.forEach(plan.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
-    yield* settle(
-      { command: "deps:update", repair: "bun run deps:update", mode },
-      Plan.make({ checked: asks.length, drifts: plan.drifts, problems: [] })
-    )
+    yield* settle(Plan.make({ checked: asks.length, drifts: plan.drifts, problems: [] }), {
+      command: "deps:update",
+      repair: "bun run deps:update",
+      mode
+    })
     const following = yield* versionSyncPlan()
     yield* Effect.forEach(following.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
-    const synced = yield* settle(
-      { command: "version-sync", repair: "bun run version-sync -- --write", mode: "write" },
-      following
-    )
+    const synced = yield* settle(following, {
+      command: "version-sync",
+      repair: "bun run version-sync -- --write",
+      mode: "write"
+    })
     const install = yield* packages.install
     if (install.code !== 0) {
       yield* Effect.forEach(A.fromIterable(kept), ([absolute, text]) => repo.write(absolute, text), {

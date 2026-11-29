@@ -48,13 +48,13 @@ const extensions = ["ts", "tsx", "mts", "mjs"] as const
  * @category rules
  */
 export const effectImports: {
-  (only: ReadonlyArray<string>): (self: boolean) => Effect.Effect<ReadonlyArray<EffectImportsFinding>, RepoError, Repo>
-  (self: boolean, only: ReadonlyArray<string>): Effect.Effect<ReadonlyArray<EffectImportsFinding>, RepoError, Repo>
+  (write: boolean): (self: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<EffectImportsFinding>, RepoError, Repo>
+  (self: ReadonlyArray<string>, write: boolean): Effect.Effect<ReadonlyArray<EffectImportsFinding>, RepoError, Repo>
 } = dual(
   2,
   Effect.fn("EffectImports.effectImports")(function* (
-    write: boolean,
-    only: ReadonlyArray<string>
+    only: ReadonlyArray<string>,
+    write: boolean
   ): Effect.fn.Return<ReadonlyArray<EffectImportsFinding>, RepoError, Repo> {
     const repo = yield* Repo
     const named = A.map(only, (file) => repo.relative(repo.resolve(file), repo.root))

@@ -427,22 +427,20 @@ export const repaired =
  * @category rules
  */
 export const settle: {
-  (
-    plan: Plan
-  ): (self: {
+  (options: {
     readonly command: string
     readonly repair: string
     readonly mode: Mode
-  }) => Effect.Effect<ReadonlyArray<SyncFinding>, RepoError, Repo>
+  }): (self: Plan) => Effect.Effect<ReadonlyArray<SyncFinding>, RepoError, Repo>
   (
-    self: { readonly command: string; readonly repair: string; readonly mode: Mode },
-    plan: Plan
+    self: Plan,
+    options: { readonly command: string; readonly repair: string; readonly mode: Mode }
   ): Effect.Effect<ReadonlyArray<SyncFinding>, RepoError, Repo>
 } = dual(
   2,
   Effect.fn("Sync.settle")(function* (
-    options: { readonly command: string; readonly repair: string; readonly mode: Mode },
-    plan: Plan
+    plan: Plan,
+    options: { readonly command: string; readonly repair: string; readonly mode: Mode }
   ): Effect.fn.Return<ReadonlyArray<SyncFinding>, RepoError, Repo> {
     const repo = yield* Repo
     const drifts = A.sort(plan.drifts, byPlace)
