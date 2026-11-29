@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import * as Effect from "effect/Effect"
+import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { $BetterAuthId } from "./internal/identity.ts"
@@ -41,6 +42,22 @@ export const PublicUrl = S.URL.check(
 ).pipe($I.annoteSchema("PublicUrl", { description: "The address people open the app at, as an http(s) origin" }))
 
 /**
+ * The decoded value of `PublicUrl`.
+ *
+ * @category models
+ */
+export type PublicUrl = typeof PublicUrl.Type
+
+/**
+ * `PublicUrl` as it is given.
+ *
+ * @category models
+ */
+export declare namespace PublicUrl {
+  export type Encoded = URL
+}
+
+/**
  * The settings Better Auth is built from.
  *
  * @category schemas
@@ -64,3 +81,16 @@ export class BetterAuthSettings extends S.Opaque<BetterAuthSettings, { readonly 
     )
   }).pipe($I.annoteSchema("BetterAuthSettings", { description: "The settings Better Auth is built from" }))
 ) {}
+
+/**
+ * `BetterAuthSettings` as the host gives them.
+ *
+ * @category schemas
+ */
+export declare namespace BetterAuthSettings {
+  export interface Encoded {
+    readonly secret?: Redacted.Redacted<string>
+    readonly publicUrl?: PublicUrl.Encoded
+    readonly production: boolean
+  }
+}

@@ -21,10 +21,11 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import type { ModelPolicy, OpenRouterSettings } from "./OpenRouter.config.ts"
 import { ModelUnavailable } from "./OpenRouter.errors.ts"
 import { ModelStatus as Status } from "./OpenRouter.schema.ts"
-import type { ModelId, ModelStatus, OffReason } from "./OpenRouter.schema.ts"
+import type { ModelId, OffReason } from "./OpenRouter.schema.ts"
 import { OpenRouter } from "./OpenRouter.service.ts"
+import type { OpenRouterShape } from "./OpenRouter.service.ts"
 import { ask } from "./internal/plan.ts"
-import type { AnswerSchema } from "./internal/plan.ts"
+import type { AnswerSchema, ModelAnswer } from "./internal/plan.ts"
 
 /**
  * One scripted reply: the text the model answers (JSON for a structured answer), no answer at all (`hang`, for the
@@ -37,6 +38,9 @@ export type ScriptedReply =
   | { readonly hang: true }
   | AiError.AiError
 
+/** The parts of one reply, as `LanguageModel.make` takes them from a provider's `generateText`. */
+type ReplyParts = Effect.Success<ReturnType<Parameters<typeof LanguageModel.make>[0]["generateText"]>>
+
 /**
  * Model test layers.
  *
@@ -46,25 +50,23 @@ export class OpenRouterTest {
   private constructor() {}
 
   /** AI off: the status says why, and every call fails with `noKey` without a request. */
-  static readonly off = (why: typeof OffReason.Type, model: ModelId): Layer.Layer<OpenRouter> =>
-    Layer.succeed(
-      OpenRouter,
-      OpenRouter.of({
-        status: Status.cases.off.make({ kind: "off", why, model }),
-        generateObject: dual<
-          OpenRouter["Service"]["generateObject"],
-          (
-            self: Parameters<OpenRouter["Service"]["generateObject"]>[0],
-            schema: AnswerSchema
-          ) => Effect.Effect<never, ModelUnavailable>
-        >(
-          2,
-          Effect.fn("OpenRouter.generateObject")(function* () {
-            return yield* ModelUnavailable.make({ trouble: "noKey", retryable: false })
-          })
-        )
-      })
-    )
+  static readonly off = (why: OffReason, model: ModelId): Layer.Layer<OpenRouter> =>
+    Layer.sync(OpenRouter, () => {
+      const status: OpenRouterShape["status"] = Status.cases.off.make({ kind: "off", why, model })
+      const generateObject: OpenRouterShape["generateObject"] = dual<
+        OpenRouterShape["generateObject"],
+        (
+          self: Parameters<OpenRouterShape["generateObject"]>[0],
+          schema: AnswerSchema
+        ) => Effect.Effect<never, ModelUnavailable>
+      >(
+        2,
+        Effect.fn("OpenRouter.generateObject")(function* (): Effect.fn.Return<never, ModelUnavailable> {
+          return yield* ModelUnavailable.make({ trouble: "noKey", retryable: false })
+        })
+      )
+      return OpenRouter.of({ status, generateObject })
+    })
 
   /**
    * A model that plays `replies` in order, one per attempt, through the real call path; past the end the last reply
@@ -83,48 +85,52 @@ export class OpenRouterTest {
       OpenRouter,
       Effect.gen(function* () {
         const { fallbackModels, policy } = options
-        const status: ModelStatus = Status.cases.on.make({ kind: "on", model: options.model, fallbackModels })
+        const status: OpenRouterShape["status"] = Status.cases.on.make({
+          kind: "on",
+          model: options.model,
+          fallbackModels
+        })
+        /** One attempt: the next reply of the script, played through the real call path. */
+        const generateText = Effect.fnUntraced(function* (): Effect.fn.Return<ReplyParts, AiError.AiError> {
+          const index = MutableRef.getAndIncrement(count)
+          // Past the end of the script, the last reply plays again: a test that asks many times scripts it once.
+          const reply = A.get(replies, Math.min(index, replies.length - 1))
+          if (O.isNone(reply)) return yield* Effect.die("The script has no replies")
+          if ("hang" in reply.value) return yield* Effect.never
+          if ("text" in reply.value) {
+            return [
+              {
+                type: "response-metadata" as const,
+                modelId: O.match(reply.value.modelId, { onNone: () => options.model, onSome: identity })
+              },
+              { type: "text" as const, text: reply.value.text }
+            ]
+          }
+          return yield* reply.value
+        })
         const languageModel = yield* LanguageModel.make({
-          generateText: Effect.fnUntraced(function* () {
-            const index = MutableRef.getAndIncrement(count)
-            // Past the end of the script, the last reply plays again: a test that asks many times scripts it once.
-            const reply = A.get(replies, Math.min(index, replies.length - 1))
-            if (O.isNone(reply)) return yield* Effect.die("The script has no replies")
-            if ("hang" in reply.value) return yield* Effect.never
-            if ("text" in reply.value) {
-              return [
-                {
-                  type: "response-metadata" as const,
-                  modelId: O.match(reply.value.modelId, { onNone: () => options.model, onSome: identity })
-                },
-                { type: "text" as const, text: reply.value.text }
-              ]
-            }
-            return yield* reply.value
-          }),
+          generateText,
           streamText: () => Stream.empty
         })
         const models = Context.make(LanguageModel.LanguageModel, languageModel)
-        return OpenRouter.of({
-          status,
-          generateObject: dual(
-            2,
-            Effect.fn("OpenRouter.generateObject")(function* <Sc extends AnswerSchema>(
-              self: Parameters<OpenRouter["Service"]["generateObject"]>[0],
-              schema: Sc
-            ) {
-              return yield* ask({
-                models,
-                model: options.model,
-                fallbackModels,
-                policy,
-                prompt: self,
-                schema,
-                withConfig: (effect) => effect
-              })
+        const generateObject: OpenRouterShape["generateObject"] = dual(
+          2,
+          Effect.fn("OpenRouter.generateObject")(function* <Sc extends AnswerSchema>(
+            self: Parameters<OpenRouterShape["generateObject"]>[0],
+            schema: Sc
+          ): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
+            return yield* ask({
+              models,
+              model: options.model,
+              fallbackModels,
+              policy,
+              prompt: self,
+              schema,
+              withConfig: (effect) => effect
             })
-          )
-        })
+          })
+        )
+        return OpenRouter.of({ status, generateObject })
       })
     )
     return { layer, calls: () => MutableRef.get(count) }

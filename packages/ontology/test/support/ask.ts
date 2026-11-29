@@ -10,6 +10,7 @@
  */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -21,49 +22,81 @@ import type { Triple } from "../../src/Graph.schema.ts"
 export class NotAsked extends S.TaggedError<NotAsked, { readonly brand: unique symbol }>(
   "@inventory/ontology/test/support/ask/NotAsked"
 )("NotAsked", { reason: S.String }) {}
+/** `NotAsked` on the wire. */
+export declare namespace NotAsked {
+  export interface Encoded {
+    readonly _tag: "NotAsked"
+    readonly reason: string
+  }
+}
 
 const isSolution = (value: unknown): value is ReadonlyMap<string, { readonly value: string }> =>
   P.isObject(value) && "get" in value && P.isFunction(value.get)
 
 /** What Oxigraph returns for `query` over `graph`, not yet told apart. */
-const run = Effect.fnUntraced(function* (graph: ReadonlyArray<Triple>, query: string) {
-  const text = A.join(
-    A.map(graph, (triple) => `${lineOf(triple)} .\n`),
-    ""
-  )
-  const result: unknown = yield* Effect.try({
-    try: () => {
-      const store = new oxigraph.Store()
-      store.load(text, { format: "application/n-triples" })
-      return store.query(query)
-    },
-    catch: (cause) => NotAsked.make({ reason: String(cause) })
+const run: {
+  (query: string): (graph: ReadonlyArray<Triple>) => Effect.Effect<unknown, NotAsked>
+  (graph: ReadonlyArray<Triple>, query: string): Effect.Effect<unknown, NotAsked>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (graph: ReadonlyArray<Triple>, query: string): Effect.fn.Return<unknown, NotAsked> {
+    const text = A.join(
+      A.map(graph, (triple) => `${lineOf(triple)} .\n`),
+      ""
+    )
+    const result: unknown = yield* Effect.try({
+      try: () => {
+        const store = new oxigraph.Store()
+        store.load(text, { format: "application/n-triples" })
+        return store.query(query)
+      },
+      catch: (cause) => NotAsked.make({ reason: String(cause) })
+    })
+    return result
   })
-  return result
-})
+)
 
 /** The rows a SELECT returns over `graph`: for each solution, the value of each of `variables`, unbound as "". */
-export const ask = Effect.fn("ask")(function* (
-  graph: ReadonlyArray<Triple>,
-  query: string,
-  variables: ReadonlyArray<string>
-) {
-  const result = yield* run(graph, query)
-  if (!A.isArray(result) || !A.every(result, isSolution)) {
-    return yield* NotAsked.make({ reason: "the query returned no table of solutions" })
-  }
-  return A.map(result, (solution) =>
-    A.map(variables, (variable) =>
-      O.match(O.fromUndefinedOr(solution.get(variable)), { onNone: () => "", onSome: (term) => term.value })
+export const ask: {
+  (
+    query: string,
+    variables: ReadonlyArray<string>
+  ): (graph: ReadonlyArray<Triple>) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, NotAsked>
+  (
+    graph: ReadonlyArray<Triple>,
+    query: string,
+    variables: ReadonlyArray<string>
+  ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, NotAsked>
+} = dual(
+  3,
+  Effect.fn("ask")(function* (
+    graph: ReadonlyArray<Triple>,
+    query: string,
+    variables: ReadonlyArray<string>
+  ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, NotAsked> {
+    const result = yield* run(graph, query)
+    if (!A.isArray(result) || !A.every(result, isSolution)) {
+      return yield* NotAsked.make({ reason: "the query returned no table of solutions" })
+    }
+    return A.map(result, (solution) =>
+      A.map(variables, (variable) =>
+        O.match(O.fromUndefinedOr(solution.get(variable)), { onNone: () => "", onSome: (term) => term.value })
+      )
     )
-  )
-})
+  })
+)
 
 /** The answer an ASK gives over `graph`: true when its pattern has a solution there. */
-export const askWhether = Effect.fn("askWhether")(function* (graph: ReadonlyArray<Triple>, query: string) {
-  const result = yield* run(graph, query)
-  if (!P.isBoolean(result)) {
-    return yield* NotAsked.make({ reason: "the query returned no boolean: it is not an ASK" })
-  }
-  return result
-})
+export const askWhether: {
+  (query: string): (graph: ReadonlyArray<Triple>) => Effect.Effect<boolean, NotAsked>
+  (graph: ReadonlyArray<Triple>, query: string): Effect.Effect<boolean, NotAsked>
+} = dual(
+  2,
+  Effect.fn("askWhether")(function* (graph: ReadonlyArray<Triple>, query: string): Effect.fn.Return<boolean, NotAsked> {
+    const result = yield* run(graph, query)
+    if (!P.isBoolean(result)) {
+      return yield* NotAsked.make({ reason: "the query returned no boolean: it is not an ASK" })
+    }
+    return result
+  })
+)

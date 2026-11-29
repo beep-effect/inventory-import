@@ -27,6 +27,7 @@ import type { LiftPathRead } from "@beep/vocabulary/Pointer"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -56,6 +57,14 @@ export class LiftRefused extends S.TaggedError<LiftRefused, { readonly brand: un
   },
   $I.annoteError<LiftRefused>("LiftRefused", { description: "A record whose marks the lift cannot follow." })
 ) {}
+/** `LiftRefused` on the wire. */
+export declare namespace LiftRefused {
+  export interface Encoded {
+    readonly _tag: "LiftRefused"
+    readonly field: O.Option<string>
+    readonly reason: string
+  }
+}
 
 /**
  * What the lift is given beside the record: the decoded vocabulary, the prefix its CURIEs carry, the class whose
@@ -85,52 +94,72 @@ const typeIri: Iri = `${RdfVocab.rdf.iri}type`
 const isSegment = (value: unknown): value is string => P.isString(value) && /^[A-Za-z0-9_-]{1,64}$/.test(value)
 
 /** The object a property takes from one field's value: a concept, or a link to another record (sections 4.1, 4.3). */
-const objectOf = Effect.fnUntraced(function* (
-  context: LiftContext,
-  organization: string,
-  property: Property,
-  field: Field,
-  value: unknown
-) {
-  const { vocabulary } = context
-  const at = O.some(field.name)
-  if (property.kind === "datatype") {
-    // A path that ends in an attribute is read by `attributePath`; reaching here, the attribute is a node step's.
-    return yield* refused(at, `${property.key} takes a literal, which the lift writes for a field's own property only`)
-  }
-  const pointed = O.flatMap(O.flatMap(schemaTermOf(field.ast), localOf(context.prefix)), (local) =>
-    schemeOf(vocabulary, local)
-  )
-  if (O.isNone(pointed)) {
-    // A link to another record: the property's range names its class, the field's value is its id.
-    if (!RangeTarget.guards.class(property.range)) {
-      return yield* refused(at, `${property.key} ranges over a scheme the field's schema does not point at`)
+const objectOf: {
+  (
+    organization: string,
+    property: Property,
+    field: Field,
+    value: unknown
+  ): (context: LiftContext) => Effect.Effect<Iri, LiftRefused>
+  (
+    context: LiftContext,
+    organization: string,
+    property: Property,
+    field: Field,
+    value: unknown
+  ): Effect.Effect<Iri, LiftRefused>
+} = dual(
+  5,
+  Effect.fnUntraced(function* (
+    context: LiftContext,
+    organization: string,
+    property: Property,
+    field: Field,
+    value: unknown
+  ): Effect.fn.Return<Iri, LiftRefused> {
+    const { vocabulary } = context
+    const at = O.some(field.name)
+    if (property.kind === "datatype") {
+      // A path that ends in an attribute is read by `attributePath`; reaching here, the attribute is a node step's.
+      return yield* refused(
+        at,
+        `${property.key} takes a literal, which the lift writes for a field's own property only`
+      )
     }
-    if (storesNoId(vocabulary, property.range.key)) {
-      return yield* refused(at, `${property.key} ranges over ${property.range.key}, which stores no id to link to`)
+    const pointed = O.flatMap(O.flatMap(schemaTermOf(field.ast), localOf(context.prefix)), (local) =>
+      schemeOf(vocabulary, local)
+    )
+    if (O.isNone(pointed)) {
+      // A link to another record: the property's range names its class, the field's value is its id.
+      if (!RangeTarget.guards.class(property.range)) {
+        return yield* refused(at, `${property.key} ranges over a scheme the field's schema does not point at`)
+      }
+      if (storesNoId(vocabulary, property.range.key)) {
+        return yield* refused(at, `${property.key} ranges over ${property.range.key}, which stores no id to link to`)
+      }
+      if (!isSegment(value)) {
+        return yield* refused(at, "the field's value is no id")
+      }
+      return `${vocabulary.base}/data/${organization}/${property.range.key}/${value}`
     }
-    if (!isSegment(value)) {
-      return yield* refused(at, "the field's value is no id")
+    // Cases (b) and (c): the scheme is read from the field's own schema, and the value is one of its notations.
+    const scheme = pointed.value
+    const concept = P.isString(value)
+      ? O.flatMap(R.get(vocabulary.schemes, scheme), (term) => R.get(term.concepts, value))
+      : O.none()
+    if (O.isNone(concept) || !P.isString(value)) {
+      return yield* refused(at, `the field's value is no notation of ${scheme}`)
     }
-    return `${vocabulary.base}/data/${organization}/${property.range.key}/${value}`
-  }
-  // Cases (b) and (c): the scheme is read from the field's own schema, and the value is one of its notations.
-  const scheme = pointed.value
-  const concept = P.isString(value)
-    ? O.flatMap(R.get(vocabulary.schemes, scheme), (term) => R.get(term.concepts, value))
-    : O.none()
-  if (O.isNone(concept) || !P.isString(value)) {
-    return yield* refused(at, `the field's value is no notation of ${scheme}`)
-  }
-  const fits = RangeTarget.match(property.range, {
-    scheme: (range) => range.key === scheme,
-    class: (range) => O.isSome(concept.value.alsoInstanceOf) && concept.value.alsoInstanceOf.value === range.key
+    const fits = RangeTarget.match(property.range, {
+      scheme: (range) => range.key === scheme,
+      class: (range) => O.isSome(concept.value.alsoInstanceOf) && concept.value.alsoInstanceOf.value === range.key
+    })
+    if (!fits) {
+      return yield* refused(at, `${property.key}'s range does not admit the concept ${scheme}-${value}`)
+    }
+    return `${vocabulary.namespace}${scheme}-${value}`
   })
-  if (!fits) {
-    return yield* refused(at, `${property.key}'s range does not admit the concept ${scheme}-${value}`)
-  }
-  return `${vocabulary.namespace}${scheme}-${value}`
-})
+)
 
 /** A datatype's IRI under the `xsd` namespace of the RDF registry. */
 const datatypeIri = (datatype: XsdDatatype): Iri => `${RdfVocab.xsd.iri}${Str.slice(Str.length("xsd:"))(datatype)}`
@@ -149,79 +178,134 @@ const textOf = (datatype: XsdDatatype, encoded: unknown): O.Option<string> => {
  * not write is refused, as the writer would refuse it: a number for a string, a text for a boolean, a text that is no
  * `xsd:dateTime`.
  */
-const literalsOf = Effect.fnUntraced(function* (
-  property: Attribute,
-  field: Field,
-  subject: Iri,
-  predicate: Iri,
-  value: unknown,
-  encoded: O.Option<unknown>
-) {
-  const at = O.some(field.name)
-  if (O.isOption(value) && O.isNone(value)) {
-    return []
-  }
-  const text = O.flatMap(encoded, (written) => textOf(property.datatype, written))
-  if (O.isNone(text)) {
-    return yield* refused(at, `the field's value is no ${property.datatype} the lift writes`)
-  }
-  const datatype = datatypeIri(property.datatype)
-  const problem = misread(text.value, datatype)
-  if (O.isSome(problem)) {
-    return yield* refused(at, `the field's value ${problem.value}`)
-  }
-  return [literal(subject, predicate, text.value, datatype)]
-})
+const literalsOf: {
+  (
+    field: Field,
+    subject: Iri,
+    predicate: Iri,
+    value: unknown,
+    encoded: O.Option<unknown>
+  ): (property: Attribute) => Effect.Effect<ReadonlyArray<Triple>, LiftRefused>
+  (
+    property: Attribute,
+    field: Field,
+    subject: Iri,
+    predicate: Iri,
+    value: unknown,
+    encoded: O.Option<unknown>
+  ): Effect.Effect<ReadonlyArray<Triple>, LiftRefused>
+} = dual(
+  6,
+  Effect.fnUntraced(function* (
+    property: Attribute,
+    field: Field,
+    subject: Iri,
+    predicate: Iri,
+    value: unknown,
+    encoded: O.Option<unknown>
+  ): Effect.fn.Return<ReadonlyArray<Triple>, LiftRefused> {
+    const at = O.some(field.name)
+    if (O.isOption(value) && O.isNone(value)) {
+      return []
+    }
+    const text = O.flatMap(encoded, (written) => textOf(property.datatype, written))
+    if (O.isNone(text)) {
+      return yield* refused(at, `the field's value is no ${property.datatype} the lift writes`)
+    }
+    const datatype = datatypeIri(property.datatype)
+    const problem = misread(text.value, datatype)
+    if (O.isSome(problem)) {
+      return yield* refused(at, `the field's value ${problem.value}`)
+    }
+    return [literal(subject, predicate, text.value, datatype)]
+  })
+)
 
 /**
  * The organization a record's IRIs take (section 4.1): its one field that names a property ranging over the tenant, or,
  * when it has none, the organization given beside the rows. A record that names its tenant and is given one too, a
  * record that names it twice, and one that names none and is given none are refused.
  */
-const organizationOf = Effect.fnUntraced(function* (
-  context: LiftContext,
-  tenants: ReadonlyArray<Field>,
-  valueOf: (field: Field) => unknown
-) {
-  const none = O.none<string>()
-  const tenant = A.head(tenants)
-  if (tenants.length > 1) {
-    return yield* refused(none, `${tenants.length} fields name a property ranging over the tenant; the lift needs one`)
-  }
-  if (O.isSome(tenant)) {
-    const at = O.some(tenant.value.name)
-    if (O.isSome(context.organization)) {
-      return yield* refused(at, "the record names its tenant here, and another is given beside it")
+const organizationOf: {
+  (
+    tenants: ReadonlyArray<Field>,
+    valueOf: (field: Field) => unknown
+  ): (context: LiftContext) => Effect.Effect<string, LiftRefused>
+  (
+    context: LiftContext,
+    tenants: ReadonlyArray<Field>,
+    valueOf: (field: Field) => unknown
+  ): Effect.Effect<string, LiftRefused>
+} = dual(
+  3,
+  Effect.fnUntraced(function* (
+    context: LiftContext,
+    tenants: ReadonlyArray<Field>,
+    valueOf: (field: Field) => unknown
+  ): Effect.fn.Return<string, LiftRefused> {
+    const none = O.none<string>()
+    const tenant = A.head(tenants)
+    if (tenants.length > 1) {
+      return yield* refused(
+        none,
+        `${tenants.length} fields name a property ranging over the tenant; the lift needs one`
+      )
     }
-    const value = valueOf(tenant.value)
-    return isSegment(value) ? value : yield* refused(at, "the field's value is no id")
-  }
-  if (O.isNone(context.organization)) {
-    return yield* refused(
-      none,
-      "0 fields name a property ranging over the tenant, and none is given beside the record; the lift needs one"
-    )
-  }
-  const given = context.organization.value
-  return isSegment(given) ? given : yield* refused(none, "the organization given beside the record is no id")
-})
+    if (O.isSome(tenant)) {
+      const at = O.some(tenant.value.name)
+      if (O.isSome(context.organization)) {
+        return yield* refused(at, "the record names its tenant here, and another is given beside it")
+      }
+      const value = valueOf(tenant.value)
+      return isSegment(value) ? value : yield* refused(at, "the field's value is no id")
+    }
+    if (O.isNone(context.organization)) {
+      return yield* refused(
+        none,
+        "0 fields name a property ranging over the tenant, and none is given beside the record; the lift needs one"
+      )
+    }
+    const given = context.organization.value
+    return isSegment(given) ? given : yield* refused(none, "the organization given beside the record is no id")
+  })
+)
 
 /** A CURIE of the vocabulary's prefix as its IRI, or a refusal naming it. */
-const iriOf = Effect.fnUntraced(function* (context: LiftContext, field: O.Option<string>, curie: string) {
-  const local = localOf(context.prefix)(curie)
-  if (O.isNone(local)) {
-    return yield* refused(field, `${curie} does not carry the prefix ${context.prefix}`)
-  }
-  return `${context.vocabulary.namespace}${local.value}`
-})
+const iriOf: {
+  (field: O.Option<string>, curie: string): (context: LiftContext) => Effect.Effect<Iri, LiftRefused>
+  (context: LiftContext, field: O.Option<string>, curie: string): Effect.Effect<Iri, LiftRefused>
+} = dual(
+  3,
+  Effect.fnUntraced(function* (
+    context: LiftContext,
+    field: O.Option<string>,
+    curie: string
+  ): Effect.fn.Return<Iri, LiftRefused> {
+    const local = localOf(context.prefix)(curie)
+    if (O.isNone(local)) {
+      return yield* refused(field, `${curie} does not carry the prefix ${context.prefix}`)
+    }
+    return `${context.vocabulary.namespace}${local.value}`
+  })
+)
 
-const propertyNamed = Effect.fnUntraced(function* (context: LiftContext, field: O.Option<string>, curie: string) {
-  const property = O.flatMap(localOf(context.prefix)(curie), (local) => propertyOf(context.vocabulary, local))
-  if (O.isNone(property)) {
-    return yield* refused(field, `${curie} is no property of the vocabulary`)
-  }
-  return property.value
-})
+const propertyNamed: {
+  (field: O.Option<string>, curie: string): (context: LiftContext) => Effect.Effect<Property, LiftRefused>
+  (context: LiftContext, field: O.Option<string>, curie: string): Effect.Effect<Property, LiftRefused>
+} = dual(
+  3,
+  Effect.fnUntraced(function* (
+    context: LiftContext,
+    field: O.Option<string>,
+    curie: string
+  ): Effect.fn.Return<Property, LiftRefused> {
+    const property = O.flatMap(localOf(context.prefix)(curie), (local) => propertyOf(context.vocabulary, local))
+    if (O.isNone(property)) {
+      return yield* refused(field, `${curie} is no property of the vocabulary`)
+    }
+    return property.value
+  })
+)
 
 /** What a path reads of the record beyond its own field: the fields that name a property, and their values. */
 type Siblings = {
@@ -236,92 +320,141 @@ type Siblings = {
  * stores. A reused step that fixes a concept states nothing, since it would state on another record's node what no
  * field states, and so does a relation two fields name, whose node is then undecided (decision 178).
  */
-const attributePath = Effect.fnUntraced(function* (
-  context: LiftContext,
-  organization: string,
-  field: Field,
-  path: LiftPathRead,
-  property: Attribute,
-  value: unknown,
-  encoded: O.Option<unknown>,
-  siblings: Siblings
-) {
-  const at = O.some(field.name)
-  const step = A.head(A.dropRight(path, 1))
-  const last = A.last(path)
-  if (O.isNone(step) || O.isNone(last) || !("node" in step.value)) {
-    return yield* refused(at, `${property.key} takes a literal, which the lift writes for a field's own property only`)
-  }
-  if (O.isSome(step.value.reverse)) {
-    return []
-  }
-  const linking = step.value.property
-  const key = localOf(context.prefix)(linking)
-  // The path's own field is never among them: a field marked with a path names no term of its own.
-  const filling = A.filter(siblings.fields, (other) =>
-    O.exists(key, (local) => O.contains(siblings.termOf(other), local))
-  )
-  const filler = A.head(filling)
-  if (O.isNone(filler)) {
-    return []
-  }
-  // Decision 178: two fields filling the relation leave the node undecided, and a fixed concept on another field's
-  // node is stated by no field; either way this field states nothing, and the rest of the record lifts.
-  if (filling.length > 1 || A.isReadonlyArrayNonEmpty(step.value.fixed)) {
-    return []
-  }
-  const relation = yield* propertyNamed(context, O.some(filler.value.name), linking)
-  const node = yield* objectOf(context, organization, relation, filler.value, siblings.valueOf(filler.value))
-  const predicate = yield* iriOf(context, at, last.value.property)
-  return yield* literalsOf(property, field, node, predicate, value, encoded)
-})
+const attributePath: {
+  (
+    organization: string,
+    field: Field,
+    path: LiftPathRead,
+    property: Attribute,
+    value: unknown,
+    encoded: O.Option<unknown>,
+    siblings: Siblings
+  ): (context: LiftContext) => Effect.Effect<ReadonlyArray<Triple>, LiftRefused>
+  (
+    context: LiftContext,
+    organization: string,
+    field: Field,
+    path: LiftPathRead,
+    property: Attribute,
+    value: unknown,
+    encoded: O.Option<unknown>,
+    siblings: Siblings
+  ): Effect.Effect<ReadonlyArray<Triple>, LiftRefused>
+} = dual(
+  8,
+  Effect.fnUntraced(function* (
+    context: LiftContext,
+    organization: string,
+    field: Field,
+    path: LiftPathRead,
+    property: Attribute,
+    value: unknown,
+    encoded: O.Option<unknown>,
+    siblings: Siblings
+  ): Effect.fn.Return<ReadonlyArray<Triple>, LiftRefused> {
+    const at = O.some(field.name)
+    const step = A.head(A.dropRight(path, 1))
+    const last = A.last(path)
+    if (O.isNone(step) || O.isNone(last) || !("node" in step.value)) {
+      return yield* refused(
+        at,
+        `${property.key} takes a literal, which the lift writes for a field's own property only`
+      )
+    }
+    if (O.isSome(step.value.reverse)) {
+      return []
+    }
+    const linking = step.value.property
+    const key = localOf(context.prefix)(linking)
+    // The path's own field is never among them: a field marked with a path names no term of its own.
+    const filling = A.filter(siblings.fields, (other) =>
+      O.exists(key, (local) => O.contains(siblings.termOf(other), local))
+    )
+    const filler = A.head(filling)
+    if (O.isNone(filler)) {
+      return []
+    }
+    // Decision 178: two fields filling the relation leave the node undecided, and a fixed concept on another field's
+    // node is stated by no field; either way this field states nothing, and the rest of the record lifts.
+    if (filling.length > 1 || A.isReadonlyArrayNonEmpty(step.value.fixed)) {
+      return []
+    }
+    const relation = yield* propertyNamed(context, O.some(filler.value.name), linking)
+    const node = yield* objectOf(context, organization, relation, filler.value, siblings.valueOf(filler.value))
+    const predicate = yield* iriOf(context, at, last.value.property)
+    return yield* literalsOf(property, field, node, predicate, value, encoded)
+  })
+)
 
 /** The triples of one path: at most one node step, then the value step (section 4.3). */
-const pathTriples = Effect.fnUntraced(function* (
-  context: LiftContext,
-  organization: string,
-  subject: Iri,
-  field: Field,
-  path: LiftPathRead,
-  value: unknown,
-  encoded: O.Option<unknown>,
-  siblings: Siblings
-) {
-  const at = O.some(field.name)
-  const nodeSteps = A.dropRight(path, 1)
-  const last = A.last(path)
-  if (nodeSteps.length > 1 || O.isNone(last)) {
-    return yield* refused(at, "a path is at most one node step and then one value step")
-  }
-  const ending = yield* propertyNamed(context, at, last.value.property)
-  if (ending.kind === "datatype") {
-    return yield* attributePath(context, organization, field, path, ending, value, encoded, siblings)
-  }
-  const triples: Array<Triple> = []
-  let from = subject
-  for (const step of nodeSteps) {
-    if (!("node" in step)) {
-      return yield* refused(at, "a step before the last creates no node")
+const pathTriples: {
+  (
+    organization: string,
+    subject: Iri,
+    field: Field,
+    path: LiftPathRead,
+    value: unknown,
+    encoded: O.Option<unknown>,
+    siblings: Siblings
+  ): (context: LiftContext) => Effect.Effect<ReadonlyArray<Triple>, LiftRefused>
+  (
+    context: LiftContext,
+    organization: string,
+    subject: Iri,
+    field: Field,
+    path: LiftPathRead,
+    value: unknown,
+    encoded: O.Option<unknown>,
+    siblings: Siblings
+  ): Effect.Effect<ReadonlyArray<Triple>, LiftRefused>
+} = dual(
+  8,
+  Effect.fnUntraced(function* (
+    context: LiftContext,
+    organization: string,
+    subject: Iri,
+    field: Field,
+    path: LiftPathRead,
+    value: unknown,
+    encoded: O.Option<unknown>,
+    siblings: Siblings
+  ): Effect.fn.Return<ReadonlyArray<Triple>, LiftRefused> {
+    const at = O.some(field.name)
+    const nodeSteps = A.dropRight(path, 1)
+    const last = A.last(path)
+    if (nodeSteps.length > 1 || O.isNone(last)) {
+      return yield* refused(at, "a path is at most one node step and then one value step")
     }
-    if (O.exists(localOf(context.prefix)(step.node), (local) => storesNoId(context.vocabulary, local))) {
-      return yield* refused(at, `${step.node} stores no id, so the lift makes no node of it from this record`)
+    const ending = yield* propertyNamed(context, at, last.value.property)
+    if (ending.kind === "datatype") {
+      return yield* attributePath(context, organization, field, path, ending, value, encoded, siblings)
     }
-    const node = `${subject}/${field.name}`
-    const nodeClass = yield* iriOf(context, at, step.node)
-    const linking = yield* iriOf(context, at, step.property)
-    triples.push(link(node, typeIri, nodeClass))
-    for (const fix of step.fixed) {
-      const fixing = yield* iriOf(context, at, fix.property)
-      const concept = yield* iriOf(context, at, fix.concept)
-      triples.push(link(node, fixing, concept))
+    const triples: Array<Triple> = []
+    let from = subject
+    for (const step of nodeSteps) {
+      if (!("node" in step)) {
+        return yield* refused(at, "a step before the last creates no node")
+      }
+      if (O.exists(localOf(context.prefix)(step.node), (local) => storesNoId(context.vocabulary, local))) {
+        return yield* refused(at, `${step.node} stores no id, so the lift makes no node of it from this record`)
+      }
+      const node = `${subject}/${field.name}`
+      const nodeClass = yield* iriOf(context, at, step.node)
+      const linking = yield* iriOf(context, at, step.property)
+      triples.push(link(node, typeIri, nodeClass))
+      for (const fix of step.fixed) {
+        const fixing = yield* iriOf(context, at, fix.property)
+        const concept = yield* iriOf(context, at, fix.concept)
+        triples.push(link(node, fixing, concept))
+      }
+      triples.push(O.isSome(step.reverse) ? link(node, linking, subject) : link(subject, linking, node))
+      from = node
     }
-    triples.push(O.isSome(step.reverse) ? link(node, linking, subject) : link(subject, linking, node))
-    from = node
-  }
-  const predicate = yield* iriOf(context, at, last.value.property)
-  const object = yield* objectOf(context, organization, ending, field, value)
-  return [...triples, link(from, predicate, object)]
-})
+    const predicate = yield* iriOf(context, at, last.value.property)
+    const object = yield* objectOf(context, organization, ending, field, value)
+    return [...triples, link(from, predicate, object)]
+  })
+)
 
 /**
  * The triples one decoded record states (section 4.2): its type, one triple for each field that names a property, and
@@ -336,91 +469,106 @@ const pathTriples = Effect.fnUntraced(function* (
  *
  * @example lift(context, Member, member) // seven triples: the member, its tenant, the grant its role is, the tenant's name
  */
-export const lift = Effect.fnUntraced(function* <Record extends S.Top & { readonly EncodingServices: never }>(
-  context: LiftContext,
-  record: Record,
-  value: Record["Type"]
-) {
-  const { vocabulary } = context
-  const none = O.none<string>()
-  const local = localOf(context.prefix)
-  const own = O.flatMap(O.flatMap(schemaTermOf(record.ast), local), (key) => classOf(vocabulary, key))
-  const signatures = fieldsOf(record.ast)
-  if (O.isNone(own) || O.isNone(signatures)) {
-    return yield* refused(none, "the record is no struct pointing at a class of the vocabulary")
-  }
-  if (storesNoId(vocabulary, own.value)) {
-    return yield* refused(none, `${own.value} stores no id, so the lift makes no node of it (decision 135)`)
-  }
-  const fields = A.map(signatures.value, (signature): Field => ({
-    name: String(signature.name),
-    ast: signature.type,
-    mark: readKeyMark(signature.type)
-  }))
-  const valueOf = (field: Field): unknown => (P.hasProperty(value, field.name) ? value[field.name] : undefined)
-  const termOf = (field: Field): O.Option<string> =>
-    MarkReading.guards.term(field.mark) ? local(field.mark.term) : O.none()
-  const isId = (field: Field): boolean => O.contains(termOf(field), own.value)
-  const isTenant = (field: Field): boolean =>
-    O.exists(
-      O.flatMap(termOf(field), (key) => propertyOf(vocabulary, key)),
-      (property) =>
-        property.kind === "object" && RangeTarget.guards.class(property.range) && property.range.key === context.tenant
-    )
-  const ids = A.filter(fields, isId)
-  const id = A.head(ids)
-  if (ids.length !== 1 || O.isNone(id)) {
-    return yield* refused(none, `${ids.length} fields name the record's class; exactly one is its id`)
-  }
-  const organization = yield* organizationOf(context, A.filter(fields, isTenant), valueOf)
-  const identifier = valueOf(id.value)
-  if (!isSegment(identifier)) {
-    return yield* refused(O.some(id.value.name), "the field's value is no id")
-  }
-  // The record as its schema encodes it: where a literal's text is read, so a value is written as the wire writes it.
-  const encoded = yield* Effect.mapError(S.encodeUnknownEffect(record)(value), () =>
-    LiftRefused.make({ field: none, reason: "the value does not encode through the record's schema" })
-  )
-  const encodedOf = (field: Field): O.Option<unknown> =>
-    P.hasProperty(encoded, field.name) ? O.some(encoded[field.name]) : O.none()
-  const subject = `${vocabulary.base}/data/${organization}/${own.value}/${identifier}`
-  const triples: Array<Triple> = [link(subject, typeIri, `${vocabulary.namespace}${own.value}`)]
-  for (const field of fields) {
-    const at = O.some(field.name)
-    if (MarkReading.guards.noTerm(field.mark) || isId(field)) {
-      continue
+export const lift: {
+  <Record extends S.Top & { readonly EncodingServices: never }>(
+    record: Record,
+    value: Record["Type"]
+  ): (context: LiftContext) => Effect.Effect<ReadonlyArray<Triple>, LiftRefused>
+  <Record extends S.Top & { readonly EncodingServices: never }>(
+    context: LiftContext,
+    record: Record,
+    value: Record["Type"]
+  ): Effect.Effect<ReadonlyArray<Triple>, LiftRefused>
+} = dual(
+  3,
+  Effect.fnUntraced(function* <Record extends S.Top & { readonly EncodingServices: never }>(
+    context: LiftContext,
+    record: Record,
+    value: Record["Type"]
+  ): Effect.fn.Return<ReadonlyArray<Triple>, LiftRefused> {
+    const { vocabulary } = context
+    const none = O.none<string>()
+    const local = localOf(context.prefix)
+    const own = O.flatMap(O.flatMap(schemaTermOf(record.ast), local), (key) => classOf(vocabulary, key))
+    const signatures = fieldsOf(record.ast)
+    if (O.isNone(own) || O.isNone(signatures)) {
+      return yield* refused(none, "the record is no struct pointing at a class of the vocabulary")
     }
-    if (MarkReading.guards.term(field.mark)) {
-      const property = yield* propertyNamed(context, at, field.mark.term)
-      const predicate = yield* iriOf(context, at, field.mark.term)
-      if (property.kind === "datatype") {
-        const stated = yield* literalsOf(property, field, subject, predicate, valueOf(field), encodedOf(field))
-        triples.push(...stated)
+    if (storesNoId(vocabulary, own.value)) {
+      return yield* refused(none, `${own.value} stores no id, so the lift makes no node of it (decision 135)`)
+    }
+    const fields = A.map(signatures.value, (signature): Field => ({
+      name: String(signature.name),
+      ast: signature.type,
+      mark: readKeyMark(signature.type)
+    }))
+    const valueOf = (field: Field): unknown => (P.hasProperty(value, field.name) ? value[field.name] : undefined)
+    const termOf = (field: Field): O.Option<string> =>
+      MarkReading.guards.term(field.mark) ? local(field.mark.term) : O.none()
+    const isId = (field: Field): boolean => O.contains(termOf(field), own.value)
+    const isTenant = (field: Field): boolean =>
+      O.exists(
+        O.flatMap(termOf(field), (key) => propertyOf(vocabulary, key)),
+        (property) =>
+          property.kind === "object" &&
+          RangeTarget.guards.class(property.range) &&
+          property.range.key === context.tenant
+      )
+    const ids = A.filter(fields, isId)
+    const id = A.head(ids)
+    if (ids.length !== 1 || O.isNone(id)) {
+      return yield* refused(none, `${ids.length} fields name the record's class; exactly one is its id`)
+    }
+    const organization = yield* organizationOf(context, A.filter(fields, isTenant), valueOf)
+    const identifier = valueOf(id.value)
+    if (!isSegment(identifier)) {
+      return yield* refused(O.some(id.value.name), "the field's value is no id")
+    }
+    // The record as its schema encodes it: where a literal's text is read, so a value is written as the wire writes it.
+    const encoded = yield* Effect.mapError(S.encodeUnknownEffect(record)(value), () =>
+      LiftRefused.make({ field: none, reason: "the value does not encode through the record's schema" })
+    )
+    const encodedOf = (field: Field): O.Option<unknown> =>
+      P.hasProperty(encoded, field.name) ? O.some(encoded[field.name]) : O.none()
+    const subject = `${vocabulary.base}/data/${organization}/${own.value}/${identifier}`
+    const triples: Array<Triple> = [link(subject, typeIri, `${vocabulary.namespace}${own.value}`)]
+    for (const field of fields) {
+      const at = O.some(field.name)
+      if (MarkReading.guards.noTerm(field.mark) || isId(field)) {
         continue
       }
-      const object = yield* objectOf(context, organization, property, field, valueOf(field))
-      triples.push(link(subject, predicate, object))
-      continue
-    }
-    if (MarkReading.guards.path(field.mark)) {
-      const made = yield* pathTriples(
-        context,
-        organization,
-        subject,
-        field,
-        field.mark.path,
-        valueOf(field),
-        encodedOf(field),
-        {
-          fields,
-          termOf,
-          valueOf
+      if (MarkReading.guards.term(field.mark)) {
+        const property = yield* propertyNamed(context, at, field.mark.term)
+        const predicate = yield* iriOf(context, at, field.mark.term)
+        if (property.kind === "datatype") {
+          const stated = yield* literalsOf(property, field, subject, predicate, valueOf(field), encodedOf(field))
+          triples.push(...stated)
+          continue
         }
-      )
-      triples.push(...made)
-      continue
+        const object = yield* objectOf(context, organization, property, field, valueOf(field))
+        triples.push(link(subject, predicate, object))
+        continue
+      }
+      if (MarkReading.guards.path(field.mark)) {
+        const made = yield* pathTriples(
+          context,
+          organization,
+          subject,
+          field,
+          field.mark.path,
+          valueOf(field),
+          encodedOf(field),
+          {
+            fields,
+            termOf,
+            valueOf
+          }
+        )
+        triples.push(...made)
+        continue
+      }
+      return yield* refused(at, "the field carries no mark the lift can follow")
     }
-    return yield* refused(at, "the field carries no mark the lift can follow")
-  }
-  return triples
-})
+    return triples
+  })
+)

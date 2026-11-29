@@ -10,7 +10,8 @@ from: explorations/ideal-architecture
 [SPEC](SPEC.md) holds the rules, the objective and the acceptance. Status is one of `todo`, `doing`, `done`.
 Progress is each law's ledger shrinking. A package is done when no ledger names it.
 
-Branch `docs/shape-rules-goal`, from `main` at `214b9477`, holds this packet. Each later step has its own branch.
+Steps 0 to 3 merged in pull request #97. Steps 4 and 5 are on branch `shape-rules/sweep`, rebuilt on main after main
+moved the catalog's and access's values into files of their own.
 
 ## Order
 
@@ -20,9 +21,9 @@ Branch `docs/shape-rules-goal`, from `main` at `214b9477`, holds this packet. Ea
 | 1 | Open questions answered and written in the decision log (all six, 2026-11-29) | Benjamin | done |
 | 2 | Standards: R1 to R6 written with their checks; SF-9 amended; `docs/laws.md` names each law | agent | done |
 | 3 | Laws, each with today's ledger and tests: `service-shape:check` (R1), `fn-return:check` (R2), `dual:check` widened (R3), `schema-types:check` (R4, R5), `opaque-structs:check` (R6), and the generated `Encoded` drift test | agent | done |
-| 4 | Worked example by hand: `Answerer` first, from Benjamin's edits on main, then the rest of `packages/catalog/host` and `packages/catalog/model` | agent | todo |
-| 5 | Lanes, a package each: catalog contract and web; access; usage; drivers; kernel; foundation outside the hashed kit; ontology; review; client; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | todo |
-| 6 | Agents and hooks: `backend.md`, `effect-code-writer`, `domain` told the rules; the edit hook names a new break | agent | todo |
+| 4 | Worked example by hand: `Answerer`, from Benjamin's edits on main; the rest of `packages/catalog/host` and `packages/catalog/model` are lanes of step 5 | agent | done |
+| 5 | Lanes, a package each: catalog contract and web; access; usage; drivers; kernel; foundation outside the hashed kit; ontology; review; client; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | doing |
+| 6 | Agents and hooks: `backend.md`, `effect-code-writer`, `domain` told the rules; the edit hook names a new break | agent | done |
 | 7 | Close: ledgers empty and deleted, `bun run check:full`, the messy sample seen on screen, the closing note | agent | todo |
 | — | Merging each pull request | Benjamin | — |
 
@@ -33,7 +34,25 @@ are written, not derived.
 
 ## Current blocker
 
-None. Step 4 is next.
+None. Step 5's next lanes: catalog contract, access, usage, review and infra; then catalog model; then catalog host,
+catalog web and `apps/model`; then `apps/inventory`; tooling last.
+
+## Where step 5 stands
+
+On `shape-rules/sweep`, with `bun run check` passing: the laws' sweep tools (`laws places`, `laws lower`), the
+lane brief ([LANE.md](LANE.md)), each law's named exceptions, and the lanes for foundation, client, kernel, drivers,
+ui, patches and ontology, each at none. The first lanes for access, usage and review were written against main's
+old layout and are redone on the new one.
+
+Places left on 2026-11-29 (`bun run beep laws places packages` and `apps`): 1,729. Tooling 521, catalog model 299,
+`apps/inventory` 158, catalog host 121, catalog contract 121, catalog web 111, review 80, access host 73, `apps/model`
+73, access model 67, infra 48, usage model 35, access contract 14, usage contract 4, access web 4. By law: fn-return
+663, schema-types 513, opaque-structs 240, service-shape 178, dual 135.
+
+Proposed exceptions, Benjamin's to decide: access's Identity HTTP middleware (`AccessTest.test-layer.ts`,
+`SessionIdentity.adapter.ts`) and usage's Session RpcMiddleware twins (`usage/model/test/inProcess.ts`,
+`test/session.ts`), each a service whose value is a function with no members; and the three rules of
+`Allowance.transition.ts`, whose source text `Usage.lock.json` stores, so a stated return type changes the lock.
 
 ## Where steps 2 and 3 stand
 
@@ -61,8 +80,8 @@ not on a scratch branch. Not checked: `bun run check:full`.
 
 ## Benjamin's edits on main
 
-His `Answerer` edits are no longer in the primary clone's working copy: on 2026-11-29 they are the stash entry
-"WIP on main: 85affe6f" (`stash@{0}` then). Step 4 reads them from it with `git stash show -p` and never pops it.
+His `Answerer` edits were the stash entry "WIP on main: 85affe6f" on 2026-11-29. Step 4 read them with
+`git stash show -p` and never popped it; the worked example carries them.
 
 ## Choices made along the way
 
@@ -84,3 +103,9 @@ His `Answerer` edits are no longer in the primary clone's working copy: on 2026-
 - The drift test compares with `typeof X.Encoded` because Effect's language service refuses
   `S.Codec.Encoded<typeof X>` (`preferSchemaTypeProperty`); `schema-types:check` leaves alone exactly the
   `expectTypeOf<X.Encoded>().toEqualTypeOf<typeof X.Encoded>()` comparison.
+- Benjamin's answers on `X.make`, the exceptions and the drift test's reach are "shape rules, round four" in the
+  decision log, since main already holds a "round three" on private schemas and errors.
+- Step 6's hook is `.claude/hooks/shapes.sh`, beside `defaults.sh`: `bun run beep laws shapes <file>` reads the
+  edited file with the six swept laws and names it when it holds more places than its ledger and exceptions allow
+  (a third of a second). `effect-code-writer` is Benjamin's own agent in his home folder, not this repository's: its
+  rules section was added there, so the change is not in this pull request.

@@ -85,7 +85,7 @@ export const rootOf = Effect.fnUntraced(function* (input: {
   readonly path: string
   readonly bytes: Uint8Array
   readonly cellChars: number
-}) {
+}): Effect.fn.Return<XmlElement, XlsxFatal> {
   const roots = yield* Stream.make(input.bytes).pipe(
     Stream.pipeThroughChannel(Xml.decode(decodeOptions(input.cellChars))),
     Stream.pipeThroughChannel(Xml.elements(["*"], { maxElementSize: Number.POSITIVE_INFINITY })),

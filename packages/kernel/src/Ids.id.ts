@@ -43,6 +43,15 @@ export const OrganizationId = IdText.pipe(
 export type OrganizationId = typeof OrganizationId.Type
 
 /**
+ * `OrganizationId` on the wire: its text, without the brand.
+ *
+ * @category models
+ */
+export declare namespace OrganizationId {
+  export type Encoded = string
+}
+
+/**
  * A person within one organization. People are told apart by this id, never by name.
  *
  * @category ids
@@ -60,6 +69,15 @@ export const MemberId = IdText.pipe(
  * @category ids
  */
 export type MemberId = typeof MemberId.Type
+
+/**
+ * `MemberId` on the wire: its text, without the brand.
+ *
+ * @category models
+ */
+export declare namespace MemberId {
+  export type Encoded = string
+}
 
 /**
  * A sign-in account: who signed in, before an organization is chosen. One account is a member of several
@@ -80,6 +98,15 @@ export const UserId = IdText.pipe(
 export type UserId = typeof UserId.Type
 
 /**
+ * `UserId` on the wire: its text, without the brand.
+ *
+ * @category models
+ */
+export declare namespace UserId {
+  export type Encoded = string
+}
+
+/**
  * The id of one audit-trail row: a UUID made on insert, never supplied by a request.
  *
  * @category ids
@@ -95,6 +122,15 @@ export const ActivityId = S.String.check(S.isUUID()).pipe(
  * @category ids
  */
 export type ActivityId = typeof ActivityId.Type
+
+/**
+ * `ActivityId` on the wire: its text, without the brand.
+ *
+ * @category models
+ */
+export declare namespace ActivityId {
+  export type Encoded = string
+}
 
 /**
  * The key the browser makes once for each thing a person does (one click of a write button, one Confirm). Sent again
@@ -117,3 +153,12 @@ export const RequestId = S.String.check(S.isUUID()).pipe(
  * @category ids
  */
 export type RequestId = typeof RequestId.Type
+
+/**
+ * `RequestId` on the wire: its text, without the brand.
+ *
+ * @category models
+ */
+export declare namespace RequestId {
+  export type Encoded = string
+}

@@ -19,6 +19,22 @@ export const BetterAuthOperation = LiteralKit(["handle", "session"]).pipe(
 )
 
 /**
+ * The decoded value of `BetterAuthOperation`.
+ *
+ * @category models
+ */
+export type BetterAuthOperation = typeof BetterAuthOperation.Type
+
+/**
+ * `BetterAuthOperation` on the wire.
+ *
+ * @category models
+ */
+export declare namespace BetterAuthOperation {
+  export type Encoded = "handle" | "session"
+}
+
+/**
  * What is wrong with the sign-in secret in production: not set, or shorter than 32 characters.
  *
  * @category schemas
@@ -26,6 +42,22 @@ export const BetterAuthOperation = LiteralKit(["handle", "session"]).pipe(
 export const BetterAuthConfigProblem = LiteralKit(["missingSecret", "shortSecret"]).pipe(
   $I.annoteSchema("BetterAuthConfigProblem", { description: "The secret is not set, or is shorter than 32 characters" })
 )
+
+/**
+ * The decoded value of `BetterAuthConfigProblem`.
+ *
+ * @category models
+ */
+export type BetterAuthConfigProblem = typeof BetterAuthConfigProblem.Type
+
+/**
+ * `BetterAuthConfigProblem` on the wire.
+ *
+ * @category models
+ */
+export declare namespace BetterAuthConfigProblem {
+  export type Encoded = "missingSecret" | "shortSecret"
+}
 
 /**
  * A call into Better Auth threw or rejected. `operation` names which; `cause` keeps what it threw, for the log. A host
@@ -45,6 +77,19 @@ export class BetterAuthError extends S.TaggedError<BetterAuthError, { readonly b
   },
   $I.annoteError<BetterAuthError>("BetterAuthError", { description: "A call into Better Auth failed" })
 ) {}
+
+/**
+ * `BetterAuthError` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace BetterAuthError {
+  export interface Encoded {
+    readonly _tag: "BetterAuthError"
+    readonly operation: BetterAuthOperation.Encoded
+    readonly cause: S.Json
+  }
+}
 
 /**
  * The settings cannot sign sessions safely: in production the secret is missing or shorter than 32 characters.
@@ -73,5 +118,17 @@ export class BetterAuthConfigError extends S.TaggedError<BetterAuthConfigError, 
         shortSecret: () => "shorter than 32 characters"
       })}. ` + "Set it with `wrangler secret put BETTER_AUTH_SECRET` (a value from `openssl rand -base64 32`)."
     )
+  }
+}
+
+/**
+ * `BetterAuthConfigError` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace BetterAuthConfigError {
+  export interface Encoded {
+    readonly _tag: "BetterAuthConfigError"
+    readonly problem: BetterAuthConfigProblem.Encoded
   }
 }

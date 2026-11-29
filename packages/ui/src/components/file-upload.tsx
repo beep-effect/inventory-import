@@ -7,6 +7,8 @@ import * as React from "react"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
+// Local change: `dual`, so `setInputFiles` can be piped (the shape rules' R3).
+import { dual } from "effect/Function"
 // Local change: `Result`, for the `try` statement upstream has here (none in this repository).
 import * as Result from "effect/Result"
 import { useRefWithInit } from "@inventory/ui/hooks/use-ref-with-init"
@@ -653,7 +655,10 @@ function FileUpload(props: FileUploadProps) {
   )
 }
 
-function setInputFiles(input: HTMLInputElement, files: File[]) {
+const setInputFiles: {
+  (files: File[]): (input: HTMLInputElement) => void
+  (input: HTMLInputElement, files: File[]): void
+} = dual(2, (input: HTMLInputElement, files: File[]): void => {
   const dataTransfer = new DataTransfer()
   for (const file of files) {
     dataTransfer.items.add(file)
@@ -661,7 +666,7 @@ function setInputFiles(input: HTMLInputElement, files: File[]) {
 
   input.files = dataTransfer.files
   input.dispatchEvent(new Event("change", { bubbles: true }))
-}
+})
 
 interface FileUploadDropzoneProps extends React.ComponentProps<"div"> {
   asChild?: boolean

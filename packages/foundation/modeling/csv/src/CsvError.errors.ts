@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+import type * as A from "effect/Array"
 import * as S from "effect/Schema"
 import { CsvFatal, describeFinding } from "./CsvDiagnostic.schema.ts"
 import { $CsvId } from "./internal/identity.ts"
@@ -37,5 +38,13 @@ export class CsvParseError extends S.TaggedError<CsvParseError, { readonly brand
   /** The first finding, in words, with a 1-based position. */
   override get message(): string {
     return `CSV parse failed: ${describeFinding(this.diagnostics[0].finding)}`
+  }
+}
+
+/** `CsvParseError` on the wire. */
+export declare namespace CsvParseError {
+  export interface Encoded {
+    readonly _tag: "CsvParseError"
+    readonly diagnostics: A.NonEmptyReadonlyArray<CsvFatal.Encoded>
   }
 }

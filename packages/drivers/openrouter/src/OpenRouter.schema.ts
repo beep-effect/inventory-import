@@ -36,6 +36,15 @@ export const ModelId = S.String.check(S.isMaxLength(200), S.isPattern(/^[A-Za-z0
 export type ModelId = typeof ModelId.Type
 
 /**
+ * `ModelId` : its text, without the brand.
+ *
+ * @category models
+ */
+export declare namespace ModelId {
+  export type Encoded = string
+}
+
+/**
  * The name of the model that answered, as the provider reported it.
  *
  * @category schemas
@@ -45,6 +54,22 @@ export const ModelName = S.String.check(S.isMinLength(1), S.isMaxLength(200)).pi
 )
 
 /**
+ * The decoded value of `ModelName`.
+ *
+ * @category models
+ */
+export type ModelName = typeof ModelName.Type
+
+/**
+ * `ModelName` on the wire.
+ *
+ * @category models
+ */
+export declare namespace ModelName {
+  export type Encoded = string
+}
+
+/**
  * Why AI is off: no key is set, or it was turned off with a key set.
  *
  * @category schemas
@@ -52,6 +77,22 @@ export const ModelName = S.String.check(S.isMinLength(1), S.isMaxLength(200)).pi
 export const OffReason = LiteralKit(["noKey", "disabled"]).pipe(
   $I.annoteSchema("OffReason", { description: "noKey: no key is set. disabled: turned off with a key set" })
 )
+
+/**
+ * The decoded value of `OffReason`.
+ *
+ * @category models
+ */
+export type OffReason = typeof OffReason.Type
+
+/**
+ * `OffReason` on the wire.
+ *
+ * @category models
+ */
+export declare namespace OffReason {
+  export type Encoded = "noKey" | "disabled"
+}
 
 class AccessOn extends S.Opaque<AccessOn, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -88,6 +129,34 @@ export const ModelAccess = LiteralKit(["on", "off"])
  * @category models
  */
 export type ModelAccess = typeof ModelAccess.Type
+
+/**
+ * Each case of `ModelAccess`, and `ModelAccess` on the wire.
+ *
+ * @category models
+ */
+export declare namespace ModelAccess {
+  /** AI is on: the key, the model and its fallbacks. */
+  export type On = Extract<ModelAccess, { readonly kind: "on" }>
+  /** AI is off, and why. */
+  export type Off = Extract<ModelAccess, { readonly kind: "off" }>
+  export type Encoded = On.Encoded | Off.Encoded
+  export namespace On {
+    export interface Encoded {
+      readonly kind: "on"
+      readonly apiKey: Redacted.Redacted<string>
+      readonly model: ModelId.Encoded
+      readonly fallbackModels: ReadonlyArray<ModelId.Encoded>
+    }
+  }
+  export namespace Off {
+    export interface Encoded {
+      readonly kind: "off"
+      readonly why: OffReason.Encoded
+      readonly model: ModelId.Encoded
+    }
+  }
+}
 
 /**
  * The access the settings give: on only when enabled and a key is set.
@@ -136,6 +205,33 @@ export const ModelStatus = LiteralKit(["on", "off"])
 export type ModelStatus = typeof ModelStatus.Type
 
 /**
+ * Each case of `ModelStatus`, and `ModelStatus` on the wire.
+ *
+ * @category models
+ */
+export declare namespace ModelStatus {
+  /** AI is on: the model and its fallbacks. */
+  export type On = Extract<ModelStatus, { readonly kind: "on" }>
+  /** AI is off, and why. */
+  export type Off = Extract<ModelStatus, { readonly kind: "off" }>
+  export type Encoded = On.Encoded | Off.Encoded
+  export namespace On {
+    export interface Encoded {
+      readonly kind: "on"
+      readonly model: ModelId.Encoded
+      readonly fallbackModels: ReadonlyArray<ModelId.Encoded>
+    }
+  }
+  export namespace Off {
+    export interface Encoded {
+      readonly kind: "off"
+      readonly why: OffReason.Encoded
+      readonly model: ModelId.Encoded
+    }
+  }
+}
+
+/**
  * The status an access shows: the same, without the key.
  *
  * @category behaviour
@@ -162,6 +258,15 @@ export const ModelTrouble = LiteralKit(["noKey", "refused", "busy", "badAnswer",
  * @category models
  */
 export type ModelTrouble = typeof ModelTrouble.Type
+
+/**
+ * `ModelTrouble` on the wire.
+ *
+ * @category models
+ */
+export declare namespace ModelTrouble {
+  export type Encoded = "noKey" | "refused" | "busy" | "badAnswer" | "down"
+}
 
 /**
  * What one failed call means: which trouble it is, and whether trying again later may help. OpenRouter answers an
@@ -232,6 +337,20 @@ export class ModelPrompt extends S.Opaque<ModelPrompt, { readonly brand: unique 
   }).pipe($I.annoteSchema("ModelPrompt", { description: "One structured question to a model" }))
 ) {}
 
+/**
+ * `ModelPrompt` as it is given.
+ *
+ * @category schemas
+ */
+export declare namespace ModelPrompt {
+  export interface Encoded {
+    readonly name: string
+    readonly system?: string
+    readonly prompt: string
+    readonly maxOutputTokens?: number
+  }
+}
+
 const TokenCount = S.Int.check(S.isGreaterThanOrEqualTo(0))
 
 /** A provider's absent or NULL token total retains the driver's existing zero fallback.
@@ -253,18 +372,36 @@ export const ReportedTokenCount = S.NullishOr(TokenCount).pipe(
  */
 export type ReportedTokenCount = typeof ReportedTokenCount.Type
 
+/**
+ * `ReportedTokenCount` as the provider reports it.
+ *
+ * @category models
+ */
+export declare namespace ReportedTokenCount {
+  export type Encoded = number | null | undefined
+}
+
 /** The two token totals reported by a provider, decoded together at the response boundary.
  * @category schemas
  */
-export const ReportedTokenTotals = S.Struct({
-  inputTokens: ReportedTokenCount.pipe(S.annotateKey({ description: "Tokens sent, zero when not reported" })),
-  outputTokens: ReportedTokenCount.pipe(S.annotateKey({ description: "Tokens answered, zero when not reported" }))
-}).pipe($I.annoteSchema("ReportedTokenTotals", { description: "A provider's input and output token totals" }))
+export class ReportedTokenTotals extends S.Opaque<ReportedTokenTotals, { readonly brand: unique symbol }>()(
+  S.Struct({
+    inputTokens: ReportedTokenCount.pipe(S.annotateKey({ description: "Tokens sent, zero when not reported" })),
+    outputTokens: ReportedTokenCount.pipe(S.annotateKey({ description: "Tokens answered, zero when not reported" }))
+  }).pipe($I.annoteSchema("ReportedTokenTotals", { description: "A provider's input and output token totals" }))
+) {}
 
-/** The decoded provider token totals.
- * @category models
+/**
+ * `ReportedTokenTotals` as the provider reports them.
+ *
+ * @category schemas
  */
-export type ReportedTokenTotals = typeof ReportedTokenTotals.Type
+export declare namespace ReportedTokenTotals {
+  export interface Encoded {
+    readonly inputTokens?: ReportedTokenCount.Encoded
+    readonly outputTokens?: ReportedTokenCount.Encoded
+  }
+}
 
 /**
  * What a call used: tokens in and out, and what it cost in millionths of a dollar when the provider said.
@@ -283,6 +420,19 @@ export class ModelUsage extends S.Opaque<ModelUsage, { readonly brand: unique sy
 ) {}
 
 /**
+ * `ModelUsage` on the wire.
+ *
+ * @category schemas
+ */
+export declare namespace ModelUsage {
+  export interface Encoded {
+    readonly inputTokens: number
+    readonly outputTokens: number
+    readonly costMicroUsd?: number
+  }
+}
+
+/**
  * Which model answered, whether it was a fallback, and what the call used.
  *
  * @category schemas
@@ -294,3 +444,16 @@ export class ModelAnswered extends S.Opaque<ModelAnswered, { readonly brand: uni
     usage: ModelUsage.pipe(S.annotateKey({ description: "What the call used" }))
   }).pipe($I.annoteSchema("ModelAnswered", { description: "Which model answered, and what the call used" }))
 ) {}
+
+/**
+ * `ModelAnswered` on the wire.
+ *
+ * @category schemas
+ */
+export declare namespace ModelAnswered {
+  export interface Encoded {
+    readonly model: ModelName.Encoded
+    readonly fallback: boolean
+    readonly usage: ModelUsage.Encoded
+  }
+}

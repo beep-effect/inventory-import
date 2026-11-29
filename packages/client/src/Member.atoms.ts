@@ -202,6 +202,13 @@ export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly
   "NotSentElsewhere",
   { reason: S.String }
 ) {}
+/** `NotSentElsewhere` on the wire. */
+export declare namespace NotSentElsewhere {
+  export interface Encoded {
+    readonly _tag: "NotSentElsewhere"
+    readonly reason: string
+  }
+}
 
 /**
  * The write not sent, as the person reads it (`sayError` says its `reason`, under "That did not work"): what happened,

@@ -1395,6 +1395,41 @@ describe("orderings the properties met, pinned", () => {
     ]
     expect(A.map(orderings, broken)).toEqual([O.none(), O.none()])
   })
+
+  it("her decision of a row, made over a closed tab's taken up after she dismissed her own refused one, still counts what she wrote: it is never said as someone else's", () => {
+    // Found on CI (run 46259366904): she keeps a closed tab's "kept", its answer is lost, Save again is refused; she
+    // dismisses that line, takes up another closed tab's decision and decides the row again. Her "kept" on the server
+    // was said as decided since by someone else or another tab.
+    expect(
+      broken([
+        Command.cases.TakeUp.make({ row: "b", to: "out", beside: "another", as: "waiting" }),
+        Command.cases.Settle.make({ row: "b", which: "theirs" }),
+        Command.cases.ServerTakesSave.make({ which: "last" }),
+        Command.cases.SaveFails.make({ which: "last" }),
+        Command.cases.SaveAgain.make({}),
+        Command.cases.SaveRefused.make({ which: "last" }),
+        Command.cases.Settle.make({ row: "b", which: "first" }),
+        Command.cases.TakeUp.make({ row: "b", to: "accepted", beside: "no", as: "waiting" }),
+        Command.cases.Decide.make({ row: "b", to: "acceptedOut" })
+      ])
+    ).toEqual(O.none())
+  })
+
+  it("a closed tab's decision taken up and sent, then refused in another closed tab taken up while it was out, is asked when somebody decided the row since: it is never let go as refused", () => {
+    // Found on a branch: somebody else leaves row a out; a closed tab's "kept" is taken up and sent, and another closed
+    // tab's same "kept", refused there, is taken up while it is out. The answer says the row was decided since, and the
+    // line took the refused one's word for both: deciding the row again let her "kept" go without a word.
+    expect(
+      broken([
+        Command.cases.SomeoneElse.make({ row: "a", to: "out" }),
+        Command.cases.TakeUp.make({ row: "a", to: "kept", beside: "no", as: "landed" }),
+        Command.cases.ServerTakesSave.make({ which: "last" }),
+        Command.cases.TakeUp.make({ row: "a", to: "kept", beside: "no", as: "refused" }),
+        Command.cases.SaveAnswers.make({ which: "last" }),
+        Command.cases.Decide.make({ row: "a", to: "empty" })
+      ])
+    ).toEqual(O.none())
+  })
 })
 
 describe("a save's answer that comes after its draft closed", () => {

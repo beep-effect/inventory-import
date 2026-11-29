@@ -193,9 +193,9 @@ export function getColumnConfigs<TData extends RowData>(columns: readonly Column
 
 export function getConfigInputKey<TData extends RowData>(
   columns: readonly ColumnDef<DataTableFeatures, TData>[],
-  input: DataTableConfigInput = {}
+  config: DataTableConfigInput = {}
 ) {
-  return JSON.stringify({ ...input, columns: getColumnConfigs(columns) })
+  return JSON.stringify({ ...config, columns: getColumnConfigs(columns) })
 }
 
 export function createConfigFromInputKey(key: string) {

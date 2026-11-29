@@ -16,10 +16,13 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { invalidate, makeApiAtoms, provideApi } from "@inventory/client/Api"
 import { provideMember } from "@inventory/client/MemberAtoms"
 
-interface Rows {
+interface RowServerShape {
+  /** The rows, as the server answers them. */
   readonly rows: Effect.Effect<string>
 }
-class RowServer extends Context.Service<RowServer, Rows>()("@inventory/client/test/Member.atoms.test/RowServer") {}
+class RowServer extends Context.Service<RowServer, RowServerShape>()(
+  "@inventory/client/test/Member.atoms.test/RowServer"
+) {}
 
 const settle = Effect.sleep("10 millis")
 
@@ -37,9 +40,9 @@ const memberOf = (organization: string) =>
 const world = () => {
   const signedIn = Atom.make(memberOf("org_prairie"))
   let reads = 0
-  const layer = Layer.succeed(RowServer, {
+  const layer = Layer.sync(RowServer, () => {
     // Answers after a moment, as a server does, so what the screen shows meanwhile can be seen.
-    rows: Effect.sleep("1 millis").pipe(
+    const rows: RowServerShape["rows"] = Effect.sleep("1 millis").pipe(
       Effect.andThen(
         Effect.sync(() => {
           reads++
@@ -47,6 +50,7 @@ const world = () => {
         })
       )
     )
+    return RowServer.of({ rows })
   })
   const api = makeApiAtoms(RowServer)
   const rows = api.query((server) => server.rows, { keep: "unwatched", reactivityKeys: O.some(["rows"]) })

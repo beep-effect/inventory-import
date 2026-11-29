@@ -201,12 +201,14 @@ describe("the codecs", () => {
     })
   )
 
-  const Item = S.Struct({
-    SKU: S.toType(XlsxText),
-    Quantity: S.toType(XlsxNumber),
-    Active: S.toType(S.Union([XlsxBoolean, XlsxBlank])),
-    Counted: S.toType(XlsxDate)
-  })
+  class Item extends S.Opaque<Item, { readonly brand: unique symbol }>()(
+    S.Struct({
+      SKU: S.toType(XlsxText),
+      Quantity: S.toType(XlsxNumber),
+      Active: S.toType(S.Union([XlsxBoolean, XlsxBlank])),
+      Counted: S.toType(XlsxDate)
+    })
+  ) {}
 
   it.effect("one sheet's rows under its first row's headings, through a row schema", () =>
     Effect.gen(function* () {

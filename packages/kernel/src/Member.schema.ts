@@ -76,3 +76,18 @@ export class Member extends S.Opaque<Member, { readonly brand: unique symbol }>(
   /** True when the member's role is at least `minimum` (`hasRole` on their role). */
   static readonly allows = (member: Pick<Member, "role">, minimum: Role): boolean => hasRole(member.role, minimum)
 }
+
+/**
+ * `Member` on the wire.
+ *
+ * @category schemas
+ */
+export declare namespace Member {
+  export interface Encoded {
+    readonly id: MemberId.Encoded
+    readonly name: DisplayName.Encoded
+    readonly role: Role.Encoded
+    readonly organizationId: OrganizationId.Encoded
+    readonly organizationName: DisplayName.Encoded
+  }
+}

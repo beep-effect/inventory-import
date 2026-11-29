@@ -5,20 +5,20 @@
  *
  * @packageDocumentation
  */
-import * as O from "effect/Option"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ModelStatus, ModelAnswered, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import type * as S from "effect/Schema"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelAvailability } from "@inventory/catalog-model/values/ModelAvailability.value"
 import { Answerer } from "@inventory/catalog-model/Answer/Answerer.port"
-import type { ModelQuestion } from "@inventory/catalog-model/Answer/Answerer.port"
+import type { AnswererShape, ModelQuestion } from "@inventory/catalog-model/Answer/Answerer.port"
 
 /** A schema a model answers with: an object on the wire, decoded with no services. */
 type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>
@@ -26,7 +26,7 @@ type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>
 /** A structured answer, and which model gave it (the screen says which one answered). */
 export interface AiAnswer<A> {
   readonly value: A
-  readonly answeredBy: typeof AnsweredBy.cases.Model.Type
+  readonly answeredBy: AnsweredBy.Model
 }
 
 /** True when a model can be asked; with none, a feature goes straight to its rules and takes no call. */
@@ -41,27 +41,41 @@ export const answeredByModel = (answered: ModelAnswered): AiAnswer<unknown>["ans
 export const aiUnavailableOf = (error: ModelUnavailable): AiUnavailable =>
   aiUnavailable({ kind: error.trouble, retryable: error.retryable })
 
+/** What a model is asked through `askModel`: the question, the schema its answer decodes through, and its limits. */
+export interface AskOptions<Sc extends AnswerSchema> {
+  readonly name: string
+  readonly prompt: string
+  readonly system?: string
+  readonly schema: Sc
+  readonly maxOutputTokens?: number
+}
+
 /** One structured answer from the model, worded for the contract. Pass a `S.Struct`: models answer with an object. */
-export const askModel = Effect.fn("Model.ask")(function* <Sc extends AnswerSchema>(
-  openRouter: OpenRouter["Service"],
-  options: {
-    readonly name: string
-    readonly prompt: string
-    readonly system?: string
-    readonly schema: Sc
-    readonly maxOutputTokens?: number
-  }
-) {
-  const prompt = ModelPrompt.make({
-    name: options.name,
-    prompt: options.prompt,
-    system: O.fromUndefinedOr(options.system),
-    maxOutputTokens: O.fromUndefinedOr(options.maxOutputTokens)
+export const askModel: {
+  <Sc extends AnswerSchema>(
+    options: AskOptions<Sc>
+  ): (self: OpenRouter["Service"]) => Effect.Effect<AiAnswer<Sc["Type"]>, AiUnavailable>
+  <Sc extends AnswerSchema>(
+    self: OpenRouter["Service"],
+    options: AskOptions<Sc>
+  ): Effect.Effect<AiAnswer<Sc["Type"]>, AiUnavailable>
+} = dual(
+  2,
+  Effect.fn("Model.ask")(function* <Sc extends AnswerSchema>(
+    self: OpenRouter["Service"],
+    options: AskOptions<Sc>
+  ): Effect.fn.Return<AiAnswer<Sc["Type"]>, AiUnavailable> {
+    const prompt = ModelPrompt.make({
+      name: options.name,
+      prompt: options.prompt,
+      system: O.fromUndefinedOr(options.system),
+      maxOutputTokens: O.fromUndefinedOr(options.maxOutputTokens)
+    })
+    const answer = yield* self.generateObject(prompt, options.schema).pipe(Effect.mapError(aiUnavailableOf))
+    const result: AiAnswer<Sc["Type"]> = { value: answer.value, answeredBy: answeredByModel(answer.answered) }
+    return result
   })
-  const answer = yield* openRouter.generateObject(prompt, options.schema).pipe(Effect.mapError(aiUnavailableOf))
-  const result: AiAnswer<Sc["Type"]> = { value: answer.value, answeredBy: answeredByModel(answer.answered) }
-  return result
-})
+)
 
 /** Whether a model can be asked, in the catalog's words. */
 const availabilityOf = (status: ModelStatus): ModelAvailability => (modelIsOn(status) ? "on" : "off")
@@ -71,20 +85,22 @@ export const AnswererOpenRouter = Layer.effect(
   Answerer,
   Effect.gen(function* () {
     const openRouter = yield* OpenRouter
-    return Answerer.of({
-      status: availabilityOf(openRouter.status),
-      ask: dual(
-        2,
-        Effect.fnUntraced(function* <Sc extends AnswerSchema>(self: ModelQuestion, schema: Sc) {
-          return yield* askModel(openRouter, {
-            name: self.name,
-            prompt: self.prompt,
-            schema,
-            ...R.getSomes({ system: self.system }),
-            ...R.getSomes({ maxOutputTokens: self.maxOutputTokens })
-          })
+    const status: AnswererShape["status"] = availabilityOf(openRouter.status)
+    const ask: AnswererShape["ask"] = dual(
+      2,
+      Effect.fnUntraced(function* <Sc extends AnswerSchema>(
+        self: ModelQuestion,
+        schema: Sc
+      ): Effect.fn.Return<AiAnswer<Sc["Type"]>, AiUnavailable> {
+        return yield* askModel(openRouter, {
+          name: self.name,
+          prompt: self.prompt,
+          schema,
+          ...R.getSomes({ system: self.system }),
+          ...R.getSomes({ maxOutputTokens: self.maxOutputTokens })
         })
-      )
-    })
+      })
+    )
+    return Answerer.of({ status, ask })
   })
 )

@@ -14,6 +14,12 @@ export const Marks = S.Struct({
   marks: S.Array(S.Int).pipe(S.withConstructorDefault(Effect.succeed([]))),
   steps: S.Int
 })
+/** The marks a meter holds, as code holds them. */
+export type Marks = typeof Marks.Type
+/** `Marks` on the wire. */
+export declare namespace Marks {
+  export type Encoded = { readonly marks: ReadonlyArray<number>; readonly steps: number }
+}
 
 /** A listed meter was started. */
 export class Listed extends Domain.Event("Listed", { steps: S.Int }) {}

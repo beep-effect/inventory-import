@@ -15,9 +15,11 @@ import { answerOf, makeApiAtoms, provideApi } from "@inventory/client/Api"
 
 type Facets = { readonly categories: ReadonlyArray<string> }
 
-class Server extends Context.Service<Server, { readonly facets: Effect.Effect<Facets> }>()(
-  "@inventory/client/test/Answer.atoms.test/Server"
-) {}
+interface ServerShape {
+  /** The facets of the items, as the server answers them. */
+  readonly facets: Effect.Effect<Facets>
+}
+class Server extends Context.Service<Server, ServerShape>()("@inventory/client/test/Answer.atoms.test/Server") {}
 
 const settle = Effect.sleep("15 millis")
 
@@ -40,11 +42,12 @@ describe("what is built from a read's answer", () => {
     Effect.gen(function* () {
       let asked = 0
       let categories: ReadonlyArray<string> = ["packaging", "supplies"]
-      const layer = Layer.succeed(Server, {
-        facets: Effect.sync(() => {
+      const layer = Layer.sync(Server, () => {
+        const facets: ServerShape["facets"] = Effect.sync(() => {
           asked++
           return { categories: [...categories] }
         })
+        return Server.of({ facets })
       })
       const read = makeApiAtoms(Server).query({
         keep: "unwatched",

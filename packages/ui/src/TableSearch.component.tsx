@@ -23,10 +23,12 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { Kbd } from "@inventory/ui/components/kbd"
 import { Spinner } from "@inventory/ui/components/spinner"
 
-const SearchText = S.Struct({
-  text: S.String.pipe(S.annotateKey({ description: "The unchanged field spelling" })),
-  search: S.Trim.pipe(S.annotateKey({ description: "The trimmed text asked of the table" }))
-}).annotate({ description: "Both the displayed spelling and the search read at text entry." })
+class SearchText extends S.Opaque<SearchText, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String.pipe(S.annotateKey({ description: "The unchanged field spelling" })),
+    search: S.Trim.pipe(S.annotateKey({ description: "The trimmed text asked of the table" }))
+  }).annotate({ description: "Both the displayed spelling and the search read at text entry." })
+) {}
 const readSearchText = S.decodeOption(SearchText)
 const CommandKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase())).annotate({
   description: "Case-insensitive search shortcut key."

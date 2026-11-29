@@ -37,6 +37,11 @@ export const CsvCell = S.String.check(S.isMaxLength(MAX_TEXT_UNITS)).pipe(
  */
 export type CsvCell = typeof CsvCell.Type
 
+/** `CsvCell` on the wire. */
+export declare namespace CsvCell {
+  export type Encoded = string
+}
+
 /**
  * Whether a cell must be quoted to read back unchanged: it holds the delimiter, a quote, a carriage return or a line
  * feed, or starts with a byte-order mark (which a reader strips at the start of a file).
@@ -81,6 +86,11 @@ export const CsvRecord = S.NonEmptyArray(CsvCell.annotateKey({ description: "One
  */
 export type CsvRecord = typeof CsvRecord.Type
 
+/** `CsvRecord` on the wire. */
+export declare namespace CsvRecord {
+  export type Encoded = A.NonEmptyReadonlyArray<CsvCell.Encoded>
+}
+
 /**
  * Whether a record is a blank line's: exactly one empty cell.
  *
@@ -122,6 +132,13 @@ export class CsvTable extends S.Opaque<CsvTable, { readonly brand: unique symbol
     })
 }
 
+/** `CsvTable` on the wire. */
+export declare namespace CsvTable {
+  export interface Encoded {
+    readonly records: ReadonlyArray<CsvRecord.Encoded>
+  }
+}
+
 /**
  * One record in a stream, with where it was and how it ended.
  *
@@ -135,3 +152,13 @@ export class CsvRecordSlice extends S.Opaque<CsvRecordSlice, { readonly brand: u
     end: CsvRecordEnd.pipe(S.annotateKey({ description: "How the record ended" }))
   }).pipe($I.annoteSchema("CsvRecordSlice", { description: "One record in a stream and where it was" }))
 ) {}
+
+/** `CsvRecordSlice` on the wire. */
+export declare namespace CsvRecordSlice {
+  export interface Encoded {
+    readonly cells: CsvRecord.Encoded
+    readonly record: CsvIndex.Encoded
+    readonly span: CsvTextSpan.Encoded
+    readonly end: CsvRecordEnd.Encoded
+  }
+}

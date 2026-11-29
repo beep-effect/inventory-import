@@ -22,6 +22,15 @@ export class Closed extends Domain.Event("Closed", { by: S.String }) {}
 
 /** Every event of a ticket, told by its `_tag`. */
 export const TicketEvent = S.Union([Opened, Noted, Closed]).pipe(S.toTaggedUnion("_tag"))
+/** An event of a ticket. */
+export type TicketEvent = typeof TicketEvent.Type
+/** `TicketEvent` on the wire. */
+export declare namespace TicketEvent {
+  export type Encoded =
+    | { readonly _tag: "Opened"; readonly title: string }
+    | { readonly _tag: "Noted" }
+    | { readonly _tag: "Closed"; readonly by: string }
+}
 
 /** The ticket is not in the state the command needs. */
 export class NotNow extends Domain.Rejection("NotNow", {}) {}
@@ -52,9 +61,24 @@ export class Close extends Domain.Command("Close", {
 
 /** Who closed a ticket: a name, never the empty text. */
 export const Name = S.String.check(S.isMinLength(1))
+/** A name, as code holds it. */
+export type Name = typeof Name.Type
+/** `Name` on the wire. */
+export declare namespace Name {
+  export type Encoded = string
+}
 
 /** Every command of a ticket, told by its `_tag`. */
 export const TicketCommand = S.Union([Open, Note, Close]).pipe(S.toTaggedUnion("_tag"))
+/** A command of a ticket. */
+export type TicketCommand = typeof TicketCommand.Type
+/** `TicketCommand` on the wire. */
+export declare namespace TicketCommand {
+  export type Encoded =
+    | { readonly _tag: "Open"; readonly ticketId: string; readonly title: string }
+    | { readonly _tag: "Note"; readonly ticketId: string }
+    | { readonly _tag: "Close"; readonly ticketId: string; readonly by: string }
+}
 
 const Title = S.String.check(S.isMaxLength(20))
 const Notes = S.Int.check(S.isBetween({ minimum: 0, maximum: 3 }))
@@ -65,8 +89,29 @@ export const TicketState = S.Union([
   S.Struct({ status: S.Literal("Open"), title: Title, notes: Notes }),
   S.Struct({ status: S.Literal("Closed"), title: Title, notes: Notes, by: S.String })
 ]).pipe(S.toTaggedUnion("status"))
-
-type TicketState = typeof TicketState.Type
+/** What a ticket is, as code holds it. */
+export type TicketState = typeof TicketState.Type
+/** Each case of `TicketState`, and `TicketState` on the wire. */
+export declare namespace TicketState {
+  export type New = Extract<TicketState, { readonly status: "New" }>
+  export type Open = Extract<TicketState, { readonly status: "Open" }>
+  export type Closed = Extract<TicketState, { readonly status: "Closed" }>
+  export type Encoded = New.Encoded | Open.Encoded | Closed.Encoded
+  export namespace New {
+    export type Encoded = { readonly status: "New" }
+  }
+  export namespace Open {
+    export type Encoded = { readonly status: "Open"; readonly title: string; readonly notes: number }
+  }
+  export namespace Closed {
+    export type Encoded = {
+      readonly status: "Closed"
+      readonly title: string
+      readonly notes: number
+      readonly by: string
+    }
+  }
+}
 
 const isOpened = S.is(Opened)
 const notesOf = TicketState.match({ New: () => 0, Open: (open) => open.notes, Closed: (closed) => closed.notes })
