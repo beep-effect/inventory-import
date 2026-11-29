@@ -271,7 +271,9 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
   }
   // The `value` the stepper was last drawn with, which its store has taken.
   let followed: string | undefined
-  const filed = MutableHashMap.empty<HTMLElement, FiledStep>()
+  // Keyed by the step's value, never by its element: Effect hashes an object by its fields, and an element's reach
+  // React's whole tree (the page froze on the first draw).
+  const filed = MutableHashMap.empty<string, FiledStep>()
 
   const stateAtom = (initial: string): Atom.Writable<StoreState> => {
     if (state !== null) return state
@@ -386,13 +388,13 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
       itemKeep(value)([completed, disabled, userRef], () => (element) => {
         const detach = attachRef(userRef, element)
         if (element !== null) {
-          MutableHashMap.set(filed, element, { element, value, completed, disabled })
+          MutableHashMap.set(filed, value, { element, value, completed, disabled })
           settle()
         }
         return () => {
           detach()
-          if (element !== null) {
-            MutableHashMap.remove(filed, element)
+          if (element !== null && O.exists(MutableHashMap.get(filed, value), (entry) => entry.element === element)) {
+            MutableHashMap.remove(filed, value)
             settle()
           }
         }
@@ -444,7 +446,8 @@ interface ListInstance {
 
 function makeList(registry: AtomRegistry.AtomRegistry): ListInstance {
   const focusableItemCount = Atom.make(0).pipe(Atom.setIdleTTL("1 second"))
-  const filed = MutableHashMap.empty<TriggerElement, ItemData>()
+  // Keyed by the trigger's id, never by its element (as the stepper's steps are).
+  const filed = MutableHashMap.empty<string, ItemData>()
   const pressedWithMouse = MutableHashSet.empty<string>()
   let isClickFocus = false
 
@@ -486,13 +489,13 @@ function makeList(registry: AtomRegistry.AtomRegistry): ListInstance {
       triggerKeep(id)([value, active, disabled, userRef], () => (element) => {
         const detach = attachRef(userRef, element)
         if (element !== null) {
-          MutableHashMap.set(filed, element, { id, element, value, active, disabled })
+          MutableHashMap.set(filed, id, { id, element, value, active, disabled })
           settle()
         }
         return () => {
           detach()
-          if (element !== null) {
-            MutableHashMap.remove(filed, element)
+          if (element !== null && O.exists(MutableHashMap.get(filed, id), (entry) => entry.element === element)) {
+            MutableHashMap.remove(filed, id)
             settle()
           }
         }

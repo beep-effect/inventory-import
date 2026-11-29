@@ -313,3 +313,60 @@ measurements; a press while offline or from a second tab.
 
 Screenshots (in the primary clone's `.scratch/shots/`, where the qa browser writes): `29aa32a5-01-review-kept-1440.png`
 (worth keeping), `29aa32a5-02-result-1440.png`, `29aa32a5-03-review-390.png`.
+
+## 2026-11-29: kit batch 4 in atoms, Stepper, FileUpload, Tour, ActionBar (commit a4ef110b, branch chore/atoms-batch-4)
+
+Dev server on 5174 from the worktree, fresh database (`bun run db:reset`), the qa agent's own headless browser
+(`playwright-qa`) plus a standalone playwright-core script for the hang. `/gallery/kit` is the uncommitted throwaway
+page. For comparison, the primary checkout (main, 32365048) ran on 5175 for one page load, then was stopped.
+
+**What I did and read.**
+
+1. Import page (`/`), 1440 × 900: the page shows "Inventory import" and the "Loading who you are" placeholder, then
+   the tab stops answering. Every Playwright call to the page times out (30 s, then 30 min). Reproduced three times,
+   after a restart and on a fresh database. Paused in the debugger after 4 s: the main thread is 640+ frames deep in
+   Effect's `Hash.structure` / `structureKeys` / `hashUnordered`, entered from `MutableHashMap.set` in
+   `packages/ui/src/components/stepper.tsx` (the step item's ref callback, `MutableHashMap.set(filed, element, ...)`,
+   line 389; `triggerRef` at line 489 does the same), called from React's `commitAttachRef`. The map is keyed by
+   `HTMLElement`, and Effect hashes a plain object by walking its keys, so it walks React's `__reactFiber$...`
+   expando into the whole fiber tree. A renderer process sat at 94 % CPU for 33 minutes until I ended it.
+   Main on 5175: the same page loads in under 1 s and reads "Import 1 Upload 2 3 4". The Stepper part was not
+   testable beyond this.
+2. FileUpload: lives only on the import page, which never draws. Not testable.
+3. Tour (`/gallery/kit`, 1440 × 900): focused "Show me around", Enter: focus on "Close tour" inside the step,
+   "First / Step one of three. / 1 / 3", status "tour open: true", ring 28,277 71 × 44 around First (32,281 63 × 36).
+   Tab cycles Close tour, Skip tour, Next step, Close tour (Previous is disabled on step 1); Shift+Tab cycles back,
+   never leaving the step. Next: "2 / 3", ring 28,409 89 × 44 around Second; Tab now includes Previous step. Next:
+   "3 / 3", the button reads Finish, step above Third, ring 28,541. Previous: back to 2; Next: 3; Finish: status
+   "tour open: false", focus on "Show me around". Open again: "1 / 3". Close (X), Escape, Skip each close it with
+   focus back on "Show me around"; Escape a second time with it closed changes nothing. Reopened after a close at
+   step 2, it opens at step 2 (only Finish rewinds to 1; the pre-change code does the same). A click outside the
+   step closes it (dismissible by default, as before). Scroll is locked while open (body overflow hidden, wheel does
+   nothing) and restored on close, three open/close cycles in a row. `scrollTo(0,120)` with a 420-high window: step
+   and ring move up by 120. Moving the target 400 px with no resize: the step follows at once, the ring follows at
+   the next resize or scroll (the pre-change code listens to the same two events).
+4. ActionBar (`/gallery/kit`): Enter on "Open the bar": status "open: true", bar at the foot (530–910 × 838–884).
+   Tab from the opener passes the tour's focus guard span and the react-grab dev overlay, then reaches "Close", then
+   "Keep open" (its tabindex turns 0). ArrowRight: Leave out, Export, Keep open (wraps). End: Export, Home: Keep
+   open, ArrowLeft from Keep open: Export. Shift+Tab from Leave out: Close; Tab: Leave out (the last focused).
+   Enter on Keep open: "Last action: Keep open · open: true"; Enter on Export: "Export", still open; Space on Keep
+   open works too. Enter on Leave out: "Last action: Leave out · open: false", bar gone. Escape closes it; Escape
+   again does nothing. Enter and a click on the X close it. A click outside leaves it open. At 390 × 844 the bar sits
+   8–382 px, nothing past the right edge (`[]`).
+
+Console on `/gallery/kit` over parts 3 and 4: 0 errors, 0 warnings. On `/` nothing is logged: the thread never
+returns to log.
+
+Step 6 measures were not run: the review screen never draws.
+
+| # | Harm | Steps | Expected | What happened |
+| --- | --- | --- | --- | --- |
+| 1 | Blocks the whole import | Sign in (dev), open `/` | The import page, "1 Upload 2 3 4" | The page freezes on "Loading who you are"; the tab never answers again. Main thread stuck in `Hash.structure` from `MutableHashMap.set(filed, element, …)` in `stepper.tsx` (lines 389 and 489), keyed by a DOM element. Main loads the same page in under 1 s. |
+| 2 | Low, not from this change | `/gallery/kit`, Tab from the page start or from "Open the bar" | The next control | Two invisible `span[data-tour-focus-guard]` tab stops sit in `<body>` while the tour is closed, because the steps stay mounted in the portal. The pre-change code mounts them the same way. |
+| 3 | Low, not from this change | Tour step 3 | The Finish button named Finish | Its accessible name is "Next step" while it reads "Finish". Upstream labelling, unchanged. |
+| 4 | Cosmetic, page-only | Tour step at 1440 | "1 / 3" on one line | The counter is 24 px wide in the throwaway footer and wraps to "1 /" over "3". From the gallery page's layout, not the kit. |
+
+Not tested: the whole Stepper (numbers, ticks, `aria-posinset`, clicks, address, Back, keyboard, the `/?import=`
+case), the whole FileUpload (click, keyboard, drag-over, drop, .png refusal, two files, same file twice, progress),
+step 6 measures, dark theme, and the tour and bar against main side by side (the gallery page exists only in this
+worktree; the comparisons above were made against the pre-change source, `git show HEAD~1`).
