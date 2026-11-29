@@ -16,6 +16,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import {
   Act,
+  ActPart,
   CellMark,
   ColumnMatch,
   HeldRow,
@@ -25,7 +26,6 @@ import {
   ReadyRow
 } from "@inventory/review/ReviewTypes"
 import type {
-  ActPart,
   Counts,
   FixGroup,
   ProblemKind,
@@ -622,13 +622,18 @@ export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>):
     A.map(written, (one) => one.patch),
     samePatch
   )
-  return A.map(patches, (patch) => ({
-    patch,
-    rows: A.map(
-      A.filter(written, (one) => samePatch(one.patch, patch)),
-      (one) => one.row
+  return A.map(patches, (patch) =>
+    ActPart.make(
+      {
+        patch,
+        rows: A.map(
+          A.filter(written, (one) => samePatch(one.patch, patch)),
+          (one) => one.row
+        )
+      },
+      { disableChecks: true }
     )
-  }))
+  )
 }
 
 /**

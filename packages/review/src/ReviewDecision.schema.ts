@@ -35,6 +35,14 @@ export const RowKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
  * @category models
  */
 export type RowKey = typeof RowKey.Type
+/**
+ * `RowKey` as it is stored.
+ *
+ * @category models
+ */
+export declare namespace RowKey {
+  export type Encoded = string
+}
 
 /**
  * A column's id as the caller gives it ("unitCost").
@@ -51,6 +59,14 @@ export const ColumnKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pip
  * @category models
  */
 export type ColumnKey = typeof ColumnKey.Type
+/**
+ * `ColumnKey` as it is stored.
+ *
+ * @category models
+ */
+export declare namespace ColumnKey {
+  export type Encoded = string
+}
 
 /**
  * A value the person typed, as text: at most a spreadsheet cell's 32,767 characters.
@@ -67,6 +83,14 @@ export const CellText = S.String.check(S.isMaxLength(32767)).pipe(
  * @category models
  */
 export type CellText = typeof CellText.Type
+/**
+ * `CellText` as it is stored.
+ *
+ * @category models
+ */
+export declare namespace CellText {
+  export type Encoded = string
+}
 
 /**
  * Where a row stands by the person's own word: open (nothing said), kept over the rows that share its key, or left
@@ -77,6 +101,21 @@ export type CellText = typeof CellText.Type
 export const RowPlaceKind = LiteralKit(["open", "kept", "leftOut"]).pipe(
   $I.annoteSchema("RowPlaceKind", { description: "open, kept over its rivals, or left out" })
 )
+
+/**
+ * The decoded value of `RowPlaceKind`.
+ *
+ * @category models
+ */
+export type RowPlaceKind = typeof RowPlaceKind.Type
+/**
+ * `RowPlaceKind` as it is stored.
+ *
+ * @category models
+ */
+export declare namespace RowPlaceKind {
+  export type Encoded = "open" | "kept" | "leftOut"
+}
 
 class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("open") }).pipe($I.annoteSchema("Open", { description: "The person has not placed the row" }))
@@ -113,6 +152,36 @@ export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(Open, Kept, Lef
  * @category models
  */
 export type RowPlace = typeof RowPlace.Type
+/**
+ * Each case of `RowPlace`, and `RowPlace` as it is stored.
+ *
+ * @category models
+ */
+export declare namespace RowPlace {
+  /** Nothing said about the row's place. */
+  export type Open = Extract<RowPlace, { readonly kind: "open" }>
+  /** Kept over its rivals. */
+  export type Kept = Extract<RowPlace, { readonly kind: "kept" }>
+  /** Left out by the person. */
+  export type LeftOut = Extract<RowPlace, { readonly kind: "leftOut" }>
+  export type Encoded = Open.Encoded | Kept.Encoded | LeftOut.Encoded
+  export namespace Open {
+    export interface Encoded {
+      readonly kind: "open"
+    }
+  }
+  export namespace Kept {
+    export interface Encoded {
+      readonly kind: "kept"
+    }
+  }
+  export namespace LeftOut {
+    export interface Encoded {
+      readonly kind: "leftOut"
+      readonly wasKept: boolean
+    }
+  }
+}
 
 /** Nothing said about the row's place. */
 export const open: RowPlace = Open.make({ kind: "open" })
@@ -176,66 +245,90 @@ export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: u
   static readonly decidedByPerson = (decision: O.Option<ReviewDecision>): boolean =>
     O.exists(decision, (decision) => !ReviewDecision.isEmpty(decision))
 }
-
 /**
- * A decision as drafts have always stored it: flags and lists whose keys are left out when they say nothing.
- *
- * @category schemas
- */
-export const DecisionFlags = S.Struct({
-  out: S.Boolean.pipe(
-    S.annotateKey({ description: "True: left out" }),
-    S.optionalKey,
-    S.decodeTo(S.Boolean, {
-      decode: SchemaGetter.withDefault(Effect.succeed(false)),
-      encode: SchemaGetter.transformOptional(O.filter((value) => value))
-    }),
-    S.withConstructorDefault(Effect.succeed(false))
-  ),
-  kept: S.Boolean.pipe(
-    S.annotateKey({ description: "True: kept over its rivals (or before being left out)" }),
-    S.optionalKey,
-    S.decodeTo(S.Boolean, {
-      decode: SchemaGetter.withDefault(Effect.succeed(false)),
-      encode: SchemaGetter.transformOptional(O.filter((value) => value))
-    }),
-    S.withConstructorDefault(Effect.succeed(false))
-  ),
-  accepted: S.Array(ColumnKey).pipe(
-    S.annotateKey({ description: "Columns whose fix was accepted" }),
-    S.optionalKey,
-    S.decodeTo(S.Array(ColumnKey), {
-      decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
-      encode: SchemaGetter.transformOptional(O.filter((value) => !A.isReadonlyArrayEmpty(value)))
-    }),
-    S.withConstructorDefault(Effect.succeed([]))
-  ),
-  reverted: S.Array(ColumnKey).pipe(
-    S.annotateKey({ description: "Columns whose fix was undone" }),
-    S.optionalKey,
-    S.decodeTo(S.Array(ColumnKey), {
-      decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
-      encode: SchemaGetter.transformOptional(O.filter((value) => !A.isReadonlyArrayEmpty(value)))
-    }),
-    S.withConstructorDefault(Effect.succeed([]))
-  ),
-  edits: S.Record(ColumnKey, CellText).pipe(
-    S.annotateKey({ description: "Values typed, by column" }),
-    S.optionalKey,
-    S.decodeTo(S.Record(ColumnKey, CellText), {
-      decode: SchemaGetter.withDefault(Effect.succeed({})),
-      encode: SchemaGetter.transformOptional(O.filter((value) => !R.isEmptyRecord(value)))
-    }),
-    S.withConstructorDefault(Effect.succeed({}))
-  )
-}).pipe($I.annoteSchema("DecisionFlags", { description: "A decision as drafts store it" }))
-
-/**
- * The stored form of a decision. `{ out: true, kept: true }` is a kept row the person then left out.
+ * `ReviewDecision` as it is stored.
  *
  * @category models
  */
-export type DecisionFlags = typeof DecisionFlags.Type
+export declare namespace ReviewDecision {
+  export interface Encoded {
+    readonly place: RowPlace.Encoded
+    readonly accepted: ReadonlyArray<ColumnKey.Encoded>
+    readonly reverted: ReadonlyArray<ColumnKey.Encoded>
+    readonly edits: { readonly [column: string]: CellText.Encoded }
+  }
+}
+
+/**
+ * A decision as drafts have always stored it: flags and lists whose keys are left out when they say nothing.
+ * `{ out: true, kept: true }` is a kept row the person then left out.
+ *
+ * @category schemas
+ */
+export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: unique symbol }>()(
+  S.Struct({
+    out: S.Boolean.pipe(
+      S.annotateKey({ description: "True: left out" }),
+      S.optionalKey,
+      S.decodeTo(S.Boolean, {
+        decode: SchemaGetter.withDefault(Effect.succeed(false)),
+        encode: SchemaGetter.transformOptional(O.filter((value) => value))
+      }),
+      S.withConstructorDefault(Effect.succeed(false))
+    ),
+    kept: S.Boolean.pipe(
+      S.annotateKey({ description: "True: kept over its rivals (or before being left out)" }),
+      S.optionalKey,
+      S.decodeTo(S.Boolean, {
+        decode: SchemaGetter.withDefault(Effect.succeed(false)),
+        encode: SchemaGetter.transformOptional(O.filter((value) => value))
+      }),
+      S.withConstructorDefault(Effect.succeed(false))
+    ),
+    accepted: S.Array(ColumnKey).pipe(
+      S.annotateKey({ description: "Columns whose fix was accepted" }),
+      S.optionalKey,
+      S.decodeTo(S.Array(ColumnKey), {
+        decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
+        encode: SchemaGetter.transformOptional(O.filter((value) => !A.isReadonlyArrayEmpty(value)))
+      }),
+      S.withConstructorDefault(Effect.succeed([]))
+    ),
+    reverted: S.Array(ColumnKey).pipe(
+      S.annotateKey({ description: "Columns whose fix was undone" }),
+      S.optionalKey,
+      S.decodeTo(S.Array(ColumnKey), {
+        decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
+        encode: SchemaGetter.transformOptional(O.filter((value) => !A.isReadonlyArrayEmpty(value)))
+      }),
+      S.withConstructorDefault(Effect.succeed([]))
+    ),
+    edits: S.Record(ColumnKey, CellText).pipe(
+      S.annotateKey({ description: "Values typed, by column" }),
+      S.optionalKey,
+      S.decodeTo(S.Record(ColumnKey, CellText), {
+        decode: SchemaGetter.withDefault(Effect.succeed({})),
+        encode: SchemaGetter.transformOptional(O.filter((value) => !R.isEmptyRecord(value)))
+      }),
+      S.withConstructorDefault(Effect.succeed({}))
+    )
+  }).pipe($I.annoteSchema("DecisionFlags", { description: "A decision as drafts store it" }))
+) {}
+
+/**
+ * The stored form of a decision: each part that says nothing is left out.
+ *
+ * @category models
+ */
+export declare namespace DecisionFlags {
+  export interface Encoded {
+    readonly out?: boolean
+    readonly kept?: boolean
+    readonly accepted?: ReadonlyArray<ColumnKey.Encoded>
+    readonly reverted?: ReadonlyArray<ColumnKey.Encoded>
+    readonly edits?: { readonly [column: string]: CellText.Encoded }
+  }
+}
 
 /** A decision's parts, as both its decoded and its encoded side have them. */
 type DecisionParts = {
@@ -246,7 +339,7 @@ type DecisionParts = {
 }
 
 /** The flags of a decision: the stored form, every empty part left out. */
-export const toFlags = (decision: DecisionParts): typeof DecisionFlags.Encoded => ({
+export const toFlags = (decision: DecisionParts): DecisionFlags.Encoded => ({
   ...(RowPlace.guards.leftOut(decision.place) ? { out: true } : {}),
   ...(RowPlace.guards.kept(decision.place) || (RowPlace.guards.leftOut(decision.place) && decision.place.wasKept)
     ? { kept: true }
@@ -274,7 +367,7 @@ export const ReviewDecisionFromFlags = DecisionFlags.pipe(
   S.decodeTo(
     ReviewDecision,
     SchemaTransformation.transform({
-      decode: (flags): (typeof ReviewDecision)["Encoded"] => ({
+      decode: (flags): ReviewDecision.Encoded => ({
         place:
           flags.out === true
             ? { kind: "leftOut", wasKept: flags.kept === true }
@@ -285,15 +378,35 @@ export const ReviewDecisionFromFlags = DecisionFlags.pipe(
         reverted: flags.reverted,
         edits: flags.edits
       }),
-      encode: (decision) => ({
-        out: RowPlace.guards.leftOut(decision.place),
-        kept:
-          RowPlace.guards.kept(decision.place) || (RowPlace.guards.leftOut(decision.place) && decision.place.wasKept),
-        accepted: decision.accepted,
-        reverted: decision.reverted,
-        edits: decision.edits
-      })
+      encode: (decision) =>
+        DecisionFlags.make(
+          {
+            out: RowPlace.guards.leftOut(decision.place),
+            kept:
+              RowPlace.guards.kept(decision.place) ||
+              (RowPlace.guards.leftOut(decision.place) && decision.place.wasKept),
+            accepted: decision.accepted,
+            reverted: decision.reverted,
+            edits: decision.edits
+          },
+          { disableChecks: true }
+        )
     })
   ),
   $I.annoteSchema("ReviewDecisionFromFlags", { description: "A decision, stored as the flags drafts hold" })
 )
+
+/**
+ * The decoded value of `ReviewDecisionFromFlags`: a decision.
+ *
+ * @category models
+ */
+export type ReviewDecisionFromFlags = typeof ReviewDecisionFromFlags.Type
+/**
+ * `ReviewDecisionFromFlags` as it is stored: the decision's flags.
+ *
+ * @category models
+ */
+export declare namespace ReviewDecisionFromFlags {
+  export type Encoded = DecisionFlags.Encoded
+}

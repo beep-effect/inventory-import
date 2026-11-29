@@ -112,25 +112,30 @@ export class ProblemKind extends S.Opaque<ProblemKind, { readonly brand: unique 
 ) {}
 
 /** A file column offered for a field that found none, with a few of its values. */
-export const ColumnCandidate = S.Struct({
-  source: S.String.pipe(S.annotateKey({ description: "The file column's heading" })),
-  samples: S.Array(S.String).pipe(S.annotateKey({ description: "A few of that column's values" }))
-}).pipe($I.annoteSchema("ColumnCandidate", { description: "A file column offered for a field that found none" }))
+export class ColumnCandidate extends S.Opaque<ColumnCandidate, { readonly brand: unique symbol }>()(
+  S.Struct({
+    source: S.String.pipe(S.annotateKey({ description: "The file column's heading" })),
+    samples: S.Array(S.String).pipe(S.annotateKey({ description: "A few of that column's values" }))
+  }).pipe($I.annoteSchema("ColumnCandidate", { description: "A file column offered for a field that found none" }))
+) {}
 
-/** The decoded value of `ColumnCandidate`. */
-export type ColumnCandidate = typeof ColumnCandidate.Type
+class MatchedColumn extends S.Opaque<MatchedColumn, { readonly brand: unique symbol }>()(
+  S.Struct({
+    state: S.tag("matched"),
+    source: S.String.pipe(S.annotateKey({ description: "The file column's heading" })),
+    by: ColumnMatchSource.pipe(S.annotateKey({ description: "What matched it: the heading's name, or a model" })),
+    samples: S.Array(S.String).pipe(S.annotateKey({ description: "A few of that column's values" }))
+  }).pipe($I.annoteSchema("MatchedColumn", { description: "The column was found in the file" }))
+) {}
 
-const MatchedColumn = S.Struct({
-  state: S.tag("matched"),
-  source: S.String.pipe(S.annotateKey({ description: "The file column's heading" })),
-  by: ColumnMatchSource.pipe(S.annotateKey({ description: "What matched it: the heading's name, or a model" })),
-  samples: S.Array(S.String).pipe(S.annotateKey({ description: "A few of that column's values" }))
-}).pipe($I.annoteSchema("MatchedColumn", { description: "The column was found in the file" }))
-
-const UnmatchedColumn = S.Struct({
-  state: S.tag("unmatched"),
-  candidates: S.Array(ColumnCandidate).pipe(S.annotateKey({ description: "The file columns the person may pick from" }))
-}).pipe($I.annoteSchema("UnmatchedColumn", { description: "No file column was found for it" }))
+class UnmatchedColumn extends S.Opaque<UnmatchedColumn, { readonly brand: unique symbol }>()(
+  S.Struct({
+    state: S.tag("unmatched"),
+    candidates: S.Array(ColumnCandidate).pipe(
+      S.annotateKey({ description: "The file columns the person may pick from" })
+    )
+  }).pipe($I.annoteSchema("UnmatchedColumn", { description: "No file column was found for it" }))
+) {}
 
 /**
  * How a column of ours was found in the file. `unmatched` blocks the import until the person picks a source. Branch
@@ -605,13 +610,14 @@ export const Patch = PatchKind.toTaggedUnion("kind")({
 export type Patch = typeof Patch.Type
 
 /** Some rows of a press on several rows, and the one patch each of them got. */
-export const ActPart = S.Struct({
-  patch: Patch.pipe(S.annotateKey({ description: "What the press did to each of these rows" })),
-  rows: S.Array(RowKey).pipe(S.annotateKey({ description: "The rows that got it, in the order the press wrote them" }))
-}).pipe($I.annoteSchema("ActPart", { description: "The rows of one press that got the same patch" }))
-
-/** The decoded value of `ActPart`. */
-export type ActPart = typeof ActPart.Type
+export class ActPart extends S.Opaque<ActPart, { readonly brand: unique symbol }>()(
+  S.Struct({
+    patch: Patch.pipe(S.annotateKey({ description: "What the press did to each of these rows" })),
+    rows: S.Array(RowKey).pipe(
+      S.annotateKey({ description: "The rows that got it, in the order the press wrote them" })
+    )
+  }).pipe($I.annoteSchema("ActPart", { description: "The rows of one press that got the same patch" }))
+) {}
 
 const actStep = Step.pipe(S.annotateKey({ description: "The press this act is: one step, made once" }))
 const actLabel = S.String.pipe(S.annotateKey({ description: "What the press did, in the words its undo says" }))

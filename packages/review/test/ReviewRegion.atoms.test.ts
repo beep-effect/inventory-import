@@ -25,8 +25,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { describe, expect, it, vi } from "vitest"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
-import { Act, Entry, Step } from "@inventory/review/ReviewTypes"
-import type { ActPart, ProblemKind, ReviewRow, ReviewState, RowView } from "@inventory/review/ReviewTypes"
+import { Act, ActPart, Entry, Step } from '@inventory/review/ReviewTypes';
+import type { ProblemKind, ReviewRow, ReviewState, RowView } from '@inventory/review/ReviewTypes';
 import { gridAtom, reasonColumn } from "../src/internal/ReviewGrid.tsx"
 import { regionAtom, regionTableAtom, Wanted } from "../src/ReviewRegion.atoms.ts"
 import { columns, makeRows, problemKinds, recheck } from "./fixtures/fabrication.ts"
@@ -585,7 +585,7 @@ describe("a press handed on as one act", () => {
     expect(act.label).toBe("9 fixes accepted")
     // One part: every row got the same patch, the proposed unit accepted, with no undone rule fix to put back.
     const parts: ReadonlyArray<ActPart> = [
-      { patch: { kind: "accept", column: "unit", lift: false }, rows: group.rowIds }
+      ActPart.make({ patch: { kind: "accept", column: "unit", lift: false }, rows: group.rowIds })
     ]
     expect(act.parts).toEqual(parts)
     // The caller's decisions are the caller's: the region handed the state on and wrote nothing itself.
