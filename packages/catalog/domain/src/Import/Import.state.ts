@@ -44,6 +44,24 @@ const staged = {
   )
 }
 
+/** The fields shared by staged imports on the wire. */
+declare namespace Staged {
+  export interface Encoded {
+    readonly organizationId: string
+    readonly rows: number
+    readonly confirms: number
+    readonly matching: number
+    readonly columns: Columns.Encoded
+    readonly changes: Change.Encoded
+    readonly confirmedAt: Change.Encoded
+    readonly inForce: number
+    readonly replaced: number
+    readonly standing: number
+    readonly lastGroup: Change.Encoded
+    readonly topGroup: Change.Encoded
+  }
+}
+
 /** Where every count of an open import starts. */
 const zero = Effect.succeed(0)
 
@@ -120,20 +138,8 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
 ) {}
 /** `Open` on the wire. */
 export declare namespace Open {
-  export interface Encoded {
+  export interface Encoded extends Staged.Encoded {
     readonly status: "Open"
-    readonly organizationId: string
-    readonly rows: number
-    readonly confirms: number
-    readonly matching: number
-    readonly columns: Columns.Encoded
-    readonly changes: Change.Encoded
-    readonly confirmedAt: Change.Encoded
-    readonly inForce: number
-    readonly replaced: number
-    readonly standing: number
-    readonly lastGroup: Change.Encoded
-    readonly topGroup: Change.Encoded
     readonly suggestions: number
   }
 }
@@ -159,20 +165,8 @@ export class Imported extends S.Opaque<Imported, { readonly brand: unique symbol
 ) {}
 /** `Imported` on the wire. */
 export declare namespace Imported {
-  export interface Encoded {
+  export interface Encoded extends Staged.Encoded {
     readonly status: "Imported"
-    readonly organizationId: string
-    readonly rows: number
-    readonly confirms: number
-    readonly matching: number
-    readonly columns: Columns.Encoded
-    readonly changes: Change.Encoded
-    readonly confirmedAt: Change.Encoded
-    readonly inForce: number
-    readonly replaced: number
-    readonly standing: number
-    readonly lastGroup: Change.Encoded
-    readonly topGroup: Change.Encoded
     readonly created: number
     readonly updated: number
     readonly already: number
@@ -204,20 +198,8 @@ export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symb
 ) {}
 /** `TakenBack` on the wire. */
 export declare namespace TakenBack {
-  export interface Encoded {
+  export interface Encoded extends Staged.Encoded {
     readonly status: "TakenBack"
-    readonly organizationId: string
-    readonly rows: number
-    readonly confirms: number
-    readonly matching: number
-    readonly columns: Columns.Encoded
-    readonly changes: Change.Encoded
-    readonly confirmedAt: Change.Encoded
-    readonly inForce: number
-    readonly replaced: number
-    readonly standing: number
-    readonly lastGroup: Change.Encoded
-    readonly topGroup: Change.Encoded
     readonly removed: number
     readonly kept: number
   }
