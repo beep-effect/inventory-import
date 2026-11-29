@@ -14,6 +14,8 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { columnLetters } from "@beep/xlsx/XlsxAddress"
+
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 
@@ -107,16 +109,7 @@ export const dateText = (parts: {
  * @example columnLetter(0) // "A"
  * @example columnLetter(27) // "AB"
  */
-export const columnLetter = (index: number): string => {
-  let n = index + 1
-  let letters = ""
-  while (n > 0) {
-    const rest = (n - 1) % 26
-    letters = String.fromCharCode(65 + rest) + letters
-    n = Math.floor((n - 1) / 26)
-  }
-  return letters
-}
+export const columnLetter = columnLetters
 
 const isBlank = (row: GridRow): boolean => A.every(row.cells, (cell) => CellType.is.empty(cell.type))
 const filledCount = (row: GridRow): number =>

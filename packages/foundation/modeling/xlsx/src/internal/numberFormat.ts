@@ -287,68 +287,91 @@ const firstSection = (code: string): readonly [section: string, sections: number
   return [cut === -1 ? code : Str.slice(0, cut)(code), sections]
 }
 
+/** Reads quoted, escaped, spaced or bare text in a date section. */
+const dateTextFrom = (section: string, at: number, c: string): O.Option<readonly [text: string, next: number]> => {
+  if (c === '"') {
+    let end = at + 1
+    while (end < section.length && section[end] !== '"') end += 1
+    return O.some([Str.slice(at + 1, end)(section), end + 1])
+  }
+  if (c === "\\") return O.some([section[at + 1] ?? "", at + 2])
+  if (c === "_") return O.some([" ", at + 2])
+  if (Str.includes(c)(dateLiteral) || Str.includes(c)("cfijklopqrtuvwxzP")) return O.some([c, at + 1])
+  return O.none()
+}
+
+/** Reads a meridiem or the literal A that starts it. */
+const meridiemFrom = (section: string, at: number, c: string): readonly [token: DateToken, next: number] => {
+  const upper = Str.toUpperCase(Str.slice(at, at + 5)(section))
+  if (upper === "AM/PM") return [DateToken.cases.ampm.make({ short: false, am: "AM", pm: "PM" }), at + 5]
+  if (Str.startsWith("A/P")(upper)) {
+    return [DateToken.cases.ampm.make({ short: true, am: c, pm: section[at + 2] ?? "P" }), at + 3]
+  }
+  return [DateToken.cases.text.make({ v: c }), at + 1]
+}
+
+const isDateTokenLetter = (letter: string): letter is "a" | "y" | "m" | "d" | "h" | "s" =>
+  letter === "a" || letter === "y" || letter === "m" || letter === "d" || letter === "h" || letter === "s"
+
+/** Reads a meridiem or a run of one calendar letter, treating a month after an hour as minutes. */
+const dateLetterFrom = (
+  section: string,
+  at: number,
+  letter: "a" | "y" | "m" | "d" | "h" | "s",
+  last: string
+): readonly [token: DateToken, next: number] => {
+  if (letter === "a") return meridiemFrom(section, at, Str.slice(at, at + 1)(section))
+  let end = at + 1
+  while (end < section.length && Str.toLowerCase(section[end] ?? "") === letter) end += 1
+  const field = letter === "m" && last === "h" ? "M" : letter
+  return [DateToken.cases[field].make({ n: end - at }), end]
+}
+
+/** A month letter just before seconds is minutes, as in "mm:ss". */
+const resolveMinutes = (tokens: Array<DateToken>): void => {
+  let after = ""
+  for (let k = tokens.length - 1; k >= 0; k -= 1) {
+    const token = tokens[k]
+    if (token === undefined || token.t === "text" || token.t === "ampm") continue
+    if (token.t === "m" && after === "s") tokens[k] = DateToken.cases.M.make({ n: token.n })
+    else after = token.t
+  }
+}
+
 /** The tokens of a date format, or None when it holds something this package does not render. */
 const dateTokens = (section: string): O.Option<ReadonlyArray<DateToken>> => {
-  const out: Array<DateToken> = []
+  const tokens: Array<DateToken> = []
   let last = ""
   let i = 0
   while (i < section.length) {
-    const c = section[i] ?? ""
-    const lower = Str.toLowerCase(c)
-    if (c === '"') {
-      let j = i + 1
-      while (j < section.length && section[j] !== '"') j += 1
-      out.push(DateToken.cases.text.make({ v: Str.slice(i + 1, j)(section) }))
-      i = j + 1
-    } else if (c === "\\") {
-      out.push(DateToken.cases.text.make({ v: section[i + 1] ?? "" }))
+    const c = Str.slice(i, i + 1)(section)
+    if (c === "*") {
       i += 2
-    } else if (c === "_") {
-      out.push(DateToken.cases.text.make({ v: " " }))
-      i += 2
-    } else if (c === "*") i += 2
-    else if (c === "[") {
+      continue
+    }
+    if (c === "[") {
       const end = blockEnd(section, i)
       if (elapsed.test(Str.slice(i, end)(section))) return O.none()
       i = end
-    } else if (lower === "a") {
-      const upper = Str.toUpperCase(Str.slice(i, i + 5)(section))
-      if (upper === "AM/PM") {
-        out.push(DateToken.cases.ampm.make({ short: false, am: "AM", pm: "PM" }))
-        i += 5
-      } else if (Str.startsWith("A/P")(upper)) {
-        out.push(DateToken.cases.ampm.make({ short: true, am: c, pm: section[i + 2] ?? "P" }))
-        i += 3
-      } else {
-        out.push(DateToken.cases.text.make({ v: c }))
-        i += 1
-      }
-      last = "a"
-    } else if (isDateLetter(lower)) {
-      let j = i + 1
-      while (j < section.length && Str.toLowerCase(section[j] ?? "") === lower) j += 1
-      const field = lower === "m" && last === "h" ? "M" : lower
-      out.push(DateToken.cases[field].make({ n: j - i }))
+      continue
+    }
+    const lower = Str.toLowerCase(c)
+    if (isDateTokenLetter(lower)) {
+      const [token, next] = dateLetterFrom(section, i, lower, last)
+      tokens.push(token)
       last = lower
-      i = j
-    } else if (Str.includes(c)(dateLiteral) || Str.includes(c)("cfijklopqrtuvwxzP")) {
-      out.push(DateToken.cases.text.make({ v: c }))
-      i += 1
-    } else return O.none()
+      i = next
+      continue
+    }
+    const literal = dateTextFrom(section, i, c)
+    if (O.isNone(literal)) return O.none()
+    const [v, next] = literal.value
+    tokens.push(DateToken.cases.text.make({ v }))
+    i = next
   }
-  // A month letter just before seconds is minutes: "mm:ss".
-  let after = ""
-  for (let k = out.length - 1; k >= 0; k -= 1) {
-    const token = out[k]
-    if (token === undefined || token.t === "text" || token.t === "ampm") continue
-    if (token.t === "m" && after === "s") out[k] = DateToken.cases.M.make({ n: token.n })
-    else after = token.t
-  }
-  return O.some(out)
+  resolveMinutes(tokens)
+  return O.some(tokens)
 }
-
-const isDateLetter = (letter: string): letter is "y" | "m" | "d" | "h" | "s" =>
-  letter === "y" || letter === "m" || letter === "d" || letter === "h" || letter === "s"
 
 const padded = (value: number, width: number): string => Str.padStart(width, "0")(String(value))
 
