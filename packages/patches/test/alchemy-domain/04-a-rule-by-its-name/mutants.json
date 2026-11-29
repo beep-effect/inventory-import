@@ -1,0 +1,33 @@
+{
+  "package": "@alchemy.run/domain",
+  "mutants": [
+    {
+      "key": "decision-rule-reference-text",
+      "file": "lib/Prove/internal/Lock.js",
+      "old": "                kind: \"transition\",\n                source: ruleText(modules, definition, node),",
+      "new": "                kind: \"transition\",\n                source: Paths.textOf(definition, node),",
+      "why": "reads the decision transition reference instead of its declaration"
+    },
+    {
+      "key": "model-rule-reference-text",
+      "file": "lib/Prove/internal/Lock.js",
+      "old": "                        kind: key === \"invariants\" ? \"model invariant\" : key,\n                        source: ruleText(modules, definition, node),",
+      "new": "                        kind: key === \"invariants\" ? \"model invariant\" : key,\n                        source: Paths.textOf(definition, node),",
+      "why": "reads the model invariant reference instead of its declaration"
+    },
+    {
+      "key": "relation-rule-reference-text",
+      "file": "lib/Prove/internal/Lock.js",
+      "old": "                        kind: \"relation\",\n                        source: ruleText(modules, definition, node),",
+      "new": "                        kind: \"relation\",\n                        source: Paths.textOf(definition, node),",
+      "why": "reads the relation holds reference instead of its declaration"
+    },
+    {
+      "key": "local-rule-reference-text",
+      "file": "lib/Prove/internal/Lock.js",
+      "old": "      return module.source.slice(declaration.init.start, declaration.init.end);",
+      "new": "      return hops === 0 && node.type === \"Identifier\"\n        ? Paths.textOf(definition, node)\n        : module.source.slice(declaration.init.start, declaration.init.end);",
+      "why": "a shorthand rule declared in the same module locked as its name"
+    }
+  ]
+}

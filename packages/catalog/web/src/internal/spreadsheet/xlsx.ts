@@ -111,6 +111,17 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 const listed = (items: ReadonlyArray<string>, limit: number): string =>
   items.length <= limit ? A.join(items, ", ") : `${A.join(A.take(items, limit), ", ")} and ${items.length - limit} more`
 
+const unreadableNote = (unreadable: A.NonEmptyReadonlyArray<string>, unreadableRows: ReadonlyArray<number>): Note =>
+  Note.make(
+    {
+      kind: "unreadableCells",
+      level: "warning",
+      message: `${plural(unreadable.length, "cell", "cells")} could not be read and ${unreadable.length === 1 ? "was" : "were"} left empty: ${listed(unreadable, 5)}. The file itself holds no usable value there; open it in Excel and retype ${unreadable.length === 1 ? "it" : "them"} if ${unreadable.length === 1 ? "it matters" : "they matter"}.`,
+      rows: unreadableRows
+    },
+    { disableChecks: true }
+  )
+
 /** Reads a workbook the person chose into a table from one sheet (`sheet`, or the one with the most data). */
 export const readXlsx = Effect.fn("readXlsx")(function* (input: {
   readonly fileName: string
@@ -168,9 +179,7 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
       const unreadable: Array<string> = []
       const unreadableRows: Array<number> = []
       const notShown = MutableHashMap.empty<string, number>()
-      for (const row of kept) {
-        if (row.number > lastRow || MutableHashMap.has(filled, row.number)) continue
-        MutableHashMap.set(filled, row.number, true)
+      const readRow = (row: XlsxRow): Array<Cell> => {
         const cells = blank()
         for (const cell of row.cells) {
           cells[cell.column] = toCell(cell, system)
@@ -189,22 +198,15 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
             })
           }
         }
-        rows[row.number - 1] = { rowNumber: row.number, cells, hidden: row.hidden }
+        return cells
+      }
+      for (const row of kept) {
+        if (row.number > lastRow || MutableHashMap.has(filled, row.number)) continue
+        MutableHashMap.set(filled, row.number, true)
+        rows[row.number - 1] = { rowNumber: row.number, cells: readRow(row), hidden: row.hidden }
       }
       const notes: Array<Note> = []
-      if (A.isReadonlyArrayNonEmpty(unreadable)) {
-        notes.push(
-          Note.make(
-            {
-              kind: "unreadableCells",
-              level: "warning",
-              message: `${plural(unreadable.length, "cell", "cells")} could not be read and ${unreadable.length === 1 ? "was" : "were"} left empty: ${listed(unreadable, 5)}. The file itself holds no usable value there; open it in Excel and retype ${unreadable.length === 1 ? "it" : "them"} if ${unreadable.length === 1 ? "it matters" : "they matter"}.`,
-              rows: unreadableRows
-            },
-            { disableChecks: true }
-          )
-        )
-      }
+      if (A.isReadonlyArrayNonEmpty(unreadable)) notes.push(unreadableNote(unreadable, unreadableRows))
       for (const [code, cells] of notShown) {
         notes.push(
           Note.make(
