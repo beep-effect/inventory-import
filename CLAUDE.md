@@ -20,8 +20,9 @@ on anything that is costly to undo.
 **Where the work is going** is in `explorations/` (questions being shaped: research, decisions, a brief) and `goals/`
 (work with a definition of done: `SPEC.md` and `PLAN.md`). Their READMEs state the scheme and the graduation rule.
 The direction is `explorations/ideal-architecture/`, graduated into its goals: a bun + Turborepo workspace in
-beep-effect's model-first package shape. Its `DECISIONS.md` stays the binding architecture log: binding where a
-decision is answered; an open one is Benjamin's, not yours. Each other packet's `DECISIONS.md` binds its own goals.
+beep-effect's model-first package shape. Its decisions stay the binding architecture log: binding where a
+decision is answered; an open one is Benjamin's, not yours. Each other packet's decisions bind its own goals. A
+packet's decisions are its frozen `DECISIONS.md` (to 2026-11-29) and the files of its `decisions/` folder (since).
 Keep the `PLAN.md` of the goal you work on current as you work.
 
 **Before building, read `docs/index.md` and the standards under "Read before building" in `docs/standards/`**:
@@ -74,12 +75,15 @@ the line to write; `bun run imports:fix` repairs code. The order of the imports,
   limits. Put your recommendation first with its label ending "(Recommended)" where the tool allows it. Give the
   reason and what happens to the person's data. A question on the data is one rule about one kind of record, with
   the count of rows it touches and one example. Look in the files before asking how records match. Start everything
-  no open decision blocks before asking, and build nothing his answer would change. Write each answer down at once.
-  Product decisions go in `DECISIONS.md` in his voice ("I chose; the agent recommended the same" or "I chose against
-  the recommendation"). Architecture decisions go in the exploration's `DECISIONS.md`. A sub-agent or headless
-  run hands the question and options up under **Needs Benjamin**. The orchestrator asks him with its own tool.
-  The hand-back states the pull request address, if there is one, and whether anything needs him. If nothing does,
-  say "Nothing needs Benjamin."
+  no open decision blocks before asking, and build nothing his answer would change. Write each answer down at once,
+  each as its own file named `<date>-<slug>.md`, never a line added to a `DECISIONS.md` (those are frozen, and
+  `bun run check` refuses an edit). Product decisions go in the root's `decisions/` in his voice ("I chose; the agent
+  recommended the same" or "I chose against the recommendation"). Architecture decisions go in the exploration's
+  `decisions/`. The frontmatter is `type: Decision`, `title`, `date` and `state` (`open`, `answered` or
+  `superseded`); `bun run beep decisions list` prints them, and `bun run beep decisions move` moves an entry a
+  branch added to a frozen log. A sub-agent or headless run hands the question and options up under
+  **Needs Benjamin**. The orchestrator asks him with its own tool. The hand-back states the pull request address, if
+  there is one, and whether anything needs him. If nothing does, say "Nothing needs Benjamin."
 - **Sign-ins.** Follow [Asking Benjamin](AGENTS.md#sign-ins-and-credentials). Try the 1Password service account with
   `op-clip` and Claude in Chrome first. If it cannot sign in, put an `op-human` script in
   `~/.local/share/agent-handoffs/` and ask Benjamin to run the one-line command.
