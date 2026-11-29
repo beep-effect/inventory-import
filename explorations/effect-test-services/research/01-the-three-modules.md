@@ -10,7 +10,8 @@ from: explorations/effect-test-services
 Read from `~/YeeBois/references/effect/effect/packages/effect/src/testing/` at `ddc5b589c6` and compared with
 `node_modules/effect/src/testing/`. Installed: `effect` 4.1.7, `@effect/vitest` 4.1.7, `vitest` 5.1.2. Each module is
 imported whole from its own path (`import * as TestClock from "effect/testing/TestClock"`), per
-`docs/standards/effect-imports.md`. All three are marked unstable upstream.
+`docs/standards/effect-imports.md`. TestConsole and TestSchema are marked unstable (`@stability unstable`). TestClock
+is marked stable.
 
 ## What `@effect/vitest` already gives a test
 
@@ -39,7 +40,9 @@ live.
 Does not follow it: `Date.now()`, `new Date()`, `setTimeout`, `performance.now()` and `DateTime.nowUnsafe`.
 
 The pattern is fork, adjust, join: a sleep in the test's own fiber hangs the test, since nothing moves the clock.
-After one second of real time it prints "A test is using time, but is not advancing the test clock".
+If the test has not moved the clock yet, after `warningDelay` (1 second of real time by default) it logs "A test is
+using time, but is not advancing the test clock" to the real console. Once the test has called `adjust` or
+`setTime`, a later hang prints no warning.
 
 ```ts
 const fiber = yield* work.pipe(Effect.delay("10 hours"), Effect.forkChild)
@@ -74,7 +77,8 @@ A `Console` that records every call instead of printing.
 
 Captured: `Console.*`; `Effect.log*` with the default logger (**`Effect.logError` lands in `logLines`**, not
 `errorLines`); the console loggers (`consolePretty`, `consoleJson`, `consoleStructured`, `consoleLogFmt`);
-`effect/cli` help and version (through `Console.log`) and its invalid-invocation and user errors (`Console.error`).
+`effect/cli` help and version (through `Console.log`); on an invalid invocation, the help through `Console.log` and
+the errors through `Console.error`; user errors (`Console.error`).
 
 Not captured: raw `console.*`, `process.stdout.write`, a logger that never reads the `Console` reference (tracer,
 OTLP, a custom `Logger.make` sink), and `Prompt` rendering, which goes to `Terminal.display`.
@@ -83,7 +87,7 @@ OTLP, a custom `Logger.make` sink), and `Prompt` rendering, which goes to `Termi
 it prints.
 
 ```ts
-yield* Command.runWith(command, { version: "1.0.0" })(["--nope"]).pipe(Effect.ignore)
+yield* Command.runWith(command, { version: "1.0.0" })(["--nope"]).pipe(Effect.ignore, Effect.provide(NodeServices.layer))   // NodeServices from @effect/platform-node; its layer does not replace Console
 const stderr = yield* TestConsole.errorLines
 assert.isTrue(stderr.some((line) => String(line).includes("Unrecognized flag")))
 ```
@@ -114,11 +118,13 @@ own `effect/Arbitrary`.
   `succeedEffect` and `failEffect` forms, and `provide(key, impl)` for a schema that needs a service.
 - `.make(options?)`: the same four for `Schema.make` (constructor defaults and checks).
 - `.verifyRoundTrip(options?)` and `.verifyRoundTripEffect(options?)`: for generated values of the decoded type,
-  encode then decode and compare with `Schema.toEquivalence(schema)`. Default 100 runs; options are `runs`, `seed`,
-  `size`, `replay`. It does not check the other direction (decode then encode of a wire value).
+  encode then decode and compare with `Schema.toEquivalence(schema)`. Default 100 runs (the built-in default;
+  `Arbitrary.configureGlobal` can change it). The options are `Arbitrary.CheckOptions`: `runs`, `seed`, `size`,
+  `concurrency`, `maxDiscards`, `maxShrinks`, `replay`. It does not check the other direction (decode then encode of a wire value).
 - `.arbitrary().verifyGeneration(options?)`: every generated value passes `Schema.is(schema)`.
 
-The plain forms return promises (await them in a plain `it`). The `Effect` forms run in the caller's fiber, so inside
+The plain forms of `decoding()`, `encoding()`, `make()` and `verifyRoundTrip` return promises (await them in a plain
+`it`). `arbitrary().verifyGeneration` is synchronous, returns `void` and defaults to 20 runs. The `Effect` forms run in the caller's fiber, so inside
 `it.effect` they see the test clock; a mismatch is a defect, not a failure.
 
 **`fail` compares the whole message exactly** with `SchemaIssue.defaultFormatter`: `Expected string`,

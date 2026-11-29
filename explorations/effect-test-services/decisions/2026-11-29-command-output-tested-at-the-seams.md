@@ -10,8 +10,9 @@ Question: of 76 commands with a handler, 4 have a test that reads what they prin
 (`packages/tooling/tool/cli/src/Report.schema.ts`), whose rules have pure tests of every rendered line; `emit` has
 none. Where is printed output tested?
 
-Answer: at the seams. One `TestConsole` test of `emit`, one for each command that prints outside it (`check run`,
-`check changed`, `check affects` with the `run=` line CI reads, `decisions list`, `pr`, `infra`), and one of
+Answer: at the seams. One `TestConsole` test of `emit`, one for each of `check run`, `check affects` with the `run=` line CI reads,
+`laws scripts-hook`, `infra` and the root command (the list as corrected the same day by "three commands left out of
+the seams"), and one of
 `bin.main.ts`'s closing error sentence. The rules keep their pure render tests.
 "I chose; the agent recommended the same."
 

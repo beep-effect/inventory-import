@@ -50,6 +50,9 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
   to the goal `fallow` (2026-11-29); its pull request 1 is merged (#138), and pull request 2 (#151) closes it; decision 14 is answered.
 - [repository-acceptance](repository-acceptance/README.md): the five deductions in the inventory importer review.
   Graduated to the goal `repository-acceptance`, which is being built.
+- [effect-test-services](effect-test-services/README.md): where tests and code should use Effect's `TestClock`,
+  `TestConsole` and `TestSchema`. The three modules read, an inventory of 87 places, and fourteen decisions. Graduated
+  to the goal `test-services` (2026-11-29), not yet begun.
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
