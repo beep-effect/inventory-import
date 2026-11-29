@@ -5,6 +5,7 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { Change } from "../../values/Change.value.ts"
@@ -59,20 +60,41 @@ export class Command extends Domain.Command(
  * @category behavior
  * @since 0.0.0
  */
-export const decide = Effect.fn("Import.ReopenImport")(function* (
-  s: ImportState.State,
-  cmd: Command
-): Effect.fn.Return<
-  ReadonlyArray<ImportReopened.Event>,
-  ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn,
-  CurrentActor
-> {
-  const actor = yield* CurrentActor
-  if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-  if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
-    return yield* ImportNotFound.make({ reason: NoImportThere })
-  }
-  if (!ImportState.guards.Imported(s) && !ImportState.guards.TakenBack(s)) return yield* NotClosed.make({})
-  if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
-  return [ImportReopened.Event.make({ change: s.changes + 1, by: actor.memberId })]
-})
+export const decide: {
+  (
+    cmd: Command
+  ): (
+    self: ImportState.State
+  ) => Effect.Effect<
+    ReadonlyArray<ImportReopened.Event>,
+    ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn,
+    CurrentActor
+  >
+  (
+    self: ImportState.State,
+    cmd: Command
+  ): Effect.Effect<
+    ReadonlyArray<ImportReopened.Event>,
+    ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn,
+    CurrentActor
+  >
+} = dual(
+  2,
+  Effect.fn("Import.ReopenImport")(function* (
+    s: ImportState.State,
+    cmd: Command
+  ): Effect.fn.Return<
+    ReadonlyArray<ImportReopened.Event>,
+    ImportNotFound | NotClosed | NotPermitted | ReviewMovedOn,
+    CurrentActor
+  > {
+    const actor = yield* CurrentActor
+    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
+    if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
+      return yield* ImportNotFound.make({ reason: NoImportThere })
+    }
+    if (!ImportState.guards.Imported(s) && !ImportState.guards.TakenBack(s)) return yield* NotClosed.make({})
+    if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
+    return [ImportReopened.Event.make({ change: s.changes + 1, by: actor.memberId })]
+  })
+)

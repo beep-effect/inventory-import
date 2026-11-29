@@ -5,6 +5,7 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
@@ -58,23 +59,36 @@ export class Command extends Domain.Command(
  * @category behavior
  * @since 0.0.0
  */
-export const decide = Effect.fn("Import.StageImport")(function* (
-  s: ImportState.State,
-  cmd: Command
-): Effect.fn.Return<ReadonlyArray<ImportStaged.Event>, AlreadyStaged | ImportNotFound | NotPermitted, CurrentActor> {
-  const actor = yield* CurrentActor
-  if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-  // Another organization's id is answered as one this organization has none of, not as taken.
-  if (!ImportState.guards.Unstaged(s) && actor.organizationId !== s.organizationId) {
-    return yield* ImportNotFound.make({ reason: NoImportThere })
-  }
-  if (!ImportState.guards.Unstaged(s)) return yield* AlreadyStaged.make({})
-  return [
-    ImportStaged.Event.make({
-      organizationId: actor.organizationId,
-      rows: cmd.rows,
-      columns: cmd.columns,
-      by: actor.memberId
-    })
-  ]
-})
+export const decide: {
+  (
+    cmd: Command
+  ): (
+    self: ImportState.State
+  ) => Effect.Effect<ReadonlyArray<ImportStaged.Event>, AlreadyStaged | ImportNotFound | NotPermitted, CurrentActor>
+  (
+    self: ImportState.State,
+    cmd: Command
+  ): Effect.Effect<ReadonlyArray<ImportStaged.Event>, AlreadyStaged | ImportNotFound | NotPermitted, CurrentActor>
+} = dual(
+  2,
+  Effect.fn("Import.StageImport")(function* (
+    s: ImportState.State,
+    cmd: Command
+  ): Effect.fn.Return<ReadonlyArray<ImportStaged.Event>, AlreadyStaged | ImportNotFound | NotPermitted, CurrentActor> {
+    const actor = yield* CurrentActor
+    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
+    // Another organization's id is answered as one this organization has none of, not as taken.
+    if (!ImportState.guards.Unstaged(s) && actor.organizationId !== s.organizationId) {
+      return yield* ImportNotFound.make({ reason: NoImportThere })
+    }
+    if (!ImportState.guards.Unstaged(s)) return yield* AlreadyStaged.make({})
+    return [
+      ImportStaged.Event.make({
+        organizationId: actor.organizationId,
+        rows: cmd.rows,
+        columns: cmd.columns,
+        by: actor.memberId
+      })
+    ]
+  })
+)

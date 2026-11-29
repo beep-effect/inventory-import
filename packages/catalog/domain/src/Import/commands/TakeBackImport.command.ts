@@ -5,6 +5,7 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
@@ -77,31 +78,52 @@ export class Command extends Domain.Command(
  * @category behavior
  * @since 0.0.0
  */
-export const decide = Effect.fn("Import.TakeBackImport")(function* (
-  s: ImportState.State,
-  cmd: Command
-): Effect.fn.Return<
-  ReadonlyArray<ImportTakenBack.Event>,
-  ImportNotFound | MoreKeptThanInForce | NotImported | NotPermitted | ReviewMovedOn,
-  CurrentActor
-> {
-  const actor = yield* CurrentActor
-  if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-  if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
-    return yield* ImportNotFound.make({ reason: NoImportThere })
-  }
-  if (!ImportState.guards.Imported(s) && !ImportState.guards.Open(s)) return yield* NotImported.make({})
-  if (s.standing < 1) return yield* NotImported.make({})
-  if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
-  if (cmd.kept > s.inForce || cmd.keptReplaced > s.replaced) return yield* MoreKeptThanInForce.make({})
-  return [
-    ImportTakenBack.Event.make({
-      change: s.changes + 1,
-      removed: s.inForce - cmd.kept,
-      kept: cmd.kept,
-      restored: s.replaced - cmd.keptReplaced,
-      keptReplaced: cmd.keptReplaced,
-      by: actor.memberId
-    })
-  ]
-})
+export const decide: {
+  (
+    cmd: Command
+  ): (
+    self: ImportState.State
+  ) => Effect.Effect<
+    ReadonlyArray<ImportTakenBack.Event>,
+    ImportNotFound | MoreKeptThanInForce | NotImported | NotPermitted | ReviewMovedOn,
+    CurrentActor
+  >
+  (
+    self: ImportState.State,
+    cmd: Command
+  ): Effect.Effect<
+    ReadonlyArray<ImportTakenBack.Event>,
+    ImportNotFound | MoreKeptThanInForce | NotImported | NotPermitted | ReviewMovedOn,
+    CurrentActor
+  >
+} = dual(
+  2,
+  Effect.fn("Import.TakeBackImport")(function* (
+    s: ImportState.State,
+    cmd: Command
+  ): Effect.fn.Return<
+    ReadonlyArray<ImportTakenBack.Event>,
+    ImportNotFound | MoreKeptThanInForce | NotImported | NotPermitted | ReviewMovedOn,
+    CurrentActor
+  > {
+    const actor = yield* CurrentActor
+    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
+    if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
+      return yield* ImportNotFound.make({ reason: NoImportThere })
+    }
+    if (!ImportState.guards.Imported(s) && !ImportState.guards.Open(s)) return yield* NotImported.make({})
+    if (s.standing < 1) return yield* NotImported.make({})
+    if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
+    if (cmd.kept > s.inForce || cmd.keptReplaced > s.replaced) return yield* MoreKeptThanInForce.make({})
+    return [
+      ImportTakenBack.Event.make({
+        change: s.changes + 1,
+        removed: s.inForce - cmd.kept,
+        kept: cmd.kept,
+        restored: s.replaced - cmd.keptReplaced,
+        keptReplaced: cmd.keptReplaced,
+        by: actor.memberId
+      })
+    ]
+  })
+)
