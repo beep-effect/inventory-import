@@ -12,6 +12,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
+import * as SqlSchema from "effect/sql/SqlSchema"
 import { decisionFromFlags, RowDecisionFlags } from "@inventory/catalog-contract/Decision"
 import { ImportNotFound } from "@inventory/catalog-contract/ImportRejection"
 import type { Field, StagedTable } from "@inventory/catalog-contract/Staged"
@@ -529,14 +530,12 @@ const sacksStocked = Effect.gen(function* () {
     })
   const credit = Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
-    const rows = yield* sql<{
-      readonly decidedById: string
-      readonly savedRevision: number
-      readonly lastSavedById: string | null
-    }>`
-      SELECT decidedById, savedRevision, lastSavedById FROM importDecision
-      WHERE importId = ${params.id} AND rowId = 'row-2'`
-    return rows
+    return yield* SqlSchema.findAll({
+      Request: S.Void,
+      Result: S.Struct({ decidedById: S.String, savedRevision: S.Int, lastSavedById: S.NullOr(S.String) }),
+      execute: () => sql`SELECT decidedById, savedRevision, lastSavedById FROM importDecision
+        WHERE importId = ${params.id} AND rowId = 'row-2'`
+    })(undefined)
   })
   const cost = () =>
     client.imports.match({ params, payload: { field: "unitCost", column: O.some(column("Net cost")) } }).pipe(marcus)
