@@ -62,7 +62,10 @@ jobs:
       PREVIEW_ACCESS: ${{ secrets.PREVIEW_ACCESS }}
       STAGE: pr-${{ github.event.pull_request.number }}
     steps:
+      # The whole history: the profile below compares the pull request with its base.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -70,19 +73,34 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # What the change is, for this job (goals/change-classification), as in ci.yml: `run=false`, the last line, when the
+      # pull request changes documents only or reaches nothing this job reads. Its work below is then skipped, the job
+      # still passes, and the run's summary says why. A change that cannot be read runs it; a command that fails is red.
+      - name: What the change is
+        id: profile
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          bun run --silent beep check profile preview "$BASE" > "$RUNNER_TEMP/profile.txt"
+          cat "$RUNNER_TEMP/profile.txt"
+          head -n -2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_STEP_SUMMARY"
+          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
       # What the deploy below will do, shown before it does it: the tool's `plan` and `deploy --dry-run` are one code
       # path, and `--yes` lets this step bring the state store up to date as the deploy itself would, where `plan`
       # would stop the job. One line for each resource and what happens to it, never `--detailed`: this log is public.
       # The guard after it reads that text and refuses a plan that deletes or replaces the database, and one it
       # cannot read (docs/operations.md).
       - name: Show the plan
+        if: ${{ steps.profile.outputs.run != 'false' }}
         run: |
           bunx alchemy deploy --stage "$STAGE" --dry-run --yes > "$RUNNER_TEMP/plan.txt" 2>&1 && said=0 || said=$?
           cat "$RUNNER_TEMP/plan.txt"
           exit "$said"
       - name: Stop a plan that loses the database
+        if: ${{ steps.profile.outputs.run != 'false' }}
         run: bun run beep infra plan-check "$RUNNER_TEMP/plan.txt"
       - name: Deploy the preview
+        if: ${{ steps.profile.outputs.run != 'false' }}
         run: bunx alchemy deploy --stage "$STAGE" --yes
 
   cleanup:

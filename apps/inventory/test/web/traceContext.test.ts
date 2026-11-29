@@ -15,9 +15,10 @@ import { sendTraceContext, traceContextGate } from "../../src/web/lib/TraceConte
 
 const seen: Array<boolean> = []
 
-class Client extends Context.Service<Client, HttpClient.HttpClient>()(
-  "@inventory/app/test/web/traceContext.test/Client"
-) {
+/** The HTTP client used by the stand-in page. */
+export interface ClientShape extends HttpClient.HttpClient {}
+
+class Client extends Context.Service<Client, ClientShape>()("@inventory/app/test/web/traceContext.test/Client") {
   static readonly layer = Layer.succeed(
     Client,
     HttpClient.make((request) =>

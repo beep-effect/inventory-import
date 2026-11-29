@@ -21,7 +21,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { Node, Project, ts } from "ts-morph"
 import { RepoError } from "../../Cli.errors.ts"
-import { mapFileError } from "./SchemaIdioms.errors.ts"
+import { mapFileError } from "../IdiomIndex/IdiomIndex.errors.ts"
+import { readPackageManifest } from "../IdiomIndex/IdiomIndex.task.ts"
 import {
   SchemaGetterEntry,
   SchemaGetterModule,
@@ -43,8 +44,6 @@ class EffectPackageManifest extends S.Opaque<EffectPackageManifest, { readonly b
     })
   )
 ) {}
-
-const decodeEffectPackageManifest = S.decodeUnknownEffect(S.fromJsonString(EffectPackageManifest))
 
 const PROBE_FILE_NAME = "__beep_schema_idioms_probe__.ts"
 
@@ -278,11 +277,7 @@ const entryOf = (probe: SourceFile, name: string, doc: SchemaDoc): SchemaIndexEn
 const readEffectVersion = Effect.fn("SchemaIdioms.readEffectVersion")(function* (
   effectRoot: string
 ): Effect.fn.Return<SemVer.SemVer, RepoError, FileSystem.FileSystem | Path.Path> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const manifest = yield* fs
-    .readFileString(path.join(effectRoot, "package.json"))
-    .pipe(Effect.flatMap(decodeEffectPackageManifest), mapFileError("could not read the effect version"))
+  const manifest = yield* readPackageManifest(effectRoot, EffectPackageManifest, "could not read the effect version")
   return manifest.version
 })
 

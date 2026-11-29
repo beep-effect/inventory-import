@@ -38,6 +38,14 @@ Before: 303 status cells in 29 plans, 103 of them not one word, in 16 plans. Aft
 - **Two rows of `erp-vocabulary` were mended, by hand**: steps 5 and 6 had an empty cell too many (`||`), so `done`
   sat outside the status column.
 
+## Two plans that arrived while the pull request was open
+
+`main` gained `goals/change-classification/PLAN.md` and `goals/forms/PLAN.md` before this merged, with 15 longer cells
+(`done ("Step 1" below)`, `built ...`, `Open`, `Benjamin's`). The same script shortened them when the branch met
+`main`: `Open` and `Benjamin's` became `todo`, `built` and "the documents are written; the runs wait on the merges"
+became `doing`, and each note is in that goal's `history/2026-11-29-status-notes.md`. The tree then has 326 status
+cells in 33 plans.
+
 ## Seen
 
 - `bun run beep docs check` on the tree: "the 297 status cells of 29 plans are each one word of todo, doing, done,

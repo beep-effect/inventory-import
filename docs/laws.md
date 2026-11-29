@@ -53,8 +53,8 @@ profile, its copied tests included, with no override.
   file as it is edited and names the new line and what to write (`.claude/hooks/defaults.sh`). An old place in a file
   you are changing is not yours to clean unless the task says so; a new one is refused.
   The dual and shape-rules laws are answered the same way (`.claude/hooks/shapes.sh`, `bun run beep laws shapes
-  <file…>`): a file edited past its number in a ledger or its exceptions is named with the law, its lines and what to
-  write instead.
+  <file…>`): a file edited past its exceptions (and, for the readonly law, its number in the ledger) is named with the
+  law, its lines and what to write instead.
   A second hook only advises (`.claude/hooks/schema-idiom.sh`, from beep-effect): after an `Edit` or a `Write` it
   names a schema field just written whose name reads as an instant, a duration, a byte size, a URL, a host, a port
   or a version while its schema decodes to a primitive, with the schema to use, once for a field in a session.
@@ -89,12 +89,13 @@ profile, its copied tests included, with no override.
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
   states `Effect.fn.Return<A, E, R>` (`fn-return:check`); every named generator of two values or more is `dual`, its
-  subject first (`dual:check`, with `ledgers/dual-generators.json` beside `ledgers/dual.json`); every exported schema
+  subject first (`dual:check`, beside its older rule on helpers that name their subject); every exported schema
   exports its type and a written-out `Encoded` under its own name, and no code writes `typeof X.Type` or
   `typeof X.Encoded` but R4's own line and the drift test (`schema-types:check`); no named `S.Struct` or
   `S.TaggedStruct`, each an `S.Opaque` class (`opaque-structs:check`); and each package whose schemas write `Encoded`
   out holds its generated `test/Encoded.types.test.ts`, current (`encoded:check`; `bun run beep laws encoded --write`).
-  Each listed law's ledger only falls, compared with main's; goals/shape-rules empties them.
+  goals/shape-rules emptied their ledgers and deleted them (2026-11-29), so each refuses every place but the
+  exceptions named in its source (`ShapeRules.check.ts`, `Shapes.check.ts`); adding one is Benjamin's.
 - **Idioms** (Benjamin, 2026-11-29; `docs/standards/idioms.md` and SF-10 in `docs/standards/schema-first.md`): an
   emptiness rule on data is the schema's check where the data comes in (SF-10, no law of its own); every other
   emptiness test is `A.isReadonlyArrayEmpty`, `A.isReadonlyArrayNonEmpty`, `Str.isEmpty` or `Str.isNonEmpty`, never a
@@ -109,6 +110,9 @@ profile, its copied tests included, with no override.
   files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
   in a Claude Code session all three read each file as it is edited and name the new line
   and what to write (`.claude/hooks/idioms.sh`, beside `defaults.sh`).
+  These idiom rules refuse. The idiom hints (`.claude/hooks/schema-idiom.sh`) and the idiom indexes (`bun run beep
+  schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
+  committed index with what it would generate, exits non-zero, when that index is stale.
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
 - **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with
