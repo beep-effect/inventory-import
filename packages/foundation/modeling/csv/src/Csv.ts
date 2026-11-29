@@ -21,18 +21,21 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Tuple from "effect/Tuple"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import { makeTextDecodeTo } from "@beep/utils/Schema"
 import type { TextDecodeTo } from "@beep/utils/Schema"
-import { CsvFatal, InvalidUtf8, TooManyBytes } from "./CsvDiagnostic.schema.ts"
-import type { CsvDiagnostic, CsvWarning } from "./CsvDiagnostic.schema.ts"
+import { CsvDiagnostic, CsvFatal, InvalidUtf8, TooManyBytes } from "./CsvDiagnostic.schema.ts"
+import type { CsvWarning } from "./CsvDiagnostic.schema.ts"
 import { CsvParseError } from "./CsvError.errors.ts"
 import {
   CsvCodecOptions,
-  CsvDetectEncoding,
+  CsvDelimiterChoice,
+  CsvEncodingChoice,
+  CsvEncodingName,
   CsvReadOptions,
   CsvWriteOptions,
   CsvDelimiter
@@ -63,6 +66,7 @@ import {
   CsvRead
 } from "./CsvRead.schema.ts"
 import type { CsvDelimiterFound, CsvEncodingFound } from "./CsvRead.schema.ts"
+import { recordEndText } from "./CsvPosition.schema.ts"
 import { CsvRecordSlice, CsvTable } from "./CsvTable.schema.ts"
 import type { CsvRecord } from "./CsvTable.schema.ts"
 import { bomOf, decodeBytes, encodeUtf8, firstInvalidUtf8 } from "./internal/encoding.ts"
@@ -79,6 +83,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 const SepLineMatch = S.Tuple([S.String, CsvDelimiter, S.String]).annotate({
   description: "A successful sep-line match, its required delimiter and line ending"
 })
+
+const isFixedDelimiter = CsvDelimiterChoice.isAnyOf(["fixed"])
+const isDetectDelimiter = CsvDelimiterChoice.isAnyOf(["detect"])
+const isFixedEncoding = CsvEncodingChoice.isAnyOf(["fixed"])
 
 const sepLine = /^sep=([,;\t|])(\r\n|\n|\r)/
 
@@ -103,7 +111,7 @@ const prepare: {
   const delimiter: CsvDelimiterFound = O.match(sep, {
     onSome: (match) => CsvDelimiterFromSepLine.make({ delimiter: match[1] }),
     onNone: () =>
-      options.delimiter.kind === "fixed"
+      isFixedDelimiter(options.delimiter)
         ? CsvDelimiterGiven.make({ delimiter: options.delimiter.delimiter })
         : O.match(
             sniffDelimiter({
@@ -157,11 +165,13 @@ const run = (
   return { records, diagnostics }
 }
 
-const fatalsOf = (diagnostics: ReadonlyArray<CsvDiagnostic>): ReadonlyArray<CsvFatal> =>
-  A.filter(diagnostics, (d): d is CsvFatal => d.severity === "fatal")
+const isFatal = CsvDiagnostic.isAnyOf(["fatal"])
+const isWarning = CsvDiagnostic.isAnyOf(["warning"])
+
+const fatalsOf = (diagnostics: ReadonlyArray<CsvDiagnostic>): ReadonlyArray<CsvFatal> => A.filter(diagnostics, isFatal)
 
 const warningsOf = (diagnostics: ReadonlyArray<CsvDiagnostic>): ReadonlyArray<CsvWarning> =>
-  A.filter(diagnostics, (d): d is CsvWarning => d.severity === "warning")
+  A.filter(diagnostics, isWarning)
 
 const finish = (
   prepared: Prepared,
@@ -197,7 +207,7 @@ const decodeInput = (bytes: Uint8Array, options: ReadOptions): Result.Result<Dec
   if (ByteSize.isGreaterThan(size, options.limits.maxInputBytes)) {
     return Result.fail(fatal(TooManyBytes.make({ maximum: options.limits.maxInputBytes, actual: size })))
   }
-  if (options.encoding.kind === "fixed") {
+  if (isFixedEncoding(options.encoding)) {
     const encoding = options.encoding.encoding
     if (encoding === "utf-8") {
       const invalid = firstInvalidUtf8(bytes)
@@ -265,11 +275,18 @@ const issue: {
     new SchemaIssue.InvalidValue({ message: error.message }, actual)
 )
 
-const tableFromText = (text: string, options: CodecOptions) =>
-  Effect.mapBoth(Effect.fromResult(readText(text, options.read, WHOLE, noProgress)), {
-    onSuccess: (read) => read.table,
-    onFailure: (error) => issue(error, text)
-  })
+const tableFromText: {
+  (options: CodecOptions): (text: string) => Effect.Effect<CsvTable, SchemaIssue.Issue>
+  (text: string, options: CodecOptions): Effect.Effect<CsvTable, SchemaIssue.Issue>
+} = dual(
+  2,
+  Effect.fn("Csv.tableFromText")((text: string, options: CodecOptions) =>
+    Effect.mapBoth(Effect.fromResult(readText(text, options.read, WHOLE, noProgress)), {
+      onSuccess: (read) => read.table,
+      onFailure: (error) => issue(error, text)
+    })
+  )
+)
 
 /**
  * A domain codec bound to its two directions, returned by {@link Csv.bind}.
@@ -338,7 +355,7 @@ const stepText = (
     return [{ phase: "running", state: step.state, config: pending.config }, slicesOf(step)]
   }
   const buffer = pending.buffer + chunk
-  const settled = options.delimiter.kind === "fixed" || buffer.length >= SNIFF_WINDOW
+  const settled = isFixedDelimiter(options.delimiter) || buffer.length >= SNIFF_WINDOW
   return settled ? startRunning(buffer, options) : [{ phase: "buffering", buffer, first: false }, []]
 }
 
@@ -391,7 +408,13 @@ export const BytesPending = BytesPendingTag.mapMembers(
     () =>
       S.Struct({
         phase: S.tag(BytesPendingTag.Enum.fixed),
-        decoder: S.instanceOf(TextDecoder)
+        decoder: S.instanceOf(TextDecoder, {
+          toCodecArbitrary: () =>
+            S.link<InstanceType<typeof TextDecoder>>()(CsvEncodingName, {
+              decode: SchemaGetter.transform((encoding) => new TextDecoder(encoding)),
+              encode: SchemaGetter.forbidden(() => "A live decoder cannot be encoded")
+            })
+        })
       })
   ])
 ).pipe(S.toTaggedUnion("phase"))
@@ -436,7 +459,7 @@ const utf8Step = (carry: Uint8Array, at: number, chunk: Uint8Array): readonly [B
   ]
 }
 
-const decideWindow = (bytes: Uint8Array, options: ReadOptions): readonly [BytesPending, ReadonlyArray<Text>] => {
+const decideWindow = (bytes: Uint8Array): readonly [BytesPending, ReadonlyArray<Text>] => {
   const mark = bomOf(bytes)
   if (O.isSome(mark) && mark.value !== "utf-8") {
     const decoder = new TextDecoder(mark.value)
@@ -448,7 +471,6 @@ const decideWindow = (bytes: Uint8Array, options: ReadOptions): readonly [BytesP
     const decoder = new TextDecoder("windows-1252")
     return [{ phase: "fixed", decoder }, [decoder.decode(bytes, { stream: true })]]
   }
-  void options
   return utf8Step(new Uint8Array(0), O.isSome(mark) ? 3 : 0, body)
 }
 
@@ -465,7 +487,7 @@ const stepBytes = (
     utf8: (pending) => utf8Step(pending.carry, pending.at, chunk),
     window: (pending): readonly [BytesPending, ReadonlyArray<Text>] => {
       const bytes = concatBytes(pending.bytes, chunk)
-      if (options.encoding.kind === "fixed") {
+      if (isFixedEncoding(options.encoding)) {
         const encoding = options.encoding.encoding
         if (encoding === "utf-8") {
           const body = O.isSome(bomOf(bytes)) ? bytes.subarray(3) : bytes
@@ -475,22 +497,19 @@ const stepBytes = (
         return [{ phase: "fixed", decoder }, [decoder.decode(bytes, { stream: true })]]
       }
       return ByteSize.isGreaterThanOrEqualTo(ByteSize.bytes(BigInt(bytes.length)), options.encoding.window)
-        ? decideWindow(bytes, options)
+        ? decideWindow(bytes)
         : [{ phase: "window", bytes }, []]
     }
   })
 
-const haltBytes = (pending: BytesPending, options: ReadOptions): ReadonlyArray<Text> =>
+const haltBytes = (pending: BytesPending): ReadonlyArray<Text> =>
   BytesPending.match(pending, {
     fixed: (pending): ReadonlyArray<Text> => [pending.decoder.decode()],
     utf8: (pending): ReadonlyArray<Text> =>
       pending.carry.byteLength > 0 ? [fatal(InvalidUtf8.make({ byteOffset: pending.at }))] : [],
     window: (pending): ReadonlyArray<Text> => {
-      const [next, texts] = stepBytes({ phase: "window", bytes: new Uint8Array(0) }, pending.bytes, {
-        ...options,
-        encoding: CsvDetectEncoding.make({ window: ByteSize.zero })
-      })
-      return [...texts, ...haltBytes(next, options)]
+      const [next, texts] = decideWindow(pending.bytes)
+      return [...texts, ...haltBytes(next)]
     }
   })
 
@@ -516,7 +535,7 @@ const bytesToText = <IE, Done>(
             return [next, [...acc[1], ...texts]] as const
           }
         ),
-      { onHalt: (pending) => [...haltBytes(pending, options)] }
+      { onHalt: (pending) => [...haltBytes(pending)] }
     ),
     Channel.mapEffect((text) => (isParseError(text) ? Effect.fail(text) : Effect.succeed(A.of(text))))
   )
@@ -532,11 +551,11 @@ const encodeStringChannel = <IE, Done>(
           table: CsvTable.make({ records }),
           options: { ...options, bom: first && options.bom, finalTerminator: false }
         })
-        const separator = first ? "" : options.terminator === "CRLF" ? "\r\n" : "\n"
+        const separator = first ? "" : recordEndText(options.terminator)
         return [false, [`${separator}${body}`]] as const
       },
       {
-        onHalt: (first) => (!first && options.finalTerminator ? [options.terminator === "CRLF" ? "\r\n" : "\n"] : [])
+        onHalt: (first) => (!first && options.finalTerminator ? [recordEndText(options.terminator)] : [])
       }
     ),
     Channel.map((text) => A.of(text))
@@ -628,8 +647,8 @@ export class Csv {
       S.decodeTo(
         CsvTable,
         SchemaTransformation.transformEffect({
-          decode: (text: string) => tableFromText(text, options),
-          encode: (table: CsvTable["Encoded" & keyof CsvTable] | { readonly records: ReadonlyArray<CsvRecord> }) =>
+          decode: tableFromText(options),
+          encode: (table: CsvTable.Encoded) =>
             Effect.succeed(writeTable({ table: CsvTable.make({ records: table.records }), options: options.write }))
         })
       )
@@ -650,7 +669,7 @@ export class Csv {
               onSuccess: (read) => read.table,
               onFailure: (error) => issue(error, bytes)
             }),
-          encode: (table: { readonly records: ReadonlyArray<CsvRecord> }) =>
+          encode: (table: CsvTable.Encoded) =>
             Effect.succeed(
               encodeUtf8(writeTable({ table: CsvTable.make({ records: table.records }), options: options.write }))
             )
@@ -807,7 +826,7 @@ export class Csv {
   static sniff(sample: string, options: CsvReadOptions): O.Option<CsvDelimiter> {
     return sniffDelimiter({
       sample: Str.slice(0, SNIFF_WINDOW)(sample),
-      candidates: options.delimiter.kind === "detect" ? options.delimiter.candidates : [options.delimiter.delimiter],
+      candidates: isDetectDelimiter(options.delimiter) ? options.delimiter.candidates : [options.delimiter.delimiter],
       limits: options.limits
     })
   }

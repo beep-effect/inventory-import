@@ -6,12 +6,19 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as Str from "effect/String"
+import * as S from "effect/Schema"
 import { CsvFatal, DuplicateHeader, EmptyHeader } from "../CsvDiagnostic.schema.ts"
 import type { CsvRecord } from "../CsvTable.schema.ts"
+
+import { $CsvId } from "./identity.ts"
+
+const $I = $CsvId.create("internal/header")
+const Heading = S.NonEmptyString.pipe($I.annoteSchema("Heading", { description: "A nonempty CSV column heading" }))
+const decodeHeading = S.decodeUnknownOption(Heading)
 
 /** One row of the header view. */
 export type HeaderRow = { readonly [name: string]: string }
@@ -24,20 +31,27 @@ export const toHeaderRows = (table: {
     onNone: () => Result.succeed([]),
     onSome: (header) => {
       const problems: Array<CsvFatal> = []
-      A.forEach(header, (name, field) => {
-        if (Str.isEmpty(name)) {
+      const headings: Array<string> = []
+      const firstFields = MutableHashMap.empty<string, number>()
+      A.forEach(header, (raw, field) => {
+        const heading = decodeHeading(raw)
+        if (O.isNone(heading)) {
           problems.push(CsvFatal.make({ finding: EmptyHeader.make({ field }) }))
           return
         }
-        const firstField = header.indexOf(name)
-        if (firstField < field) {
-          problems.push(CsvFatal.make({ finding: DuplicateHeader.make({ field, firstField, name }) }))
+        const name = heading.value
+        headings.push(name)
+        const firstField = MutableHashMap.get(firstFields, name)
+        if (O.isSome(firstField)) {
+          problems.push(CsvFatal.make({ finding: DuplicateHeader.make({ field, firstField: firstField.value, name }) }))
+        } else {
+          MutableHashMap.set(firstFields, name, field)
         }
       })
       if (A.isReadonlyArrayNonEmpty(problems)) return Result.fail(problems)
       return Result.succeed(
         A.map(A.drop(table.records, 1), (record) =>
-          R.fromEntries(A.map(header, (name, index): readonly [string, string] => [name, record[index] ?? ""]))
+          R.fromEntries(A.map(headings, (name, index): readonly [string, string] => [name, record[index] ?? ""]))
         )
       )
     }

@@ -39,7 +39,7 @@ import {
 } from "../CsvOptions.schema.ts"
 import type { CsvLimits } from "../CsvOptions.schema.ts"
 import { CsvIndex, CsvRecordEnd, CsvTextSpan } from "../CsvPosition.schema.ts"
-import { CsvCell, CsvRecord } from "../CsvTable.schema.ts"
+import { CsvCell, CsvRecord, isBlankRecord } from "../CsvTable.schema.ts"
 import { $CsvId } from "./identity.ts"
 
 const $I = $CsvId.create("internal/machine")
@@ -309,6 +309,8 @@ export interface Step {
 
 type Mode = typeof Mode.Type
 
+const isFatal = CsvDiagnostic.isAnyOf(["fatal"])
+
 /** The working references and append-only buffers for one chunk. */
 class Run {
   readonly mode: MutableRef.MutableRef<Mode>
@@ -414,7 +416,7 @@ class Run {
 
   report(diagnostic: CsvDiagnostic): void {
     MutableList.append(this.diagnostics, diagnostic)
-    if (diagnostic.severity === "fatal") this.stopped.current = true
+    if (isFatal(diagnostic)) this.stopped.current = true
   }
 
   limit(limit: CsvTextLimit, maximum: number, at: CsvTextSpan): void {
@@ -486,12 +488,11 @@ class Run {
         }
       })
     }
-    const blank = cells.length === 1 && O.exists(A.head(cells), Str.isEmpty) && quoted[0] === false
-    if (blank && this.config.blankLines === "skip") return
     const [head, ...rest] = cells
     const [quotedHead, ...quotedRest] = quoted
     if (head === undefined || quotedHead === undefined) return
     const record: [string, ...Array<string>] = [head, ...rest]
+    if (this.config.blankLines === "skip" && !quotedHead && isBlankRecord(record)) return
     const flags: [boolean, ...Array<boolean>] = [quotedHead, ...quotedRest]
     O.match(this.width.current, {
       onNone: () => {

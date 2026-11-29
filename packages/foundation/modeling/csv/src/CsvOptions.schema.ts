@@ -14,7 +14,7 @@ import type * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 import { CsvDiagnostic, RaggedRecord, StrayQuote, TextAfterClosingQuote } from "./CsvDiagnostic.schema.ts"
-import { MAX_TEXT_UNITS } from "./CsvPosition.schema.ts"
+import { CsvRecordEnd, MAX_TEXT_UNITS } from "./CsvPosition.schema.ts"
 import { MAX_FIELDS } from "./CsvTable.schema.ts"
 import { $CsvId } from "./internal/identity.ts"
 
@@ -458,7 +458,7 @@ export declare namespace CsvReadOptions {
  *
  * @category schemas
  */
-export const CsvTerminator = LiteralKit(["CRLF", "LF"]).pipe(
+export const CsvTerminator = CsvRecordEnd.pick(["CRLF", "LF"]).pipe(
   $I.annoteSchema("CsvTerminator", { description: "The line break written after each record" })
 )
 
