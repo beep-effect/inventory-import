@@ -16,7 +16,7 @@ not hold up, with the reason). The packet was written on 2026-11-28 and step 1 b
 | 2 | `Allowance` of the usage model in files of its kind; `block-files`' allowance for an inline event or command taken out | `packages/usage/model/src/Allowance/Allowance.aggregate.ts`; module-kinds' steps 8 and 9; `BlockFiles.rules.ts` | nothing | done |
 | 3 | The census: every code file of every package by layer and kind, the `.rules.ts` files read one by one, each unknown ending with its proposal | `scratchpad/experiments/kind-registry/KindRegistry.test.ts`, widened; NET-NEW report in `explorations/module-taxonomy/research/` | nothing | done |
 | 4 | **Benjamin's**: the new kinds the census asks for, one batch for each family; one rule for each group of `.rules.ts` files | the census | step 3 | done |
-| 5 | The registry's layers for every package, a library's layer among them; `block-files` asks every package | `Kinds.schema.ts` (its `Layer`), `BlockFiles.rules.ts` | step 4 for the kinds; the layers can land first with each package's unknown files listed by path | todo |
+| 5 | The registry's layers for every package, a library's layer among them; `block-files` asks every package | `Kinds.schema.ts` (its `Layer`), `BlockFiles.rules.ts` | step 4 for the kinds; the layers can land first with each package's unknown files listed by path | done |
 | 6 | Kernel and the three drivers renamed | `packages/kernel`, `packages/drivers/*` | step 5 | todo |
 | 7 | Client and review renamed | `packages/client`, `packages/review` | step 5 | todo |
 | 8 | Infra, ontology and the CLI renamed | `packages/infra`, `packages/ontology`, `packages/tooling/tool/cli` | step 5 | todo |
@@ -101,6 +101,36 @@ common.
   foundation, five with an ending the registry lacks, that cannot be renamed here; the CLI's 15 `.command.ts` files,
   which are CLI commands and no `Domain.Command`; and seven more known endings whose files hold another thing.
 - **`scratchpad/` is not counted**, and no test file was read.
+
+## Choices made in step 5
+
+- **Thirteen layers.** The four of a context, and `kernel`, `driver`, `client`, `review`, `infra`, `ontology`,
+  `tool`, `app` and `library`. A package's layer is read by `layerOf`: an app by its folder, then the `beep.layer` its
+  manifest says, then its family's. `packages/review` and `packages/ui` share a family, so each says its own
+  (`review`, `library`). Foundation's manifests are vendored and could not carry a new key; their family is enough.
+- **Twelve new rows, 63 in all**: the ten of decisions 25 to 27 (`service`, `errors`, `stack`, `browser`, `hook`,
+  `data`, `component`, `vocab`, `layer`, `main`) and `check` and `task` of decisions 29 and 30, which no file has yet.
+  Each is held by the layers whose files asked for it. `.hooks` is in `renamed`, to `.hook`.
+- **Who imports a new row is everyone.** `boundaries` asks the kind of a file only when it is a context's, and no
+  context's layer holds a new row, so the column is read by nothing for them.
+- **A row can say what its ending means in another layer** (`elsewhere`, a new field of `Kind`): `command` in a tool
+  is a command of the terminal (decision 26), and `middleware` in the kernel is an `HttpApiMiddleware`. The second is
+  the agent's placement: the kernel's two files are middleware, of the other library.
+- **Existing rows are widened only to what a package holds today or was placed to hold by research 02**: `schema` and
+  `rules` by every layer but a context's host and web; `id` and `port` by the kernel; `atoms` by the client, the
+  review kit, an app and a library; `runtime` and `controller` by the client; `test-layer` by a driver; `contract`,
+  `handlers`, `route`, `config`, `host`, `screen` and `runtime` by an app.
+- **A package outside a context is asked its endings alone.** Its files are not parsed for blocks or for an import
+  that picks `Event` by name. A library's files are read for their first line: one that opens
+  `// Vendored from beep-effect` is not asked (decision 28), 51 files today.
+- **89 files wait, listed by path in the registry** (`waiting`) with the step that clears each: 10 for step 6, 2 for
+  step 7, 14 for step 8, the apps' 54 for step 9 and 9 for step 10. A path listed there with no file in a package that
+  was read is refused, so a step that renames a file takes its line out. That refusal has no test: the table is gone
+  at step 15.
+- **Not waiting, and still to be read by their steps**: the 40 `.rules.ts` files of the CLI that become `.check.ts`
+  and `.task.ts` (held as `rules` until step 12), `client`'s `Early.runtime.ts` and `SayError.controller.ts`, and
+  `catalog/web`'s `Upload.machine.ts`, each held by an ending research 02 says holds another thing.
+- **`laws block-files` reads 712 files in 31 packages**, where it read 228 in 10.
 
 ## Benjamin's
 
