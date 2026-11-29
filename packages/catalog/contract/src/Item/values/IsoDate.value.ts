@@ -24,7 +24,7 @@ export const IsoDate = S.String.check(
 )
 /** The decoded value of `IsoDate`. */
 export type IsoDate = typeof IsoDate.Type
-/** `IsoDate` as it is written and sent. */
+/** The encoded value of `IsoDate`, written out. */
 export declare namespace IsoDate {
   export type Encoded = string
 }

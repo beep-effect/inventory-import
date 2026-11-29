@@ -3,7 +3,7 @@
  *
  * @packageDocumentation
  */
-import type { SignInFeatures } from "@inventory/access-contract/Session/SessionState.read"
+import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import * as Effect from "effect/Effect"

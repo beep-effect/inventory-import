@@ -8,7 +8,7 @@ export const ColumnCatalog = S.Array(CatalogColumn)
   .annotate({ description: "Every column of the table the assistant may use" })
 /** The decoded value of `ColumnCatalog`. */
 export type ColumnCatalog = typeof ColumnCatalog.Type
-/** `ColumnCatalog` as it is written and sent. */
+/** The encoded value of `ColumnCatalog`, written out. */
 export declare namespace ColumnCatalog {
   export type Encoded = ReadonlyArray<CatalogColumn.Encoded>
 }

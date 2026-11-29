@@ -1,4 +1,3 @@
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { unsafeAssert } from "@beep/unsafe-assert"
@@ -153,7 +152,7 @@ export const emptyTable = StagedTable.make({
   kind: "csv",
   sheet: O.none(),
   headerRowNumber: 1,
-  columns: [StagedColumn.make({ index: 0, letter: "A", label: "SKU" })],
+  columns: [{ index: 0, letter: "A", label: "SKU" }],
   rows: [],
   notes: []
 })

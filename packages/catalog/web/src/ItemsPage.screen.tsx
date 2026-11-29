@@ -177,6 +177,10 @@ const quickFilters = ["category", "uom"] as const
 
 const col = createColumnHelper<DataTableFeatures, StoredItem>()
 
+// Built unchecked, as the plain objects these were before their schemas became Opaque classes: a value past a bound
+// is not thrown here, and reaches the checks it reached before.
+const unchecked = { disableChecks: true } as const
+
 // What the table assistant may use of this table: each column's heading, what it holds, and, for a list column, the
 // values the organization has. The comparisons are the ones the server answers for that kind of column.
 const catalogColumn = (
@@ -200,7 +204,7 @@ const catalogColumn = (
       operators: options.filterable ? operatorsFor[type] : [],
       values: options.values
     },
-    { disableChecks: true }
+    unchecked
   )
 type Listed = O.Option<ReadonlyArray<{ readonly value: string }>>
 const valuesOf = (listed: Listed) =>

@@ -19,11 +19,10 @@ request of its own.
 | 3 | `CLAUDE.md` under 400 lines; the two agent files name folders that exist | half a day | `CLAUDE.md`: moved to [focus-and-friction](../focus-and-friction/PLAN.md), step 4, at 200 lines (2026-11-26); the agent files: done (2026-11-29) |
 | 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | done (2026-11-29) |
 | 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | done as "no" (2026-11-29) |
-| 6 | The five longest files split | several days, one file a pull request | doing: `ReviewGrid.tsx` done (2026-11-29); `Review.rules.ts` in pull request 102 |
+| 6 | The five longest files split | several days, one file a pull request | doing: 2 of 14 files (2026-11-29) |
 | 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | todo |
 
-**Current blocker:** none. Step 6's question is answered (below, "His to decide"). Next in step 6 is
-`packages/catalog/host/src/ImportStore.adapter.ts`, the plan's second, once pull request 102 has `Review.rules.ts`.
+**Current blocker:** none. Next in step 6 is `packages/catalog/host/src/ImportStore.adapter.ts`, the plan's second.
 
 ## What was done before this plan
 
@@ -284,8 +283,46 @@ there was the other 21. Nothing was left to fix.
 
 ### Step 6 (from 2026-11-29)
 
-The answer to the step's question was asked and written on the branch of pull request 102, which also holds the
-step's list of files and the split of `Review.rules.ts`; it is copied above so that this branch says it too.
+**The files, counted on 2026-11-29** with the acceptance command; several were renamed since the plan was written
+(`Draft.machine.ts` is `Draft.state.ts`, `InfraSetup.rules.ts` is `InfraSetup.task.ts`, `ReviewRegion.types.ts` is
+`ReviewRegion.schema.ts`), and most grew. Thirteen source files past 1,000 lines, and the support file he counted:
+
+| File | Lines | Status |
+| --- | --- | --- |
+| `packages/catalog/model/src/Review/Review.rules.ts` | 1,540 | done: 860 |
+| `packages/catalog/host/src/ImportStore.adapter.ts` | 1,781 | todo |
+| `packages/catalog/model/src/Catalog.memory.ts` | 1,950 | todo |
+| `packages/catalog/web/src/Draft.state.ts` | 2,257 | todo |
+| `packages/review/src/internal/ReviewGrid.tsx` | 2,167 | done: 319 |
+| `packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts` | 1,958 | todo |
+| `packages/review/src/ReviewDraft.rules.ts` | 1,706 | todo |
+| `packages/review/src/ReviewRegion.schema.ts` | 1,330 | todo |
+| `packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts` | 1,165 | todo |
+| `packages/kernel/src/Terms.vocab.ts` | 1,112 | todo: new since the plan, and a list of terms, so its cut is asked first |
+| `packages/review/src/ReviewRegion.component.tsx` | 1,084 | todo |
+| `packages/tooling/tool/cli/src/commands/Release/Release.task.ts` | 1,079 | todo |
+| `packages/review/src/ReviewRegion.atoms.ts` | 1,069 | todo: new since the plan |
+| `packages/catalog/web/test/support/draftWorld.ts` | 1,880 | todo, last |
+
+**`Review.rules.ts`.**
+
+- **The cut.** The file keeps what a review is and gives back: its shapes (`Proposal`, `Problem`, `ReviewedRow`,
+  `Review`), `review`, `recheckRow` and the carrying of decisions. Three parts moved to `Review/internal/`, the
+  package's own: `context.ts` (the rows of the file as items and what every rule reads, 150 lines), `proposals.ts`
+  (what is proposed for a cell, 381) and `faults.ts` (the one check of a cell, 216). Not the plan's guess (reading a
+  row, duplicates, outcomes, totals): duplicates, outcomes and totals are all inside `review` itself, one function
+  of 238 lines, and cutting a function is a change to it.
+- **No importer changed and no test.** Every name another file imports stayed in `Review.rules.ts`. The three new
+  files take the shapes they need from it as types only, as `packages/catalog/web/src/internal/` does of
+  `Draft.state.ts`; nothing of theirs is exported from the package.
+- **Moved by line, not retyped.** A script moved each declaration with the comment above it; the old file and the
+  four new ones were then compared line for line. What differs: the imports, each new file's two-line header,
+  `export` on the six names `Review.rules.ts` now imports, lines the formatter wrapped again, and one thing more.
+- **The one thing more.** `fault` and `proposeFor` take three arguments and are now exported, and the type-check
+  refuses an exported function of several arguments with no pipeable form. Each is wrapped in `dual(3, ...)` with
+  both signatures; its body is unchanged and it is still called as before.
+- **Checked:** `env -u TERMINAL_EMULATOR bun run check:full`, 130 of 130 (86 from turbo's cache), with no test file
+  changed. **Not seen on screen:** `items_messy.csv` was not put through Confirm in a browser.
 
 **`packages/review/src/internal/ReviewGrid.tsx`** (2,198 lines on `main` at `8a925f39`, by `wc -l`).
 

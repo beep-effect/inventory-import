@@ -1,5 +1,3 @@
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { assertTrue } from "@effect/vitest/utils"
 // What a re-match of a column takes back besides accepts (Benjamin, 2026-11-20: "Server refuses, says so" for a SKU
 // re-match and an undone fix, "Refuse if it changes the row" for a Replace across another re-match), and a field moved
@@ -26,6 +24,8 @@ import { itemsOfRow, review } from "@inventory/catalog-model/Review/Review.rules
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, TypedApp } from "./support/app.ts"
 import { upload } from "./support/upload.ts"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 const headings = [
   "sku",

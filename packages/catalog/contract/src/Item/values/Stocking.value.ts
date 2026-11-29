@@ -13,7 +13,7 @@ export const StockingKind = LiteralKit(["active", "inactive", "discontinued"]).a
 })
 /** The decoded value of `StockingKind`. */
 export type StockingKind = typeof StockingKind.Type
-/** `StockingKind` as it is written and sent. */
+/** The encoded value of `StockingKind`, written out. */
 export declare namespace StockingKind {
   export type Encoded = "active" | "inactive" | "discontinued"
 }

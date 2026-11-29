@@ -19,6 +19,18 @@ decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, 
 
 ## Answered
 
+### 2026-11-29: the eight values research 01's reader missed in the contracts
+
+Step 19 moved the 87 values [research 01](research/01-the-values-of-the-models.md) lists for the contracts. Its
+checker named eight more the reader missed: the catalog's `RowOutcome`, `FileProblem` and `UploadDiscard`, and
+access's `Membership`, `TestAccount`, `TestAccountsOffer`, `SignInFeatures` and `OrganizationChoice`.
+
+Question: should they move under decision 23 too? Answer: "Read each, move by decision 23". I chose; the agent
+recommended the same. Each of the eight is read for what it is: a value a second file reads takes a `.value.ts` in
+`values/`; a record of fields, or a value one file reads, stays. Where `Membership` or `OrganizationChoice` moves,
+the ontology's enrolment names the new path in the same pull request. Rejected: "Leave all 8". Reverse: move a
+value back into its `.read.ts` or `.payload.ts`.
+
 ### 2026-11-29: decision 25d after step 14, the check is about values
 
 Step 14 moved every value `Import/`, `Row/` and `Group/` read from `Review/` into `values/`. No file of `Row/` or

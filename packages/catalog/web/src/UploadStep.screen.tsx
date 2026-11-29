@@ -38,7 +38,7 @@ import { useSavedProgress } from "@inventory/review/SavedProgressHook"
 import { catalogRuntime } from "./Catalog.runtime.ts"
 import { cancelUpload, startUpload, UploadEnd, uploadState } from "./Upload.atoms.ts"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { fileProblemTitle } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileNameOf, isBusy, isStoppable, progressOf, UploadState } from "./Upload.state.ts"
 import { sayError } from "@inventory/client/SayError"
 

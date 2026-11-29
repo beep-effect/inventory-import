@@ -1,5 +1,3 @@
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { assertTrue } from "@effect/vitest/utils"
 // Rows of a save that waited, on the real handlers and SQL, a fresh D1 for each rule (Benjamin, 2026-11-20: "Hold it,
 // show both, ask"): such a row is written only while what is stored of it is one of the decisions the sender knows the
@@ -23,6 +21,8 @@ import { Forbidden } from "@inventory/kernel/AccessError"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, TypedApp } from "./support/app.ts"
 import { upload } from "./support/upload.ts"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "Alt code", "Net cost"] as const
 const letters = ["A", "B", "C", "D", "E", "F", "G", "H"]

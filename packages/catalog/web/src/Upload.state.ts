@@ -2,7 +2,7 @@
 // along each is. The one thing a reader must not break: an upload is not an import. Its rows are kept apart until
 // every piece has arrived and been checked, and only then become an import, whole, in one step.
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { FileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import * as Tuple from "effect/Tuple"
 import * as O from "effect/Option"

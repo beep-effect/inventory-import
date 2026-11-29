@@ -34,10 +34,9 @@ import {
 } from "@inventory/catalog-contract/Import/Decision.payload"
 import { storedKeep, storedReplace } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
-import { type ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { type ColumnMatch, matchedColumn, type UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
 import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { type Field, fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
-import type { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { costText, countText, dimensionsCellText, tagsCellText, vendorsCellText } from "./internal/itemText.ts"
 
 /** The problem kinds in the region's shape, in the order their headings show. */
@@ -316,7 +315,7 @@ const samplesOf = (table: StagedTable, index: number): ReadonlyArray<string> => 
  */
 export const regionColumns = (
   mapping: ReadonlyArray<ColumnMatch>,
-  unused: ReadonlyArray<Pick<StagedColumn, "index" | "label">>,
+  unused: ReadonlyArray<UnusedColumn>,
   table: StagedTable
 ): ReadonlyArray<ReviewColumn> => [
   ...itemColumns(mapping, unused, table),
@@ -326,7 +325,7 @@ export const regionColumns = (
 
 const itemColumns = (
   mapping: ReadonlyArray<ColumnMatch>,
-  unused: ReadonlyArray<Pick<StagedColumn, "index" | "label">>,
+  unused: ReadonlyArray<UnusedColumn>,
   table: StagedTable
 ): ReadonlyArray<ReviewColumn> =>
   order.map((field) => {

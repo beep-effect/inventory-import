@@ -10,8 +10,8 @@
  * Every package of the workspace has a layer (goals/module-kinds-everywhere, step 5; decisions 14 and 26 to 31): the
  * four of a context, and one each for the kernel, a driver, the client, the review kit, the infrastructure, the
  * ontology, a tool, an app and a library. A library's file may be named for its module, with no ending (decision 15),
- * and one vendored from beep-effect is not asked (decision 29). A file that waits for the step that renames it is
- * listed by its path under `waiting`.
+ * and one vendored from beep-effect is not asked (decision 29). The registry names no file by its path
+ * (goals/module-kinds-everywhere, step 15).
  *
  * @packageDocumentation
  */
@@ -542,14 +542,6 @@ export const layerOf = ({
 export const isVendored = (source: string): boolean => Str.startsWith("// Vendored from beep-effect ")(source)
 
 /**
- * The files that wait for the step that renames them, each by its path with that step
- * (goals/module-kinds-everywhere, steps 6 to 10). A step takes its lines out; step 15 takes the table out.
- *
- * @category constants
- */
-export const waiting: Readonly<Record<string, string>> = {}
-
-/**
  * What the registry says of one file a layer holds.
  *
  * @category schemas
@@ -584,13 +576,13 @@ export const endingOf = (file: string): O.Option<string> =>
   O.flatMap(Str.match(/\.([a-z-]+)\.(m|c)?tsx?$/)(A.lastNonEmpty(Str.split("/")(file))), (found) => A.get(found, 1))
 
 /**
- * What the registry says of a file a layer holds. A file under `internal/` is its package's own and is not asked, and
- * neither is one that waits for its step. A library's file with no ending is named for its module and is held.
+ * What the registry says of a file a layer holds. A file under `internal/` is its package's own and is not asked. A
+ * library's file with no ending is named for its module and is held.
  *
  * @category rules
  */
 export const place = ({ file, layer }: { readonly file: string; readonly layer: Layer }): Placement =>
-  Str.includes("/internal/")(file) || R.has(waiting, file)
+  Str.includes("/internal/")(file)
     ? Placement.cases.Held.make({})
     : O.match(endingOf(file), {
         onNone: () => (layer === "library" ? Placement.cases.Held.make({}) : Placement.cases.NoEnding.make({})),
