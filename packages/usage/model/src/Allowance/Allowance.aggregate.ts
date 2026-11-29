@@ -22,8 +22,8 @@ import {
   OnlyItsOwnOrganizationTakesACall,
   WithinADayTheCountRisesByOne
 } from "./Allowance.transition.ts"
-import * as CallTaken from "./CallTaken.event.ts"
-import * as TakeCall from "./TakeCall.command.ts"
+import * as CallTaken from "./events/CallTaken.event.ts"
+import * as TakeCall from "./commands/TakeCall.command.ts"
 
 /**
  * One organization's model calls, forty a UTC day, back together at midnight UTC.

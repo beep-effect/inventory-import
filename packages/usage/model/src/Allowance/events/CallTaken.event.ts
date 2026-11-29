@@ -3,8 +3,8 @@ import * as Domain from "@alchemy.run/domain"
 import { ModelCallPurpose } from "@inventory/usage-contract/ModelCall"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import { IdText } from "../Actor/Id.schema.ts"
-import * as AllowanceState from "./Allowance.state.ts"
+import { IdText } from "../../Actor/Id.schema.ts"
+import * as AllowanceState from "../Allowance.state.ts"
 
 /**
  * One call counted, against the day it counts for: a later day's first call names its own day.

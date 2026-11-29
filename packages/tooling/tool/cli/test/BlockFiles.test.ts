@@ -16,12 +16,12 @@ const placed = {
   "packages/shop/model/package.json": json({ name: "@x/shop-model", beep: { layer: "model" } }),
   // An aggregate and a decision each hold a rejection beside them; a command and an event have files of their own.
   "packages/shop/model/src/Basket/Basket.aggregate.ts": `${domain}export class Closed extends Domain.Rejection("Closed", {}) {}\nexport class Basket extends Domain.Aggregate("Basket", {}) {}\n`,
-  "packages/shop/model/src/Basket/Open.command.ts": `${domain}export class Command extends Domain.Command("Open", {}) {}\nexport const decide = () => []\n`,
-  "packages/shop/model/src/Basket/Opened.event.ts": `${domain}export class Event extends Domain.Event("Opened", {}) {}\nexport const evolve = () => ({})\n`,
-  "packages/shop/model/src/Basket/Checkout.decision.ts": `${domain}import * as Pay from "./Pay.command.ts"\nexport class Short extends Domain.Rejection("Short", {}) {}\nexport class Checkout extends Domain.Decision(Pay.Command, {}) {}\n`,
-  "packages/shop/model/src/Basket/Pay.command.ts": `${domain}export class Command extends Domain.Command("Pay", {}) {}\nexport const decide = () => []\n`,
-  "packages/shop/model/src/Basket/Paid.event.ts": `${domain}export class Event extends Domain.Event("Paid", {}) {}\nexport const evolve = () => ({})\n`,
-  "packages/shop/model/src/Basket/Add.command.ts": `${domain}export class Command extends Domain.Command("Add", {}) {}\nexport class Added extends Domain.Event("Added", {}) {}\nexport class Full extends Domain.Rejection("Full", {}) {}\nexport const decide = () => []\n`,
+  "packages/shop/model/src/Basket/commands/Open.command.ts": `${domain}export class Command extends Domain.Command("Open", {}) {}\nexport const decide = () => []\n`,
+  "packages/shop/model/src/Basket/events/Opened.event.ts": `${domain}export class Event extends Domain.Event("Opened", {}) {}\nexport const evolve = () => ({})\n`,
+  "packages/shop/model/src/Basket/Checkout.decision.ts": `${domain}import * as Pay from "./commands/Pay.command.ts"\nexport class Short extends Domain.Rejection("Short", {}) {}\nexport class Checkout extends Domain.Decision(Pay.Command, {}) {}\n`,
+  "packages/shop/model/src/Basket/commands/Pay.command.ts": `${domain}export class Command extends Domain.Command("Pay", {}) {}\nexport const decide = () => []\n`,
+  "packages/shop/model/src/Basket/events/Paid.event.ts": `${domain}export class Event extends Domain.Event("Paid", {}) {}\nexport const evolve = () => ({})\n`,
+  "packages/shop/model/src/Basket/commands/Add.command.ts": `${domain}export class Command extends Domain.Command("Add", {}) {}\nexport class Added extends Domain.Event("Added", {}) {}\nexport class Full extends Domain.Rejection("Full", {}) {}\nexport const decide = () => []\n`,
   "packages/shop/model/src/Basket/NotOpen.rejection.ts": `${domain}export class NotOpen extends Domain.Rejection("NotOpen", {}) {}\n`,
   "packages/shop/model/src/Basket/BasketStore.port.ts": `${context}export class BasketStore extends Context.Service<BasketStore, {}>()("BasketStore") {}\n`,
   "packages/shop/model/src/Basket/Watch.policy.ts": `${domain}export class Watch extends Domain.Policy("Watch", {}) {}\n`,
@@ -39,7 +39,7 @@ const placed = {
   "packages/shop/contract/package.json": json({ name: "@x/shop-contract", beep: { layer: "contract" } }),
   "packages/shop/contract/src/Basket.payload.ts": `${schema}export const Add = S.Struct({})\n`,
   // A contract's command beside its payload, its external system, and a gateway it keeps.
-  "packages/shop/contract/src/Basket/Add.command.ts": `${domain}${schema}export const AddInput = S.Struct({})\nexport class Command extends Domain.Command("Add", { input: AddInput }) {}\n`,
+  "packages/shop/contract/src/Basket/commands/Add.command.ts": `${domain}${schema}export const AddInput = S.Struct({})\nexport class Command extends Domain.Command("Add", { input: AddInput }) {}\n`,
   "packages/shop/contract/src/Pricing.external.ts": `${domain}export class Pricing extends Domain.ExternalSystem("Pricing", {}) {}\n`,
   "packages/shop/contract/src/Allowance.port.ts": `${context}export class Allowance extends Context.Service<Allowance, {}>()("Allowance") {}\n`
 }
@@ -85,13 +85,13 @@ describe("laws block-files", () => {
       const report = yield* inTree(
         {
           ...placed,
-          "packages/shop/model/src/Basket/Add.command.ts": `${domain}${context}export class Command extends Domain.Command("Add", {}) {}\nexport const decide = () => []\nexport class Shop extends Domain.Model("Shop", {}) {}\nexport class Prices extends Context.Service<Prices, {}>()("Prices") {}\n`
+          "packages/shop/model/src/Basket/commands/Add.command.ts": `${domain}${context}export class Command extends Domain.Command("Add", {}) {}\nexport const decide = () => []\nexport class Shop extends Domain.Model("Shop", {}) {}\nexport class Prices extends Context.Service<Prices, {}>()("Prices") {}\n`
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(printed(report).slice(1)).toEqual([
-        "err:   packages/shop/model/src/Basket/Add.command.ts:5 declares Shop with Domain.Model: move it to Shop.model.ts, beside this file",
-        "err:   packages/shop/model/src/Basket/Add.command.ts:6 declares Prices with Context.Service: move it to Prices.port.ts, beside this file"
+        "err:   packages/shop/model/src/Basket/commands/Add.command.ts:5 declares Shop with Domain.Model: move it to ../Shop.model.ts",
+        "err:   packages/shop/model/src/Basket/commands/Add.command.ts:6 declares Prices with Context.Service: move it to ../Prices.port.ts"
       ])
     })
   )
@@ -111,11 +111,11 @@ describe("laws block-files", () => {
         )
         expect(printed(report).slice(1)).toEqual([
           "err:   packages/shop/model/src/Basket/Links.aggregate.ts:3 declares owns with Domain.Relation: move it into the relations of the model in packages/shop/model/src/Shop.model.ts",
-          "err:   packages/shop/model/src/Basket/Lost.rules.ts:2 declares Lost with Domain.Event: move it to Lost.event.ts, beside this file",
+          "err:   packages/shop/model/src/Basket/Lost.rules.ts:2 declares Lost with Domain.Event: move it to events/Lost.event.ts",
           "err:   packages/shop/model/src/Basket/Lost.rules.ts:3 declares Gone with Domain.Rejection: move it to Gone.rejection.ts, beside this file",
-          "err:   packages/shop/model/src/Basket/Open.rules.ts:2 declares Open with Domain.Command: move it to Open.command.ts, beside this file",
-          "err:   packages/shop/model/src/Basket/Open.rules.ts:3 declares Opened with Domain.Event: move it to Opened.event.ts, beside this file",
-          "err:   packages/shop/model/src/Basket/Open.rules.ts:4 declares Shut with Domain.Rejection: move it to Open.command.ts, beside this file, with the command that records it"
+          "err:   packages/shop/model/src/Basket/Open.rules.ts:2 declares Open with Domain.Command: move it to commands/Open.command.ts",
+          "err:   packages/shop/model/src/Basket/Open.rules.ts:3 declares Opened with Domain.Event: move it to events/Opened.event.ts",
+          "err:   packages/shop/model/src/Basket/Open.rules.ts:4 declares Shut with Domain.Rejection: move it to commands/Open.command.ts, with the command that records it"
         ])
       })
   )
@@ -132,7 +132,7 @@ describe("laws block-files", () => {
       )
       expect(printed(report).slice(1)).toEqual([
         "err:   packages/shop/contract/src/Basket/Add.payload.ts:2 declares Add with Domain.Command: rename the file to Add.command.ts",
-        "err:   packages/shop/contract/src/Basket/Edit.payload.ts:4 declares Edit with Domain.Command: move it to Edit.command.ts, beside this file"
+        "err:   packages/shop/contract/src/Basket/Edit.payload.ts:4 declares Edit with Domain.Command: move it to commands/Edit.command.ts"
       ])
     })
   )
@@ -178,14 +178,14 @@ describe("laws block-files", () => {
       const report = yield* inTree(
         {
           ...placed,
-          "packages/shop/contract/src/Basket/Add.command.ts":
+          "packages/shop/contract/src/Basket/commands/Add.command.ts":
             'import * as S from "effect/Schema"\nexport const Add = S.Struct({})\n'
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(printed(report)).toEqual([
         "err: block-files:check FAIL  a file's ending is not a kind its layer holds, a block of a model is not in the file its ending names, or an ending is taken by something else. Write what each line says:",
-        "err:   packages/shop/contract/src/Basket/Add.command.ts ends .command.ts, which is kept for Domain.Command, and declares none: rename it to Add.payload.ts (a payload schema), or Add.port.ts if it is a hand-written Context.Service port"
+        "err:   packages/shop/contract/src/Basket/commands/Add.command.ts ends .command.ts, which is kept for Domain.Command, and declares none: rename it to Add.payload.ts (a payload schema), or Add.port.ts if it is a hand-written Context.Service port"
       ])
     })
   )
@@ -371,7 +371,7 @@ describe("laws block-files", () => {
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(printed(report).slice(1)).toEqual([
-        "err:   packages/shop/model/src/Basket/Paid.decision.ts:2 declares Paid with Domain.Event: move it to Paid.event.ts, beside this file",
+        "err:   packages/shop/model/src/Basket/Paid.decision.ts:2 declares Paid with Domain.Event: move it to events/Paid.event.ts",
         "err:   packages/shop/model/src/Basket/Paid.decision.ts:3 declares Late with Domain.Rejection: move it to Late.rejection.ts, beside this file",
         "err:   packages/shop/model/src/Basket/Pay.aggregate.ts:2 declares Pay with Domain.Command: rename the file to Pay.command.ts",
         "err:   packages/shop/model/src/Owns.model.ts:2 declares owns with Domain.Relation: move it into the relations of the model in packages/shop/model/src/Shop.model.ts"
@@ -392,10 +392,10 @@ describe("laws block-files", () => {
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(printed(report).slice(1)).toEqual([
-        "err:   packages/shop/model/src/Basket/Refund.decision.ts:2 declares Return with Domain.Command: move it to Return.command.ts, beside this file",
-        "err:   packages/shop/model/src/Basket/Refund.decision.ts:3 declares Returned with Domain.Event: move it to Returned.event.ts, beside this file",
-        "err:   packages/shop/model/src/Basket/Till.aggregate.ts:2 declares Ring with Domain.Command: move it to Ring.command.ts, beside this file",
-        "err:   packages/shop/model/src/Basket/Till.aggregate.ts:3 declares Rung with Domain.Event: move it to Rung.event.ts, beside this file"
+        "err:   packages/shop/model/src/Basket/Refund.decision.ts:2 declares Return with Domain.Command: move it to commands/Return.command.ts",
+        "err:   packages/shop/model/src/Basket/Refund.decision.ts:3 declares Returned with Domain.Event: move it to events/Returned.event.ts",
+        "err:   packages/shop/model/src/Basket/Till.aggregate.ts:2 declares Ring with Domain.Command: move it to commands/Ring.command.ts",
+        "err:   packages/shop/model/src/Basket/Till.aggregate.ts:3 declares Rung with Domain.Event: move it to events/Rung.event.ts"
       ])
     })
   )
@@ -440,13 +440,13 @@ describe("laws block-files", () => {
         {
           ...placed,
           "packages/shop/contract/src/Ext.external.ts": `${domain}${context}export class Ext extends Domain.ExternalSystem("Ext", {}) {}\nexport class Client extends Context.Service<Client, {}>()("Client") {}\n`,
-          "packages/shop/contract/src/Basket/Remove.command.ts": `${domain}import * as RpcMiddleware from "effect/rpc/RpcMiddleware"\nexport class Command extends Domain.Command("Remove", {}) {}\nexport class Guard extends RpcMiddleware.Service<Guard>()("Guard", {}) {}\n`,
+          "packages/shop/contract/src/Basket/commands/Remove.command.ts": `${domain}import * as RpcMiddleware from "effect/rpc/RpcMiddleware"\nexport class Command extends Domain.Command("Remove", {}) {}\nexport class Guard extends RpcMiddleware.Service<Guard>()("Guard", {}) {}\n`,
           "packages/shop/contract/src/Only.external.ts": `${context}export class Only extends Context.Service<Only, {}>()("Only") {}\n`
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(printed(report).slice(1)).toEqual([
-        "err:   packages/shop/contract/src/Basket/Remove.command.ts:4 declares Guard with RpcMiddleware.Service: move it to Guard.middleware.ts, beside this file",
+        "err:   packages/shop/contract/src/Basket/commands/Remove.command.ts:4 declares Guard with RpcMiddleware.Service: move it to ../Guard.middleware.ts",
         "err:   packages/shop/contract/src/Ext.external.ts:4 declares Client with Context.Service: move it to Client.port.ts, beside this file",
         "err:   packages/shop/contract/src/Only.external.ts:2 declares Only with Context.Service: rename the file to Only.port.ts"
       ])
@@ -458,14 +458,14 @@ describe("laws block-files", () => {
       const report = yield* inTree(
         {
           ...placed,
-          "packages/shop/contract/src/Basket/Add.command.ts": `${domain}export class Added extends Domain.Event("Added", {}) {}\nexport class Full extends Domain.Rejection("Full", {}) {}\nexport class Command extends Domain.Command("Add", { events: [Added], rejects: [Full] }) {}\n`,
+          "packages/shop/contract/src/Basket/commands/Add.command.ts": `${domain}export class Added extends Domain.Event("Added", {}) {}\nexport class Full extends Domain.Rejection("Full", {}) {}\nexport class Command extends Domain.Command("Add", { events: [Added], rejects: [Full] }) {}\n`,
           "packages/shop/contract/src/Basket/Edit.payload.ts": `${domain}export class Edited extends Domain.Event("Edited", {}) {}\nexport class Edit extends Domain.Command("Edit", { events: [Edited] }) {}\n`
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(printed(report).slice(1)).toEqual([
-        "err:   packages/shop/contract/src/Basket/Edit.payload.ts:2 declares Edited with Domain.Event: move it to Edit.command.ts, beside this file, with the command that records it",
-        "err:   packages/shop/contract/src/Basket/Edit.payload.ts:3 declares Edit with Domain.Command: move it to Edit.command.ts, beside this file"
+        "err:   packages/shop/contract/src/Basket/Edit.payload.ts:2 declares Edited with Domain.Event: move it to commands/Edit.command.ts, with the command that records it",
+        "err:   packages/shop/contract/src/Basket/Edit.payload.ts:3 declares Edit with Domain.Command: move it to commands/Edit.command.ts"
       ])
     })
   )
@@ -573,8 +573,8 @@ describe("laws block-files", () => {
     Effect.gen(function* () {
       const shaped = {
         ...placed,
-        "packages/shop/model/src/Basket/Opened.event.ts": event("Opened"),
-        "packages/shop/model/src/Basket/Open.command.ts": `import * as Opened from "./Opened.event.ts"\n${command("Open")}export const made = Opened.Event\n`
+        "packages/shop/model/src/Basket/events/Opened.event.ts": event("Opened"),
+        "packages/shop/model/src/Basket/commands/Open.command.ts": `import * as Opened from "./events/Opened.event.ts"\n${command("Open")}export const made = Opened.Event\n`
       }
       const held = yield* inTree(shaped, Effect.map(blockFiles(), render(blockFilesSentence)))
       expect(printed(held)).toEqual([
@@ -583,29 +583,29 @@ describe("laws block-files", () => {
       const refused = yield* inTree(
         {
           ...shaped,
-          "packages/shop/model/src/Basket/Closing.event.ts": event("Closed"),
-          "packages/shop/model/src/Basket/Emptied.event.ts": `${domain}export class Emptied extends Domain.Event("Emptied", {}) {}\n`,
-          "packages/shop/model/src/Basket/Empty.command.ts": `${domain}export class Command extends Domain.Command("Empty", {}) {}\n`,
-          "packages/shop/model/src/Basket/Close.rules.ts": `import { Event } from "./Opened.event.ts"\nimport type { Command as Asked } from "./Open.command.ts"\nexport const seen = (asked: Asked) => [Event, asked]\n`,
+          "packages/shop/model/src/Basket/events/Closing.event.ts": event("Closed"),
+          "packages/shop/model/src/Basket/events/Emptied.event.ts": `${domain}export class Emptied extends Domain.Event("Emptied", {}) {}\n`,
+          "packages/shop/model/src/Basket/commands/Empty.command.ts": `${domain}export class Command extends Domain.Command("Empty", {}) {}\n`,
+          "packages/shop/model/src/Basket/Close.rules.ts": `import { Event } from "./events/Opened.event.ts"\nimport type { Command as Asked } from "./commands/Open.command.ts"\nexport const seen = (asked: Asked) => [Event, asked]\n`,
           "packages/shop/web/package.json": json({ name: "@x/shop-web", beep: { layer: "web" } }),
-          "packages/shop/web/src/Basket.atoms.ts": `import { Command, decide } from "@x/shop-model/Basket/Open.command.ts"\nexport const open = [Command, decide]\n`
+          "packages/shop/web/src/Basket.atoms.ts": `import { Command, decide } from "@x/shop-model/Basket/commands/Open.command.ts"\nexport const open = [Command, decide]\n`
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(refused.failed).toBe(true)
       expect(printed(refused).slice(1)).toEqual([
-        'err:   packages/shop/model/src/Basket/Close.rules.ts:1 imports Event by name from ./Opened.event.ts: import the file whole, `import * as Opened from "./Opened.event.ts"`, and write Opened.Event',
-        'err:   packages/shop/model/src/Basket/Close.rules.ts:2 imports Command by name from ./Open.command.ts: import the file whole, `import * as Open from "./Open.command.ts"`, and write Open.Command',
-        "err:   packages/shop/model/src/Basket/Closing.event.ts:2 declares the event \"Closed\" in a file named Closing: a file's stem is its event's tag, and it holds one: move it to Closed.event.ts",
-        "err:   packages/shop/model/src/Basket/Emptied.event.ts:2 names its event's class Emptied: export it as Event, read as Emptied.Event through `import * as Emptied`",
-        "err:   packages/shop/model/src/Basket/Emptied.event.ts:2 exports no evolve: export `evolve` beside Event, read as Emptied.evolve",
-        "err:   packages/shop/model/src/Basket/Empty.command.ts:2 exports no decide: export `decide` beside Command, read as Empty.decide",
-        'err:   packages/shop/web/src/Basket.atoms.ts:1 imports Command by name from @x/shop-model/Basket/Open.command.ts: import the file whole, `import * as Open from "@x/shop-model/Basket/Open.command.ts"`, and write Open.Command'
+        'err:   packages/shop/model/src/Basket/Close.rules.ts:1 imports Event by name from ./events/Opened.event.ts: import the file whole, `import * as Opened from "./events/Opened.event.ts"`, and write Opened.Event',
+        'err:   packages/shop/model/src/Basket/Close.rules.ts:2 imports Command by name from ./commands/Open.command.ts: import the file whole, `import * as Open from "./commands/Open.command.ts"`, and write Open.Command',
+        "err:   packages/shop/model/src/Basket/commands/Empty.command.ts:2 exports no decide: export `decide` beside Command, read as Empty.decide",
+        "err:   packages/shop/model/src/Basket/events/Closing.event.ts:2 declares the event \"Closed\" in a file named Closing: a file's stem is its event's tag, and it holds one: move it to Closed.event.ts",
+        "err:   packages/shop/model/src/Basket/events/Emptied.event.ts:2 names its event's class Emptied: export it as Event, read as Emptied.Event through `import * as Emptied`",
+        "err:   packages/shop/model/src/Basket/events/Emptied.event.ts:2 exports no evolve: export `evolve` beside Event, read as Emptied.evolve",
+        'err:   packages/shop/web/src/Basket.atoms.ts:1 imports Command by name from @x/shop-model/Basket/commands/Open.command.ts: import the file whole, `import * as Open from "@x/shop-model/Basket/commands/Open.command.ts"`, and write Open.Command'
       ])
     })
   )
 
-  it.effect("gives a kind a folder when its module has more than five files of it, and none before", () =>
+  it.effect("asks for a kind's folder whatever the count: one event file beside its module is refused", () =>
     Effect.gen(function* () {
       const tags = ["Add", "Drop", "Empty", "Open", "Pay", "Ship"]
       const under = (folder: string) =>
@@ -617,7 +617,7 @@ describe("laws block-files", () => {
           ...placed,
           ...folded,
           "packages/shop/model/src/Cart/commands/CartCommand.union.ts": "export const CartCommand = 1\n",
-          "packages/shop/model/src/Till/Opened.event.ts": event("Opened")
+          "packages/shop/model/src/Till/events/Opened.event.ts": event("Opened")
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
@@ -626,14 +626,14 @@ describe("laws block-files", () => {
         {
           ...placed,
           ...flat,
-          "packages/shop/model/src/Till/events/Opened.event.ts": event("Opened")
+          "packages/shop/model/src/Till/Opened.event.ts": event("Opened")
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(refused.failed).toBe(true)
       expect(printed(refused).slice(1)).toEqual([
-        "err:   packages/shop/model/src/Cart holds 6 command files, more than 5: move them into packages/shop/model/src/Cart/commands/, with the union that joins them",
-        "err:   packages/shop/model/src/Till/events holds 1 event file, and a folder is for more than 5: move them up, beside their module's own files"
+        "err:   packages/shop/model/src/Cart holds 6 command files outside commands/: move them into packages/shop/model/src/Cart/commands/, with the union that joins them",
+        "err:   packages/shop/model/src/Till holds 1 event file outside events/: move them into packages/shop/model/src/Till/events/, with the union that joins them"
       ])
     })
   )
@@ -694,7 +694,7 @@ describe("laws block-files", () => {
     "packages/widgets/src/Button.tsx": "export const Button = () => null\n",
     "packages/tooling/tool/lint/package.json": json({ name: "@x/lint", beep: { family: "tooling" } }),
     "packages/tooling/tool/lint/src/bin.main.ts": "export const run = 1\n",
-    "packages/tooling/tool/lint/src/Lint.command.ts": "export const lintCommand = 1\n",
+    "packages/tooling/tool/lint/src/commands/Lint.command.ts": "export const lintCommand = 1\n",
     "packages/tooling/tool/lint/src/Lint.check.ts": "export const lint = 1\n",
     "packages/tooling/tool/lint/src/Fix.task.ts": "export const fix = 1\n"
   }

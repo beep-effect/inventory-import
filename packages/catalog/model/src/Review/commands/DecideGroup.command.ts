@@ -2,14 +2,14 @@
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import { CurrentActor } from "../Actor/Actor.context.ts"
-import { Session } from "../Actor/Session.middleware.ts"
-import { Group } from "../Group/Group.aggregate.ts"
-import * as GroupState from "../Group/Group.state.ts"
-import * as GroupDecided from "../Group/GroupDecided.event.ts"
-import { Size } from "../Group/Size.schema.ts"
-import * as GroupCounted from "../Import/events/GroupCounted.event.ts"
-import { Import } from "../Import/Import.aggregate.ts"
+import { CurrentActor } from "../../Actor/Actor.context.ts"
+import { Session } from "../../Actor/Session.middleware.ts"
+import { Group } from "../../Group/Group.aggregate.ts"
+import * as GroupState from "../../Group/Group.state.ts"
+import * as GroupDecided from "../../Group/events/GroupDecided.event.ts"
+import { Size } from "../../Group/Size.schema.ts"
+import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
+import { Import } from "../../Import/Import.aggregate.ts"
 import {
   ConfirmedSince,
   ImportNotFound,
@@ -18,9 +18,9 @@ import {
   NotOpen,
   NotPermitted,
   ReviewMovedOn
-} from "../Import/Import.rejection.ts"
-import * as ImportState from "../Import/Import.state.ts"
-import { Change, ImportKey, Label, Patch, Rows, Step } from "./Change.schema.ts"
+} from "../../Import/Import.rejection.ts"
+import * as ImportState from "../../Import/Import.state.ts"
+import { Change, ImportKey, Label, Patch, Rows, Step } from "../Change.schema.ts"
 
 /**
  * **Details**

@@ -29,7 +29,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 13 | `.value.ts` as a kind of a model and a contract, always in a `values/` folder (decision 25a), a module's or the model's own; `.id.ts` held to one id; the models' `turbo.json` inputs read the ending | `Kinds.schema.ts` (its `schema` row says "value schemas" today), `BlockFiles.check.ts` (`foldered` knows two folders), `packages/*/model/turbo.json` | [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md) | todo |
 | 14 | The models' values and ids in files of their kind: each value a second file reads, one to a file; a single-reader value and a record of fields stay (decision 23) | the 66 values of `packages/catalog/model`, `packages/access/model` and `packages/usage/model` in research 01; `Review/Change.schema.ts` first, until no file of `Import/`, `Row/` or `Group/` imports `Review/` (decision 25d) | step 13; step 11 for a value that sits in a `.rules.ts` file | todo |
 | 15 | The registry names no file by its path; `docs/architecture.md`, `docs/laws.md` and `docs/kit.md` say the layout as it is | the docs' "Layout" and "What the type-check enforces" | steps 6 to 14, 16 to 20 and 22 | todo |
-| 16 | A kind's folder whatever the count (decision 25a): `block-files`' count replaced by the folder; `Review/`'s four commands, `Row/`'s and `Group/`'s events with their unions and usage's `Allowance` moved, each model's lock unchanged | `BlockFiles.check.ts` (`foldered`); module-kinds' step 5 | step 2 for `Allowance` | todo |
+| 16 | A kind's folder whatever the count (decision 25a): `block-files`' count replaced by the folder; `Review/`'s four commands, `Row/`'s and `Group/`'s events with their unions and usage's `Allowance` moved, each model's lock unchanged | `BlockFiles.check.ts` (`foldered`); module-kinds' step 5 | step 2 for `Allowance` | done |
 | 17 | The experiment: a pattern export key per kind on a copy of the catalog's model and contract, read by the type-check, Vite, the Worker's build, Verify, the docs check and the app's two `.mjs` scripts; a NET-NEW report in `explorations/module-taxonomy/research/` | `scratchpad/experiments/kind-registry` (its resolving of an import through `exports`) | nothing | todo |
 | 18 | The three models and the three contracts export by a pattern for each kind; every import of them rewritten; a law refuses a key that names one file | 113 keys (58, 21, 15, 7, 9, 3) and their imports; `Kinds.schema.ts` (which kinds a layer opens) | step 17, and **Benjamin's** word if a tool did not resolve the key; steps 11, 14 and 16, so each import is rewritten once | todo |
 | 19 | The contracts' values and ids in files of their kind, as step 14 did the models' | the 87 values of the three contracts in research 01 | steps 13 and 18 | todo |
@@ -311,6 +311,26 @@ file in common.
   the renamed files. Step 18 gives them their pattern keys.
 - **A refusal that names three layers reads "the contract, the model or the web package"**: the law joined every
   name with "or" before.
+- **Seen on screen**, fresh database, port 5179: "Use items_messy.csv" read Ready 155, Needs a decision 24, Cannot
+  import 21, All 200; "Import 155, skip 45" then "Import 155 items" read Imported 155, Not imported 45, Already
+  there 0, All 200; Items read "155 items".
+
+## Choices made in step 16
+
+- **The law asks for the folder whatever the count** (decision 25a): a module's `.command.ts` files sit in
+  `commands/` and its `.event.ts` files in `events/`; one file beside its module is refused, and the rule of five
+  is gone from `BlockFiles.check.ts`, the registry's description and `docs/architecture.md`.
+- **Twelve files moved**: `Review/`'s four commands into `Review/commands/`; `Row/`'s and `Group/`'s two events
+  each, with `RowEvent.union.ts` and `GroupEvent.union.ts`, into `events/`; usage's `TakeCall.command.ts` into
+  `Allowance/commands/` and `CallTaken.event.ts` into `Allowance/events/`. `Review/` has no union of its commands,
+  so none moved.
+- **No lock changed**, and no export key's name: the keys of the catalog's model and of usage's point at the new paths,
+  and the two `mutants.json` name them.
+- **The law's advice names the folder**: a command found in a `.rules.ts` file is sent to
+  `commands/Open.command.ts`, and a port found in a command's file to `../Prices.port.ts`, where it said "beside
+  this file" before.
+- **A contract's files are held to the same rule**; no contract has a `.command.ts` or `.event.ts` outside a
+  folder today.
 - **Seen on screen**, fresh database, port 5179: "Use items_messy.csv" read Ready 155, Needs a decision 24, Cannot
   import 21, All 200; "Import 155, skip 45" then "Import 155 items" read Imported 155, Not imported 45, Already
   there 0, All 200; Items read "155 items".

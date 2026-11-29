@@ -24,8 +24,8 @@ import {
   AGroupNeverChangesImportOrOrganization,
   AGroupTakenBackStaysTakenBack
 } from "./Group.transition.ts"
-import * as GroupDecided from "./GroupDecided.event.ts"
-import * as GroupUndone from "./GroupUndone.event.ts"
+import * as GroupDecided from "./events/GroupDecided.event.ts"
+import * as GroupUndone from "./events/GroupUndone.event.ts"
 
 /**
  * **Details**

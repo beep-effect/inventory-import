@@ -13,8 +13,8 @@ import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
 import * as RowState from "./Row.state.ts"
 import { ARowIsUndecidedOnlyWhenNothingWasUnder, ARowNeverChangesImportOrOrganization } from "./Row.transition.ts"
-import * as RowDecided from "./RowDecided.event.ts"
-import * as StepUndone from "./StepUndone.event.ts"
+import * as RowDecided from "./events/RowDecided.event.ts"
+import * as StepUndone from "./events/StepUndone.event.ts"
 
 /**
  * **Details**
