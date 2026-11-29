@@ -22,7 +22,6 @@
   "packages/foundation/modeling/utils/test/Array.test.ts": 8,
   "packages/foundation/modeling/utils/test/Option.test.ts": 3,
   "packages/foundation/modeling/utils/test/Struct.test.ts": 9,
-  "packages/ui/src/components/action-bar.tsx": 2,
   "packages/ui/src/components/chart.tsx": 8,
   "packages/ui/src/components/data-grid/data-grid-cell.tsx": 1,
   "packages/ui/src/components/data-grid/data-grid-column-header.tsx": 1,
@@ -52,6 +51,5 @@
   "packages/ui/src/components/stepper.tsx": 2,
   "packages/ui/src/components/sticky-table.tsx": 1,
   "packages/ui/src/components/toggle-group.tsx": 1,
-  "packages/ui/src/components/tour.tsx": 15,
   "packages/ui/src/hooks/use-data-table.ts": 1
 }
