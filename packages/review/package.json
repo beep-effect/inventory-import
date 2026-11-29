@@ -9,8 +9,8 @@
   "exports": {
     "./package.json": "./package.json",
     "./ReviewRegion": "./src/ReviewRegion.component.tsx",
-    "./ReviewTypes": "./src/ReviewRegion.types.ts",
-    "./ReviewWords": "./src/ReviewWords.words.ts",
+    "./ReviewTypes": "./src/ReviewRegion.schema.ts",
+    "./ReviewWords": "./src/ReviewWords.data.ts",
     "./ReviewDecision": "./src/ReviewDecision.schema.ts",
     "./ReviewDraft": "./src/ReviewDraft.rules.ts",
     "./SavedProgress": "./src/SavedProgress.schema.ts",

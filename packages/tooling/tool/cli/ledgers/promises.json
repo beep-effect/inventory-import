@@ -36,7 +36,7 @@
   "packages/catalog/web/test/readInPieces.test.ts": 1,
   "packages/catalog/web/test/support/catalog.ts": 1,
   "packages/client/src/ApiRuntime.runtime.ts": 3,
-  "packages/client/src/Early.runtime.ts": 2,
+  "packages/client/src/Early.browser.ts": 2,
   "packages/client/src/Http.runtime.ts": 2,
   "packages/client/src/Tab.atoms.ts": 4,
   "packages/client/test/Connection.atoms.test.ts": 1,

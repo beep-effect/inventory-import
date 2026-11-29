@@ -337,7 +337,8 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: screens
   }),
-  controller: Kind.make({ declares: "a screen's controller", heldBy: ["web", "client"], importedBy: screens }),
+  // Going by decision 34b: the two of catalog/web are renamed at step 22, and the row goes with them.
+  controller: Kind.make({ declares: "a screen's controller", heldBy: ["web"], importedBy: screens }),
   machine: Kind.make({ declares: "a state machine", heldBy: ["web"], importedBy: screens }),
   keys: Kind.make({ declares: "reactivity keys", heldBy: ["web"], importedBy: screens }),
   runtime: Kind.make({
@@ -530,8 +531,6 @@ export const waiting: Readonly<Record<string, string>> = {
   "packages/ontology/src/Thread.ts": "step 8",
   "packages/ontology/src/Turtle.ts": "step 8",
   "packages/ontology/src/Write.ts": "step 8",
-  "packages/review/src/ReviewRegion.types.ts": "step 7",
-  "packages/review/src/ReviewWords.words.ts": "step 7",
   "packages/tooling/tool/cli/src/bin.ts": "step 8",
   "packages/tooling/tool/cli/src/commands/Check/CheckRunner.ts": "step 8",
   "packages/tooling/tool/cli/src/commands/Scratch/Scratch.config.ts": "step 8",

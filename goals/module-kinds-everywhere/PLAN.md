@@ -20,7 +20,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 4 | **Benjamin's**: the new kinds the census asks for, one batch for each family; one rule for each group of `.rules.ts` files; each kind the census would merge or rename (decision 25e) | the census | step 3 | done |
 | 5 | The registry's layers for every package, a library's layer among them; `block-files` asks every package | `Kinds.schema.ts` (its `Layer`), `BlockFiles.rules.ts` | step 4 for the kinds; the layers can land first with each package's unknown files listed by path | done |
 | 6 | Kernel and the three drivers renamed | `packages/kernel`, `packages/drivers/*` | step 5 | done |
-| 7 | Client and review renamed | `packages/client`, `packages/review` | step 5 | todo |
+| 7 | Client and review renamed | `packages/client`, `packages/review` | step 5 | done |
 | 8 | Infra, ontology and the CLI renamed | `packages/infra`, `packages/ontology`, `packages/tooling/tool/cli` | step 5 | todo |
 | 9 | The two apps' files given endings | `apps/inventory/src`, `apps/model/src` | step 5; no uptake branch open on the app | todo |
 | 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/ui` | step 5 | todo |
@@ -163,6 +163,23 @@ file in common.
 - **The inventory of the uptake goal** names the two new paths (9 lines), as step 1 did for module-kinds' renames.
   Research reports are left as they were written.
 - **Not looked at on screen**: no file of `packages/catalog`, `packages/client` or an app was renamed.
+
+## Choices made in step 7
+
+- **Four files renamed.** Review's `ReviewRegion.types.ts` is `ReviewRegion.schema.ts` (26 schemas and their types)
+  and `ReviewWords.words.ts` is `ReviewWords.data.ts`. The client's `Early.runtime.ts` is `Early.browser.ts` (a
+  page's early requests; it builds no runtime) and `SayError.controller.ts` is `SayError.rules.ts` (decision 34b).
+  The four export keys (`./ReviewTypes`, `./ReviewWords`, `./Early`, `./SayError`) name the same things.
+- **The `controller` row is no longer held by the client.** The row itself goes at step 22, with the two files of
+  `catalog/web`.
+- **`ApiRuntime.runtime.ts` and `Http.runtime.ts` keep their ending**: what every context's runtime is built on,
+  as the `runtime` row says for the client.
+- **The Promises ledger, `docs/architecture.md`, `docs/ui.md`, the domain agent and the uptake goal's inventory and
+  plan** name the new paths. Older goals' packets and research reports are left as written.
+- **Seen on screen**, in this branch's worktree on a fresh database (`bun run dev -- --port 5174`): clicked "Use
+  items_messy.csv"; Review read Ready 155, Needs a decision 24, Cannot import 21, All 200; clicked "Import 155, skip
+  45", then "Import 155 items" in the dialog; Result read "Imported 155, Not imported 45, Already there 0, All 200";
+  the Items page read "155 items".
 
 ## Benjamin's
 
