@@ -94,12 +94,12 @@ export const exceptedIn =
     )
 
 /**
- * What a law of this shape finds.
+ * The fields of the cases every law with a ledger answers with, whatever it reads: that it refused, that git could
+ * not list the files, and what the ledger says. A law's own finding spreads them beside its own cases.
  *
  * @category schemas
  */
-export const ListedFinding = S.TaggedUnion({
-  Clean: {},
+export const ledgerLawCases = {
   Refused: {
     broken: S.Boolean.pipe(
       S.annotateKey({ description: "Whether a place breaks the rule, or only the ledger or what it reads fails" })
@@ -108,6 +108,19 @@ export const ListedFinding = S.TaggedUnion({
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
   },
+  Ledger: {
+    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
+  }
+}
+
+/**
+ * What a law of this shape finds.
+ *
+ * @category schemas
+ */
+export const ListedFinding = S.TaggedUnion({
+  Clean: {},
+  ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
   },
@@ -117,9 +130,6 @@ export const ListedFinding = S.TaggedUnion({
       S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
     ),
     words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
   },
   Unread: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
