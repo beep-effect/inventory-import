@@ -26,6 +26,8 @@ import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
 import * as RowDecided from "../../Row/events/RowDecided.event.ts"
 import { Change } from "../../values/Change.value.ts"
+import { commandText } from "../../CommandText.rules.ts"
+import { FlagsText } from "../../values/FlagsText.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Label } from "../../values/Label.value.ts"
@@ -100,7 +102,7 @@ export class Command extends Domain.Command(
       opening: S.Int,
       saw: Change,
       sawUndone: Change,
-      flags: Flags,
+      flags: Flags.pipe(commandText(FlagsText)),
       madeOn: S.Int,
       label: Label
     },
