@@ -1,3 +1,9 @@
+/**
+ * Shows import decisions, audit events and confirmed imports.
+ * The one thing a reader must not break: once someone chooses a list, that choice takes precedence over the counts.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
@@ -52,7 +58,7 @@ export function ActivityPage() {
   const view = O.match(chosen, {
     onSome: (chosen) => chosen,
     onNone: () =>
-      O.exists(changes.data, (rows) => rows.length === 0) && O.exists(events.data, (rows) => rows.length > 0)
+      O.exists(changes.data, A.isReadonlyArrayEmpty) && O.exists(events.data, A.isReadonlyArrayNonEmpty)
         ? "events"
         : "decisions"
   })

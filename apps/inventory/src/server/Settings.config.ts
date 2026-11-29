@@ -1,8 +1,10 @@
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 // SETTINGS. Every setting and secret the server reads is declared here, as an `effect/Config`, and nowhere else reads
 // the environment. The Worker builds a ConfigProvider from its `env` (worker.main.ts); a test passes its own. Secrets are
@@ -40,7 +42,7 @@ export const logSettings = (defaults: { readonly format: LogFormat }) =>
 export const optionalUrl = (name: string) =>
   Config.schema(S.Union([S.Literal(""), S.URL]), name).pipe(
     Config.withDefault(""),
-    Config.map((url) => (url === "" ? O.none() : O.some(url)))
+    Config.map((url) => (P.isString(url) ? O.none() : O.some(url)))
   )
 
 /**
@@ -74,7 +76,7 @@ export const aiSettings = Config.all({
   enabled: Config.Boolean("AI_ENABLED").pipe(Config.withDefault(true)),
   model: Config.schema(S.Trim.check(S.isNonEmpty()), "AI_MODEL"),
   fallbackModels: Config.Array(S.Trim, "AI_FALLBACK_MODELS").pipe(
-    Config.map(A.filter((model) => model !== "")),
+    Config.map(A.filter(Str.isNonEmpty)),
     Config.withDefault<ReadonlyArray<string>>([])
   ),
   openRouterKey: Config.Redacted("OPENROUTER_API_KEY").pipe(Config.option, Config.map(present))

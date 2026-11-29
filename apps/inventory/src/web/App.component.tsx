@@ -1,3 +1,9 @@
+/**
+ * Chooses between sign-in, the signed-in workspace and the development galleries.
+ * The one thing a reader must not break: sign-in can load without the workspace chunk.
+ *
+ * @packageDocumentation
+ */
 import { lazy, Suspense } from "react"
 import { AppShell } from "@/components/app/AppShell.component"
 import { SignedIn } from "@/components/app/SignedIn.component"

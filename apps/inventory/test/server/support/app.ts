@@ -436,7 +436,7 @@ export const send = Effect.fn("test.send")(function* (options: {
     })
   )
   const text = yield* textOf(response)
-  const json = text === "" ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
+  const json = Str.isEmpty(text) ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
   return { status: response.status, headers: response.headers, json, text }
 })
 
@@ -499,7 +499,7 @@ export const browser = (address: string) => {
       origin: testOrigin,
       "sec-fetch-site": "same-origin",
       "cf-connecting-ip": address,
-      ...(cookie === "" ? {} : { cookie }),
+      ...(Str.isEmpty(cookie) ? {} : { cookie }),
       ...O.match(body, { onNone: () => ({}), onSome: () => ({ "content-type": "application/json" }) }),
       ...extra
     }
@@ -510,7 +510,7 @@ export const browser = (address: string) => {
     const response = yield* handle(
       new Request(`${testOrigin}${path}`, {
         method,
-        headers: R.filter(headers, (value) => value !== ""),
+        headers: R.filter(headers, Str.isNonEmpty),
         ...O.match(payload, { onNone: () => ({}), onSome: (body) => ({ body }) })
       })
     )
@@ -521,7 +521,7 @@ export const browser = (address: string) => {
       cookie = A.headNonEmpty(Str.split(value, ";"))
     })
     const text = yield* textOf(response)
-    const json = text === "" ? undefined : yield* decodeAny(text).pipe(Effect.orElseSucceed(() => text))
+    const json = Str.isEmpty(text) ? undefined : yield* decodeAny(text).pipe(Effect.orElseSucceed(() => text))
     return { status: response.status, json, setCookie }
   })
   return {

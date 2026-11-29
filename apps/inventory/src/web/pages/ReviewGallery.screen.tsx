@@ -1,3 +1,9 @@
+/**
+ * The development gallery for the review region, using made-up stock and job records.
+ * The one thing a reader must not break: load the gallery and its sample records only in development.
+ *
+ * @packageDocumentation
+ */
 import { identity } from "effect/Function"
 import { LayoutGridIcon } from "lucide-react"
 import { useAtom, useAtomValue } from "@effect/atom-react"

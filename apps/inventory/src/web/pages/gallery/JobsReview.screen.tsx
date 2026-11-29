@@ -1,3 +1,9 @@
+/**
+ * The review gallery's example of jobs with questions on their lines.
+ * The one thing a reader must not break: switching views keeps the region's decisions and undo history.
+ *
+ * @packageDocumentation
+ */
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
