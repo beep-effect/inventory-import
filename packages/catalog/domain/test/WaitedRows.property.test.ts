@@ -10,36 +10,39 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, layer } from "@effect/vitest"
-import {
-  decisionFromFlags,
-  RowDecision,
-  ConfirmRequest,
-  SaveRequest
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportNotFound, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { Forbidden } from "@inventory/kernel/AccessError"
-import type * as Cause from "effect/Cause"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
-import type { Member } from "@inventory/kernel/Member"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as MutableRef from "effect/MutableRef"
-import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import {
+  ConfirmRequest,
+  RowDecision,
+  SaveRequest,
+  decisionFromFlags
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportNotFound, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import type { Member } from "@inventory/kernel/Member"
+
 import { as, dana, marcus, runsOf, stage, stagedTableOf } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)

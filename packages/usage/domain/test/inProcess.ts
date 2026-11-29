@@ -11,16 +11,20 @@
  *
  * @packageDocumentation
  */
-import * as InMemory from "@alchemy.run/domain/InMemory"
+
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
-import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+
+import * as InMemory from "@alchemy.run/domain/InMemory"
+
 import type { Actor } from "@inventory/usage-domain/Actor/Actor.context"
+import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session, SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import { Usage } from "@inventory/usage-domain/Usage.model"
+
 import { EveryoneStillIn } from "./session.ts"
 
 /** Both halves of the model's session, which a client here is given and so no longer needs. */

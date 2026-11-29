@@ -4,8 +4,10 @@
  */
 
 import * as S from "effect/Schema"
+
 import * as Domain from "@alchemy.run/domain"
-import { Counted, CountOne } from "./Tally.aggregate.ts"
+
+import { CountOne, Counted } from "./Tally.aggregate.ts"
 import { TallyState } from "./Tally.rules.ts"
 
 const CountNeverFalls: (step: { readonly before: TallyState; readonly after: TallyState }) => boolean = ({

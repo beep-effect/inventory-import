@@ -4,14 +4,16 @@
  *
  * @packageDocumentation
  */
+
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as References from "effect/References"
-import { logSettings } from "./Settings.config.ts"
+
 import type { LogFormat } from "./Settings.config.ts"
+import { logSettings } from "./Settings.config.ts"
 
 /**
  * Logging and error reporting for the API.

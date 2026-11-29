@@ -40,13 +40,15 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import { children, isNode } from "./tryCode.ts"
+
 import type { Node } from "./tryCode.ts"
+import { children, isNode } from "./tryCode.ts"
 
 /** The names a helper's parameter takes when it is the value the helper acts on. */
 export const subjectNames: ReadonlyArray<string> = ["cause", "error", "self", "input"]

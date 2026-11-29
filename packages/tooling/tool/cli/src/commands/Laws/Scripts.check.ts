@@ -27,7 +27,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
@@ -38,23 +38,26 @@ import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import { HookRefused } from "../../Cli.errors.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
+import { HookRefused } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, out, render } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out, render } from "../../Report.schema.ts"
+import type { Ledger } from "./internal/ledger.ts"
 import {
+  Standing,
   ledgerAgainst,
   ledgersFolder,
   readLedger,
   readLedgerIn,
-  Standing,
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import type { Ledger } from "./internal/ledger.ts"
 import { committedFiles, ledgerLawCases, standingFindingFields } from "./internal/listed.ts"
-import { runLinesAllowed, scriptFileKind, ScriptsKind, scriptLines, workflowPlaces } from "./internal/scriptsCode.ts"
+import { ScriptsKind, runLinesAllowed, scriptFileKind, scriptLines, workflowPlaces } from "./internal/scriptsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Scripts.rules")
 
@@ -381,7 +384,7 @@ const nearestFolder: (dir: string) => Effect.Effect<string, never, Repo> = Effec
 )
 
 /** The checkout a folder is in, by git's answer; none outside one. */
-const checkoutOf = Effect.fn("Scripts.checkoutOf")(function* (
+export const checkoutOf = Effect.fn("Scripts.checkoutOf")(function* (
   dir: string
 ): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo

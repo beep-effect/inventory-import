@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -15,30 +16,31 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import recordIsOrganization from "../fixtures/reason/record-is-organization.ttl?raw"
+import threadGraph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
+import { linesOf } from "../src/Graph.schema.ts"
+import type { MachineShape, RobotLock } from "../src/Reason.service.ts"
 import {
+  JarFound,
   JarNotFetched,
   JarNotPinned,
+  JavaFound,
   JavaNotPinned,
   Machine,
+  RobotResult,
   Run,
   RunRefused,
   documentOf,
-  packetFolder,
   majorOf,
+  packetFolder,
   reason,
   refusalSentence,
   robotPin,
-  runs,
-  JarFound,
-  JavaFound,
-  RobotResult
+  runs
 } from "../src/Reason.service.ts"
-import type { MachineShape, RobotLock } from "../src/Reason.service.ts"
-import { linesOf } from "../src/Graph.schema.ts"
 import { threadHandWritten } from "../src/Thread.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"
-import threadGraph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
-import recordIsOrganization from "../fixtures/reason/record-is-organization.ttl?raw"
 import { handWrittenFixtures, ontology, roleless, trading } from "./support/fixtures.ts"
 
 const java17 = JavaFound.make({ where: "/opt/java-17/bin/java", version: O.some("17.0.2") })

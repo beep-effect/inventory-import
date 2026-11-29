@@ -5,12 +5,16 @@
  *
  * @packageDocumentation
  */
+
 import { it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import { settle } from "@inventory/ui/components/data-grid/data-grid-utils"
 import * as Result from "effect/Result"
+
 import { expect } from "vitest"
+
 import { throwInTest } from "@beep/test-throw"
+
+import { settle } from "@inventory/ui/components/data-grid/data-grid-utils"
 
 const why = (error: unknown) => (error instanceof Error ? error.message : "refused")
 

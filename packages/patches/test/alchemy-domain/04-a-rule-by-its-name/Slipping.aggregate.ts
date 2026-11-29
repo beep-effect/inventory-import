@@ -3,8 +3,11 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
 import * as TallyRules from "./Tally.rules.ts"
 import { ACountFallsByOneAtMost as ACountNeverFalls } from "./Tally.rules.ts"
 

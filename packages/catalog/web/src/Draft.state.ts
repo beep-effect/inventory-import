@@ -27,21 +27,23 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
-import { dual } from "effect/Function"
 import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   DecisionDelta,
   RowDecision as DecisionValue,
-  decisionFromFlags,
-  StaleAccept
+  StaleAccept,
+  decisionFromFlags
 } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 
 /** One row's decision, as the server keeps it. */
 export type RowDecision = SavedDecisions[string]

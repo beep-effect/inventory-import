@@ -1,6 +1,7 @@
-import { useTable } from "@tanstack/react-table"
-import type { RowData, TableFeatures, TableOptions } from "@tanstack/react-table"
 import * as O from "effect/Option"
+
+import type { RowData, TableFeatures, TableOptions } from "@tanstack/react-table"
+import { useTable } from "@tanstack/react-table"
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 

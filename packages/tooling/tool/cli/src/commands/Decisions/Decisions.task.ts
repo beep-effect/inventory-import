@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -12,11 +13,13 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { candidates, frozenPath } from "./Decisions.check.ts"
+import type { Entry } from "./Decisions.rules.ts"
 import {
   baseName,
   diffLines,
@@ -29,7 +32,6 @@ import {
   rowEntry,
   slugOf
 } from "./Decisions.rules.ts"
-import type { Entry } from "./Decisions.rules.ts"
 import { Frozen, MoveFinding } from "./Decisions.schema.ts"
 
 /**

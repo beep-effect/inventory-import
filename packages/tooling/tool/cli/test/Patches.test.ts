@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -12,6 +13,11 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
+import { readPatch, withAppliesTo } from "../src/commands/Patches/Patches.schema.ts"
 import { patchesBuild, patchesBuildSentence } from "../src/commands/Patches/PatchesBuild.task.ts"
 import { patchesCarry, patchesCarrySentence } from "../src/commands/Patches/PatchesCarry.task.ts"
 import { patchesCheck, patchesCheckSentence, waits } from "../src/commands/Patches/PatchesCheck.check.ts"
@@ -27,12 +33,8 @@ import {
   withoutSome
 } from "../src/commands/Patches/PatchesProve.task.ts"
 import { readPatches, resolutionsOf } from "../src/commands/Patches/PatchesRead.task.ts"
-import { readPatch, withAppliesTo } from "../src/commands/Patches/Patches.schema.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
-import { inTree, json, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
-import type { RepoError } from "../src/Cli.errors.ts"
+import { inTree, json, printed } from "./support/tree.ts"
 
 const header = (appliesTo: string, fields: Readonly<Record<string, string>> = {}) =>
   A.join(

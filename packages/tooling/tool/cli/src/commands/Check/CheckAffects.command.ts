@@ -4,14 +4,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import { AffectsInput, AffectsPackage, affectsVerdict } from "./CheckAffects.schema.ts"
+import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 
 /** Reads the files changed since the merge base of `base` and HEAD, the working tree's and untracked ones included. */
 export const checkAffects = Effect.fn("Check.affects")(function* (options: {

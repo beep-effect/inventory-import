@@ -8,23 +8,16 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import { flexRender } from "@tanstack/react-table"
-import type { Cell, RowData } from "@tanstack/react-table"
 import { useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
+
+import type { Cell, RowData } from "@tanstack/react-table"
+import { flexRender } from "@tanstack/react-table"
 import * as React from "react"
 
-import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
-import type { DataGridCellProps } from "@inventory/ui/components/data-grid/data-grid-types"
-import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
-
-import {
-  ColumnVariants,
-  getHasCustomCell,
-  getHasCustomDisplay
-} from "@inventory/ui/components/data-grid/data-grid-utils"
 import { DataGridCell } from "@inventory/ui/components/data-grid/data-grid-cell"
 import { DataGridCellPreview } from "@inventory/ui/components/data-grid/data-grid-cell-preview"
 import {
@@ -38,6 +31,14 @@ import {
   ShortTextCell,
   UrlCell
 } from "@inventory/ui/components/data-grid/data-grid-cell-variants"
+import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
+import type { DataGridCellProps } from "@inventory/ui/components/data-grid/data-grid-types"
+import {
+  ColumnVariants,
+  getHasCustomCell,
+  getHasCustomDisplay
+} from "@inventory/ui/components/data-grid/data-grid-utils"
 
 interface DataGridDataCellProps<TData extends RowData> extends DataGridCellProps<TData> {
   isScrolling: boolean

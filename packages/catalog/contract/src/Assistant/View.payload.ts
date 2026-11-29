@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { maxPrompt } from "./View.read.ts"
 import { ColumnCatalog } from "./values/ColumnCatalog.value.ts"
 

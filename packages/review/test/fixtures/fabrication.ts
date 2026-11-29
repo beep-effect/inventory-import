@@ -1,18 +1,18 @@
-import { cycle } from "./cycle.ts"
-import { ReviewText } from "../../src/internal/ReviewText.rules.ts"
-import * as Str from "effect/String"
+import * as A from "effect/Array"
 import { identity, pipe } from "effect/Function"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+
 /**
  * Made-up stock for a small fabrication shop, for the review gallery and its tests. Development only: nothing in
  * the app imports this. The shape of the mess is fixed per block of 178 rows: 136 ready (17 of them with a
  * spelling fix already applied) and 42 that need the person, across five kinds.
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as A from "effect/Array"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as MutableRef from "effect/MutableRef"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
+
 import {
   Activity,
   ColumnCandidate,
@@ -23,6 +23,9 @@ import {
   ReviewColumn,
   ReviewRow
 } from "@inventory/review/ReviewTypes"
+
+import { ReviewText } from "../../src/internal/ReviewText.rules.ts"
+import { cycle } from "./cycle.ts"
 
 export const problemKinds: ReadonlyArray<ProblemKind> = [
   ProblemKind.make({

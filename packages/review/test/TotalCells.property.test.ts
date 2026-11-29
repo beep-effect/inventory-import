@@ -3,29 +3,31 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertNone, assertSome } from "@effect/vitest/utils"
-import * as A from "effect/Array"
-import * as R from "effect/Record"
 import * as Arbitrary from "effect/Arbitrary"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import * as A from "effect/Array"
 import { identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
 import {
   act,
   emptyState,
   fixableBy,
   fromDraft,
-  result,
   restored,
+  result,
   saved,
   toDraft,
   viewRows
 } from "@inventory/review/ReviewDraft"
-import { Fix, Problem, ReviewColumn, ReviewRow, RowView, Why } from "@inventory/review/ReviewTypes"
-import type { ReviewState } from "@inventory/review/ReviewTypes"
-import { defaultReviewWords } from "@inventory/review/ReviewWords"
 import { TotalCells, totalCells } from "@inventory/review/ReviewDraft"
+import type { ReviewState } from "@inventory/review/ReviewTypes"
+import { Fix, Problem, ReviewColumn, ReviewRow, RowView, Why } from "@inventory/review/ReviewTypes"
+import { defaultReviewWords } from "@inventory/review/ReviewWords"
 
 const columns = A.map(["name", "missing", "toString", "constructor", "__proto__"], (id) =>
   ReviewColumn.make({ id, label: id, display: identity })

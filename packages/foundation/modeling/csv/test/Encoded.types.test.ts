@@ -4,13 +4,16 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
+
 import type * as M0 from "@beep/csv/CsvDiagnostic"
 import type * as M1 from "@beep/csv/CsvError"
 import type * as M2 from "@beep/csv/CsvOptions"
 import type * as M3 from "@beep/csv/CsvPosition"
 import type * as M4 from "@beep/csv/CsvRead"
 import type * as M5 from "@beep/csv/CsvTable"
+
 import type * as M6 from "../src/internal/machine.ts"
 
 describe("each written-out Encoded", () => {

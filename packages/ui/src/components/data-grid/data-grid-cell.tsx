@@ -8,13 +8,14 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import type { Cell, RowData } from "@tanstack/react-table"
-
 import { useAtomValue } from "@effect/atom-react"
-import { cn } from "cn"
 import * as Atom from "effect/reactivity/Atom"
+
+import type { Cell, RowData } from "@tanstack/react-table"
+import { cn } from "cn"
 import * as React from "react"
 // Local change: `flushSync`, for `typesInPlace` below.
 import * as ReactDOM from "react-dom"
@@ -22,7 +23,6 @@ import * as ReactDOM from "react-dom"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import type { DataGridCellProps, StopEditingOptions } from "@inventory/ui/components/data-grid/data-grid-types"
-
 // Local change: `getHasCustomCell` and `getIsEditableTarget`, for `typesInPlace` below.
 import {
   CELL_TINTS,

@@ -1,20 +1,20 @@
 "use client"
 
 import * as A from "effect/Array"
-import * as React from "react"
-import { FlexRender, Subscribe } from "@tanstack/react-table"
+
 import type { Cell, ColumnPinningPosition, Header, ReactTable, Row, RowData, TableState } from "@tanstack/react-table"
+import { FlexRender, Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
+import * as React from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-
+import { DataTablePagination } from "@inventory/ui/components/data-table/data-table-pagination"
 import {
   getAriaSort,
   getColumnPinningStyle,
   getColumnSizingStyle,
   getVisibleSelectedRows
 } from "@inventory/ui/components/data-table/data-table-utils"
-import { DataTablePagination } from "@inventory/ui/components/data-table/data-table-pagination"
 import { useDirection } from "@inventory/ui/components/direction"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@inventory/ui/components/table"
 

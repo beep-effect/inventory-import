@@ -5,8 +5,10 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+
 import { markers, markersIn } from "../../src/build/ProductionIdentity.rules.ts"
 
 /** Minified code as a bundle holds it: names shortened, the strings a Layer carries when it runs kept. */

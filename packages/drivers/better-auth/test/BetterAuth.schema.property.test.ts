@@ -3,21 +3,24 @@
  *
  * @packageDocumentation
  */
-import {
-  AuthDriverOptions,
-  AuthUserId,
-  AuthOrganizationId,
-  AuthEmail,
-  AuthEndpoint,
-  AuthSession,
-  AuthSessionAnswer,
-  AuthSecret
-} from "@beep/better-auth/BetterAuthSession"
+
 import { expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import {
+  AuthDriverOptions,
+  AuthEmail,
+  AuthEndpoint,
+  AuthOrganizationId,
+  AuthSecret,
+  AuthSession,
+  AuthSessionAnswer,
+  AuthUserId
+} from "@beep/better-auth/BetterAuthSession"
+
 import { generatesOnlyValid } from "./support/generatesOnlyValid.ts"
 
 it.effect.prop(

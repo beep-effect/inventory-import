@@ -19,10 +19,15 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import * as A from "effect/Array"
 import { useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import type { Middleware, Placement } from "@floating-ui/react-dom"
 import {
   autoUpdate,
   flip,
@@ -33,18 +38,15 @@ import {
   shift,
   useFloating
 } from "@floating-ui/react-dom"
-import type { Middleware, Placement } from "@floating-ui/react-dom"
 import { cn } from "cn"
-import * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import * as React from "react"
 import * as ReactDOM from "react-dom"
 
 import { Button } from "@inventory/ui/components/button"
-import { drawnRefs, keepOne, onScreenRef, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
-import { X, ChevronLeft, ChevronRight } from "lucide-react"
+import { drawnRefs, keepOne, onScreenRef, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 
 const ROOT_NAME = "Tour"
 const PORTAL_NAME = "TourPortal"

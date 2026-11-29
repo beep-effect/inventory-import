@@ -1,4 +1,6 @@
-import { unsafeAssert } from "@beep/unsafe-assert"
+import * as A from "effect/Array"
+import * as Str from "effect/String"
+
 // Build configuration, run by Node. Its settings come from the environment through Vite's own `loadEnv`, only the
 // names below; it reads no file and imports no Node module.
 import { cloudflare } from "@cloudflare/vite-plugin"
@@ -6,13 +8,14 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import compression from "compression"
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Str from "effect/String"
 import { visualizer } from "rollup-plugin-visualizer"
-import { defineConfig, loadEnv } from "vite"
 import type { Connect, Plugin, PluginOption } from "vite"
+import { defineConfig, loadEnv } from "vite"
+
+import { unsafeAssert } from "@beep/unsafe-assert"
+
 import { ReachableSources } from "./src/build/ReachableSources.service.ts"
 
 // One dev server: Vite serves the React app, and the Cloudflare plugin runs

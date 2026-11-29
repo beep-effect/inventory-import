@@ -4,27 +4,31 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+
 import { changeToStored } from "@inventory/catalog-contract/Import/Change.read"
 import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
+import type { ConfirmWrite, Confirmed } from "@inventory/catalog-domain/Import/ImportStore.port"
 import {
   confirmClosed,
   confirmItemsChanged,
   confirmMoved,
   confirmWritten
 } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { Confirmed, ConfirmWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+
+import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import { lineOf } from "./auditLine.ts"
+import type { ImportLists } from "./importLists.ts"
 import { ItemInsert, ItemsPiece, OutcomeInsert, outcomeInsertOf } from "./importRows.ts"
 import { piece } from "./pieces.ts"
-import type { ImportStoreKit } from "../ImportStore.adapter.ts"
-import type { ImportLists } from "./importLists.ts"
 
 /** The member that writes a confirm. */
 export const confirmOf = (

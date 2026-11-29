@@ -3,21 +3,7 @@
  *
  * @packageDocumentation
  */
-import { createAuthEndpoint } from "better-auth/api"
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
-import { BetterAuthSettings, PublicUrl } from "@beep/better-auth/BetterAuthConfig"
-import { BetterAuthConfigError, BetterAuthError } from "@beep/better-auth/BetterAuthError"
-import {
-  AuthOrganizationId,
-  AuthSession,
-  AuthSessionAnswer,
-  AuthUserId,
-  authSessionOf
-} from "@beep/better-auth/BetterAuthSession"
-import { Credentials } from "@beep/better-auth/ClientSchema"
-import { throwInTest } from "@beep/test-throw"
-import { betterAuth } from "better-auth"
+
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -33,6 +19,24 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as HttpRouter from "effect/http/HttpRouter"
+
+import { betterAuth } from "better-auth"
+import { createAuthEndpoint } from "better-auth/api"
+
+import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuthSettings, PublicUrl } from "@beep/better-auth/BetterAuthConfig"
+import { BetterAuthConfigError, BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import {
+  AuthOrganizationId,
+  AuthSession,
+  AuthSessionAnswer,
+  AuthUserId,
+  authSessionOf
+} from "@beep/better-auth/BetterAuthSession"
+import { Credentials } from "@beep/better-auth/ClientSchema"
+import { throwInTest } from "@beep/test-throw"
+
 import { authServerOptions, origin } from "./support/browser.ts"
 
 const spans: Array<Tracer.NativeSpan> = []

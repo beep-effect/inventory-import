@@ -3,8 +3,9 @@
  *
  * @packageDocumentation
  */
-import * as O from "effect/Option"
+
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 
 /** IndexedDB is absent in server rendering and some test platforms. */

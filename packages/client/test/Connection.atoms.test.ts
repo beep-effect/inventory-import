@@ -1,10 +1,13 @@
-import { assertedValue } from "./support"
-import { assertDefined } from "@effect/vitest/utils"
-import { isTransient } from "@inventory/client/SayError"
-// A read that could not be made is made again by itself once the connection is back: when the browser says it is online,
-// when the server has answered anything else, and every half minute while nothing does. Never a read the server refused, which would be refused again, and
-// never in a loop on a server that keeps failing.
+/**
+ * A read that could not be made is made again by itself once the connection is back: when the browser says it is online,
+ * when the server has answered anything else, and every half minute while nothing does. Never a read the server refused, which would be refused again, and
+ * never in a loop on a server that keeps failing.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
@@ -13,24 +16,29 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as Stream from "effect/Stream"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
+
+import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { beforeEach } from "vitest"
+
 import { makeApiAtoms, provideApi } from "@inventory/client/Api"
 import { askedAgainWhenBack, serverAnswered } from "@inventory/client/ConnectionAtoms"
 import { request } from "@inventory/client/Http"
-import { Forbidden } from "@inventory/kernel/AccessError"
-import { makeModelAtoms } from "@inventory/client/Model"
 import { provideMember } from "@inventory/client/MemberAtoms"
+import { makeModelAtoms } from "@inventory/client/Model"
+import { isTransient } from "@inventory/client/SayError"
+import { Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
-import * as Atom from "effect/reactivity/Atom"
-import * as RpcClientError from "effect/rpc/RpcClientError"
-import * as Stream from "effect/Stream"
-import { ConsistencyTimeout } from "@alchemy.run/domain/View"
+
+import { assertedValue } from "./support"
 
 beforeEach(() => {
   Object.assign(globalThis, { window: new EventTarget() })

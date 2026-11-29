@@ -5,24 +5,27 @@
  *
  * @packageDocumentation
  */
+
+import { expect, layer } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Headers from "effect/http/Headers"
+
 import type { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
-import { expect, layer } from "@effect/vitest"
+
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
-import { accessMemory, MemoryMembership } from "@inventory/access-domain/Access.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import * as DateTime from "effect/DateTime"
-import * as Effect from "effect/Effect"
-import * as Headers from "effect/http/Headers"
-import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 
 const membership = (member: Member, removed: boolean): MemoryMembership =>
   MemoryMembership.make({

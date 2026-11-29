@@ -1,4 +1,3 @@
-import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
@@ -6,6 +5,9 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 
 import { expect, it, vi } from "vitest"
+
+import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+
 import { makeTable } from "./support/Table.twin.ts"
 
 class GridRow extends S.Opaque<GridRow, { readonly brand: unique symbol }>()(

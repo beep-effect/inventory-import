@@ -26,7 +26,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -36,13 +36,16 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, Line, out } from "../../Report.schema.ts"
-import { decodeJsonc, fits, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
+import { Line, err, out } from "../../Report.schema.ts"
 import type { Found } from "../../Sync.rules.ts"
-import { Drift, Plan, settle, syncSentence } from "../../Sync.schema.ts"
+import { decodeJsonc, fits, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
 import type { Mode, SyncFinding } from "../../Sync.schema.ts"
+import { Drift, Plan, settle, syncSentence } from "../../Sync.schema.ts"
 import { patchesFolder } from "../Patches/Patches.schema.ts"
 import { headerOf, isKeptFile, readPatches } from "../Patches/PatchesRead.task.ts"
 import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
