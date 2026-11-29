@@ -1,0 +1,393 @@
+// What `infra setup` reads: the files and variables it looks at, the two references files, and the words of op and
+// Alchemy. Functions that ask for no service; `InfraSetup.task.ts` runs them.
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+import {
+  type Call,
+  OnePasswordFailure,
+  type ReferenceState,
+  type SetupSize,
+  SetupStopped
+} from "./InfraSetup.schema.ts"
+
+/** The file of `op://` references, from the repository's root. */
+export const opEnvFile = "packages/infra/env/op.env"
+
+/**
+ * The owner's own references, from the repository's root: a file git ignores, so the names of his vault and items
+ * stay out of the repository. It may name the second account's token and id.
+ */
+export const localEnvFile = "packages/infra/env/op.env.local"
+
+/** The variable, in `op.env.local`, of an account-owned API token for the previews' account. */
+export const previewTokenName = "PREVIEW_CLOUDFLARE_API_TOKEN"
+
+/** The variable, in `op.env.local`, of the previews' account id. */
+export const previewAccountIdName = "PREVIEW_CLOUDFLARE_ACCOUNT_ID"
+
+/**
+ * What a token must be allowed in the previews' account for a deploy there: the same list the repository's stack
+ * gives the token it makes (`account` in `packages/infra/src/GitHub.stack.ts`, itself unverified until a first
+ * apply). Kept in step by hand: nothing in the tooling may import the stack.
+ */
+export const previewTokenNeeds: ReadonlyArray<string> = [
+  "Account Settings Read",
+  "Workers Scripts Write",
+  "D1 Write",
+  "Secrets Store Write",
+  "Workers Tail Read"
+]
+
+/** The repository's stack, from the repository's root. */
+export const repositoryStack = "packages/infra/src/GitHub.stack.ts"
+
+/** The variable every preview's test accounts take their password from. */
+export const previewPasswordName = "PREVIEW_TEST_ACCOUNT_PASSWORD"
+
+/** The variable production's model key comes from. */
+export const modelKeyName = "OPENROUTER_API_KEY"
+
+/**
+ * The variable of the emails that may open a preview, which the repository's stack writes to the `preview`
+ * environment (`previewAccessVariable` in `@beep/infra`, kept in step by hand: tooling may not import it).
+ */
+export const previewAccessName = "PREVIEW_ACCESS"
+
+/**
+ * The variable of production's sign-up list, which the repository's stack writes to the `production` environment
+ * and production's own stack reads (`signUpVariable` in `@beep/infra`, kept in step by hand).
+ */
+export const signUpName = "SIGN_UP"
+
+/**
+ * The repository on GitHub whose settings the repository's stack writes (`repository` in
+ * `packages/infra/src/GitHub.stack.ts`; kept in step by hand, since nothing in the tooling may import the stack).
+ * Every question this command puts to GitHub names it, so an answer never comes from a fork or another remote.
+ */
+export const gitHubRepository = "kriegcloud/inventory-import"
+
+/**
+ * Variables that would be used in place of what this command checks and says, were they set outside it. Alchemy
+ * takes a provider's credentials from the process's environment and the root `.env` before it looks at any profile
+ * (its `resolveProviderConfig`: "CI or not, selected profile or not"), for `plan`, `deploy` and `state bootstrap`
+ * alike, and a stack's secret set in the shell wins over the reference 1Password is asked for. A GitHub host set
+ * there sends gh's questions and Alchemy's GitHub calls to another server than the one the questions name, with that
+ * server's own token. So the command stops before its first tool when one is set: what it tells its owner then is
+ * what its children will use, because nothing else is left to use.
+ */
+export const outranking = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string> => [
+  "CLOUDFLARE_ACCOUNT_ID",
+  "CLOUDFLARE_API_TOKEN",
+  "CLOUDFLARE_API_KEY",
+  "CLOUDFLARE_EMAIL",
+  "CLOUDFLARE_ACCOUNT_EMAIL",
+  ...(A.contains(sizes, "staging") || A.contains(sizes, "production")
+    ? [
+        modelKeyName,
+        previewPasswordName,
+        previewAccessName,
+        signUpName,
+        previewTokenName,
+        previewAccountIdName,
+        "OP_SERVICE_ACCOUNT_TOKEN",
+        "GITHUB_ACCESS_TOKEN",
+        "GITHUB_TOKEN",
+        "GH_TOKEN",
+        "GH_HOST",
+        "GITHUB_BASE_URL",
+        "GITHUB_API_URL",
+        "GH_ENTERPRISE_TOKEN",
+        "GITHUB_ENTERPRISE_TOKEN"
+      ]
+    : [])
+]
+
+/** The zone production's address is on: the account that holds it is production's (decision I9). */
+export const productionZone = "beep-effect.com"
+
+/** The title of the 1Password item this command makes for the previews' password. */
+export const previewPasswordItem = "inventory-import PREVIEW_TEST_ACCOUNT_PASSWORD"
+
+export const stop = (message: string) => Effect.fail(SetupStopped.make({ message }))
+
+export const has: {
+  (size: SetupSize): (sizes: ReadonlyArray<SetupSize>) => boolean
+  (sizes: ReadonlyArray<SetupSize>, size: SetupSize): boolean
+} = dual(2, (sizes: ReadonlyArray<SetupSize>, size: SetupSize) => A.contains(sizes, size))
+
+export const linesOf = (text: string) => A.map(Str.split("\n")(text), Str.trim)
+
+// A vault's or an item's name may hold spaces; the line is then quoted.
+export const isReference = (value: string) =>
+  /^op:\/\/[^\s<>"/]+\/[^\s<>"/]+\/[^\s<>"]+$/.test(value) || /^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/.test(value)
+
+/**
+ * What `op.env` holds for one variable. A line still holding the template's `<vault>` is not a reference.
+ *
+ * @example
+ * referenceState({ text: "# OPENROUTER_API_KEY=op://<vault>/<item>/<field>", name: "OPENROUTER_API_KEY" }) // "missing"
+ */
+export const referenceState = (input: { readonly text: string; readonly name: string }): ReferenceState => {
+  const given = A.filter(linesOf(input.text), Str.startsWith(`${input.name}=`))
+  if (!A.isReadonlyArrayNonEmpty(given)) return "missing"
+  return A.every(given, (line) => isReference(Str.slice(input.name.length + 1)(line))) ? "reference" : "not-a-reference"
+}
+
+/**
+ * Which file gives a stack a variable's reference, and whether the line it takes is one. The stacks read `op.env`
+ * and then the owner's `op.env.local` as one text and take the last line of a name, a reference or not
+ * (`referencesIn` in `@beep/infra`, which tooling may not import, so its rule is written again here and held to the
+ * same cases by this package's tests): a name his own file has is that file's, and within a file the last line wins
+ * over the ones above it. What this command says of a reference, and what it gives a deploy beside it, is read from
+ * that same line.
+ *
+ * @example
+ * referenceGiven({ committed: "A=op://v/i/f\n", own: "A=op://<vault>/<item>/<field>\nA=op://w/j/g\n", name: "A" })
+ * // { state: "reference", file: localEnvFile }
+ */
+export const referenceGiven = (input: {
+  readonly committed: string
+  readonly own: string
+  readonly name: string
+}): { readonly state: ReferenceState; readonly file: string } => {
+  const lastOf = (text: string) => A.findLast(linesOf(text), Str.startsWith(`${input.name}=`))
+  const taken = O.match(lastOf(input.own), {
+    onSome: (line) => O.some({ line, file: localEnvFile }),
+    onNone: () => O.map(lastOf(input.committed), (line) => ({ line, file: opEnvFile }))
+  })
+  return O.match(taken, {
+    onNone: () => ({ state: "missing", file: opEnvFile }),
+    onSome: ({ line, file }) => ({
+      state: isReference(Str.slice(input.name.length + 1)(line)) ? "reference" : "not-a-reference",
+      file
+    })
+  })
+}
+
+/**
+ * `op.env` with one variable's reference written: in place of its commented line when there is one, else at the end.
+ *
+ * @example
+ * withReference({ text: "# A=op://<vault>/<item>/<field>\n", name: "A", reference: "op://v/i/password" }) // "A=op://v/i/password\n"
+ */
+export const withReference = (input: {
+  readonly text: string
+  readonly name: string
+  readonly reference: string
+}): string => {
+  const { text, name } = input
+  const line = `${name}=${input.reference}`
+  const lines = Str.split("\n")(text)
+  const at = A.findFirstIndex(lines, (one) => new RegExp(`^#\\s*${name}=`).test(Str.trim(one)))
+  return O.match(at, {
+    onNone: () => `${Str.endsWith("\n")(text) || text === "" ? text : `${text}\n`}${line}\n`,
+    onSome: (index) =>
+      A.join(
+        A.map(lines, (one, i) => (i === index ? line : one)),
+        "\n"
+      )
+  })
+}
+
+/**
+ * Whether a failed call's error lines are 1Password's own: `op` writes `[ERROR] <date> <time> <what>`, and a client
+ * that never reached the app says "error initializing client". Read from op's error format, not seen in a test here.
+ *
+ * @example
+ * onePasswordSaid("[ERROR] 2026/11/22 10:00:00 error initializing client: connecting to desktop app: read: connection reset") // true
+ */
+export const onePasswordSaid = (stderr: string): boolean =>
+  A.some(linesOf(stderr), (line) => Str.startsWith("[ERROR] ")(line) || Str.includes("error initializing client")(line))
+
+export const reasonOf = (answer: { readonly stdout: string; readonly stderr: string }) => {
+  const said = Str.trim(answer.stderr) === "" ? Str.trim(answer.stdout) : Str.trim(answer.stderr)
+  return said === "" ? "no reason given" : said
+}
+
+/**
+ * Whether op's lines say its client never reached the 1Password app, as in Benjamin's run ("error initializing
+ * client: connecting to desktop app").
+ *
+ * @example
+ * onePasswordUnreachable("[ERROR] 2026/11/22 10:00:00 error initializing client: connecting to desktop app: read: connection reset") // true
+ * onePasswordUnreachable('[ERROR] 2026/11/22 10:00:00 could not read secret "op://v/i/f": no item matched') // false
+ */
+export const onePasswordUnreachable = (stderr: string): boolean =>
+  A.some(
+    linesOf(stderr),
+    (line) => Str.includes("error initializing client")(line) || Str.includes("connecting to desktop app")(line)
+  )
+
+// op's words for an app that is locked, a CLI that is not signed in, and an approval prompt dismissed or left to
+// time out ("You are not currently signed in", "authorization prompt dismissed"). None was seen on this machine,
+// so a line with none of these words and none of a reference's is said as either, never guessed.
+const heldWords = ["not signed in", "not currently signed in", "is locked", "prompt dismissed", "timed out", "timeout"]
+// op's words for a reference it read and could not fill: no such vault, item or field.
+// Both lists are matched outside the names op quotes ("Cloudflare timeout token", 'op://v/i/f'): a vault, item or
+// field may be named with any of these words, and its name says nothing about why op failed.
+export const refusedWords = [
+  "isn't a vault",
+  "isn't an item",
+  "isn't a field",
+  "could not resolve item",
+  "no item matched",
+  "invalid secret reference"
+]
+
+/**
+ * Which failure op's lines say: an app never reached, one that did not let the call through (locked, signed out, a
+ * prompt dismissed or timed out), a reference refused, or none of these said. The advice follows from it, so a
+ * locked app is never sent to look at references that are fine.
+ *
+ * @example
+ * onePasswordFailure("[ERROR] 2026/11/22 10:00:00 authorization prompt dismissed, please try again") // "held"
+ * onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "x" isn\'t an item in the "v" vault') // "refused"
+ * onePasswordFailure('[ERROR] 2026/11/22 10:00:00 "Cloudflare timeout token" isn\'t an item in the "v" vault') // "refused"
+ */
+export const onePasswordFailure = (stderr: string): OnePasswordFailure => {
+  // A quoted name ends at its own kind of quote followed by what op writes after one. A double-quoted name ends at
+  // a quote before a colon, a space, a comma, a full stop or the end of the line, so an apostrophe in it ("James'
+  // token") does not end it. A reference ends only at an apostrophe before the colon op writes after it, or the end
+  // of the line: its vault, item and field may hold an apostrophe followed by a space ('op://Ops' tokens/i/f').
+  const unquoted = A.map(
+    linesOf(Str.toLowerCase(stderr)),
+    Str.replaceAll(/".*?"(?=[\s:,.]|$)|'op:\/\/.*?'(?=:|$)/g, '""')
+  )
+  const says = (words: ReadonlyArray<string>) =>
+    A.some(unquoted, (line) => A.some(words, (word) => Str.includes(word)(line)))
+  if (onePasswordUnreachable(stderr)) return "unreachable"
+  if (says(heldWords)) return "held"
+  if (says(refusedWords)) return "refused"
+  return "unclear"
+}
+
+/** Where to look when 1Password answered and refused: the reference a run fills, or the vault it lists or writes. */
+export const referencesRefused = `the references in ${localEnvFile} it fills (each names a vault, an item and a field that exist, with no template line left)`
+
+/** What to do about an app op did not reach or that did not let a call through. */
+export const theApp = `open the 1Password app and unlock it, approve its prompt when it asks, check that Settings, Developer, "Integrate with 1Password CLI" is on, and run this again from your own terminal`
+
+/**
+ * The stop for a call 1Password failed: what op said (its error lines carry no value) and where to look, as
+ * `onePasswordFailure` reads it. Where op's words settle nothing, both places are named. Nothing about the token or
+ * the account is said, since nobody asked Cloudflare anything.
+ */
+export const onePasswordFailed: {
+  (stderr: string, refused: string): (what: string) => Effect.Effect<never, SetupStopped>
+  (what: string, stderr: string, refused: string): Effect.Effect<never, SetupStopped>
+} = dual(3, (what: string, stderr: string, refused: string) => {
+  const words = reasonOf({ stdout: "", stderr })
+  return stop(
+    OnePasswordFailure.match(onePasswordFailure(stderr), {
+      unreachable: () =>
+        `1Password did not answer, so ${what} was never asked: ${words}. To fix it, ${theApp}. Nothing was changed.`,
+      held: () => `1Password did not let ${what} through: ${words}. To fix it, ${theApp}. Nothing was changed.`,
+      refused: () => `1Password refused ${what}: ${words}. Check ${refused}, then run this again. Nothing was changed.`,
+      unclear: () =>
+        `1Password stopped ${what}: ${words}. Either the app was locked or its prompt went unanswered (${theApp}), or it refused (check ${refused}). Nothing was changed.`
+    })
+  )
+})
+
+/** Whether a failed call under `op-human` failed in 1Password: any failure of op itself, or op's lines from `op run`. */
+export const failedInOnePassword: {
+  (stderr: string): (call: Call) => boolean
+  (call: Call, stderr: string): boolean
+} = dual(
+  2,
+  (call: Call, stderr: string) => call.command === "op-human" && (call.args[0] !== "run" || onePasswordSaid(stderr))
+)
+
+/**
+ * One argument as a POSIX shell reads it back: in single quotes, each single quote inside written `'\''`.
+ *
+ * @example
+ * shellQuoted("printf 'a' x") // "'printf '\\''a'\\'' x'"
+ */
+export const shellQuoted = (argument: string): string => `'${Str.replaceAll("'", "'\\''")(argument)}'`
+
+/**
+ * The numbers of the lines of a references file that are neither blank, nor a comment, nor `NAME=op://…`. Such a
+ * line is where a value typed by mistake would sit, whatever its form (`export NAME=…`, `NAME = …`, another name).
+ *
+ * @example
+ * strayLines("# a comment\nA=op://v/i/f\nexport B=hunter2\n") // [3]
+ */
+export const strayLines = (text: string): ReadonlyArray<number> =>
+  A.flatMap(linesOf(text), (line, index) => {
+    if (line === "" || Str.startsWith("#")(line)) return []
+    const reference = O.exists(Str.match(/^[A-Z][A-Z0-9_]*=(.*)$/)(line), (found) => isReference(`${found[1]}`))
+    return reference ? [] : [index + 1]
+  })
+
+/**
+ * The names a `.env` file sets, whatever it sets them to.
+ *
+ * @example
+ * namesIn("# c\nA=1\nexport B = 2\n") // ["A", "B"]
+ */
+export const namesIn = (dotenv: string): ReadonlyArray<string> =>
+  A.flatMap(linesOf(dotenv), (line) =>
+    O.match(Str.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/)(line), {
+      onNone: () => [],
+      onSome: (found) => [`${found[1]}`]
+    })
+  )
+
+/**
+ * The root's env files that `bun run` loads into this command's environment before it starts, as Bun 1.4 does with no
+ * `env` setting in `bunfig.toml`: `.env`, the one for `NODE_ENV` (development when it is unset), and `.env.local`
+ * except under test. Alchemy reads the root `.env` itself too. A variable set in the shell is kept over a file's.
+ *
+ * @example
+ * envFilesFor(O.none()) // [".env", ".env.development", ".env.local"]
+ */
+export const envFilesFor = (nodeEnv: O.Option<string>): ReadonlyArray<string> => {
+  const mode = O.getOrElse(
+    O.filter(nodeEnv, (value) => value !== ""),
+    () => "development"
+  )
+  return [".env", `.env.${mode}`, ...(mode === "test" ? [] : [".env.local"])]
+}
+
+/** Each profile `alchemy profile list` names, with the providers it is connected to. */
+export const profilesOf = (listing: string): ReadonlyArray<{ readonly name: string; readonly providers: string }> =>
+  A.flatMap(linesOf(listing), (line) =>
+    O.match(Str.match(/^[*-] ([^\s:]+)(?:: (.*))?$/)(line), {
+      onNone: () => [],
+      onSome: (match) => [{ name: `${match[1]}`, providers: match[2] ?? "" }]
+    })
+  )
+
+export const connected: {
+  (provider: string): (providers: string) => boolean
+  (providers: string, provider: string): boolean
+} = dual(2, (providers: string, provider: string) => new RegExp(`(^|, )${provider} \\(`).test(providers))
+
+/**
+ * The Cloudflare account id `alchemy profile show` gives for a profile. Only that one line is kept: the rest of what
+ * the tool prints there (part of a token among it) is dropped unread.
+ *
+ * @example
+ * accountIn("- p\n  Cloudflare (oauth) — ok\n    accountId: 0123456789abcdef0123456789abcdef") // the id
+ */
+export const accountIn = (shown: string): O.Option<string> => {
+  const lines = Str.split("\n")(shown)
+  return A.findFirstIndex(lines, (line) => /^ {2}Cloudflare \(/.test(line)).pipe(
+    O.map((at) => A.takeWhile(A.drop(lines, at + 1), (line) => /^ {4}/.test(line))),
+    O.flatMap(A.findFirst((line) => /^ {4}accountId: \S+\s*$/.test(line))),
+    O.map((line) => Str.trim(Str.slice(15)(line)))
+  )
+}
+
+/**
+ * What a failed `state bootstrap` says. Alchemy reports any failure to read the account's workers.dev subdomain as
+ * the credentials not reaching the account, and a new account has none. By his token that is asked before step 1;
+ * by a login nothing here may ask it (cf has no command for it, and the login's token is Alchemy's), so the stop
+ * names it as the likely cause when Alchemy said so.
+ */
+export const stateStoreFailed = (profile: string) =>
+  `\`bunx alchemy state bootstrap --profile ${profile}\` failed; what it said is above. If it says the current credentials "can't access" the account, the account most likely has no workers.dev subdomain yet: pick one in the Cloudflare dashboard under that account, Workers & Pages, and run this again.`
