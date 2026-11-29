@@ -137,13 +137,42 @@ describe("the idiom-rules laws over a repository", () => {
             yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
           }
           yield* onMain()
-          const empty = yield* emptyChecks
-          const headed = yield* moduleHeaders
+          const empty = yield* emptyChecks([])
+          const headed = yield* moduleHeaders([])
           return [printed(render(emptyChecksSentence)(empty)), printed(render(moduleHeadersSentence)(headed))]
         })
       )
       expect(said[0]).toContain(`err: packages/x/src/a.ts:2  ${emptyChecksSpec.instead}`)
       expect(said[1]).toContain(`err: packages/x/src/a.ts:1  ${moduleHeadersSpec.instead}`)
     })
+  )
+
+  it.effect(
+    "given files, reads only those, as an edit is answered: a new place is refused, a fallen number is not",
+    () =>
+      Effect.gen(function* () {
+        const said = yield* inTree(
+          {
+            "packages/x/src/a.ts": `${header}export const empty = (xs: ReadonlyArray<number>) => xs.length === 0\n`,
+            "packages/x/src/b.ts": `${header}export const one = (xs: ReadonlyArray<number>) => xs.length > 0\n`,
+            "packages/x/src/c.ts": `${header}export const none = (s: string) => s === ""\n`
+          },
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            yield* repo.write(repo.join(repo.root, emptyChecksSpec.ledger), json({ "packages/x/src/b.ts": 2 }))
+            yield* onMain()
+            const named = yield* emptyChecks(["packages/x/src/a.ts", repo.join(repo.root, "packages/x/src/b.ts")])
+            const fell = yield* emptyChecks(["packages/x/src/b.ts"])
+            return {
+              named: A.join(printed(render(emptyChecksSentence)(named)), "\n"),
+              fell: A.join(printed(render(emptyChecksSentence)(fell)), "\n")
+            }
+          })
+        )
+        expect(said.named).toContain(`err: packages/x/src/a.ts:6  ${emptyChecksSpec.instead}`)
+        expect(said.named).not.toContain("packages/x/src/b.ts")
+        expect(said.named).not.toContain("packages/x/src/c.ts")
+        expect(said.fell).toContain("empty-checks:check OK")
+      })
   )
 })
