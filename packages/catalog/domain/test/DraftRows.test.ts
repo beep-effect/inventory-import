@@ -57,7 +57,8 @@ const importStream = `Import/${id}`
 const ana: Actor = {
   organizationId: "org_prairie",
   memberId: "ana",
-  role: "editor"
+  role: "editor",
+  agent: O.none()
 }
 
 // The texts as the screen writes them: a decision's flags, a group's patches and the rows that got each.
