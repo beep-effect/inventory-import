@@ -6,6 +6,11 @@ description: The goal kernel-drivers, step 5 of the order of work. The shared la
 
 # Brief: `kernel-drivers`
 
+Status, 2026-11-29: signed; the goal [kernel-drivers](../../goals/kernel-drivers/SPEC.md) is done, and the packet
+graduated ([DECISIONS.md](DECISIONS.md), "graduation"; "the briefs signed as written"). Two of the Map's "later" rows were done by the goal
+[contexts](../../goals/contexts/PLAN.md): the contract's instants (its PLAN, the closing note) and the model-status
+wire types (now `packages/catalog/contract/src/Answer/`). The text below is as signed.
+
 Step 5 of the order of work in [README.md](README.md). It rests on the answered decisions "core", "packages", "file
 naming", "strictness", "schema form" and "client state" in [DECISIONS.md](DECISIONS.md), on sections 1, 2, 4 and 8 of
 [research/04-beep-direction.md](research/04-beep-direction.md), sections 2.1, 2.2, 2.7 and 4 of
