@@ -6,9 +6,23 @@
  */
 import { describe, expectTypeOf, it } from "vitest"
 import type * as M0 from "../src/ImportStore.adapter.ts"
+import type * as M1 from "../src/ItemStore.adapter.ts"
+import type * as M2 from "../src/internal/importRows.ts"
+import type * as M3 from "../src/internal/itemRow.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
     expectTypeOf<M0.ItemsGuard.Encoded>().toEqualTypeOf<typeof M0.ItemsGuard.Encoded>()
+    expectTypeOf<M1.EditRequest.Encoded>().toEqualTypeOf<typeof M1.EditRequest.Encoded>()
+    expectTypeOf<M2.AbandonedBefore.Encoded>().toEqualTypeOf<typeof M2.AbandonedBefore.Encoded>()
+    expectTypeOf<M2.ItemInsert.Encoded>().toEqualTypeOf<typeof M2.ItemInsert.Encoded>()
+    expectTypeOf<M2.ItemsPiece.Encoded>().toEqualTypeOf<typeof M2.ItemsPiece.Encoded>()
+    expectTypeOf<M2.OutcomeInsert.Encoded>().toEqualTypeOf<typeof M2.OutcomeInsert.Encoded>()
+    expectTypeOf<M2.OutcomeRow.Encoded>().toEqualTypeOf<typeof M2.OutcomeRow.Encoded>()
+    expectTypeOf<M2.Part.Encoded>().toEqualTypeOf<typeof M2.Part.Encoded>()
+    expectTypeOf<M2.RowNumber.Encoded>().toEqualTypeOf<typeof M2.RowNumber.Encoded>()
+    expectTypeOf<M2.StoredReason.Encoded>().toEqualTypeOf<typeof M2.StoredReason.Encoded>()
+    expectTypeOf<M2.UploadInsert.Encoded>().toEqualTypeOf<typeof M2.UploadInsert.Encoded>()
+    expectTypeOf<M3.ItemRow.Encoded>().toEqualTypeOf<typeof M3.ItemRow.Encoded>()
   })
 })

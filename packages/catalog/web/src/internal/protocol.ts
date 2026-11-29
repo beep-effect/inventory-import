@@ -13,52 +13,80 @@ import * as Data from "effect/Data"
 import * as S from "effect/Schema"
 
 /** What the page asks the reader: one file, and the sheet the person chose (null the first time). */
-export const ReadRequest = S.Struct({
-  file: S.instanceOf(File).annotateKey({ description: "The browser file chosen by the person" }),
-  sheet: S.OptionFromNullOr(S.String).annotateKey({
-    description: "Chosen sheet, or null on the wire for the first read"
-  })
-}).annotate({ description: "A file and sheet crossing to the reader worker" })
-export type ReadRequest = typeof ReadRequest.Type
+export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: S.instanceOf(File).annotateKey({ description: "The browser file chosen by the person" }),
+    sheet: S.OptionFromNullOr(S.String).annotateKey({
+      description: "Chosen sheet, or null on the wire for the first read"
+    })
+  }).annotate({ description: "A file and sheet crossing to the reader worker" })
+) {}
+export declare namespace ReadRequest {
+  export interface Encoded {
+    readonly file: File
+    readonly sheet: string | null
+  }
+}
 
 /** A workbook behind the upload, decoded once from the worker's nullable metadata. */
-export const ReaderWorkbook = S.Struct({
-  sheets: S.Array(SheetSummary).annotateKey({ description: "Sheets listed by the reader" }),
-  chosen: SheetChoice.annotateKey({ description: "Which sheet was read and why" })
+export class WorkbookDetails extends S.Opaque<WorkbookDetails, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sheets: S.Array(SheetSummary).annotateKey({ description: "Sheets listed by the reader" }),
+    chosen: SheetChoice.annotateKey({ description: "Which sheet was read and why" }).pipe(S.Opaque<SheetChoice>())
+  })
+) {}
+export declare namespace WorkbookDetails {
+  export interface Encoded {
+    readonly sheets: ReadonlyArray<SheetSummary.Encoded>
+    readonly chosen: SheetChoice.Encoded
+  }
+}
+
+export const ReaderWorkbook = WorkbookDetails.pipe(S.OptionFromNullOr).annotate({
+  description: "Workbook metadata, or null on the worker wire for a CSV"
 })
-  .pipe(S.OptionFromNullOr)
-  .annotate({ description: "Workbook metadata, or null on the worker wire for a CSV" })
 export type ReaderWorkbook = typeof ReaderWorkbook.Type
+export declare namespace ReaderWorkbook {
+  export type Encoded = WorkbookDetails.Encoded | null
+}
 
 /** Canonical progress at worker receipt; the worker wire uses null while the total is unknown. */
-export const ReaderProgress = S.Struct({
-  rowsRead: S.Int.annotateKey({ description: "Rows read, including the heading" }),
-  rowsAbout: S.OptionFromNullOr(S.Int).annotateKey({
-    description: "Estimated or counted rows, unknown while opening a workbook"
-  }),
-  exact: S.Boolean.annotateKey({ description: "The total was counted rather than estimated" })
-}).annotate({ description: "Progress decoded from the reader worker" })
-export type ReaderProgress = typeof ReaderProgress.Type
+export class ReaderProgress extends S.Opaque<ReaderProgress, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowsRead: S.Int.annotateKey({ description: "Rows read, including the heading" }),
+    rowsAbout: S.OptionFromNullOr(S.Int).annotateKey({
+      description: "Estimated or counted rows, unknown while opening a workbook"
+    }),
+    exact: S.Boolean.annotateKey({ description: "The total was counted rather than estimated" })
+  }).annotate({ description: "Progress decoded from the reader worker" })
+) {}
+export declare namespace ReaderProgress {
+  export interface Encoded {
+    readonly rowsRead: number
+    readonly rowsAbout: number | null
+    readonly exact: boolean
+  }
+}
 
 /** A staged head as the copy between threads carries it: `sheet` as its name, or null for a CSV. */
-export type PlainHead = typeof StagedHead.Encoded
+export type PlainHead = StagedHead.Encoded
 
 /**
  * What the reader tells the page, in this order: `Progress` any number of times, then either `Refused` (the file
  * cannot be staged), `Crashed` (the reader itself failed), or `Head`, every `Chunk` in order, and `Done`.
  */
 export type ReadMessage = Data.TaggedEnum<{
-  readonly Progress: typeof ReaderProgress.Encoded
+  readonly Progress: ReaderProgress.Encoded
   readonly Head: {
     /** The head as plain fields: an `Option` does not survive the copy between threads, so the sheet is its name or null. */
     readonly head: PlainHead
     /** Rows in each chunk that follows, in order: what the server is told to expect. */
     readonly chunkSizes: ReadonlyArray<number>
     /** Every sheet of a workbook and the one that was read, so the person can pick another; null for a CSV. */
-    readonly workbook: typeof ReaderWorkbook.Encoded
+    readonly workbook: ReaderWorkbook.Encoded
   }
   /** The rows in the form the wire carries them: a cell's `shown` is an `Option`, which does not survive the copy. */
-  readonly Chunk: { readonly seq: number; readonly rows: ReadonlyArray<typeof StagedRow.Encoded> }
+  readonly Chunk: { readonly seq: number; readonly rows: ReadonlyArray<StagedRow.Encoded> }
   readonly Done: {}
   /** The file's problem as its plain fields: a class does not survive the copy between threads. */
   readonly Refused: { readonly problem: Pick<FileProblem, "kind" | "fileName" | "problem" | "todo"> }

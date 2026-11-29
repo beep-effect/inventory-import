@@ -18,18 +18,47 @@ import * as S from "effect/Schema"
 export const RowEstimateKind = LiteralKit(["unknown", "about", "counted"]).annotate({
   description: "Nothing yet, an estimate, or a count"
 })
+export type RowEstimateKind = typeof RowEstimateKind.Type
+export declare namespace RowEstimateKind {
+  export type Encoded = "unknown" | "about" | "counted"
+}
 
-const RowsUnknown = S.Struct({ kind: S.tag("unknown") }).annotate({
-  description: "Nobody can say yet: a workbook that is still being opened"
-})
-const RowsAbout = S.Struct({
-  kind: S.tag("about"),
-  n: S.Int.annotateKey({ description: "The estimate, worked out from how much of a CSV has been read" })
-}).annotate({ description: 'An estimate: the screen says "about"' })
-const RowsCounted = S.Struct({
-  kind: S.tag("counted"),
-  n: S.Int.annotateKey({ description: "The count: a workbook once it is open, a CSV once all of it is read" })
-}).annotate({ description: "A count" })
+export class RowsUnknown extends S.Opaque<RowsUnknown, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("unknown") }).annotate({
+    description: "Nobody can say yet: a workbook that is still being opened"
+  })
+) {}
+export declare namespace RowsUnknown {
+  export interface Encoded {
+    readonly kind: "unknown"
+  }
+}
+
+export class RowsAbout extends S.Opaque<RowsAbout, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("about"),
+    n: S.Int.annotateKey({ description: "The estimate, worked out from how much of a CSV has been read" })
+  }).annotate({ description: 'An estimate: the screen says "about"' })
+) {}
+export declare namespace RowsAbout {
+  export interface Encoded {
+    readonly kind: "about"
+    readonly n: number
+  }
+}
+
+export class RowsCounted extends S.Opaque<RowsCounted, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("counted"),
+    n: S.Int.annotateKey({ description: "The count: a workbook once it is open, a CSV once all of it is read" })
+  }).annotate({ description: "A count" })
+) {}
+export declare namespace RowsCounted {
+  export interface Encoded {
+    readonly kind: "counted"
+    readonly n: number
+  }
+}
 
 /** How many rows a file has, as far as it is known: not yet, about so many, or exactly so many. */
 export const RowEstimate = RowEstimateKind.mapMembers(() => Tuple.make(RowsUnknown, RowsAbout, RowsCounted)).pipe(
@@ -38,6 +67,9 @@ export const RowEstimate = RowEstimateKind.mapMembers(() => Tuple.make(RowsUnkno
 )
 /** The decoded value of `RowEstimate`. */
 export type RowEstimate = typeof RowEstimate.Type
+export declare namespace RowEstimate {
+  export type Encoded = RowsUnknown.Encoded | RowsAbout.Encoded | RowsCounted.Encoded
+}
 
 /**
  * The estimate a reader's progress says. The reader reports null on the wire while the total is unknown; receipt decodes it to an Option before this fold.
@@ -83,6 +115,74 @@ export const UploadState = S.TaggedUnion({
 }).annotate({ description: "Where one upload stands, as the screen shows it" })
 /** The decoded value of `UploadState`: where one upload stands, as the screen shows it. */
 export type UploadState = typeof UploadState.Type
+export declare namespace UploadState {
+  export type Idle = Extract<UploadState, { readonly _tag: "Idle" }>
+  export namespace Idle {
+    export interface Encoded {
+      readonly _tag: "Idle"
+    }
+  }
+  export type Reading = Extract<UploadState, { readonly _tag: "Reading" }>
+  export namespace Reading {
+    export interface Encoded {
+      readonly _tag: "Reading"
+      readonly fileName: string
+      readonly rowsRead: number
+      readonly rows: RowEstimate.Encoded
+    }
+  }
+  export type Saving = Extract<UploadState, { readonly _tag: "Saving" }>
+  export namespace Saving {
+    export interface Encoded {
+      readonly _tag: "Saving"
+      readonly fileName: string
+      readonly uploadId: string
+      readonly rowsSaved: number
+      readonly rows: number
+    }
+  }
+  export type Preparing = Extract<UploadState, { readonly _tag: "Preparing" }>
+  export namespace Preparing {
+    export interface Encoded {
+      readonly _tag: "Preparing"
+      readonly fileName: string
+      readonly uploadId: string
+      readonly rows: number
+    }
+  }
+  export type Cancelling = Extract<UploadState, { readonly _tag: "Cancelling" }>
+  export namespace Cancelling {
+    export interface Encoded {
+      readonly _tag: "Cancelling"
+      readonly fileName: string
+      readonly uploadId: string | null
+    }
+  }
+  export type Refused = Extract<UploadState, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly problem: FileProblem.Encoded
+    }
+  }
+  export type Failed = Extract<UploadState, { readonly _tag: "Failed" }>
+  export namespace Failed {
+    export interface Encoded {
+      readonly _tag: "Failed"
+      readonly fileName: string
+      readonly step: "read" | "save"
+      readonly message: string
+    }
+  }
+  export type Encoded =
+    | Idle.Encoded
+    | Reading.Encoded
+    | Saving.Encoded
+    | Preparing.Encoded
+    | Cancelling.Encoded
+    | Refused.Encoded
+    | Failed.Encoded
+}
 
 /**
  * How far an upload is, for a bar: `done` of `total`, where `total` is None while nobody can know it. `done` never
@@ -91,18 +191,20 @@ export type UploadState = typeof UploadState.Type
  * @example progressOf({ state: { _tag: "Reading", fileName: "items.csv", rowsRead: 52000, rows: rowsOf({ rowsAbout: O.some(50000), exact: false }) } })
  * // { done: 52000, total: O.some(52000) }
  */
-const UploadProgress = S.Struct({
-  done: S.Int.pipe(
-    S.annotateKey({ description: "Rows completed in the current step" }),
-    S.withConstructorDefault(Effect.succeed(0))
-  ),
-  total: S.Option(S.Int).pipe(
-    S.annotateKey({ description: "The total, while the reader knows it" }),
-    S.withConstructorDefault(Effect.succeedNone)
-  )
-}).annotate({ description: "Canonical progress for the upload's bar, including its indeterminate starting state" })
+class UploadProgress extends S.Opaque<UploadProgress, { readonly brand: unique symbol }>()(
+  S.Struct({
+    done: S.Int.pipe(
+      S.annotateKey({ description: "Rows completed in the current step" }),
+      S.withConstructorDefault(Effect.succeed(0))
+    ),
+    total: S.Option(S.Int).pipe(
+      S.annotateKey({ description: "The total, while the reader knows it" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
+  }).annotate({ description: "Canonical progress for the upload's bar, including its indeterminate starting state" })
+) {}
 
-export const progressOf = (input: { readonly state: UploadState }): typeof UploadProgress.Type =>
+export const progressOf = (input: { readonly state: UploadState }): UploadProgress =>
   UploadState.matchOrElse(
     input.state,
     {
