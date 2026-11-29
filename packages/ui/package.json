@@ -196,6 +196,7 @@
     "react-dom": "catalog:"
   },
   "beep": {
-    "family": "ui-system"
+    "family": "ui-system",
+    "layer": "library"
   }
 }

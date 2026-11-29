@@ -104,7 +104,7 @@ what it did before.
       with its layer and kind (a file under `internal/` listed as such), each of the `.rules.ts` files with what it declares, and each ending the registry does
       not know with the kind it is or the row it asks for
       ([research 02](../../explorations/module-taxonomy/research/02-the-census.md), at `760ef4d8`).
-- [ ] The registry has a layer for every package of the workspace, and `bun run check` fails on a file of any
+- [x] The registry has a layer for every package of the workspace, and `bun run check` fails on a file of any
       package outside `internal/` that it does not hold (a test in `packages/tooling/tool/cli/test` adds one to a driver, one to an app
       and one to a library, and expects each refusal).
 - [ ] No file outside a library has no ending:
