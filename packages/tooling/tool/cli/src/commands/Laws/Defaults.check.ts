@@ -42,6 +42,7 @@
  *
  * @packageDocumentation
  */
+import type { DefaultsKind } from "./internal/defaultsCode.ts"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -56,7 +57,7 @@ import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
-import { DefaultsKind, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
+import { defaultsFindingFields, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
 import type { DefaultsPlace } from "./internal/defaultsCode.ts"
 import { atBase } from "./internal/ledger.ts"
 import type { AtBase } from "./internal/ledger.ts"
@@ -361,7 +362,7 @@ export const DefaultsFinding = S.TaggedUnion({
   },
   Over: {
     file: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
-    kind: DefaultsKind.pipe(S.annotateKey({ description: "The kind it holds too many of" })),
+    kind: defaultsFindingFields.kind.pipe(S.annotateKey({ description: "The kind it holds too many of" })),
     now: S.Int.pipe(S.annotateKey({ description: "How many it holds" })),
     may: S.Int.pipe(S.annotateKey({ description: "How many its baseline allows" })),
     test: S.Boolean.pipe(S.annotateKey({ description: "Whether the file is a test, which is told another remedy" }))
@@ -449,7 +450,7 @@ const added = (
   now: ReadonlyArray<DefaultsPlace>,
   before: ReadonlyArray<DefaultsPlace>
 ): ReadonlyArray<DefaultsPlace> => {
-  const left = Array.from(before, (place) => place.code)
+  const left = A.map(before, (place) => place.code)
   const fresh: Array<DefaultsPlace> = []
   for (const place of now) {
     const known = A.findFirstIndex(left, (code) => code === place.code)

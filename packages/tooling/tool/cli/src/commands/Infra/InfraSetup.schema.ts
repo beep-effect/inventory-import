@@ -4,9 +4,9 @@
  *
  * @packageDocumentation
  */
+import * as Effect from "effect/Effect"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 const $I = $RepoCliId.create("commands/Infra/InfraSetup.rules")
@@ -95,22 +95,21 @@ export declare namespace Step {
 }
 
 /** What the owner asked for on the command line. */
-export interface SetupOptions {
-  readonly sizes: ReadonlyArray<SetupSize>
-  readonly dryRun: boolean
-  /** The name in his test stage, `test_<user>`. */
-  readonly user: string
-  /** The 1Password vault for a new item, by name or id; asked when there are several and none is given. */
-  readonly vault: O.Option<string>
-  /** The Cloudflare account for each role, by name or id; asked when none is given. */
-  readonly previewAccount: O.Option<string>
-  readonly productionAccount: O.Option<string>
-  /** The Alchemy profile for each role. */
-  readonly previewProfile: string
-  readonly productionProfile: string
-  /** The GitHub login that approves a production deploy; his own when none is given. */
-  readonly approver: O.Option<string>
-}
+class SetupOptions extends S.Opaque<SetupOptions, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sizes: S.Array(SetupSize).pipe(S.annotateKey({ description: "The sizes selected on the command line" })),
+    dryRun: S.Boolean.pipe(S.annotateKey({ description: "Whether to print the steps only" })),
+    user: S.String.pipe(S.annotateKey({ description: "The name used in the test stage" })),
+    vault: S.Option(S.String).pipe(S.annotateKey({ description: "The vault for the preview password when specified" })),
+    previewAccount: S.Option(S.String).pipe(S.annotateKey({ description: "The named preview account when specified" })),
+    productionAccount: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The named production account when specified" })
+    ),
+    previewProfile: S.String.pipe(S.annotateKey({ description: "The Alchemy profile for previews" })),
+    productionProfile: S.String.pipe(S.annotateKey({ description: "The Alchemy profile for production" })),
+    approver: S.Option(S.String).pipe(S.annotateKey({ description: "The specified GitHub approver when given" }))
+  }).pipe($I.annoteSchema("SetupOptions", { description: "The owner’s command-line options for infrastructure setup" }))
+) {}
 
 /**
  * A setup that stopped, with the sentence that says why and what to do.
@@ -130,10 +129,12 @@ export declare namespace SetupStopped {
 }
 
 /** A tool and its arguments, as it is started. */
-export interface Call {
-  readonly command: string
-  readonly args: ReadonlyArray<string>
-}
+class Call extends S.Opaque<Call, { readonly brand: unique symbol }>()(
+  S.Struct({
+    command: S.String.pipe(S.annotateKey({ description: "The executable" })),
+    args: S.Array(S.String).pipe(S.annotateKey({ description: "The arguments passed to it" }))
+  }).pipe($I.annoteSchema("Call", { description: "One tool and its arguments" }))
+) {}
 
 /**
  * Whether a variable of `op.env` is given, without ever handing back what its line holds.
@@ -215,16 +216,60 @@ export declare namespace OnePasswordFailure {
 }
 
 /** What the steps before one found, for the steps after it. */
-export interface Found {
-  readonly preview: O.Option<Account>
-  readonly production: O.Option<Account>
-  readonly approver: O.Option<string>
-  /** Whether `op.env.local` names a token and an id for the previews' account: no login to it is then needed. */
-  readonly previewByToken: boolean
-  /** The account that holds production's zone, when cf could tell: production's, whoever is asked. */
-  readonly zoneHolder: O.Option<Account>
-  /** The previews' workers.dev subdomain, when Cloudflare gave it: the name that account goes by when cf gives none. */
-  readonly previewSubdomain: O.Option<string>
-  /** The id of the account each role's profile deploys into, once read from the profile itself. */
-  readonly held: { readonly preview: O.Option<string>; readonly production: O.Option<string> }
-}
+class HeldAccounts extends S.Opaque<HeldAccounts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    preview: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The account held by the preview profile" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    production: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The account held by the production profile" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
+  }).pipe($I.annoteSchema("HeldAccounts", { description: "Account ids found in existing profiles" }))
+) {}
+
+class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
+  S.Struct({
+    preview: S.Option(Account).pipe(
+      S.annotateKey({ description: "The chosen preview account" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    production: S.Option(Account).pipe(
+      S.annotateKey({ description: "The chosen production account" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    approver: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The login who approves production" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    previewByToken: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether credentials for previews are already named" }),
+      S.withConstructorDefault(Effect.succeed(false))
+    ),
+    zoneHolder: S.Option(Account).pipe(
+      S.annotateKey({ description: "The account holding the production zone" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    previewSubdomain: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The previews’ workers.dev subdomain when known" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    held: HeldAccounts.pipe(
+      S.annotateKey({ description: "The account discovered in each profile" }),
+      S.withConstructorDefault(Effect.sync(() => HeldAccounts.make({})))
+    )
+  }).pipe($I.annoteSchema("Found", { description: "The state discovered by the setup steps" }))
+) {}
+
+export type { Call, Found, SetupOptions }
+
+/** Constructs the setup request accepted at the CLI boundary. */
+export const setupOptions = (input: Pick<SetupOptions, Exclude<keyof SetupOptions, "brand">>) =>
+  SetupOptions.make(input)
+
+/** Constructs a call at the tool boundary. */
+export const toolCall = (input: Pick<Call, "command" | "args">) => Call.make(input)
+
+/** The state before the first step, including any account already read using a token. */
+export const initialFound = (input: Pick<Found, "previewByToken" | "previewSubdomain">) => Found.make(input)

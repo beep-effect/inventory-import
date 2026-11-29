@@ -299,8 +299,8 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
   }
   const parsed = parseSync(input.file, input.source)
   const failed = parseFailure(parsed.errors)
-  if (failed !== undefined) {
-    return { ...none, unread: O.some({ line: lineOf(failed.at), unread: failed.unread }) }
+  if (O.isSome(failed)) {
+    return { ...none, unread: O.some({ line: lineOf(failed.value.at), unread: failed.value.unread }) }
   }
   const program: unknown = parsed.program
   if (!isNode(program)) return { ...none, unread: O.none() }

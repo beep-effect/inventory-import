@@ -34,13 +34,7 @@ import { isSchemaIdiomHintPath, schemaIdiomHints } from "./SchemaIdiomHints.rule
 import { renderSchemaIdiomHintMessage } from "./SchemaIdiomsRender.rules.ts"
 import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
 
-import {
-  HintKey,
-  isSeenDigest,
-  SchemaIdiomHookInput,
-  SchemaIdiomHookOutput,
-  SeenHintsJson
-} from "./SchemaIdiomsHook.schema.ts"
+import { HintKey, SchemaIdiomHookInput, SchemaIdiomHookOutput, SeenHintsJson } from "./SchemaIdiomsHook.schema.ts"
 
 /**
  * Environment variable naming the file that remembers which hints a session
@@ -89,11 +83,7 @@ const readSeen = Effect.fn("SchemaIdioms.readSeenHints")(function* (statePath: O
     onSome: (file) =>
       fs
         .readFileString(file)
-        .pipe(
-          Effect.flatMap(S.decodeUnknownEffect(SeenHintsJson)),
-          Effect.map(A.filter(isSeenDigest)),
-          Effect.orElseSucceed(A.empty<string>)
-        )
+        .pipe(Effect.flatMap(S.decodeUnknownEffect(SeenHintsJson)), Effect.orElseSucceed(A.empty<string>))
   })
 })
 

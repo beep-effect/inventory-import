@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+import { computedVersion } from "../src/commands/Release/ReleaseVersion.rules.ts"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -739,7 +740,7 @@ describe("release's rules", () => {
   })
 
   it("moves the version by the kind", () => {
-    const from = { major: 1, minor: 4, patch: 2 }
+    const from = computedVersion({ major: 1, minor: 4, patch: 2 })
     expect(A.map(["major", "minor", "patch"] as const, (kind) => next({ kind, from }))).toEqual([
       { major: 2, minor: 0, patch: 0 },
       { major: 1, minor: 5, patch: 0 },

@@ -5,17 +5,13 @@
  *
  * @packageDocumentation
  */
-import { describe, expect, it } from "@effect/vitest"
+import { HookIO } from "./support/hookIO.ts"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-import * as Sink from "effect/Sink"
-import * as Stdio from "effect/Stdio"
-import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
 import { prHookMain, prHookOutput } from "../src/commands/Pr/PrHook.task.ts"
@@ -109,7 +105,7 @@ describe("what the hook says to write", () => {
 
 const payload = (command: string) => json({ tool_name: "Bash", tool_input: { command }, session_id: "s" })
 
-describe("the hook program", () => {
+layer(HookIO.layer, { buildPerTest: true })("the hook program", (it) => {
   it("reads Claude Code's payload and gives the refusal for its command", () => {
     expect(O.isSome(prHookOutput(payload("gh pr create --fill")))).toBe(true)
     assertNone(prHookOutput(payload("gh pr view 1")))
@@ -123,23 +119,13 @@ describe("the hook program", () => {
 
   it.effect("prints the refusal on standard output, and nothing for a command it lets through", () =>
     Effect.gen(function* () {
-      const printedFor = Effect.fn("test.printedFor")(function* (stdin: string): Effect.fn.Return<string> {
-        const printed = yield* Ref.make(A.empty<string>())
-        const stdio = Stdio.make({
-          args: Effect.succeed([]),
-          stdin: Stream.make(new TextEncoder().encode(stdin)),
-          stdout: () =>
-            Sink.forEach((chunk: string | Uint8Array) =>
-              Ref.update(printed, A.append(P.isString(chunk) ? chunk : new TextDecoder().decode(chunk)))
-            ),
-          stderr: () => Sink.drain
-        })
-        yield* prHookMain.pipe(Effect.provideService(Stdio.Stdio, stdio))
-        const lines = yield* Ref.get(printed)
-        return A.join(lines, "")
-      })
-      const refusal = yield* printedFor(payload("gh pr create --fill"))
-      const quiet = yield* printedFor(payload("gh pr view 1"))
+      const fixture = yield* HookIO
+      yield* fixture.reset({ stdin: payload("gh pr create --fill") })
+      yield* prHookMain
+      const refusal = yield* fixture.output
+      yield* fixture.reset({ stdin: payload("gh pr view 1") })
+      yield* prHookMain
+      const quiet = yield* fixture.output
       expect(Str.startsWith("Refused: a pull request's body is written with the repository's command")(refusal)).toBe(
         true
       )

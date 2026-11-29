@@ -31,25 +31,25 @@ import { inTree } from "./support/tree.ts"
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
 const Step = S.Struct({
-  name: S.optionalKey(S.String),
-  id: S.optionalKey(S.String),
-  if: S.optionalKey(S.String),
-  uses: S.optionalKey(S.String),
-  run: S.optionalKey(S.String),
-  with: S.optionalKey(S.Record(S.String, S.Unknown)),
-  env: S.optionalKey(S.Record(S.String, S.String))
+  name: S.OptionFromOptionalKey(S.String),
+  id: S.OptionFromOptionalKey(S.String),
+  if: S.OptionFromOptionalKey(S.String),
+  uses: S.OptionFromOptionalKey(S.String),
+  run: S.OptionFromOptionalKey(S.String),
+  with: S.OptionFromOptionalKey(S.Record(S.String, S.Unknown)),
+  env: S.OptionFromOptionalKey(S.Record(S.String, S.String))
 })
 
 const Job = S.Struct({
   name: S.String,
   if: S.String,
-  needs: S.optionalKey(S.String),
+  needs: S.OptionFromOptionalKey(S.String),
   "runs-on": S.String,
   "timeout-minutes": S.Int,
-  environment: S.optionalKey(S.String),
-  outputs: S.optionalKey(S.Record(S.String, S.String)),
-  concurrency: S.optionalKey(S.Struct({ group: S.String, "cancel-in-progress": S.Boolean })),
-  env: S.optionalKey(S.Record(S.String, S.String)),
+  environment: S.OptionFromOptionalKey(S.String),
+  outputs: S.OptionFromOptionalKey(S.Record(S.String, S.String)),
+  concurrency: S.OptionFromOptionalKey(S.Struct({ group: S.String, "cancel-in-progress": S.Boolean })),
+  env: S.OptionFromOptionalKey(S.Record(S.String, S.String)),
   steps: S.Array(Step)
 })
 
@@ -173,14 +173,14 @@ layer(here)("the deploy workflow", (it) => {
         production: "needs.release-tag.outputs.tag != ''"
       })
       // The tag the guard names is the one its verify step wrote, and nothing else.
-      expect(each(jobs, (job) => job.outputs ?? {})).toEqual({
+      expect(each(jobs, (job) => O.getOrElse(job.outputs, () => ({})))).toEqual({
         preview: {},
         cleanup: {},
         staging: {},
         "release-tag": { tag: "${{ steps.verify.outputs.tag }}" },
         production: {}
       })
-      expect(each(jobs, (job) => O.getOrElse(O.fromUndefinedOr(job.needs), () => "nothing"))).toEqual({
+      expect(each(jobs, (job) => O.getOrElse(job.needs, () => "nothing"))).toEqual({
         preview: "nothing",
         cleanup: "nothing",
         staging: "nothing",
@@ -195,7 +195,7 @@ layer(here)("the deploy workflow", (it) => {
     () =>
       Effect.gen(function* () {
         const { jobs } = yield* deploy
-        expect(each(jobs, (job) => O.getOrElse(O.fromUndefinedOr(job.environment), () => "none"))).toEqual({
+        expect(each(jobs, (job) => O.getOrElse(job.environment, () => "none"))).toEqual({
           preview: "preview",
           cleanup: "preview",
           staging: "staging",
@@ -206,13 +206,15 @@ layer(here)("the deploy workflow", (it) => {
         const read = (job: typeof Job.Type) =>
           A.sort(Str.Order)(
             A.dedupe(
-              A.flatMap([job.env ?? {}, ...A.map(job.steps, (step) => step.env ?? {})], (settings) =>
-                A.flatMap(R.values(settings), (value) =>
-                  A.map(
-                    A.fromIterable(Str.matchAll(/\$\{\{ (secrets|vars)\.([A-Z_]+) \}\}/g)(value)),
-                    (found) => `${found[1]}.${found[2]}`
+              A.flatMap(
+                [O.getOrElse(job.env, () => ({})), ...A.map(job.steps, (step) => O.getOrElse(step.env, () => ({})))],
+                (settings) =>
+                  A.flatMap(R.values(settings), (value) =>
+                    A.map(
+                      A.fromIterable(Str.matchAll(/\$\{\{ (secrets|vars)\.([A-Z_]+) \}\}/g)(value)),
+                      (found) => `${found[1]}.${found[2]}`
+                    )
                   )
-                )
               )
             )
           )
@@ -259,7 +261,12 @@ layer(here)("the deploy workflow", (it) => {
         // A step's command as one line each, so the two guards' scripts are named here and run below.
         const commands = (job: typeof Job.Type) =>
           A.flatMap(job.steps, (step) =>
-            step.run === undefined ? [] : [step.name === undefined ? step.run : `(${step.name})`]
+            A.map(O.toArray(step.run), (run) =>
+              O.getOrElse(
+                O.map(step.name, (name) => `(${name})`),
+                () => run
+              )
+            )
           )
         expect(each(jobs, commands)).toEqual({
           preview: [install, "(Show the plan)", "(Stop a plan that loses the database)", "(Deploy the preview)"],
@@ -284,8 +291,8 @@ layer(here)("the deploy workflow", (it) => {
           O.getOrElse(
             O.flatMap(R.get(jobs, job), (one) =>
               O.flatMap(
-                A.findFirst(one.steps, (step) => step.name === name),
-                (step) => O.fromUndefinedOr(step.run)
+                A.findFirst(one.steps, (step) => O.contains(step.name, name)),
+                (step) => step.run
               )
             ),
             () => "no such step"
@@ -307,8 +314,9 @@ layer(here)("the deploy workflow", (it) => {
         })
         // The stage a preview's two jobs name is the pull request's, and nothing else sets a stage.
         const stages = (job: typeof Job.Type) =>
-          A.flatMap([job.env ?? {}, ...A.map(job.steps, (step) => step.env ?? {})], (settings) =>
-            A.fromOption(R.get(settings, "STAGE"))
+          A.flatMap(
+            [O.getOrElse(job.env, () => ({})), ...A.map(job.steps, (step) => O.getOrElse(step.env, () => ({})))],
+            (settings) => A.fromOption(R.get(settings, "STAGE"))
           )
         expect(each(jobs, stages)).toEqual({
           preview: ["pr-${{ github.event.pull_request.number }}"],
@@ -326,7 +334,9 @@ layer(here)("the deploy workflow", (it) => {
       Effect.gen(function* () {
         const { jobs } = yield* deploy
         const checkout = (job: typeof Job.Type) =>
-          A.flatMap(job.steps, (step) => (step.uses === "actions/checkout@v4" ? [step.with ?? {}] : []))
+          A.flatMap(job.steps, (step) =>
+            O.contains(step.uses, "actions/checkout@v4") ? [O.getOrElse(step.with, () => ({}))] : []
+          )
         expect(each(jobs, checkout)).toEqual({
           preview: [{}],
           cleanup: [{}],
@@ -337,10 +347,10 @@ layer(here)("the deploy workflow", (it) => {
         // The guard is told the branch and the commit as values, and writes the tag as its step's output.
         const verify = O.getOrThrow(
           O.flatMap(R.get(jobs, "release-tag"), (job) =>
-            A.findFirst(job.steps, (step) => step.name === "Refuse a release that is not one")
+            A.findFirst(job.steps, (step) => O.contains(step.name, "Refuse a release that is not one"))
           )
         )
-        expect({ id: verify.id, env: verify.env }).toEqual({
+        expect({ id: O.getOrUndefined(verify.id), env: O.getOrUndefined(verify.env) }).toEqual({
           id: "verify",
           env: {
             BRANCH: "${{ github.event.workflow_run.head_branch }}",
@@ -349,7 +359,9 @@ layer(here)("the deploy workflow", (it) => {
         })
         // The refusal is the cleanup's first step, before any code of the pull request is checked out.
         expect(
-          A.map(R.get(jobs, "cleanup").pipe(O.getOrThrow).steps, (step) => step.name ?? step.uses ?? step.run)
+          A.map(R.get(jobs, "cleanup").pipe(O.getOrThrow).steps, (step) =>
+            O.getOrUndefined(O.firstSomeOf([step.name, step.uses, step.run]))
+          )
         ).toEqual([
           "Refuse any stage but a preview",
           "actions/checkout@v4",
@@ -360,7 +372,13 @@ layer(here)("the deploy workflow", (it) => {
         ])
         // Everything after staging's "only main's head" step waits for its answer.
         const staging = R.get(jobs, "staging").pipe(O.getOrThrow).steps
-        expect(A.map(staging, (step) => `${step.name ?? step.uses ?? step.run}: ${step.if ?? "always"}`)).toEqual([
+        expect(
+          A.map(
+            staging,
+            (step) =>
+              `${O.getOrUndefined(O.firstSomeOf([step.name, step.uses, step.run]))}: ${O.getOrElse(step.if, () => "always")}`
+          )
+        ).toEqual([
           "actions/checkout@v4: always",
           "Deploy only the commit main is at: always",
           "actions/setup-node@v4: steps.head.outputs.deploy == 'true'",
@@ -371,7 +389,10 @@ layer(here)("the deploy workflow", (it) => {
           "Deploy staging: steps.head.outputs.deploy == 'true'"
         ])
         expect(
-          A.findFirst(staging, (step) => step.name === "Deploy only the commit main is at").pipe(O.getOrThrow).id
+          O.flatMap(
+            A.findFirst(staging, (step) => O.contains(step.name, "Deploy only the commit main is at")),
+            (step) => step.id
+          ).pipe(O.getOrUndefined)
         ).toBe("head")
       })
   )
@@ -385,11 +406,11 @@ layer(here)("the deploy workflow", (it) => {
         // whole text, so a name cannot stand in for a script either.
         const steps = (job: typeof Job.Type) =>
           A.map(job.steps, (step) => ({
-            does: step.uses ?? step.run,
-            named: step.name ?? "",
-            given: step.with ?? {},
-            told: step.env ?? {},
-            when: step.if ?? "always"
+            does: O.getOrUndefined(O.orElse(step.uses, () => step.run)),
+            named: O.getOrElse(step.name, () => ""),
+            given: O.getOrElse(step.with, () => ({})),
+            told: O.getOrElse(step.env, () => ({})),
+            when: O.getOrElse(step.if, () => "always")
           }))
         const uses = (does: string, given: Record<string, unknown>, when = "always") => ({
           does,
@@ -483,7 +504,7 @@ layer(here)("the deploy workflow", (it) => {
           TELEMETRY_COLLECTOR_URL: "${{ vars.TELEMETRY_COLLECTOR_URL }}",
           TELEMETRY_COLLECTOR_AUTHORIZATION: "${{ secrets.TELEMETRY_COLLECTOR_AUTHORIZATION }}"
         }
-        expect(each(jobs, (job) => job.env ?? {})).toEqual({
+        expect(each(jobs, (job) => O.getOrElse(job.env, () => ({})))).toEqual({
           preview: { ...account, ...password, PREVIEW_ACCESS: "${{ secrets.PREVIEW_ACCESS }}", ...stage },
           cleanup: { ...account, ...stage },
           staging: { ...account, ...password, SIGN_UP: "${{ secrets.SIGN_UP }}", ...telemetry },
@@ -505,9 +526,9 @@ layer(here)("the deploy workflow", (it) => {
       Effect.gen(function* () {
         const { jobs } = yield* deploy
         const group = (job: typeof Job.Type) =>
-          job.concurrency === undefined
+          O.isNone(job.concurrency)
             ? "none"
-            : `${flat(job.concurrency.group)}${job.concurrency["cancel-in-progress"] ? ", cancelling" : ""}`
+            : `${flat(job.concurrency.value.group)}${job.concurrency.value["cancel-in-progress"] ? ", cancelling" : ""}`
         expect(each(jobs, group)).toEqual({
           preview: "deploy-pr-${{ github.event.pull_request.number }}",
           cleanup: "deploy-pr-${{ github.event.pull_request.number }}",
@@ -577,8 +598,8 @@ const script = Effect.fn("script")(function* (job: string, name: string) {
   const { jobs } = yield* deploy
   return yield* O.flatMap(R.get(jobs, job), (one) =>
     O.flatMap(
-      A.findFirst(one.steps, (step) => step.name === name),
-      (step) => O.fromUndefinedOr(step.run)
+      A.findFirst(one.steps, (step) => O.contains(step.name, name)),
+      (step) => step.run
     )
   ).pipe(Effect.fromOption, Effect.orDie)
 })

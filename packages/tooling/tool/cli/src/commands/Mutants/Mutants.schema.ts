@@ -149,7 +149,7 @@ export type TestStatus = typeof TestStatus.Type
  *
  * @category schemas
  */
-export const FileStatus = LiteralKit(["passed", "failed"]).pipe(
+export const FileStatus = TestStatus.pick(["passed", "failed"]).pipe(
   $I.annoteSchema("FileStatus", { description: "How one test file of a vitest run ended" })
 )
 export type FileStatus = typeof FileStatus.Type
@@ -164,8 +164,7 @@ export class TestCase extends S.Class<TestCase, { readonly brand: unique symbol 
     title: text("The test's own title"),
     fullName: text("Its title under its describe blocks"),
     status: TestStatus.pipe(S.annotateKey({ description: "How it ended" })),
-    failureMessages: S.String.pipe(
-      S.NullOr,
+    failureMessages: S.OptionFromNullOr(S.String).pipe(
       S.Array,
       S.annotateKey({
         description: "What it failed with, when it failed; null where the value it failed with had no message"

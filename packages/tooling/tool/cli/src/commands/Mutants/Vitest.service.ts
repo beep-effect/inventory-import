@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import * as S from "effect/Schema"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
@@ -22,32 +23,30 @@ const $I = $RepoCliId.create("commands/Mutants/Vitest.service")
 export const vitestEntry = "node_modules/vitest/vitest.mjs"
 
 /** One run of vitest in a copy. */
-export interface VitestRun {
-  /** The copy's folder, absolute: vitest's root, where its report and log are written. */
-  readonly copy: string
-  /** The test files, from the copy's folder. */
-  readonly files: ReadonlyArray<string>
-  /** The niceness the run is started with; 0 for none. */
-  readonly nice: number
-  /** Seconds before the run is stopped from outside. */
-  readonly limit: number
+class VitestRun extends S.Opaque<VitestRun, { readonly brand: unique symbol }>()(
+  S.Struct({
+    copy: S.String.pipe(S.annotateKey({ description: "The copy's absolute folder, used as Vitest's root" })),
+    files: S.Array(S.String).pipe(S.annotateKey({ description: "Test files relative to the copy" })),
+    nice: S.Int.pipe(S.annotateKey({ description: "Niceness, or zero for the default" })),
+    limit: S.Finite.pipe(S.annotateKey({ description: "Seconds before the run is stopped" }))
+  }).pipe($I.annoteSchema("VitestRun", { description: "The tests and settings of a run in a copy" }))
+) {}
+
+const runEvidence = {
+  report: S.Option(VitestReport).pipe(S.annotateKey({ description: "The report, when Vitest wrote one" })),
+  tail: S.String.pipe(S.annotateKey({ description: "The last characters Vitest printed" }))
 }
 
-/**
- * What a run left: its report when it wrote one, the code it ended with, whether it was stopped at its limit, and the
- * end of its log.
- */
-export interface VitestAnswer {
-  readonly report: O.Option<VitestReport>
-  /**
-   * The code vitest ended with; none when it was stopped. Not 0 when a test failed, and also when every test passed and
-   * an error was thrown outside them, which the report does not say.
-   */
-  readonly exit: O.Option<number>
-  readonly stopped: boolean
-  /** The last characters vitest printed, to say why there is no report. */
-  readonly tail: string
-}
+const VitestAnswer = S.TaggedUnion({
+  Stopped: runEvidence,
+  Completed: {
+    ...runEvidence,
+    exit: S.Int.pipe(S.annotateKey({ description: "The exit code, which can be nonzero even if all tests passed" }))
+  }
+}).pipe($I.annoteSchema("VitestAnswer", { description: "Whether Vitest timed out or completed, with its evidence" }))
+
+type VitestAnswer = typeof VitestAnswer.Type
+export type { VitestRun, VitestAnswer }
 
 /**
  * Vitest, started in a copy.
@@ -63,6 +62,12 @@ export class Vitest extends Context.Service<
     readonly run: (request: VitestRun) => Effect.Effect<VitestAnswer, RepoError>
   }
 >()($I`Vitest`) {
+  /** Constructs a request for the test runner. */
+  static readonly Request = VitestRun
+
+  /** Constructs and discriminates the runner's outcomes. */
+  static readonly Answer = VitestAnswer
+
   /**
    * The repository's vitest, started with node in the copy as its root: its own module cache there, its JSON report in
    * `result.json` and what its default reporter and the tests printed in `vitest.log`, written as they print it, both
@@ -106,12 +111,10 @@ export class Vitest extends Context.Service<
         const report = (yield* repo.exists(result))
           ? yield* Effect.option(repo.json(VitestReport)(result))
           : O.none<VitestReport>()
-        return {
-          report,
-          exit: O.map(answer, (ended) => ended.code),
-          stopped: O.isNone(answer),
-          tail: Str.slice(-400)(log)
-        } satisfies VitestAnswer
+        const evidence = { report, tail: Str.slice(-400)(log) }
+        return O.isSome(answer)
+          ? VitestAnswer.cases.Completed.make({ ...evidence, exit: answer.value.code })
+          : VitestAnswer.cases.Stopped.make(evidence)
       })
 
       return {

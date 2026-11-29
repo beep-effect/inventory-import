@@ -88,7 +88,7 @@ export const packageOf = (key: string): string => O.getOrElse(O.fromNullishOr(/^
 export const patchesInstalled = Effect.fn("PatchesInstalled.patchesInstalled")(function* () {
   const repo = yield* Repo
   const manifest = yield* repo.json(PatchedManifest)(repo.join(repo.root, "package.json"))
-  const registered = R.toEntries(manifest.patchedDependencies ?? {})
+  const registered = R.toEntries(manifest.patchedDependencies)
   const { cases } = PatchesInstalledFinding
   const perPackage = yield* Effect.forEach(
     registered,

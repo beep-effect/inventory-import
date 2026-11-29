@@ -35,6 +35,7 @@ import type { Line } from "../../Report.schema.ts"
 import {
   branchOf,
   comparedOf,
+  computedVersion,
   linesOf,
   lockFile,
   lockWithVersion,
@@ -91,9 +92,9 @@ const byVersion: Order.Order<Version> = Order.combineAll([
  */
 export const next = (input: { readonly kind: ReleaseKind; readonly from: Version }): Version =>
   ReleaseKind.match(input.kind, {
-    major: () => ({ major: input.from.major + 1, minor: 0, patch: 0 }),
-    minor: () => ({ major: input.from.major, minor: input.from.minor + 1, patch: 0 }),
-    patch: () => ({ major: input.from.major, minor: input.from.minor, patch: input.from.patch + 1 })
+    major: () => computedVersion({ major: input.from.major + 1, minor: 0, patch: 0 }),
+    minor: () => computedVersion({ major: input.from.major, minor: input.from.minor + 1, patch: 0 }),
+    patch: () => computedVersion({ major: input.from.major, minor: input.from.minor, patch: input.from.patch + 1 })
   })
 
 /**
@@ -416,7 +417,10 @@ const fromMain = Effect.fn("Release.fromMain")(function* (
       ReleaseFinding.cases.NotOriginMain.make({ here: Str.slice(0, 7)(here), there: Str.slice(0, 7)(there) })
     )
   }
-  const version = next({ kind, from: O.getOrElse(highest(everything), () => ({ major: 0, minor: 0, patch: 0 })) })
+  const version = next({
+    kind,
+    from: O.getOrElse(highest(everything), () => computedVersion({ major: 0, minor: 0, patch: 0 }))
+  })
   const target = branchOf(version)
   // A branch left by a run that stopped is taken up again when it is still exactly where main is.
   const exists = yield* holds(["rev-parse", "--verify", "--quiet", `refs/heads/${target}`])

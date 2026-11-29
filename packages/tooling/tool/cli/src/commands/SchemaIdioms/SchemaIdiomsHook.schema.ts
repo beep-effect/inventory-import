@@ -1,4 +1,7 @@
 /** Schemas for the Claude Code hook's input, output and state. @packageDocumentation */
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import { identity } from "effect/Function"
+import * as A from "effect/Array"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as S from "effect/Schema"
@@ -39,7 +42,9 @@ export class SchemaIdiomWriteHookInput extends S.Opaque<SchemaIdiomWriteHookInpu
   )
 ) {}
 
-const HookToolName = LiteralKit(["Edit", "Write"])
+const HookToolName = LiteralKit(["Edit", "Write"]).pipe(
+  $I.annoteSchema("HookToolName", { description: "The editing tool that triggered the hook" })
+)
 
 /** The PostToolUse payloads accepted by the hook. */
 export const SchemaIdiomHookInput = HookToolName.mapMembers(() =>
@@ -75,7 +80,11 @@ export class SchemaIdiomHookOutput extends S.Opaque<SchemaIdiomHookOutput, { rea
   )
 ) {}
 
+const Sha256Hex = S.String.check(S.isPattern(/^[0-9a-f]{64}$/))
+const isSeenDigest = S.is(Sha256Hex)
+
 const SeenHints = S.Array(S.String.pipe(S.annotateKey({ description: "A stored state entry" }))).pipe(
+  S.decodeTo(S.Array(S.String), SchemaTransformation.transform({ decode: A.filter(isSeenDigest), encode: identity })),
   $I.annoteSchema("SeenHints", {
     description: "Entries of the hint state file, oldest first; only SHA-256 digest entries are kept."
   })
@@ -93,7 +102,3 @@ export const HintKey = S.Tuple([
     description: "The (session, file, field, kind) tuple a shown hint is remembered by, before it is digested."
   })
 )
-
-const Sha256Hex = S.String.check(S.isPattern(/^[0-9a-f]{64}$/))
-
-export const isSeenDigest = S.is(Sha256Hex)

@@ -11,6 +11,7 @@
  *
  * @packageDocumentation
  */
+import { setupOptions } from "./InfraSetup.schema.ts"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
@@ -84,7 +85,7 @@ export const infraSetupCommand = Command.make("setup", flags, (args) =>
       ...(args.staging ? ["staging" as const] : []),
       ...(args.production ? ["production" as const] : [])
     ]
-    return yield* setup({
+    const options = setupOptions({
       sizes,
       dryRun: args.dryRun,
       user: O.getOrElse(args.user, () => user),
@@ -95,6 +96,7 @@ export const infraSetupCommand = Command.make("setup", flags, (args) =>
       productionProfile: args.productionProfile,
       approver: args.approver
     })
+    return yield* setup(options)
   }).pipe(
     Effect.catchTags({
       SetupStopped: (stopped) => Console.error(stopped.message).pipe(Effect.andThen(Effect.fail(CheckFailed.make({})))),

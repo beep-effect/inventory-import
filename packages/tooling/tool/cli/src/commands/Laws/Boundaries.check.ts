@@ -180,9 +180,12 @@ const kindOf = (workspace: Workspace): Kind =>
   Str.includes("/apps/")(workspace.dir)
     ? { family: "app", context: undefined, layer: undefined }
     : {
-        family: workspace.manifest.beep?.family ?? "unknown",
-        context: workspace.manifest.beep?.context,
-        layer: workspace.manifest.beep?.layer
+        family: O.getOrElse(
+          O.flatMap(workspace.manifest.beep, (block) => block.family),
+          () => "unknown"
+        ),
+        context: O.getOrUndefined(O.flatMap(workspace.manifest.beep, (block) => block.context)),
+        layer: O.getOrUndefined(O.flatMap(workspace.manifest.beep, (block) => block.layer))
       }
 
 /**
@@ -413,7 +416,9 @@ const isThirdParty = (specifier: string): boolean =>
 export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
-  const byName = R.fromEntries(A.map(workspaces, (workspace) => [String(workspace.manifest.name), workspace] as const))
+  const byName = R.fromEntries(
+    A.map(workspaces, (workspace) => [O.getOrElse(workspace.manifest.name, () => "undefined"), workspace] as const)
+  )
   // What the root declares is there for every workspace: its dependencies for code and tests alike, its
   // devDependencies (the test runner, the type-checker, the build's own tools) for tests only.
   const root = yield* repo.json(RootDeclared)(repo.join(repo.root, "package.json"))
@@ -500,7 +505,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
   const perWorkspace = yield* Effect.forEach(
     workspaces,
     Effect.fnUntraced(function* (workspace) {
-      const name = String(workspace.manifest.name)
+      const name = O.getOrElse(workspace.manifest.name, () => "undefined")
       const kind = kindOf(workspace)
       const may = (other: string): boolean => R.get(byName, other).pipe(O.map(kindOf), O.exists(allowed(kind)))
       // What its code may import (dependencies and peerDependencies), and what its tests may import besides

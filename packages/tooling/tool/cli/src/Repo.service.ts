@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+import * as R from "effect/Record"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import { $RepoCliId } from "@beep/identity/packages"
@@ -30,35 +31,48 @@ import { Manifest } from "./Repo.schema.ts"
 const $I = $RepoCliId.create("Repo.service")
 
 /** One workspace: its folder (absolute) and its decoded `package.json`. */
-export interface Workspace {
-  readonly dir: string
-  readonly manifest: Manifest
-}
+class Workspace extends S.Opaque<Workspace, { readonly brand: unique symbol }>()(
+  S.Struct({
+    dir: S.String,
+    manifest: Manifest
+  }).pipe($I.annoteSchema("Workspace", { description: "One workspace folder and its decoded manifest" }))
+) {}
 
 /** What a tool answered: its two streams as text and its exit code. */
-export interface ToolAnswer {
-  /** Standard output as the bytes the tool wrote. */
-  readonly bytes: Uint8Array
-  readonly stdout: string
-  readonly stderr: string
-  readonly code: number
-}
+class ToolAnswer extends S.Opaque<ToolAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({
+    bytes: S.Uint8Array.pipe(S.annotateKey({ description: "Standard output as the bytes the tool wrote" })),
+    stdout: S.String,
+    stderr: S.String,
+    code: S.Int
+  }).pipe($I.annoteSchema("ToolAnswer", { description: "A tool’s output and exit code" }))
+) {}
 
 /** How a tool is run: from which folder (the root), with what on standard input and which variables beside its own. */
-export interface RunOptions {
+class RunOptions extends S.Opaque<RunOptions, { readonly brand: unique symbol }>()(
+  S.Struct({
+    cwd: S.OptionFromOptionalKey(S.String),
+    stdin: S.OptionFromOptionalKey(S.String),
+    env: S.Record(S.String, S.String).pipe(S.OptionFromOptionalKey)
+  }).pipe($I.annoteSchema("RunOptions", { description: "Settings supplied when starting a tool" }))
+) {}
+
+interface RunOptionsInput {
   readonly cwd?: string
-  /** Standard input, as text: none when left out. */
   readonly stdin?: string
-  /** Variables added to the process's own environment. */
   readonly env?: Readonly<Record<string, string>>
 }
 
+export type { Entry, RunOptions, ToolAnswer, Workspace }
+
 /** One entry of a folder: its name and whether it is a folder itself. */
-export interface Entry {
-  readonly name: string
-  readonly path: string
-  readonly directory: boolean
-}
+class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String,
+    path: S.String,
+    directory: S.Boolean
+  }).pipe($I.annoteSchema("Entry", { description: "A directory entry and its absolute path" }))
+) {}
 
 const decoder = new TextDecoder()
 
@@ -131,8 +145,8 @@ export class Repo extends Context.Service<
     readonly sha256: (data: Uint8Array) => Effect.Effect<string>
     /** Runs a tool and waits for it. A tool that cannot be started is a `RepoError`; a non-zero exit is an answer. */
     readonly run: {
-      (args: ReadonlyArray<string>, options?: RunOptions): (self: string) => Effect.Effect<ToolAnswer, RepoError>
-      (self: string, args: ReadonlyArray<string>, options?: RunOptions): Effect.Effect<ToolAnswer, RepoError>
+      (args: ReadonlyArray<string>, options?: RunOptionsInput): (self: string) => Effect.Effect<ToolAnswer, RepoError>
+      (self: string, args: ReadonlyArray<string>, options?: RunOptionsInput): Effect.Effect<ToolAnswer, RepoError>
     }
   }
 >()($I`Repo`) {
@@ -195,7 +209,7 @@ export class Repo extends Context.Service<
               const full = path.join(dir, name)
               return fs.stat(full).pipe(
                 Effect.mapBoth({
-                  onSuccess: (info): Entry => ({ name, path: full, directory: info.type === "Directory" }),
+                  onSuccess: (info) => Entry.make({ name, path: full, directory: info.type === "Directory" }),
                   onFailure: unreadable(full)
                 })
               )
@@ -226,7 +240,7 @@ export class Repo extends Context.Service<
           const file = path.join(dir, "package.json")
           if (yield* exists(file)) {
             const manifest = yield* manifestOf(file)
-            if (manifest.workspaces !== undefined) return dir
+            if (O.isSome(manifest.workspaces)) return dir
           }
           const parent = path.dirname(dir)
           if (parent === dir) {
@@ -251,7 +265,10 @@ export class Repo extends Context.Service<
             ),
             Effect.fnUntraced(function* (entry) {
               const file = path.join(entry.path, "package.json")
-              if (yield* exists(file)) return A.of<Workspace>({ dir: entry.path, manifest: yield* manifestOf(file) })
+              if (yield* exists(file)) {
+                const manifest = yield* manifestOf(file)
+                return [Workspace.make({ dir: entry.path, manifest })]
+              }
               return yield* walk(entry.path, depth + 1)
             }),
             { concurrency: 1 }
@@ -262,17 +279,28 @@ export class Repo extends Context.Service<
           concurrency: 1
         }).pipe(Effect.map(A.flatten))
 
-        const run = (command: string, args: ReadonlyArray<string>, runOptions: RunOptions = {}) =>
+        const start = ({
+          command,
+          args,
+          input
+        }: {
+          readonly command: string
+          readonly args: ReadonlyArray<string>
+          readonly input?: RunOptionsInput
+        }) =>
           Effect.gen(function* () {
+            const runOptions = yield* S.decodeEffect(RunOptions)(input ?? {}).pipe(
+              Effect.mapError((cause) => RepoError.make({ path: command, message: cause.message }))
+            )
             const handle = yield* spawner.spawn(
               ChildProcess.make(command, args, {
-                cwd: O.getOrElse(O.fromUndefinedOr(runOptions.cwd), () => root),
-                ...(runOptions.stdin === undefined
+                cwd: O.getOrElse(runOptions.cwd, () => root),
+                ...(O.isNone(runOptions.stdin)
                   ? {}
-                  : { stdin: Stream.make(runOptions.stdin).pipe(Stream.encodeText) }),
+                  : { stdin: Stream.make(runOptions.stdin.value).pipe(Stream.encodeText) }),
                 // Every tool is run to read what it says, so it says it without colour, in a terminal or on CI
                 // (where a tool colours its output because `CI` is set): a caller's own variables come after.
-                env: { NO_COLOR: "1", FORCE_COLOR: "0", ...runOptions.env },
+                env: { NO_COLOR: "1", FORCE_COLOR: "0", ...O.getOrElse(runOptions.env, R.empty<string, string>) },
                 extendEnv: true
               })
             )
@@ -285,7 +313,7 @@ export class Repo extends Context.Service<
               { concurrency: "unbounded" }
             )
             const bytes = joined(chunks)
-            return { bytes, stdout: decoder.decode(bytes), stderr, code }
+            return ToolAnswer.make({ bytes, stdout: decoder.decode(bytes), stderr, code })
           }).pipe(
             Effect.scoped,
             Effect.mapError((cause) =>
@@ -315,7 +343,8 @@ export class Repo extends Context.Service<
           sha256: Effect.fn("Repo.sha256")((data: Uint8Array) => digest.digestHex(Digest.sha256, data)),
           run: dual(
             (args) => P.isString(args[0]),
-            (self: string, args: ReadonlyArray<string>, options?: RunOptions) => run(self, args, options)
+            (self: string, args: ReadonlyArray<string>, options?: RunOptionsInput) =>
+              start({ command: self, args, ...(options === undefined ? {} : { input: options }) })
           )
         }
       })

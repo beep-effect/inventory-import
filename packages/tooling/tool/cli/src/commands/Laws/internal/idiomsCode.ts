@@ -16,6 +16,7 @@
  *
  * @packageDocumentation
  */
+import * as Match from "effect/Match"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -91,24 +92,19 @@ const comparesLength = (node: Node): boolean => {
 }
 
 /** The values a node uses as a condition: a statement's or a `?:`'s test, `&&` and `||` operands, `Boolean(…)`. */
-const conditionsOf = (node: Node): ReadonlyArray<unknown> => {
-  switch (node.type) {
-    case "IfStatement":
-    case "ConditionalExpression":
-    case "WhileStatement":
-    case "DoWhileStatement":
-    case "ForStatement":
-      return [node["test"]]
-    case "LogicalExpression":
-      return operatorOf(node) === "&&" || operatorOf(node) === "||" ? [node["left"], node["right"]] : []
-    case "CallExpression":
-      return isNamed(bare(node["callee"]), ["Boolean"]) && A.isArray(node["arguments"])
-        ? A.take(node["arguments"], 1)
-        : []
-    default:
-      return []
-  }
-}
+const conditionsOf = (node: Node): ReadonlyArray<unknown> =>
+  Match.value(node.type).pipe(
+    Match.whenOr("IfStatement", "ConditionalExpression", "WhileStatement", "DoWhileStatement", "ForStatement", () => [
+      node["test"]
+    ]),
+    Match.when("LogicalExpression", () =>
+      operatorOf(node) === "&&" || operatorOf(node) === "||" ? [node["left"], node["right"]] : []
+    ),
+    Match.when("CallExpression", () =>
+      isNamed(bare(node["callee"]), ["Boolean"]) && A.isArray(node["arguments"]) ? A.take(node["arguments"], 1) : []
+    ),
+    Match.orElse(() => [])
+  )
 
 /**
  * The offsets of every emptiness test in a file's tree that is not a predicate of `effect/Array` or `effect/String`

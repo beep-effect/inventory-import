@@ -1,3 +1,4 @@
+import { HookIO } from "./support/hookIO.ts"
 import { SchemaIdiomHookOutput } from "../src/commands/SchemaIdioms/SchemaIdiomsHook.schema.ts"
 import {
   SCHEMA_IDIOM_STATE_ENV,
@@ -8,18 +9,12 @@ import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
-import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
-import * as P from "effect/Predicate"
-import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-import * as Sink from "effect/Sink"
-import * as Stdio from "effect/Stdio"
-import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Layer from "effect/Layer"
@@ -128,26 +123,16 @@ const sourceFile = Effect.fn(function* (source: string) {
   return { root, file }
 })
 
-const decodeChunk = (chunk: string | Uint8Array): string =>
-  P.isString(chunk) ? chunk : new TextDecoder().decode(chunk)
-
 const runHookMain = Effect.fn(function* (stdin: string, env: Record<string, string>) {
-  const printed = yield* Ref.make(A.empty<string>())
-  const stdio = Stdio.make({
-    args: Effect.succeed([]),
-    stdin: Stream.make(new TextEncoder().encode(stdin)),
-    stdout: () => Sink.forEach((chunk: string | Uint8Array) => Ref.update(printed, A.append(decodeChunk(chunk)))),
-    stderr: () => Sink.drain
-  })
-  yield* schemaIdiomHookMain.pipe(
-    Effect.provideService(Stdio.Stdio, stdio),
-    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(env))
-  )
-  const lines = yield* Ref.get(printed)
-  return A.join(lines, "")
+  const fixture = yield* HookIO
+  yield* fixture.reset({ stdin, env })
+  yield* schemaIdiomHookMain
+  return yield* fixture.output
 })
 
-layer(NodeServices.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto)), { timeout: "30 seconds" })((it) => {
+layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Digest.layerWebCrypto)), {
+  buildPerTest: true
+})((it) => {
   it.effect("hints the text a Write or Edit call wrote", () =>
     Effect.gen(function* () {
       const { file } = yield* sourceFile(SOURCE)
@@ -290,11 +275,17 @@ layer(NodeServices.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto)), { time
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
       const statePath = path.join(root, "legacy.json")
-      const legacy = yield* S.encodeEffect(StateEntries)([`s1\t${file}\ttimeoutMs\tduration`])
+      yield* hookFields("Write", file, { content: SOURCE }, O.some(statePath))
+      const rememberedText = yield* fs.readFileString(statePath)
+      const remembered = yield* S.decodeEffect(StateEntries)(rememberedText)
+      const legacy = yield* S.encodeEffect(StateEntries)([
+        O.getOrThrow(A.head(remembered)),
+        `s1\t${file}\ttimeoutMs\tduration`
+      ])
       yield* fs.writeFileString(statePath, legacy, { mode: 0o644 })
       yield* fs.chmod(statePath, 0o644)
       const shown = yield* hookFields("Write", file, { content: SOURCE }, O.some(statePath))
-      expect(shown).toEqual(["timeoutMs", "listenPort"])
+      expect(shown).toEqual(["listenPort"])
       const text = yield* fs.readFileString(statePath)
       expect(pipe(text, Str.includes(root))).toBe(false)
       const entries = yield* S.decodeEffect(StateEntries)(text)
@@ -310,7 +301,7 @@ layer(NodeServices.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto)), { time
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
       const corrupt = path.join(root, "corrupt.json")
-      yield* fs.writeFileString(corrupt, "{ not an array")
+      yield* fs.writeFileString(corrupt, '["old entry", 17]')
       const fromCorrupt = yield* hookFields("Write", file, { content: SOURCE }, O.some(corrupt))
       expect(fromCorrupt).toEqual(["timeoutMs", "listenPort"])
       const rewritten = yield* fs.readFileString(corrupt)

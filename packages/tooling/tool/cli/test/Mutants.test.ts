@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+import { assertFailure } from "@effect/vitest/utils"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -123,7 +124,7 @@ const flags = (given: Partial<MutantsFlags>): MutantsFlags => ({
 
 const passed = (title: string) => TestCase.make({ title, fullName: title, status: "passed", failureMessages: [] })
 const failed = (title: string, message: string) =>
-  TestCase.make({ title, fullName: title, status: "failed", failureMessages: [message] })
+  TestCase.make({ title, fullName: title, status: "failed", failureMessages: [O.some(message)] })
 
 /** What the stand-in saw of each run: the copy's folder from the root, the files it was given, its proof's text. */
 interface Seen {
@@ -163,22 +164,24 @@ const asTheTestsDo = (run: InCopy): Tests => ({
 })
 
 /** The report of a run, with a file for each test file it was given, and only those. */
-const reported = (run: InCopy, tests: Tests): VitestAnswer => ({
-  report: O.some(
-    VitestReport.make({
-      testResults: A.filterMap(run.files, (file) => {
-        const cases = file === proofFile ? tests.proof : file === storyFile ? tests.story : []
-        const status = A.some(cases, (test) => test.status === "failed") ? "failed" : "passed"
-        return A.isReadonlyArrayNonEmpty(cases)
-          ? Result.succeed(TestFile.make({ name: `${run.copy}/${file}`, status, message: "", assertionResults: cases }))
-          : Result.failVoid
+const reported = (run: InCopy, tests: Tests): VitestAnswer =>
+  Vitest.Answer.cases.Completed.make({
+    report: O.some(
+      VitestReport.make({
+        testResults: A.filterMap(run.files, (file) => {
+          const cases = file === proofFile ? tests.proof : file === storyFile ? tests.story : []
+          const status = A.some(cases, (test) => test.status === "failed") ? "failed" : "passed"
+          return A.isReadonlyArrayNonEmpty(cases)
+            ? Result.succeed(
+                TestFile.make({ name: `${run.copy}/${file}`, status, message: "", assertionResults: cases })
+              )
+            : Result.failVoid
+        })
       })
-    })
-  ),
-  exit: O.some(A.some([...tests.proof, ...tests.story], (test) => test.status === "failed") ? 1 : 0),
-  stopped: false,
-  tail: ""
-})
+    ),
+    exit: A.some([...tests.proof, ...tests.story], (test) => test.status === "failed") ? 1 : 0,
+    tail: ""
+  })
 
 /** What the stand-in answers to one run. */
 type Answer = (run: InCopy) => Effect.Effect<VitestAnswer, RepoError>
@@ -403,15 +406,16 @@ describe("beep mutants <package>", () => {
       tree,
       Effect.gen(function* () {
         const repo = yield* Repo
+        const expected = RepoError.make({ path: "node", message: "node could not be run" })
         const breaking: Vitest["Service"] = {
           missing: Effect.succeedNone,
-          run: () => Effect.fail(RepoError.make({ path: "node", message: "node could not be run" }))
+          run: () => Effect.fail(expected)
         }
         const ended = yield* mutants(flags({ sample: true }), () => Effect.void).pipe(
           Effect.provideService(Vitest, breaking),
           Effect.result
         )
-        expect(Result.isFailure(ended)).toBe(true)
+        assertFailure(ended, expected)
         const home = yield* copiesFolder(repo.join(repo.root, "packages/shop/domain"))
         const left = yield* repo.entries(home)
         expect(left).toEqual([])
@@ -513,7 +517,7 @@ describe("beep mutants: what keeps a run from passing quietly", () => {
   it.effect("a run stopped at its limit gives no result, says so with what vitest printed, and fails the run", () =>
     Effect.gen(function* () {
       const result = yield* run({ only: O.some("sell-negative"), baseline: false }, tree, () =>
-        Effect.succeed({ report: O.none(), exit: O.none(), stopped: true, tail: "proving NeverNegative" })
+        Effect.succeed(Vitest.Answer.cases.Stopped.make({ report: O.none(), tail: "proving NeverNegative" }))
       )
       expect(result.report.failed).toBe(true)
       expect(ranLine(result, "sell-negative")).toEqual([
@@ -920,7 +924,10 @@ describe("beep mutants: what a copy and the baseline are held to", () => {
     "the baseline fails when vitest ends with a code other than 0, and a mutant's run that does is still read",
     () =>
       Effect.gen(function* () {
-        const unhandled: Answer = (one) => Effect.map(asVitestDoes(one), (given) => ({ ...given, exit: O.some(1) }))
+        const unhandled: Answer = (one) =>
+          Effect.map(asVitestDoes(one), (given) =>
+            Vitest.Answer.cases.Completed.make({ report: given.report, tail: given.tail, exit: 1 })
+          )
         const base = yield* run({ sample: true }, tree, unhandled)
         expect(base.lines).toEqual([
           "err: BASELINE FAILS for test/Shop.prove.test.ts (# s): error vitest ended with code 1\nevery mutant would look held; nothing more is run"

@@ -58,9 +58,8 @@ describe("the mutants' Vitest service", () => {
         const repo = yield* Repo
         const vitest = yield* Vitest
         const copy = repo.join(repo.root, "copy")
-        const answer = yield* vitest.run({ copy, files: ["test/a.test.ts"], nice: 0, limit: 20 })
-        expect(answer.stopped).toBe(false)
-        expect(answer.exit).toEqual(O.some(0))
+        const answer = yield* vitest.run(Vitest.Request.make({ copy, files: ["test/a.test.ts"], nice: 0, limit: 20 }))
+        expect(Vitest.Answer.guards.Completed(answer) && answer.exit === 0).toBe(true)
         expect(O.map(answer.report, (report) => report.testResults.length)).toEqual(O.some(1))
         expect(Str.trim(answer.tail)).toBe("ran test/a.test.ts")
         const log = yield* repo.text(repo.join(copy, "vitest.log"))
@@ -76,8 +75,10 @@ describe("the mutants' Vitest service", () => {
         const repo = yield* Repo
         const vitest = yield* Vitest
         const copy = repo.join(repo.root, "copy")
-        const answer = yield* vitest.run({ copy, files: ["test/unhandled.test.ts"], nice: 0, limit: 20 })
-        expect(answer.exit).toEqual(O.some(1))
+        const answer = yield* vitest.run(
+          Vitest.Request.make({ copy, files: ["test/unhandled.test.ts"], nice: 0, limit: 20 })
+        )
+        expect(Vitest.Answer.guards.Completed(answer) && answer.exit === 1).toBe(true)
         expect(O.map(answer.report, (report) => report.testResults.length)).toEqual(O.some(1))
       }).pipe(withVitest)
     )
@@ -90,9 +91,8 @@ describe("the mutants' Vitest service", () => {
         const repo = yield* Repo
         const vitest = yield* Vitest
         const copy = repo.join(repo.root, "copy")
-        const answer = yield* vitest.run({ copy, files: ["test/hang.test.ts"], nice: 0, limit: 2 })
-        expect(answer.stopped).toBe(true)
-        expect(O.isNone(answer.exit)).toBe(true)
+        const answer = yield* vitest.run(Vitest.Request.make({ copy, files: ["test/hang.test.ts"], nice: 0, limit: 2 }))
+        expect(Vitest.Answer.guards.Stopped(answer)).toBe(true)
         expect(O.isNone(answer.report)).toBe(true)
         expect(Str.includes("ran test/hang.test.ts")(answer.tail)).toBe(true)
         expect(Str.includes("still proving the rule")(answer.tail)).toBe(true)

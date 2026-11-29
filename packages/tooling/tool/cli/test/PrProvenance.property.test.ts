@@ -1,3 +1,4 @@
+import { assertSome } from "@effect/vitest/utils"
 import { expect, it, prop } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
@@ -61,6 +62,11 @@ generates("PullRequest", PullRequest)
 generates("PrHookInput", PrHookInput)
 
 const sanitise = S.decodeUnknownOption(Title)
+const footerJson = S.fromJsonString(Footer)
+
+prop("an already valid title sanitises to itself", [Arbitrary.schema(TitleText)], ([title]) => {
+  assertSome(sanitise(title), title)
+})
 
 prop("any text sanitises to a title that is one printable line, or to none", [Arbitrary.schema(S.String)], ([raw]) => {
   O.match(sanitise(raw), {
@@ -82,8 +88,10 @@ it.effect.prop(
       const rendered = yield* renderFooter(footer)
       const once = spliceFooter(body, rendered)
       const read = O.flatMap(findFooter(once), readTwin)
-      expect(O.isSome(read)).toBe(true)
-      expect(S.toEquivalence(Footer)(O.getOrThrow(read), footer)).toBe(true)
+      const encoded = yield* S.encodeEffect(footerJson)(footer)
+      const expected = yield* S.decodeEffect(footerJson)(encoded)
+      expect(S.toEquivalence(Footer)(expected, footer)).toBe(true)
+      assertSome(read, expected)
       expect(spliceFooter(once, rendered)).toBe(once)
     })
 )

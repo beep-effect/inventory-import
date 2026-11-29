@@ -4,11 +4,16 @@
  *
  * @packageDocumentation
  */
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as S from "effect/Schema"
+import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+
+const $I = $RepoCliId.create("commands/Release/ReleaseVersion.rules")
 
 /** The file that holds the app's version. */
 export const versionFile = "apps/inventory/package.json"
@@ -28,11 +33,33 @@ export const lockFile = "bun.lock"
  *
  * @category models
  */
-export interface Version {
-  readonly major: number
-  readonly minor: number
-  readonly patch: number
-}
+class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
+  S.Struct({
+    major: S.Natural.pipe(S.annotateKey({ description: "The major version component" })),
+    minor: S.Natural.pipe(S.annotateKey({ description: "The minor version component" })),
+    patch: S.Natural.pipe(S.annotateKey({ description: "The patch version component" }))
+  }).pipe($I.annoteSchema("Version", { description: "The numeric components of a release version" }))
+) {}
+
+export type { Version }
+
+/** Constructs a computed version without applying the release tag's six-digit wire limit. */
+export const computedVersion = (input: { readonly major: number; readonly minor: number; readonly patch: number }) =>
+  Version.make(input)
+
+const ReleaseTag = S.Trim.pipe(
+  S.check(S.isPattern(/^v?(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/)),
+  S.decodeTo(
+    Version,
+    SchemaTransformation.transform({
+      decode: (tag) => {
+        const [major, minor, patch] = Str.split(".")(Str.replace(/^v/, "")(tag))
+        return { major: Number(major), minor: Number(minor), patch: Number(patch) }
+      },
+      encode: ({ major, minor, patch }) => `${major}.${minor}.${patch}`
+    })
+  )
+)
 
 /**
  * A version from its text, with or without the tag's `v`.
@@ -40,12 +67,7 @@ export interface Version {
  * @example versionOf("v0.7.1") // O.some({ major: 0, minor: 7, patch: 1 })
  * @example versionOf("0.7") // O.none()
  */
-export const versionOf = (text: string): O.Option<Version> =>
-  O.map(Str.match(/^v?(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/)(Str.trim(text)), (found) => ({
-    major: Number(found[1]),
-    minor: Number(found[2]),
-    patch: Number(found[3])
-  }))
+export const versionOf = (text: string): O.Option<Version> => S.decodeOption(ReleaseTag)(text)
 
 /** A version as it is written, without the `v`. */
 export const written = (version: Version) => `${version.major}.${version.minor}.${version.patch}`
@@ -156,10 +178,25 @@ export const lockWithVersion: {
 )
 
 /** One commit as `git cherry` lists it: its hash, and whether the upstream holds a commit with the same change. */
-export interface Compared {
-  readonly sha: string
-  readonly held: boolean
-}
+class Compared extends S.Opaque<Compared, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sha: S.String.pipe(S.annotateKey({ description: "The full commit hash as git wrote it" })),
+    held: S.Boolean.pipe(S.annotateKey({ description: "Whether the same change is upstream" }))
+  }).pipe($I.annoteSchema("Compared", { description: "A commit in git cherry's output" }))
+) {}
+
+export type { Compared }
+
+const CherryLine = S.String.pipe(
+  S.check(S.isPattern(/^[+-] [0-9a-f]{40,64}$/)),
+  S.decodeTo(
+    Compared,
+    SchemaTransformation.transform({
+      decode: (line) => ({ sha: Str.slice(2)(line), held: Str.startsWith("-")(line) }),
+      encode: ({ sha, held }) => `${held ? "-" : "+"} ${sha}`
+    })
+  )
+)
 
 /**
  * `git cherry`'s answer, read whole, or the first line that names no commit. Without `-v` a line is a sign and a full
@@ -170,15 +207,7 @@ export interface Compared {
  * @example comparedOf("+ 4b825dc fix: a subject") // Result.fail("+ 4b825dc fix: a subject")
  */
 export const comparedOf = (cherry: string): Result.Result<ReadonlyArray<Compared>, string> =>
-  Result.all(
-    A.map(linesOf(cherry), (one) =>
-      O.match(Str.match(/^([+-]) ([0-9a-f]{40,64})$/)(one), {
-        onNone: () => Result.fail(one),
-        onSome: (found): Result.Result<Compared, string> =>
-          Result.succeed({ sha: `${found[2]}`, held: found[1] === "-" })
-      })
-    )
-  )
+  Result.all(A.map(linesOf(cherry), (one) => S.decodeResult(CherryLine)(one).pipe(Result.mapError(() => one))))
 
 /** A commit's hash as it is printed: its first seven characters. */
 export const short = (sha: string) => Str.slice(0, 7)(sha)

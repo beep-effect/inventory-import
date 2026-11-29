@@ -1,4 +1,5 @@
-import { assert, describe, expect, it } from "@effect/vitest"
+import { assertDefined, assertFailure, assertSome } from "@effect/vitest/utils"
+import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
@@ -11,17 +12,32 @@ import { pipe } from "effect/Function"
 import { checkRun } from "../src/commands/Check/Check.command.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { checkSummary, checkSentence } from "../src/commands/Check/CheckSummary.task.ts"
-import { CheckFinding, TurboLogLine } from "../src/commands/Check/CheckSummary.schema.ts"
+import {
+  CheckFinding,
+  CheckRunFailed,
+  TurboExecution,
+  TurboLogLine,
+  TurboRun,
+  TurboRunExecution,
+  TurboTask
+} from "../src/commands/Check/CheckSummary.schema.ts"
 import { inTree, json } from "./support/tree.ts"
 
-const task = (taskId: string, exitCode: number, directory = "", logFile = `.turbo/${taskId}.log`) => ({
-  taskId,
-  directory,
-  logFile,
-  execution: { exitCode }
-})
-const record = (tasks: ReadonlyArray<unknown>, failed: number, attempted: number) =>
-  json({ execution: { exitCode: failed > 0 ? 1 : 0, attempted, failed }, tasks })
+const task = (taskId: string, exitCode: number, directory = "", logFile = `.turbo/${taskId}.log`) =>
+  TurboTask.make({
+    taskId,
+    directory,
+    logFile: O.some(logFile),
+    execution: TurboExecution.makeOption({ exitCode })
+  })
+const runJson = S.fromJsonString(TurboRun)
+const record = (tasks: ReadonlyArray<TurboTask>, failed: number, attempted: number) =>
+  S.encodeResult(runJson)(
+    TurboRun.make({
+      execution: TurboRunExecution.make({ exitCode: failed > 0 ? 1 : 0, attempted, failed }),
+      tasks
+    })
+  ).pipe(Result.getOrThrow)
 
 describe("check summary", () => {
   it.effect(
@@ -34,8 +50,18 @@ describe("check summary", () => {
               task("//#defaults:check", 1),
               task("//#assertions:check", 1),
               task("@x/model#check", 2, "packages/model", "packages/model/.turbo/turbo-check.log"),
-              { taskId: "@x/pass#test", directory: "packages/pass", execution: { exitCode: 0 } },
-              { taskId: "@x/blocked#check", directory: "packages/blocked" }
+              TurboTask.make({
+                taskId: "@x/pass#test",
+                directory: "packages/pass",
+                logFile: O.none(),
+                execution: TurboExecution.makeOption({ exitCode: 0 })
+              }),
+              TurboTask.make({
+                taskId: "@x/blocked#check",
+                directory: "packages/blocked",
+                logFile: O.none(),
+                execution: O.none()
+              })
             ],
             3,
             4
@@ -51,20 +77,17 @@ describe("check summary", () => {
           const findings = yield* checkSummary()
           const failures = A.filter(findings, CheckFinding.guards.TaskFailed)
           expect(failures).toHaveLength(3)
-          const defaults = A.findFirst(failures, (finding) => finding.task === "//#defaults:check")
-          const defaultsPresent = O.isSome(defaults)
-          assert(defaultsPresent)
-          expect(A.head(defaults.value.lines).pipe(O.flatMap((line) => line.file))).toEqual(
+          const defaults = O.getOrUndefined(A.findFirst(failures, (finding) => finding.task === "//#defaults:check"))
+          assertDefined(defaults)
+          expect(A.head(defaults.lines).pipe(O.flatMap((line) => line.file))).toEqual(
             O.some("packages/catalog/domain/src/Words.rules.ts")
           )
-          const typed = A.findFirst(failures, (finding) => finding.task === "@x/model#check")
-          const typedPresent = O.isSome(typed)
-          assert(typedPresent)
-          const line = A.head(typed.value.lines)
-          const linePresent = O.isSome(line)
-          assert(linePresent)
-          expect(line.value.file).toEqual(O.some("packages/model/src/Words.rules.ts"))
-          expect(line.value.line).toEqual(O.some(17))
+          const typed = O.getOrUndefined(A.findFirst(failures, (finding) => finding.task === "@x/model#check"))
+          assertDefined(typed)
+          const line = O.getOrUndefined(A.head(typed.lines))
+          assertDefined(line)
+          assertSome(line.file, "packages/model/src/Words.rules.ts")
+          assertSome(line.line, 17)
           expect(
             A.join(
               A.map(findings, (finding) => checkSentence(finding).text),
@@ -97,16 +120,14 @@ describe("check summary", () => {
       Effect.gen(function* () {
         const findings = yield* checkSummary()
         const failures = A.filter(findings, CheckFinding.guards.TaskFailed)
-        const many = A.head(failures)
-        const manyPresent = O.isSome(many)
-        assert(manyPresent)
-        expect(many.value.lines).toHaveLength(10)
-        expect(many.value.shown).toBe(13)
-        expect(checkSentence(many.value).text).toContain("and 3 more in .turbo/many.log")
-        const odd = A.last(failures)
-        const oddPresent = O.isSome(odd)
-        assert(oddPresent)
-        expect(A.map(odd.value.lines, (line) => line.text)).toEqual(A.makeBy(8, (n) => `unfamiliar ${n + 4}`))
+        const many = O.getOrUndefined(A.head(failures))
+        assertDefined(many)
+        expect(many.lines).toHaveLength(10)
+        expect(many.shown).toBe(13)
+        expect(checkSentence(many).text).toContain("and 3 more in .turbo/many.log")
+        const odd = O.getOrUndefined(A.last(failures))
+        assertDefined(odd)
+        expect(A.map(odd.lines, (line) => line.text)).toEqual(A.makeBy(8, (n) => `unfamiliar ${n + 4}`))
       })
     )
   )
@@ -121,14 +142,12 @@ describe("check summary", () => {
       Effect.gen(function* () {
         const findings = yield* checkSummary()
         const failures = A.filter(findings, CheckFinding.guards.TaskFailed)
-        const failure = A.head(failures)
-        const failurePresent = O.isSome(failure)
-        assert(failurePresent)
-        expect(failure.value.lines).toHaveLength(3)
-        const location = A.last(failure.value.lines)
-        const locationPresent = O.isSome(location)
-        assert(locationPresent)
-        expect(location.value.file).toEqual(O.some("packages/model/test/Words.test.ts"))
+        const failure = O.getOrUndefined(A.head(failures))
+        assertDefined(failure)
+        expect(failure.lines).toHaveLength(3)
+        const location = O.getOrUndefined(A.last(failure.lines))
+        assertDefined(location)
+        assertSome(location.file, "packages/model/test/Words.test.ts")
       })
     )
   )
@@ -160,18 +179,17 @@ describe("check summary", () => {
       },
       Effect.gen(function* () {
         const findings = yield* checkSummary()
-        const failure = A.findFirst(findings, CheckFinding.guards.TaskFailed)
-        const failurePresent = O.isSome(failure)
-        assert(failurePresent)
-        expect(A.map(A.take(failure.value.lines, 5), (line) => line.text)).toEqual([
+        const failure = O.getOrUndefined(A.findFirst(findings, CheckFinding.guards.TaskFailed))
+        assertDefined(failure)
+        expect(A.map(A.take(failure.lines, 5), (line) => line.text)).toEqual([
           "× a replace keeps a copy 22662ms",
           "FAIL  slow  test/server/ItemChecks.slow.test.ts:90 > a replace keeps a copy",
           "Error: Property falsified after 38 run(s) and 0 shrink(s)",
           "Failure: AssertionError: expected false to be true",
           "❯ test/server/ItemChecks.slow.test.ts:103:42"
         ])
-        expect(failure.value.shown).toBe(18)
-        expect(A.every(A.drop(failure.value.lines, 5), (line) => /stderr \||WARN|✓/.test(line.text))).toBe(true)
+        expect(failure.shown).toBe(18)
+        expect(A.every(A.drop(failure.lines, 5), (line) => /stderr \||WARN|✓/.test(line.text))).toBe(true)
       })
     )
   )
@@ -190,14 +208,24 @@ describe("check summary", () => {
     inTree(
       {
         ".turbo/runs/001.json": record([], 0, 10),
-        ".turbo/runs/002.json": record([{ taskId: "//#missing", directory: "", execution: { exitCode: 1 } }], 1, 1)
+        ".turbo/runs/002.json": record(
+          [
+            TurboTask.make({
+              taskId: "//#missing",
+              directory: "",
+              logFile: O.none(),
+              execution: TurboExecution.makeOption({ exitCode: 1 })
+            })
+          ],
+          1,
+          1
+        )
       },
       Effect.gen(function* () {
         const findings = yield* checkSummary()
-        const failure = A.findFirst(findings, CheckFinding.guards.TaskFailed)
-        const failurePresent = O.isSome(failure)
-        assert(failurePresent)
-        expect(checkSentence(failure.value).text).toContain("Log is empty")
+        const failure = O.getOrUndefined(A.findFirst(findings, CheckFinding.guards.TaskFailed))
+        assertDefined(failure)
+        expect(checkSentence(failure).text).toContain("Log is empty")
         expect(
           A.last(findings).pipe(
             O.map(checkSentence),
@@ -224,9 +252,7 @@ describe("check summary", () => {
       {},
       Effect.gen(function* () {
         const result = yield* checkRun(["sh", "-c", "exit 7"]).pipe(Effect.result)
-        const failed = Result.isFailure(result)
-        assert(failed)
-        expect(result.failure).toMatchObject({ code: 7 })
+        assertFailure(result, CheckRunFailed.make({ code: 7 }))
       })
     )
   )
@@ -252,6 +278,34 @@ describe("check summary", () => {
       })
     )
   )
+  it.effect.each([
+    { flag: ["--log-file=custom.json"], selected: "custom.json", said: "explicit equals" },
+    { flag: ["--log-file", "custom.json"], selected: "custom.json", said: "explicit separate" },
+    { flag: ["--log-file"], selected: ".turbo/logs/002.json", said: "automatic log" }
+  ])("collects the $said in the fresh run companion", ({ flag, selected, said }) =>
+    inTree(
+      { ".turbo/logs/001.json": "older automatic log", ".turbo/check-output.json": "default log" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const run = record([], 0, 1)
+        yield* checkRun([
+          "sh",
+          "-c",
+          'mkdir -p .turbo/runs; printf "%s" "$1" > .turbo/runs/002.json; printf "%s" "$2" > "$3"; shift 3; printf "%s\\n" "$@" > received.txt',
+          "runner",
+          run,
+          said,
+          selected,
+          ...flag
+        ])
+        const received = yield* repo.text(repo.join(repo.root, "received.txt"))
+        expect(received).toBe(A.join([...flag, "--continue", "--summarize", ""], "\n"))
+        const companion = yield* repo.text(repo.join(repo.root, ".turbo/runs/002.log"))
+        expect(companion).toBe(said)
+      })
+    )
+  )
+
   it.effect("retains the newest ten JSON run records and leaves other files alone", () =>
     inTree(
       {
@@ -293,10 +347,9 @@ describe("check summary", () => {
       },
       Effect.gen(function* () {
         const findings = yield* checkSummary()
-        const failure = A.findFirst(findings, CheckFinding.guards.TaskFailed)
-        const found = O.isSome(failure)
-        assert(found)
-        expect(A.map(failure.value.lines, (line) => line.file)).toEqual([
+        const failure = O.getOrUndefined(A.findFirst(findings, CheckFinding.guards.TaskFailed))
+        assertDefined(failure)
+        expect(A.map(failure.lines, (line) => line.file)).toEqual([
           O.some("docs/guide.md"),
           O.some(".github/workflows/ci.yml")
         ])
@@ -315,14 +368,13 @@ describe("check summary", () => {
       },
       Effect.gen(function* () {
         const findings = yield* checkSummary()
-        const failure = A.findFirst(findings, CheckFinding.guards.TaskFailed)
-        const found = O.isSome(failure)
-        assert(found)
-        const said = checkSentence(failure.value).text
+        const failure = O.getOrUndefined(A.findFirst(findings, CheckFinding.guards.TaskFailed))
+        assertDefined(failure)
+        const said = checkSentence(failure).text
         expect(said).toContain("  packages/x/src/New.ts (2ms)")
         expect(said).not.toContain("packages/x/src/New.ts  packages/x/src/New.ts")
         expect(said).not.toContain("correct format")
-        expect(failure.value.log).toBe(".turbo/runs/001.log")
+        expect(failure.log).toBe(".turbo/runs/001.log")
       })
     )
   )
@@ -330,7 +382,14 @@ describe("check summary", () => {
     inTree(
       {
         ".turbo/runs/001.json": record(
-          [{ taskId: "//#defaults:check", directory: "", execution: { exitCode: 1 } }],
+          [
+            TurboTask.make({
+              taskId: "//#defaults:check",
+              directory: "",
+              logFile: O.none(),
+              execution: TurboExecution.makeOption({ exitCode: 1 })
+            })
+          ],
           1,
           1
         ),
@@ -345,12 +404,11 @@ describe("check summary", () => {
       },
       Effect.gen(function* () {
         const findings = yield* checkSummary()
-        const failure = A.findFirst(findings, CheckFinding.guards.TaskFailed)
-        const found = O.isSome(failure)
-        assert(found)
-        expect(failure.value.lines).toHaveLength(2)
-        expect(checkSentence(failure.value).text).toContain("Put the starting value on the schema")
-        expect(failure.value.log).toBe(".turbo/runs/001.log")
+        const failure = O.getOrUndefined(A.findFirst(findings, CheckFinding.guards.TaskFailed))
+        assertDefined(failure)
+        expect(failure.lines).toHaveLength(2)
+        expect(checkSentence(failure).text).toContain("Put the starting value on the schema")
+        expect(failure.log).toBe(".turbo/runs/001.log")
       })
     )
   )
@@ -366,13 +424,12 @@ describe("check summary", () => {
       },
       Effect.gen(function* () {
         const findings = yield* checkSummary()
-        const failure = A.findFirst(findings, CheckFinding.guards.TaskFailed)
-        const found = O.isSome(failure)
-        assert(found)
-        expect(A.head(failure.value.lines).pipe(O.flatMap((line) => line.file))).toEqual(
+        const failure = O.getOrUndefined(A.findFirst(findings, CheckFinding.guards.TaskFailed))
+        assertDefined(failure)
+        expect(A.head(failure.lines).pipe(O.flatMap((line) => line.file))).toEqual(
           O.some("packages/catalog/domain/src/Words.rules.ts")
         )
-        expect(checkSentence(failure.value).text).toContain("Run without `--check` to fix")
+        expect(checkSentence(failure).text).toContain("Run without `--check` to fix")
       })
     )
   )

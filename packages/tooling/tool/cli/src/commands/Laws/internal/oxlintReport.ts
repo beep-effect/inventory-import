@@ -52,7 +52,10 @@ export const oxlintReport = (root: string) =>
     S.Struct({
       diagnostics: S.Struct({
         message: S.String.pipe(S.annotateKey({ description: "The finding in words" })),
-        code: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The rule, when the finding is a rule's" })),
+        code: S.String.pipe(
+          S.annotateKey({ description: "The rule, when the finding is a rule's" }),
+          S.OptionFromOptionalKey
+        ),
         filename: S.String.pipe(
           S.decodeTo(S.String, SchemaTransformation.transform({ decode: fromRoot(root), encode: identity })),
           S.annotateKey({ description: "The file, from the root, however oxlint wrote it" })

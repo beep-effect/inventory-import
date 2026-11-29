@@ -8,6 +8,9 @@
  *
  * @packageDocumentation
  */
+import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
+import * as O from "effect/Option"
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Str from "effect/String"
@@ -85,6 +88,27 @@ export const unreadSentence: (unread: Unread) => string = Unread.$match({
   Large: () => `the file is longer than the ${maxFileSize} characters a law reads: split it`,
   Unparsed: ({ message }) => `the file could not be parsed (${message}): the law reads it once it parses`
 })
+
+const UnreadValue = S.declare(
+  (value): value is Unread =>
+    Unread.$is("Names")(value) ||
+    Unread.$is("Nested")(value) ||
+    Unread.$is("Large")(value) ||
+    (Unread.$is("Unparsed")(value) && P.isString(value.message))
+)
+
+/** Evidence shared by scans subject to a step budget. */
+export const scanEvidence = {
+  unread: S.Option(
+    S.Struct({
+      line: S.Int.pipe(S.annotateKey({ description: "The line where reading stopped, from one" })),
+      unread: UnreadValue.pipe(S.annotateKey({ description: "Why the scanner stopped" }))
+    })
+  ),
+  steps: S.Int.pipe(S.annotateKey({ description: "The total reading steps across all passes" })),
+  deepest: S.Int.pipe(S.annotateKey({ description: "The deepest chain of name resolution" })),
+  nestedMost: S.Int.pipe(S.annotateKey({ description: "The deepest recursion of any kind" }))
+}
 
 /** Where a law stopped reading a file, and why. */
 export interface Stopped {
@@ -188,19 +212,21 @@ export const budgetOf = (input: { readonly length: number; readonly perCharacter
  * Where and why a law stops when the parser read a file with errors: at the first, in its words. A law that read the
  * tree of such a file would judge what the parser guessed, and pass what it dropped.
  *
- * @example parseFailure([{ message: "Unexpected token", labels: [{ start: 11 }] }])?.at // 11
+ * @example parseFailure([{ message: "Unexpected token", labels: [{ start: 11 }] }]).pipe(O.map((failure) => failure.at)) // Some(11)
  */
 export const parseFailure = (
   errors: ReadonlyArray<{ readonly message: string; readonly labels: ReadonlyArray<{ readonly start: number }> }>
-): Stopped | undefined => {
-  const [first] = errors
-  if (first === undefined) return undefined
-  const [label] = first.labels
-  return { at: label === undefined ? 0 : label.start, unread: Unread.Unparsed({ message: first.message }) }
-}
+): O.Option<Stopped> =>
+  O.map(A.head(errors), (first) => ({
+    at: O.getOrElse(
+      O.map(A.head(first.labels), (label) => label.start),
+      () => 0
+    ),
+    unread: Unread.Unparsed({ message: first.message })
+  }))
 
 // What the scan tells apart.
-const operators = Array.from("+-*/%&|^!~<>=?:.")
+const operators = A.fromIterable("+-*/%&|^!~<>=?:.")
 const isOperator = (char: string): boolean => A.contains(operators, char)
 const isWordChar = (char: string): boolean =>
   (char >= "0" && char <= "9") ||

@@ -18,7 +18,6 @@ import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
@@ -175,7 +174,7 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (sourc
           return problem(VendorCheckFinding.cases.NoProvenance.make({ file: name, expected: Str.trim(expectedFirst) }))
         }
         const actual = yield* repo.sha256(content.subarray(newline + 1))
-        const patches = entry.patches ?? []
+        const patches = entry.patches
         const upstreamHash = yield* O.match(source, {
           onNone: () => Effect.succeedNone,
           onSome: (checkout) =>
@@ -196,8 +195,7 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (sourc
           A.isReadonlyArrayNonEmpty(patches) && entry.sha256 === entry.sourceSha256
             ? one(VendorCheckFinding.cases.PatchEqualsUpstream.make({ file: name }))
             : none,
-          A.isReadonlyArrayNonEmpty(patches) &&
-          !A.every(patches, (patch) => P.isString(patch.reason) && Str.isNonEmpty(patch.reason))
+          A.isReadonlyArrayNonEmpty(patches) && !A.every(patches, (patch) => O.isSome(patch.reason))
             ? one(VendorCheckFinding.cases.PatchWithoutReason.make({ file: name }))
             : none,
           A.isReadonlyArrayNonEmpty(patches) && !Str.includes("Patched on purpose")(first)

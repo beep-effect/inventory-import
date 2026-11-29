@@ -66,15 +66,15 @@ const $I = $RepoCliId.create("commands/ConfigSync/ConfigSync.rules")
  */
 export class PackageFile extends S.Class<PackageFile, { readonly brand: unique symbol }>($I`PackageFile`)(
   {
-    name: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The package's name" })),
+    name: S.String.pipe(S.annotateKey({ description: "The package's name" }), S.OptionFromOptionalKey),
     workspaces: S.String.pipe(
       S.Array,
-      S.optionalKey,
-      S.annotateKey({ description: "The workspace patterns: only the repository's root has them" })
+      S.annotateKey({ description: "The workspace patterns: only the repository's root has them" }),
+      S.withDecodingDefaultKey(Effect.succeed([]))
     ),
     scripts: S.Record(S.String, S.String).pipe(
-      S.optionalKey,
-      S.annotateKey({ description: "The package's scripts, name to command" })
+      S.annotateKey({ description: "The package's scripts, name to command" }),
+      S.withDecodingDefaultKey(Effect.succeed({}))
     )
   },
   $I.annote("PackageFile", { description: "A package.json's name, workspace patterns and scripts" })
@@ -89,13 +89,13 @@ export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique
   {
     files: S.String.pipe(
       S.Array,
-      S.optionalKey,
-      S.annotateKey({ description: "The files it names: an empty list makes it a solution file" })
+      S.annotateKey({ description: "The files it names: an empty list makes it a solution file" }),
+      S.OptionFromOptionalKey
     ),
     references: S.Struct({ path: S.String }).pipe(
       S.Array,
-      S.optionalKey,
-      S.annotateKey({ description: "The projects it references, each a file or a folder" })
+      S.annotateKey({ description: "The projects it references, each a file or a folder" }),
+      S.OptionFromOptionalKey
     )
   },
   $I.annote("TsconfigFile", { description: "A tsconfig's file list and project references" })
@@ -183,7 +183,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
 
   const rootPackage = yield* read(repo.join(repo.root, "package.json"))
   const rootManifest = yield* decodeJsonc(PackageFile)(rootPackage.file, rootPackage.text)
-  const patterns = rootManifest.workspaces ?? []
+  const patterns = rootManifest.workspaces
   const byFolder = Order.mapInput(Order.String, (workspace: Workspace) => workspace.dir)
   const unsorted = yield* repo.workspaces
   const workspaces = A.sort(unsorted, byFolder)
@@ -311,7 +311,11 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
   })
 
   // paths: a `$schema`, an `extends` and a path in a script name a file that exists.
-  const repairedPath = Effect.fn("ConfigSync.repairedPath")(function* (at: Text, found: Found, what: string) {
+  const repairedPath = Effect.fn("ConfigSync.repairedPath")(function* (
+    at: Text,
+    found: Pick<Found, "value" | "start" | "end">,
+    what: string
+  ) {
     if (!isLocalPath(found.value) && !Str.startsWith("../")(found.value)) return nothing
     const dir = repo.dirname(at.absolute)
     if (yield* repo.exists(repo.resolve(dir, found.value))) return agreed
@@ -379,7 +383,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
     if (O.isNone(block)) return nothing
     const plans = yield* Effect.forEach(
       A.flatMap(stringsIn(block.value)(at.text), (script) =>
-        A.map(A.fromIterable(Str.matchAll(/(?<![\w./-])(?:\.\.\/)+[\w.@/-]+/g)(script.value)), (match): Found => ({
+        A.map(A.fromIterable(Str.matchAll(/(?<![\w./-])(?:\.\.\/)+[\w.@/-]+/g)(script.value)), (match) => ({
           value: match[0],
           start: script.start + (match.index ?? 0),
           end: script.start + (match.index ?? 0) + match[0].length
@@ -406,7 +410,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
     return O.some({ at: at.value, config })
   })
   const isSolution = (config: TsconfigFile) =>
-    config.references !== undefined && config.files !== undefined && A.isReadonlyArrayEmpty(config.files)
+    O.isSome(config.references) && O.exists(config.files, A.isReadonlyArrayEmpty)
   const projectsOf = Effect.fn("ConfigSync.projectsOf")(function* (dir: string) {
     const entries = yield* repo.entries(dir)
     return A.sort(
@@ -434,7 +438,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
   ) {
     const block = arrayOf("references")(at.text)
     if (O.isNone(block)) return nothing
-    const written = A.map(config.references ?? [], (reference) => reference.path)
+    const written = A.map(O.getOrElse(config.references, A.empty), (reference) => reference.path)
     const resolving = yield* Effect.filter(written, (path) => repo.exists(repo.resolve(dir, path)), { concurrency: 1 })
     const target = (path: string) => repo.resolve(dir, path)
     const kept = keepOthers
@@ -509,7 +513,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
         linted ? [["lint", `oxlint --quiet ${A.join(lintFolders, " ")}`] as const] : [],
         tested ? [["test", "vitest run"] as const] : []
       ])
-      const own = manifest.scripts ?? {}
+      const own = manifest.scripts
       const missing = A.filter(wantedScripts, ([name]) => !R.has(own, name))
       const block = objectOf("scripts")(at.text)
       if (O.isNone(block)) {
@@ -585,7 +589,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
     const rootTasks = A.flatMap(R.keys(config.tasks), (name) =>
       Str.startsWith("//#")(name) ? [Str.slice(3)(name)] : []
     )
-    const own = rootManifest.scripts ?? {}
+    const own = rootManifest.scripts
     const unscripted = A.map(
       A.filter(rootTasks, (name) => !R.has(own, name)),
       (name) =>

@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+import * as Duration from "effect/Duration"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import { describe, expect, it, layer } from "@effect/vitest"
@@ -301,6 +302,16 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     })
   )
 
+  it.effect("a successful Wrangler call with an unreadable table list starts no export", () =>
+    Effect.gen(function* () {
+      const w = world({ tables: { stdout: json([{ results: "invalid" }]), stderr: "", code: 0 } })
+      const result = yield* run(w, {})
+      assertSome(result.stopped, "wrangler's list of the tables could not be read. Nothing was written.")
+      expect(A.some(started(w), Str.includes(" d1 export "))).toBe(false)
+      expect(result.there).toBe(false)
+    })
+  )
+
   it.effect("an export that fails leaves no file behind", () =>
     Effect.gen(function* () {
       const w = world({ ends: O.some(1) })
@@ -317,7 +328,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const fiber = yield* Effect.forkChild(run(w, {}))
       yield* Deferred.await(exporting)
       yield* Effect.yieldNow
-      yield* TestClock.adjust(`${exportMinutes} minutes`)
+      yield* TestClock.adjust(Duration.minutes(exportMinutes))
       const result = yield* Fiber.join(fiber)
       assertSome(
         result.stopped,

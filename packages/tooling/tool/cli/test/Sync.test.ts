@@ -1,3 +1,4 @@
+import { assertNone } from "@effect/vitest/utils"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
@@ -159,6 +160,26 @@ describe("a plan's repairs, generated from the schema", () => {
       }
     }
   )
+
+  it("refuses different replacements for the same span and accepts identical and adjacent edits", () => {
+    const first = Drift.make({
+      file: "a.ts",
+      line: 1,
+      start: 0,
+      end: 2,
+      text: "first",
+      what: "fixture",
+      found: "old",
+      expected: "new"
+    })
+    const plan = (second: Drift) => S.decodeOption(Plan)({ checked: 1, drifts: [first, second], problems: [] })
+    assertNone(plan(Drift.make({ ...first, text: "different" })))
+    expect(plan(Drift.make({ ...first }))).toEqual(
+      O.some(Plan.make({ checked: 1, drifts: [first, first], problems: [] }))
+    )
+    const adjacent = Drift.make({ ...first, start: 2, end: 4 })
+    expect(plan(adjacent)).toEqual(O.some(Plan.make({ checked: 1, drifts: [first, adjacent], problems: [] })))
+  })
 
   // Repairs of one file that meet: a plan that holds them keeps every character once all the same, and a plan of
   // repairs that would write a character twice is refused.

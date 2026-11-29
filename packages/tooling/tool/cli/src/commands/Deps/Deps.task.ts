@@ -26,6 +26,9 @@
  *
  * @packageDocumentation
  */
+import * as P from "effect/Predicate"
+import { syncSpan } from "../../Sync.rules.ts"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -39,7 +42,6 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, Line, out } from "../../Report.schema.ts"
 import { decodeJsonc, fits, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
-import type { Found } from "../../Sync.rules.ts"
 import { Drift, Plan, settle, syncSentence } from "../../Sync.schema.ts"
 import type { Mode, SyncFinding } from "../../Sync.schema.ts"
 import { patchesFolder } from "../Patches/Patches.schema.ts"
@@ -57,28 +59,37 @@ export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique
   {
     updateGroups: S.Array(
       S.Struct({
-        label: S.optionalKey(S.String).pipe(S.annotateKey({ description: "Why the group is held: shown at each run" })),
+        label: S.String.pipe(
+          S.annotateKey({ description: "Why the group is held: shown at each run" }),
+          S.OptionFromOptionalKey
+        ),
         dependencies: S.String.pipe(
           S.Array,
-          S.optionalKey,
-          S.annotateKey({ description: "The names it holds, `*` and `**` allowed" })
+          S.annotateKey({ description: "The names it holds, `*` and `**` allowed" }),
+          S.withDecodingDefaultKey(Effect.succeed([]))
         ),
-        isIgnored: S.optionalKey(S.Boolean).pipe(S.annotateKey({ description: "true: an update never moves them" }))
+        isIgnored: S.Boolean.pipe(
+          S.annotateKey({ description: "true: an update never moves them" }),
+          S.withDecodingDefaultKey(Effect.succeed(false))
+        )
       })
-    ).pipe(S.optionalKey, S.annotateKey({ description: "The groups an update treats differently" }))
+    ).pipe(
+      S.annotateKey({ description: "The groups an update treats differently" }),
+      S.withDecodingDefaultKey(Effect.succeed([]))
+    )
   },
   $I.annote("SyncpackFile", { description: "The dependencies .syncpackrc.json holds back, each group with its reason" })
 ) {}
 
 /** A dependency held back: the pattern its name fits and the reason written beside it. */
-export interface Hold {
-  readonly pattern: string
-  readonly reason: string
-  /** How the group is moved by hand, when its label says (" To move: ..." at its end). */
-  readonly move: O.Option<string>
-  /** Which group of the list it belongs to, so a group's reason is said once for all it holds. */
-  readonly group: number
-}
+class Hold extends S.Opaque<Hold, { readonly brand: unique symbol }>()(
+  S.Struct({
+    pattern: S.String.pipe(S.annotateKey({ description: "The package-name pattern" })),
+    reason: S.String.pipe(S.annotateKey({ description: "Why updates hold this group" })),
+    move: S.Option(S.String).pipe(S.annotateKey({ description: "How to move the held group by hand, when given" })),
+    group: S.Int.pipe(S.annotateKey({ description: "The group index used to print a reason once" }))
+  }).pipe($I.annoteSchema("Hold", { description: "One dependency hold and its reason" }))
+) {}
 
 /**
  * A held group's label as its reason and, after " To move: ", what moves it by hand.
@@ -97,29 +108,67 @@ export const heldBecause = (label: string): { readonly reason: string; readonly 
 }
 
 /** One place a package.json asks for a dependency. */
-export interface Ask {
-  readonly file: string
-  readonly name: string
-  readonly spec: Found
-  readonly line: number
-}
+class Ask extends S.Opaque<Ask, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: S.String.pipe(S.annotateKey({ description: "The root-relative package manifest" })),
+    name: S.String.pipe(S.annotateKey({ description: "The dependency being requested" })),
+    spec: syncSpan.string,
+    line: S.Int.pipe(S.annotateKey({ description: "The line of the requested version" }))
+  }).pipe($I.annoteSchema("Ask", { description: "One manifest’s request for a dependency" }))
+) {}
+
+const versionNumber = S.declare(
+  (value): value is number => P.isNumber(value) && value >= 0 && (Number.isInteger(value) || value === Infinity)
+).pipe(
+  $I.annoteSchema("VersionNumber", { description: "An integer from a digit sequence, including numeric overflow" })
+)
 
 /** A version's numbers, and what follows a hyphen when it is a pre-release. */
-export interface Version {
-  readonly numbers: readonly [number, number, number]
-  readonly pre: O.Option<string>
-}
+class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
+  S.Struct({
+    numbers: S.Tuple([versionNumber, versionNumber, versionNumber]).pipe(
+      S.annotateKey({ description: "The numeric version, including overflow as in JavaScript number conversion" })
+    ),
+    pre: S.Option(S.String).pipe(S.annotateKey({ description: "The prerelease text after the first hyphen" }))
+  }).pipe(
+    $I.annoteSchema("Version", { description: "The comparable numeric and prerelease parts of a dependency version" })
+  )
+) {}
 
 /**
  * A plain version (`1.2.3`, `1.2.3-beta.4`) read into its parts; anything else is none.
  *
  * @category rules
  */
-export const versionOf = (text: string): O.Option<Version> =>
-  O.map(O.fromNullishOr(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(text)), (match) => ({
-    numbers: [Number(match[1]), Number(match[2]), Number(match[3])] as const,
-    pre: O.fromNullishOr(match[4])
-  }))
+export const versionOf = (text: string): O.Option<Version> => S.decodeOption(DependencyVersion)(text)
+
+const versionPattern = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/
+const VersionText = S.String.check(S.isPattern(versionPattern))
+const RegistryVersion = S.Trim.pipe(S.decodeTo(VersionText))
+const plainDigits = new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: 0 })
+const DependencyVersion = VersionText.pipe(
+  S.decodeTo(
+    Version,
+    SchemaTransformation.transform({
+      decode: (text) => {
+        const match = versionPattern.exec(text)
+        const numbers: readonly [number, number, number] = [Number(match?.[1]), Number(match?.[2]), Number(match?.[3])]
+        return {
+          numbers,
+          pre: O.fromUndefinedOr(match?.[4])
+        }
+      },
+      encode: ({ numbers, pre }) =>
+        `${A.join(
+          A.map(numbers, (number) => (number === Infinity ? Str.repeat(309)("9") : plainDigits.format(number))),
+          "."
+        )}${O.getOrElse(
+          O.map(pre, (suffix) => `-${suffix}`),
+          () => ""
+        )}`
+    })
+  )
+)
 
 const numeric = /^\d+$/
 const byIdentifier = Order.make<string>((a, b) => {
@@ -189,7 +238,7 @@ export const DepsFinding = S.TaggedUnion({
   Held: {
     name: dependency,
     spec: S.String.pipe(S.annotateKey({ description: "How it is written today" })),
-    latest: S.OptionFromOptionalKey(S.String).pipe(S.annotateKey({ description: "The registry's newest, if asked" }))
+    latest: S.String.pipe(S.annotateKey({ description: "The registry's newest, if asked" }), S.OptionFromOptionalKey)
   },
   HeldBecause: { reason: S.String.pipe(S.annotateKey({ description: "Why the dependencies above are held" })) },
   HeldMoves: { how: S.String.pipe(S.annotateKey({ description: "What moves them by hand" })) },
@@ -236,34 +285,43 @@ export const DepsFinding = S.TaggedUnion({
 export type DepsFinding = typeof DepsFinding.Type
 
 /** A dependency the repository patches: the version its patches were made for, and where they are. */
-export interface PatchedDependency {
-  readonly name: string
-  readonly appliesTo: string
-  readonly folder: string
-}
+class PatchedDependency extends S.Opaque<PatchedDependency, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The package patched by the repository" })),
+    appliesTo: S.String.pipe(S.annotateKey({ description: "The version the patch applies to" })),
+    folder: S.String.pipe(S.annotateKey({ description: "The folder holding the patches" }))
+  }).pipe($I.annoteSchema("PatchedDependency", { description: "A dependency with a patch that holds its version" }))
+) {}
 
 /** What the plan is made from, with no file or network left to read. */
-export interface DepsInput {
-  readonly asks: ReadonlyArray<Ask>
-  readonly holds: ReadonlyArray<Hold>
-  /** The dependencies from a registry that the repository patches; none when left out. */
-  readonly patched?: ReadonlyArray<PatchedDependency>
-  /**
-   * The folders of patches that do not say which package and version they are for, from the root: a header with a
-   * field missing, or two that disagree. None when left out.
-   */
-  readonly unread?: ReadonlyArray<string>
-  /** The registry's newest version of each dependency that was asked about. */
-  readonly latest: Readonly<Record<string, string>>
-  /** Whether the files are being changed: the lines then say moved, not to move. */
-  readonly written: boolean
-}
+class DepsInput extends S.Opaque<DepsInput, { readonly brand: unique symbol }>()(
+  S.Struct({
+    asks: S.Array(Ask).pipe(S.annotateKey({ description: "The versions requested in manifests" })),
+    holds: S.Array(Hold).pipe(S.annotateKey({ description: "The groups the repository holds back" })),
+    patched: S.Array(PatchedDependency).pipe(
+      S.annotateKey({ description: "The patched dependencies, empty when omitted" }),
+      S.withConstructorDefault(Effect.succeed([])),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    ),
+    unread: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Patch folders lacking a usable header" }),
+      S.withConstructorDefault(Effect.succeed([])),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    ),
+    latest: S.Record(S.String, S.String).pipe(S.annotateKey({ description: "Newest version by dependency name" })),
+    written: S.Boolean.pipe(S.annotateKey({ description: "Whether selected moves will be written" }))
+  }).pipe($I.annoteSchema("DepsInput", { description: "The inputs to the dependency update planner" }))
+) {}
 
 /** What `deps update` planned: what it says, and each place to rewrite. */
-export interface DepsPlan {
-  readonly findings: ReadonlyArray<DepsFinding>
-  readonly drifts: ReadonlyArray<Drift>
-}
+class DepsPlan extends S.Opaque<DepsPlan, { readonly brand: unique symbol }>()(
+  S.Struct({
+    findings: S.Array(DepsFinding).pipe(S.annotateKey({ description: "The findings in their display order" })),
+    drifts: S.Array(Drift).pipe(S.annotateKey({ description: "The text edits for the selected moves" }))
+  }).pipe($I.annoteSchema("DepsPlan", { description: "The dependency update findings and edits" }))
+) {}
+
+export type { Hold, Ask, Version, PatchedDependency, DepsInput, DepsPlan }
 
 const isReference = (spec: string) => Str.startsWith("workspace:")(spec) || Str.startsWith("catalog:")(spec)
 const holdOf = (holds: ReadonlyArray<Hold>) => (name: string) => A.findFirst(holds, (hold) => fits(hold.pattern)(name))
@@ -295,7 +353,8 @@ export const toAsk = (asks: ReadonlyArray<Ask>): ReadonlyArray<string> =>
  *
  * @category rules
  */
-export const depsPlan = (input: DepsInput): DepsPlan => {
+export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPlan => {
+  const input = DepsInput.make(request)
   const asks = A.filter(input.asks, (ask) => !isReference(ask.spec.value))
   const byName = A.sort(
     R.toEntries(A.groupBy(asks, (ask) => ask.name)),
@@ -379,7 +438,7 @@ export const depsPlan = (input: DepsInput): DepsPlan => {
   const moving = A.flatMap(judged, (one) => (split && movesWithEffect(one.name) ? [] : one.moves))
   // A patch is made for one version: a patched dependency that would move stops every move, so the lockfile is
   // never made from a tree in which bun leaves a patch out.
-  const stops = A.flatMap(input.patched ?? [], (patched) =>
+  const stops = A.flatMap(input.patched, (patched) =>
     O.match(
       A.findFirst(moving, (move) => move.ask.name === patched.name),
       {
@@ -397,7 +456,7 @@ export const depsPlan = (input: DepsInput): DepsPlan => {
   )
   // Patches that do not say what they are for could be for anything that moves.
   const unread = A.isReadonlyArrayNonEmpty(moving)
-    ? A.map(input.unread ?? [], (folder) => DepsFinding.cases.PatchesUnread.make({ folder }))
+    ? A.map(input.unread, (folder) => DepsFinding.cases.PatchesUnread.make({ folder }))
     : []
   const stopped = A.isReadonlyArrayNonEmpty(stops) || A.isReadonlyArrayNonEmpty(unread)
   const written = input.written && !stopped
@@ -447,7 +506,7 @@ export const depsPlan = (input: DepsInput): DepsPlan => {
     skipped: A.filter(said, DepsFinding.guards.Skipped).length,
     written
   })
-  return {
+  return DepsPlan.make({
     findings: A.flatten<ReadonlyArray<ReadonlyArray<DepsFinding>>>([[summary], said, waiting, moves, stops, unread]),
     drifts: A.map(stopped ? [] : moving, ({ ask, to }) =>
       Drift.make({
@@ -461,7 +520,7 @@ export const depsPlan = (input: DepsInput): DepsPlan => {
         text: to
       })
     )
-  }
+  })
 }
 
 const plural = (number: number, one: string, many: string) => `${number} ${number === 1 ? one : many}`
@@ -528,7 +587,7 @@ export const asksIn =
             const spec = pair[1]
             return name === undefined || spec === undefined
               ? []
-              : [{ file, name: name.value, spec, line: lineAt(text)(spec.start) }]
+              : [Ask.make({ file, name: name.value, spec, line: lineAt(text)(spec.start) })]
           })
         }
       })
@@ -553,8 +612,7 @@ export const bun: PackageManager = {
   newest: Effect.fn("Deps.bun.newest")(function* (name: string) {
     const repo = yield* Repo
     const answer = yield* repo.run("bun", ["info", name, "version"])
-    const version = Str.trim(answer.stdout)
-    return answer.code === 0 && O.isSome(versionOf(version)) ? O.some(version) : O.none<string>()
+    return answer.code === 0 ? S.decodeOption(RegistryVersion)(answer.stdout) : O.none<string>()
   }),
   install: Effect.gen(function* () {
     const repo = yield* Repo
@@ -590,13 +648,15 @@ export const depsUpdate = Effect.fn("Deps.depsUpdate")(function* (mode: Mode, pa
   const hasConfig = yield* repo.exists(configFile)
   const configText = hasConfig ? yield* repo.text(configFile) : "{}"
   const config = yield* decodeJsonc(SyncpackFile)(".syncpackrc.json", configText)
-  const holds = A.flatMap(config.updateGroups ?? [], (group, index) =>
-    group.isIgnored === true
-      ? A.map(group.dependencies ?? [], (pattern): Hold => ({
-          pattern,
-          ...heldBecause(group.label ?? "held in .syncpackrc.json, with no reason written"),
-          group: index
-        }))
+  const holds = A.flatMap(config.updateGroups, (group, index) =>
+    group.isIgnored
+      ? A.map(group.dependencies, (pattern) =>
+          Hold.make({
+            pattern,
+            ...heldBecause(O.getOrElse(group.label, () => "held in .syncpackrc.json, with no reason written")),
+            group: index
+          })
+        )
       : []
   )
 
@@ -620,7 +680,13 @@ export const depsUpdate = Effect.fn("Deps.depsUpdate")(function* (mode: Mode, pa
       onSome: (header) =>
         isKeptFile(header.appliesTo)
           ? []
-          : [{ name: header.package, appliesTo: header.appliesTo, folder: `${patchesFolder}/${set.name}` }]
+          : [
+              PatchedDependency.make({
+                name: header.package,
+                appliesTo: header.appliesTo,
+                folder: `${patchesFolder}/${set.name}`
+              })
+            ]
     })
   )
   const unread = A.flatMap(patches.sets, (set) => (O.isNone(headerOf(set)) ? [`${patchesFolder}/${set.name}`] : []))

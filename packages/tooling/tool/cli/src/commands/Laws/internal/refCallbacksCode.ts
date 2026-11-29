@@ -8,6 +8,8 @@
  *
  * @packageDocumentation
  */
+import { $RepoCliId } from "@beep/identity/packages"
+import * as S from "effect/Schema"
 import * as A from "effect/Array"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
@@ -16,9 +18,11 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
-import { budgetOf, parseFailure, refsStepsPerCharacter, Unread, unreadable } from "./budget.ts"
+import { budgetOf, parseFailure, refsStepsPerCharacter, scanEvidence, Unread, unreadable } from "./budget.ts"
 import type { Stopped } from "./budget.ts"
 import { linesOf } from "./lines.ts"
+
+const $I = $RepoCliId.create("commands/Laws/internal/refCallbacksCode")
 
 /** A node of the syntax tree. */
 type Node = Readonly<Record<string, unknown>> & { readonly type: string; readonly start: number; readonly end: number }
@@ -302,10 +306,15 @@ const isHookCall = (node: Node, scopes: ReadonlyArray<Scope>): boolean =>
   })
 
 /** What a value handed to a ref (or to a subscription) is: steady, a prop the caller decides, or refused with why. */
-type Verdict =
-  | { readonly kind: "steady" }
-  | { readonly kind: "prop"; readonly name: string }
-  | { readonly kind: "refused"; readonly why: string }
+const Verdict = S.Union([
+  S.Struct({ kind: S.tag("steady") }),
+  S.Struct({ kind: S.tag("prop"), name: S.String }),
+  S.Struct({ kind: S.tag("refused"), why: S.String })
+]).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("Verdict", { description: "Whether a handed value is steady, a prop, or refused" })
+)
+type Verdict = typeof Verdict.Type
 
 const steady: Verdict = { kind: "steady" }
 const refused = (why: string): Verdict => ({ kind: "refused", why })
@@ -820,26 +829,26 @@ const writtenInFunctions = (program: Node, top: Scope): Written => {
 }
 
 /** One place a screen hands a value over: where, what it is handed as, and the verdict. */
-export interface Handed {
-  readonly line: number
-  /** `ref`, the name of another attribute, or `useAtomSubscribe`. */
-  readonly as: string
-  readonly verdict: Verdict
-}
+class Handed extends S.Opaque<Handed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    line: S.Int.pipe(S.annotateKey({ description: "The line from one" })),
+    as: S.String.pipe(S.annotateKey({ description: "The JSX attribute or hook receiving the value" })),
+    verdict: Verdict
+  }).pipe($I.annoteSchema("Handed", { description: "A value handed to a ref, another attribute or a subscription" }))
+) {}
 
 /** What one screen's tree says: every ref and subscription judged, and every other attribute, for a second look. */
-export interface ScreenRefs {
-  /** Each `ref` attribute and each function handed to `useAtomSubscribe`. */
-  readonly refs: ReadonlyArray<Handed>
-  /** Every other attribute given a value in braces: judged only if its name turns out to be handed down to a ref. */
-  readonly attributes: ReadonlyArray<Handed>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-  /** The steps the reading took, the judgements it made inside one another by following names, and its reads. */
-  readonly steps: number
-  readonly deepest: number
-  readonly nestedMost: number
-}
+class ScreenRefs extends S.Opaque<ScreenRefs, { readonly brand: unique symbol }>()(
+  S.Struct({
+    refs: S.Array(Handed).pipe(S.annotateKey({ description: "The refs and subscriptions in the screen" })),
+    attributes: S.Array(Handed).pipe(
+      S.annotateKey({ description: "Other JSX attributes for inspection by their consumers" })
+    ),
+    ...scanEvidence
+  }).pipe($I.annoteSchema("ScreenRefs", { description: "A screen’s ref decisions and budget evidence" }))
+) {}
+
+export type { Handed, ScreenRefs }
 
 /**
  * Reads one screen. A file too large or too deep for the parser, or one it reads with errors, gives nothing but why.
@@ -856,19 +865,20 @@ export const readScreen = (input: {
   const { file, source } = input
   const hookModules = input.hookModules ?? []
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped, steps = 0, deepest = 0, nestedMost = 0): ScreenRefs => ({
-    refs: [],
-    attributes: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread }),
-    steps,
-    deepest,
-    nestedMost
-  })
+  const unreadAt = (stopped: Stopped, steps = 0, deepest = 0, nestedMost = 0): ScreenRefs =>
+    ScreenRefs.make({
+      refs: [],
+      attributes: [],
+      unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread }),
+      steps,
+      deepest,
+      nestedMost
+    })
   const refusedUnparsed = unreadable(source)
   if (refusedUnparsed !== undefined) return unreadAt(refusedUnparsed)
   const parsed = parseSync(file, source)
   const failed = parseFailure(parsed.errors)
-  if (failed !== undefined) return unreadAt(failed)
+  if (O.isSome(failed)) return unreadAt(failed.value)
   const program: unknown = parsed.program
   if (!isNode(program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
   const budget = budgetOf({ length: source.length, perCharacter: refsStepsPerCharacter })
@@ -895,7 +905,7 @@ export const readScreen = (input: {
         value.type === "JSXExpressionContainer" ? child(value, "expression") : O.none()
       )
       if (O.isSome(held) && held.value.type !== "JSXEmptyExpression") {
-        const handed = { line: lineAt(node.start), as, verdict: judge(held.value, here) }
+        const handed = Handed.make({ line: lineAt(node.start), as, verdict: judge(held.value, here) })
         if (as === "ref") refs.push(handed)
         else attributes.push(handed)
       }
@@ -907,7 +917,7 @@ export const readScreen = (input: {
     ) {
       const heard = nodes(node["arguments"])[1]
       if (heard !== undefined) {
-        refs.push({ line: lineAt(heard.start), as: "useAtomSubscribe", verdict: judge(heard, here) })
+        refs.push(Handed.make({ line: lineAt(heard.start), as: "useAtomSubscribe", verdict: judge(heard, here) }))
       }
     }
     const callback = elementCallback(node)
@@ -924,6 +934,6 @@ export const readScreen = (input: {
   const deepest = budget.deepest()
   const nestedMost = budget.nestedMost()
   return stopped === undefined
-    ? { refs, attributes, unread: O.none(), steps, deepest, nestedMost }
+    ? ScreenRefs.make({ refs, attributes, unread: O.none(), steps, deepest, nestedMost })
     : unreadAt(stopped, steps, deepest, nestedMost)
 }

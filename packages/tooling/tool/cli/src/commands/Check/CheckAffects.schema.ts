@@ -91,30 +91,61 @@ export declare namespace AffectsMatch {
   }
 }
 
-/** The answer: run or skip, the files that decided it, and the sentence the job prints. */
-export class AffectsVerdict extends S.Opaque<AffectsVerdict, { readonly brand: unique symbol }>()(
-  S.Struct({
-    run: S.Boolean.pipe(S.annotateKey({ description: "True when some changed file reaches the job" })),
-    unknownSubjects: S.Array(S.String).pipe(
-      S.annotateKey({ description: "Subjects no workspace is named: the selection cannot be trusted" })
-    ),
-    reached: S.Array(S.String).pipe(
-      S.annotateKey({ description: "The subjects and every workspace they depend on, at any depth" })
-    ),
-    matches: S.Array(AffectsMatch).pipe(S.annotateKey({ description: "Each changed file that selects the job" })),
-    sentence: S.String.pipe(S.annotateKey({ description: "What the job prints before it runs or skips" }))
-  }).pipe($I.annoteSchema("AffectsVerdict", { description: "Whether a change selects a job" }))
-) {}
+const reachedNames = S.Array(S.String).pipe(
+  S.annotateKey({ description: "The subjects and every workspace they depend on, at any depth" })
+)
+const matchedFiles = S.NonEmptyArray(AffectsMatch).pipe(
+  S.annotateKey({ description: "Each changed file that selects the job" })
+)
+const changeEvidence = {
+  base: S.String.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
+  changedCount: S.Natural.pipe(S.annotateKey({ description: "Number of changed files considered" }))
+}
 
-/** The encoded value of `AffectsVerdict`, written out. */
+/** The decision and the evidence for the case that selected it. */
+export const AffectsVerdict = S.TaggedUnion({
+  UnknownSubjects: {
+    unknownSubjects: S.NonEmptyArray(S.String).pipe(
+      S.annotateKey({ description: "Subjects no workspace is named, so the selection cannot be trusted" })
+    ),
+    reached: reachedNames,
+    matches: S.Array(AffectsMatch).pipe(S.annotateKey({ description: "Any changed files that reached known subjects" }))
+  },
+  Matched: { ...changeEvidence, reached: reachedNames, matches: matchedFiles },
+  Skipped: { ...changeEvidence, reached: reachedNames }
+}).pipe($I.annoteSchema("AffectsVerdict", { description: "Whether a change selects a job" }))
+
+export type AffectsVerdict = typeof AffectsVerdict.Type
 export declare namespace AffectsVerdict {
-  export interface Encoded {
-    readonly run: boolean
-    readonly unknownSubjects: ReadonlyArray<string>
-    readonly reached: ReadonlyArray<string>
-    readonly matches: ReadonlyArray<AffectsMatch.Encoded>
-    readonly sentence: string
+  export type UnknownSubjects = Extract<AffectsVerdict, { readonly _tag: "UnknownSubjects" }>
+  export type Matched = Extract<AffectsVerdict, { readonly _tag: "Matched" }>
+  export type Skipped = Extract<AffectsVerdict, { readonly _tag: "Skipped" }>
+  export namespace UnknownSubjects {
+    export interface Encoded {
+      readonly _tag: "UnknownSubjects"
+      readonly unknownSubjects: readonly [string, ...ReadonlyArray<string>]
+      readonly reached: ReadonlyArray<string>
+      readonly matches: ReadonlyArray<AffectsMatch.Encoded>
+    }
   }
+  export namespace Matched {
+    export interface Encoded {
+      readonly _tag: "Matched"
+      readonly base: string
+      readonly changedCount: number
+      readonly reached: ReadonlyArray<string>
+      readonly matches: readonly [AffectsMatch.Encoded, ...ReadonlyArray<AffectsMatch.Encoded>]
+    }
+  }
+  export namespace Skipped {
+    export interface Encoded {
+      readonly _tag: "Skipped"
+      readonly base: string
+      readonly changedCount: number
+      readonly reached: ReadonlyArray<string>
+    }
+  }
+  export type Encoded = UnknownSubjects.Encoded | Matched.Encoded | Skipped.Encoded
 }
 
 /** The longest folder first, so a path's workspace is the innermost one that holds it. */
@@ -181,21 +212,23 @@ export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
         )
     })
   })
-  const shortBase = Str.slice(0, 8)(input.base)
-  const unknown = A.isReadonlyArrayNonEmpty(unknownSubjects)
-  const sentence = unknown
-    ? `runs: no workspace is named ${A.join(unknownSubjects, ", ")}, so what reaches the job cannot be told; name the subjects again.`
-    : O.match(A.head(matches), {
-        onSome: (first) =>
-          `runs: ${matches.length} of ${files(input.changedFiles.length)} since ${shortBase} reach it, first ${first.file} (${first.why}).`,
-        onNone: () =>
-          `skips: none of ${files(input.changedFiles.length)} since ${shortBase} is in the ${reached.length} workspaces it reaches or in what every install reads.`
-      })
-  return AffectsVerdict.make({
-    run: unknown || A.isReadonlyArrayNonEmpty(matches),
-    unknownSubjects,
-    reached,
-    matches,
-    sentence
-  })
+  const { cases } = AffectsVerdict
+  if (A.isReadonlyArrayNonEmpty(unknownSubjects)) {
+    return cases.UnknownSubjects.make({ unknownSubjects, reached, matches })
+  }
+  const change = { base: input.base, changedCount: input.changedFiles.length, reached }
+  return A.isReadonlyArrayNonEmpty(matches) ? cases.Matched.make({ ...change, matches }) : cases.Skipped.make(change)
 }
+
+/** The decision written on the final line for CI. */
+export const affectsRun = (verdict: AffectsVerdict): boolean => !AffectsVerdict.guards.Skipped(verdict)
+
+/** The explanation written before the final decision. */
+export const affectsSentence = AffectsVerdict.match({
+  UnknownSubjects: ({ unknownSubjects }) =>
+    `runs: no workspace is named ${A.join(unknownSubjects, ", ")}, so what reaches the job cannot be told; name the subjects again.`,
+  Matched: ({ matches: [first, ...rest], changedCount, base }) =>
+    `runs: ${rest.length + 1} of ${files(changedCount)} since ${Str.slice(0, 8)(base)} reach it, first ${first.file} (${first.why}).`,
+  Skipped: ({ changedCount, base, reached }) =>
+    `skips: none of ${files(changedCount)} since ${Str.slice(0, 8)(base)} is in the ${reached.length} workspaces it reaches or in what every install reads.`
+})

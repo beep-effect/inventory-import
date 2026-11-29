@@ -14,6 +14,8 @@
  *
  * @packageDocumentation
  */
+import * as S from "effect/Schema"
+import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
@@ -23,24 +25,38 @@ import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
 import { linesOf } from "./lines.ts"
 
+const $I = $RepoCliId.create("commands/Laws/internal/defaultsCode")
+
 /** The four ways code answers a question its schema should have answered. */
-export const DefaultsKind = LiteralKit(["fallback", "absence", "unwrap", "normalise"])
+const DefaultsKind = LiteralKit(["fallback", "absence", "unwrap", "normalise"]).pipe(
+  $I.annoteSchema("DefaultsKind", { description: "How code answers a question its schema should have answered" })
+)
 
 /** The decoded value of `DefaultsKind`. */
-export type DefaultsKind = typeof DefaultsKind.Type
+type DefaultsKind = typeof DefaultsKind.Type
+export type { DefaultsKind }
+
+/** The scanner's finding kind, for the reporting schema. */
+export const defaultsFindingFields = { kind: DefaultsKind }
 
 /** One place: its kind, its line from 1, and the code itself, by which a place is known again when its line moves. */
-export interface DefaultsPlace {
-  readonly kind: DefaultsKind
-  readonly line: number
-  readonly code: string
-}
+class DefaultsPlace extends S.Opaque<DefaultsPlace, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: DefaultsKind.pipe(S.annotateKey({ description: "The syntax finding kind" })),
+    line: S.Int.pipe(S.annotateKey({ description: "The line from one" })),
+    code: S.String.pipe(S.annotateKey({ description: "Source text identifying the finding independently of its line" }))
+  }).pipe($I.annoteSchema("DefaultsPlace", { description: "One default or absence idiom in a source file" }))
+) {}
 
 /** What one file holds, or why it was not read. */
-export interface DefaultsRead {
-  readonly found: ReadonlyArray<DefaultsPlace>
-  readonly unread: O.Option<string>
-}
+class DefaultsRead extends S.Opaque<DefaultsRead, { readonly brand: unique symbol }>()(
+  S.Struct({
+    found: S.Array(DefaultsPlace).pipe(S.annotateKey({ description: "The places sorted by line" })),
+    unread: S.Option(S.String).pipe(S.annotateKey({ description: "The first parser complaint when reading stopped" }))
+  }).pipe($I.annoteSchema("DefaultsRead", { description: "What a source file holds for the defaults law" }))
+) {}
+
+export type { DefaultsPlace, DefaultsRead }
 
 type Node = Readonly<Record<string, unknown>> & { readonly type: string; readonly start: number; readonly end: number }
 
@@ -390,8 +406,8 @@ const kindOf = (
 export const readDefaults = (input: { readonly file: string; readonly source: string }): DefaultsRead => {
   const parsed = parseSync(input.file, input.source)
   const refused = A.head(parsed.errors)
-  if (O.isSome(refused)) return { found: [], unread: O.some(refused.value.message) }
-  if (!isNode(parsed.program)) return { found: [], unread: O.some("the parser gave no program") }
+  if (O.isSome(refused)) return DefaultsRead.make({ found: [], unread: O.some(refused.value.message) })
+  if (!isNode(parsed.program)) return DefaultsRead.make({ found: [], unread: O.some("the parser gave no program") })
   const lineOf = linesOf(input.source)
   const screen = Str.endsWith(".tsx")(input.file)
   const test = /(?:^|\/)(?:test|tests)\//.test(input.file) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(input.file)
@@ -408,16 +424,22 @@ export const readDefaults = (input: { readonly file: string; readonly source: st
     const { node, ancestors } = entry
     const kind = kindOf(node, screen, test, business, src, ancestors)
     if (O.isSome(kind)) {
-      found.push({ kind: kind.value, line: lineOf(node.start), code: Str.slice(node.start, node.end)(input.source) })
+      found.push(
+        DefaultsPlace.make({
+          kind: kind.value,
+          line: lineOf(node.start),
+          code: Str.slice(node.start, node.end)(input.source)
+        })
+      )
     }
     for (const next of A.reverse(children(node))) pending.push({ node: next, ancestors: [...ancestors, node] })
   }
-  return {
+  return DefaultsRead.make({
     found: A.sortWith(
       found,
       (place) => place.line,
       (a, b) => (a < b ? -1 : a > b ? 1 : 0)
     ),
     unread: O.none()
-  }
+  })
 }

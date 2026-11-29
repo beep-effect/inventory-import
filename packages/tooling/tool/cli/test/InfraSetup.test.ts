@@ -1,3 +1,4 @@
+import { setupOptions } from "../src/commands/Infra/InfraSetup.schema.ts"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 // `infra setup` on a workstation that is not one: every tool is a stand-in that answers from a small world the test
@@ -388,18 +389,19 @@ const standIn = (w: MutableRef.MutableRef<World>): Workstation["Service"] => {
   }
 }
 
-const options = (over: Partial<SetupOptions> = {}): SetupOptions => ({
-  sizes: ["test-stage"],
-  dryRun: false,
-  user: "ben",
-  vault: O.none(),
-  previewAccount: O.none(),
-  productionAccount: O.none(),
-  previewProfile: "inventory-preview",
-  productionProfile: "inventory-production",
-  approver: O.none(),
-  ...over
-})
+const options = (over: Partial<SetupOptions> = {}): SetupOptions =>
+  setupOptions({
+    sizes: ["test-stage"],
+    dryRun: false,
+    user: "ben",
+    vault: O.none(),
+    previewAccount: O.none(),
+    productionAccount: O.none(),
+    previewProfile: "inventory-preview",
+    productionProfile: "inventory-production",
+    approver: O.none(),
+    ...over
+  })
 
 // The references of the two lists of emails, the previews' gate and production's sign-up list: made up too.
 const listLines = ['PREVIEW_ACCESS="op://Vault/Preview Access/emails"', 'SIGN_UP="op://Vault/Sign Up/emails"']

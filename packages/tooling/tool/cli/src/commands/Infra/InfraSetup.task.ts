@@ -31,6 +31,9 @@
  *
  * @packageDocumentation
  */
+import { initialFound, toolCall } from "./InfraSetup.schema.ts"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as P from "effect/Predicate"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
@@ -115,14 +118,25 @@ const $I = $RepoCliId.create("commands/Infra/InfraSetup.rules")
 
 const WhoAmI = S.Struct({
   authenticated: S.Boolean,
-  tokenValid: S.optionalKey(S.Boolean),
+  tokenValid: S.OptionFromOptionalKey(S.Boolean),
   accounts: S.Array(Account)
 }).pipe($I.annoteSchema("WhoAmI", { description: "What `cf auth whoami` answers, as far as the setup reads it" }))
 
 // Cloudflare's published schema of a zone gives its account an id and a name, both optional; one with no id names
 // no account and is not read, one with no name is called by its id.
+const ZoneAccountName = S.NullOr(S.String).pipe(
+  S.optionalKey,
+  S.decodeTo(
+    S.Option(S.String),
+    SchemaTransformation.transformOptional({
+      decode: (name) => O.some(O.filter(name, P.isNotNull)),
+      encode: O.flatten
+    })
+  )
+)
+
 const Zone = S.Struct({
-  account: S.Struct({ id: CloudflareId, name: S.String.pipe(S.NullOr, S.optionalKey) })
+  account: S.Struct({ id: CloudflareId, name: ZoneAccountName })
 }).pipe(
   $I.annoteSchema("Zone", {
     description: "A zone as `cf zones list` names it: the account that holds it, nothing else"
@@ -160,16 +174,6 @@ const heard = Effect.fn("InfraSetup.heard")(function* <Sch extends S.ConstraintD
   })
 })
 
-const nothingFound: Found = {
-  preview: O.none(),
-  production: O.none(),
-  approver: O.none(),
-  previewByToken: false,
-  previewSubdomain: O.none(),
-  zoneHolder: O.none(),
-  held: { preview: O.none(), production: O.none() }
-}
-
 /**
  * Stops when a variable that would outrank what this command checks is set in the shell or in a root env file
  * (`outranking`). It names each variable and where it is set, and never reads a value into a line: a variable that
@@ -181,12 +185,10 @@ const outside = Effect.fn("InfraSetup.outside")(function* (options: SetupOptions
   const repo = yield* Repo
   const names = outranking(options.sizes)
   const shell = ConfigProvider.fromEnv({ preserveEmptyStrings: true })
-  const variable = (name: string) =>
-    Config.String(name)
-      .pipe(Config.option)
-      .parse(shell)
-      .pipe(Effect.orElseSucceed(() => O.none<string>()))
-  const nodeEnv = yield* variable("NODE_ENV")
+  const nodeEnv = yield* Config.String("NODE_ENV")
+    .pipe(Config.option)
+    .parse(shell)
+    .pipe(Effect.orElseSucceed(() => O.none<string>()))
   const files = envFilesFor(nodeEnv)
   const inFiles = yield* Effect.forEach(
     files,
@@ -204,8 +206,13 @@ const outside = Effect.fn("InfraSetup.outside")(function* (options: SetupOptions
       Effect.gen(function* () {
         const where = A.flatMap(inFiles, (one) => (A.contains(one.names, name) ? [`the root ${one.file}`] : []))
         if (A.isReadonlyArrayNonEmpty(where)) return [`${name} (${A.join(where, ", ")})`]
-        const inShell = yield* variable(name)
-        return O.isSome(inShell) ? [`${name} (your shell)`] : []
+        const inShell = yield* Config.option(Config.Redacted(name))
+          .parse(shell)
+          .pipe(
+            Effect.map(O.isSome),
+            Effect.orElseSucceed(() => false)
+          )
+        return inShell ? [`${name} (your shell)`] : []
       }),
     { concurrency: 1 }
   )
@@ -233,7 +240,7 @@ const ownerOnly = Effect.gen(function* () {
 })
 
 const loggedIn = (who: O.Option<typeof WhoAmI.Type>) =>
-  O.filter(who, (answer) => answer.authenticated && answer.tokenValid !== false)
+  O.filter(who, (answer) => answer.authenticated && !O.contains(answer.tokenValid, false))
 
 const named = (accounts: ReadonlyArray<Account>) =>
   A.join(
@@ -312,7 +319,7 @@ const cloudflare = Effect.fn("InfraSetup.cloudflare")(function* (
   }
   const roles = found.previewByToken ? A.filter(wantedRoles, (role) => role !== "preview") : wantedRoles
   // cf logged out answers with an error, so any failure here is read as not logged in, and a login is started.
-  const whoAmI = heard(WhoAmI, { command: "cf", args: ["auth", "whoami"] }, "`cf auth whoami`").pipe(
+  const whoAmI = heard(WhoAmI, toolCall({ command: "cf", args: ["auth", "whoami"] }), "`cf auth whoami`").pipe(
     Effect.map(Result.getSuccess)
   )
   // Which account holds the zone, or why cf could not say: an error is shown in cf's words, not as "in no account".
@@ -321,9 +328,7 @@ const cloudflare = Effect.fn("InfraSetup.cloudflare")(function* (
     pipe(
       Result.getSuccess(asked),
       O.flatMap((zones) => (zones.length === 1 ? A.head(zones) : O.none())),
-      O.map(({ account }) =>
-        Account.make({ id: account.id, name: O.getOrElse(O.fromNullishOr(account.name), () => account.id) })
-      )
+      O.map(({ account }) => Account.make({ id: account.id, name: O.getOrElse(account.name, () => account.id) }))
     )
   const unheard = (asked: Result.Result<ReadonlyArray<typeof Zone.Type>, string>) =>
     O.match(Result.getFailure(asked), { onNone: () => "", onSome: (why) => ` (${why})` })
@@ -458,37 +463,60 @@ const noSubdomainYet = 10007
 /** Cloudflare's code for a request the token is not allowed. */
 const notAuthorized = 10000
 
-/**
- * What a run says of the previews' workers.dev subdomain, from Cloudflare's answer: none yet, a token not allowed to
- * ask, or Cloudflare's own words. A new account has none until he picks one, and Alchemy then reports only that the
- * account cannot be accessed.
- *
- * @example
- * subdomainSaid({ success: false, errors: [{ code: 10007, message: "workers.api.error.subdomain_not_found" }] }) // Result.fail("… no workers.dev subdomain yet …")
- */
-export const subdomainSaid = (answer: typeof Answered.Type): Result.Result<string, string> => {
-  const subdomain = O.map(O.fromNullishOr(answer.result), (result) => result.subdomain)
-  if (answer.success && O.isSome(subdomain)) {
-    return Result.succeed(
-      `Cloudflare: the previews' account has its workers.dev subdomain, ${subdomain.value}.workers.dev.`
-    )
-  }
-  const codes = A.map(answer.errors, (error) => error.code)
-  if (A.contains(codes, noSubdomainYet)) {
-    return Result.fail(
-      "The previews' account has no workers.dev subdomain yet, and Alchemy's state store and every preview and test stage live on one; without it the state store says only that the account cannot be accessed. Pick one in the Cloudflare dashboard: open the previews' account, Workers & Pages, and choose its workers.dev subdomain. Then run this again. Nothing was changed."
-    )
-  }
-  if (A.contains(codes, notAuthorized)) {
-    return Result.fail(
-      `Cloudflare answered ${notAuthorized} (not authorized): the previews' token may not read the account's workers.dev subdomain, which takes the Workers Scripts permission (Read, or the Write a deploy needs) on that account. Give the token Workers Scripts Write on the previews' account in the dashboard, then run this again. Nothing was changed.`
-    )
-  }
-  const words = A.map(answer.errors, (error) => `${error.code}: ${error.message}`)
-  return Result.fail(
-    `Cloudflare would not give the previews' account's workers.dev subdomain: ${A.isReadonlyArrayNonEmpty(words) ? A.join(words, "; ") : "no reason given"}. Nothing was changed.`
+const Subdomain = S.TaggedUnion({
+  Named: { subdomain: S.String.pipe(S.annotateKey({ description: "The name under workers.dev" })) },
+  Missing: {},
+  Unauthorized: {},
+  Failed: { errors: Answered.fields.errors }
+}).pipe($I.annoteSchema("Subdomain", { description: "The result of asking for the previews' workers.dev subdomain" }))
+
+const SubdomainAnswer = Answered.pipe(
+  S.decodeTo(
+    Subdomain,
+    SchemaTransformation.transform({
+      decode: ({ success, result, errors }) => {
+        const subdomain = O.fromNullishOr(result)
+        if (success && O.isSome(subdomain)) return Subdomain.cases.Named.make(subdomain.value)
+        const codes = A.map(errors, (error) => error.code)
+        if (A.contains(codes, noSubdomainYet)) return Subdomain.cases.Missing.make({})
+        if (A.contains(codes, notAuthorized)) return Subdomain.cases.Unauthorized.make({})
+        return Subdomain.cases.Failed.make({ errors })
+      },
+      encode: Subdomain.match({
+        Named: ({ subdomain }) => ({ success: true, result: { subdomain }, errors: [] }),
+        Missing: () => ({ success: false, errors: [{ code: noSubdomainYet, message: "" }] }),
+        Unauthorized: () => ({ success: false, errors: [{ code: notAuthorized, message: "" }] }),
+        Failed: ({ errors }) => ({ success: false, errors })
+      })
+    })
   )
-}
+)
+
+const saySubdomain = Subdomain.match({
+  Named: ({ subdomain }) =>
+    Result.succeed(`Cloudflare: the previews' account has its workers.dev subdomain, ${subdomain}.workers.dev.`),
+  Missing: () =>
+    Result.fail(
+      "The previews' account has no workers.dev subdomain yet, and Alchemy's state store and every preview and test stage live on one; without it the state store says only that the account cannot be accessed. Pick one in the Cloudflare dashboard: open the previews' account, Workers & Pages, and choose its workers.dev subdomain. Then run this again. Nothing was changed."
+    ),
+  Unauthorized: () =>
+    Result.fail(
+      `Cloudflare answered ${notAuthorized} (not authorized): the previews' token may not read the account's workers.dev subdomain, which takes the Workers Scripts permission (Read, or the Write a deploy needs) on that account. Give the token Workers Scripts Write on the previews' account in the dashboard, then run this again. Nothing was changed.`
+    ),
+  Failed: ({ errors }) => {
+    const words = A.map(errors, (error) => `${error.code}: ${error.message}`)
+    return Result.fail(
+      `Cloudflare would not give the previews' account's workers.dev subdomain: ${A.isReadonlyArrayNonEmpty(words) ? A.join(words, "; ") : "no reason given"}. Nothing was changed.`
+    )
+  }
+})
+
+/** What a run says of the previews' workers.dev subdomain, from Cloudflare's answer. */
+export const subdomainSaid = (answer: typeof Answered.Type): Result.Result<string, string> =>
+  S.decodeResult(SubdomainAnswer)(answer).pipe(
+    Result.mapError((cause) => cause.message),
+    Result.flatMap(saySubdomain)
+  )
 
 /**
  * Whether the previews' token works and is allowed what a deploy needs, and its account has the workers.dev
@@ -532,16 +560,16 @@ const tokenChecked = Effect.gen(function* () {
     const yes = yield* workstation.confirm("Go on with this token?")
     if (!yes) return yield* stop("Stopped at the previews' token. Nothing was changed.")
   }
-  const subdomain = yield* heard(Answered, subdomainCall, "Cloudflare's workers.dev subdomain question")
+  const subdomain = yield* heard(SubdomainAnswer, subdomainCall, "Cloudflare's workers.dev subdomain question")
   if (Result.isFailure(subdomain)) {
     return yield* stop(
       `Cloudflare could not be asked for the previews' account's workers.dev subdomain: ${subdomain.failure}. Nothing was changed.`
     )
   }
-  const said = subdomainSaid(subdomain.success)
+  const said = saySubdomain(subdomain.success)
   if (Result.isFailure(said)) return yield* stop(said.failure)
   yield* workstation.say(said.success)
-  return O.map(O.fromNullishOr(subdomain.success.result), (result) => `${result.subdomain}.workers.dev`)
+  return Subdomain.guards.Named(subdomain.success) ? O.some(`${subdomain.success.subdomain}.workers.dev`) : O.none()
 })
 
 const opFailed = (what: string, said: string) =>
@@ -577,7 +605,7 @@ const previewPassword = Effect.fn("InfraSetup.previewPassword")(function* (optio
   )
   const vaults = yield* heard(
     S.Array(Named),
-    { command: "op-human", args: ["vault", "list", "--format", "json"] },
+    toolCall({ command: "op-human", args: ["vault", "list", "--format", "json"] }),
     "`op-human vault list`",
     "that your 1Password account is signed in and may see its vaults"
   )
@@ -613,7 +641,7 @@ const previewPassword = Effect.fn("InfraSetup.previewPassword")(function* (optio
   })
   const items = heard(
     S.Array(Titled),
-    { command: "op-human", args: ["item", "list", "--vault", vault.id, "--format", "json"] },
+    toolCall({ command: "op-human", args: ["item", "list", "--vault", vault.id, "--format", "json"] }),
     "`op-human item list`",
     `that your account may read the vault "${vault.name}" (or name another with \`--vault\`)`
   ).pipe(
@@ -675,7 +703,7 @@ const gitHubLogin = Effect.fn("InfraSetup.gitHubLogin")(function* (options: Setu
   const workstation = yield* Workstation
   const login = Effect.gen(function* () {
     const answer = yield* workstation.ask("gh", ["api", "user", "--jq", ".login"])
-    return answer.code === 0 && Str.isNonEmpty(Str.trim(answer.stdout)) ? O.some(Str.trim(answer.stdout)) : O.none()
+    return answer.code === 0 ? S.decodeOption(S.Trim.check(S.isNonEmpty()))(answer.stdout) : O.none()
   })
   const first = yield* login
   if (O.isNone(first)) {
@@ -816,7 +844,7 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (given: SetupOption
   const steps = stepsFor(options.sizes)
   yield* Effect.reduce(
     steps,
-    (): Found => ({ ...nothingFound, previewByToken, previewSubdomain }),
+    () => initialFound({ previewByToken, previewSubdomain }),
     (found, step, index) =>
       workstation.say(`\nStep ${index + 1} of ${steps.length}: ${stepTitle(step)}.`).pipe(
         Effect.andThen(perform(options, found)(step)),

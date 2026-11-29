@@ -4,15 +4,15 @@
  *
  * @packageDocumentation
  */
+import { Manifest } from "../../Repo.schema.ts"
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { AffectsInput, AffectsPackage, affectsVerdict } from "./CheckAffects.schema.ts"
+import { AffectsInput, AffectsPackage, affectsRun, affectsSentence, affectsVerdict } from "./CheckAffects.schema.ts"
 
 /** Reads the files changed since the merge base of `base` and HEAD, the working tree's and untracked ones included. */
 export const checkAffects = Effect.fn("Check.affects")(function* (options: {
@@ -38,18 +38,15 @@ export const checkAffects = Effect.fn("Check.affects")(function* (options: {
   const changedFiles = A.filter(Str.split("\0")(`${diff.stdout}${untracked.stdout}`), Str.isNonEmpty)
   const workspaces = yield* repo.workspaces
   const packages = A.flatMap(workspaces, ({ dir, manifest }) =>
-    A.map(O.toArray(O.fromUndefinedOr(manifest.name)), (name) =>
+    A.map(O.toArray(manifest.name), (name) =>
       AffectsPackage.make({
         name,
         dir: repo.relative(dir, repo.root),
-        dependencies: A.flatMap(
-          [manifest.dependencies, manifest.devDependencies, manifest.peerDependencies],
-          (dependencies) => A.flatMap(O.toArray(O.fromUndefinedOr(dependencies)), R.keys)
-        )
+        dependencies: Manifest.dependencyNames(manifest)
       })
     )
   )
   const verdict = affectsVerdict(AffectsInput.make({ base: from, subjects, packages, changedFiles }))
-  yield* Console.log(`check:affects: ${verdict.sentence}`)
-  yield* Console.log(`run=${verdict.run}`)
+  yield* Console.log(`check:affects: ${affectsSentence(verdict)}`)
+  yield* Console.log(`run=${affectsRun(verdict)}`)
 })

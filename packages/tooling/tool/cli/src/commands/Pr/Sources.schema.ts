@@ -80,7 +80,10 @@ export class T3ThreadShow extends S.Opaque<T3ThreadShow, { readonly brand: uniqu
   S.Struct({ thread: T3Thread }).pipe(
     $I.annoteSchema("T3ThreadShow", { description: "The answer of `t3 thread show --json`" })
   )
-) {}
+) {
+  /** The JSON text read from this session source. */
+  static readonly json = S.fromJsonString(T3ThreadShow)
+}
 
 /**
  * `T3ThreadShow` as it is written.
@@ -104,7 +107,10 @@ export class ClaudeIndex extends S.Opaque<ClaudeIndex, { readonly brand: unique 
     name: S.String.pipe(S.annotateKey({ description: "The session's name" }), S.OptionFromOptionalNullOr),
     entrypoint: S.String.pipe(S.annotateKey({ description: "How the session was started" }), S.OptionFromOptionalNullOr)
   }).pipe($I.annoteSchema("ClaudeIndex", { description: "A live Claude Code session's index file" }))
-) {}
+) {
+  /** The JSON text read from this session source. */
+  static readonly json = S.fromJsonString(ClaudeIndex)
+}
 
 /**
  * `ClaudeIndex` as it is written.
@@ -128,7 +134,10 @@ export class ClaudeCustomTitle extends S.Opaque<ClaudeCustomTitle, { readonly br
   S.Struct({ customTitle: S.String.pipe(S.annotateKey({ description: "The title the session was given" })) }).pipe(
     $I.annoteSchema("ClaudeCustomTitle", { description: "A Claude Code session's title sidecar" })
   )
-) {}
+) {
+  /** The JSON text read from this session source. */
+  static readonly json = S.fromJsonString(ClaudeCustomTitle)
+}
 
 /**
  * `ClaudeCustomTitle` as it is written.
@@ -156,7 +165,10 @@ export class ClaudeTranscriptLine extends S.Opaque<ClaudeTranscriptLine, { reado
       )
     }).pipe(S.annotateKey({ description: "The message" }), S.OptionFromOptionalNullOr)
   }).pipe($I.annoteSchema("ClaudeTranscriptLine", { description: "A transcript line's kind and model" }))
-) {}
+) {
+  /** The JSON text read from this session source. */
+  static readonly json = S.fromJsonString(ClaudeTranscriptLine)
+}
 
 /**
  * `ClaudeTranscriptLine` as it is written.
@@ -186,7 +198,10 @@ export class CodexThreadRow extends S.Opaque<CodexThreadRow, { readonly brand: u
       S.OptionFromOptionalNullOr
     )
   }).pipe($I.annoteSchema("CodexThreadRow", { description: "A Codex thread's row, without its prompt" }))
-) {}
+) {
+  /** The JSON text read from this session source. */
+  static readonly json = CodexThreadRow.pipe(S.Array, S.fromJsonString)
+}
 
 /**
  * `CodexThreadRow` as it is written.
@@ -212,7 +227,10 @@ export class CodexIndexLine extends S.Opaque<CodexIndexLine, { readonly brand: u
     id: S.String.pipe(S.annotateKey({ description: "The thread's id" })),
     thread_name: S.String.pipe(S.annotateKey({ description: "The thread's name" }), S.OptionFromOptionalNullOr)
   }).pipe($I.annoteSchema("CodexIndexLine", { description: "A line of Codex's session index" }))
-) {}
+) {
+  /** The JSON text read from this session source. */
+  static readonly json = S.fromJsonString(CodexIndexLine)
+}
 
 /**
  * `CodexIndexLine` as it is written.

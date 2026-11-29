@@ -15,7 +15,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -47,7 +46,7 @@ const Report = S.Struct({
       message: S.String,
       // A failure vitest has no message for is given as null.
       assertionResults: S.Array(
-        S.Struct({ title: S.String, status: S.String, failureMessages: S.String.pipe(S.NullOr, S.Array) })
+        S.Struct({ title: S.String, status: S.String, failureMessages: S.String.pipe(S.OptionFromNullOr, S.Array) })
       )
     })
   )
@@ -318,7 +317,7 @@ describe("the scratchpad's templates", () => {
         // The failure says it in Verify's own words: the rule stands under "Checked", with why it is not proved.
         expect(
           A.join(
-            A.flatMap(cases, (test) => A.filter(test.failureMessages, P.isNotNull)),
+            A.flatMap(cases, (test) => A.getSomes(test.failureMessages)),
             "\n"
           )
         ).toContain(

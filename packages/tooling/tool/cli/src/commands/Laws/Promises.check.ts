@@ -52,6 +52,7 @@
  *
  * @packageDocumentation
  */
+import * as Match from "effect/Match"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -136,8 +137,6 @@ const isLeftOut = (file: string): boolean => A.some(promisesLeftOut, (path) => S
 /** The paths not read, as the output names them each time. */
 const notRead = `${A.join(promisesLeftOut, ", ")} are not read; the files in ${promisesLedger} are listed`
 
-const PromiseUseSchema = S.Literals(["async", "await", "new", "static", "type", "chain", "run", "value"])
-
 /**
  * What `laws promises` finds: nothing, or a refusal and each use; a listed file with none left; and what keeps it
  * from being sure.
@@ -156,7 +155,9 @@ export const PromiseFinding = S.TaggedUnion({
   },
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
-    use: PromiseUseSchema.pipe(S.annotateKey({ description: "What the use of a Promise is" }))
+    use: S.Literals(["async", "await", "new", "static", "type", "chain", "run", "value"]).pipe(
+      S.annotateKey({ description: "What the use of a Promise is" })
+    )
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of uses moved" })),
@@ -201,26 +202,29 @@ export const PromiseFinding = S.TaggedUnion({
 export type PromiseFinding = typeof PromiseFinding.Type
 
 /** What each use is, and what to write instead. */
-const insteadOf = (use: PromiseUse): string => {
-  switch (use) {
-    case "async":
-      return "an async function: write an Effect.fn, with Effect.tryPromise at the edge where a platform hands a Promise"
-    case "await":
-      return "an await: yield* an Effect in an Effect.fn"
-    case "new":
-      return "a new Promise: write Effect.async, Effect.callback or a Deferred"
-    case "static":
-      return "a call of Promise.*: write Effect.all, Effect.forEach, Effect.race or Effect.succeed"
-    case "type":
-      return "a Promise type: type the Effect, and let only an entry point hand a Promise to the platform"
-    case "chain":
-      return "a .then, .catch or .finally on a promise: write Effect.map, Effect.catch or Effect.ensuring"
-    case "run":
-      return "an Effect run as a Promise: run it at an entry point (promiseEntryPoints), or yield* it"
-    case "value":
-      return "Promise taken as a value, to be called or made under another name: write the Effect that does the work"
-  }
-}
+const insteadOf = Match.type<PromiseUse>().pipe(
+  Match.when(
+    "async",
+    () => "an async function: write an Effect.fn, with Effect.tryPromise at the edge where a platform hands a Promise"
+  ),
+  Match.when("await", () => "an await: yield* an Effect in an Effect.fn"),
+  Match.when("new", () => "a new Promise: write Effect.async, Effect.callback or a Deferred"),
+  Match.when("static", () => "a call of Promise.*: write Effect.all, Effect.forEach, Effect.race or Effect.succeed"),
+  Match.when(
+    "type",
+    () => "a Promise type: type the Effect, and let only an entry point hand a Promise to the platform"
+  ),
+  Match.when(
+    "chain",
+    () => "a .then, .catch or .finally on a promise: write Effect.map, Effect.catch or Effect.ensuring"
+  ),
+  Match.when("run", () => "an Effect run as a Promise: run it at an entry point (promiseEntryPoints), or yield* it"),
+  Match.when(
+    "value",
+    () => "Promise taken as a value, to be called or made under another name: write the Effect that does the work"
+  ),
+  Match.exhaustive
+)
 
 /**
  * The line each finding prints.
@@ -305,7 +309,7 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (files: ReadonlyArra
   const places = A.map(report.value.diagnostics, (diagnostic): TypedPlace => ({
     file: diagnostic.filename,
     line: A.match(diagnostic.labels, { onEmpty: () => 0, onNonEmpty: ([first]) => first.span.line }),
-    note: `${Str.trim(diagnostic.message)}${O.match(O.fromUndefinedOr(diagnostic.code), { onNone: () => "", onSome: (code) => ` (${code})` })}`
+    note: `${Str.trim(diagnostic.message)}${O.match(diagnostic.code, { onNone: () => "", onSome: (code) => ` (${code})` })}`
   }))
   return { places, problems: A.appendAll(skipped, A.flatten(comments)) }
 })

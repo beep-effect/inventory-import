@@ -53,14 +53,11 @@ export const checkChanged = Effect.fn("Check.changed")(function* (args: Readonly
     return yield* RepoError.make({ path: "package.json", message: "The root check script is missing" })
   const workspaces = yield* repo.workspaces
   const packages = A.flatMap(workspaces, ({ manifest }) =>
-    A.map(O.toArray(O.fromUndefinedOr(manifest.name)), (name) =>
+    A.map(O.toArray(manifest.name), (name) =>
       CheckPackage.make({
         name,
         scripts: R.keys(manifest.scripts),
-        dependencies: A.flatMap(
-          [manifest.dependencies, manifest.devDependencies, manifest.peerDependencies],
-          (dependencies) => A.flatMap(O.toArray(O.fromUndefinedOr(dependencies)), R.keys)
-        )
+        dependencies: Manifest.dependencyNames(manifest)
       })
     )
   )

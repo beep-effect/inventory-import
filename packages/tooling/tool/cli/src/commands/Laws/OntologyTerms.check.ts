@@ -29,6 +29,7 @@
  *
  * @packageDocumentation
  */
+import * as P from "effect/Predicate"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -195,10 +196,10 @@ const leaves = (target: unknown): ReadonlyArray<string> => {
   const found: Array<string> = []
   const left: Array<unknown> = [target]
   for (let next = left.pop(); next !== undefined; next = left.pop()) {
-    if (typeof next === "string") found.push(next)
+    if (P.isString(next)) found.push(next)
     else if (A.isArray(next)) left.push(...next)
     // The `types` condition names what the type-check reads, never the file that is loaded.
-    else if (typeof next === "object" && next !== null) {
+    else if (P.isObject(next)) {
       left.push(
         ...A.map(
           A.filter(R.toEntries(next), ([condition]) => condition !== "types"),
@@ -226,7 +227,7 @@ const targetsOf = (map: Readonly<Record<string, ReadonlyArray<string>>>, name: s
   })
 
 const asMap = (value: unknown): Readonly<Record<string, ReadonlyArray<string>>> =>
-  typeof value === "object" && value !== null && !A.isArray(value) ? R.map(value, leaves) : {}
+  P.isObject(value) ? R.map(value, leaves) : {}
 
 /** The files a path may name: itself, with a TypeScript ending, with `.js` read as `.ts`, or its `index`. */
 const candidates = (path: string): ReadonlyArray<string> => [
@@ -283,7 +284,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
         O.map(decoded, (manifest) => ({
           folder: folderOf(file),
           name: O.fromUndefinedOr(manifest.name),
-          exports: typeof manifest.exports === "string" ? { ".": [manifest.exports] } : asMap(manifest.exports),
+          exports: P.isString(manifest.exports) ? { ".": [manifest.exports] } : asMap(manifest.exports),
           imports: asMap(manifest.imports)
         }))
       ),
@@ -296,7 +297,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
         // Only a configuration in the repository is followed: one a package ships has no alias of ours.
         parents: A.map(
           A.filter(
-            config.extends === undefined ? [] : typeof config.extends === "string" ? [config.extends] : config.extends,
+            config.extends === undefined ? [] : P.isString(config.extends) ? [config.extends] : config.extends,
             Str.startsWith(".")
           ),
           (parent) => fromRoot(folderOf(file), Str.endsWith(".json")(parent) ? parent : `${parent}.json`)

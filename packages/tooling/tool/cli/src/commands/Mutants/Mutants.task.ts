@@ -31,7 +31,6 @@ import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -430,7 +429,7 @@ const readReport = (
         stories: []
       }
     }
-    const said = (test: (typeof failed)[number]) => A.filter(test.failureMessages, P.isString)
+    const said = (test: (typeof failed)[number]) => A.getSomes(test.failureMessages)
     const late = A.filter(failed, (test) => Str.includes(timedOut)(A.join(said(test), " ")))
     const real = A.filter(failed, (test) => !A.contains(late, test))
     const isProof = normalize(result.name) === proof.path
@@ -806,13 +805,15 @@ export const mutants = Effect.fn("Mutants.mutants")(function* (flags: MutantsFla
           if (Result.isFailure(changed)) return Trial.cases.NotApplied.make({ key: name, reason: changed.failure })
           yield* repo.write(target, changed.success)
         }
-        const answer = yield* vitest.run({
-          copy,
-          files: [proof, ...file.stories],
-          nice: flags.nice,
-          limit: flags.timeout
-        })
-        const notes = answer.stopped ? [`stopped after ${flags.timeout} s`] : []
+        const answer = yield* vitest.run(
+          Vitest.Request.make({
+            copy,
+            files: [proof, ...file.stories],
+            nice: flags.nice,
+            limit: flags.timeout
+          })
+        )
+        const notes = Vitest.Answer.guards.Stopped(answer) ? [`stopped after ${flags.timeout} s`] : []
         const ran = yield* took
         const asked = (path: string): Asked => ({ path: repo.normalize(repo.join(copy, path)), name: path })
         return O.match(answer.report, {
@@ -833,13 +834,13 @@ export const mutants = Effect.fn("Mutants.mutants")(function* (flags: MutantsFla
               ...(A.isReadonlyArrayNonEmpty(read.nonePassed)
                 ? [`no test passed in ${A.join(read.nonePassed, ", ")}`]
                 : []),
-              ...(O.contains(answer.exit, 0)
+              ...(Vitest.Answer.guards.Completed(answer) && answer.exit === 0
                 ? []
                 : [
-                    O.match(answer.exit, {
-                      onNone: () => "vitest ended with no code",
-                      onSome: (code) => `vitest ended with code ${code}`
-                    })
+                    Vitest.Answer.match({
+                      Stopped: () => "vitest ended with no code",
+                      Completed: ({ exit }) => `vitest ended with code ${exit}`
+                    })(answer)
                   ])
             ]
             return A.isReadonlyArrayEmpty(unproven)

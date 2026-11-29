@@ -355,7 +355,7 @@ export const noteText = (options: { readonly name: string; readonly note: Note; 
   )
 
 /** The part of a tsconfig file the scan reads. */
-const Included = S.Struct({ include: S.String.pipe(S.Array, S.optionalKey) })
+const Included = S.Struct({ include: S.Array(S.String).pipe(S.withDecodingDefaultKey(Effect.succeed([]))) })
 
 // What the projects of one workspace read: the `include` of every tsconfig file in its folder, each entry absolute. A
 // folder ends in a slash and stands for everything under it (`src`, and `src/**/*.ts` cut at its first `*`); a file
@@ -369,7 +369,7 @@ const includedBy = Effect.fnUntraced(function* (dir: string) {
     Effect.fnUntraced(function* (config) {
       const text = yield* repo.text(config.path)
       const decoded = yield* decodeJsonc(Included)(config.path, text)
-      return decoded.include ?? []
+      return decoded.include
     }),
     { concurrency: 1 }
   )

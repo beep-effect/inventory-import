@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+import * as O from "effect/Option"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -68,7 +69,7 @@ export const exactExports = Effect.fn("Exports.exactExports")(function* () {
   const repo = yield* Repo
   const root = repo.cwd
   const manifest = yield* repo.json(Manifest)(repo.join(root, "package.json"))
-  const entries = R.toEntries(manifest.exports ?? {})
+  const entries = R.toEntries(manifest.exports)
   const wrong = yield* Effect.forEach(
     entries,
     Effect.fnUntraced(function* ([key, target]) {
@@ -98,7 +99,7 @@ export const exactExports = Effect.fn("Exports.exactExports")(function* () {
     { concurrency: 1 }
   )
   const problems = A.appendAll(A.flatten(wrong), A.flatten(unlisted))
-  const name = String(manifest.name)
+  const name = O.getOrElse(manifest.name, () => "undefined")
   return A.isArrayNonEmpty(problems)
     ? A.prepend<ExportsFinding, ExportsFinding>(problems, ExportsFinding.cases.Refused.make({ name }))
     : A.of<ExportsFinding>(ExportsFinding.cases.Exact.make({ name, entries: entries.length }))

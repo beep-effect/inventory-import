@@ -11,6 +11,7 @@
  *
  * @packageDocumentation
  */
+import * as Match from "effect/Match"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { dual } from "effect/Function"
@@ -130,7 +131,7 @@ const referenceUse = (placed: Placed): O.Option<PromiseUse> =>
       if (A.contains(naming, key) || parent.type === "TSTypeReference" || parent.type === "TSQualifiedName") {
         return O.none()
       }
-      return O.some("value")
+      return O.some<PromiseUse>("value")
     }
   })
 
@@ -143,7 +144,7 @@ const useOf: {
   if (isPromise(node)) return referenceUse(placed)
   // `runPromise` itself, called or not: `pipe(effect, Effect.runPromise)`, `const run = Effect.runPromise`.
   if (node.type === "MemberExpression" && O.exists(propertyOf(node), (name) => isPromiseRunner(name))) {
-    return O.some("run")
+    return O.some<PromiseUse>("run")
   }
   if (
     O.exists(nameOf(node), (name) => isPromiseRunner(name)) &&
@@ -153,51 +154,55 @@ const useOf: {
         !(parent.type === "MemberExpression" && key === "property") && !A.contains(naming, key)
     })
   ) {
-    return O.some("run")
+    return O.some<PromiseUse>("run")
   }
-  switch (node.type) {
+  return Match.value(node.type).pipe(
     // A runner imported by name, under any name (`runPromise as go`): the name it is imported under does not matter.
-    case "ImportSpecifier":
-      return O.exists(specifierName(node["imported"]), isPromiseRunner) ? O.some("run") : O.none()
+    Match.when("ImportSpecifier", () =>
+      O.exists(specifierName(node["imported"]), isPromiseRunner) ? O.some<PromiseUse>("run") : O.none()
+    ),
     // `export { runPromise as runApp } from "effect/Effect"`: passed on to another module under any name.
-    case "ExportSpecifier":
-      return O.exists(specifierName(node["local"]), isPromiseRunner) ? O.some("run") : O.none()
+    Match.when("ExportSpecifier", () =>
+      O.exists(specifierName(node["local"]), isPromiseRunner) ? O.some<PromiseUse>("run") : O.none()
+    ),
     // `const { runPromise: go } = Effect`, from a runtime too: taken out of an object under another name.
-    case "ObjectPattern":
-      return A.some(nodesIn(node["properties"]), (property) => O.exists(nameOf(property["key"]), isPromiseRunner))
-        ? O.some("run")
+    Match.when("ObjectPattern", () =>
+      A.some(nodesIn(node["properties"]), (property) => O.exists(nameOf(property["key"]), isPromiseRunner))
+        ? O.some<PromiseUse>("run")
         : O.none()
+    ),
     // `const { Promise: Q } = globalThis`: Promise taken out of the global object under another name.
-    case "VariableDeclarator":
-      return isNode(node["id"]) &&
-        node["id"].type === "ObjectPattern" &&
-        O.exists(nameOf(node["init"]), (name) => A.contains(globalObjects, name)) &&
-        A.some(nodesIn(node["id"]["properties"]), (property) =>
-          O.exists(nameOf(property["key"]), (name) => name === "Promise")
-        )
-        ? O.some("value")
+    Match.when("VariableDeclarator", () =>
+      isNode(node["id"]) &&
+      node["id"].type === "ObjectPattern" &&
+      O.exists(nameOf(node["init"]), (name) => A.contains(globalObjects, name)) &&
+      A.some(nodesIn(node["id"]["properties"]), (property) =>
+        O.exists(nameOf(property["key"]), (name) => name === "Promise")
+      )
+        ? O.some<PromiseUse>("value")
         : O.none()
-    case "FunctionDeclaration":
-    case "FunctionExpression":
-    case "ArrowFunctionExpression":
-      return node["async"] === true ? O.some("async") : O.none()
-    case "AwaitExpression":
-      return O.some("await")
-    case "ForOfStatement":
-      return node["await"] === true ? O.some("await") : O.none()
-    case "TSTypeReference":
-      return O.exists(nameOf(node["typeName"]), (name) => A.contains(promiseNames, name)) ? O.some("type") : O.none()
-    case "CallExpression":
-      return O.flatMap(memberCalled(node), ({ name, object }): O.Option<PromiseUse> => {
+    ),
+    Match.whenOr("FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", () =>
+      node["async"] === true ? O.some<PromiseUse>("async") : O.none()
+    ),
+    Match.when("AwaitExpression", () => O.some<PromiseUse>("await")),
+    Match.when("ForOfStatement", () => (node["await"] === true ? O.some<PromiseUse>("await") : O.none())),
+    Match.when("TSTypeReference", () =>
+      O.exists(nameOf(node["typeName"]), (name) => A.contains(promiseNames, name))
+        ? O.some<PromiseUse>("type")
+        : O.none()
+    ),
+    Match.when("CallExpression", () =>
+      O.flatMap(memberCalled(node), ({ name, object }): O.Option<PromiseUse> => {
         // A member of `Promise` is said once, where `Promise` is read; `runPromise` where it is named.
         if (isPromise(object) || isPromiseRunner(name)) return O.none()
         if (!A.contains(chained, name)) return O.none()
         // A module's member (`Effect.catch`, `Story.then`) is no promise's.
         return O.exists(nameOf(object), (on) => A.contains(imported, on)) ? O.none() : O.some("chain")
       })
-    default:
-      return O.none()
-  }
+    ),
+    Match.orElse(() => O.none())
+  )
 })
 
 const byLine: Order.Order<PromiseAt> = Order.mapInput(Order.Number, (found: PromiseAt) => found.line)

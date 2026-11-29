@@ -12,35 +12,10 @@ import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { literally } from "../../Sync.rules.ts"
-import { patchesFolder, readPatch } from "./Patches.schema.ts"
-import type { PatchHeader, PatchRead } from "./Patches.schema.ts"
+import { patchInventory, patchesFolder, readPatch } from "./Patches.schema.ts"
+import type { PatchHeader, PatchSet, Refused } from "./Patches.schema.ts"
 
-/** One patch file: one defect. */
-export interface PatchFile {
-  /** Its file name, which orders it among its package's patches (`01-computed-instance-id.patch`). */
-  readonly name: string
-  /** Its path from the root. */
-  readonly file: string
-  readonly absolute: string
-  readonly text: string
-  readonly read: PatchRead
-}
-
-/** The patches of one package: a folder of them, and the file bun reads beside it. */
-export interface PatchSet {
-  /** The folder's name (`alchemy-domain`). */
-  readonly name: string
-  /** The file bun reads, from the root (`packages/patches/alchemy-domain.patch`). */
-  readonly built: string
-  readonly patches: ReadonlyArray<PatchFile>
-}
-
-/** Everything under the patches workspace: each package's patches, and every file bun could be given. */
-export interface Patches {
-  readonly sets: ReadonlyArray<PatchSet>
-  /** The `.patch` files beside the folders, from the root. */
-  readonly builtFiles: ReadonlyArray<string>
-}
+export type { PatchFile, PatchSet, Patches, Refused } from "./Patches.schema.ts"
 
 const isPatch = Str.endsWith(".patch")
 const byName = Order.mapInput(Order.String, (entry: { readonly name: string }) => entry.name)
@@ -75,21 +50,21 @@ export const readPatches = Effect.fn("Patches.readPatches")(function* () {
         files,
         Effect.fnUntraced(function* (entry) {
           const text = yield* repo.text(entry.path)
-          return {
+          return patchInventory.file({
             name: entry.name,
             file: `${patchesFolder}/${folder.name}/${entry.name}`,
             absolute: entry.path,
             text,
             read: readPatch(text)
-          } satisfies PatchFile
+          })
         }),
         { concurrency: 1 }
       )
-      return { name: folder.name, built: `${patchesFolder}/${folder.name}.patch`, patches } satisfies PatchSet
+      return patchInventory.set({ name: folder.name, built: `${patchesFolder}/${folder.name}.patch`, patches })
     }),
     { concurrency: 1 }
   )
-  return {
+  return patchInventory.read({
     sets: A.filter(sets, (set) => A.isReadonlyArrayNonEmpty(set.patches)),
     builtFiles: A.map(
       A.sort(
@@ -98,7 +73,7 @@ export const readPatches = Effect.fn("Patches.readPatches")(function* () {
       ),
       (entry) => `${patchesFolder}/${entry.name}`
     )
-  } satisfies Patches
+  })
 })
 
 /**
@@ -215,12 +190,6 @@ export const gitApply = Effect.fn("Patches.gitApply")(function* (
   })
 })
 
-/** The first patch of a package that does not apply in a folder, with what git said; none when every one does. */
-export interface Refused {
-  readonly patch: PatchFile
-  readonly said: string
-}
-
 /**
  * Applies a package's patches in a folder, one after another, as bun does. It stops at the first that does not
  * apply and names it.
@@ -236,7 +205,7 @@ export const applyEach = Effect.fn("Patches.applyEach")(function* (set: PatchSet
         ? Effect.succeed(refused)
         : gitApply(dir, [], patch.absolute).pipe(
             Effect.map((answer) =>
-              answer.code === 0 ? O.none<Refused>() : O.some<Refused>({ patch, said: firstLine(answer.stderr) })
+              answer.code === 0 ? O.none<Refused>() : patchInventory.refused({ patch, said: firstLine(answer.stderr) })
             )
           )
   )

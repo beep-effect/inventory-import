@@ -451,7 +451,7 @@ export const parsedAs = ({ file, source }: { readonly file: string; readonly sou
   return {
     program: tree,
     comments: result.comments,
-    failed: O.fromUndefinedOr(parseFailure(result.errors))
+    failed: parseFailure(result.errors)
   }
 }
 

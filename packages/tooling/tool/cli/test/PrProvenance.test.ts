@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import { stampContext } from "../src/commands/Pr/Provenance.rules.ts"
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -42,17 +43,18 @@ const facts = (fields: Partial<Parameters<typeof SessionFacts.make>[0]> = {}) =>
     ...fields
   })
 
-const context = (fields: Partial<StampContext> = {}): StampContext => ({
-  pr: O.some(42),
-  branch: "quality/step-5-transitions",
-  workspace: "inventory-import",
-  packets: O.some(packetsOf(["goals/quality/PLAN.md"])),
-  facts: facts(),
-  role: "opened",
-  titles: true,
-  now: at(0),
-  ...fields
-})
+const context = (fields: Partial<StampContext> = {}): StampContext =>
+  stampContext({
+    pr: O.some(42),
+    branch: "quality/step-5-transitions",
+    workspace: "inventory-import",
+    packets: O.some(packetsOf(["goals/quality/PLAN.md"])),
+    facts: facts(),
+    role: "opened",
+    titles: true,
+    now: at(0),
+    ...fields
+  })
 
 const footerOf = (sessions: ReadonlyArray<Session>, fields: Partial<Parameters<typeof Footer.make>[0]> = {}) =>
   Footer.make({
