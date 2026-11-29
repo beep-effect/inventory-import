@@ -14,8 +14,21 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as SemVer from "effect/SemVer"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { mapFileError } from "../IdiomIndex/IdiomIndex.errors.ts"
+import type { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+import type { IdiomIndexDrift } from "../IdiomIndex/IdiomIndex.schema.ts"
+import { IdiomIndexDirectory } from "../IdiomIndex/IdiomIndex.schema.ts"
 import { diffIdiomIndexDirectory, writeIdiomIndexDirectory } from "../IdiomIndex/IdiomIndex.task.ts"
 import { EffectIdiomsError } from "./EffectIdioms.errors.ts"
+import { effectModuleTableProblems } from "./EffectIdioms.rules.ts"
+import type {
+  EffectInstalledModule,
+  EffectInstalledModules,
+  EffectModuleTables,
+  EffectNeed
+} from "./EffectIdioms.schema.ts"
 import { EffectModuleEntry, EffectModuleExclusion, EffectModuleIndex } from "./EffectIdioms.schema.ts"
 import {
   EFFECT_MODULE_INDEX_DIRECTORY,
@@ -23,19 +36,6 @@ import {
   renderEffectModuleIndexFiles
 } from "./EffectIdiomsRender.rules.ts"
 import { EFFECT_MODULE_TABLES } from "./EffectModuleNeeds.data.ts"
-import type { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
-import type {
-  EffectInstalledModule,
-  EffectInstalledModules,
-  EffectModuleTables,
-  EffectNeed
-} from "./EffectIdioms.schema.ts"
-
-import { mapFileError } from "../IdiomIndex/IdiomIndex.errors.ts"
-import { IdiomIndexDirectory } from "../IdiomIndex/IdiomIndex.schema.ts"
-import type { IdiomIndexDrift } from "../IdiomIndex/IdiomIndex.schema.ts"
-import type { RepoError } from "../../Cli.errors.ts"
-import { effectModuleTableProblems } from "./EffectIdioms.rules.ts"
 
 type IndexServices = FileSystem.FileSystem | Path.Path
 type SliceRead = Effect.Effect<string, RepoError, IndexServices>

@@ -1,10 +1,11 @@
-import * as O from "effect/Option"
-
 /**
  * What adding a person comes to when it adds nobody, and when an add asked again is the same add.
  *
  * @packageDocumentation
  */
+
+import * as O from "effect/Option"
+
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"

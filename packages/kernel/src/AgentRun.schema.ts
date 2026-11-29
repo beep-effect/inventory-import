@@ -3,11 +3,13 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
-import { $KernelId } from "./internal/identity.ts"
-import { hasRole, Role } from "./Role.schema.ts"
+
+import { Role, hasRole } from "./Role.schema.ts"
 import { aboutClass, aboutProperty } from "./Terms.rules.ts"
 import { DisplayName } from "./Text.schema.ts"
+import { $KernelId } from "./internal/identity.ts"
 
 const $I = $KernelId.create("AgentRun")
 

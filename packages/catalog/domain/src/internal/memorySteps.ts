@@ -1,10 +1,11 @@
-import * as A from "effect/Array"
 /**
  * The confirm and the take-back in memory, each as one pure step from a state to the next, as each is one atomic
  * batch on D1. Its package's own: `Catalog.memory.ts`'s import store runs them.
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 

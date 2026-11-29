@@ -1,10 +1,11 @@
-import * as S from "effect/Schema"
-
 /**
  * An upload that has not finished, as stored, without its pieces.
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
 /** An upload that has not finished: who started it, what file, and how many rows in how many pieces will follow. */

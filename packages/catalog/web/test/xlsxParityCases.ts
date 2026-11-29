@@ -3,13 +3,15 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { builtCases, fixtureNames } from "./xlsxCorpus.ts"
+
 import type { XlsxCase } from "./xlsxCorpus.ts"
+import { builtCases, fixtureNames } from "./xlsxCorpus.ts"
 
 /** The sheets of each fixture, as the fixtures hold them: every one is a case of its own. */
 const sheetsOf: { readonly [name: string]: ReadonlyArray<string> } = {

@@ -1,10 +1,11 @@
-import * as S from "effect/Schema"
-
 /**
  * What one edit of an item by hand did, as the items' store answers it.
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
 /**

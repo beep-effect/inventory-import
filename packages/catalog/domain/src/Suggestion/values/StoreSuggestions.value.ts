@@ -1,10 +1,11 @@
-import * as S from "effect/Schema"
-
 /**
  * New suggestions for one import and the audit line of the request that made them: stored together or not at all.
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"

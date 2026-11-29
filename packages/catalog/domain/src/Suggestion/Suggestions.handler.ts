@@ -1,3 +1,14 @@
+/**
+ * SUGGEST WHAT THE RULES CANNOT. For an open import, a model (or the fixed rules when there is no model, or the day's
+ * model calls are used) suggests a name for a row with none, a category for a row whose category is not listed, and
+ * a file column for a field no heading matched. The one thing not to break: a model proposes and never writes. Every
+ * answer passes the guard in `Suggest.rules.ts`, which sets the confidence and the evidence itself, and is only
+ * stored as a suggestion: no item and no decision is touched, and the review shows each one as a proposal the
+ * person accepts or rejects. One call is taken from the organization's allowance before the model is asked.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -14,16 +25,6 @@ import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id
 import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { asAgent } from "@inventory/kernel/Agent"
-/**
- * SUGGEST WHAT THE RULES CANNOT. For an open import, a model (or the fixed rules when there is no model, or the day's
- * model calls are used) suggests a name for a row with none, a category for a row whose category is not listed, and
- * a file column for a field no heading matched. The one thing not to break: a model proposes and never writes. Every
- * answer passes the guard in `Suggest.rules.ts`, which sets the confidence and the evidence itself, and is only
- * stored as a suggestion: no item and no decision is touched, and the review shows each one as a proposal the
- * person accepts or rejects. One call is taken from the organization's allowance before the model is asked.
- *
- * @packageDocumentation
- */
 /** The agent that suggests. It only proposes, and the most it may do is what an editor may do. */
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId } from "@inventory/kernel/Ids"

@@ -1,11 +1,12 @@
-import type * as Result from "effect/Result"
-import * as S from "effect/Schema"
-
 /**
  * What an admin may ask about an organization's people, and what adding a person comes to.
  *
  * @packageDocumentation
  */
+
+import type * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
 import { Role } from "@inventory/kernel/Role"
 
 import { $AccessContractId } from "../internal/identity.ts"

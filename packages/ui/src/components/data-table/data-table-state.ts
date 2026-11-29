@@ -13,13 +13,15 @@
  *
  * @packageDocumentation
  */
+
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import * as Str from "effect/String"
+
 import * as React from "react"
 
 import { stringify } from "@inventory/ui/Json"

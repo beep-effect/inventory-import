@@ -1,7 +1,12 @@
-// A take-back of an import confirmed twice (155 items, then one more after an answer): its result and its audit
-// line count every item it removed across both confirms, read from what was stored. And a row with two problems
-// names both in its reason. And a take-back of an import that replaced a stored item puts it back as it was, unless
-// someone changed it after the replace: then it is kept and named.
+/**
+ * A take-back of an import confirmed twice (155 items, then one more after an answer): its result and its audit
+ * line count every item it removed across both confirms, read from what was stored. And a row with two problems
+ * names both in its reason. And a take-back of an import that replaced a stored item puts it back as it was, unless
+ * someone changed it after the replace: then it is kept and named.
+ *
+ * @packageDocumentation
+ */
+
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

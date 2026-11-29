@@ -4,20 +4,22 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { maxSaid, said } from "@inventory/catalog-domain/Review/CellReading.rules"
-import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
-import { confirmPlan, fitted, maxSentence } from "@inventory/catalog-domain/Confirm/Confirm.rules"
-import { maxRowsNamed, review, noHistory } from "@inventory/catalog-domain/Review/Review.rules"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { confirmPlan, fitted, maxSentence } from "@inventory/catalog-domain/Confirm/Confirm.rules"
+import { maxSaid, said } from "@inventory/catalog-domain/Review/CellReading.rules"
+import { maxRowsNamed, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 
 // The sample file's own headings, one for each field of an item.
 const headings = [

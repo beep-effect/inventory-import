@@ -1,12 +1,3 @@
-import * as A from "effect/Array"
-import { dual, identity } from "effect/Function"
-import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as O from "effect/Option"
-import * as Order from "effect/Order"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
-
 /**
  * What a row's decision is now, read from the review's instances. The model holds no such thing: a row's own instance
  * holds only its own acts, and an act on a group of rows is one instance of its own. A row reads as its own decision,
@@ -18,6 +9,16 @@ import * as S from "effect/Schema"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import { dual, identity } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
 import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import {
   RowPlace,

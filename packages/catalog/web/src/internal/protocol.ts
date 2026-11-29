@@ -1,6 +1,3 @@
-import * as Data from "effect/Data"
-import * as S from "effect/Schema"
-
 /**
  * What the upload screen and its reader worker say to each other. Requests cross in the schema's encoded form and
  * are decoded by the worker. Heads and chunks are likewise encoded before the clone and decoded by the page.
@@ -8,6 +5,10 @@ import * as S from "effect/Schema"
  *
  * @packageDocumentation
  */
+
+import * as Data from "effect/Data"
+import * as S from "effect/Schema"
+
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"

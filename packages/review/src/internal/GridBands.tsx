@@ -4,28 +4,32 @@
  *
  * @packageDocumentation
  */
-import { TotalCells } from "../ReviewDraft.rules.ts"
-import { Entry } from "../ReviewRegion.schema.ts"
-import { CircleHelpIcon, SparklesIcon } from "lucide-react"
-import type * as React from "react"
-import type { GroupActions } from "../ReviewRegion.atoms.ts"
-import { cn } from "cn"
+
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
+import { cn } from "cn"
+import { CircleHelpIcon, SparklesIcon } from "lucide-react"
+import type * as React from "react"
+
 import { sourceWordsFor } from "@inventory/ui/ProposalSource"
 import { StatusPill } from "@inventory/ui/StatusPill"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { ButtonGroup } from "@inventory/ui/components/button-group"
 import { StickyTableBand } from "@inventory/ui/components/sticky-table"
-import { choicesOf, shownWith, groupUse, inSentence, rowsWord, valueWords } from "../ReviewDraft.rules.ts"
-import { CellValue, codeFace, EditForm, GroupChange, Overlay, Reason } from "./parts.tsx"
-import { ReviewColumn } from "../ReviewRegion.schema.ts"
+
+import { TotalCells } from "../ReviewDraft.rules.ts"
+import { choicesOf, groupUse, inSentence, rowsWord, shownWith, valueWords } from "../ReviewDraft.rules.ts"
+import type { GroupActions } from "../ReviewRegion.atoms.ts"
 import type { FixGroup, RowView } from "../ReviewRegion.schema.ts"
+import { Entry } from "../ReviewRegion.schema.ts"
+import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { actionsChrome, cellText, xsButton } from "./GridWidths.rules.ts"
+import { CellValue, EditForm, GroupChange, Overlay, Reason, codeFace } from "./parts.tsx"
 
 /** The columns with no room in the table at this width, under their row: each label and its value, change and all. */
 /** An empty cell that takes a default when imported: the default, quieter, and said to be one ("0 EA, default"). */

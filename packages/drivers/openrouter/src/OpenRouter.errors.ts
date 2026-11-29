@@ -3,7 +3,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { ModelTrouble } from "./OpenRouter.schema.ts"
 import { $OpenrouterId } from "./internal/identity.ts"
 

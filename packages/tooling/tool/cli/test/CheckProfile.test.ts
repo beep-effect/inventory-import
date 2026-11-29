@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -14,6 +15,9 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+
+import { Repo } from "../src/Repo.service.ts"
+import { profileFacts } from "../src/commands/Check/CheckProfile.command.ts"
 import {
   AlwaysRunPath,
   ChangeKind,
@@ -24,19 +28,17 @@ import {
   ProfilePackage,
   TaskRead,
   alwaysRun,
-  changeProfile,
-  documentsOnly,
-  jobs,
-  unreadableProfile,
   alwaysRunLabel,
   alwaysRunMatch,
+  changeProfile,
+  documentsOnly,
   installChanged,
   isDocument,
   isDocumentIn,
-  runsEverything
+  jobs,
+  runsEverything,
+  unreadableProfile
 } from "../src/commands/Check/CheckProfile.schema.ts"
-import { profileFacts } from "../src/commands/Check/CheckProfile.command.ts"
-import { Repo } from "../src/Repo.service.ts"
 
 const label = (path: string) => O.getOrElse(O.map(alwaysRunMatch(path), alwaysRunLabel), () => "none")
 

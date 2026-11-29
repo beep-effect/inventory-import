@@ -1,3 +1,10 @@
+/**
+ * What the review proposes for a cell that could be read another way: a stored suggestion, or a rule's one reading.
+ * Its package's own: `Review.rules.ts` asks `proposeFor`, and `review` decides what a proposal does to a row.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -10,12 +17,6 @@ import {
   suggestionFits
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
-/**
- * What the review proposes for a cell that could be read another way: a stored suggestion, or a rule's one reading.
- * Its package's own: `Review.rules.ts` asks `proposeFor`, and `review` decides what a proposal does to a row.
- *
- * @packageDocumentation
- */
 import { Field, fieldWords } from "@inventory/catalog-contract/values/Field.value"
 
 import { plural } from "../../Words.rules.ts"

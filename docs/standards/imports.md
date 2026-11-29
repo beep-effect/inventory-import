@@ -45,22 +45,23 @@ import { Member } from "@inventory/kernel/Member"
 import { columnsOf } from "./internal/importColumns.ts"
 ```
 
-The layers read top to bottom are the dependency direction `laws boundaries` holds. oxfmt is pinned exactly in the root catalog, so the
-order changes only in a pull request that upgrades it, and the Edit/Write hook formats each file an agent writes (both to build). Checked by `bun run format:check`
-(to build); `bun run format` repairs it.
+The layers read top to bottom are the dependency direction `laws boundaries` holds. oxfmt is pinned exactly in the
+root catalog (`"oxfmt": "0.80.0"`), so the order changes only in a pull request that upgrades it, and the Edit/Write
+hook (`bun run beep laws format-hook`) formats each file an agent writes. The layers are `sortImports` in `.oxfmtrc.json`.
+Checked by `bun run format:check`, part of `bun run check`; `bun run format` repairs it.
 
 ## IM-2. A blank line after the module header
 
 The JSDoc header of a module ([idioms.md](idioms.md), ID-2) is followed by a blank line before the first import.
 oxfmt keeps a comment with the import under it, so a header with no blank line moves down when its first import
-does. Checked by `laws module-headers` (to build).
+does. Checked by `laws module-headers` (`module-headers:check`), which names the header's last line.
 
 ## IM-3. The names in braces are sorted
 
 `import { MemberId, OrganizationId } from "@inventory/kernel/Ids"`, case first, as the lines are. Checked by oxlint's
 `sort-imports` (`ignoreDeclarationSort`: the lines are IM-1's) in `.oxlintrc.sort-imports.jsonc`
-(`bun run sort-imports:check`; `bun run sort-imports:fix` repairs it), part of `bun run check` from the pull request
-that sorts the names (to build). oxfmt's `sortImports` orders the lines and leaves the names in braces alone.
+(`bun run sort-imports:check`; `bun run sort-imports:fix` repairs it), part of `bun run check`. A comment inside the
+braces stops `--fix`, which then leaves the import for a person. oxfmt's `sortImports` orders the lines and leaves the names in braces alone.
 
 ## IM-4. A test imports its package by name
 

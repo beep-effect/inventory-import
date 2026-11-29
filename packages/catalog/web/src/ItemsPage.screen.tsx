@@ -1,3 +1,10 @@
+/**
+ * This page shows the catalog and its search, filters and sorting. Keep the table and server query in step
+ * with the address so opening a saved link asks for the same view.
+ *
+ * @packageDocumentation
+ */
+
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Num from "effect/Number"
@@ -46,12 +53,6 @@ import { catalogApi } from "./Catalog.runtime.ts"
 import { ItemEditor } from "./ItemEditor.screen.tsx"
 import { itemsPage, itemsQuestion, itemsTable } from "./Items.atoms.ts"
 import { TableAssistant, keptVisibility } from "./TableAssistant.screen.tsx"
-/**
- * This page shows the catalog and its search, filters and sorting. Keep the table and server query in step
- * with the address so opening a saved link asks for the same view.
- *
- * @packageDocumentation
- */
 import { VendoredTable } from "./internal/dataTable.adapter.ts"
 import { day, when } from "./internal/format.tsx"
 import { costOf, dimensionsText, vendorsText } from "./internal/itemText.ts"

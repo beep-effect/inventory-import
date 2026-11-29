@@ -1,12 +1,13 @@
-import * as A from "effect/Array"
-import * as S from "effect/Schema"
-
 /**
  * What one press did to one row, as a group's act holds it: accept, edit, leave out, keep, put back, revert or answer
  * a stored item. The one thing not to break: a patch names only a field an item has, so none is laid half.
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as S from "effect/Schema"
+
 import { StoredChoiceKind } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 

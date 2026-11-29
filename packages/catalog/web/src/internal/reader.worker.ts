@@ -1,11 +1,12 @@
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 /**
  * This worker runs the shared spreadsheet reader away from the page and returns the chunks the server will
  * stage. Keep it as a same-origin module emitted by the build so the page's content security policy permits it.
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"

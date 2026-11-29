@@ -1,12 +1,13 @@
-import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
-import * as Effect from "effect/Effect"
 /**
  * The import store in memory, its drafts: an import being reviewed, its decisions, its matches, and its reopening
  * and removal. Its package's own: `ImportStoreMemory` in `Catalog.memory.ts` is built from it.
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"

@@ -1,15 +1,3 @@
-import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
-import * as Context from "effect/Context"
-import * as DateTime from "effect/DateTime"
-import * as Effect from "effect/Effect"
-import * as HashMap from "effect/HashMap"
-import * as HashSet from "effect/HashSet"
-import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
-import * as Order from "effect/Order"
-import * as Ref from "effect/Ref"
-
 /**
  * `DraftRows` on the draft rows' twin in memory, two ways. Through the handler its Layer builds, with inputs handed in
  * the batches and the orders a host that delivers at least once, one key's inputs as they arrive, may hand them: an
@@ -25,6 +13,19 @@ import * as Ref from "effect/Ref"
  *
  * @packageDocumentation
  */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Ref from "effect/Ref"
+
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { RuntimeContext } from "alchemy/RuntimeContext"

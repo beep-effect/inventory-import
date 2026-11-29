@@ -4,12 +4,15 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { MAX_COLUMN, MAX_ROW } from "./XlsxAddress.schema.ts"
 import { MAX_CELL_CHARS } from "./XlsxCell.schema.ts"
 import { XlsxSheetName } from "./XlsxWorkbook.schema.ts"

@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 import { Text, ViewChange } from "./ViewChange.value.ts"

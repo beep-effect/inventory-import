@@ -1,12 +1,13 @@
-import * as DateTime from "effect/DateTime"
-import * as O from "effect/Option"
-
 /**
  * What the catalog's tables hold in memory, a row of each: the shapes `Catalog.memory.ts` keeps its state in.
  * Its package's own: the twins and their steps read them, and no other file does.
  *
  * @packageDocumentation
  */
+
+import * as DateTime from "effect/DateTime"
+import * as O from "effect/Option"
+
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import type { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"

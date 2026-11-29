@@ -1,7 +1,3 @@
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
-
 /**
  * The columns' texts the stories and the Api's tests send, each written by the one encoder (`ColumnsText`) from the
  * matches of a small file, so no test holds a text no screen could send. The file: column A is headed "Name", B
@@ -9,6 +5,11 @@ import * as S from "effect/Schema"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import {
   matchedByHeading,

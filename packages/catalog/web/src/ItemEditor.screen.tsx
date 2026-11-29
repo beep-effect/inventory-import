@@ -1,3 +1,10 @@
+/**
+ * This module opens an item for editing and saves the person's changes. Keep a save alive after its row
+ * leaves the table, and use the server's latest accepted revision as the base for the next edit.
+ *
+ * @packageDocumentation
+ */
+
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -52,12 +59,6 @@ import { catalogApi } from "./Catalog.runtime.ts"
 import type { OpenEditor } from "./ItemEditor.state.ts"
 import { EditorForm, EditorState, formOf } from "./ItemEditor.state.ts"
 import { itemsPage } from "./Items.atoms.ts"
-/**
- * This module opens an item for editing and saves the person's changes. Keep a save alive after its row
- * leaves the table, and use the server's latest accepted revision as the base for the next edit.
- *
- * @packageDocumentation
- */
 import { query } from "./internal/browser.ts"
 import { costOf, dimensionsText } from "./internal/itemText.ts"
 

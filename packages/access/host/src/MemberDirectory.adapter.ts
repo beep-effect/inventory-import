@@ -1,3 +1,10 @@
+/**
+ * People and their organizations on D1, for the identity seam: the one adapter whose reads are not scoped to an
+ * organization, because it is what finds the organization.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -6,12 +13,6 @@ import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-/**
- * People and their organizations on D1, for the identity seam: the one adapter whose reads are not scoped to an
- * organization, because it is what finds the organization.
- *
- * @packageDocumentation
- */
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"

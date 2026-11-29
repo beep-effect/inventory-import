@@ -4,26 +4,28 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
 import { StagePlan } from "@beep/infra/Stage"
 import {
   accessEmailsFor,
   givenPreviewAccess,
   givenPreviewToken,
   givenSignUpList,
-  telemetryFor,
   givenTestPassword,
   kindOf,
   modelCollectorFor,
   modelKeyFor,
   planFor,
+  telemetryFor,
   testPasswordOf
 } from "@beep/infra/StagePlan"
 

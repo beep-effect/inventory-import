@@ -9,25 +9,28 @@
  *
  * @packageDocumentation
  */
+
 import { expect, layer } from "@effect/vitest"
-import { CrossSiteRequest } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
-import { Models } from "../../src/server/Models.service.ts"
-import { ModelRoute } from "../../src/server/Model.route.ts"
-import { jsonOf, TestFetch, testOrigin } from "./support/app.ts"
-import type { ModelsShape } from "../../src/server/Models.service.ts"
+
+import { CrossSiteRequest } from "@inventory/kernel/AccessError"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { dual } from "effect/Function"
+import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+
+import { ModelRoute } from "../../src/server/Model.route.ts"
+import type { ModelsShape } from "../../src/server/Models.service.ts"
+import { Models } from "../../src/server/Models.service.ts"
+import { TestFetch, jsonOf, testOrigin } from "./support/app.ts"
 
 const signedIn = Member.make({
   id: MemberId.make("mem_dana"),

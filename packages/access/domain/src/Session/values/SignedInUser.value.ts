@@ -1,11 +1,12 @@
-import type * as O from "effect/Option"
-import * as S from "effect/Schema"
-
 /**
  * What a valid session says: whose it is, and the organization they last chose.
  *
  * @packageDocumentation
  */
+
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 

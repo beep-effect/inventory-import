@@ -1,7 +1,12 @@
-// The review's draft against the server's own handler, over the in-memory twins: a save of hers partly written (a part
-// not applied, or one a match took back since) whose answer was lost goes again over what this tab sent, and the server
-// finds it as hers, in either order and after a reload. Where the server still cannot tell (a decision sent before a
-// match, named by a save made after it), the line says what is saved and never that somebody else decided it.
+/**
+ * The review's draft against the server's own handler, over the in-memory twins: a save of hers partly written (a part
+ * not applied, or one a match took back since) whose answer was lost goes again over what this tab sent, and the server
+ * finds it as hers, in either order and after a reload. Where the server still cannot tell (a decision sent before a
+ * match, named by a save made after it), the line says what is saved and never that somebody else decided it.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

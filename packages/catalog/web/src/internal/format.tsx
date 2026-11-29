@@ -4,12 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Str from "effect/String"
-import { NotSet } from "@inventory/ui/NotSet"
-import { StatusPill } from "@inventory/ui/StatusPill"
-import type { Tone } from "@inventory/ui/StatusPill"
+
 import type { ReviewWords } from "@inventory/review/ReviewTypes"
+import { NotSet } from "@inventory/ui/NotSet"
+import type { Tone } from "@inventory/ui/StatusPill"
+import { StatusPill } from "@inventory/ui/StatusPill"
 
 /** A cell's text, or "Not set" in grey when the file left it empty. */
 export function Text(props: { readonly value: string }) {

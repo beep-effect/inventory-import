@@ -1,13 +1,3 @@
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
-import * as HashSet from "effect/HashSet"
-import * as O from "effect/Option"
-import * as Order from "effect/Order"
-import * as R from "effect/Record"
-import * as Result from "effect/Result"
-import * as S from "effect/Schema"
-
 /**
  * Each act of an import's review written where its rows are stored: every row's decision as it reads now, the history
  * of every act on a row, what each match took back, and the import's place. Keyed by the import, so the handler is
@@ -28,6 +18,17 @@ import * as S from "effect/Schema"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
 

@@ -1,8 +1,13 @@
-// The Items table's columns against the filters' answer. A save that changes a category, a unit or a count changes
-// the answer, and the filters must offer the new values; but every cell, heading and pencil must stay the very same
-// component, or React would draw each anew and an open row editor would close under the person. The columns are read
-// as the table reads them: through `applyColumnConfig` with the page's own config, which is what the Filter menu's
-// controls are given; the two toolbar filters read `quickFilterOptions`.
+/**
+ * The Items table's columns against the filters' answer. A save that changes a category, a unit or a count changes
+ * the answer, and the filters must offer the new values; but every cell, heading and pencil must stay the very same
+ * component, or React would draw each anew and an open row editor would close under the person. The columns are read
+ * as the table reads them: through `applyColumnConfig` with the page's own config, which is what the Filter menu's
+ * controls are given; the two toolbar filters read `quickFilterOptions`.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

@@ -1,3 +1,10 @@
+/**
+ * The catalog's allowance port, met by the usage context's gateway. The catalog's model never imports the usage
+ * contract; this is the one place the two unions meet.
+ *
+ * @packageDocumentation
+ */
+
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
@@ -5,12 +12,6 @@ import type { ModelAllowanceShape } from "@inventory/catalog-domain/Answer/Model
 import { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { AllowanceAnswer, taken, usedUp } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import type { CatalogModelPurpose } from "@inventory/catalog-domain/Answer/values/CatalogModelPurpose.value"
-/**
- * The catalog's allowance port, met by the usage context's gateway. The catalog's model never imports the usage
- * contract; this is the one place the two unions meet.
- *
- * @packageDocumentation
- */
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { ModelAllowanceGateway, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 

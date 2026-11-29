@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
 
 import type * as M0 from "@inventory/catalog-domain/Actor/Actor.context"

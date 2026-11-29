@@ -1,9 +1,14 @@
-// One item's save, after the row that pressed it has left the screen. A save runs to its end whatever happens to its
-// row, so two things must outlive the row: that a save of the item is out (or the row that comes back offers Edit on
-// the revision the first save is about to move, and the second save is refused as "changed by someone else": their
-// own), and what the person typed (or "Edit again" on a save that failed opens nothing, and their typing is gone).
-// And once a save has answered, the next edit is made on the revision it answered with, even while the table, read
-// again only after it, still shows the saved values on the old one.
+/**
+ * One item's save, after the row that pressed it has left the screen. A save runs to its end whatever happens to its
+ * row, so two things must outlive the row: that a save of the item is out (or the row that comes back offers Edit on
+ * the revision the first save is about to move, and the second save is refused as "changed by someone else": their
+ * own), and what the person typed (or "Edit again" on a save that failed opens nothing, and their typing is gone).
+ * And once a save has answered, the next edit is made on the revision it answered with, even while the table, read
+ * again only after it, still shows the saved values on the old one.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

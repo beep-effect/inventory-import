@@ -1,11 +1,3 @@
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as SqlClient from "effect/sql/SqlClient"
-import * as SqlSchema from "effect/sql/SqlSchema"
-
 /**
  * An organization's people on D1. Sign-in keeps people in the `user` table and memberships in `member` (shared with
  * Better Auth's organization plugin); this adapter only reads and writes `member`, always inside the organization
@@ -14,6 +6,15 @@ import * as SqlSchema from "effect/sql/SqlSchema"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
+import * as SqlSchema from "effect/sql/SqlSchema"
+
 import { D1 } from "@beep/d1/D1"
 
 import { Person } from "@inventory/access-contract/People/values/Person.value"

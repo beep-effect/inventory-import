@@ -1,10 +1,11 @@
-import * as S from "effect/Schema"
-
 /**
  * A sign-in account an email found, as the people's store reads and adds it.
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { UserId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
 

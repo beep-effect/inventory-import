@@ -1,12 +1,13 @@
-import * as A from "effect/Array"
-// became, who proposed it and who accepted or typed it. The app's Activity page shows it beside the audit trail.
-import * as DateTime from "effect/DateTime"
-import * as O from "effect/Option"
 /**
  * The Activity page's "Decisions" list: every value an import wrote that differs from its file, what it was, what it
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+// became, who proposed it and who accepted or typed it. The app's Activity page shows it beside the audit trail.
+import * as DateTime from "effect/DateTime"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 

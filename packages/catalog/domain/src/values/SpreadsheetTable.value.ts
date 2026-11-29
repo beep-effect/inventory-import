@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { Column } from "../Reading/values/Column.value.ts"
 import { CsvFormat } from "../Reading/values/CsvFormat.value.ts"
 import { Note } from "../Reading/values/Note.value.ts"

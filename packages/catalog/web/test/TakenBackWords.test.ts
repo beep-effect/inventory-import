@@ -1,7 +1,12 @@
-// A Replace or a Keep-stored the server took back on an import matched before moves were kept (Benjamin, 2026-11-21,
-// "Take it back, say so"): the screen names it with the field that was matched again, which is not the SKU, in each place
-// it can learn of it: a save's answer, a confirm's refusal, and the import's view. The words are read here as the person
-// reads them, through the runner.
+/**
+ * A Replace or a Keep-stored the server took back on an import matched before moves were kept (Benjamin, 2026-11-21,
+ * "Take it back, say so"): the screen names it with the field that was matched again, which is not the SKU, in each place
+ * it can learn of it: a save's answer, a confirm's refusal, and the import's view. The words are read here as the person
+ * reads them, through the runner.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

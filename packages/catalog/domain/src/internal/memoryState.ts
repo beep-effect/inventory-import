@@ -1,3 +1,10 @@
+/**
+ * What the twins and their steps read of the catalog's state in memory: a draft by its id, a confirm in force, an
+ * audit line. Its package's own: `Catalog.memory.ts` and the parts of its import store use them.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
@@ -10,12 +17,6 @@ import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-/**
- * What the twins and their steps read of the catalog's state in memory: a draft by its id, a confirm in force, an
- * audit line. Its package's own: `Catalog.memory.ts` and the parts of its import store use them.
- *
- * @packageDocumentation
- */
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"

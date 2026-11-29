@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 import { FilterOperator } from "./FilterOperator.value.ts"

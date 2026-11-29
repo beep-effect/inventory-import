@@ -1,5 +1,3 @@
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 /**
  * Where an import's suggestions are stored: the `importSuggestion` table, read and written through the two mappers
  * of the contract, so the stored rows keep their shape. The one thing a reader must not break: each write
@@ -7,6 +5,9 @@ import * as Effect from "effect/Effect"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"

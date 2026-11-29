@@ -1,12 +1,13 @@
-import * as S from "effect/Schema"
-import * as Tuple from "effect/Tuple"
-
 /**
  * What a save of decisions did, with its five makers: written (at which revision, and whether it moved the draft), or
  * why nothing was saved.
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** What a save of decisions did. */

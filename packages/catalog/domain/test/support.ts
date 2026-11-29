@@ -1,3 +1,9 @@
+/**
+ * A small file of items and three members, for the tests over the in-memory twins: no sample file, no database.
+ *
+ * @packageDocumentation
+ */
+
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
@@ -16,11 +22,6 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-/**
- * A small file of items and three members, for the tests over the in-memory twins: no sample file, no database.
- *
- * @packageDocumentation
- */
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"

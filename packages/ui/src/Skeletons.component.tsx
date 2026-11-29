@@ -5,13 +5,17 @@
  *
  * @packageDocumentation
  */
+
+import { useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as A from "effect/Array"
+import * as S from "effect/Schema"
+
+import { isNarrow } from "./ContentWidth.atoms.ts"
 import { LineSkeleton } from "./PageHeader.component.tsx"
 import { DataTableFrameSkeleton } from "./components/data-table/data-table-frame-skeleton.tsx"
 import { Skeleton } from "./components/skeleton.tsx"
@@ -25,8 +29,6 @@ import {
   StickyTableRow,
   StickyTableRowHeader
 } from "./components/sticky-table.tsx"
-import { useAtomValue } from "@effect/atom-react"
-import { isNarrow } from "./ContentWidth.atoms.ts"
 
 /** One grey bar of a cell, in one of three widths so the rows do not look stamped; at the right in a number column. */
 function Bar(props: { readonly seed: number; readonly right?: boolean | undefined }) {

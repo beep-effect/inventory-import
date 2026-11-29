@@ -1,10 +1,11 @@
-import * as S from "effect/Schema"
-
 /**
  * One member of an organization, as the People page shows them.
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { MemberId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 import { aboutClass, aboutPath, aboutProperty } from "@inventory/kernel/TermsPointer"

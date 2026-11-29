@@ -1,7 +1,12 @@
-// A confirm names the revision of the draft its screen showed, and the server writes it only while the draft is
-// still at that revision (DECISIONS.md: "Refuse, show, confirm again"). What must not break: a confirm made on an
-// older picture writes nothing at all, not an item and not the confirming person's own unsent rows, so nothing is
-// imported that was not on screen and nobody's decision is overwritten. On the real handlers and SQL, a fresh D1.
+/**
+ * A confirm names the revision of the draft its screen showed, and the server writes it only while the draft is
+ * still at that revision (DECISIONS.md: "Refuse, show, confirm again"). What must not break: a confirm made on an
+ * older picture writes nothing at all, not an item and not the confirming person's own unsent rows, so nothing is
+ * imported that was not on screen and nobody's decision is overwritten. On the real handlers and SQL, a fresh D1.
+ *
+ * @packageDocumentation
+ */
+
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

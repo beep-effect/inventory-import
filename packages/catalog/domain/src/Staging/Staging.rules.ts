@@ -1,3 +1,10 @@
+/**
+ * Staging a file that was read: the reader's table trimmed to what the review needs, and the two reasons a table is
+ * not staged at all (no rows, too many).
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -11,12 +18,6 @@ import { maxNotes } from "@inventory/catalog-contract/Staging/values/UploadHead.
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 import { shownOf } from "../Reading/Spreadsheet.rules.ts"
-/**
- * Staging a file that was read: the reader's table trimmed to what the review needs, and the two reasons a table is
- * not staged at all (no rows, too many).
- *
- * @packageDocumentation
- */
 /**
  * Trims the reader's table to what the server stages. Nothing is coerced: each cell keeps its stored text, and
  * what Excel displays when that differs.

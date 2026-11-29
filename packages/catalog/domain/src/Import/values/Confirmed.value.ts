@@ -1,11 +1,12 @@
-import * as S from "effect/Schema"
-import * as Tuple from "effect/Tuple"
-
 /**
  * What a confirm's write did, with its four makers: confirmed the import, or why nothing was written.
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** What a confirm's write did. */

@@ -4,9 +4,12 @@
  *
  * @packageDocumentation
  */
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-import type { Table, Column, RowData } from "@tanstack/react-table"
+
 import * as O from "effect/Option"
+
+import type { Column, RowData, Table } from "@tanstack/react-table"
+
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 /** The hook copies a TanStack table; its first leaf belongs to the original, when any leaf exists. */
 export const TanStackTable = {

@@ -1,10 +1,11 @@
-import * as S from "effect/Schema"
-
 /**
  * Which of an organization's imports a list asks for.
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { OrganizationId } from "@inventory/kernel/Ids"
 
 /**

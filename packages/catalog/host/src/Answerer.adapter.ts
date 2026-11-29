@@ -1,3 +1,11 @@
+/**
+ * Asking the model, as the catalog's features do: one call through the one retry policy, its answer decoded through a
+ * schema, and who answered said in the contract's words. `AnswererOpenRouter` is the catalog's `Answerer` on it.
+ * The one thing a reader must not break: model requests use the driver's retry policy through `OpenRouter`.
+ *
+ * @packageDocumentation
+ */
+
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -10,13 +18,6 @@ import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import { ModelAnswered, ModelPrompt, ModelStatus } from "@beep/openrouter/OpenRouterModel"
 
 import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
-/**
- * Asking the model, as the catalog's features do: one call through the one retry policy, its answer decoded through a
- * schema, and who answered said in the contract's words. `AnswererOpenRouter` is the catalog's `Answerer` on it.
- * The one thing a reader must not break: model requests use the driver's retry policy through `OpenRouter`.
- *
- * @packageDocumentation
- */
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { AnswererShape } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"

@@ -1,6 +1,11 @@
-// An answer put into the import's view (suggestions, a match) must change only its own part of what the view holds
-// when the answer arrives. Built from the view as it was at the press, it took back the decisions saved, or the match
-// made, while the request was out: the screen then showed less than the server holds.
+/**
+ * An answer put into the import's view (suggestions, a match) must change only its own part of what the view holds
+ * when the answer arrives. Built from the view as it was at the press, it took back the decisions saved, or the match
+ * made, while the request was out: the screen then showed less than the server holds.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

@@ -3,27 +3,29 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
-import * as Atom from "effect/reactivity/Atom"
 import * as O from "effect/Option"
-import * as React from "react"
-import { cva } from "class-variance-authority"
+import * as Atom from "effect/reactivity/Atom"
+
 import type { VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import { PanelLeftIcon } from "lucide-react"
 import { Slot } from "radix-ui"
+import * as React from "react"
 
-import { phoneWidth, useIsMobile } from "@inventory/ui/hooks/use-mobile"
-import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
-import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import { Button } from "@inventory/ui/components/button"
+import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
+import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
 import { Input } from "@inventory/ui/components/input"
 import { Separator } from "@inventory/ui/components/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@inventory/ui/components/tooltip"
+import { phoneWidth, useIsMobile } from "@inventory/ui/hooks/use-mobile"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7

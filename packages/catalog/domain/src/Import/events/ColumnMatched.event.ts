@@ -3,12 +3,15 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { Change } from "../../values/Change.value.ts"
-import { Columns } from "../values/Columns.value.ts"
 import * as ImportState from "../Import.state.ts"
+import { Columns } from "../values/Columns.value.ts"
 
 /**
  * Which column fills each field now, every field a match moved included, the number of the match, and who made it:

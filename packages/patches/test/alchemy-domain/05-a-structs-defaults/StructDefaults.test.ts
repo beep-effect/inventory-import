@@ -5,12 +5,15 @@
  *
  * @packageDocumentation
  */
-import * as Prove from "@alchemy.run/domain/Prove"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
+
+import * as Prove from "@alchemy.run/domain/Prove"
+
 import { ClockedMeter, EnclosedMeter } from "./Clocked.aggregate.ts"
 import { ListedMeter } from "./Listed.aggregate.ts"
 import { Meter } from "./Meter.aggregate.ts"

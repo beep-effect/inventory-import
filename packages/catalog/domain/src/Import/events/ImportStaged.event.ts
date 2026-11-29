@@ -3,11 +3,14 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import { Columns } from "../values/Columns.value.ts"
+
+import * as Domain from "@alchemy.run/domain"
+
 import * as ImportState from "../Import.state.ts"
+import { Columns } from "../values/Columns.value.ts"
 
 /**
  * A file was staged for review: how many rows it has and which column fills each field by its heading.

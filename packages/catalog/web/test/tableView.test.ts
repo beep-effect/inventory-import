@@ -1,5 +1,10 @@
-// The pure part of applying an assistant's answer: a request's changes land in the table's own state, removing one
-// change takes back only that change, and undoing the request puts the view back as it was before it.
+/**
+ * The pure part of applying an assistant's answer: a request's changes land in the table's own state, removing one
+ * change takes back only that change, and undoing the request puts the view back as it was before it.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"

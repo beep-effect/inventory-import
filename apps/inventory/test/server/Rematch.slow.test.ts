@@ -1,10 +1,15 @@
-// What a re-match of a column takes back besides accepts (Benjamin, 2026-11-20: "Server refuses, says so" for a SKU
-// re-match and an undone fix, "Refuse if it changes the row" for a Replace across another re-match), and a field moved
-// off its column by another field's match; what a match by hand to the column a field already reads takes back: nothing
-// (2026-11-21, "Only when it changes"); and a Replace on an import matched before moves were kept ("Take it back, say
-// so"). On the real handlers and SQL, a fresh D1 for each rule. Each rule at a save
-// (named in `notApplied`), at a confirm (refused whole, nothing imported) and at the match itself (a stored decision
-// dropped in the match's own batch). The same scenarios run over the twins in the catalog model's StaleDecisions test.
+/**
+ * What a re-match of a column takes back besides accepts (Benjamin, 2026-11-20: "Server refuses, says so" for a SKU
+ * re-match and an undone fix, "Refuse if it changes the row" for a Replace across another re-match), and a field moved
+ * off its column by another field's match; what a match by hand to the column a field already reads takes back: nothing
+ * (2026-11-21, "Only when it changes"); and a Replace on an import matched before moves were kept ("Take it back, say
+ * so"). On the real handlers and SQL, a fresh D1 for each rule. Each rule at a save
+ * (named in `notApplied`), at a confirm (refused whole, nothing imported) and at the match itself (a stored decision
+ * dropped in the match's own batch). The same scenarios run over the twins in the catalog model's StaleDecisions test.
+ *
+ * @packageDocumentation
+ */
+
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

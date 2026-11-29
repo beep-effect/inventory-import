@@ -3,13 +3,15 @@
  *
  * @packageDocumentation
  */
+
 import {
+  BetterAuthRefused,
+  ClientAnswer,
   Credentials,
   NewAccount,
-  NewOrganization,
-  ClientAnswer,
-  BetterAuthRefused
+  NewOrganization
 } from "@beep/better-auth/ClientSchema"
+
 import { generatesOnlyValid } from "./support/generatesOnlyValid.ts"
 
 generatesOnlyValid(Credentials)("Credentials")

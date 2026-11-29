@@ -7,23 +7,26 @@
  *
  * @packageDocumentation
  */
-import { NotSignedIn } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
-import { Session, SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
-import type { HttpEffect } from "alchemy/Http"
+
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Scope from "effect/Scope"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
-import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
-import * as Scope from "effect/Scope"
+
+import type { HttpEffect } from "alchemy/Http"
+
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+import { Session, SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 
 /** An editor of one organization, and an admin of another. */
 export const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor" })

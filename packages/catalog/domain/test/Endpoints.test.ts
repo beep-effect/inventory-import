@@ -1,5 +1,10 @@
-// The catalog's endpoints over its in-memory twins: what the screens rely on, with no SQL and no HTTP. The same
-// scenarios run on D1 through HTTP in the app's Imports, TakeBack, Suggestions and Assistant slow tests.
+/**
+ * The catalog's endpoints over its in-memory twins: what the screens rely on, with no SQL and no HTTP. The same
+ * scenarios run on D1 through HTTP in the app's Imports, TakeBack, Suggestions and Assistant slow tests.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

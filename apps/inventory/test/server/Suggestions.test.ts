@@ -1,6 +1,11 @@
-// "Suggest what the rules cannot" on items_messy.csv: the guard turns down what the file does not support, a stored
-// suggestion never applies itself, with no model the rules answer and say so, and a model's answer is rated by the
-// guard, never by the model.
+/**
+ * "Suggest what the rules cannot" on items_messy.csv: the guard turns down what the file does not support, a stored
+ * suggestion never applies itself, with no model the rules answer and say so, and a model's answer is rated by the
+ * guard, never by the model.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

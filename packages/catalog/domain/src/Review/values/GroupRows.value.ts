@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /** A group's `rows` text: the rows that got each patch, in the order of `GroupPatches`, as JSON. */

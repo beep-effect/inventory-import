@@ -1,6 +1,3 @@
-import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
-import * as Effect from "effect/Effect"
 /**
  * The Items table's questions, answered in SQL: one page of an organization's items, searched, sorted and
  * filtered, and what the table's filters can offer. The one rule not to break: nothing from the request is ever SQL
@@ -11,6 +8,10 @@ import * as Effect from "effect/Effect"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"

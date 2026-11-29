@@ -5,6 +5,16 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
+import * as Match from "effect/Match"
+import * as MutableHashSet from "effect/MutableHashSet"
+// Local change: `Option` and `Result`, for the `try` statements upstream has here (none in this repository).
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as Str from "effect/String"
+
 import type {
   CellSelectionBounds,
   CellSelectionState,
@@ -13,7 +23,6 @@ import type {
   RowData,
   Table
 } from "@tanstack/react-table"
-
 import {
   BaselineIcon,
   CalendarIcon,
@@ -36,14 +45,7 @@ import {
 } from "lucide-react"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as A from "effect/Array"
-import * as HashSet from "effect/HashSet"
-import * as Match from "effect/Match"
-import * as MutableHashSet from "effect/MutableHashSet"
-// Local change: `Option` and `Result`, for the `try` statements upstream has here (none in this repository).
-import * as O from "effect/Option"
-import * as Result from "effect/Result"
-import * as Str from "effect/String"
+
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type {
   CellPosition,

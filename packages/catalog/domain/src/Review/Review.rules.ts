@@ -1,10 +1,3 @@
-import * as A from "effect/Array"
-import { identity } from "effect/Function"
-import * as HashSet from "effect/HashSet"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as Str from "effect/String"
-
 /**
  * The review of a file of inventory items: one pure function that turns the staged table, the column choices and the
  * person's decisions into rows that are ready, need a decision, cannot be imported as written, are left out or are
@@ -18,6 +11,14 @@ import * as Str from "effect/String"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import { identity } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {

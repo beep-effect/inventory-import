@@ -1,3 +1,10 @@
+/**
+ * Where an organization's people are read and changed. Every write carries its audit line, which is written in the
+ * same atomic write as the change or not at all, and every write is scoped by that line's organization.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -5,12 +12,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 
-/**
- * Where an organization's people are read and changed. Every write carries its audit line, which is written in the
- * same atomic write as the change or not at all, and every write is scoped by that line's organization.
- *
- * @packageDocumentation
- */
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { Activity } from "@inventory/kernel/Activity"

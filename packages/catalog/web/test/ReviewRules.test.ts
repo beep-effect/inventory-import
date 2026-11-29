@@ -1,6 +1,11 @@
-// Rules of the review where a wrong result hides a row or stores a wrong value: a stored SKU on a row that does not
-// read yet, an item named "Total", a year written with two digits, a tags cell of separators only, a vendor cost in
-// quotes, and what an edit of one item may not say.
+/**
+ * Rules of the review where a wrong result hides a row or stores a wrong value: a stored SKU on a row that does not
+ * read yet, an item named "Total", a year written with two digits, a tags cell of separators only, a vendor cost in
+ * quotes, and what an edit of one item may not say.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

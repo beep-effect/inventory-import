@@ -1,8 +1,13 @@
-// The review's draft against a server and a network that answer in any order (`support/draftWorld.ts`): the person
-// decides, somebody else saves or matches a column, a save is taken by the server and answered late or out of order,
-// fails or is refused, reads and other answers arrive out of turn, the person leaves the Review step and comes back,
-// reloads, settles lines, takes up a closed tab's rows. Each rule here is one where a wrong result loses a decision
-// without a word, or writes over one somebody else made unasked.
+/**
+ * The review's draft against a server and a network that answer in any order (`support/draftWorld.ts`): the person
+ * decides, somebody else saves or matches a column, a save is taken by the server and answered late or out of order,
+ * fails or is refused, reads and other answers arrive out of turn, the person leaves the Review step and comes back,
+ * reloads, settles lines, takes up a closed tab's rows. Each rule here is one where a wrong result loses a decision
+ * without a word, or writes over one somebody else made unasked.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"

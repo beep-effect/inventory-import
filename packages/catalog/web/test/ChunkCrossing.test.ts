@@ -1,4 +1,3 @@
-import { describe, expect, it } from "@effect/vitest"
 /**
  * The reader worker hands the page each chunk of rows by postMessage, a structured clone, which keeps an Option's
  * fields and loses what makes it an Option. The rule that would hurt if wrong: every upload fails with "The file was
@@ -7,6 +6,8 @@ import { describe, expect, it } from "@effect/vitest"
  *
  * @packageDocumentation
  */
+
+import { describe, expect, it } from "@effect/vitest"
 import { assertSome, deepStrictEqual } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"

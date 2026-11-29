@@ -1,12 +1,13 @@
-import * as Context from "effect/Context"
-import * as Effect from "effect/Effect"
-
 /**
  * What the catalog keeps about items, as its handlers ask for it: a page of them sorted and filtered where they are
  * stored, the facets, and the one edit a person makes by hand. The D1 adapter is in `catalog-host`.
  *
  * @packageDocumentation
  */
+
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"

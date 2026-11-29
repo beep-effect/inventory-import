@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"

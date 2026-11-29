@@ -1,9 +1,3 @@
-import * as A from "effect/Array"
-import { dual } from "effect/Function"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as Tuple from "effect/Tuple"
-
 /**
  * Which column fills each of an item's fifteen fields, as a value, and the one encoder that writes it as the text an
  * import holds (`Columns`). How a column was settled, by its heading or by hand, is not in the value: the same column
@@ -12,6 +6,13 @@ import * as Tuple from "effect/Tuple"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"

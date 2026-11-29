@@ -1,10 +1,11 @@
-import * as S from "effect/Schema"
-
 /**
  * What the people's store wrote for a change of role: the person changed, or why nothing was.
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 
 import { $AccessDomainId } from "../../internal/identity.ts"

@@ -1,11 +1,12 @@
-import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-
 /**
  * Who a request acts as, and the session answer the browser asks for once per page.
  *
  * @packageDocumentation
  */
+
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
 import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"

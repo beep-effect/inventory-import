@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"

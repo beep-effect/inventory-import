@@ -5,14 +5,17 @@
  *
  * @packageDocumentation
  */
-import * as Verify from "@alchemy.run/domain/Verify"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import type * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import type * as Path from "effect/Path"
+
+import * as Verify from "@alchemy.run/domain/Verify"
+
 import { CounterApi, Counters, RelaxedCounterApi, RelaxedCounters } from "./Counter.model.ts"
 import { LocalTally } from "./LocalTally.aggregate.ts"
 import { Loosened } from "./Loosened.aggregate.ts"

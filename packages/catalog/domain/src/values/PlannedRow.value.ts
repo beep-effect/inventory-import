@@ -1,15 +1,16 @@
-import type * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as Tuple from "effect/Tuple"
-
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
 /**
  * What a confirm does with one item of a file, by `status`, worked out before anything is written. A row is
  * planned as ready only where the review made an item for it, so the store is never handed an item the screen refused.
  *
  * @packageDocumentation
  */
+
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"

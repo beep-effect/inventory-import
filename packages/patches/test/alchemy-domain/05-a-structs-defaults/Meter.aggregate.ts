@@ -4,10 +4,13 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Where a meter is: a room, and the floor it is on. */

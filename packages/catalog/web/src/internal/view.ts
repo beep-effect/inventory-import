@@ -1,11 +1,12 @@
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 /**
  * These pure functions apply assistant changes and take them back. Keep the table's own view as the source
  * of truth, and let a take-back undo only the change it names.
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"

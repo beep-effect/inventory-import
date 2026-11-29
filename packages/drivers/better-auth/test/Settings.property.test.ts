@@ -3,9 +3,7 @@
  *
  * @packageDocumentation
  */
-import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
-import { BetterAuthConfigError } from "@beep/better-auth/BetterAuthError"
-import { AuthSecret, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
@@ -14,6 +12,10 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
+import { BetterAuthConfigError } from "@beep/better-auth/BetterAuthError"
+import { AuthSecret, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
 
 // Validation can rebuild a Redacted wrapper. Compare the protected value without printing it.
 const sameSecret = S.toEquivalence(AuthSecret.cases.configured.fields.secret)

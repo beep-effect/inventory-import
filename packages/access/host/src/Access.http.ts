@@ -1,7 +1,3 @@
-import * as Effect from "effect/Effect"
-import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as HttpServerRequest from "effect/http/HttpServerRequest"
-
 /**
  * What each endpoint of the access context's three API groups does, as the objects the app hands to
  * `handlers.handleAll(...)`. The group's Layer is built in the app, against the assembled `Api`: its prefix and its
@@ -11,6 +7,11 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
  *
  * @packageDocumentation
  */
+
+import * as Effect from "effect/Effect"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"

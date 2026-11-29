@@ -1,7 +1,12 @@
-// The undo history behind a review's decisions, kept in this browser per person and import. The rule: it is written
-// with every decision, and used when the review is opened again only while it ends at the decisions the server
-// holds. A change made on another screen since starts a new history from the server's: "Undo last step" must never
-// take back a step that is no longer the last, or bring back decisions somebody else has replaced.
+/**
+ * The undo history behind a review's decisions, kept in this browser per person and import. The rule: it is written
+ * with every decision, and used when the review is opened again only while it ends at the decisions the server
+ * holds. A change made on another screen since starts a new history from the server's: "Undo last step" must never
+ * take back a step that is no longer the last, or bring back decisions somebody else has replaced.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"

@@ -4,8 +4,11 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $D1Id } from "./internal/identity.ts"
 
 const $I = $D1Id.create("D1Error")

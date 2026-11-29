@@ -1,9 +1,3 @@
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
-
 /**
  * What a confirm will do with each item of a file, worked out from the review before anything is written. The one
  * thing not to break: the plan is the review's verdict and nothing else. A row is planned as ready only where the
@@ -11,6 +5,13 @@ import * as Str from "effect/String"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
 import { changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
 import { decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"

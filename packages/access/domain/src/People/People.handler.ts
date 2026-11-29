@@ -1,3 +1,10 @@
+/**
+ * The four things done about an organization's people. Reading the list is any member's; adding, changing a role
+ * and removing need the admin role, and each writes one audit line with its change or nothing at all.
+ *
+ * @packageDocumentation
+ */
+
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -5,12 +12,6 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-/**
- * The four things done about an organization's people. Reading the list is any member's; adding, changing a role
- * and removing need the admin role, and each writes one audit line with its change or nothing at all.
- *
- * @packageDocumentation
- */
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"

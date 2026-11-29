@@ -1,5 +1,3 @@
-import type * as S from "effect/Schema"
-
 /**
  * The enrolled schemas as values: each `file#export` that `enrolment.json` lists, mapped to the schema it names, and
  * the variants of each enrolled `Model.Class`, which a collection's `of` names and rule P10 reads (report 14 sections
@@ -10,6 +8,9 @@ import type * as S from "effect/Schema"
  *
  * @packageDocumentation
  */
+
+import type * as S from "effect/Schema"
+
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"

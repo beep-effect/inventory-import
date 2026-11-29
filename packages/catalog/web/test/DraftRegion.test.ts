@@ -1,8 +1,13 @@
-// The review region's own state beside the draft, wired: the region holds its decisions with their undo history
-// (`reviewState`), and the draft says when it must start again from what is shown now. What is held here is that the
-// region really does: after another person's row arrives, what the region reads is what the screen shows, said once
-// as a change from another screen, and not said for the person's own match; and a return inside the idle time, when
-// the view changed meanwhile, does not find the region as it was.
+/**
+ * The review region's own state beside the draft, wired: the region holds its decisions with their undo history
+ * (`reviewState`), and the draft says when it must start again from what is shown now. What is held here is that the
+ * region really does: after another person's row arrives, what the region reads is what the screen shows, said once
+ * as a change from another screen, and not said for the person's own match; and a return inside the idle time, when
+ * the view changed meanwhile, does not find the region as it was.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

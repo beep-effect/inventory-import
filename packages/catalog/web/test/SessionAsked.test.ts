@@ -1,8 +1,13 @@
-// The review while who is signed in is asked again, on the page the app has: one session everything derives from. The
-// step stays drawn and goes on being decided; its saves and its confirm wait for the answer, and go as the member who
-// pressed them or not at all. Anybody else: the page is left, their rows stay kept in this browser for them alone, and
-// the page loaded after it has nothing of theirs. And an import not found asks who is signed in once at most, never in a
-// loop, and is never drawn again from what was read before.
+/**
+ * The review while who is signed in is asked again, on the page the app has: one session everything derives from. The
+ * step stays drawn and goes on being decided; its saves and its confirm wait for the answer, and go as the member who
+ * pressed them or not at all. Anybody else: the page is left, their rows stay kept in this browser for them alone, and
+ * the page loaded after it has nothing of theirs. And an import not found asks who is signed in once at most, never in a
+ * loop, and is never drawn again from what was read before.
+ *
+ * @packageDocumentation
+ */
+
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

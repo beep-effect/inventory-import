@@ -1,4 +1,3 @@
-import * as A from "effect/Array"
 /**
  * The review's draft as atoms, with no screen in it: what the Review step holds for one import besides the server's
  * view, the decisions it shows, how it follows the draft while it is open, and what a decision does. The rule this
@@ -6,6 +5,8 @@ import * as A from "effect/Array"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"

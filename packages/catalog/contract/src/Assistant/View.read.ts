@@ -1,4 +1,3 @@
-import type * as Result from "effect/Result"
 /**
  * WHAT THE TABLE ASSISTANT MAY ASK OF A TABLE, AND NOTHING MORE. A person types what they want to see; a model (or the
  * fixed rules) answers with a `ViewCommand`: sort, filter, search, show or hide a column, clear. The command changes
@@ -8,6 +7,8 @@ import type * as Result from "effect/Result"
  *
  * @packageDocumentation
  */
+
+import type * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { nullAsNone } from "@inventory/kernel/Wire"

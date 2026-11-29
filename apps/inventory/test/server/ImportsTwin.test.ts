@@ -1,7 +1,12 @@
-// The messy sample through the catalog's in-memory twins, held to the numbers the D1 adapter gives for the same
-// steps (Imports.slow.test.ts and TakeBack.slow.test.ts): one save, a confirm, a second load of the same file and a
-// take-back. A twin whose counts drifted from the adapter's fails here, fast. The twin's refusals (a stale accept, a
-// confirm overtaken by a save, a revision ahead of the draft) are held in the domain package's Endpoints.test.ts.
+/**
+ * The messy sample through the catalog's in-memory twins, held to the numbers the D1 adapter gives for the same
+ * steps (Imports.slow.test.ts and TakeBack.slow.test.ts): one save, a confirm, a second load of the same file and a
+ * take-back. A twin whose counts drifted from the adapter's fails here, fast. The twin's refusals (a stale accept, a
+ * confirm overtaken by a save, a revision ahead of the draft) are held in the domain package's Endpoints.test.ts.
+ *
+ * @packageDocumentation
+ */
+
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

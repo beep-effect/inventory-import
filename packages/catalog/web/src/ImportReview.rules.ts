@@ -1,4 +1,3 @@
-import * as A from "effect/Array"
 /**
  * This module translates between the catalog review and the review region. A row's problem must be the first
  * one still open after applying the current decisions, since accepting a fix does not make the region
@@ -6,6 +5,8 @@ import * as A from "effect/Array"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"

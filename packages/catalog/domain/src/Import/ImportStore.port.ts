@@ -1,3 +1,11 @@
+/**
+ * What the catalog keeps about imports, as its handlers ask for it: uploads and their pieces, drafts and their
+ * decisions, the confirm and the take-back (each one atomic write), and what is read back from what they stored.
+ * The one thing not to break: nothing here says how it is stored. The D1 adapter is in `catalog-host`.
+ *
+ * @packageDocumentation
+ */
+
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -18,13 +26,6 @@ import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProb
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
-/**
- * What the catalog keeps about imports, as its handlers ask for it: uploads and their pieces, drafts and their
- * decisions, the confirm and the take-back (each one atomic write), and what is read back from what they stored.
- * The one thing not to break: nothing here says how it is stored. The D1 adapter is in `catalog-host`.
- *
- * @packageDocumentation
- */
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { OrganizationId } from "@inventory/kernel/Ids"

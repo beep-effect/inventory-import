@@ -1,11 +1,12 @@
-import * as S from "effect/Schema"
-import * as Tuple from "effect/Tuple"
-
 /**
  * Whether a take-back's write reversed anything, with its two makers.
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** What a take-back's write did. */

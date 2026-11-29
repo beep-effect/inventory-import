@@ -1,8 +1,13 @@
-// Rows of a save that waited, on the real handlers and SQL, a fresh D1 for each rule (Benjamin, 2026-11-20: "Hold it,
-// show both, ask"): such a row is written only while what is stored of it is one of the decisions the sender knows the
-// server may hold, or one of those as a match since left it; otherwise it is named with what is stored, and the other
-// rows are written. The same over the twins is in the catalog model's WaitedRows test; what lands between the comparison
-// and the write is in MatchAtomic.
+/**
+ * Rows of a save that waited, on the real handlers and SQL, a fresh D1 for each rule (Benjamin, 2026-11-20: "Hold it,
+ * show both, ask"): such a row is written only while what is stored of it is one of the decisions the sender knows the
+ * server may hold, or one of those as a match since left it; otherwise it is named with what is stored, and the other
+ * rows are written. The same over the twins is in the catalog model's WaitedRows test; what lands between the comparison
+ * and the write is in MatchAtomic.
+ *
+ * @packageDocumentation
+ */
+
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

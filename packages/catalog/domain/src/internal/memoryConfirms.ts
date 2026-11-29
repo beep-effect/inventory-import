@@ -1,3 +1,11 @@
+/**
+ * The import store in memory, what its confirms left: the confirm and the take-back themselves, and what is read
+ * back of them (the past imports, the outcomes, the changes, the history). Its package's own: `ImportStoreMemory` in
+ * `Catalog.memory.ts` is built from it.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -25,13 +33,6 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 
 import type { CatalogState } from "../Catalog.memory.ts"
 import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
-/**
- * The import store in memory, what its confirms left: the confirm and the take-back themselves, and what is read
- * back of them (the past imports, the outcomes, the changes, the history). Its package's own: `ImportStoreMemory` in
- * `Catalog.memory.ts` is built from it.
- *
- * @packageDocumentation
- */
 import { takeBackCounts } from "../Import/TakeBackHistory.rules.ts"
 import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
 import type { Confirmed } from "../Import/values/Confirmed.value.ts"

@@ -1,7 +1,3 @@
-import * as A from "effect/Array"
-import * as Context from "effect/Context"
-import * as DateTime from "effect/DateTime"
-import * as Effect from "effect/Effect"
 /**
  * The catalog's ports in memory: the twins a test runs the handlers on. One state holds what the tables hold, and
  * each write is one pure step from a state to the next, as each write on D1 is one atomic batch. The one thing not
@@ -13,6 +9,11 @@ import * as Effect from "effect/Effect"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"

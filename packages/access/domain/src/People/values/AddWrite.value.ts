@@ -1,11 +1,12 @@
-import type * as O from "effect/Option"
-import * as S from "effect/Schema"
-
 /**
  * What the people's store wrote for an add: the person added, or that they were already a member.
  *
  * @packageDocumentation
  */
+
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 
 import { $AccessDomainId } from "../../internal/identity.ts"

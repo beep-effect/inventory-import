@@ -1,3 +1,10 @@
+/**
+ * Who a signed-in user acts as. Only the identity seam reads it: unlike every other port, it is not scoped to one
+ * organization, because it is what finds the organization.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -5,12 +12,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 
-/**
- * Who a signed-in user acts as. Only the identity seam reads it: unlike every other port, it is not scoped to one
- * organization, because it is what finds the organization.
- *
- * @packageDocumentation
- */
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"

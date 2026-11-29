@@ -1,3 +1,10 @@
+/**
+ * This step shows the rows that need a decision and what the import rules propose. Keep its review on the
+ * same pure function the server runs at confirmation so the same file and decisions produce the same outcomes.
+ *
+ * @packageDocumentation
+ */
+
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Exit from "effect/Exit"
@@ -59,12 +66,6 @@ import {
 import { acceptsWords } from "./ReviewDraft.atoms.ts"
 import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
 import { WhyFlagged } from "./internal/WhyFlagged.tsx"
-/**
- * This step shows the rows that need a decision and what the import rules propose. Keep its review on the
- * same pure function the server runs at confirmation so the same file and decisions produce the same outcomes.
- *
- * @packageDocumentation
- */
 import { refCallback } from "./internal/browser.ts"
 import { heldBackSentence, notImportedColumn, reviewStepWords } from "./internal/format.tsx"
 import { totalText } from "./internal/itemText.ts"

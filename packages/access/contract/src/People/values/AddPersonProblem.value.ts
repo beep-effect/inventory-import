@@ -1,10 +1,11 @@
-import * as S from "effect/Schema"
-
 /**
  * Why an admin's "add a person" could not add them, with the two kinds of reason.
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Sentence } from "@inventory/kernel/Text"

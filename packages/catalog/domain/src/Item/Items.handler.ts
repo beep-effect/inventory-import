@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 
 import { ItemChanged, ItemNotFound, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"

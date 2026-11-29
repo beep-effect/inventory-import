@@ -17,35 +17,38 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import * as A from "effect/Array"
 import { useAtomValue } from "@effect/atom-react"
-import { cn } from "cn"
+import * as A from "effect/Array"
+// Local change: `dual`, so `setInputFiles` can be piped (the shape rules' R3).
+import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+// Local change: `Result`, for the `try` statement upstream has here (none in this repository).
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { cn } from "cn"
+import {
+  FileArchiveIcon,
+  FileAudioIcon,
+  FileCodeIcon,
+  FileCogIcon,
+  FileIcon,
+  FileTextIcon,
+  FileVideoIcon
+} from "lucide-react"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import * as React from "react"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as S from "effect/Schema"
-// Local change: `dual`, so `setInputFiles` can be piped (the shape rules' R3).
-import { dual } from "effect/Function"
-// Local change: `Result`, for the `try` statement upstream has here (none in this repository).
-import * as Result from "effect/Result"
-import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
-import {
-  FileVideoIcon,
-  FileAudioIcon,
-  FileTextIcon,
-  FileCodeIcon,
-  FileArchiveIcon,
-  FileCogIcon,
-  FileIcon
-} from "lucide-react"
+import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
 
 const ROOT_NAME = "FileUpload"
 const DROPZONE_NAME = "FileUploadDropzone"

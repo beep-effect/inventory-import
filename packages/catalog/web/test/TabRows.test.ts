@@ -1,8 +1,13 @@
-// Two tabs of one person on one import (Benjamin, 2026-11-20, "Each tab keeps its own"): each keeps and sends only
-// its own waiting rows, a tab opened later takes up rows only from a tab that is gone (closed or crashed), never from
-// one still open, and no tab writes over or erases another tab's entry. Each tab is a page of its own: here, the
-// app's modules loaded afresh, on the browser's one storage and one set of locks. And a reload asks before leaving
-// while its rows wait, before their import is opened again.
+/**
+ * Two tabs of one person on one import (Benjamin, 2026-11-20, "Each tab keeps its own"): each keeps and sends only
+ * its own waiting rows, a tab opened later takes up rows only from a tab that is gone (closed or crashed), never from
+ * one still open, and no tab writes over or erases another tab's entry. Each tab is a page of its own: here, the
+ * app's modules loaded afresh, on the browser's one storage and one set of locks. And a reload asks before leaving
+ * while its rows wait, before their import is opened again.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"

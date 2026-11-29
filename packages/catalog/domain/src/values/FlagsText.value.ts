@@ -1,10 +1,11 @@
-import * as S from "effect/Schema"
-
 /**
  * A row's decision as the flags text a command carries and an event records.
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
 /**

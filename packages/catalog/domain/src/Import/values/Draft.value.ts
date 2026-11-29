@@ -1,10 +1,11 @@
-import * as S from "effect/Schema"
-
 /**
  * An import as stored, without its rows: what both stores read back and the handlers work from.
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Instant } from "@inventory/kernel/Text"
 

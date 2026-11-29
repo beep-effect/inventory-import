@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as GroupState from "./Group.state.ts"
 
 /** One step of a group: the states around what a decision recorded on it. */

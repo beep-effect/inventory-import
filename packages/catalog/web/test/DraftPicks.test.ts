@@ -1,7 +1,12 @@
-// What a line offers and what a pick does: nothing a pick could be undone by this tab's own save on its way, and the
-// line then follows what the server holds; a closed tab's refused decision lets the confirm go once the row is decided
-// again and saved; a member who can only view is offered nothing that sends; the confirm sends a waiting row before it
-// rides; a refused confirm's put-back; the take-back line; what an older page kept; and how many lines are drawn.
+/**
+ * What a line offers and what a pick does: nothing a pick could be undone by this tab's own save on its way, and the
+ * line then follows what the server holds; a closed tab's refused decision lets the confirm go once the row is decided
+ * again and saved; a member who can only view is offered nothing that sends; the confirm sends a waiting row before it
+ * rides; a refused confirm's put-back; the take-back line; what an older page kept; and how many lines are drawn.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

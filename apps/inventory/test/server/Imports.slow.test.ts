@@ -1,7 +1,12 @@
-// An import of inventory items through the real handlers and SQL, on a fresh D1 database: staged, decided, confirmed,
-// counted back from what is stored, loaded a second time, a stored item replaced only when the person says so, and
-// taken back. The claims are the screens': the result's numbers add up to the rows of the file and are read from the
-// stored rows, a second load creates nothing twice, and the server reviews with the same rules as the screen.
+/**
+ * An import of inventory items through the real handlers and SQL, on a fresh D1 database: staged, decided, confirmed,
+ * counted back from what is stored, loaded a second time, a stored item replaced only when the person says so, and
+ * taken back. The claims are the screens': the result's numbers add up to the rows of the file and are read from the
+ * stored rows, a second load creates nothing twice, and the server reviews with the same rules as the screen.
+ *
+ * @packageDocumentation
+ */
+
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

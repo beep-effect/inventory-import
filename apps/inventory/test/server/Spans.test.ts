@@ -5,14 +5,17 @@ import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as Tracer from "effect/Tracer"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
-import { Api } from "../../src/api/v1/Api.contract.ts"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
+
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { inMemoryHandlers } from "./support/app.ts"
-import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+
+import { Api } from "../../src/api/v1/Api.contract.ts"
+import { inMemoryHandlers } from "./support/app.ts"
 
 // Every service call is a span named Service.method, and inside a request each carries the organization's and the
 // actor's ids (never a name), so a trace says whose request it was without personal data in the telemetry.

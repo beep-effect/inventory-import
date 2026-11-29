@@ -1,6 +1,11 @@
-// The review of a file of inventory items: the clean sample loads as it is, each kind of mess in the messy sample
-// lands in the outcome DECISIONS.md gives it, the counts add up to the rows, the form-only fixes are in force, listed
-// and undoable while everything else waits for the person, and a stored item is never changed without a choice.
+/**
+ * The review of a file of inventory items: the clean sample loads as it is, each kind of mess in the messy sample
+ * lands in the outcome DECISIONS.md gives it, the counts add up to the rows, the form-only fixes are in force, listed
+ * and undoable while everything else waits for the person, and a stored item is never changed without a choice.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

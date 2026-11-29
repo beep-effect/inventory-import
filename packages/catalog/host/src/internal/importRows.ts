@@ -1,3 +1,11 @@
+/**
+ * What the import store's statements bind and read, as schemas a test can generate from: the store's statements are
+ * built inside its layer, so the shapes they encode live here. The one thing not to break: every moment is a
+ * `D1Instant`, so `createdAt < before` in SQL is a comparison in time, and every id is the brand the row holds.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -7,13 +15,6 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-/**
- * What the import store's statements bind and read, as schemas a test can generate from: the store's statements are
- * built inside its layer, so the shapes they encode live here. The one thing not to break: every moment is a
- * `D1Instant`, so `createdAt < before` in SQL is a comparison in time, and every id is the brand the row holds.
- *
- * @packageDocumentation
- */
 import { D1Instant } from "@beep/d1/D1Instant"
 
 import { DecidedBy, decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"

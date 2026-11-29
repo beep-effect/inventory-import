@@ -1,3 +1,13 @@
+/**
+ * This module reads a file in a worker and sends its chunks to the server, with one upload per tab that
+ * survives navigation. Cancel stops the worker and requests and waits for the server to delete what reached it
+ * before reporting cancellation. An upload belongs to one member, pauses while identity is checked and ends on
+ * a change of person. On the member's own organization switch, stop and clean up a transfer still sending or
+ * let server preparation finish, report the outcome and keep the chosen file where it was opened.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Data from "effect/Data"
@@ -33,15 +43,6 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { invalidate } from "@inventory/client/Api"
-/**
- * This module reads a file in a worker and sends its chunks to the server, with one upload per tab that
- * survives navigation. Cancel stops the worker and requests and waits for the server to delete what reached it
- * before reporting cancellation. An upload belongs to one member, pauses while identity is checked and ends on
- * a change of person. On the member's own organization switch, stop and clean up a transfer still sending or
- * let server preparation finish, report the outcome and keep the chosen file where it was opened.
- *
- * @packageDocumentation
- */
 import { request } from "@inventory/client/Http"
 import {
   askWhoIsSignedIn,

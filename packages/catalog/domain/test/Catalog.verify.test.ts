@@ -1,19 +1,3 @@
-import * as NodeServices from "@effect/platform-node/NodeServices"
-import { expect, layer } from "@effect/vitest"
-import * as A from "effect/Array"
-import type * as Cause from "effect/Cause"
-import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
-import { identity } from "effect/Function"
-import * as Match from "effect/Match"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as O from "effect/Option"
-import * as Path from "effect/Path"
-import type * as PlatformError from "effect/PlatformError"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
-
-import type { Step } from "@alchemy.run/domain/Story"
 /**
  * The whole model under Verify: every proof again, then a search of every sequence of up to three commands through
  * its Api, each event delivered twice, and 200 longer walks of commands picked at random, each run on the real model
@@ -32,6 +16,23 @@ import type { Step } from "@alchemy.run/domain/Story"
  *
  * @packageDocumentation
  */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import { identity } from "effect/Function"
+import * as Match from "effect/Match"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
+import type { Step } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
 import * as Verify from "@alchemy.run/domain/Verify"
 

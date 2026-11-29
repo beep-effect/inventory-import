@@ -4,10 +4,13 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+
 import { parseSync } from "oxc-parser"
+
 import { diagnosticDirective } from "./ScratchTemplates.data.ts"
 
 /**

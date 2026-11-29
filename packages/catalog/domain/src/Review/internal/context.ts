@@ -1,3 +1,10 @@
+/**
+ * What every rule of the review reads: the rows of the file as items, what is stored, and the decisions in force.
+ * Its package's own: `Review.rules.ts` builds one for each review and hands it to the rules.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -14,12 +21,6 @@ import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-/**
- * What every rule of the review reads: the rows of the file as items, what is stored, and the decisions in force.
- * Its package's own: `Review.rules.ts` builds one for each review and hands it to the rules.
- *
- * @packageDocumentation
- */
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 

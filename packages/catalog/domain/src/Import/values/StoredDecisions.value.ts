@@ -1,11 +1,12 @@
-import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
-
 /**
  * The saved draft of a review as the store holds it, and the draft with nothing stored.
  *
  * @packageDocumentation
  */
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
 /**

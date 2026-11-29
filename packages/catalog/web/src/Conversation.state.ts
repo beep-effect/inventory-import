@@ -1,11 +1,3 @@
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
-
-import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 /**
  * The assistant's conversation for one table, kept in this browser so a hard refresh brings it back: each request,
  * who answered, and the changes it made with what takes each back. It is keyed like the import's saved progress
@@ -14,6 +6,15 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual, identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { storageText } from "@inventory/client/Storage"
 import { browserStorage } from "@inventory/client/Storage"
 import type { ProgressScope } from "@inventory/review/SavedProgress"

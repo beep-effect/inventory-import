@@ -1,15 +1,16 @@
-import * as A from "effect/Array"
-import * as Data from "effect/Data"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as Str from "effect/String"
-
 /**
  * The editor's form for one item, read into an edit or into a sentence per box that cannot be read. The same
  * readers the import uses on a file's cells, so an edit cannot store what a file could not.
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as Data from "effect/Data"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+
 /** The edit form as the person filled it in: the text of each box, and the choices as they are. */
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"

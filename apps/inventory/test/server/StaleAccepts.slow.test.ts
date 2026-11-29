@@ -1,6 +1,11 @@
-// A save and a confirm name the revision of the draft their decisions were made on, and the server does not apply
-// an accept made before its field's column was matched again (DECISIONS.md: "Server refuses, screen says so"). On
-// the real handlers and SQL, a fresh D1: the save applies the rest and names the accept; the confirm writes nothing.
+/**
+ * A save and a confirm name the revision of the draft their decisions were made on, and the server does not apply
+ * an accept made before its field's column was matched again (DECISIONS.md: "Server refuses, screen says so"). On
+ * the real handlers and SQL, a fresh D1: the save applies the rest and names the accept; the confirm writes nothing.
+ *
+ * @packageDocumentation
+ */
+
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

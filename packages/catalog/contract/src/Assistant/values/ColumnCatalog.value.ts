@@ -3,7 +3,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { CatalogColumn } from "./CatalogColumn.value.ts"
 
 /** Every column of one table the assistant may use. A second table adopts the assistant by giving its own. */

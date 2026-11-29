@@ -1,4 +1,5 @@
 import { configDefaults, defineConfig } from "vitest/config"
+
 import { limits } from "../../../vitest.shared.ts"
 
 // Four projects. "fast" is what `test` runs: the rules' tests and the model's stories. "prove" holds the files named
