@@ -27,6 +27,7 @@ import { toast } from "sonner"
 
 import { AddPerson as AddPersonCommand, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { Person } from "@inventory/access-contract/People/Person.read"
+import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import { ofMember } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
 import { failureOf, sayError } from "@inventory/client/SayError"
@@ -95,7 +96,7 @@ const savingRoles = Atom.make(HashSet.empty<MemberId>())
 type RoleChange = { readonly person: Person; readonly role: Role }
 
 /** What sending a role change can fail with: whatever the client's `setRole` fails with. */
-type RoleChangeFailure = Effect.Error<ReturnType<AccessApiClient["people"]["setRole"]>>
+type RoleChangeFailure = Effect.Error<ReturnType<AccessApiClient["people"]["setRole"]>> | NotSentElsewhere
 
 /**
  * A role change, shown at once and put back, with the reason, if the server refuses (the last admin of an
