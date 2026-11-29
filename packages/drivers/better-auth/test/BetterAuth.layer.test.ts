@@ -16,6 +16,7 @@ import {
   authSessionOf
 } from "@beep/better-auth/BetterAuthSession"
 import { Credentials } from "@beep/better-auth/ClientSchema"
+import { throwInTest } from "@beep/test-throw"
 import { betterAuth } from "better-auth"
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
@@ -331,9 +332,7 @@ const failingAuth = BetterAuth.layer(settings, ({ secret }) => {
       ...options.plugins,
       {
         id: "failing-request",
-        onRequest: () => {
-          throw syntheticFailure
-        }
+        onRequest: () => throwInTest(syntheticFailure)
       }
     ]
   }
@@ -384,7 +383,7 @@ const sessionLookup = BetterAuth.layer(settings, ({ secret }) => {
             "/get-session",
             { method: "GET", requireHeaders: true },
             ({ headers, json }) => {
-              if (headers.has("x-test-reject-session")) throw syntheticFailure
+              if (headers.has("x-test-reject-session")) return throwInTest(syntheticFailure)
               if (headers.has("x-test-valid-session")) return json(validSession.success)
               if (headers.has("x-test-no-session")) return json(null)
               return json(malformedSession)
