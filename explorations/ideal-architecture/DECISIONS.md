@@ -2978,3 +2978,21 @@ Answer: I chose each; the agent recommended the same each time.
 
 Reverse: timing, nothing to reverse. Hook, drop oxfmt from it. `@/`, add the extension and teach the law. Pin, put
 the caret back.
+
+### 2026-11-29 — idiom rules, round three: the places step 6 left
+
+Question: the step 6 sweep (#139) left six emptiness tests it could not change on its own. Four are inside rule
+bodies that `packages/catalog/model/test/Catalog.lock.json` stores as source text: `Item.transition.ts:105` and
+`Undoing.transition.ts:242`, `:243` and `:255`. Two are a `.length` on a value that is neither a list nor a text, which
+a syntactic law cannot tell apart: `CellReading.rules.ts:260` (an item's measured length) and csv's
+`internal/machine.ts:459` (a `MutableList`'s count). Answer: I chose each; the agent recommended the same each time.
+
+- The four lock-held places become predicates, and `Catalog.lock.json` is written again in the same commit. No rule's
+  outcome changes; the lock's diff is those source lines only. Rejected: named exceptions for them; leaving them in the
+  ledger until a rule changes for another reason.
+- The two non-list places are named exceptions in `empty-checks:check`'s source, each with its file, one place and
+  its reason, so the ledger can be emptied and deleted. Rejected: rewriting the code to dodge the syntax
+  (destructuring `length`, a local count), which would meet the law without meeting the rule.
+
+Reverse: lock, write the four comparisons back and the lock again. Exceptions, remove them from `emptyChecksSpec` in
+`packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts` and give the two files back to a ledger.

@@ -1,6 +1,0 @@
-{
-  "packages/catalog/domain/src/Item/Item.transition.ts": 1,
-  "packages/catalog/domain/src/Review/CellReading.rules.ts": 1,
-  "packages/catalog/domain/src/Review/Undoing.transition.ts": 3,
-  "packages/foundation/modeling/csv/src/internal/machine.ts": 1
-}
