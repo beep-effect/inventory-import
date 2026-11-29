@@ -28,7 +28,7 @@ import {
   scratchSentence,
   scratchTest,
   uncheckedLines
-} from "../src/commands/Scratch/Scratch.rules.ts"
+} from "../src/commands/Scratch/Scratch.task.ts"
 import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
 import { diagnosticDirective, typeName } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import { Repo } from "../src/Repo.service.ts"

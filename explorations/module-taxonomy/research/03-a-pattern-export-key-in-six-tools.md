@@ -26,7 +26,7 @@ keys were rewritten in a second worktree of the repository, which was removed af
 
 **One thing outside the six does not, and it is his to hear before step 18.** `laws boundaries` holds the rule that
 a screen never loads a port, a handler or an in-memory twin. It looks an import up in `exports` by the key as
-written (`Boundaries.rules.ts`, line 435), finds no entry for `./Item/ItemStore.port` under a pattern key, and
+written (`Boundaries.check.ts`, line 435), finds no entry for `./Item/ItemStore.port` under a pattern key, and
 passes. On the copy, a file of `packages/catalog/web` that loads a port passed `bun run boundaries:check`; on the
 unchanged checkout the same file is refused. Nothing fails, so nothing would say the door had opened. Step 18 has to
 teach the law to read a pattern key in the same change that writes one; until then the keys stay as they are.

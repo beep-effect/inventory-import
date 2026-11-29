@@ -17,7 +17,7 @@ import {
   planFinding,
   PlanFinding,
   planSentence
-} from "../src/commands/Infra/PlanCheck.rules.ts"
+} from "../src/commands/Infra/PlanCheck.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { modelWorkerSource, stackSource } from "./support/rootSources.ts"

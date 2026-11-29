@@ -11,7 +11,7 @@ import {
   fastRefreshLedger,
   fastRefreshProfile,
   fastRefreshSentence
-} from "../src/commands/Laws/FastRefresh.rules.ts"
+} from "../src/commands/Laws/FastRefresh.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed, type Tree } from "./support/tree.ts"

@@ -109,7 +109,7 @@ what it did before.
       and one to a library, and expects each refusal).
 - [ ] No file outside a library has no ending:
       `bun run beep laws block-files` lists none, and the registry names no file by its path.
-- [ ] No `.rules.ts` file is left whose census row names another kind, and the registry's `rules` row says what the
+- [x] No `.rules.ts` file is left whose census row names another kind, and the registry's `rules` row says what the
       ending means.
 - [ ] The registry has a `value` row and `laws block-files` holds a model's `.value.ts` to one value, a `.id.ts` to
       one id, and either to a `values/` folder, each with a test.

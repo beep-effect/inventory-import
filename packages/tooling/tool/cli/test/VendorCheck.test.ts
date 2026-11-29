@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import { vendorCheck, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.rules.ts"
+import { vendorCheck, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 

@@ -45,7 +45,7 @@ import {
   stepTitle,
   strayLines,
   withReference
-} from "../src/commands/Infra/InfraSetup.rules.ts"
+} from "../src/commands/Infra/InfraSetup.task.ts"
 import { type Answer, Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { inTree, json } from "./support/tree.ts"
