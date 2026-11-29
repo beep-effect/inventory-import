@@ -5,6 +5,7 @@
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as S from "effect/Schema"
+import { minimumSecretLength } from "./internal/signingSecret.ts"
 import { $BetterAuthId } from "./internal/identity.ts"
 
 const $I = $BetterAuthId.create("BetterAuthError")
@@ -40,7 +41,9 @@ export declare namespace BetterAuthOperation {
  * @category schemas
  */
 export const BetterAuthConfigProblem = LiteralKit(["missingSecret", "shortSecret"]).pipe(
-  $I.annoteSchema("BetterAuthConfigProblem", { description: "The secret is not set, or is shorter than 32 characters" })
+  $I.annoteSchema("BetterAuthConfigProblem", {
+    description: `The secret is not set, or is shorter than ${minimumSecretLength} characters`
+  })
 )
 
 /**
@@ -105,7 +108,7 @@ export class BetterAuthConfigError extends S.TaggedError<BetterAuthConfigError, 
   "BetterAuthConfigError",
   {
     problem: BetterAuthConfigProblem.pipe(
-      S.annotateKey({ description: "The secret is not set, or is shorter than 32 characters" })
+      S.annotateKey({ description: `The secret is not set, or is shorter than ${minimumSecretLength} characters` })
     )
   },
   $I.annoteError<BetterAuthConfigError>("BetterAuthConfigError", {
@@ -117,7 +120,7 @@ export class BetterAuthConfigError extends S.TaggedError<BetterAuthConfigError, 
     return (
       `BETTER_AUTH_SECRET is ${BetterAuthConfigProblem.match(this.problem, {
         missingSecret: () => "not set",
-        shortSecret: () => "shorter than 32 characters"
+        shortSecret: () => `shorter than ${minimumSecretLength} characters`
       })}. ` + "Set it with `wrangler secret put BETTER_AUTH_SECRET` (a value from `openssl rand -base64 32`)."
     )
   }

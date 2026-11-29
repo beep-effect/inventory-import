@@ -11,10 +11,10 @@ import type * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import { BetterAuthConfigError } from "./BetterAuth.errors.ts"
+import { minimumSecretLength } from "./internal/signingSecret.ts"
 import { $BetterAuthId } from "./internal/identity.ts"
 
 const $I = $BetterAuthId.create("BetterAuthSession")
@@ -228,45 +228,26 @@ export declare namespace AuthEndpoint {
   export type Encoded = string
 }
 
-/**
- * The endpoint `url` names under `basePath`, cut to the schema's bound.
- *
- * **Example** (A sign-in)
- *
- * ```ts
- * import { authEndpointOf } from "@beep/better-auth/BetterAuthSession"
- *
- * authEndpointOf({ url: "https://app.example/api/auth/sign-in/email?x=1", basePath: "/api/auth" }) // "/sign-in/email"
- * ```
- *
- * @category behaviour
- */
-export const authEndpointOf = (request: { readonly url: string; readonly basePath: string }): string => {
-  const basePath = request.basePath
-  const path = new URL(request.url).pathname
-  const endpoint = Str.startsWith(basePath)(path) ? Str.slice(basePath.length)(path) : path
-  return Str.isEmpty(endpoint) ? "/" : Str.slice(0, maximumEndpointLength)(endpoint)
-}
-
-/** The shortest secret accepted: Better Auth's own warning threshold. */
-const minimumSecretLength = 32
-
 /** A secret long enough to sign sessions with: 32 characters or more. */
 const SigningSecret = S.String.check(S.isMinLength(minimumSecretLength)).pipe(
-  $I.annoteSchema("SigningSecret", { description: "A secret of 32 characters or more" })
+  $I.annoteSchema("SigningSecret", { description: `A secret of ${minimumSecretLength} characters or more` })
+)
+
+const AuthSecretKind = LiteralKit(["configured", "ephemeral"]).pipe(
+  $I.annoteSchema("AuthSecretKind", { description: "Whether the signing secret is configured or ephemeral" })
 )
 
 class ConfiguredSecret extends S.Opaque<ConfiguredSecret, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("configured"),
+    kind: S.tag(AuthSecretKind.Enum.configured),
     secret: S.Redacted(SigningSecret).pipe(
-      S.annotateKey({ description: "The configured secret, 32 characters or more" })
+      S.annotateKey({ description: `The configured secret, ${minimumSecretLength} characters or more` })
     )
   }).pipe($I.annoteSchema("ConfiguredSecret", { description: "Sessions are signed with the configured secret" }))
 ) {}
 
 class EphemeralSecret extends S.Opaque<EphemeralSecret, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("ephemeral") }).pipe(
+  S.Struct({ kind: S.tag(AuthSecretKind.Enum.ephemeral) }).pipe(
     $I.annoteSchema("EphemeralSecret", {
       description: "Development only: a random secret for this process, so sessions end when it restarts"
     })
@@ -279,9 +260,10 @@ class EphemeralSecret extends S.Opaque<EphemeralSecret, { readonly brand: unique
  *
  * @category schemas
  */
-export const AuthSecret = LiteralKit(["configured", "ephemeral"])
-  .mapMembers(() => Tuple.make(ConfiguredSecret, EphemeralSecret))
-  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("AuthSecret", { description: "How sessions are signed" }))
+export const AuthSecret = AuthSecretKind.mapMembers(() => Tuple.make(ConfiguredSecret, EphemeralSecret)).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("AuthSecret", { description: "How sessions are signed" })
+)
 
 /**
  * The decoded value of `AuthSecret`.

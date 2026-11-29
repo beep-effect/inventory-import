@@ -7,7 +7,7 @@ import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { AuthOrganizationId, authSessionOf } from "@beep/better-auth/BetterAuthSession"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -22,7 +22,6 @@ describe("Better Auth's signed-in browser client", () => {
     Effect.gen(function* () {
       const server = authServer()
       const first = browser(server)
-      yield* first.client.preload
       yield* first.client.signUp(dana)
       const created = yield* Effect.tryPromise({ try: () => first.getSession(), catch: sessionError })
       expect(created.data?.user).toMatchObject({ email: dana.email, name: dana.name })
@@ -60,11 +59,13 @@ describe("Better Auth's signed-in browser client", () => {
         try: () => server.api.listOrganizations({ headers: page.headers() }),
         catch: sessionError
       })
-      const first = A.findFirst(organizations, ({ slug }) => slug === prairie.slug).pipe(O.getOrThrow)
-      const second = A.findFirst(organizations, ({ slug }) => slug === meadow.slug).pipe(O.getOrThrow)
+      const first = A.findFirst(organizations, ({ slug }) => slug === prairie.slug)
+      const second = A.findFirst(organizations, ({ slug }) => slug === meadow.slug)
+      assertTrue(O.isSome(first), "Prairie Works should be stored")
+      assertTrue(O.isSome(second), "Meadow Works should be stored")
       expect(organizations).toHaveLength(2)
-      expect(first).toMatchObject(prairie)
-      expect(second).toMatchObject(meadow)
+      expect(first.value).toMatchObject(prairie)
+      expect(second.value).toMatchObject(meadow)
       const before = yield* Effect.tryPromise({
         try: () => server.api.getSession({ headers: page.headers() }),
         catch: sessionError
@@ -72,10 +73,10 @@ describe("Better Auth's signed-in browser client", () => {
       const current = yield* authSessionOf(before)
       assertSome(
         O.flatMap(current, (session) => session.activeOrganizationId),
-        AuthOrganizationId.make(second.id)
+        AuthOrganizationId.make(second.value.id)
       )
 
-      yield* page.client.setActiveOrganization(first.id)
+      yield* page.client.setActiveOrganization(first.value.id)
       const formerCookie = page.headers()
       const after = yield* Effect.tryPromise({
         try: () => server.api.getSession({ headers: formerCookie }),
@@ -84,7 +85,7 @@ describe("Better Auth's signed-in browser client", () => {
       const switched = yield* authSessionOf(after)
       assertSome(
         O.flatMap(switched, (session) => session.activeOrganizationId),
-        AuthOrganizationId.make(first.id)
+        AuthOrganizationId.make(first.value.id)
       )
 
       yield* page.client.signOut

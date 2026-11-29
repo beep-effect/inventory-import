@@ -1,39 +1,23 @@
 /**
- * The secret policy (a guessable key never signs sessions in production), the session answer as Better Auth gives it,
- * and what a span may carry.
+ * The driver options and the session answer as Better Auth gives it.
  *
  * @packageDocumentation
  */
-import { assertSome, assertFailure, assertNone } from "@effect/vitest/utils"
+import { assertSome, assertNone } from "@effect/vitest/utils"
 import { describe, expect, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
-import { BetterAuthConfigError } from "@beep/better-auth/BetterAuthError"
 import {
   AuthDriverOptions,
   AuthEmail,
-  AuthEndpoint,
-  authEndpointOf,
   AuthOrganizationId,
   AuthSession,
   AuthSessionAnswer,
   authSessionOf,
-  AuthUserId,
-  resolveAuthSecret
+  AuthUserId
 } from "@beep/better-auth/BetterAuthSession"
-
-describe("resolveAuthSecret", () => {
-  it("says how to set a missing secret in production", () => {
-    const missing = resolveAuthSecret({ secret: O.none(), production: true })
-    assertFailure(missing, BetterAuthConfigError.make({ problem: "missingSecret" }))
-    expect(missing.failure.message).toContain(
-      "BETTER_AUTH_SECRET is not set. Set it with `wrangler secret put BETTER_AUTH_SECRET`"
-    )
-  })
-})
 
 describe("driver options", () => {
   it.effect("reads the usual base path only when absent, and preserves a custom path", () =>
@@ -124,21 +108,4 @@ describe("the session answer", () => {
       expect(refused).toBeInstanceOf(S.SchemaError)
     })
   )
-})
-
-describe("a span's endpoint", () => {
-  it("is the path under the base path, never the query", () => {
-    expect(authEndpointOf({ url: "https://app.example/api/auth/sign-in/email?email=x", basePath: "/api/auth" })).toBe(
-      "/sign-in/email"
-    )
-  })
-  it("uses a slash at the base path and bounds long paths at 200 characters", () => {
-    const basePath = "/api/auth"
-    const root = authEndpointOf({ url: `https://app.example${basePath}`, basePath })
-    const long = authEndpointOf({ url: `https://app.example${basePath}/${Str.repeat(220)("x")}#ignored`, basePath })
-    expect(root).toBe("/")
-    expect(long).toBe(`/${Str.repeat(199)("x")}`)
-    expect(S.is(AuthEndpoint)(root)).toBe(true)
-    expect(S.is(AuthEndpoint)(long)).toBe(true)
-  })
 })

@@ -9,10 +9,15 @@ import { HookRefused, hook } from "@beep/better-auth/Hooks"
 import { APIError } from "better-auth/api"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import { $BetterAuthId } from "../src/internal/identity.ts"
 
-class HookRejection extends S.TaggedError<HookRejection, { readonly brand: unique symbol }>()("HookRejection", {
-  cause: S.Defect({ includeStack: true })
-}) {}
+const $I = $BetterAuthId.create("BetterAuthHooksTest")
+
+class HookRejection extends S.TaggedError<HookRejection, { readonly brand: unique symbol }>()(
+  "HookRejection",
+  { cause: S.Defect({ includeStack: true }).pipe(S.annotateKey({ description: "The original rejected value" })) },
+  $I.annoteError<HookRejection>("HookRejection", { description: "The rejection captured from a Better Auth hook" })
+) {}
 
 describe("a Better Auth hook as an Effect", () => {
   it.effect("answers with the Effect's value", () =>

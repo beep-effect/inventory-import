@@ -71,7 +71,7 @@ const parseUrl = S.decodeUnknownOption(S.URLFromString)
 
 /** Match only SDK-supplied templates. The request suffix is used for matching and never emitted. */
 const endpointTemplate = (templates: ReadonlyArray<string>, basePath: string, url: string): AuthEndpoint => {
-  const prefix = Str.replace(/\/+$/, "")(basePath)
+  const prefix = Str.replace(/^(?=[^/])/, "/")(Str.replace(/\/+$/, "")(basePath))
   return parseUrl(url).pipe(
     O.filter(({ pathname }) => Str.startsWith(`${prefix}/`)(pathname)),
     O.map(({ pathname }) => Str.slice(Str.length(prefix))(pathname)),
@@ -174,7 +174,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           return found
         })
         return BetterAuth.of({ publicOrigin, handle, session })
-      })
+      }).pipe(Effect.withSpan("BetterAuth.layer"))
     ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
   /**
@@ -189,7 +189,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
     ) => Effect.Effect<O.Option<HttpServerResponse.HttpServerResponse>>
   }): Layer.Layer<never, never, HttpRouter.HttpRouter | BetterAuth> =>
     HttpRouter.use(
-      Effect.fn(function* (router): Effect.fn.Return<void, never, BetterAuth> {
+      Effect.fn("BetterAuth.mountRoute")(function* (router): Effect.fn.Return<void, never, BetterAuth> {
         const auth = yield* BetterAuth
         yield* router.add(
           "*",

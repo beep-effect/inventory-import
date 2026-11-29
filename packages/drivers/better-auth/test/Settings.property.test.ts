@@ -51,9 +51,10 @@ describe("the sign-in settings", () => {
   )
 
   it("rejects a missing production secret and allows an ephemeral development key", () => {
-    assertFailure(
-      resolveAuthSecret(BetterAuthSettings.make({ production: true })),
-      BetterAuthConfigError.make({ problem: "missingSecret" })
+    const missing = resolveAuthSecret(BetterAuthSettings.make({ production: true }))
+    assertFailure(missing, BetterAuthConfigError.make({ problem: "missingSecret" }))
+    expect(missing.failure.message).toContain(
+      "BETTER_AUTH_SECRET is not set. Set it with `wrangler secret put BETTER_AUTH_SECRET`"
     )
     const chosen = resolveAuthSecret(BetterAuthSettings.make({ production: false }))
     assertSuccess(chosen, AuthSecret.cases.ephemeral.make({}))
