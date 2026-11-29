@@ -94,7 +94,11 @@ export const privatePathsSentence: (finding: PrivatePathsFinding) => Line = Priv
  *
  * @category rules
  */
-export const privatePaths = Effect.fn("PrivatePaths.privatePaths")(function* () {
+export const privatePaths = Effect.fn("PrivatePaths.privatePaths")(function* (): Effect.fn.Return<
+  ReadonlyArray<PrivatePathsFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["grep", "--untracked", "-I", "-n", "-E", privatePath, "--", scratchpadFolder])
   // git grep answers 1 when nothing matched; anything above is git failing, which is no answer.

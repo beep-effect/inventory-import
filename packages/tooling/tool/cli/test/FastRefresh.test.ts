@@ -16,6 +16,7 @@ import {
   fastRefreshProfile,
   fastRefreshSentence
 } from "../src/commands/Laws/FastRefresh.check.ts"
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { RepoShape } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
@@ -26,7 +27,9 @@ import type { Tree } from "./support/tree.ts"
 const real = (repo: RepoShape, path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)
 
 /** The law, in a repository whose main holds what `inTree` wrote and the real profile, with `after` on the branch. */
-const inRepository = Effect.fn("inRepository")(function* (after: Tree = {}) {
+const inRepository = Effect.fn("inRepository")(function* (
+  after: Tree = {}
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
   if (!(yield* repo.exists(here(fastRefreshProfile)))) {

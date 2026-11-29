@@ -433,13 +433,17 @@ interface Walk extends Imported {
  *
  * @category rules
  */
-export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* () {
+export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Effect.fn.Return<
+  ReadonlyArray<ModelInputsFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const all = yield* repo.workspaces
   const models = A.filter(all, (workspace) => workspace.manifest.beep?.layer === "domain")
 
   // Whether a path is a file: it is there, and its folder lists it as no folder.
-  const isFile = Effect.fnUntraced(function* (path: string) {
+  const isFile = Effect.fnUntraced(function* (path: string): Effect.fn.Return<boolean, RepoError> {
     if (!(yield* repo.exists(path))) return false
     const siblings = yield* repo.entries(repo.dirname(path))
     return A.some(siblings, (entry) => entry.path === path && !entry.directory)
@@ -459,7 +463,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* () {
     })
   )
   // The files one file imports, and the relative imports that name no file.
-  const importsOf = Effect.fnUntraced(function* (file: string) {
+  const importsOf = Effect.fnUntraced(function* (file: string): Effect.fn.Return<Imported, RepoError> {
     const nothing: Imported = { found: [], unresolved: [] }
     if (!isCode(file)) return nothing
     const source = yield* repo.text(file)
@@ -478,7 +482,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* () {
     return imported
   })
   // Every file one start reaches, itself first, with the imports on the way that name no file.
-  const reached = Effect.fnUntraced(function* (start: string) {
+  const reached = Effect.fnUntraced(function* (start: string): Effect.fn.Return<Omit<Walk, "start">, RepoError> {
     let seen: ReadonlyArray<string> = A.of(start)
     let frontier: ReadonlyArray<string> = A.of(start)
     let unresolved: ReadonlyArray<Unresolved> = []
@@ -508,7 +512,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* () {
   // Every TypeScript file under a folder, its `node_modules` and dot folders (`.turbo`) left out.
   const codeUnder: (dir: string) => Effect.Effect<ReadonlyArray<string>, RepoError> = Effect.fnUntraced(function* (
     dir: string
-  ) {
+  ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
     const found = yield* repo.entries(dir)
     const nested = yield* Effect.forEach(
       found,
@@ -525,7 +529,14 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* () {
 
   const perPackage = yield* Effect.forEach(
     models,
-    Effect.fnUntraced(function* (workspace) {
+    Effect.fnUntraced(function* (workspace): Effect.fn.Return<
+      {
+        readonly walked: ReadonlyArray<string>
+        readonly files: ReadonlyArray<string>
+        readonly findings: ReadonlyArray<ModelInputsFinding>
+      },
+      RepoError
+    > {
       const turboFile = repo.join(workspace.dir, "turbo.json")
       const none = { walked: A.empty<string>(), files: A.empty<string>(), findings: A.empty<ModelInputsFinding>() }
       if (!(yield* repo.exists(turboFile))) return none

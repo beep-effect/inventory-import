@@ -36,6 +36,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -208,7 +209,11 @@ export const trySentence: (finding: TryFinding) => Line = TryFinding.match({
  *
  * @category rules
  */
-export const tryStatements = Effect.fn("Try.tryStatements")(function* () {
+export const tryStatements = Effect.fn("Try.tryStatements")(function* (): Effect.fn.Return<
+  ReadonlyArray<TryFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   // Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
   // quoted name is no file. Once each, though a merge holds a file at three stages. No pathspec either: a code file in

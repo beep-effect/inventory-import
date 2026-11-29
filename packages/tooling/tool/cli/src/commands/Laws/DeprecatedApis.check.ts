@@ -240,7 +240,11 @@ const oneLine = (note: string) => Str.trim(Str.replace(/\s+/g, " ")(note))
  *
  * @category rules
  */
-export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(function* () {
+export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(function* (): Effect.fn.Return<
+  ReadonlyArray<DeprecatedApisFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   // The profile first: one that leaves a file out or turns the rule off answers nothing about the files.
   const written = yield* repo.text(repo.join(repo.root, profile))

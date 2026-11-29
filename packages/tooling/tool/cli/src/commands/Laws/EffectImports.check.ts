@@ -59,7 +59,9 @@ export const effectImports: {
     const repo = yield* Repo
     const named = A.map(only, (file) => repo.relative(repo.resolve(file), repo.root))
     const lines = (text: string) => A.filter(Str.split("\n")(text), (line) => line !== "")
-    const tracked = Effect.fn("EffectImports.tracked")(function* (patterns: ReadonlyArray<string>) {
+    const tracked = Effect.fn("EffectImports.tracked")(function* (
+      patterns: ReadonlyArray<string>
+    ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
       const answer = yield* repo.run("git", [
         "ls-files",
         "--cached",
@@ -79,7 +81,9 @@ export const effectImports: {
       A.map(lines(manifests.stdout), (file) => repo.join(repo.root, repo.dirname(file), "node_modules")),
       repo.join(repo.root, "node_modules")
     )
-    const namesIn = Effect.fn("EffectImports.namesIn")(function* (holder: string) {
+    const namesIn = Effect.fn("EffectImports.namesIn")(function* (
+      holder: string
+    ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
       const scoped = yield* repo.entries(repo.join(holder, "@effect"))
       const plain = yield* repo.exists(repo.join(holder, "effect", "package.json"))
       return A.appendAll(
@@ -89,7 +93,7 @@ export const effectImports: {
     })
     const perHolder = yield* Effect.forEach(holders, namesIn, { concurrency: 1 })
     const packageNames = A.dedupe(A.flatten(perHolder))
-    const dirOf = Effect.fn("EffectImports.dirOf")(function* (name: string) {
+    const dirOf = Effect.fn("EffectImports.dirOf")(function* (name: string): Effect.fn.Return<O.Option<string>, never> {
       return yield* Effect.findFirst(
         A.map(holders, (holder) => repo.join(holder, name)),
         (dir) => repo.exists(repo.join(dir, "package.json"))
@@ -97,7 +101,10 @@ export const effectImports: {
     })
     const distEntries = yield* Effect.forEach(
       packageNames,
-      Effect.fnUntraced(function* (name) {
+      Effect.fnUntraced(function* (name): Effect.fn.Return<
+        ReadonlyArray<readonly [string, HashSet.HashSet<string>]>,
+        RepoError
+      > {
         const dir = yield* dirOf(name)
         if (O.isNone(dir)) return A.empty<readonly [string, HashSet.HashSet<string>]>()
         const files = yield* repo.tree(repo.join(dir.value, "dist"))

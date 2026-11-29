@@ -478,7 +478,7 @@ export const settle: {
     if (options.mode === "write") {
       yield* Effect.forEach(
         files,
-        Effect.fnUntraced(function* ([file, own]) {
+        Effect.fnUntraced(function* ([file, own]): Effect.fn.Return<void, RepoError> {
           const absolute = repo.join(repo.root, file)
           const text = yield* repo.text(absolute)
           yield* repo.write(absolute, repaired(own)(text))

@@ -84,6 +84,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -792,7 +793,11 @@ const inContract = (
  *
  * @category rules
  */
-export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
+export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effect.fn.Return<
+  ReadonlyArray<BlockFilesFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const all = yield* repo.workspaces
   const layered = A.filterMap(all, (workspace) =>
@@ -810,7 +815,10 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
   )
   const perPackage = yield* Effect.forEach(
     layered,
-    Effect.fnUntraced(function* (workspace) {
+    Effect.fnUntraced(function* (workspace): Effect.fn.Return<
+      { readonly files: number; readonly findings: ReadonlyArray<BlockFilesFinding> },
+      RepoError
+    > {
       const src = repo.join(workspace.dir, "src")
       const everything = yield* repo.files(src)
       // In the order of their paths, so the refusals come out the same on every machine.
@@ -820,7 +828,10 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
       if (!A.contains(inContext, workspace.layer)) {
         const asked = yield* Effect.forEach(
           files,
-          Effect.fnUntraced(function* (path) {
+          Effect.fnUntraced(function* (path): Effect.fn.Return<
+            { readonly file: string; readonly findings: ReadonlyArray<BlockFilesFinding> },
+            RepoError
+          > {
             const file = repo.relative(path, repo.root)
             const source = workspace.layer === "library" ? yield* repo.text(path) : ""
             return { file, findings: isVendored(source) ? [] : O.toArray(unkind(file, workspace.layer)) }
@@ -836,7 +847,10 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
       const declares = workspace.layer === "domain" || workspace.layer === "contract"
       const read = yield* Effect.forEach(
         files,
-        Effect.fnUntraced(function* (path) {
+        Effect.fnUntraced(function* (path): Effect.fn.Return<
+          { readonly path: string; readonly file: string; readonly blocks: BlocksRead },
+          RepoError
+        > {
           const file = repo.relative(path, repo.root)
           const source = yield* repo.text(path)
           return { path, file, blocks: readBlocks({ file, source }) }
@@ -884,7 +898,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
       const tests = A.sort(A.filter(underTest, isTest), Order.String)
       const inTests = yield* Effect.forEach(
         tests,
-        Effect.fnUntraced(function* (path) {
+        Effect.fnUntraced(function* (path): Effect.fn.Return<ReadonlyArray<BlockFilesFinding>, RepoError> {
           const file = repo.relative(path, repo.root)
           const source = yield* repo.text(path)
           return pickedByName(file, readBlocks({ file, source }), true)

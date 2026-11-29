@@ -37,6 +37,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -296,7 +297,11 @@ const holds = (folder: string, file: string): boolean => folder === "" || Str.st
  *
  * @category rules
  */
-export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* () {
+export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* (): Effect.fn.Return<
+  ReadonlyArray<OntologyTermsFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const listed = yield* repo.run("git", [
     "ls-files",

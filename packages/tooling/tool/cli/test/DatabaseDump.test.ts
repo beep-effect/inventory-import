@@ -101,7 +101,7 @@ const line = (command: string, args: ReadonlyArray<string>) => A.join([command, 
 /** The workstation as a dump uses it; the handed export writes `dumpText` to the path after `--output`. */
 const standIn = (w: MutableRef.MutableRef<World>, fs: FileSystem.FileSystem) =>
   Workstation.of({
-    say: Effect.fnUntraced(function* (text: string) {
+    say: Effect.fnUntraced(function* (text: string): Effect.fn.Return<MutableRef.MutableRef<World>, never> {
       return yield* Effect.sync(() => said(w, `say: ${text}`))
     }),
     ask: dual(2, (self: string, args: ReadonlyArray<string>) =>
@@ -123,7 +123,7 @@ const standIn = (w: MutableRef.MutableRef<World>, fs: FileSystem.FileSystem) =>
           return yield* O.match(w.current.ends, { onNone: () => Effect.never, onSome: Effect.succeed })
         })
     ),
-    confirm: Effect.fnUntraced(function* (question: string) {
+    confirm: Effect.fnUntraced(function* (question: string): Effect.fn.Return<boolean, never> {
       said(w, `confirm: ${question}`)
       return yield* Effect.succeed(w.current.yes)
     }),

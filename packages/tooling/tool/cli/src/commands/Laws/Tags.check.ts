@@ -46,6 +46,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -196,7 +197,7 @@ export const tagsSentence: (finding: TagsFinding) => Line = TagsFinding.match({
  *
  * @category rules
  */
-export const tags = Effect.fn("Tags.tags")(function* () {
+export const tags = Effect.fn("Tags.tags")(function* (): Effect.fn.Return<ReadonlyArray<TagsFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const git = (pathspec: ReadonlyArray<string>) =>
     repo.run("git", ["ls-files", "--cached", "--others", "--exclude-standard", ...pathspec])

@@ -60,6 +60,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -356,7 +357,13 @@ interface TypedPlace {
  * What the typed rules find in `files`: each place, and what keeps the law from being sure (a profile not its own, a
  * report it cannot read, a file passed over, a comment that turns a rule off).
  */
-const typedUses = Effect.fn("Promises.typedUses")(function* (files: ReadonlyArray<string>) {
+const typedUses = Effect.fn("Promises.typedUses")(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<
+  { readonly places: ReadonlyArray<TypedPlace>; readonly problems: ReadonlyArray<PromiseFinding> },
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const written = yield* repo.text(repo.join(repo.root, promisesProfile))
   const profile = S.decodeOption(Profile, { onExcessProperty: "error" })(written)
@@ -414,7 +421,11 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (files: ReadonlyArra
  *
  * @category rules
  */
-export const promises = Effect.fn("Promises.promises")(function* () {
+export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.Return<
+  ReadonlyArray<PromiseFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const ledger = yield* readLedger(promisesLedger)
   if (Result.isFailure(ledger)) {

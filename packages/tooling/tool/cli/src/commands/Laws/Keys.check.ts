@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -80,7 +81,7 @@ export const keysSentence: (finding: KeysFinding) => Line = KeysFinding.match({
  *
  * @category rules
  */
-export const keys = Effect.fn("Keys.keys")(function* () {
+export const keys = Effect.fn("Keys.keys")(function* (): Effect.fn.Return<ReadonlyArray<KeysFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["grep", "--untracked", "-I", "-n", "-E", pattern, "--", "."])
   const found = A.map(

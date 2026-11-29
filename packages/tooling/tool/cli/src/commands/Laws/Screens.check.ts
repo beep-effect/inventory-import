@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -150,7 +151,11 @@ export const screensSentence: (finding: ScreensFinding) => Line = ScreensFinding
  *
  * @category rules
  */
-export const screens = Effect.fn("Screens.screens")(function* () {
+export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Return<
+  ReadonlyArray<ScreensFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const app = repo.join(repo.root, "apps", "inventory")
   const css = repo.join(app, "src", "web", "index.css")

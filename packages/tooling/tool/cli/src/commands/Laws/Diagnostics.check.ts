@@ -27,6 +27,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -189,7 +190,11 @@ export const diagnosticsSentence: (finding: DiagnosticsFinding) => Line = Diagno
  *
  * @category rules
  */
-export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* () {
+export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* (): Effect.fn.Return<
+  ReadonlyArray<DiagnosticsFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const ledger = yield* readLedger(diagnosticsLedger)
   if (Result.isFailure(ledger)) {

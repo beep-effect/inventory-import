@@ -46,6 +46,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Workspace } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
@@ -565,7 +566,11 @@ const isThirdParty = (specifier: string): boolean =>
  *
  * @category rules
  */
-export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
+export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effect.fn.Return<
+  ReadonlyArray<BoundariesFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
   const byName = R.fromEntries(A.map(workspaces, (workspace) => [String(workspace.manifest.name), workspace] as const))
@@ -574,7 +579,9 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
   const root = yield* repo.json(RootDeclared)(repo.join(repo.root, "package.json"))
   const rootForCode = R.keys({ ...root.dependencies })
   const rootForTests = A.appendAll(rootForCode, R.keys({ ...root.devDependencies }))
-  const sources = Effect.fn("Boundaries.sources")(function* (dir: string) {
+  const sources = Effect.fn("Boundaries.sources")(function* (
+    dir: string
+  ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
     const files = yield* repo.files(dir)
     return A.filter(files, (file) => !Str.includes("/node_modules/")(file) && /\.(m?ts|tsx)$/.test(file))
   })
@@ -654,7 +661,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
   )
   const perWorkspace = yield* Effect.forEach(
     workspaces,
-    Effect.fnUntraced(function* (workspace) {
+    Effect.fnUntraced(function* (workspace): Effect.fn.Return<ReadonlyArray<BoundariesFinding>, RepoError> {
       const name = String(workspace.manifest.name)
       const kind = kindOf(workspace)
       const may = (other: string): boolean => R.get(byName, other).pipe(O.map(kindOf), O.exists(allowed(kind)))

@@ -52,6 +52,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Workspace } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
@@ -176,7 +177,11 @@ export const hookModulesOf = (workspaces: ReadonlyArray<Pick<Workspace, "manifes
  *
  * @category rules
  */
-export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* () {
+export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* (): Effect.fn.Return<
+  ReadonlyArray<RefCallbacksFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const listed = yield* repo.run("git", ["ls-files", "--cached", "--others", "--exclude-standard", ...screens])
   // A list git could not give is not an empty list: nothing was checked, and the law says so.

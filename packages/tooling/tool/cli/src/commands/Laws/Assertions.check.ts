@@ -17,6 +17,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -422,7 +423,9 @@ export const assertionsLedger = `${ledgersFolder}/assertions.json`
  *
  * @category rules
  */
-export const assertions = Effect.fn("Assertions.assertions")(function* (ledgerPath: string) {
+export const assertions = Effect.fn("Assertions.assertions")(function* (
+  ledgerPath: string
+): Effect.fn.Return<ReadonlyArray<AssertionsFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const refused = (problems: ReadonlyArray<AssertionsFinding>) =>
     A.prepend<AssertionsFinding, AssertionsFinding>(problems, AssertionsFinding.cases.Refused.make({}))
@@ -443,7 +446,7 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (ledgerPa
   // refused, since then nothing holds it.
   const standings = yield* Effect.forEach(
     listed,
-    Effect.fnUntraced(function* (file) {
+    Effect.fnUntraced(function* (file): Effect.fn.Return<ReadonlyArray<AssertionsFinding>, RepoError> {
       const path = repo.join(repo.root, file)
       const now = (yield* repo.exists(path)) ? countAssertions({ file, source: yield* repo.text(path) }) : 0
       return O.match(standingOf(ledger.success, { file, now }), {
@@ -459,7 +462,7 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (ledgerPa
   )
   const counted = yield* Effect.forEach(
     A.filter(R.keys(ledger.success), (file) => !A.contains(listed, file)),
-    Effect.fnUntraced(function* (file) {
+    Effect.fnUntraced(function* (file): Effect.fn.Return<ReadonlyArray<AssertionsFinding>, RepoError> {
       const path = repo.join(repo.root, file)
       const now = (yield* repo.exists(path)) ? countAssertions({ file, source: yield* repo.text(path) }) : 0
       return now === 0 ? [] : [AssertionsFinding.cases.Uncounted.make({ file })]
@@ -514,7 +517,9 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (ledgerPa
 })
 
 /** Holds each exact reason against source and the base ledger; approvals cannot grow in the same change. */
-const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(function* (files: ReadonlyArray<string>) {
+const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const path = repo.join(repo.root, unsafeAssertionsLedger)
   if (!(yield* repo.exists(path))) return [`${unsafeAssertionsLedger} is missing`]

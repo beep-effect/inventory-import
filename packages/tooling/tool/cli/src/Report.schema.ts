@@ -100,7 +100,7 @@ export const render =
  */
 export const emit = <Finding>(sentence: (finding: Finding) => Line) => {
   const toReport = render(sentence)
-  return Effect.fn("Report.emit")(function* (findings: ReadonlyArray<Finding>) {
+  return Effect.fn("Report.emit")(function* (findings: ReadonlyArray<Finding>): Effect.fn.Return<number, CheckFailed> {
     const answer = toReport(findings)
     yield* Effect.forEach(
       answer.lines,

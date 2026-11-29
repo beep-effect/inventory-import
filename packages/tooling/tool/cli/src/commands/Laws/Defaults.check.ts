@@ -586,7 +586,9 @@ const scopeOf = (listed: ReadonlyArray<string>, vendored: ReadonlyArray<string>)
  * pathspecs as `git ls-files`. Any code but 0 is a list git could not give, never an empty one. `--name-only` prints
  * no colour and the run is from the root, so `--no-color` and `--no-relative` only spell that out.
  */
-const readScope = Effect.fn("Defaults.readScope")(function* (commit: string) {
+const readScope = Effect.fn("Defaults.readScope")(function* (
+  commit: string
+): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
   const repo = yield* Repo
   const empty = yield* repo.run("git", ["hash-object", "-t", "tree", "--stdin"], { cwd: repo.root, stdin: "" })
   if (empty.code !== 0) {
@@ -639,7 +641,7 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   readonly base: AtBase
   readonly inScope: ReadonlyArray<string>
   readonly present: ReadonlyArray<string>
-}) {
+}): Effect.fn.Return<ReadonlyArray<DefaultsFinding.Ledger>, RepoError, Repo> {
   const repo = yield* Repo
   const { base, now } = input
   // Gone is what the law's list does not hold, as the rename credit reads it: a stray file git ignores at that path is
@@ -690,7 +692,9 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
     )
   }
   // What a file held on main: its line in main's baseline, or with another reader what this one finds in it there.
-  const heldThere = Effect.fn("Defaults.heldThere")(function* (old: string) {
+  const heldThere = Effect.fn("Defaults.heldThere")(function* (
+    old: string
+  ): Effect.fn.Return<O.Option<Held>, RepoError> {
     if (sameReader) return R.get(was.value.files, old)
     if (O.isNone(base.commit) || !A.contains(scopeThere.success, old)) return O.none<Held>()
     const shown = yield* repo.run("git", ["show", `${base.commit.value}:${old}`], { cwd: repo.root })
@@ -699,7 +703,7 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   const told = (counts: Held) => `[${A.join(A.map(counts, String), ", ")}]`
   const compared = yield* Effect.forEach(
     R.toEntries(now),
-    Effect.fnUntraced(function* ([file, counts]) {
+    Effect.fnUntraced(function* ([file, counts]): Effect.fn.Return<ReadonlyArray<DefaultsFinding.Ledger>, RepoError> {
       // A file renamed since then is held at what main held it under its old name.
       const there = yield* heldThere(O.getOrElse(R.get(base.renamed, file), () => file))
       return O.match(there, {
@@ -846,7 +850,7 @@ export const defaults: {
       : A.filter(counted, (one) => A.some(A.zip(one.count, one.may), ([now, may]) => now > may))
     const problems = yield* Effect.forEach(
       over,
-      Effect.fnUntraced(function* (one) {
+      Effect.fnUntraced(function* (one): Effect.fn.Return<ReadonlyArray<DefaultsFinding>, RepoError> {
         // What the file held when it was last committed says which places are new; a file never committed has none.
         const committed = yield* repo.run("git", ["show", `HEAD:${one.file}`], { cwd: repo.root })
         const before = committed.code === 0 ? readDefaults({ file: one.file, source: committed.stdout }).found : []

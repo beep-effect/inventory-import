@@ -25,6 +25,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -214,7 +215,13 @@ export const fastRefreshSentence: (finding: FastRefreshFinding) => Line = FastRe
 })
 
 /** Where oxlint finds the rule broken in `files`, or why its report could not be read. */
-const placesIn = Effect.fn("FastRefresh.placesIn")(function* (files: ReadonlyArray<string>) {
+const placesIn = Effect.fn("FastRefresh.placesIn")(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<
+  Result.Result<ReadonlyArray<{ readonly file: string; readonly line: number }>, string>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const oxlint = repo.join(repo.root, "node_modules", ".bin", "oxlint")
   const answer = yield* repo.run(oxlint, [
@@ -249,7 +256,11 @@ const placesIn = Effect.fn("FastRefresh.placesIn")(function* (files: ReadonlyArr
  *
  * @category rules
  */
-export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* () {
+export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Effect.fn.Return<
+  ReadonlyArray<FastRefreshFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const refused = (problems: ReadonlyArray<FastRefreshFinding>) =>
     A.prepend<FastRefreshFinding, FastRefreshFinding>(
