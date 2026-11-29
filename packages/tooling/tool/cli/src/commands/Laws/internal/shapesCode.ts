@@ -115,7 +115,7 @@ const unwrapped = (node: unknown): unknown =>
     : node
 
 /** Every node of a tree once, from a list of its own rather than the stack. */
-const nodesOf = (program: Node): ReadonlyArray<Node> => {
+export const nodesOf = (program: Node): ReadonlyArray<Node> => {
   const all: Array<Node> = []
   const left: Array<Node> = [program]
   while (A.isArrayNonEmpty(left)) {

@@ -10,8 +10,8 @@ from: explorations/ideal-architecture
 [SPEC](SPEC.md) has the rules, the objective and the acceptance. A step's status is `todo`, `doing` or `done`.
 Progress shows as each law's ledger shrinking. A package is done when no ledger names it.
 
-This packet is on branch `docs/idiom-rules-goal`, cut from `main` at `62379396`. Each later step gets its own
-branch.
+This packet was on branch `docs/idiom-rules-goal`, cut from `main` at `62379396`. Each later step gets its own
+branch. Steps 2 and 3 are on `idiom-rules/standards-and-laws`, cut from `main` at `0845825a`.
 
 ## Order
 
@@ -19,8 +19,8 @@ branch.
 | --- | --- | --- | --- |
 | 0 | This packet | agent | done |
 | 1 | Open questions answered and written in the decision log (round one, all three, 2026-11-29) | Benjamin | done |
-| 2 | Standards: I1 to I3 with their checks, I1 beside SF-3 to SF-5 in `schema-first.md`; `building.md`'s "Comments and documentation" amended for I3; `docs/laws.md` and `docs/commands.md` name each law | agent | todo |
-| 3 | Laws, each with today's ledger and tests: `empty-checks:check` (I2, `.length` and `""`) and `module-headers:check` (I3), both `listedLaw`s over `oxc-parser`'s tree, as the shape-rules laws are | agent | todo |
+| 2 | Standards: I1 to I3 with their checks, I1 beside SF-3 to SF-5 in `schema-first.md`; `building.md`'s "Comments and documentation" amended for I3; `docs/laws.md` and `docs/commands.md` name each law | agent | done |
+| 3 | Laws, each with today's ledger and tests: `empty-checks:check` (I2, `.length` and `""`) and `module-headers:check` (I3), both `listedLaw`s over `oxc-parser`'s tree, as the shape-rules laws are | agent | done |
 | 4 | Worked example by hand: Benjamin's three files (`PeopleStore.adapter.ts`, `data-table-state.ts`, `Imports.handler.ts`), then the rest of `packages/access` | agent | todo |
 | 5 | Header script: every `//` header becomes JSDoc, one package for each commit, then the script is deleted | agent | todo |
 | 6 | Lanes, one package each, for I2 read against I1 and for the 101 missing headers: catalog model, contract, host and web; review; ui (its own pieces, then the vendored components); foundation outside the hashed kit; ontology; client; usage; drivers; kernel; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | todo |
@@ -34,7 +34,34 @@ writing a missing header does not also convert one: after step 5, every header t
 
 ## Current blocker
 
-None. Step 2 is next.
+None. Step 4 is next, once the pull request for steps 2 and 3 is merged.
+
+## Where steps 2 and 3 stand
+
+Both are on branch `idiom-rules/standards-and-laws`, one pull request, since a standard that names a law which does
+not exist yet would say what is not so. I1 is SF-10 in [schema-first.md](../../docs/standards/schema-first.md),
+written after SF-5 and numbered last so SF-6 to SF-9 keep their numbers; I2 and I3 are
+[idioms.md](../../docs/standards/idioms.md) (ID-1, ID-2). `docs/building.md`, "Comments and documentation", says JSDoc
+where it said a file opens with its decision, and points at `PeopleStore.adapter.ts`, since the file it named
+(`AccessTest.test-layer.ts`) has no header today. `docs/laws.md` and `docs/commands.md` name each law.
+
+The ledgers, as the laws first counted them on `0845825a` (in `packages/tooling/tool/cli/ledgers/`), over 1,210
+files:
+
+| Law | Rule | Places | Files |
+| --- | --- | --- | --- |
+| `empty-checks:check` | I2 | 635 | 199 |
+| `module-headers:check` | I3 | 763 | 763 |
+
+Of the 763 header files, 642 open with a `//` comment, 104 source modules have none, 15 open with a JSDoc block that
+has no `@packageDocumentation`, 1 with a `/* */` block, and 1 vendored component has its `//` header after
+`"use client"` (`data-grid.tsx`). These agree with SPEC's counts on `62379396` within what main gained since.
+
+Checked: each law's test (`packages/tooling/tool/cli/test/IdiomRules.test.ts`) refuses a broken case and passes a
+good one, for each case the acceptance names (a `.length` compared with zero, negated and used as a condition,
+`A.length`, `""`, a `//` header, a missing header in `src`, and a header after `"use client"`), and over a repository
+refuses a file its ledger does not name with the line to write; each law passes over the tree with its ledger. The
+throwaway script that wrote the ledgers ran from the scratchpad and was not committed.
 
 ## What the laws read
 
@@ -49,8 +76,13 @@ None. Step 2 is next.
 - **`module-headers:check`.** The first comment in the file, past a hashbang and the directive comments I3 lets
   through. In any file, a `//` or a `/* */` there is a break. In a source module (not a test, not a config, not a
   vendored ui component), having no comment there is a break too, and so is a JSDoc block with no
-  `@packageDocumentation` that documents the first declaration. Which paths count as tests and configs is fixed in
-  step 3 and written here.
+  `@packageDocumentation`, whether it is a header missing its tag or the doc of the first declaration. Outside source
+  modules such a block passes, as the first declaration's doc. A comment after an opening `"use client"` is a header
+  in the wrong place and a break in any file. Fixed in step 3: a **test** is a file under a `test/`, `tests/` or
+  `__tests__/` folder or named `*.test.*` or `*.spec.*`; a **configuration file** is one named `*.config.*`; the
+  **vendored ui components** are `packages/ui/src/components/` and `packages/ui/src/hooks/`. Everything else is a
+  source module, `vitest.shared.ts`, the `.d.ts` files and the scripts among them. The directives that may come
+  before a header are `// @ts-…`, `// oxlint-…`, `// eslint-…` and `/// <reference …>`.
 
 ## How the sweep reads a place
 
@@ -77,5 +109,8 @@ None yet.
   would flag the wrong places. I2's law makes the sweep look at each test once, and PLAN.md records what it decided.
 - One law reads both arrays and strings. The fix depends on the type, which a syntactic reader does not have, and
   the type-check catches a wrong pick.
+- The laws' `offsets` reader is given the file's path, text and comments beside its tree (`ListedSource` in
+  `internal/listed.ts`), since I3 needs the comments and the path. The laws already there ignore them.
+- `A.length` and `Str.length` are read by those names only, the ones `imports:check` fixes.
 - The counts in SPEC.md came from a throwaway `oxc-parser` reader run from the scratchpad, never committed. Step 3's
   laws count again and their ledgers are the record.

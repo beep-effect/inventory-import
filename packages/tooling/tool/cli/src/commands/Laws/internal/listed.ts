@@ -28,6 +28,13 @@ export interface ListedRead {
   readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
 }
 
+/** The file a law reads besides its tree: its path from the root, its text, and the comments the parser gave. */
+export interface ListedSource {
+  readonly file: string
+  readonly source: string
+  readonly comments: ReadonlyArray<unknown>
+}
+
 /** One law of this shape: its name, its words, what it leaves out, its list, and how it reads a file's tree. */
 export interface ListedSpec {
   /** The root script's name, as the output starts: `dual:check`. */
@@ -42,8 +49,8 @@ export interface ListedSpec {
   readonly leftOut: ReadonlyArray<string>
   /** Whether the files beep-effect's kit holds by their hashes are not read either (`kit.ts`). */
   readonly leavesHashedKit: boolean
-  /** The offsets in a file's tree that break the rule. */
-  readonly offsets: (program: Node) => ReadonlyArray<number>
+  /** The offsets in a file's tree that break the rule, given the file's path, text and comments beside it. */
+  readonly offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>
 }
 
 /**
@@ -111,7 +118,10 @@ export const readListed: {
   return O.match(whole.program, {
     onNone: () => unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) }),
     onSome: (program): ListedRead => ({
-      found: A.sort(A.map(offsets(program), lineAt), Order.Number),
+      found: A.sort(
+        A.map(offsets(program, { file: input.file, source: input.source, comments: whole.comments }), lineAt),
+        Order.Number
+      ),
       unread: O.none()
     })
   })
