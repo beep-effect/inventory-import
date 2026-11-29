@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 import { dual } from "effect/Function"
+import * as Formatter from "effect/Formatter"
 import * as P from "effect/Predicate"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
@@ -73,7 +74,7 @@ const joined = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
 }
 
 const unreadable = (path: string) => (cause: unknown) =>
-  RepoError.make({ path, message: `${path} could not be read: ${String(cause)}` })
+  RepoError.make({ path, message: `${path} could not be read: ${Formatter.format(cause)}` })
 
 /** What the repository service does: its root, its files and its tools. */
 export interface RepoShape {
@@ -163,11 +164,11 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
           fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(
             Effect.andThen(fs.writeFileString(file, content)),
             Effect.mapError((cause) =>
-              RepoError.make({ path: file, message: `${file} could not be written: ${String(cause)}` })
+              RepoError.make({ path: file, message: `${file} could not be written: ${Formatter.format(cause)}` })
             )
           )
         const unwritable = (file: string) => (cause: unknown) =>
-          RepoError.make({ path: file, message: `${file} could not be written: ${String(cause)}` })
+          RepoError.make({ path: file, message: `${file} could not be written: ${Formatter.format(cause)}` })
         const writeData = (file: string, data: Uint8Array) =>
           fs
             .makeDirectory(path.dirname(file), { recursive: true })
@@ -303,7 +304,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
           }).pipe(
             Effect.scoped,
             Effect.mapError((cause) =>
-              RepoError.make({ path: command, message: `${command} could not be run: ${String(cause)}` })
+              RepoError.make({ path: command, message: `${command} could not be run: ${Formatter.format(cause)}` })
             )
           )
 

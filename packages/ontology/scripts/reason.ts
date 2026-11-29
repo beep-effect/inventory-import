@@ -10,6 +10,7 @@
  */
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
+import * as Formatter from "effect/Formatter"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
@@ -128,7 +129,7 @@ const machine = Effect.gen(function* () {
   const fetch: MachineShape["fetch"] = Effect.fn("reason.fetch")(function* (
     url: string
   ): Effect.fn.Return<void, JarNotFetched> {
-    const refused = (cause: unknown) => JarNotFetched.make({ url, reason: String(cause) })
+    const refused = (cause: unknown) => JarNotFetched.make({ url, reason: Formatter.format(cause) })
     const response = yield* Effect.mapError(Effect.flatMap(client.get(url), HttpClientResponse.filterStatusOk), refused)
     const bytes = yield* Effect.mapError(response.arrayBuffer, refused)
     // Written beside its place and moved there whole, so a fetch that stops halfway leaves no jar.

@@ -666,8 +666,9 @@ export const followDraft = perKey((id: ImportId) =>
         // Not found: removed, and its rows are let go and named; or not in the organization the rows belong to (the
         // session's was switched in another tab), where nothing kept is touched and who is signed in is asked again.
         if (AsyncResult.isFailure(result)) {
-          const error = result.cause.pipe(Cause.squash)
-          if (result.waiting || !S.is(ImportNotFound)(error)) return
+          const gone = result.cause.pipe(Cause.findErrorOption, O.filter(S.is(ImportNotFound)))
+          if (result.waiting || O.isNone(gone)) return
+          const error = gone.value
           if (removedHere({ registry, id, error })) return
           // Asked once for the organization it was looked for in: asking takes the workspace away until it has answered,
           // and a step drawn again over the same answer must not ask again, without end.
