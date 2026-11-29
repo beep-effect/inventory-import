@@ -24,6 +24,17 @@ export const dayMs = 86_400_000
 export class Fresh extends S.Opaque<Fresh, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("Fresh") }).annotate({ description: "An allowance no call was taken from yet" })
 ) {}
+/**
+ * `Fresh` on the wire.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace Fresh {
+  export interface Encoded {
+    readonly status: "Fresh"
+  }
+}
 
 /**
  * **Details**
@@ -41,6 +52,20 @@ export class Counting extends S.Opaque<Counting, { readonly brand: unique symbol
     taken: S.Int.pipe(S.annotateKey({ description: "How many calls that day has taken" }))
   }).annotate({ description: "The day of an allowance's last call and how many calls that day has taken" })
 ) {}
+/**
+ * `Counting` on the wire.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace Counting {
+  export interface Encoded {
+    readonly status: "Counting"
+    readonly organizationId: IdText.Encoded
+    readonly day: number
+    readonly taken: number
+  }
+}
 
 /**
  * **Details**
@@ -61,6 +86,15 @@ export const State = S.Union([Fresh, Counting])
  * @since 0.0.0
  */
 export type State = typeof State.Type
+/**
+ * `State` on the wire: `Fresh` or `Counting`.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace State {
+  export type Encoded = Fresh.Encoded | Counting.Encoded
+}
 /**
  * The guards, the cases and `isAnyOf` of `State`: the file read as a namespace reads as the state does.
  *

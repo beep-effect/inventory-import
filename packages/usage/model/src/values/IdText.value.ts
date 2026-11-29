@@ -12,3 +12,7 @@ export const IdText = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annota
 })
 /** The decoded value of `IdText`. */
 export type IdText = typeof IdText.Type
+/** `IdText` on the wire. */
+export declare namespace IdText {
+  export type Encoded = string
+}

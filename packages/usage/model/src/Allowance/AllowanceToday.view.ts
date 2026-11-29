@@ -28,6 +28,13 @@ export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonl
     taken: S.Int.pipe(S.annotateKey({ description: "How many calls that day took" }))
   }).annotate({ description: "The day of an organization's last model call, and how many calls that day took" })
 ) {}
+/** `AllowanceTodayState` on the wire. */
+export declare namespace AllowanceTodayState {
+  export interface Encoded {
+    readonly day: number
+    readonly taken: number
+  }
+}
 
 /** One organization's count of the day's model calls, as a member's screen follows it. */
 export class AllowanceToday extends Domain.View(
