@@ -26,6 +26,14 @@ export interface ToolRun {
   readonly env: Readonly<Record<string, string>>
 }
 
+/** A tool left running: what it says on both of its streams, as text in the order it said it, and how it ends. */
+export interface Running {
+  /** Its standard output and standard error together, each piece as it comes. */
+  readonly said: Stream.Stream<string>
+  /** Its exit code, once it has ended. */
+  readonly exited: Effect.Effect<number>
+}
+
 /** What a tool read to the end said: its two streams as text, and its exit code. */
 export interface ToolAnswer {
   readonly stdout: string
@@ -57,6 +65,13 @@ export interface AppShape {
     readonly tool: ToolRun
     readonly log: string
   }) => Effect.Effect<void, ToolUnstarted, Scope.Scope>
+  /**
+   * Starts a tool in the app's folder in a process group of its own and gives what it says as it says it. It runs for
+   * as long as the scope lasts: when the scope closes, the group (the tool and whatever it started) is stopped.
+   */
+  readonly running: (tool: ToolRun) => Effect.Effect<Running, ToolUnstarted, Scope.Scope>
+  /** Whether a file or folder is there; one that cannot be read counts as not there. */
+  readonly exists: (path: string) => Effect.Effect<boolean>
   /** Writes text to standard error as it is, with no line break added. */
   readonly writeErr: (text: string) => Effect.Effect<void>
 }
@@ -111,14 +126,21 @@ const make = Effect.fnUntraced(function* (
     detached: false
   })
 
+  /** The tool started with these streams, for as long as the scope lasts. */
+  const spawned = (input: {
+    readonly tool: ToolRun
+    readonly streams: Pick<ChildProcess.CommandOptions, "stdin" | "stdout" | "stderr" | "detached" | "forceKillAfter">
+  }) =>
+    spawner
+      .spawn(ChildProcess.make(input.tool.command, input.tool.args, { ...options(input.tool), ...input.streams }))
+      .pipe(Effect.mapError(unstarted(input.tool)))
+
   const capture: AppShape["capture"] = Effect.fn("App.capture")(function* (
     tool: ToolRun
   ): Effect.fn.Return<ToolAnswer, ToolUnstarted> {
     return yield* Effect.scoped(
       Effect.gen(function* () {
-        const handle = yield* spawner.spawn(
-          ChildProcess.make(tool.command, tool.args, { ...options(tool), stdin: "ignore" })
-        )
+        const handle = yield* spawned({ tool, streams: { stdin: "ignore" } })
         const [stdout, stderr, code] = yield* Effect.all(
           [
             handle.stdout.pipe(Stream.decodeText, Stream.mkString),
@@ -136,33 +158,36 @@ const make = Effect.fnUntraced(function* (
     tool: ToolRun
   ): Effect.fn.Return<number, ToolUnstarted> {
     return yield* Effect.scoped(
-      Effect.gen(function* () {
-        const handle = yield* spawner.spawn(
-          ChildProcess.make(tool.command, tool.args, {
-            ...options(tool),
-            stdin: "inherit",
-            stdout: "inherit",
-            stderr: "inherit"
-          })
-        )
-        return yield* handle.exitCode
-      })
-    ).pipe(Effect.mapError(unstarted(tool)))
+      Effect.flatMap(spawned({ tool, streams: { stdin: "inherit", stdout: "inherit", stderr: "inherit" } }), (handle) =>
+        handle.exitCode.pipe(Effect.mapError(unstarted(tool)))
+      )
+    )
   })
 
   const started: AppShape["started"] = Effect.fn("App.started")(function* (input: {
     readonly tool: ToolRun
     readonly log: string
   }): Effect.fn.Return<void, ToolUnstarted, Scope.Scope> {
-    const handle = yield* spawner
-      .spawn(ChildProcess.make(input.tool.command, input.tool.args, { ...options(input.tool), stdin: "ignore" }))
-      .pipe(Effect.mapError(unstarted(input.tool)))
+    const handle = yield* spawned({ tool: input.tool, streams: { stdin: "ignore" } })
     yield* handle.all.pipe(Stream.run(fs.sink(input.log)), Effect.ignore, Effect.forkScoped)
   })
 
+  const running: AppShape["running"] = Effect.fn("App.running")(function* (
+    tool: ToolRun
+  ): Effect.fn.Return<Running, ToolUnstarted, Scope.Scope> {
+    // A group of its own, so the group is what is stopped: a dev server's own children (workerd) stop with it. It is
+    // given five seconds before it is killed.
+    const handle = yield* spawned({ tool, streams: { stdin: "ignore", detached: true, forceKillAfter: "5 seconds" } })
+    const said = handle.all.pipe(Stream.decodeText, Stream.ignore)
+    const exited = handle.exitCode.pipe(Effect.orElseSucceed(() => -1))
+    return { said, exited }
+  })
+
+  const exists: AppShape["exists"] = (path) => fs.exists(path).pipe(Effect.orElseSucceed(() => false))
+
   const writeErr: AppShape["writeErr"] = (text) => Stream.make(text).pipe(Stream.run(stdio.stderr()), Effect.orDie)
 
-  return App.of({ dir, file, installed, capture, attach, started, writeErr })
+  return App.of({ dir, file, installed, capture, attach, started, running, exists, writeErr })
 })
 
 /**

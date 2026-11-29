@@ -73,9 +73,11 @@ const ran = Effect.fn("ran")(
       })
     const attach: AppShape["attach"] = () => Effect.succeed(0)
     const started: AppShape["started"] = () => Effect.void
+    const running: AppShape["running"] = () => Effect.die("db migrate starts nothing that keeps running")
+    const exists: AppShape["exists"] = () => Effect.succeed(false)
     const writeErr: AppShape["writeErr"] = (text) =>
       Effect.sync(() => MutableRef.update(written, (before) => `${before}${text}`))
-    const standIn = App.of({ dir, file, installed, capture, attach, started, writeErr })
+    const standIn = App.of({ dir, file, installed, capture, attach, started, running, exists, writeErr })
     const result = yield* Effect.result(migrate().pipe(Effect.provideService(App, standIn)))
     const devVars = yield* fs.readFileString(path.join(root, ".dev.vars")).pipe(Effect.option)
     const { out } = yield* printed
