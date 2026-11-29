@@ -84,4 +84,7 @@ export const prHookMain: Effect.Effect<void, never, Stdio.Stdio | CheckedOut> = 
     onNone: () => Effect.void,
     onSome: (said) => Stream.run(Stream.make(`${said}\n`), stdio.stdout())
   })
-}).pipe(Effect.ignoreCause, Effect.withSpan("Pr.prHookMain"))
+}).pipe(
+  Effect.ignoreCause({ log: "Debug", message: "The pull request hook failed; a hook never stops a command" }),
+  Effect.withSpan("Pr.prHookMain")
+)

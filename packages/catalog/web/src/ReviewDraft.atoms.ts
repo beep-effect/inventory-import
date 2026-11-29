@@ -184,7 +184,11 @@ const scopeFor = (signedIn: O.Option<{ readonly organizationId: string; readonly
 const forget = (registry: AtomRegistry.AtomRegistry, id: ImportId): void => {
   const scope = scopeFor(registry.get(member), id)
   registry.set(progressOf(scope), O.none())
-  O.map(scope, (scope) => catalogRuntime().runFork(dropFile(scope).pipe(Effect.ignore)))
+  O.map(scope, (scope) =>
+    catalogRuntime().runFork(
+      dropFile(scope).pipe(Effect.ignore({ log: "Debug", message: "The kept file could not be removed" }))
+    )
+  )
 }
 
 /**

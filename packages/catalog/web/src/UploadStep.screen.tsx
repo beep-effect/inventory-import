@@ -46,7 +46,7 @@ import { cancelUpload, startUpload, UploadEnd, uploadState } from "./Upload.atom
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileNameOf, isBusy, isStoppable, progressOf, UploadState } from "./Upload.state.ts"
-import { sayError } from "@inventory/client/SayError"
+import { fileNotKept, sayError } from "@inventory/client/SayError"
 
 /**
  * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them
@@ -84,7 +84,12 @@ const line = (state: UploadState): string => {
 }
 
 /** The file on its way in: its name, how far it is, and Cancel while cancelling still stops something. */
-function UploadProgress(props: { readonly state: UploadState; readonly onCancel: () => void }) {
+function UploadProgress(props: {
+  readonly state: UploadState
+  readonly onCancel: () => void
+  /** The browser would not keep the chosen file: said beside its name for as long as it is true. */
+  readonly notKept: boolean
+}) {
   const { state } = props
   const { done, total } = progressOf({ state })
   const fileName = fileNameOf(state)
@@ -101,11 +106,21 @@ function UploadProgress(props: { readonly state: UploadState; readonly onCancel:
           aria-label={`Progress of ${fileName}`}
         />
         <span className="text-sm text-muted-foreground tabular-nums">{line(state)}</span>
+        {props.notKept ? <FileNotKeptLine /> : null}
       </div>
       <Button variant="outline" size="sm" disabled={!stoppable} onClick={props.onCancel}>
         Cancel
       </Button>
     </div>
+  )
+}
+
+/** The line for a chosen file the browser would not keep: `sayError`'s own words for it, not an error's colour. */
+function FileNotKeptLine() {
+  return (
+    <p className="text-sm text-muted-foreground" aria-live="polite">
+      {fileNotKept.title}. {fileNotKept.sentence}
+    </p>
   )
 }
 
@@ -514,7 +529,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
             // off box takes no pointer at all: Cancel inside it could not be pressed. The progress and its Cancel
             // stand in the box's place instead, outside it.
             <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6">
-              <UploadProgress state={state} onCancel={() => cancel()} />
+              <UploadProgress state={state} onCancel={() => cancel()} notKept={progress.notKept} />
             </div>
           ) : (
             <FileUpload

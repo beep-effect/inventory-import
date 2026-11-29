@@ -108,7 +108,7 @@ const writeSeen = Effect.fn("SchemaIdioms.writeSeenHints")(function* (
       S.encodeEffect(SeenHintsJson)(A.takeRight(seen, STATE_LIMIT)).pipe(
         Effect.flatMap((text) => fs.writeFileString(file, text, { mode: STATE_FILE_MODE })),
         Effect.andThen(fs.chmod(file, STATE_FILE_MODE)),
-        Effect.ignore
+        Effect.ignore({ log: "Debug", message: "The seen hints could not be written" })
       )
   })
 })
@@ -194,4 +194,7 @@ export const schemaIdiomHookMain: Effect.Effect<void, never, FileSystem.FileSyst
       onNone: () => Effect.void,
       onSome: (line) => Stream.run(Stream.make(`${line}\n`), stdio.stdout())
     })
-  }).pipe(Effect.ignoreCause, Effect.withSpan("SchemaIdioms.schemaIdiomHookMain"))
+  }).pipe(
+    Effect.ignoreCause({ log: "Debug", message: "The schema idioms hook failed; a hook never stops an edit" }),
+    Effect.withSpan("SchemaIdioms.schemaIdiomHookMain")
+  )

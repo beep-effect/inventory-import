@@ -39,7 +39,7 @@ const Waiting = () => <Skeleton className="mx-auto h-80 w-full max-w-sm" aria-la
  * test accounts on it; the reason is for whoever is debugging.
  */
 /** Signing out from the page that asks for a first organization. A refusal leaves the person where they are. */
-const signOutHere = Atom.fn((_: void) => Effect.ignore(signOut))
+const signOutHere = Atom.fn((_: void) => Effect.ignore(signOut, { log: "Warn", message: "Signing out was refused" }))
 
 const developmentSignIn = Atom.make((get) => {
   const view = get(sessionView)

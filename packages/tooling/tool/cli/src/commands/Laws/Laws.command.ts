@@ -31,7 +31,7 @@ import {
   nativeArrays,
   nativeArraysSentence
 } from "./IdiomRules.check.ts"
-import { causeString, causeStringSentence, squash, squashSentence } from "./Failures.check.ts"
+import { causeString, causeStringSentence, squash, squashSentence, swallow, swallowSentence } from "./Failures.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
@@ -292,6 +292,18 @@ export const causeStringCommand = Command.make("cause-string", { files }, (flags
 ).pipe(Command.withDescription("No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format"))
 
 /**
+ * `laws swallow [file...]`: a failure dropped on purpose names its log level (goals/failures-said). Given files it
+ * reads only those.
+ */
+export const swallowCommand = Command.make("swallow", { files }, (flags) =>
+  Effect.flatMap(swallow(flags.files), emit(swallowSentence))
+).pipe(
+  Command.withDescription(
+    "No bare Effect.ignore, Effect.ignoreCause or .catch(() => {}) outside a test: each names a log level"
+  )
+)
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -392,6 +404,7 @@ export const lawsCommand = Command.make("laws").pipe(
     nativeArraysCommand,
     squashCommand,
     causeStringCommand,
+    swallowCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,

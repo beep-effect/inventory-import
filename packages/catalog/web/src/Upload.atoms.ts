@@ -47,7 +47,7 @@ import { savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { rowsOf, UploadState } from "./Upload.state.ts"
-import { fork, runExit, apiPrefixOf } from "./Catalog.runtime.ts"
+import { fork, runExit, apiPrefixOf, catalogRuntime } from "./Catalog.runtime.ts"
 import type { Client } from "./Catalog.runtime.ts"
 import { importTable, importView, openWorkbook } from "./Imports.atoms.ts"
 import { navigate } from "@inventory/ui/Route"
@@ -460,7 +460,10 @@ const start = (input: {
         void request(`${prefix}/imports/uploads/${encodeURIComponent(id)}`, {
           method: "DELETE",
           keepalive: true
-        }).catch(() => {})
+        }).catch((cause: unknown) => {
+          // The page is leaving: nothing can be said. The server deletes what arrived within the hour.
+          catalogRuntime().runFork(Effect.logDebug("The upload could not be deleted on leaving the page", cause))
+        })
       }
     )
   }

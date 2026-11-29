@@ -12,9 +12,12 @@ import {
   causeStringSpec,
   squash,
   squashSentence,
-  squashSpec
+  squashSpec,
+  swallow,
+  swallowSentence,
+  swallowSpec
 } from "../src/commands/Laws/Failures.check.ts"
-import { causeStrings, squashes } from "../src/commands/Laws/internal/failuresCode.ts"
+import { causeStrings, squashes, swallows } from "../src/commands/Laws/internal/failuresCode.ts"
 import { readListed } from "../src/commands/Laws/internal/listed.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
@@ -73,12 +76,49 @@ export const c = \`\${count} rows\`
   })
 })
 
+const swallowed = (file: string, source: string) => readListed({ file, source }, swallows).found
+
+describe("laws swallow", () => {
+  it("refuses a bare Effect.ignore and ignoreCause, called or piped, and a .catch that does nothing", () => {
+    const source = `${header}import * as Effect from "effect/Effect"
+declare const task: Effect.Effect<void, string>
+declare const sent: Promise<void>
+export const a = task.pipe(Effect.ignore)
+export const b = Effect.ignore(task)
+export const c = task.pipe(Effect.ignoreCause)
+export const d = task.pipe(Effect.ignore({ message: "no level" }))
+export const e = sent.catch(() => {})
+export const f = sent.catch(() => undefined)
+`
+    expect(swallowed("packages/x/src/a.ts", source)).toEqual([9, 10, 11, 12, 13, 14])
+  })
+
+  it("passes a swallow that names its level, a .catch that does something, Effect.catch, and a test", () => {
+    const source = `${header}import * as Effect from "effect/Effect"
+declare const task: Effect.Effect<void, string>
+declare const sent: Promise<void>
+declare const note: (cause: unknown) => void
+export const a = task.pipe(Effect.ignore({ log: "Warn", message: "dropped" }))
+export const b = Effect.ignore(task, { log: "Debug" })
+export const c = task.pipe(Effect.ignoreCause({ log: "Debug" }))
+export const d = sent.catch((cause: unknown) => {
+  note(cause)
+})
+export const e = task.pipe(Effect.catch(() => Effect.void))
+`
+    expect(swallowed("packages/x/src/a.ts", source)).toEqual([])
+    const inTest = `import * as Effect from "effect/Effect"\nexport const a = Effect.fail(1).pipe(Effect.ignore)\n`
+    expect(swallowed("packages/x/test/a.test.ts", inTest)).toEqual([])
+  })
+})
+
 describe("the failure laws over a repository", () => {
   it.effect("with no ledger, refuses every place and names the line with what to write", () =>
     Effect.gen(function* () {
       const said = yield* inTree(
         {
           "packages/x/src/a.ts": `${header}import * as Cause from "effect/Cause"\nexport const a = Cause.squash(Cause.fail(1))\n`,
+          "packages/x/src/d.ts": `${header}import * as Effect from "effect/Effect"\nexport const d = Effect.fail(1).pipe(Effect.ignore)\n`,
           "packages/x/src/b.ts": `${header}export const b = (cause: unknown) => String(cause)\n`,
           "packages/x/test/c.test.ts": `import * as Cause from "effect/Cause"\nexport const c = (cause: Cause.Cause<1>) => String(Cause.squash(cause))\n`
         },
@@ -86,7 +126,9 @@ describe("the failure laws over a repository", () => {
           yield* onMain()
           const squashedHere = yield* squash([])
           const stringedHere = yield* causeString([])
+          const swallowedHere = yield* swallow([])
           return {
+            swallow: printed(render(swallowSentence)(swallowedHere)),
             squash: printed(render(squashSentence)(squashedHere)),
             string: printed(render(causeStringSentence)(stringedHere))
           }
@@ -94,6 +136,7 @@ describe("the failure laws over a repository", () => {
       )
       expect(said.squash).toContain(`err: packages/x/src/a.ts:7  ${squashSpec.instead}`)
       expect(said.string).toContain(`err: packages/x/src/b.ts:6  ${causeStringSpec.instead}`)
+      expect(said.swallow).toContain(`err: packages/x/src/d.ts:7  ${swallowSpec.instead}`)
       expect(A.join([...said.squash, ...said.string], "\n")).not.toContain("c.test.ts")
     })
   )

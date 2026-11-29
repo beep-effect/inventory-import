@@ -9,13 +9,15 @@
  *   reads as "Something went wrong" and drops a defect that stands beside a failure.
  * - `cause-string:check`: a cause is made text by `Formatter.format` (`effect/Formatter`), never by `String(cause)` or
  *   `${cause}`, which read "[object Object]" for an object and lose a nested cause.
+ * - `swallow:check`: a failure dropped on purpose names its log level: `Effect.ignore({ log: "Warn" })`, never a bare
+ *   `Effect.ignore`, `Effect.ignoreCause` or a promise's `.catch(() => {})`, where nothing is ever known of it.
  *
- * What neither reads is what the shapes laws leave out (`shapesLeftOut`), the kit's hashed files among it.
+ * What none reads is what the shapes laws leave out (`shapesLeftOut`), the kit's hashed files among it.
  *
  * @packageDocumentation
  */
 import * as O from "effect/Option"
-import { causeStrings, squashes } from "./internal/failuresCode.ts"
+import { causeStrings, squashes, swallows } from "./internal/failuresCode.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
 import type { ListedSpec } from "./internal/listed.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
@@ -45,6 +47,25 @@ export const causeStringSpec: ListedSpec = {
   offsets: causeStrings,
   exceptions: []
 }
+
+/** What the silent-swallow law is. */
+export const swallowSpec: ListedSpec = {
+  check: "swallow:check",
+  rule: "a failure dropped on purpose names its log level",
+  instead:
+    'a swallow that names no log level outside a test: write Effect.ignore({ log: "Warn", message: "what was dropped" }) in a pipe, or Effect.ignore(effect, { log: "Debug", message }) (Effect.ignoreCause takes the same), with Warn where the person loses something and Debug where nothing is lost; for a promise, log in the .catch on the app\'s runtime (runtime.runFork(Effect.logDebug(message, cause))) or make the call an Effect. If the person should know, say it on the screen instead of dropping it',
+  ledger: O.none(),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: swallows,
+  exceptions: []
+}
+
+/** `laws swallow [file...]`: over the files named, or every file when none is. */
+export const swallow = (only: ReadonlyArray<string>) => listedLawOf({ spec: swallowSpec, only })
+
+/** The lines `laws swallow` prints. */
+export const swallowSentence = listedSentence(swallowSpec)
 
 /** `laws squash [file...]`: over the files named, or every file when none is. */
 export const squash = (only: ReadonlyArray<string>) => listedLawOf({ spec: squashSpec, only })
