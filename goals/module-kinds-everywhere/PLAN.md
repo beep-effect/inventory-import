@@ -515,7 +515,7 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md), "decision 25b after its experiment").
 - Sending the upstream notes of step 21 to the library's authors.
 - Decision 25d after step 14 was answered on 2026-11-29: "Values only".
-- Whether the eight values research 01's reader missed in the contracts move to `values/` (step 19 left them).
+- The eight values research 01's reader missed were answered on 2026-11-29: "Read each, move by decision 23".
 - Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
 
 ## What research 01 found for steps 13 and 14
