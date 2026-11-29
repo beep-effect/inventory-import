@@ -8,10 +8,11 @@
 import { describe, expectTypeOf, it } from "vitest"
 
 import type * as M0 from "../src/api/v1/Api.contract.ts"
-import type * as M1 from "../src/server/AddressLimit.service.ts"
-import type * as M2 from "../src/server/Models.service.ts"
-import type * as M3 from "../src/server/Security.rules.ts"
-import type * as M4 from "../src/server/Settings.config.ts"
+import type * as M1 from "../src/build/ReachableSources.service.ts"
+import type * as M2 from "../src/server/AddressLimit.service.ts"
+import type * as M3 from "../src/server/Models.service.ts"
+import type * as M4 from "../src/server/Security.rules.ts"
+import type * as M5 from "../src/server/Settings.config.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
@@ -19,9 +20,10 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M0.AiRoute.Encoded>().toEqualTypeOf<typeof M0.AiRoute.Encoded>()
     expectTypeOf<M0.AiStatus.Encoded>().toEqualTypeOf<typeof M0.AiStatus.Encoded>()
     expectTypeOf<M0.SystemStatus.Encoded>().toEqualTypeOf<typeof M0.SystemStatus.Encoded>()
-    expectTypeOf<M1.CounterFailed.Encoded>().toEqualTypeOf<typeof M1.CounterFailed.Encoded>()
-    expectTypeOf<M2.ModelsUnreachable.Encoded>().toEqualTypeOf<typeof M2.ModelsUnreachable.Encoded>()
-    expectTypeOf<M3.UnreadablePage.Encoded>().toEqualTypeOf<typeof M3.UnreadablePage.Encoded>()
-    expectTypeOf<M4.LogFormat.Encoded>().toEqualTypeOf<typeof M4.LogFormat.Encoded>()
+    expectTypeOf<M1.SourcesUnreachable.Encoded>().toEqualTypeOf<typeof M1.SourcesUnreachable.Encoded>()
+    expectTypeOf<M2.CounterFailed.Encoded>().toEqualTypeOf<typeof M2.CounterFailed.Encoded>()
+    expectTypeOf<M3.ModelsUnreachable.Encoded>().toEqualTypeOf<typeof M3.ModelsUnreachable.Encoded>()
+    expectTypeOf<M4.UnreadablePage.Encoded>().toEqualTypeOf<typeof M4.UnreadablePage.Encoded>()
+    expectTypeOf<M5.LogFormat.Encoded>().toEqualTypeOf<typeof M5.LogFormat.Encoded>()
   })
 })

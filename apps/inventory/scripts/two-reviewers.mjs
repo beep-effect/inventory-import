@@ -154,7 +154,7 @@ const freePort = Effect.callback((resume) => {
 /** The empty database: the migrations and the seeds' test accounts, in the run's own folder. */
 const migrate = (state) =>
   Effect.suspend(() => {
-    const done = spawnSync(process.execPath, [join(app, "scripts/migrate-local.mjs")], {
+    const done = spawnSync("bun", [join(app, "cli/src/bin.main.ts"), "db", "migrate"], {
       cwd: app,
       env: { ...process.env, INVENTORY_LOCAL_STATE: state },
       encoding: "utf8"
