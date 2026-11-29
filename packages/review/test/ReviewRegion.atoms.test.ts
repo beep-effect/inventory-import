@@ -24,7 +24,16 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { describe, expect, it, vi } from "vitest"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
-import { Entry, type ProblemKind, type ReviewRow, type ReviewState, type RowView } from "@inventory/review/ReviewTypes"
+import {
+  Act,
+  type ActPart,
+  Entry,
+  type ProblemKind,
+  type ReviewRow,
+  type ReviewState,
+  type RowView,
+  Step
+} from "@inventory/review/ReviewTypes"
 import { gridAtom } from "../src/internal/ReviewGrid.tsx"
 import { regionAtom, regionTableAtom, Wanted } from "../src/ReviewRegion.atoms.ts"
 import { columns, makeRows, problemKinds, recheck } from "./fixtures/fabrication.ts"
@@ -121,7 +130,12 @@ const node = new HTMLElement()
 const SearchName = S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase()))
 
 const startWorld = { kinds: problemKinds, rows: makeRows({ size: 178 }) }
-const world = (given: { readonly kinds: ReadonlyArray<ProblemKind>; readonly rows: ReadonlyArray<ReviewRow> }) => {
+const world = (given: {
+  readonly kinds: ReadonlyArray<ProblemKind>
+  readonly rows: ReadonlyArray<ReviewRow>
+  /** False for a caller that takes the acts and keeps no state of its own: what it is handed changes nothing here. */
+  readonly keeps?: boolean
+}) => {
   // The registry as the app makes it: an atom nobody mounts is kept for its idle time, unless it has none of its own.
   const tasks: Array<() => void> = []
   const registry = AtomRegistry.make({
@@ -145,7 +159,15 @@ const world = (given: { readonly kinds: ReadonlyArray<ProblemKind>; readonly row
     (get) => get(held),
     (ctx, next: ReviewState) => {
       told.push(next)
-      ctx.set(held, next)
+      if (given.keeps !== false) ctx.set(held, next)
+    }
+  )
+  // Every act the region hands on, in the order it hands them.
+  const acts: Array<Act> = []
+  const onAct = Atom.writable(
+    () => undefined,
+    (_ctx, act: Act) => {
+      acts.push(act)
     }
   )
   const readOnly = Atom.make(false)
@@ -154,7 +176,9 @@ const world = (given: { readonly kinds: ReadonlyArray<ProblemKind>; readonly row
       rows: Atom.make(rows),
       columns: Atom.make(columns),
       recheck: Atom.make(O.some(recheck)),
-      decisions,
+      decisions: held,
+      onState: decisions,
+      onAct,
       problemKinds: Atom.make(given.kinds),
       ruleFixes: Atom.make<"propose" | "apply">("propose"),
       words: Atom.make({}),
@@ -238,6 +262,8 @@ const world = (given: { readonly kinds: ReadonlyArray<ProblemKind>; readonly row
     table,
     core,
     told,
+    acts,
+    held,
     needs,
     ordered,
     release,
@@ -535,6 +561,81 @@ describe("the review region's atoms", () => {
     expect(at.registry.get(at.region.ui).kind).toEqual(O.some(next.kind.id))
     expect(at.registry.get(at.region.activeKind)).toEqual(O.some(next.kind.id))
     expect(at.registry.get(at.region.activeKind)).not.toEqual(O.some(after.kind.id))
+  })
+})
+
+describe("a press handed on as one act", () => {
+  /** The sample's group of unit spellings that mean each. */
+  const eachGroup = (at: ReturnType<typeof world>) => {
+    const group = A.findFirst(
+      waitingGroups({ views: at.registry.get(at.region.views), kind: O.none() }),
+      (candidate) => candidate.id === "unit:each"
+    )
+    assertTrue(O.isSome(group))
+    return group.value
+  }
+
+  it("hands a group accept on once, as one group act naming its 9 rows under one step, and writes no decisions", () => {
+    const at = onPage({ ...startWorld, keeps: false })
+    const start = at.registry.get(at.region.input.decisions)
+    const group = eachGroup(at)
+    expect(group.rowIds).toHaveLength(9)
+
+    at.regionTable.run({ type: "acceptGroup" as const, groupId: group.id, except: [] }, O.none())
+
+    expect(at.acts).toHaveLength(1)
+    const act = at.acts[0]
+    assertDefined(act)
+    assertTrue(Act.guards.group(act))
+    expect(S.is(Step)(act.step)).toBe(true)
+    expect(act.count).toBe(9)
+    expect(act.label).toBe("9 fixes accepted")
+    // One part: every row got the same patch, the proposed unit accepted, with no undone rule fix to put back.
+    const parts: ReadonlyArray<ActPart> = [
+      { patch: { kind: "accept", column: "unit", lift: false }, rows: group.rowIds }
+    ]
+    expect(act.parts).toEqual(parts)
+    // The caller's decisions are the caller's: the region handed the state on and wrote nothing itself.
+    expect(at.registry.get(at.held)).toBe(start)
+    expect(at.registry.get(at.region.input.decisions)).toBe(start)
+    expect(at.told).toHaveLength(1)
+  })
+
+  it("hands an edit on once, as one row act with the row's whole decision", () => {
+    const at = onPage(startWorld)
+    const row = eachGroup(at).rowIds[0]
+    assertDefined(row)
+
+    at.regionTable.run({ type: "edit" as const, rowId: row, column: "unit", value: "pcs" }, O.some(row))
+
+    expect(at.acts).toHaveLength(1)
+    const act = at.acts[0]
+    assertDefined(act)
+    assertTrue(Act.guards.row(act))
+    expect(act.row).toBe(row)
+    expect(act.label).toBe("Value changed")
+    expect(act.decision.edits).toEqual({ unit: "pcs" })
+    expect(HashMap.get(at.registry.get(at.held).decisions, row)).toEqual(O.some(act.decision))
+  })
+
+  it("makes a new step for every press, and hands on no act for an undo, a redo or a press that changes nothing", () => {
+    const at = onPage(startWorld)
+    const group = eachGroup(at)
+    const [first, second] = group.rowIds
+    assertDefined(first)
+    assertDefined(second)
+
+    at.regionTable.run({ type: "accept" as const, rowIds: [first] }, O.some(first))
+    at.regionTable.run({ type: "accept" as const, rowIds: [second] }, O.some(second))
+    expect(A.map(at.acts, (act) => act.type)).toEqual(["row", "row"])
+    expect(A.dedupe(A.map(at.acts, (act) => act.step))).toHaveLength(2)
+
+    at.regionTable.run({ type: "undo" as const }, O.none())
+    at.regionTable.run({ type: "redo" as const }, O.none())
+    at.regionTable.run({ type: "putBack" as const, rowId: first }, O.some(first))
+    expect(at.acts).toHaveLength(2)
+    // The state still went to whoever keeps it: the two accepts, the undo and the redo.
+    expect(at.told).toHaveLength(4)
   })
 })
 

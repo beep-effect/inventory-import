@@ -4,7 +4,10 @@
 // aggregate cannot come to read an event differently; an Api never serves an aggregate, and this is the one read of
 // it a browser has. It holds only what the import's events say: the four counts of a confirmed import are the numbers
 // its confirm stated, and the Result step's numbers stay read back from what is stored. A change number's 0 for
-// "none" stays as the state holds it (Benjamin, 2026-11-25), and nothing is `computed`.
+// "none" stays as the state holds it (Benjamin, 2026-11-25), and a screen reads it by name through the view's two
+// `computed` readers, never by comparing a number with 0. They are not served: a client calls
+// `ImportStatus.computed.confirmStands(state)` on the state it read or watches. No count of rows is among them:
+// "Needs you N" stays what `review` gives.
 //
 // Who may read it: every member of the import's organization, whatever their role, as `GET /imports/:id` lets them
 // today, while the organization's record still holds them (decision 22). The organization is in the state, never in
@@ -42,6 +45,9 @@ import * as ImportState from "./Import.state.ts"
  * case holds, and `changes`, the number of its last change. It declares no events of its own, so it emits each event
  * it applies unchanged, and a screen settles its own act by the `commandId` on the event's envelope.
  *
+ * `ImportStatus.computed` holds its two readers of that state: `confirmStands`, whether a confirm was made and not
+ * taken back since, and `hasGroupInForce`, whether an act on a group of rows is still in force.
+ *
  * **Gotchas**
  *
  * `NotPermitted` is declared and never answered today: every role may read an import. It is here so that a role rule
@@ -69,6 +75,14 @@ export class ImportStatus extends Domain.View(
       ImportTakenBack: ImportTakenBack.evolve,
       ImportReopened: ImportReopened.evolve,
       ImportRemoved: ImportRemoved.evolve
+    },
+    // What a screen asks of the state it holds, where the state says "none" with a 0: whether a confirm stands
+    // (`confirmedAt`), and whether an act on a group is still in force (`topGroup`). Each is the state's own reader,
+    // so the model and a screen read the 0 in one place. They are worked out where the state is read, never stored,
+    // so a change to one needs no new `version`.
+    computed: {
+      confirmStands: ImportState.confirmStands,
+      hasGroupInForce: ImportState.hasGroupInForce
     },
     // The library's count of changes to what the view computes, 0 by default (`@alchemy.run/domain/src/View.ts:260`).
     // The view has never been deployed, so nothing is rebuilt from an earlier version. Once a deploy is kept, raise

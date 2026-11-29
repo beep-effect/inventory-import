@@ -12,9 +12,10 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as S from "effect/Schema"
 import { describe, expect, it } from "vitest"
-import { CellMark, Entry } from "@inventory/review/ReviewTypes"
+import { Act, CellMark, Entry, GroupPatches, GroupRows, Patch } from "@inventory/review/ReviewTypes"
 import {
   act,
+  actsOf,
   Action,
   OtherAnswer,
   appliedGroups,
@@ -234,6 +235,119 @@ describe("one undo step per accept", () => {
     expect(run(emptyState, { type: "accept" as const, rowIds: [ready.value.id] }).state).toBe(emptyState)
     expect(run(emptyState, { type: "undo" as const }).label).toBe("")
   })
+})
+
+describe("a press as the act it hands on", () => {
+  const step = "step-1"
+  const acts = (state: ReviewState, action: Action) => actsOf({ action, outcome: run(state, action), step })
+  const only = (state: ReviewState, action: Action): Act => {
+    const made = acts(state, action)
+    expect(made).toHaveLength(1)
+    const act = made[0]
+    assertDefined(act)
+    return act
+  }
+
+  it("says for every row it wrote what it did to it and the row's whole decision after it", () => {
+    const outcome = run(emptyState, { type: "acceptGroup" as const, groupId: "unit:each", except: [] })
+    expect(
+      A.sort(
+        A.map(outcome.written, (one) => one.row),
+        Str.Order
+      )
+    ).toEqual(A.sort(outcome.changed, Str.Order))
+    for (const one of outcome.written)
+      expect(HashMap.get(outcome.state.decisions, one.row)).toEqual(O.some(one.decision))
+  })
+
+  it("a keep with a copy to leave out is one group act: the row kept, and its copies left out", () => {
+    const copy = firstOf("copy")
+    const rivals = O.getOrThrow(O.flatMap(copy.problem, (problem) => problem.rivals))
+    const act = only(emptyState, { type: "keep" as const, rowId: copy.id })
+    assertTrue(Act.guards.group(act))
+    expect(act.step).toBe(step)
+    expect(act.count).toBe(1 + rivals.length)
+    expect(act.label).toBe(run(emptyState, { type: "keep" as const, rowId: copy.id }).label)
+    expect(act.parts).toEqual([
+      { patch: { kind: "keep" }, rows: [copy.id] },
+      { patch: { kind: "leaveOut" }, rows: rivals }
+    ])
+  })
+
+  it("a group set to a value is split by what each row got: accepted where it was the proposal, typed elsewhere", () => {
+    const group = O.getOrThrow(
+      A.findFirst(
+        waitingGroups({ views: views(emptyState), kind: O.none() }),
+        (candidate) => candidate.id === "unit:each"
+      )
+    )
+    const typed = only(emptyState, { type: "chooseGroup" as const, groupId: group.id, value: "kg", except: [] })
+    assertTrue(Act.guards.group(typed))
+    expect(typed.parts).toEqual([{ patch: { kind: "edit", column: "unit", value: "kg" }, rows: group.rowIds }])
+    const [left, ...taken] = group.rowIds
+    assertDefined(left)
+    const without = only(emptyState, { type: "acceptGroup" as const, groupId: group.id, except: [left] })
+    assertTrue(Act.guards.group(without))
+    expect(without.count).toBe(taken.length)
+    expect(A.flatMap(without.parts, (part) => part.rows)).toEqual(taken)
+  })
+
+  it("a press on one row is one row act, and on several rows one group act", () => {
+    const [first, second] = A.map(
+      A.filter(views(emptyState), (view) => view.status === "ready"),
+      (view) => view.row.id
+    )
+    assertDefined(first)
+    assertDefined(second)
+    const one = only(emptyState, { type: "leaveOut" as const, rowIds: [first] })
+    assertTrue(Act.guards.row(one))
+    expect(one.row).toBe(first)
+    expect(HashMap.get(after({ type: "leaveOut" as const, rowIds: [first] }).decisions, first)).toEqual(
+      O.some(one.decision)
+    )
+    const both = only(emptyState, { type: "leaveOut" as const, rowIds: [first, second] })
+    assertTrue(Act.guards.group(both))
+    expect(both.parts).toEqual([{ patch: { kind: "leaveOut" }, rows: [first, second] }])
+
+    const back = only(after({ type: "leaveOut" as const, rowIds: [first] }), { type: "putBack" as const, rowId: first })
+    assertTrue(Act.guards.row(back))
+  })
+
+  it("a group taken back is one group act even of one row, and its accept again lifts the undone fix", () => {
+    const group = O.getOrThrow(A.head(appliedGroups(views(emptyState))))
+    const reverted = run(emptyState, { type: "revertGroup" as const, groupId: group.id })
+    const undone = only(emptyState, { type: "revertGroup" as const, groupId: group.id })
+    assertTrue(Act.guards.group(undone))
+    expect(undone.parts).toEqual([{ patch: { kind: "revert", column: group.column }, rows: group.rowIds }])
+    const row = group.rowIds[0]
+    assertDefined(row)
+    const again = run(reverted.state, { type: "accept" as const, rowIds: [row] })
+    expect(A.map(again.written, (one) => one.patch)).toEqual([{ kind: "accept", column: group.column, lift: true }])
+  })
+
+  it("an undo, a redo and a press that changes nothing hand on no act", () => {
+    const decided = after({ type: "acceptGroup" as const, groupId: "unit:each", except: [] })
+    expect(acts(decided, { type: "undo" as const })).toEqual([])
+    expect(acts(run(decided, { type: "undo" as const }).state, { type: "redo" as const })).toEqual([])
+    expect(acts(emptyState, { type: "acceptGroup" as const, groupId: "no such group", except: [] })).toEqual([])
+    expect(acts(emptyState, { type: "putBack" as const, rowId: firstOf("copy").id })).toEqual([])
+  })
+
+  fx.effect("a group's two texts read back as its patches and the rows that got each", () =>
+    Effect.gen(function* () {
+      const copy = firstOf("copy")
+      const act = only(emptyState, { type: "keep" as const, rowId: copy.id })
+      assertTrue(Act.guards.group(act))
+      const patch = yield* S.encodeEffect(GroupPatches)(A.map(act.parts, (part) => part.patch))
+      const named = yield* S.encodeEffect(GroupRows)(A.map(act.parts, (part) => part.rows))
+      expect(patch).toBe('[{"kind":"keep"},{"kind":"leaveOut"}]')
+      const patches = yield* S.decodeEffect(GroupPatches)(patch)
+      const rowsOfEach = yield* S.decodeEffect(GroupRows)(named)
+      expect(patches).toEqual(A.map(act.parts, (part) => part.patch))
+      expect(rowsOfEach).toEqual(A.map(act.parts, (part) => part.rows))
+      expect(S.is(Patch)({ kind: "accept", column: "unit" })).toBe(false)
+    })
+  )
 })
 
 describe("groups", () => {

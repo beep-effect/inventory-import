@@ -44,6 +44,11 @@ under it:
    signature, limits and source lines, and what moved since the concept pages. Newer than they are where they differ.
 8. [Move 3, read against the code](research/09-move-3-against-the-code.md): the 72 items of the uptake goal's
    third move as the code stood on 2026-11-29, in build layers, with the questions that are Benjamin's.
+9. [The agent's context under the prover](research/10-agent-context-under-the-prover.md): a scratchpad trial of how
+   a `decide` can know an agent acts for the person. An optional second request context is not read by the prover;
+   the run as an optional key of the one `Actor` is proved with and without an agent.
+10. [The refusals' words](research/11-the-refusals-words.md): one table of the model's 25 refusals, each with
+    today's sentence or a draft, for Benjamin to read once before any reaches a screen.
 
 ## What was read
 

@@ -1063,3 +1063,17 @@ joined at read) stays held. Rejected: a number on screen that what is stored cou
 the record for ever; a rebuild of `DraftRows` that could run a confirm's batch again; an order of typed values that
 follows internal keys. Reverse: a new decision by him.
 
+### 2026-11-29 — Move 3, third round: the refusals' words, a keep's rivals, a pick that changes nothing, a position the file lacks
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| How are the sentences for the model's 25 refusals written (Q3)? | Today's sentences where a refusal maps, one table of drafts for the rest that he reads once; the general failure sentence for now; he writes them | "One table, read once" |
+| What do a kept row's rivals say, and what does the toast count (Q4)? | The reason names the kept row, N counts the rivals the rule leaves out; the toast loses its count | "Reason names the kept row" (the first option: N counts the rivals left out) |
+| A hand pick of the column a heading already gave (Q5)? | Nothing recorded; keep the choice and its Activity line | "Nothing recorded" |
+| A match that names a column position the file lacks (Q5)? | Read as "none" wherever the columns' text is read; the match through a server handler | "Read as none" |
+
+I chose; the agent recommended the same, all four. Each is in the root `DECISIONS.md` too. The table of drafts is put
+to me before any sentence of it reaches a screen. Rejected: a person held by a refusal and told only that something
+failed; a toast with no number; "by hand" in the columns' stored text; a pick that waits on a D1 read. Reverse: a new
+decision by him.
+
