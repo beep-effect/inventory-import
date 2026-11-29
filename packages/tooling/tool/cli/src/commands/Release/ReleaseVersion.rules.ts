@@ -6,10 +6,17 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+const $I = $RepoCliId.create("commands/Release/ReleaseVersion.rules")
 
 /** The file that holds the app's version. */
 export const versionFile = "apps/inventory/package.json"
@@ -29,11 +36,42 @@ export const lockFile = "bun.lock"
  *
  * @category models
  */
-export interface Version {
-  readonly major: number
-  readonly minor: number
-  readonly patch: number
-}
+class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
+  S.Struct({
+    major: S.Natural.pipe(S.annotateKey({ description: "The major version component" })),
+    minor: S.Natural.pipe(S.annotateKey({ description: "The minor version component" })),
+    patch: S.Natural.pipe(S.annotateKey({ description: "The patch version component" }))
+  }).pipe($I.annoteSchema("Version", { description: "The numeric components of a release version" }))
+) {}
+
+export type { Version }
+
+/** Constructs a computed version without applying the release tag's six-digit wire limit. */
+export const computedVersion = (input: { readonly major: number; readonly minor: number; readonly patch: number }) =>
+  Version.make(input)
+
+/** A version as it is written, without the `v`. */
+export const written = (version: Pick<Version, "major" | "minor" | "patch">) =>
+  `${version.major}.${version.minor}.${version.patch}`
+
+const releaseNumber = "(0|[1-9]\\d{0,5})"
+const releaseTagPattern = new RegExp(`^v?${releaseNumber}\\.${releaseNumber}\\.${releaseNumber}$`)
+const releaseBranchPattern = new RegExp(`^release/${releaseNumber}\\.${releaseNumber}$`)
+
+const ReleaseTag = S.Trim.pipe(
+  S.check(S.isPattern(releaseTagPattern)),
+  S.decodeTo(
+    Version,
+    SchemaTransformation.transform({
+      decode: (tag) => {
+        const [major, minor, patch] = Str.split(".")(Str.replace(/^v/, "")(tag))
+        return { major: Number(major), minor: Number(minor), patch: Number(patch) }
+      },
+      encode: written
+    })
+  ),
+  $I.annoteSchema("ReleaseTag", { description: "The version written in a release tag" })
+)
 
 /**
  * A version from its text, with or without the tag's `v`.
@@ -41,18 +79,32 @@ export interface Version {
  * @example versionOf("v0.7.1") // O.some({ major: 0, minor: 7, patch: 1 })
  * @example versionOf("0.7") // O.none()
  */
-export const versionOf = (text: string): O.Option<Version> =>
-  O.map(Str.match(/^v?(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/)(Str.trim(text)), (found) => ({
-    major: Number(found[1]),
-    minor: Number(found[2]),
-    patch: Number(found[3])
-  }))
+export const versionOf = (text: string): O.Option<Version> => S.decodeOption(ReleaseTag)(text)
 
-/** A version as it is written, without the `v`. */
-export const written = (version: Version) => `${version.major}.${version.minor}.${version.patch}`
+class ReleaseLine extends S.Opaque<ReleaseLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    major: Version.fields.major,
+    minor: Version.fields.minor
+  }).pipe($I.annoteSchema("ReleaseLine", { description: "The numeric components shared by a release line" }))
+) {}
 
 /** The branch a version is released from. */
-export const branchOf = (version: Version) => `release/${version.major}.${version.minor}`
+export const branchOf = (version: Pick<Version, "major" | "minor">) => `release/${version.major}.${version.minor}`
+
+const ReleaseBranch = S.String.pipe(
+  S.check(S.isPattern(releaseBranchPattern)),
+  S.decodeTo(
+    ReleaseLine,
+    SchemaTransformation.transform({
+      decode: (branch) => {
+        const [major, minor] = Str.split(".")(Str.slice("release/".length)(branch))
+        return { major: Number(major), minor: Number(minor) }
+      },
+      encode: branchOf
+    })
+  ),
+  $I.annoteSchema("ReleaseBranch", { description: "The Git branch name for a release line" })
+)
 
 /**
  * The major and minor a release branch is for, when the branch is one.
@@ -60,11 +112,7 @@ export const branchOf = (version: Version) => `release/${version.major}.${versio
  * @example releaseLineOf("release/0.7") // O.some({ major: 0, minor: 7 })
  * @example releaseLineOf("main") // O.none()
  */
-export const releaseLineOf = (branch: string): O.Option<{ readonly major: number; readonly minor: number }> =>
-  O.map(Str.match(/^release\/(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/)(branch), (found) => ({
-    major: Number(found[1]),
-    minor: Number(found[2])
-  }))
+export const releaseLineOf = (branch: string): O.Option<ReleaseLine> => S.decodeOption(ReleaseBranch)(branch)
 
 /**
  * The heading over the commits a patch carries that differ from main's (Benjamin's decision of 2026-11-22, "Accept,
@@ -83,6 +131,19 @@ const sections: ReadonlyArray<readonly [string, string]> = [
   ["chore", "Upkeep"]
 ]
 
+class NotesRequest extends S.Opaque<NotesRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    tag: S.String.pipe(S.annotateKey({ description: "The release tag" })),
+    date: S.String.pipe(S.annotateKey({ description: "The date printed beside the release tag" })),
+    subjects: S.Array(S.String).pipe(S.annotateKey({ description: "Commit subjects included in the release" })),
+    changed: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Commits picked from main with changes" }),
+      S.withConstructorDefault(Effect.succeed([])),
+      S.withDecodingDefaultKey(Effect.succeed([]))
+    )
+  }).pipe($I.annoteSchema("NotesRequest", { description: "The commits and heading for release notes" }))
+) {}
+
 /**
  * The release notes from the subjects of the commits since the last release, grouped by their conventional type. A
  * subject that has none is listed under "Other"; a merge's subject is left out (its commits are listed).
@@ -90,13 +151,8 @@ const sections: ReadonlyArray<readonly [string, string]> = [
  * @example notesOf({ tag: "v0.7.0", date: "2026-11-22", subjects: ["feat: a staging stage", "fix(ui): the key"] })
  * // "## v0.7.0 — 2026-11-22\n\nAdded\n\n- a staging stage\n\nFixed\n\n- the key\n"
  */
-export const notesOf = (input: {
-  readonly tag: string
-  readonly date: string
-  readonly subjects: ReadonlyArray<string>
-  /** Each commit that was picked from main with changes, as the release names it. */
-  readonly changed?: ReadonlyArray<string>
-}): string => {
+export const notesOf = (request: (typeof NotesRequest)["~type.make.in"]): string => {
+  const input = NotesRequest.make(request)
   const kept = A.filter(input.subjects, (subject) => !Str.startsWith("Merge ")(subject))
   const typed = A.map(kept, (subject) =>
     O.match(Str.match(/^([a-z]+)(?:\([^)]*\))?!?: (.+)$/)(subject), {
@@ -123,7 +179,7 @@ export const notesOf = (input: {
         "\n"
       )
     : "Nothing but the version.\n"
-  const changed = input.changed ?? []
+  const changed = input.changed
   const picked = A.isReadonlyArrayNonEmpty(changed)
     ? `\n${pickedTitle}\n\n${A.join(
         A.map(changed, (one) => `- ${one}`),
@@ -157,10 +213,25 @@ export const lockWithVersion: {
 )
 
 /** One commit as `git cherry` lists it: its hash, and whether the upstream holds a commit with the same change. */
-export interface Compared {
-  readonly sha: string
-  readonly held: boolean
-}
+class Compared extends S.Opaque<Compared, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sha: S.String.pipe(S.annotateKey({ description: "The full commit hash as git wrote it" })),
+    held: S.Boolean.pipe(S.annotateKey({ description: "Whether the same change is upstream" }))
+  }).pipe($I.annoteSchema("Compared", { description: "A commit in git cherry's output" }))
+) {}
+
+export type { Compared }
+
+const CherryLine = S.String.pipe(
+  S.check(S.isPattern(/^[+-] [0-9a-f]{40,64}$/)),
+  S.decodeTo(
+    Compared,
+    SchemaTransformation.transform({
+      decode: (line) => ({ sha: Str.slice(2)(line), held: Str.startsWith("-")(line) }),
+      encode: ({ sha, held }) => `${held ? "-" : "+"} ${sha}`
+    })
+  )
+)
 
 /**
  * `git cherry`'s answer, read whole, or the first line that names no commit. Without `-v` a line is a sign and a full
@@ -171,15 +242,7 @@ export interface Compared {
  * @example comparedOf("+ 4b825dc fix: a subject") // Result.fail("+ 4b825dc fix: a subject")
  */
 export const comparedOf = (cherry: string): Result.Result<ReadonlyArray<Compared>, string> =>
-  Result.all(
-    A.map(linesOf(cherry), (one) =>
-      O.match(Str.match(/^([+-]) ([0-9a-f]{40,64})$/)(one), {
-        onNone: () => Result.fail(one),
-        onSome: (found): Result.Result<Compared, string> =>
-          Result.succeed({ sha: `${found[2]}`, held: found[1] === "-" })
-      })
-    )
-  )
+  Result.all(A.map(linesOf(cherry), (one) => S.decodeResult(CherryLine)(one).pipe(Result.mapError(() => one))))
 
 /** A commit's hash as it is printed: its first seven characters. */
 export const short = (sha: string) => Str.slice(0, 7)(sha)

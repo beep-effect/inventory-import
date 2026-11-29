@@ -60,10 +60,11 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import type { DefaultsKind } from "./internal/defaultsCode.ts"
 import type { DefaultsPlace } from "./internal/defaultsCode.ts"
-import { DefaultsKind, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
+import { defaultsFindingFields, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
 import type { AtBase } from "./internal/ledger.ts"
-import { atBase } from "./internal/ledger.ts"
+import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Defaults.rules")
@@ -374,7 +375,7 @@ export const DefaultsFinding = S.TaggedUnion({
   },
   Over: {
     file: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
-    kind: DefaultsKind.pipe(S.annotateKey({ description: "The kind it holds too many of" })),
+    kind: defaultsFindingFields.kind.pipe(S.annotateKey({ description: "The kind it holds too many of" })),
     now: S.Int.pipe(S.annotateKey({ description: "How many it holds" })),
     may: S.Int.pipe(S.annotateKey({ description: "How many its baseline allows" })),
     test: S.Boolean.pipe(S.annotateKey({ description: "Whether the file is a test, which is told another remedy" }))
@@ -640,7 +641,7 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   // A line whose file moved to one the law reads goes with it at the next `--write`; one moved out of what the law
   // reads (a declaration file, the kit) is only taken off.
   const movedTo = R.fromEntries(
-    A.filterMap(R.toEntries(base.renamed), ([to, from]) =>
+    A.filterMap(atBaseIs.Found(base) ? R.toEntries(base.renamed) : [], ([to, from]) =>
       A.contains(input.inScope, to) ? Result.succeed([from, to] as const) : Result.failVoid
     )
   )
@@ -655,8 +656,8 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
       grew: false
     })
   )
-  if (O.isSome(base.problem)) return A.append(missing, Said.make({ said: base.problem.value, grew: false }))
-  if (O.isNone(base.text)) return missing
+  if (atBaseIs.Refused(base)) return A.append(missing, Said.make({ said: base.problem, grew: false }))
+  if (atBaseIs.NoBase(base) || O.isNone(base.text)) return missing
   const was = S.decodeOption(BaselineJson)(base.text.value)
   if (O.isNone(was)) {
     return A.append(
@@ -667,9 +668,9 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   const sameReader = readsAsNow(was.value.reads)
   // With another reader, only a file the law read at the base is held to what it held there: one that came in from
   // the kit, the registry's components or the tooling holds places nobody counted, and is new to the law.
-  const scopeThere: Result.Result<ReadonlyArray<string>, string> = sameReader || O.isNone(base.commit)
+  const scopeThere: Result.Result<ReadonlyArray<string>, string> = sameReader
     ? Result.succeed([])
-    : yield* readScope(base.commit.value)
+    : yield* readScope(base.commit)
   if (Result.isFailure(scopeThere)) {
     return A.append(
       missing,
@@ -684,8 +685,8 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
     old: string
   ): Effect.fn.Return<O.Option<Held>, RepoError> {
     if (sameReader) return R.get(was.value.files, old)
-    if (O.isNone(base.commit) || !A.contains(scopeThere.success, old)) return O.none<Held>()
-    const shown = yield* repo.run("git", ["show", `${base.commit.value}:${old}`], { cwd: repo.root })
+    if (!A.contains(scopeThere.success, old)) return O.none<Held>()
+    const shown = yield* repo.run("git", ["show", `${base.commit}:${old}`], { cwd: repo.root })
     return shown.code === 0 ? O.some(countOf(readDefaults({ file: old, source: shown.stdout }).found)) : O.none<Held>()
   })
   const told = (counts: Held) => `[${A.join(A.map(counts, String), ", ")}]`
@@ -770,9 +771,7 @@ export const defaults: {
     const stale = O.exists(stored, (one) => !readsAsNow(one.reads))
     // The base is read once: the whole tree's run holds the baseline against it, and every run follows a file renamed
     // since, so a file moved with `git mv` keeps its line's allowance and `--write` moves the line.
-    const base: AtBase = kept
-      ? yield* atBase(baselineFile, present)
-      : { problem: O.none(), text: O.none(), renamed: {}, retaken: {}, commit: O.none() }
+    const base: AtBase = kept ? yield* atBase(baselineFile, present) : noBase
     // Given files, the law leaves the baseline to the run over the whole tree.
     const against: ReadonlyArray<DefaultsFinding.Ledger> =
       !kept || A.isReadonlyArrayNonEmpty(only)
@@ -820,7 +819,7 @@ export const defaults: {
       // name the law lists no file at); any other may hold none.
       may: O.match(
         O.orElse(R.get(baseline, one.file), () =>
-          O.flatMap(R.get(base.renamed, one.file), (was) => R.get(baseline, was))
+          O.flatMap(atBaseIs.Found(base) ? R.get(base.renamed, one.file) : O.none(), (was) => R.get(baseline, was))
         ),
         { onNone: () => none, onSome: identity }
       )
@@ -854,7 +853,10 @@ export const defaults: {
         // A move whose old name the law lists a file at again lends it nothing, and the reader is told why while git sees
         // the move (once the file at the old name is staged it sees no move but a new file, and lends nothing
         // either). A moved file with a line of its own is held to that line, and the move is not what it is over.
-        const retaken = O.filter(R.get(base.retaken, one.file), () => !R.has(baseline, one.file))
+        const retaken = O.filter(
+          atBaseIs.Found(base) ? R.get(base.retaken, one.file) : O.none(),
+          () => !R.has(baseline, one.file)
+        )
         return O.match(retaken, {
           onNone: () => overs,
           onSome: (old) =>

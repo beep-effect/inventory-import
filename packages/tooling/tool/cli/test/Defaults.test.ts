@@ -11,7 +11,7 @@ import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import type { RepoShape, ToolAnswer } from "../src/Repo.service.ts"
-import { Repo } from "../src/Repo.service.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import type { DefaultsExemption } from "../src/commands/Laws/Defaults.check.ts"
 import { baselineFile, defaults, defaultsSentence, exemptions } from "../src/commands/Laws/Defaults.check.ts"
@@ -487,6 +487,22 @@ describe("the baseline", () => {
 })
 
 describe("new places still only fall", () => {
+  it.effect("uses the first two moved duplicates as credit and prints only the third current place", () => {
+    const file = "packages/a/src/Repeated.ts"
+    const twice = "export const a = (x?: number) => x ?? 0\nexport const b = (x?: number) => x ?? 0\n"
+    return inTree(
+      { [file]: twice, [baselineFile]: baseline({ [file]: [2, 0, 0, 0] }) },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        yield* repo.write(repo.join(repo.root, file), "\n\n" + twice + "export const c = (x?: number) => x ?? 0\n")
+        const findings = yield* defaults([], { write: false, exempt: [] })
+        const lines = printed(render(defaultsSentence)(findings))
+        deepStrictEqual(A.filter(lines, Str.startsWith(`err:   ${file}:`)), [`err:   ${file}:5  x ?? 0`])
+      })
+    )
+  })
+
   it.effect("records the fuller reader once, refuses growth for every addition, and permits reductions", () =>
     Effect.gen(function* () {
       const optional = "packages/a/contract/src/Optional.ts"
@@ -1032,7 +1048,7 @@ describe("main's baseline written for a reader that counted less", () => {
                     options: Parameters<RepoShape["run"]>[2]
                   ): Effect.fn.Return<ToolAnswer, RepoError> {
                     if (A.contains(args, "--no-renames"))
-                      return { bytes: new Uint8Array(), stdout: "", stderr: "diff broke\n", code: 2 }
+                      return toolAnswer({ bytes: new Uint8Array(), stdout: "", stderr: "diff broke\n", code: 2 })
                     return yield* repo.run(command, args, options)
                   })
                 )
@@ -1237,7 +1253,7 @@ describe("what git says of a move, and when it cannot say", () => {
                     options: Parameters<RepoShape["run"]>[2]
                   ): Effect.fn.Return<ToolAnswer, RepoError> {
                     if (A.contains(args, "hash-object"))
-                      return { bytes: new Uint8Array(), stdout: "", stderr: "hash broke\n", code: 128 }
+                      return toolAnswer({ bytes: new Uint8Array(), stdout: "", stderr: "hash broke\n", code: 128 })
                     return yield* repo.run(command, args, options)
                   })
                 )
@@ -1285,7 +1301,7 @@ describe("when git cannot list today's files", () => {
                     options: Parameters<RepoShape["run"]>[2]
                   ): Effect.fn.Return<ToolAnswer, RepoError> {
                     if (A.contains(args, "ls-files"))
-                      return { bytes: new Uint8Array(), stdout: "", stderr: "ls broke\n", code: 128 }
+                      return toolAnswer({ bytes: new Uint8Array(), stdout: "", stderr: "ls broke\n", code: 128 })
                     return yield* repo.run(command, args, options)
                   })
                 )

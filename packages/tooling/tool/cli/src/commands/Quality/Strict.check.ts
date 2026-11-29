@@ -18,6 +18,7 @@
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -25,6 +26,7 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
@@ -37,7 +39,6 @@ import { err, out } from "../../Report.schema.ts"
 
 const $I = $RepoCliId.create("commands/Quality/Strict.rules")
 
-const fromJson = S.decodeEffect(S.fromJsonString(S.Unknown))
 const asJson = S.encodeEffect(S.fromJsonString(S.Unknown))
 
 /**
@@ -276,6 +277,32 @@ const field = (value: unknown, key: string): unknown => (P.hasProperty(value, ke
 const record = (value: unknown): Record<string, unknown> => (P.isObject(value) ? { ...value } : {})
 const list = (value: unknown): ReadonlyArray<unknown> => (A.isArray(value) ? value : [])
 
+class StrictProject extends S.Opaque<StrictProject, { readonly brand: unique symbol }>()(
+  S.Struct({
+    plugin: S.Option(S.Record(S.String, S.Unknown)).pipe(
+      S.annotateKey({ description: "The complete local Effect plugin settings, if present" })
+    ),
+    parent: S.Option(S.String).pipe(S.annotateKey({ description: "The parent config, when named by a string" }))
+  }).pipe($I.annoteSchema("StrictProject", { description: "The plugin and inheritance read from a tsconfig" }))
+) {}
+
+const StrictProjectJson = S.Unknown.pipe(
+  S.decodeTo(
+    StrictProject,
+    SchemaTransformation.transform({
+      decode: (config) => ({
+        plugin: A.findFirst(
+          A.filter(list(field(field(config, "compilerOptions"), "plugins")), P.isObject),
+          (plugin) => plugin["name"] === "@effect/language-service"
+        ),
+        parent: O.liftPredicate(field(config, "extends"), P.isString)
+      }),
+      encode: identity
+    })
+  ),
+  S.fromJsonString
+)
+
 /** The plugin options with the stage C override (the one that turns the ledgered rules off) taken out. */
 const withoutLedger = (plugin: Record<string, unknown>, rules: ReadonlyArray<string>) => {
   const ledgered = (override: unknown): boolean => {
@@ -308,19 +335,14 @@ export const strict: {
       "Strict.pluginOf"
     )(function* (tsconfig: string): Effect.fn.Return<O.Option<Record<string, unknown>>, RepoError> {
       const text = yield* repo.text(tsconfig)
-      const config = yield* fromJson(stripJsonc(text)).pipe(
+      const config = yield* S.decodeEffect(StrictProjectJson)(stripJsonc(text)).pipe(
         Effect.mapError((cause) =>
           RepoError.make({ path: tsconfig, message: `${tsconfig} is not what was expected: ${cause.message}` })
         )
       )
-      const own = A.findFirst(
-        list(field(field(config, "compilerOptions"), "plugins")),
-        (plugin) => field(plugin, "name") === "@effect/language-service"
-      )
-      if (O.isSome(own)) return O.some(record(own.value))
-      const parent = field(config, "extends")
-      if (!P.isString(parent)) return O.none()
-      return yield* pluginOf(repo.resolve(repo.dirname(tsconfig), parent))
+      if (O.isSome(config.plugin)) return config.plugin
+      if (O.isNone(config.parent)) return O.none()
+      return yield* pluginOf(repo.resolve(repo.dirname(tsconfig), config.parent.value))
     })
 
     const own = yield* pluginOf(repo.join(repo.cwd, "tsconfig.base.json"))

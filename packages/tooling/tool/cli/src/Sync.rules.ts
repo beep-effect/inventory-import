@@ -12,8 +12,12 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { RepoError } from "./Cli.errors.ts"
 import type { RepoShape } from "./Repo.service.ts"
+
+const $I = $RepoCliId.create("Sync.rules")
 
 /** The widest line the formatter leaves alone (`printWidth` in `.oxfmtrc.json`). */
 export const printWidth = 120
@@ -68,11 +72,13 @@ export const decodeJsonc =
     )
 
 /** A string found in a file: what it says and where its characters are, the quotes left out. */
-export interface Found {
-  readonly value: string
-  readonly start: number
-  readonly end: number
-}
+class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
+  S.Struct({
+    value: S.String.pipe(S.annotateKey({ description: "The characters between the quotes" })),
+    start: S.Int.pipe(S.annotateKey({ description: "The first offset inside the opening quote" })),
+    end: S.Int.pipe(S.annotateKey({ description: "The exclusive end offset at the closing quote" }))
+  }).pipe($I.annoteSchema("Found", { description: "A quoted string and its span in the file" }))
+) {}
 
 /** A string with every character a regular expression reads as its own taken literally. */
 export const literally = (text: string): string => Str.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&")(text)
@@ -92,21 +98,25 @@ export const stringValues =
       (match) => {
         const value = match[1] ?? ""
         const end = (match.index ?? 0) + match[0].length - 1
-        return { value, start: end - value.length, end }
+        return Found.make({ value, start: end - value.length, end })
       }
     )
 
 /** An array or object found in a file: from its opening bracket to after its closing one, and what is around it. */
-export interface FoundBlock {
-  readonly start: number
-  readonly end: number
-  /** The white space the line of its key starts with. */
-  readonly indent: string
-  /** How many characters are before its opening bracket on that line. */
-  readonly before: number
-  /** How many characters follow its closing bracket on its last line. */
-  readonly after: number
-}
+class FoundBlock extends S.Opaque<FoundBlock, { readonly brand: unique symbol }>()(
+  S.Struct({
+    start: S.Int.pipe(S.annotateKey({ description: "The opening bracket's offset" })),
+    end: S.Int.pipe(S.annotateKey({ description: "The exclusive end offset just after the closing bracket" })),
+    indent: S.String.pipe(S.annotateKey({ description: "Leading whitespace on the opening line" })),
+    before: S.Int.pipe(S.annotateKey({ description: "Characters preceding the opening bracket on its line" })),
+    after: S.Int.pipe(S.annotateKey({ description: "Characters following the closing bracket on its line" }))
+  }).pipe($I.annoteSchema("FoundBlock", { description: "A block span with the surrounding line layout" }))
+) {}
+
+export type { Found, FoundBlock }
+
+/** The string span shared by text scanners and the dependency planner. */
+export const syncSpan = { string: Found }
 
 /**
  * A stretch of a file with what a writer of it needs to know of the lines it is on.
@@ -125,7 +135,13 @@ export const placed =
       onSome: (index) => span.end + index
     })
     const indent = /^[ \t]*/.exec(Str.slice(lineStart)(text))?.[0] ?? ""
-    return { start: span.start, end: span.end, indent, before: span.start - lineStart, after: lineEnd - span.end }
+    return FoundBlock.make({
+      start: span.start,
+      end: span.end,
+      indent,
+      before: span.start - lineStart,
+      after: lineEnd - span.end
+    })
   }
 
 /**
@@ -224,7 +240,7 @@ export const stringsIn =
       (match) => {
         const value = match[1] ?? ""
         const from = span.start + (match.index ?? 0) + 1
-        return { value, start: from, end: from + value.length }
+        return Found.make({ value, start: from, end: from + value.length })
       }
     )
 

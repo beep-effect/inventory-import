@@ -55,11 +55,16 @@ packages/patches/
   cloudflare/
     01-one-file-from-path-options.patch        a type the SDK's shims declare twice (fallow's type-aware pass)
   cloudflare.patch
+  types-compression/
+    01-a-node-handler.patch                    compression's middleware typed for Node, not Express (Vite's Connect)
+  types-compression.patch
   test/alchemy-domain/
     01-computed-instance-id/                   each patch's test, and the small code it runs
     03-a-schemas-own-guards/                   with `mutants.json`: the wrong readings its test must notice
   test/cloudflare/
     01-one-file-from-path-options/
+  test/types-compression/
+    01-a-node-handler/
   mutants/run.py                               runs them (below)
 ```
 

@@ -66,12 +66,11 @@ export const identity = Effect.fn("build.identity")(function* (): Effect.fn.Retu
 > {
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
-  const exists = (path: string) => fs.exists(path).pipe(Effect.orElseSucceed(() => false))
   const unreadable = (path: string) => (cause: { readonly message: string }) =>
     CommandFailed.make({ message: `Production identity check FAILED: ${path} could not be read: ${cause.message}` })
   const dist = app.file("dist")
-  const names = (yield* exists(dist)) ? yield* fs.readDirectory(dist).pipe(Effect.mapError(unreadable(dist))) : []
-  const workers = yield* Effect.filter(names, (name) => exists(app.file("dist", name, "wrangler.json")), {
+  const names = (yield* app.exists(dist)) ? yield* fs.readDirectory(dist).pipe(Effect.mapError(unreadable(dist))) : []
+  const workers = yield* Effect.filter(names, (name) => app.exists(app.file("dist", name, "wrangler.json")), {
     concurrency: 1
   })
   if (A.length(workers) !== 1) return yield* CommandFailed.make({ message: notOneSentence(A.length(workers)) })

@@ -17,14 +17,17 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { GitHub } from "./GitHub.service.ts"
+import { GitHub, bodyUpdate, newPullRequest } from "./GitHub.service.ts"
 import type { StampContext, TwinState } from "./Provenance.rules.ts"
+import { stampContext, twinState } from "./Provenance.rules.ts"
 import { merged, packetsOf, renderFooter, stamp } from "./Provenance.rules.ts"
-import type { PrNumber, Role } from "./Provenance.schema.ts"
+import type { Role } from "./Provenance.schema.ts"
 import type { Packet } from "./Provenance.schema.ts"
-import { Place } from "./Provenance.schema.ts"
+import { Place, PrNumber } from "./Provenance.schema.ts"
 import type { Detected } from "./Session.task.ts"
 import { detectSession } from "./Session.task.ts"
 import { SessionSources } from "./SessionSources.service.ts"
@@ -90,17 +93,41 @@ const packetsAgainst = Effect.fn("Pr.packetsAgainst")(function* (
   )
 })
 
-/** What a command did, for the person. */
-export interface PrOutcome {
-  readonly number: PrNumber
-  readonly url: string
-  /** `opened`: created and stamped; `stamped`: the footer written again; `current`: the footer already said it. */
-  readonly did: "opened" | "stamped" | "current" | "replaced"
-  readonly twin: TwinState
-  /** `--title` or `--body-file` given for a pull request already open, and left unused. */
-  readonly ignored: boolean
-  readonly notes: ReadonlyArray<string>
+const $I = $RepoCliId.create("commands/Pr/Pr.task")
+const outcomeEvidence = {
+  number: PrNumber,
+  url: S.URLFromString.pipe(S.annotateKey({ description: "The pull request URL" })),
+  twin: twinState.schema,
+  notes: S.Array(S.String).pipe(S.annotateKey({ description: "The session and branch diagnostics" }))
 }
+const existing = {
+  ...outcomeEvidence,
+  ignored: S.Boolean.pipe(S.annotateKey({ description: "Whether title or body arguments were left unused" }))
+}
+
+/** What a command did, with ignored inputs recorded only when an existing PR was opened. */
+const PrOutcome = S.TaggedUnion({
+  Opened: outcomeEvidence,
+  Stamped: existing,
+  Current: existing,
+  Replaced: outcomeEvidence,
+  BodyCurrent: outcomeEvidence
+}).pipe($I.annoteSchema("PrOutcome", { description: "The action taken on the pull request and its evidence" }))
+type PrOutcome = typeof PrOutcome.Type
+export type { PrOutcome }
+
+/** Distinguishes the actions for consumers of the command result. */
+export const prOutcomeIs = PrOutcome.guards
+
+const outcomeSentence = PrOutcome.match({
+  Opened: ({ number, url }) => `Opened #${number} with its provenance footer: ${url.href}`,
+  Replaced: ({ number, url }) => `Replaced the body of #${number}, footer kept: ${url.href}`,
+  Stamped: ({ number, url }) => `Stamped the provenance footer of #${number}: ${url.href}`,
+  Current: ({ number, url }) =>
+    `The provenance footer of #${number} already names this session; nothing written: ${url.href}`,
+  BodyCurrent: ({ number, url }) =>
+    `The provenance footer of #${number} already names this session; nothing written: ${url.href}`
+})
 
 /** The lines a command prints for what it did, the detection's sentences first. */
 export const outcomeLines = (outcome: PrOutcome): ReadonlyArray<string> => [
@@ -108,20 +135,13 @@ export const outcomeLines = (outcome: PrOutcome): ReadonlyArray<string> => [
   ...(outcome.twin === "unreadable"
     ? ["provenance: the footer's JSON did not decode: it now names this session alone"]
     : []),
-  ...(outcome.ignored
+  ...(PrOutcome.isAnyOf(["Stamped", "Current"])(outcome) && outcome.ignored
     ? [
         `pr open: #${outcome.number} is already open; its title and body were left as they are (replace the body with \`bun run beep pr body ${outcome.number} --body-file <file.md>\`)`
       ]
     : []),
-  outcome.did === "opened"
-    ? `Opened #${outcome.number} with its provenance footer: ${outcome.url}`
-    : outcome.did === "replaced"
-      ? `Replaced the body of #${outcome.number}, footer kept: ${outcome.url}`
-      : outcome.did === "stamped"
-        ? `Stamped the provenance footer of #${outcome.number}: ${outcome.url}`
-        : `The provenance footer of #${outcome.number} already names this session; nothing written: ${outcome.url}`
+  outcomeSentence(outcome)
 ]
-
 /** The context of a stamp: the session, the clone, the packets of the diff against `base`, and now. */
 const contextFor = Effect.fn("Pr.contextFor")(function* (target: {
   readonly pr: O.Option<PrNumber>
@@ -139,7 +159,7 @@ const contextFor = Effect.fn("Pr.contextFor")(function* (target: {
   const now = yield* DateTime.now
   const branch = O.match(decodePlace(target.branch), { onNone: () => "unknown", onSome: (place) => place })
   return {
-    context: {
+    context: stampContext({
       pr: target.pr,
       branch,
       workspace,
@@ -148,7 +168,7 @@ const contextFor = Effect.fn("Pr.contextFor")(function* (target: {
       role: target.role,
       titles: detected.titles,
       now
-    },
+    }),
     notes: [...detected.notes, ...diff.notes]
   }
 })
@@ -171,7 +191,7 @@ const stampLive = Effect.fn("Pr.stampLive")(function* (target: {
     role: target.role
   })
   const stamped = yield* stamp({ live: target.pr.body, replacement: target.replacement, context }).pipe(Effect.orDie)
-  if (stamped.changed) yield* github.setBody({ number: target.pr.number, body: stamped.body })
+  if (stamped.changed) yield* github.setBody(bodyUpdate({ number: target.pr.number, body: stamped.body }))
   return { changed: stamped.changed, twin: stamped.twin, notes }
 })
 
@@ -206,13 +226,19 @@ const pushed = Effect.fn("Pr.pushed")(function* (branch: string): Effect.fn.Retu
 })
 
 /** What `pr open` is given. */
-export interface OpenRequest {
-  readonly title: O.Option<string>
-  /** The body's file, as given: relative to the folder the command was started in. */
-  readonly bodyFile: O.Option<string>
-  readonly base: string
-  readonly draft: boolean
-}
+class OpenRequest extends S.Opaque<OpenRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    title: S.Option(S.String).pipe(S.annotateKey({ description: "Title supplied when opening a pull request" })),
+    bodyFile: S.Option(S.String).pipe(S.annotateKey({ description: "Body file relative to the starting directory" })),
+    base: S.String.pipe(S.annotateKey({ description: "Branch to merge into" })),
+    draft: S.Boolean.pipe(S.annotateKey({ description: "Whether to open the pull request as a draft" }))
+  }).pipe($I.annoteSchema("OpenRequest", { description: "A request to open or stamp a pull request" }))
+) {}
+
+export type { OpenRequest }
+
+/** Builds a request to open or stamp a pull request. */
+export const openRequest = (input: (typeof OpenRequest)["~type.make.in"]) => OpenRequest.make(input)
 
 /** A body file's text. */
 const bodyText = Effect.fn("Pr.bodyText")(function* (file: string): Effect.fn.Return<string, RepoError, Repo> {
@@ -235,14 +261,14 @@ export const openPr = Effect.fn("Pr.open")(function* (
   const open = yield* github.openFor(branch)
   if (O.isSome(open)) {
     const result = yield* stampLive({ pr: open.value, role: "pushed", replacement: O.none() })
-    return {
+    const evidence = {
       number: open.value.number,
-      url: open.value.url.href,
-      did: result.changed ? "stamped" : "current",
+      url: open.value.url,
       twin: result.twin,
       ignored: O.isSome(request.title) || O.isSome(request.bodyFile),
       notes: result.notes
     }
+    return result.changed ? PrOutcome.cases.Stamped.make(evidence) : PrOutcome.cases.Current.make(evidence)
   }
   const asked = O.all({ title: request.title, bodyFile: request.bodyFile })
   if (O.isNone(asked)) {
@@ -252,23 +278,23 @@ export const openPr = Effect.fn("Pr.open")(function* (
     })
   }
   const body = yield* bodyText(asked.value.bodyFile)
-  const number = yield* github.create({
-    title: asked.value.title,
-    body,
-    base: request.base,
-    head: branch,
-    draft: request.draft
-  })
+  const number = yield* github.create(
+    newPullRequest({
+      title: asked.value.title,
+      body,
+      base: request.base,
+      head: branch,
+      draft: request.draft
+    })
+  )
   const created = yield* github.view(number)
   const result = yield* stampLive({ pr: created, role: "opened", replacement: O.none() })
-  return {
+  return PrOutcome.cases.Opened.make({
     number,
-    url: created.url.href,
-    did: "opened",
+    url: created.url,
     twin: result.twin,
-    ignored: false,
     notes: result.notes
-  }
+  })
 })
 
 /**
@@ -284,14 +310,13 @@ export const replaceBody = Effect.fn("Pr.body")(function* (request: {
   const text = yield* bodyText(request.bodyFile)
   const live = yield* github.view(request.number)
   const result = yield* stampLive({ pr: live, role: "pushed", replacement: O.some(text) })
-  return {
+  const evidence = {
     number: live.number,
-    url: live.url.href,
-    did: result.changed ? "replaced" : "current",
+    url: live.url,
     twin: result.twin,
-    ignored: false,
     notes: result.notes
   }
+  return result.changed ? PrOutcome.cases.Replaced.make(evidence) : PrOutcome.cases.BodyCurrent.make(evidence)
 })
 
 /**

@@ -327,7 +327,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
-  # Two reviewers on one draft, in a real browser (apps/inventory/scripts/two-reviewers.mjs; goals/repository-acceptance,
+  # Two reviewers on one draft, in a real browser (the app CLI's `journey two-reviewers`; goals/repository-acceptance,
   # step 4): Dana accepts a group, Marcus changes one of its rows, Dana undoes the group, and both screens are read after
   # a reload. It runs when the change reaches what that journey goes through, the review, where a draft is kept and
   # sign-in, or anything they depend on (Benjamin, 2026-11-29: "On relevant pull requests"); `check profile` says which,

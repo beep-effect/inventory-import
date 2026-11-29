@@ -23,15 +23,19 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
+import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, children, isNode } from "./tryCode.ts"
+
+const $I = $RepoCliId.create("commands/Laws/internal/blocksCode")
 
 /**
  * What a file can declare: the eleven blocks the block-files law places by their ending, the other blocks of the
@@ -68,39 +72,41 @@ export type BlockKind = typeof BlockKind.Type
  * One block a file declares: its kind, its name (the class or constant it is declared under, or, for a block written
  * inside another, such as a view in a model's `views`, the name it gives itself), and its line.
  */
-export interface BlockAt {
-  readonly kind: BlockKind
-  readonly name: O.Option<string>
-  /** The tag the block gives itself, when its first argument is a string written out: `Opened` of `Event("Opened")`. */
-  readonly tag: O.Option<string>
-  readonly line: number
-}
+class BlockAt extends S.Opaque<BlockAt, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: BlockKind.pipe(S.annotateKey({ description: "What kind of block was declared" })),
+    name: S.Option(S.String).pipe(S.annotateKey({ description: "The name of its declaring class or constant" })),
+    tag: S.Option(S.String).pipe(S.annotateKey({ description: "The literal tag the block gives itself" })),
+    line: S.Int.pipe(S.annotateKey({ description: "The line from one" }))
+  }).pipe($I.annoteSchema("BlockAt", { description: "A file’s declared block" }))
+) {}
 
 /** One name a file picks out of a module: `Event` of `import { Event } from "./Opened.event.ts"`, a type's included. */
-export interface PickedAt {
-  readonly imported: string
-  readonly from: string
-  readonly line: number
-}
+class PickedAt extends S.Opaque<PickedAt, { readonly brand: unique symbol }>()(
+  S.Struct({
+    imported: S.String.pipe(S.annotateKey({ description: "The imported name" })),
+    from: S.String.pipe(S.annotateKey({ description: "The module the name was imported from" })),
+    line: S.Int.pipe(S.annotateKey({ description: "The line from one" }))
+  }).pipe($I.annoteSchema("PickedAt", { description: "A name picked from an import" }))
+) {}
 
 /**
  * What reading one file gives: its blocks, whether they are all it holds, or the parser's first complaint when it
  * could not read the file.
  */
-export interface BlocksRead {
-  readonly found: ReadonlyArray<BlockAt>
-  /**
-   * Whether every statement at the file's top is an import, a declaration of types only (a type, an interface, a
-   * `declare namespace`), a list of names it exports, or one that declares a block: a file that holds nothing else
-   * may be renamed to its block's ending, and one with other code beside its blocks keeps its name.
-   */
-  readonly alone: boolean
-  /** The names the file exports from its top: a class's, a function's, a constant's, and each of `export { a, b }`. */
-  readonly exported: ReadonlyArray<string>
-  /** Every name an import of the file picks out of a module, in the order written. */
-  readonly picked: ReadonlyArray<PickedAt>
-  readonly unread: O.Option<string>
-}
+class BlocksRead extends S.Opaque<BlocksRead, { readonly brand: unique symbol }>()(
+  S.Struct({
+    found: S.Array(BlockAt).pipe(S.annotateKey({ description: "The declared blocks in order" })),
+    alone: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the file holds only blocks and supporting declarations" })
+    ),
+    exported: S.Array(S.String).pipe(S.annotateKey({ description: "Top-level exported names" })),
+    picked: S.Array(PickedAt).pipe(S.annotateKey({ description: "Imported names in order" })),
+    unread: S.Option(S.String).pipe(S.annotateKey({ description: "The parser complaint when reading stopped" }))
+  }).pipe($I.annoteSchema("BlocksRead", { description: "The block declarations and imports read in one file" }))
+) {}
+
+export type { BlockAt, PickedAt, BlocksRead }
 
 /** The library's makers by the name the package's index exports them under, which is also their module's name. */
 const makers: Readonly<Record<string, BlockKind>> = {
@@ -356,13 +362,13 @@ export const readBlocks = (input: { readonly file: string; readonly source: stri
   const parsed = parseSync(input.file, input.source)
   const complaint = A.head(A.map(parsed.errors, (error) => error.message))
   if (O.isSome(complaint) || !isNode(parsed.program)) {
-    return {
+    return BlocksRead.make({
       found: [],
       alone: false,
       exported: [],
       picked: [],
       unread: O.orElse(complaint, () => O.some("it is not a module"))
-    }
+    })
   }
   const program = parsed.program
   const body = A.filter(A.isArray(program["body"]) ? program["body"] : [], isNode)
@@ -401,12 +407,14 @@ export const readBlocks = (input: { readonly file: string; readonly source: stri
         starts.push(node.start)
         const first = O.isSome(here) && !A.contains(named, scope)
         if (first) named.push(scope)
-        found.push({
-          kind: kind.value,
-          name: first ? here : O.orElse(firstText(node), () => here),
-          tag: firstText(node),
-          line: line(node.start)
-        })
+        found.push(
+          BlockAt.make({
+            kind: kind.value,
+            name: first ? here : O.orElse(firstText(node), () => here),
+            tag: firstText(node),
+            line: line(node.start)
+          })
+        )
       }
     }
     for (const next of A.reverse(children(node))) left.push({ node: next, name: here, scope })
@@ -423,15 +431,17 @@ export const readBlocks = (input: { readonly file: string; readonly source: stri
         A.flatMap(specifiersOf(declaration), (specifier) =>
           specifier.type === "ImportSpecifier"
             ? O.toArray(
-                O.map(writtenName(specifier, "imported"), (imported) => ({
-                  imported,
-                  from,
-                  line: line(declaration.start)
-                }))
+                O.map(writtenName(specifier, "imported"), (imported) =>
+                  PickedAt.make({
+                    imported,
+                    from,
+                    line: line(declaration.start)
+                  })
+                )
               )
             : []
         )
     })
   )
-  return { found, alone, exported: A.flatMap(body, exportedBy), picked, unread: O.none() }
+  return BlocksRead.make({ found, alone, exported: A.flatMap(body, exportedBy), picked, unread: O.none() })
 }

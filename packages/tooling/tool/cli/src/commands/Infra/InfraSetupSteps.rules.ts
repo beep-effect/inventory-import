@@ -28,6 +28,7 @@ import {
   strayLines
 } from "./InfraSetup.rules.ts"
 import type { Account, Call, Found, ReferenceState, SetupOptions, SetupSize } from "./InfraSetup.schema.ts"
+import { toolCall } from "./InfraSetup.schema.ts"
 import { Role, Step, Target } from "./InfraSetup.schema.ts"
 import type { Given } from "./Workstation.service.ts"
 
@@ -122,7 +123,7 @@ export const runMap = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string> =
   ]
 }
 
-const alchemy = (...args: ReadonlyArray<string>): Call => ({ command: "bunx", args: ["alchemy", ...args] })
+const alchemy = (...args: ReadonlyArray<string>): Call => toolCall({ command: "bunx", args: ["alchemy", ...args] })
 
 export const profileOf: {
   (role: Role): (options: SetupOptions) => string
@@ -160,10 +161,13 @@ export const deployCall: {
   })
 })
 
-export const shown = (call: Call) => A.join([call.command, ...call.args], " ")
+export const shown = (call: Pick<Call, "command" | "args">) => A.join([call.command, ...call.args], " ")
 
 /** The question that names production's account: the one zone of that name that is active, in any account cf sees. */
-export const zoneCall: Call = { command: "cf", args: ["zones", "list", "--name", productionZone, "--status", "active"] }
+export const zoneCall = toolCall({
+  command: "cf",
+  args: ["zones", "list", "--name", productionZone, "--status", "active"]
+})
 
 export const accountOf: {
   (role: Role): (found: Found) => O.Option<Account>
@@ -409,18 +413,19 @@ export const dryRun = (input: {
 }
 
 /** A call under 1Password with the owner's own references filled, the two of the previews' account under cf's names. */
-export const asPreviews = (script: string): Call => ({
-  command: "op-human",
-  args: [
-    "run",
-    "--env-file",
-    localEnvFile,
-    "--",
-    "sh",
-    "-c",
-    `CLOUDFLARE_API_TOKEN="$${previewTokenName}" CLOUDFLARE_ACCOUNT_ID="$${previewAccountIdName}" ${script}`
-  ]
-})
+export const asPreviews = (script: string): Call =>
+  toolCall({
+    command: "op-human",
+    args: [
+      "run",
+      "--env-file",
+      localEnvFile,
+      "--",
+      "sh",
+      "-c",
+      `CLOUDFLARE_API_TOKEN="$${previewTokenName}" CLOUDFLARE_ACCOUNT_ID="$${previewAccountIdName}" ${script}`
+    ]
+  })
 
 /**
  * The question that asks Cloudflare for the previews' account's workers.dev subdomain, the one Alchemy's state store
@@ -428,7 +433,7 @@ export const asPreviews = (script: string): Call => ({
  * accessed whatever the cause. cf has no command for it, so curl asks, under 1Password like the other calls of that
  * account; the token goes to curl on its input through the shell's own printf, never in an argument.
  */
-export const subdomainCall: Call = {
+export const subdomainCall = toolCall({
   command: "op-human",
   args: [
     "run",
@@ -439,4 +444,4 @@ export const subdomainCall: Call = {
     "-c",
     `printf 'Authorization: Bearer %s\\n' "$${previewTokenName}" | curl -sS -H @- "https://api.cloudflare.com/client/v4/accounts/$${previewAccountIdName}/workers/subdomain"`
   ]
-}
+})

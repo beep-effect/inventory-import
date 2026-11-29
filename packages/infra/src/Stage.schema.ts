@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -457,9 +458,18 @@ class ProductionAddress extends S.Opaque<ProductionAddress, { readonly brand: un
   }).pipe($I.annoteSchema("ProductionAddress", { description: "Production's host name on its zone" }))
 ) {}
 
+type DeployVariable<Name extends string> = S.Struct<{
+  readonly from: S.tag<"environment">
+  readonly variable: S.tag<Name>
+}>
+
 /** A variable of the deploying process that a stage reads at deploy, named once here. */
-const fromVariable = <const Name extends string>(variable: Name, description: string) =>
+const fromVariable: {
+  (description: string): <const Name extends string>(variable: Name) => DeployVariable<Name>
+  <const Name extends string>(variable: Name, description: string): DeployVariable<Name>
+} = dual(2, <const Name extends string>(variable: Name, description: string): DeployVariable<Name> =>
   S.Struct({ from: S.tag("environment"), variable: S.tag(variable) }).pipe(S.annotateKey({ description }))
+)
 
 /** What every stage but production is seeded with: the two test organizations, then the test accounts. */
 const rehearsalSeeds = S.Tuple([S.Literal("organizations"), S.Literal("accounts")]).pipe(

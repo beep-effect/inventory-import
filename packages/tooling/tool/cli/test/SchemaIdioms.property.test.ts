@@ -1,7 +1,8 @@
-import { expect, prop } from "@effect/vitest"
+import { expect, it, prop } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
 
+import { IdiomEditHookInput, IdiomHookInput, IdiomWriteHookInput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import {
   SchemaIdiomHint,
   SchemaIdiomHintInput,
@@ -41,3 +42,26 @@ generates("SchemaIndexCombinator", SchemaIndexCombinator)
 generates("SchemaIndexEntry", SchemaIndexEntry)
 generates("SchemaIndexSlice", SchemaIndexSlice)
 generates("SchemaWireType", SchemaWireType)
+
+it("keeps the payload fields in both hook union cases", () => {
+  const match = IdiomHookInput.match({
+    Edit: (input) => input.tool_input.new_string,
+    Write: (input) => input.tool_input.content
+  })
+  expect(
+    match(
+      IdiomEditHookInput.make({
+        session_id: "session",
+        tool_input: { file_path: "file.ts", new_string: "edit" }
+      })
+    )
+  ).toBe("edit")
+  expect(
+    match(
+      IdiomWriteHookInput.make({
+        session_id: "session",
+        tool_input: { file_path: "file.ts", content: "write" }
+      })
+    )
+  ).toBe("write")
+})
