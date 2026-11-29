@@ -8,6 +8,7 @@ import * as Str from "effect/String"
 import * as S from "effect/Schema"
 import { vi } from "vitest"
 import { authOptions } from "@inventory/access-host/AuthOptions"
+import { dual } from "effect/Function"
 
 // The breach check (Have I Been Pwned) is a setting, PWNED_PASSWORD_CHECK. Off, sign-up never calls the service. On
 // and unreachable, sign-up is refused: the check fails closed, as the README says. The real service is asked in
@@ -45,18 +46,24 @@ const authWith = (pwnedPasswordCheck: boolean) =>
 const toJson = S.encodeEffect(S.fromJsonString(S.Unknown))
 
 /** A sign-up as the app's own page sends it. */
-const signUp = Effect.fnUntraced(function* (auth: ReturnType<typeof authWith>, email: string) {
-  const body = yield* toJson({ name: "Someone", email, password: breached }).pipe(Effect.orDie)
-  return yield* Effect.promise(() =>
-    auth.handler(
-      new Request("http://localhost/api/auth/sign-up/email", {
-        method: "POST",
-        headers: { "content-type": "application/json", origin: "http://localhost", "sec-fetch-site": "same-origin" },
-        body
-      })
+const signUp: {
+  (email: string): (auth: ReturnType<typeof authWith>) => Effect.Effect<Response>
+  (auth: ReturnType<typeof authWith>, email: string): Effect.Effect<Response>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (auth: ReturnType<typeof authWith>, email: string): Effect.fn.Return<Response, never> {
+    const body = yield* toJson({ name: "Someone", email, password: breached }).pipe(Effect.orDie)
+    return yield* Effect.promise(() =>
+      auth.handler(
+        new Request("http://localhost/api/auth/sign-up/email", {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost", "sec-fetch-site": "same-origin" },
+          body
+        })
+      )
     )
-  )
-})
+  })
+)
 
 /**
  * Every request sent out while `effect` runs, answered by `answer`: the breach service is the only one sign-up asks,
