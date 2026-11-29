@@ -127,6 +127,8 @@ fully checked (13 blocking diagnostics, probably the patched effect-tsgo setup) 
 Rationale: rejected were local opt-in only (CI keeps the class-member false positives) and turning it on now (18
 projects fall back silently).
 
+Amended by decision 14: the coverage is fixed, but the two Action inputs are not added.
+
 Reverse: drop the two Action inputs.
 
 ### 10. Whether complexity and duplication join the gate (2026-11-29)
@@ -169,3 +171,28 @@ Answer: "Matches, graduate & build." The brief graduates to the goal `fallow`, a
 Rationale: rejected were graduating without building, and changing the brief first.
 
 Reverse: set the goal to `dropped`.
+
+### 14. What type-aware analysis does in CI, since decision 9 cannot be met as written (2026-11-29)
+
+Answer: leave type-aware analysis out of CI until fallow counts its abstentions apart. The gate catches a new unused
+export without it; `typeAware.projects` stays current through `bun run fallow-projects:check`, so turning it on later
+is one input; locally `--type-aware` stays opt-in. "I chose; the agent recommended the same."
+
+Rationale: decision 9 cannot be met as written. Decision 9 turns on `type-aware-require` once every project is fully checked. Every project now has no blocking
+diagnostic (the Cloudflare patch, and the 64 tsconfig files named, held by `bun run fallow-projects:check`), but
+56 are complete and 8 unavailable: fallow's checker abstains on single candidates by its own rules (a comment in
+front of a declaration, a file reached through a workspace package, a destructured export), and any abstention
+leaves the run partial. With the requirement on, a pull request that only touches `xlsx/src/internal/sheet.ts` would
+fail with nothing wrong in it. The gate's probe fails a new unused export, dependency and cycle the same with and
+without `--type-aware` (goals/fallow, PLAN, "The gate").
+
+Rejected were `type-aware: true` without the requirement and `type-aware-require` anyway. The options as asked:
+
+- **Leave it out of CI until fallow counts its abstentions apart (recommended, chosen).** The gate works without it; the
+  projects list stays current by the law, so turning it on later is one input. Locally `--type-aware` stays opt-in.
+  The 4 inherited false positives it would remove (`SheetReader`'s three members, `TestApp`) stay in the report.
+- `type-aware: true` without the requirement: those 4 go, and a project can no longer fall out unseen, which was
+  decision 9's reason against it alone; it adds the sidecar to every audit.
+- `type-aware-require` anyway: fails pull requests that change nothing wrong.
+
+Reverse: add `type-aware: true` (and `type-aware-require: true`) to the audit step.

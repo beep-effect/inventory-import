@@ -47,7 +47,7 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
   Graduated to the goal `merge-conflicts` (2026-11-29).
 - [fallow](fallow/README.md): how fallow's dead-code, dependency, cycle, duplication, health and changed-code
   analyses, its agent kit and its GitHub Action are adopted without duplicating the repository's own gates. Graduated
-  to the goal `fallow` (2026-11-29); its pull request 1 is merged (#138).
+  to the goal `fallow` (2026-11-29); its pull request 1 is merged (#138), and pull request 2 (#151) closes it; decision 14 is answered.
 - [repository-acceptance](repository-acceptance/README.md): the five deductions in the inventory importer review.
   Graduated to the goal `repository-acceptance`, which is being built.
 
