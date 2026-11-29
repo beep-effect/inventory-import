@@ -10,7 +10,7 @@ from: explorations/alchemy-domain
 
 [SPEC](SPEC.md) holds the objective and acceptance; [INVENTORY](INVENTORY.md) holds every item. Status is one of `todo`, `doing`, `done`, `closed` (tried, did not hold up, with the reason). The packet was written on 2026-11-26 and the brief signed the same day.
 
-A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). An item is built by the `domain` agent, one item to a brief, schema first, and its **Fails without it** is the check that closes it. A move's open decisions (42 to 56, 60 to 62 and 21a) are put to Benjamin when the move opens, never before.
+A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). An item is built by the `domain` agent, one item to a brief, schema first, and its **Fails without it** is the check that closes it. A move's open decisions (42 to 55, 60 to 62 and 21a; 56 was answered when move 3 opened) are put to Benjamin when the move opens, never before.
 
 | # | Move | Items | Sizes | Needs first | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -59,7 +59,7 @@ Three more need nothing at all, being tooling of the scratchpad: **tests-40**, *
 
 ## Current blocker
 
-None for move 1. He signed the brief on 2026-11-26 ("I've approved", the exploration's DECISIONS). Move 2 is open. The pin holds `@alchemy.run/better-auth` since his re-pin of 2026-11-26 (`@alchemy.run/test` is npm's build, which the registry never makes). The move's decisions so far are answered (the exploration's DECISIONS, "Move 2 opens" to "after the second round"); what a later slice raises is put to him in rounds.
+None for move 1. He signed the brief on 2026-11-26 ("I've approved", the exploration's DECISIONS). Move 2 is done and move 3 is open. The pin holds `@alchemy.run/better-auth` since his re-pin of 2026-11-26 (`@alchemy.run/test` is npm's build, which the registry never makes). The move's decisions so far are answered (the exploration's DECISIONS, "Move 2 opens" to "after the second round"); what a later slice raises is put to him in rounds.
 
 Move 2's state on 2026-11-27. Built, with no host calling it yet: the `Usage` model and its contract (`packages/usage`: usage-01, usage-04, usage-05), the session middleware and the role refusals in both models (access-03), the catalog's refusals over its Api (the catalog halves of tests-09 and tests-14), the client's model atoms and held live reads (web-01, web-04's watched read, web-05a), the allowance's mutants and the runner in the CLI (tests-12), and library patch 04.
 

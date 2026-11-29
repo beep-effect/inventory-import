@@ -55,8 +55,8 @@ const page = vi.hoisted(() => {
       activeElement: null,
       addEventListener: (_type: string, heard: (event: Key) => void) => keys.push(heard),
       removeEventListener: (_type: string, heard: (event: Key) => void) => {
-        const at = keys.indexOf(heard)
-        if (at !== -1) keys.splice(at, 1)
+        const at = A.findFirstIndex(keys, (key) => key === heard)
+        O.map(at, (at) => keys.splice(at, 1))
       },
       querySelector: () => null,
       getElementById: () => null,
@@ -136,8 +136,8 @@ const world = (given: {
     scheduleTask: (task) => {
       tasks.push(task)
       return () => {
-        const at = tasks.indexOf(task)
-        if (at !== -1) tasks.splice(at, 1)
+        const at = A.findFirstIndex(tasks, (queued) => queued === task)
+        O.map(at, (at) => tasks.splice(at, 1))
       }
     }
   })
@@ -243,7 +243,7 @@ const world = (given: {
     table.setGlobalFilter(text)
     draw()
   }
-  const sort = (sorting: SortingState) => {
+  const setSort = (sorting: SortingState) => {
     table.setSorting(sorting)
     draw()
   }
@@ -264,7 +264,7 @@ const world = (given: {
     rows,
     settle,
     search,
-    sort
+    setSort
   }
 }
 
@@ -400,12 +400,12 @@ describe("the review region's atoms", () => {
     const untouched = A.filter(
       before,
       (view) =>
-        !group.rowIds.includes(view.row.id) &&
+        !A.contains(group.rowIds, view.row.id) &&
         !HashMap.has(decided, view.row.id) &&
         !O.exists(view.row.problem, (problem) => O.isSome(problem.rivals))
     )
     expect(untouched.length).toBeGreaterThan(100)
-    const kept = A.filter(untouched, (view) => after.includes(view))
+    const kept = A.filter(untouched, (view) => A.some(after, (present) => present === view))
     expect(kept).toHaveLength(untouched.length)
   })
 
@@ -516,11 +516,11 @@ describe("the review region's atoms", () => {
     at.search("")
     expect(at.ordered()).toEqual(all)
 
-    at.sort([{ id: "name", desc: false }])
+    at.setSort([{ id: "name", desc: false }])
     const sorted = at.ordered()
     expect(sorted).not.toEqual(all)
-    expect([...sorted].sort()).toEqual([...all].sort())
-    at.sort([{ id: "name", desc: true }])
+    expect(A.sort(sorted, Str.Order)).toEqual(A.sort(all, Str.Order))
+    at.setSort([{ id: "name", desc: true }])
     const backwards = at.ordered()
     expect(backwards).not.toEqual(sorted)
     const firstBackwards = backwards[0]
@@ -528,7 +528,7 @@ describe("the review region's atoms", () => {
     assertDefined(firstBackwards)
     assertDefined(lastSorted)
     expect(nameOf(firstBackwards)).toBe(nameOf(lastSorted))
-    at.sort([])
+    at.setSort([])
     expect(at.ordered()).toEqual(all)
   })
 
@@ -714,7 +714,7 @@ describe("the review grid's atoms", () => {
     const far = at.registry.get(at.grid.seen)
     const inView = O.match(far, {
       onNone: A.empty,
-      onSome: (seen) => lines().slice(seen.startIndex, seen.endIndex + 1)
+      onSome: (seen) => A.take(A.drop(lines(), seen.startIndex), seen.endIndex - seen.startIndex + 1)
     })
     expect(at.registry.get(at.grid.lead)).toEqual(
       O.map(O.filter(A.findFirst(inView, leadable), Entry.guards.group), (line) => line.group.id)
@@ -818,7 +818,8 @@ describe("the review grid's atoms", () => {
     assertTrue(O.isSome(row), "expected a present test value")
     const rowId = row.value.row.id
     at.registry.set(at.region.reveal, O.some({ rowId, n: 1 }))
-    expect(asked).toEqual(O.toArray(at.grid.indexOf(rowId)))
+    const { indexOf: locateRow } = at.grid
+    expect(asked).toEqual(O.toArray(locateRow(rowId)))
     // The same row asked for again is a new ask.
     at.registry.set(at.region.reveal, O.some({ rowId, n: 2 }))
     expect(asked).toHaveLength(2)
