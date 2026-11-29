@@ -139,7 +139,21 @@ const writeStubRepository = Effect.fn(function* (root: string): Effect.fn.Return
     ["node_modules/@effect/alpha/src/index.ts", "/**\n * @since 1.0.0\n */\nexport {}\n"],
     ["node_modules/@effect/beta/package.json", { name: "@effect/beta", version: "2.0.0" }],
     ["node_modules/@effect/beta/src/index.ts", "/**\n * Beta does things. More.\n */\nexport {}\n"],
-    ["node_modules/@effect/delta/package.json", { name: "@effect/delta", version: "3.0.0" }]
+    ["node_modules/@effect/delta/package.json", { name: "@effect/delta", version: "3.0.0" }],
+    // Platform binaries (a package.json naming os or cpu) differ from host to host, so none is listed, whichever
+    // the machine running the test would install.
+    [
+      "node_modules/@effect/gamma-linux-x64/package.json",
+      { name: "@effect/gamma-linux-x64", version: "1.0.0", os: ["linux"], cpu: ["x64"] }
+    ],
+    [
+      "node_modules/@effect/gamma-darwin-arm64/package.json",
+      { name: "@effect/gamma-darwin-arm64", version: "1.0.0", os: ["darwin"], cpu: ["arm64"] }
+    ],
+    [
+      "node_modules/@effect/gamma-win32-x64/package.json",
+      { name: "@effect/gamma-win32-x64", version: "1.0.0", cpu: ["x64"] }
+    ]
   ])
 })
 

@@ -38,7 +38,6 @@ A summary is the first sentence of the module's leading documentation comment in
 | Module | Reason |
 | --- | --- |
 | `@effect/tsgo` | The Effect language service binary and its lint presets: editor and CI tooling, no runtime module. |
-| `@effect/tsgo-linux-x64` | The Linux x64 Effect language service binary: editor and CI tooling, no runtime module. |
 | `effect/HKT` | Type-level plumbing for higher-kinded generic code; no program need imports it directly. |
 | `effect/NonEmptyIterable` | Type-level marker for non-empty iterables; it ships no runtime operations to look up. |
 | `effect/Pipeable` | The shared `pipe` method protocol every Effect data type already implements. |

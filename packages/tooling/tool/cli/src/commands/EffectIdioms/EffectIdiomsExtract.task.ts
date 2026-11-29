@@ -154,7 +154,8 @@ const isBarrelOrInternal = (leaf: string): boolean => {
 
 const publicLeaves = (exportsMap: ExportsMap, shipped: ReadonlyArray<string>) =>
   pipe(
-    A.filter(shipped, Str.endsWith(JS_EXTENSION)),
+    A.map(shipped, Str.replaceAll("\\", "/")),
+    A.filter(Str.endsWith(JS_EXTENSION)),
     A.map(Str.slice(0, -Str.length(JS_EXTENSION))),
     A.filter(
       (leaf) =>
@@ -233,6 +234,9 @@ const readPackageEntry: {
       EffectPackageManifest,
       `could not read ${specifier}/package.json`
     )
+    if (O.isSome(manifest.os) || O.isSome(manifest.cpu)) {
+      return O.none<EffectInstalledModule>()
+    }
     const summary = yield* readSummary(path.join(packageRoot, "src", "index.ts"))
     const module = yield* EffectInstalledModule.makeEffect({
       specifier,
@@ -252,9 +256,10 @@ const readPackageEntry: {
  *
  * The `effect` package's public leaves are the `dist/**\/*.js` files its
  * `exports` map resolves to themselves, except `index` barrels and anything
- * under an `internal` directory. Each installed `@effect/*` package counts once by its package name. Modules are
- * sorted by specifier and carry no paths, so the result depends only on what
- * is installed.
+ * under an `internal` directory; shipped paths are read with forward slashes on every
+ * platform. Each installed `@effect/*` package counts once by its package name, except a platform binary (a
+ * `package.json` naming `os` or `cpu`, such as `@effect/tsgo-linux-x64`), which differs from host to host. Modules are
+ * sorted by specifier and carry no paths, so the result depends only on what is installed, not on the machine.
  *
  * @param repoRoot - Absolute repository root whose `node_modules` is read.
  * @returns The installed modules and the effect version.

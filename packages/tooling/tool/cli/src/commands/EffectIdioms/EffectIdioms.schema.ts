@@ -274,10 +274,19 @@ export class EffectPackageManifest extends S.Opaque<EffectPackageManifest, { rea
     description: S.String.pipe(
       S.annotateKey({ description: "The package description used when source has no summary" }),
       S.OptionFromOptionalKey
+    ),
+    os: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The operating systems a platform binary package installs on" }),
+      S.OptionFromOptionalKey
+    ),
+    cpu: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The processor architectures a platform binary package installs on" }),
+      S.OptionFromOptionalKey
     )
   }).pipe(
     $I.annoteSchema("EffectPackageManifest", {
-      description: "The installed scoped package version and optional package description."
+      description:
+        "The installed scoped package version, its optional description, and the os and cpu a platform binary names."
     })
   )
 ) {}
@@ -285,5 +294,7 @@ export declare namespace EffectPackageManifest {
   export interface Encoded {
     readonly version: string
     readonly description?: string
+    readonly os?: ReadonlyArray<string>
+    readonly cpu?: ReadonlyArray<string>
   }
 }

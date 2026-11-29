@@ -110,7 +110,8 @@ profile, its copied tests included, with no override.
   in a Claude Code session all three read each file as it is edited and name the new line
   and what to write (`.claude/hooks/idioms.sh`, beside `defaults.sh`).
   These idiom rules refuse. The idiom hints (`.claude/hooks/schema-idiom.sh`) and the idiom indexes (`bun run beep
-  schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise and never fail.
+  schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
+  committed index with what it would generate, exits non-zero, when that index is stale.
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
 - **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with

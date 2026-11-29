@@ -3356,6 +3356,6 @@ schema scanner. This repository had the schema-idiom port of `2fb6ca05b3a` (the 
    Rejected: the index folder alone, leaving the three skills in disagreement; a verbatim copy naming a file kind
    not used here.
 
-Reverse: 1, fold `IdiomHook` and `IdiomIndex` back into `SchemaIdioms` and delete `EffectIdioms`, its tests and
-`module-index`; 2, blank the homes table; 3, rename the folders and the command; 4, restore the skill from
+Reverse: 1, fold `IdiomHook` and `IdiomIndex` back into `SchemaIdioms`, unregister `effectIdiomsCommand` from
+`packages/tooling/tool/cli/src/Root.command.ts`, and delete `EffectIdioms`, its tests and `module-index`; 2, blank the homes table; 3, rename the folders and the command; 4, restore the skill from
 `ef2886e94dd`.

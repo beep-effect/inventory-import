@@ -499,7 +499,6 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
  * @category configuration
  */
 export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
-  "@effect/tsgo-linux-x64": "The Linux x64 Effect language service binary: editor and CI tooling, no runtime module.",
   "@effect/tsgo": "The Effect language service binary and its lint presets: editor and CI tooling, no runtime module.",
   "effect/HKT": "Type-level plumbing for higher-kinded generic code; no program need imports it directly.",
   "effect/NonEmptyIterable": "Type-level marker for non-empty iterables; it ships no runtime operations to look up.",
