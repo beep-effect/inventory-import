@@ -18,7 +18,6 @@ is `packages/tooling/tool/cli/ledgers/dual.json` shrinking; a package is done wh
 | 2 | The law widened with its ledger, its tests, SH-3 and `docs/laws.md`; `App.layer.ts` fixed | agent | done |
 | 3 | Lanes, a package each, largest first: `packages/tooling/tool` (335 places, 97 files), `packages/ui` (186, 30), `packages/catalog/web` (127, 46), `packages/catalog/domain` (86, 37), `packages/foundation/modeling` (75, 22), `apps/inventory` (35, 19), `packages/ontology` (52, 9), `packages/review` (28, 15), `packages/client` (16, 7), and the rest together (43, 32) | volume pool, then agent | todo |
 | 4 | Close: the ledger empty and deleted, `dualPlainSpec.ledger` set to `O.none()`, `bun run check:full`, the closing note | agent | todo |
-| — | Merging each pull request | Benjamin | — |
 
 The counts are from 2026-11-29. A lane runs `bun run beep laws places <folder>`, rewrites each place in SH-3's form,
 runs `bun run beep laws lower`, and commits the ledger with the code. `apps/inventory/scripts/*.mjs` (6 places) wait
