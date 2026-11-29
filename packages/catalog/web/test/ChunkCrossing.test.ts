@@ -2,6 +2,7 @@
 // fields and loses what makes it an Option. The rule that would hurt if wrong: every upload fails with "The file was
 // not saved". So a chunk crosses in the wire's form and the page decodes it; this holds that the round trip gives the
 // rows back, and that a decoded chunk sent as it is does not survive.
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { assertSome, deepStrictEqual } from "@effect/vitest/utils"
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
@@ -17,11 +18,11 @@ const rows: ReadonlyArray<StagedRow> = [
   {
     rowNumber: 2,
     cells: [
-      { text: "BLT-0042", shown: O.none() },
-      { text: "45306", shown: O.some("2024-01-15") }
+      StagedCell.make({ text: "BLT-0042", shown: O.none() }),
+      StagedCell.make({ text: "45306", shown: O.some("2024-01-15") })
     ]
   },
-  { rowNumber: 3, cells: [{ text: "NUT-0007", shown: O.none() }] }
+  { rowNumber: 3, cells: [StagedCell.make({ text: "NUT-0007", shown: O.none() })] }
 ]
 
 describe("a chunk of rows crossing from the reader to the page", () => {

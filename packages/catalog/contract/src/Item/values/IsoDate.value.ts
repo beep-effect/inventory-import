@@ -22,6 +22,12 @@ export const calendarDayPattern = new RegExp(
 export const IsoDate = S.String.check(
   S.isPattern(calendarDayPattern, { expected: "a day on the calendar, written year-month-day" })
 )
+/** The decoded value of `IsoDate`. */
+export type IsoDate = typeof IsoDate.Type
+/** `IsoDate` as it is written and sent. */
+export declare namespace IsoDate {
+  export type Encoded = string
+}
 
 const daysIn = (year: number, month: number): number =>
   month === 2

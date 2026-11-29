@@ -293,7 +293,7 @@ const samplesOf = (table: StagedTable, index: number): ReadonlyArray<string> => 
  */
 export const regionColumns = (
   mapping: ReadonlyArray<ColumnMatch>,
-  unused: ReadonlyArray<StagedColumn>,
+  unused: ReadonlyArray<Pick<StagedColumn, "index" | "label">>,
   table: StagedTable
 ): ReadonlyArray<ReviewColumn> => [
   ...itemColumns(mapping, unused, table),
@@ -303,7 +303,7 @@ export const regionColumns = (
 
 const itemColumns = (
   mapping: ReadonlyArray<ColumnMatch>,
-  unused: ReadonlyArray<StagedColumn>,
+  unused: ReadonlyArray<Pick<StagedColumn, "index" | "label">>,
   table: StagedTable
 ): ReadonlyArray<ReviewColumn> =>
   order.map((field) => {

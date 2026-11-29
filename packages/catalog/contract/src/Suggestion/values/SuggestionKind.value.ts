@@ -8,3 +8,7 @@ export const SuggestionKind = LiteralKit(["name", "category", "column"]).annotat
 })
 /** The decoded value of `SuggestionKind`. */
 export type SuggestionKind = typeof SuggestionKind.Type
+/** `SuggestionKind` as it is written and sent. */
+export declare namespace SuggestionKind {
+  export type Encoded = "name" | "category" | "column"
+}

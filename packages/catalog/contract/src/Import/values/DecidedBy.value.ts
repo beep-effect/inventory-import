@@ -11,6 +11,12 @@ export const DecidedByKind = LiteralKit(["person", "nobody"]).annotate({
   identifier: "DecidedByKind",
   description: "A person left the row out, or nobody had settled it yet"
 })
+/** The decoded value of `DecidedByKind`. */
+export type DecidedByKind = typeof DecidedByKind.Type
+/** `DecidedByKind` as it is written and sent. */
+export declare namespace DecidedByKind {
+  export type Encoded = "person" | "nobody"
+}
 
 class DecidedByPerson extends S.Opaque<DecidedByPerson, { readonly brand: unique symbol }>()(
   S.Struct({

@@ -1,5 +1,8 @@
 // When the review offers "Suggest fixes": for a row that cannot be imported, and for a heading no field reads while
 // a field still has no column. Never for a file with nothing a suggestion could settle.
+import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { describe, expect, it } from "@effect/vitest"
 import { digest, offersSuggestions, questions } from "@inventory/catalog-model/Suggestion/Suggest.rules"
 import { review, noHistory } from "@inventory/catalog-model/Review/Review.rules"
@@ -52,8 +55,14 @@ describe("Suggest fixes is offered", () => {
     const table = tableOf({ fileName: "ready.csv", lines: ready })
     const noted: StagedTable = {
       ...table,
-      columns: [...table.columns, { index: table.columns.length, letter: "H", label: "Internal Notes" }],
-      rows: A.map(table.rows, (row) => ({ ...row, cells: [...row.cells, { text: "ask purchasing", shown: O.none() }] }))
+      columns: [
+        ...table.columns,
+        StagedColumn.make({ index: table.columns.length, letter: "H", label: "Internal Notes" })
+      ],
+      rows: A.map(table.rows, (row) => ({
+        ...row,
+        cells: [...row.cells, StagedCell.make({ text: "ask purchasing", shown: O.none() })]
+      }))
     }
     const current = review({ ...noHistory, table: noted, choices: [], decisions: {}, storedItems: [] })
     expect(A.map(current.unusedColumns, (column) => column.label)).toEqual(["Internal Notes"])
@@ -61,7 +70,7 @@ describe("Suggest fixes is offered", () => {
     expect(offersSuggestions({ cannot: 0, mapping: current.mapping, unusedColumns: current.unusedColumns })).toBe(true)
     // With every field filled, the notes column is all that is left over, and nothing can be suggested for it.
     const everyField = A.map(fields, (field, index) =>
-      matchedByHeading({ field, column: { index, header: field, examples: [] } })
+      matchedByHeading({ field, column: ColumnPick.make({ index, header: field, examples: [] }) })
     )
     expect(offersSuggestions({ cannot: 0, mapping: everyField, unusedColumns: current.unusedColumns })).toBe(false)
   })

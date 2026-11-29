@@ -7,3 +7,7 @@ export const AiProvider = S.Literals(["openrouter"]).annotate({
 })
 /** One of the `AiProvider` names. */
 export type AiProvider = typeof AiProvider.Type
+/** `AiProvider` as it is written and sent. */
+export declare namespace AiProvider {
+  export type Encoded = "openrouter"
+}

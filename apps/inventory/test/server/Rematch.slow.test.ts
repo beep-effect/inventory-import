@@ -1,3 +1,5 @@
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { assertTrue } from "@effect/vitest/utils"
 // What a re-match of a column takes back besides accepts (Benjamin, 2026-11-20: "Server refuses, says so" for a SKU
 // re-match and an undone fix, "Refuse if it changes the row" for a Replace across another re-match), and a field moved
@@ -53,11 +55,11 @@ const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable => (
   kind: "csv",
   sheet: O.none(),
   headerRowNumber: 1,
-  columns: A.map(A.zip(headings, letters), ([label, letter], index) => ({ index, letter, label })),
+  columns: A.map(A.zip(headings, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
   notes: [],
   rows: A.map(lines, (line, index) => ({
     rowNumber: index + 2,
-    cells: A.map(headings, (heading) => ({ text: line[heading], shown: O.none() }))
+    cells: A.map(headings, (heading) => StagedCell.make({ text: line[heading], shown: O.none() }))
   }))
 })
 

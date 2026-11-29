@@ -12,3 +12,7 @@ export const UploadKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pip
 )
 /** The decoded value of `UploadKey`. */
 export type UploadKey = typeof UploadKey.Type
+/** `UploadKey` as it is written and sent. */
+export declare namespace UploadKey {
+  export type Encoded = string
+}

@@ -254,10 +254,10 @@ export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
   }
   // A cell that names no unit is read in centimetres, as before the unit was a column of its own.
   return O.match(unit, {
-    onNone: () => ok(O.some({ ...sizes, unit: "cm" as const })),
+    onNone: () => ok(O.some(Dimensions.make({ ...sizes, unit: "cm" }, { disableChecks: true }))),
     onSome: (written) =>
       written === "cm" || written === "in"
-        ? ok(O.some({ ...sizes, unit: written }))
+        ? ok(O.some(Dimensions.make({ ...sizes, unit: written }, { disableChecks: true })))
         : bad(`Dimensions has the unit ${said(written)}, not cm or in.`)
   })
 }
@@ -289,13 +289,18 @@ export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
     if (O.isSome(wrongLead)) {
       return bad(`${place} (${named(name)}) has the lead time ${wrongLead.value}, not a whole number of days.`)
     }
-    return ok({
-      vendorName: name,
-      vendorSku: O.flatMap(vendor.vendor_sku, O.fromNullOr),
-      unitCost: cost.value,
-      leadTimeDays: lead,
-      isPreferred: O.contains(vendor.is_preferred, true)
-    })
+    return ok(
+      Vendor.make(
+        {
+          vendorName: name,
+          vendorSku: O.flatMap(vendor.vendor_sku, O.fromNullOr),
+          unitCost: cost.value,
+          leadTimeDays: lead,
+          isPreferred: O.contains(vendor.is_preferred, true)
+        },
+        { disableChecks: true }
+      )
+    )
   })
   const wrong = A.findFirst(read, Read.$match({ ok: () => O.none<string>(), bad: ({ message }) => O.some(message) }))
   if (O.isSome(wrong)) return bad(wrong.value)

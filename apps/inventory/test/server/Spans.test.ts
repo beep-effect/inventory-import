@@ -1,3 +1,4 @@
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -49,7 +50,15 @@ layer(
           prompt: "sort by name",
           table: "Items",
           columns: [
-            { id: "name", label: "Name", type: "text", sortable: true, hideable: false, operators: [], values: [] }
+            CatalogColumn.make({
+              id: "name",
+              label: "Name",
+              type: "text",
+              sortable: true,
+              hideable: false,
+              operators: [],
+              values: []
+            })
           ],
           searchable: false
         }

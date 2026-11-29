@@ -10,6 +10,12 @@ export const StoredChoiceKind = LiteralKit(["undecided", "keep", "replace"]).ann
   description:
     "undecided: the person has not said. keep: the stored item stays and the row is skipped. replace: the file's row replaces it"
 })
+/** The decoded value of `StoredChoiceKind`. */
+export type StoredChoiceKind = typeof StoredChoiceKind.Type
+/** `StoredChoiceKind` as it is written and sent. */
+export declare namespace StoredChoiceKind {
+  export type Encoded = "undecided" | "keep" | "replace"
+}
 
 class StoredUndecided extends S.Opaque<StoredUndecided, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("undecided") }).annotate({

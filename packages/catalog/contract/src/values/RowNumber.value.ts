@@ -18,3 +18,7 @@ export const RowNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: maxRowNu
 })
 /** The decoded value of `RowNumber`: a row of the file as Excel numbers it. */
 export type RowNumber = typeof RowNumber.Type
+/** `RowNumber` as it is written and sent. */
+export declare namespace RowNumber {
+  export type Encoded = number
+}
