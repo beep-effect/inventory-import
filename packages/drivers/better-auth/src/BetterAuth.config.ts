@@ -6,6 +6,7 @@
  */
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import { $BetterAuthId } from "./internal/identity.ts"
 
 const $I = $BetterAuthId.create("BetterAuthConfig")
@@ -13,11 +14,11 @@ const $I = $BetterAuthId.create("BetterAuthConfig")
 /** Whether a URL is nothing but an origin on the web: http or https, no account, path, query or fragment. */
 const isWebOrigin = (url: URL): boolean =>
   (url.protocol === "http:" || url.protocol === "https:") &&
-  url.username === "" &&
-  url.password === "" &&
+  Str.isEmpty(url.username) &&
+  Str.isEmpty(url.password) &&
   url.pathname === "/" &&
-  url.search === "" &&
-  url.hash === ""
+  Str.isEmpty(url.search) &&
+  Str.isEmpty(url.hash)
 
 /**
  * The address people open the app at, as an origin on the web (`https://app.example.com`). Better Auth trusts this

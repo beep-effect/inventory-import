@@ -1,3 +1,9 @@
+/**
+ * The schema for a secret that contains a non-whitespace character. The one thing a reader must not break:
+ * preserve the secret byte for byte.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { $InfraId } from "./identity.ts"
 

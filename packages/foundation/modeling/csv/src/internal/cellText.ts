@@ -1,3 +1,9 @@
+/**
+ * The trim operation selected by the CSV reader's trim rules. The one thing a reader must not break:
+ * preserve the original cell text if the trim decode fails.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import * as Result from "effect/Result"
 import { identity } from "effect/Function"

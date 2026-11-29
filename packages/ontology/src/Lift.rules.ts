@@ -267,7 +267,7 @@ const attributePath = Effect.fnUntraced(function* (
   }
   // Decision 178: two fields filling the relation leave the node undecided, and a fixed concept on another field's
   // node is stated by no field; either way this field states nothing, and the rest of the record lifts.
-  if (filling.length > 1 || step.value.fixed.length > 0) {
+  if (filling.length > 1 || A.isReadonlyArrayNonEmpty(step.value.fixed)) {
     return []
   }
   const relation = yield* propertyNamed(context, O.some(filler.value.name), linking)

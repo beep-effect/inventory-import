@@ -84,7 +84,7 @@ export const columnLetters = (column: XlsxColumn): string => {
   return letters
 }
 
-const ColumnLetters = S.String.pipe(
+const ColumnLetters = S.NonEmptyString.pipe(
   S.decode(SchemaTransformation.toUpperCase()),
   $I.annoteSchema("ColumnLetters", { description: "Column reference letters in uppercase" })
 )
@@ -104,7 +104,7 @@ const ColumnLetters = S.String.pipe(
  * @category utilities
  */
 export const columnFromLetters = (letters: string): O.Option<XlsxColumn> => {
-  if (letters.length === 0 || letters.length > 3) return O.none()
+  if (letters.length > 3) return O.none()
   return O.flatMap(S.decodeOption(ColumnLetters)(letters), (uppercase) => {
     let n = 0
     for (const letter of uppercase) {

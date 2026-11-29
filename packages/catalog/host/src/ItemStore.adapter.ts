@@ -1,10 +1,14 @@
+/**
+ * The Items table's questions, answered in SQL: one page of an organization's items, searched, sorted and
+ * filtered, and what the table's filters can offer. The one rule not to break: nothing from the request is ever SQL
+ * text. A column id becomes a column only through the fixed tables below, every value is a bound parameter, and the
+ * organization's condition and the search are AND-ed outside the filters' group, so an "or" between filters can never
+ * reach another organization or bring back an item the search left out. `ItemSearchText` in
+ * the catalog contract decides what a search word matches. This file applies that decision to the `itemSearch` index.
+ *
+ * @packageDocumentation
+ */
 import { dual } from "effect/Function"
-// The Items table's questions, answered in SQL: one page of an organization's items, searched, sorted and
-// filtered, and what the table's filters can offer. The one rule not to break: nothing from the request is ever SQL
-// text. A column id becomes a column only through the fixed tables below, every value is a bound parameter, and the
-// organization's condition and the search are AND-ed outside the filters' group, so an "or" between filters can never
-// reach another organization or bring back an item the search left out. What a search word matches is decided in
-// `packages/catalog/contract/src/Item/values/ItemSearchText.value.ts`; this file only turns that decision into SQL over the `itemSearch` index.
 import { ItemSort, ItemFilter, itemFilterVariants, ItemQuery } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
@@ -273,7 +277,7 @@ export const ItemStoreD1 = Layer.effect(
       value: ItemFilter["value"]
     ): O.Option<Statement.Fragment> => {
       if (operator === "isEmpty" || operator === "isNotEmpty") return emptyCondition(column, operator)
-      if (typeof value !== "string" || value === "") return O.none()
+      if (typeof value !== "string" || Str.isEmpty(value)) return O.none()
       return FilterOperator.matchOrElse(
         operator,
         {
@@ -295,7 +299,7 @@ export const ItemStoreD1 = Layer.effect(
     ) {
       if (operator === "isEmpty" || operator === "isNotEmpty") return emptyCondition(column, operator)
       if (operator === "eq" || operator === "ne") {
-        if (typeof value !== "string" || value === "") return O.none()
+        if (typeof value !== "string" || Str.isEmpty(value)) return O.none()
         return O.some(operator === "eq" ? sql`(${column} = ${value})` : sql`(${column} <> ${value})`)
       }
       if (operator !== "inArray" && operator !== "notInArray") return O.none()
@@ -347,7 +351,7 @@ export const ItemStoreD1 = Layer.effect(
         // An empty end is open. Both empty is no range at all, and an end that is not an amount spoils the range.
         const end = (text: string) =>
           O.flatMap(typedNumber(text), (typed) =>
-            typed === "" ? O.some(O.none<number>()) : O.map(read(typed), O.some)
+            Str.isEmpty(typed) ? O.some(O.none<number>()) : O.map(read(typed), O.some)
           )
         const ends = O.flatMap(O.all([A.get(value, 0), A.get(value, 1)]), ([low, high]) => O.all([end(low), end(high)]))
         return O.flatMap(ends, ([from, to]) => {

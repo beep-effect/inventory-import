@@ -16,6 +16,7 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -270,7 +271,7 @@ const asPageMember =
           const sentFor = registry.get(memberKey)
           return Effect.catchIf(call, S.is(NotSignedIn), (refused) => {
             askedOnce(registry)
-            if (sentFor === "") return Effect.fail(refused)
+            if (Str.isEmpty(sentFor)) return Effect.fail(refused)
             // After what is running now: an ask made while the registry is between two states is taken up first.
             return Effect.yieldNow.pipe(
               Effect.andThen(onceSignedInKnown(registry)),

@@ -55,7 +55,7 @@ export const shown = <S, E>(read: Atom.Atom<AsyncResult.AsyncResult<S, E>>): Sho
     (get) => {
       const changes = get(pending)
       const value = get(read)
-      if (changes.length === 0) return value
+      if (A.isReadonlyArrayEmpty(changes)) return value
       return value.pipe(
         AsyncResult.map((held) => A.reduce(changes, held, (now, change) => change.apply(now))),
         AsyncResult.waiting
@@ -206,7 +206,7 @@ export const optimisticWrite = <Input, A, E, R>(
         const refused = registry.get(refusals)
         registry.set(saved, [])
         registry.set(refusals, 0)
-        if (mine.length > 0 || (spec.readAgainAfterRefusal === true && refused > 0 && !left)) {
+        if (A.isReadonlyArrayNonEmpty(mine) || (spec.readAgainAfterRefusal === true && refused > 0 && !left)) {
           yield* Effect.forEach(spec.changes, (change) => readAgain(registry, change.source), {
             concurrency: "unbounded",
             discard: true
@@ -218,7 +218,7 @@ export const optimisticWrite = <Input, A, E, R>(
             A.map(done, (one) => one.press)
           )
         }
-        if (mine.length > 0 || !left) O.map(spec.settled, invalidate)
+        if (A.isReadonlyArrayNonEmpty(mine) || !left) O.map(spec.settled, invalidate)
       }
       return yield* exit
     }, Effect.uninterruptible),
