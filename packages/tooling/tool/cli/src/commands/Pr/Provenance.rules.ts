@@ -111,7 +111,7 @@ export const headline = (session: Session): string =>
   )
 
 /** A session's two lines in the visible list: the title in bold, then what ran it and its part. */
-const sessionItem = (session: Session): string => {
+const sessionItem = (session: Session): ReadonlyArray<string> => {
   const title = headline(session)
   const parts = A.getSomes([
     O.map(session.threadId, () => "T3 thread"),
@@ -125,7 +125,7 @@ const sessionItem = (session: Session): string => {
     O.some(session.role)
   ])
   // The backslash is a hard line break: GitHub shows the second line under the title, inside the same item.
-  return `  - **${inlineText(title)}**\\\n    ${A.join(parts, " · ")}`
+  return [`  - **${inlineText(title)}**\\`, `    ${A.join(parts, " · ")}`]
 }
 
 const packetText = (packet: Packet): string => `${packet.root}/${packet.slug}`
@@ -148,7 +148,7 @@ export const visibleLines = (footer: Footer): ReadonlyArray<string> => {
         ]
       : []),
     "- Sessions (newest first):",
-    ...A.map(shown, sessionItem),
+    ...A.flatMap(shown, sessionItem),
     ...(hidden > 0 ? [`  - and ${hidden} more`] : [])
   ]
 }
@@ -219,7 +219,8 @@ export const readTwin = (place: FooterPlace): O.Option<Footer> => O.flatMap(plac
 export const withoutFooter = (raw: string): string =>
   O.match(findFooter(raw), {
     onNone: () => Str.trimEnd(normalised(raw)),
-    onSome: (place) => `${Str.trimEnd(place.before)}${Str.isEmpty(place.after) ? "" : `\n\n${place.after}`}`
+    onSome: (place) =>
+      `${Str.trimEnd(place.before)}${Str.isEmpty(Str.trim(place.after)) ? "" : `\n\n${Str.trimStart(place.after)}`}`
   })
 
 /** The body's text, a blank line, the footer, then the text that followed the old footer's end marker. */

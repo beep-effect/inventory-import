@@ -49,14 +49,19 @@ const sanitised = (raw: string): string => {
 }
 
 /**
- * A title as it may be published: one line, printable, trimmed, 1 to 80 characters.
+ * A title as it may be published: one line, printable, trimmed, its words parted by one plain space, 1 to 80
+ * characters.
  *
  * @category schemas
  */
 export const TitleText = S.String.check(
   S.isTrimmed(),
   S.isBetweenCodePoints(1, TITLE_LIMIT),
-  S.isPattern(/^[^\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069]*$/u)
+  // Exactly what sanitising leaves, so a title read back from a twin is the title that was written: no run of white
+  // space, and no white space but a plain space between words.
+  S.isPattern(
+    /^[^\p{Cc}\s\u2028\u2029\u202A-\u202E\u2066-\u2069]+(?: [^\p{Cc}\s\u2028\u2029\u202A-\u202E\u2066-\u2069]+)*$/u
+  )
 ).pipe($I.annoteSchema("TitleText", { description: "A session's title as a pull request may show it" }))
 
 /**

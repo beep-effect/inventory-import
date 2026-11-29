@@ -153,13 +153,23 @@ const editRefusal = (args: Words): string => {
   return `${why}\nWrite instead:\n  bun run beep pr body ${target} --body-file ${bodyFile}\nA title or a label is still changed with gh pr edit, without a body flag.`
 }
 
+/** The words without `-R <repo>` or `--repo <repo>`, whose value would otherwise read as the subcommand. */
+const withoutRepo = (args: Words): Words =>
+  A.reduce(args, { kept: A.empty<string>(), skip: false }, (state, word) =>
+    state.skip
+      ? { kept: state.kept, skip: false }
+      : word === "-R" || word === "--repo"
+        ? { kept: state.kept, skip: true }
+        : { kept: A.append(state.kept, word), skip: false }
+  ).kept
+
 /** The refusal for one simple command, if it is one the hook refuses. */
 const refusalOf = (words: Words): O.Option<string> => {
   const run = program(words)
   return O.flatMap(O.filter(A.head(run), isGh), () => {
     const args = A.drop(run, 1)
     const verb = A.take(
-      A.filter(args, (word) => !Str.startsWith("-")(word)),
+      A.filter(withoutRepo(args), (word) => !Str.startsWith("-")(word)),
       2
     )
     if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "create"])) return O.some(createRefusal(args))
