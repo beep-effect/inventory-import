@@ -4,38 +4,39 @@
  *
  * @packageDocumentation
  */
-import { CellMark } from "../ReviewRegion.schema.ts"
-import { OtherAnswer } from "../ReviewDraft.rules.ts"
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
-import * as React from "react"
-import type { GroupActions, RowActionFor, RowActions } from "../ReviewRegion.atoms.ts"
-import { cn } from "cn"
-import * as HashMap from "effect/HashMap"
-import * as Str from "effect/String"
+
 import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
+
+import { cn } from "cn"
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
+import * as React from "react"
+
 import { Button } from "@inventory/ui/components/button"
-import { Checkbox } from "@inventory/ui/components/checkbox"
 import { ButtonGroup } from "@inventory/ui/components/button-group"
+import { Checkbox } from "@inventory/ui/components/checkbox"
 import { ScrollArea } from "@inventory/ui/components/scroll-area"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import { StickyTableCell, StickyTableRow, StickyTableRowHeader } from "@inventory/ui/components/sticky-table"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
+
+import { OtherAnswer } from "../ReviewDraft.rules.ts"
 import {
   askFor,
-  leftOutByPerson,
+  choiceText,
   choicesOf,
   columnFor,
-  shownWith,
-  weakGuess,
-  choiceText,
+  leftOutByPerson,
   otherAnswers,
   reasonOf,
   rowName,
-  valueWords
+  shownWith,
+  valueWords,
+  weakGuess
 } from "../ReviewDraft.rules.ts"
-import { CellValue, codeFace, CutText, DecisionTag, EditForm, Overlay, ReasonTag, WhyBody } from "./parts.tsx"
-import { ReviewColumn } from "../ReviewRegion.schema.ts"
+import type { GroupActions, RowActionFor, RowActions } from "../ReviewRegion.atoms.ts"
 import type {
   Fix,
   FixGroup,
@@ -45,9 +46,12 @@ import type {
   ReviewWords,
   RowView
 } from "../ReviewRegion.schema.ts"
+import { CellMark } from "../ReviewRegion.schema.ts"
+import { ReviewColumn } from "../ReviewRegion.schema.ts"
+import { DefaultValue } from "./GridBands.tsx"
 import { cellText } from "./GridWidths.rules.ts"
 import { reasonColumn } from "./ReviewGrid.atoms.ts"
-import { DefaultValue } from "./GridBands.tsx"
+import { CellValue, CutText, DecisionTag, EditForm, Overlay, ReasonTag, WhyBody, codeFace } from "./parts.tsx"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied

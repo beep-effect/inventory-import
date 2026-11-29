@@ -6,26 +6,30 @@
  *
  * @packageDocumentation
  */
-import { UnknownError } from "./internal/unknownError.adapter.ts"
-import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
-import * as SchemaTransformation from "effect/SchemaTransformation"
-import { dual, identity } from "effect/Function"
+
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as R from "effect/Record"
 import * as Effect from "effect/Effect"
+import { dual, identity } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
-import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as HttpClientError from "effect/http/HttpClientError"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as Socket from "effect/socket/Socket"
-import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+
 import { toast } from "sonner"
+
+import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+
+import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
+import { UnknownError } from "./internal/unknownError.adapter.ts"
 
 /** A failure as the person reads it: a short title, one or two sentences, and every problem when there are several. */
 export type Said = {
@@ -199,7 +203,10 @@ export const sayError: {
   })
 })
 
-const said = (title: string, sentence: string): Said => ({ title, sentence, problems: [] })
+const said: {
+  (sentence: string): (title: string) => Said
+  (title: string, sentence: string): Said
+} = dual(2, (title: string, sentence: string): Said => ({ title, sentence, problems: [] }))
 
 /** The words a failure has of its own, and none for one that would read "Something went wrong". */
 const worded: {
@@ -266,14 +273,7 @@ const worded: {
   if (S.is(FileProblem)(error)) return O.some(said("The file was not read", `${error.problem} ${error.todo}`))
   // The reader itself failed: its sentence says what to do.
   if (S.is(ReadFailed)(error)) return O.some(said("The file was not read", error.message))
-  if (S.is(FileNotKept)(error)) {
-    return O.some(
-      said(
-        "This browser would not keep your progress",
-        "Your work on this page is fine, but a refresh would lose it. Finish here, or allow this site to store data."
-      )
-    )
-  }
+  if (S.is(FileNotKept)(error)) return O.some(fileNotKept)
   // Any other typed error of this app's API: its `reason` is written for the person, by the contract's rule.
   return O.map(reasonOf(error), (reason) => said("That did not work", reason))
 })
@@ -391,6 +391,16 @@ const ourSide: Said = {
 const behind: Said = {
   title: "This is taking longer than usual",
   sentence: "The page has not caught up yet. Reload it in a moment to see what is stored before trying again.",
+  problems: []
+}
+/**
+ * The words for a chosen file the browser would not keep, as the Upload step shows them beside the file's name for
+ * as long as they are true (Benjamin, 2026-11-29): the one wording, here and in `sayError`.
+ */
+export const fileNotKept: Said = {
+  title: "This browser would not keep your progress",
+  sentence:
+    "Your work on this page is fine, but a refresh would lose it. Finish here, or allow this site to store data.",
   problems: []
 }
 const tooMany: Said = {

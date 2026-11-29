@@ -3,23 +3,26 @@
  * nobody. It stays in this package's tests: a host may not import another context's domain, and the Layer of the real
  * session (one lookup, through the kernel's port) is built by the model's Worker. The one thing not to break: this
  * file is a test's only, so no Worker's bundle may hold `sessionAs`: the site's build looks for `givenByATest`
- * (apps/inventory/scripts/production-identity-markers.mjs).
+ * (apps/inventory/src/build/ProductionIdentity.rules.ts).
  *
  * @packageDocumentation
  */
-import { NotSignedIn } from "@inventory/kernel/AccessError"
-import { Member } from "@inventory/kernel/Member"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as O from "effect/Option"
-import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+
 import type { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
-import { Session } from "../src/Actor/Session.middleware.ts"
+import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { Member } from "@inventory/kernel/Member"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
+import { Session } from "../src/Actor/Session.middleware.ts"
 
 /**
  * What a session given outright says of itself in its log lines. It is a string the Layer carries when it runs, so

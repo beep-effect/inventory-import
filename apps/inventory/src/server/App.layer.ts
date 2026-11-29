@@ -5,37 +5,42 @@
  *
  * @packageDocumentation
  */
-import type { D1 } from "@beep/d1/D1"
-import * as Digest from "effect/crypto/Digest"
+
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
-import type * as HttpClient from "effect/http/HttpClient"
-import * as HttpRouter from "effect/http/HttpRouter"
-import * as HttpServer from "effect/http/HttpServer"
+import * as Digest from "effect/crypto/Digest"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as HttpApiScalar from "effect/http-api/HttpApiScalar"
+import type * as HttpClient from "effect/http/HttpClient"
+import * as HttpRouter from "effect/http/HttpRouter"
+import * as HttpServer from "effect/http/HttpServer"
+import type * as SqlClient from "effect/sql/SqlClient"
+
+import type { BetterAuth } from "@beep/better-auth/BetterAuth"
+import type { D1 } from "@beep/d1/D1"
+import type { OpenRouter } from "@beep/openrouter/OpenRouter"
+
 import { AccessLive } from "@inventory/access-host/Host"
 import { SignInRoute } from "@inventory/access-host/SignIn"
+import { CatalogLive } from "@inventory/catalog-host/Host"
 import type { Identity } from "@inventory/kernel/Identity"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
-import type * as SqlClient from "effect/sql/SqlClient"
+
 import { Api, docsPath, openApiPath } from "../api/v1/Api.contract.ts"
 import { sessionCookieScheme } from "../api/v1/Document.rules.ts"
-import type { OpenRouter } from "@beep/openrouter/OpenRouter"
-import { ModelLive } from "./Model.layer.ts"
-import type { BetterAuth } from "@beep/better-auth/BetterAuth"
+import type { AddressLimit } from "./AddressLimit.service.ts"
+import { LimitedByAddress } from "./AddressLimit.service.ts"
 import { Handlers } from "./App.handlers.ts"
-import { CatalogLive } from "@inventory/catalog-host/Host"
+import { ModelLive } from "./Model.layer.ts"
+import { ModelRoute } from "./Model.route.ts"
+import type { Models } from "./Models.service.ts"
+import { ModelAllowanceOverUsage } from "./Models.service.ts"
 import * as Observability from "./Observability.layer.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
-import { LimitedByAddress } from "./AddressLimit.service.ts"
-import type { AddressLimit } from "./AddressLimit.service.ts"
 import { SameOriginLive } from "./SameOrigin.layer.ts"
-import { ModelAllowanceOverUsage } from "./Models.service.ts"
-import type { Models } from "./Models.service.ts"
-import { ModelRoute } from "./Model.route.ts"
 import { unsecuredAnswer, withSecurityHeaders } from "./Security.rules.ts"
 import { HttpTracing, OtlpProxyRoute, RequestMetrics } from "./Telemetry.layer.ts"
 
@@ -189,18 +194,31 @@ const secured = (request: Request) => (response: Response) =>
  * `answer` served in the services of `edge` (the hashing the headers need, and whatever `answer` asks for), each
  * response secured; `dispose` closes the router's layer and `edge`.
  */
-const servedIn = <R, ER>(
-  edge: ManagedRuntime.ManagedRuntime<R | Digest.Digest, ER>,
-  answer: (request: Request) => Effect.Effect<Response, never, R>,
-  dispose: Effect.Effect<void>
-): Served => ({
-  serve: (request) =>
-    edge.contextEffect.pipe(
-      Effect.flatMap((context) => Effect.provideContext(Effect.flatMap(answer(request), secured(request)), context)),
-      Effect.orDie
-    ),
-  dispose: Effect.all([dispose, edge.disposeEffect], { concurrency: "unbounded", discard: true })
-})
+const servedIn: {
+  <R>(
+    answer: (request: Request) => Effect.Effect<Response, never, R>,
+    dispose: Effect.Effect<void>
+  ): <ER>(edge: ManagedRuntime.ManagedRuntime<R | Digest.Digest, ER>) => Served
+  <R, ER>(
+    edge: ManagedRuntime.ManagedRuntime<R | Digest.Digest, ER>,
+    answer: (request: Request) => Effect.Effect<Response, never, R>,
+    dispose: Effect.Effect<void>
+  ): Served
+} = dual(
+  3,
+  <R, ER>(
+    edge: ManagedRuntime.ManagedRuntime<R | Digest.Digest, ER>,
+    answer: (request: Request) => Effect.Effect<Response, never, R>,
+    dispose: Effect.Effect<void>
+  ): Served => ({
+    serve: (request) =>
+      edge.contextEffect.pipe(
+        Effect.flatMap((context) => Effect.provideContext(Effect.flatMap(answer(request), secured(request)), context)),
+        Effect.orDie
+      ),
+    dispose: Effect.all([dispose, edge.disposeEffect], { concurrency: "unbounded", discard: true })
+  })
+)
 
 /**
  * The app served: every response leaves with the API's security headers. The router's web handler is a promise, the

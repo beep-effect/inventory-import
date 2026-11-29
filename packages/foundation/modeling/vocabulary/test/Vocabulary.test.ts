@@ -5,17 +5,20 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
-import { expectTypeOf } from "vitest"
-import type { Curie } from "@beep/identity/Vocab"
-import { ClassTerm, PropertyKey, Ratification, Vocabulary } from "@beep/vocabulary/Model"
-import { RdfVocab } from "@beep/vocabulary/Rdf"
-import type { RdfCurie, XsdTerm } from "@beep/vocabulary/Rdf"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
+import { expectTypeOf } from "vitest"
+
+import type { Curie } from "@beep/identity/Vocab"
+import { ClassTerm, PropertyKey, Ratification, Vocabulary } from "@beep/vocabulary/Model"
+import type { RdfCurie, XsdTerm } from "@beep/vocabulary/Rdf"
+import { RdfVocab } from "@beep/vocabulary/Rdf"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
 const decodeStrict = S.decodeUnknownEffect(Vocabulary, strict)

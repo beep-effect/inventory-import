@@ -1,33 +1,41 @@
-import { StorageTwin } from "@inventory/ui/StorageTwin"
-import type { SaveAnswer } from "./support/catalog.ts"
-import * as MutableRef from "effect/MutableRef"
-import type { ReviewColumn } from "@inventory/review/ReviewTypes"
-// The undo history behind a review's decisions, kept in this browser per person and import. The rule: it is written
-// with every decision, and used when the review is opened again only while it ends at the decisions the server
-// holds. A change made on another screen since starts a new history from the server's: "Undo last step" must never
-// take back a step that is no longer the last, or bring back decisions somebody else has replaced.
+/**
+ * The undo history behind a review's decisions, kept in this browser per person and import. The rule: it is written
+ * with every decision, and used when the review is opened again only while it ends at the decisions the server
+ * holds. A change made on another screen since starts a new history from the server's: "Undo last step" must never
+ * take back a step that is no longer the last, or bring back decisions somebody else has replaced.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
+
 import { vi } from "vitest"
+
+import type { SaveRequest, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { Action, act, saved } from "@inventory/review/ReviewDraft"
-import { ReviewRow } from "@inventory/review/ReviewTypes"
+import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SavedDecisions, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { ReviewRow } from "@inventory/review/ReviewTypes"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
+
 import { followDraft, reviewLocal, reviewState } from "../src/ReviewDraft.atoms.ts"
-import { importNo, registryFor, viewAt, registryStart } from "./support/catalog.ts"
+import type { SaveAnswer } from "./support/catalog.ts"
+import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

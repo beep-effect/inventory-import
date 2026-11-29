@@ -54,7 +54,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -62,20 +62,23 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
-import { ledgerAgainst, ledgersFolder, Standing, standingOf, standingWords } from "./internal/ledger.ts"
-import { readLedgerScope, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import { Standing, ledgerAgainst, ledgersFolder, standingOf, standingWords } from "./internal/ledger.ts"
+import { ledgerLawCases, readLedgerScope, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
-import { readPromises } from "./internal/promiseCode.ts"
 import type { PromiseUse } from "./internal/promiseCode.ts"
-import { checkedPromises } from "./internal/promiseTypes.ts"
+import { readPromises } from "./internal/promiseCode.ts"
 import type { CheckedRead } from "./internal/promiseTypes.ts"
+import { checkedPromises } from "./internal/promiseTypes.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Promises.rules")
 
@@ -91,6 +94,7 @@ export const promisesLeftOut: ReadonlyArray<string> = [".agents/", `${scratchpad
  * Promise and name its type. Every other use of a Promise there is refused as anywhere else.
  */
 export const promiseEntryPoints: Readonly<Record<string, string>> = {
+  "apps/inventory/vite.config.ts": "Vite's plugin hooks, which it calls and awaits",
   "apps/inventory/src/server/worker.main.ts": "the Worker's exported fetch, which Cloudflare calls and awaits",
   "apps/inventory/src/web/web.main.tsx": "the browser's root, which starts the app",
   "packages/client/src/Locks.browser.ts":

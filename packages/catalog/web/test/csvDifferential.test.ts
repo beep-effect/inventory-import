@@ -3,19 +3,23 @@
  * numbers, Notes, format) or exactly the problem the papaparse reader gave, for every CSV fixture, both samples and
  * generated text with stray quotes, quoted line breaks and an unclosed quote, read whole and in pieces of any size.
  * The papaparse reader's results were recorded in test/fixtures/csv-expected/ while it was still installed;
- * `bun apps/inventory/scripts/record-csv-parity.mjs` writes current-reader snapshots for an intentional wire-shape change.
+ * `bun cli/src/bin.main.ts parity record csv` (from apps/inventory) writes current-reader snapshots for an
+ * intentional wire-shape change.
  * The comparison only reads the recorded snapshots.
  *
  * @packageDocumentation
  */
-import { readBytes, readText } from "./support/fixture.ts"
+
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { readCsv } from "@inventory/catalog-web/SpreadsheetCsv"
+
 import { csvCorpus } from "./csvCorpus.ts"
+import { readBytes, readText } from "./support/fixture.ts"
 
 const pieces = [5, 37, 64, 255, 1000, 4096, 256 * 1024]
 const Json = S.fromJsonString(S.Unknown)

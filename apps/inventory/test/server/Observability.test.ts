@@ -1,5 +1,5 @@
-import { assertExitFailure, assertTrue } from "@effect/vitest/utils"
 import { expect, layer } from "@effect/vitest"
+import { assertExitFailure, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -10,7 +10,9 @@ import * as Layer from "effect/Layer"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as TestConsole from "effect/testing/TestConsole"
+
 import { Forbidden } from "@inventory/kernel/AccessError"
+
 import * as Observability from "../../src/server/Observability.layer.ts"
 import { settingsLayer } from "./support/app.ts"
 

@@ -4,15 +4,17 @@
  *
  * @packageDocumentation
  */
+
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+
 import { Forbidden } from "./AccessError.errors.ts"
-import { AgentRun } from "./AgentRun.schema.ts"
 import { CurrentAgent } from "./Agent.context.ts"
-import { $KernelId } from "./internal/identity.ts"
+import { AgentRun } from "./AgentRun.schema.ts"
 import { Member } from "./Member.schema.ts"
 import type { Role } from "./Role.schema.ts"
+import { $KernelId } from "./internal/identity.ts"
 
 const $I = $KernelId.create("Actor")
 

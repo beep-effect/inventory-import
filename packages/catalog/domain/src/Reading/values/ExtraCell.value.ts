@@ -3,7 +3,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { Cell } from "./Cell.value.ts"
 
 /** A non-empty cell outside the named columns, kept so nothing in the file disappears. */

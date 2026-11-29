@@ -4,15 +4,19 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { dual } from "effect/Function"
+
 import { parseSync } from "oxc-parser"
+
 import { ImportFault, RepairLeft } from "../EffectImports.schema.ts"
+import type { Hit, Installed, Specifier } from "./effectImportsJudge.ts"
 import {
   canonicalOf,
   importLine,
@@ -24,25 +28,11 @@ import {
   repairText,
   shapeOf
 } from "./effectImportsJudge.ts"
-import type { Hit, Installed, Specifier } from "./effectImportsJudge.ts"
-import { isNode } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
 
-/** The nodes of a list in the tree. */
-export const nodes = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
-/** The node under one key. */
-const child = (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode)
 /** The string under one key. */
 const text = (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString)
-/** The name of an identifier. */
-export const nameOf = (node: Node): string => O.getOrElse(text(node, "name"), () => "")
-/** Whether a node is one of these types. */
-export const typeIs = (node: Node, ...types: ReadonlyArray<string>): boolean => A.contains(types, node.type)
-
-const children = (node: Node): ReadonlyArray<Node> =>
-  A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
-  )
 /** Every node under one, each with its parent, the node first. */
 const walk = (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void => {
   visit(node, parent)

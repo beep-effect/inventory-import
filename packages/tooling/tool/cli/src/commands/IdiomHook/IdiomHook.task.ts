@@ -14,9 +14,9 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
-import * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { constFalse, dual } from "effect/Function"
@@ -27,8 +27,10 @@ import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import { parseIdiomSource, writtenFragments } from "./IdiomHook.rules.ts"
+import * as Digest from "effect/crypto/Digest"
+
 import type { IdiomScanner } from "./IdiomHook.rules.ts"
+import { parseIdiomSource, writtenFragments } from "./IdiomHook.rules.ts"
 import {
   IdiomHintKey,
   IdiomHookInput,
@@ -119,7 +121,7 @@ const writeSeen: {
         S.encodeEffect(SeenHintsJson)(A.takeRight(seen, STATE_LIMIT)).pipe(
           Effect.flatMap((text) => fs.writeFileString(file, text, { mode: STATE_FILE_MODE })),
           Effect.andThen(fs.chmod(file, STATE_FILE_MODE)),
-          Effect.ignore
+          Effect.ignore({ log: "Debug", message: "The seen hints could not be written" })
         )
     })
   })
@@ -259,21 +261,24 @@ export const idiomHookMain: {
   ): Effect.Effect<void, never, FileSystem.FileSystem | Stdio.Stdio | Digest.Digest>
 } = dual(
   2,
-  Effect.fn("IdiomHook.idiomHookMain")(function* (
-    self: ReadonlyArray<IdiomScanner>,
-    stateEnv: string
-  ): Effect.fn.Return<
-    void,
-    PlatformError.PlatformError | Config.ConfigError,
-    FileSystem.FileSystem | Stdio.Stdio | Digest.Digest
-  > {
-    const stdio = yield* Stdio.Stdio
-    const stdin = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
-    const statePath = yield* Config.option(Config.String(stateEnv)).pipe(Config.map(O.filter(Str.isNonEmpty)))
-    const output = yield* idiomHookOutput(self, stdin, statePath)
-    yield* O.match(output, {
-      onNone: () => Effect.void,
-      onSome: (line) => Stream.run(Stream.make(`${line}\n`), stdio.stdout())
-    })
-  }, Effect.ignoreCause())
+  Effect.fn("IdiomHook.idiomHookMain")(
+    function* (
+      self: ReadonlyArray<IdiomScanner>,
+      stateEnv: string
+    ): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | Config.ConfigError,
+      FileSystem.FileSystem | Stdio.Stdio | Digest.Digest
+    > {
+      const stdio = yield* Stdio.Stdio
+      const stdin = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
+      const statePath = yield* Config.option(Config.String(stateEnv)).pipe(Config.map(O.filter(Str.isNonEmpty)))
+      const output = yield* idiomHookOutput(self, stdin, statePath)
+      yield* O.match(output, {
+        onNone: () => Effect.void,
+        onSome: (line) => Stream.run(Stream.make(`${line}\n`), stdio.stdout())
+      })
+    },
+    Effect.ignoreCause({ log: "Debug", message: "The idiom hook failed; a hook never stops an edit" })
+  )
 )

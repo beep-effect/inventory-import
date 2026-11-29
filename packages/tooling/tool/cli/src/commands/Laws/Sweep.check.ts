@@ -7,7 +7,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -16,34 +16,42 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
-import { hashedKitFiles } from "./internal/kit.ts"
-import { readLedger } from "./internal/ledger.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
-import type { ListedSpec } from "./internal/listed.ts"
+import { err, out } from "../../Report.schema.ts"
 import {
   dualGeneratorsSpec,
+  dualPlainSpec,
   fnReturnSpec,
   opaqueStructsSpec,
   schemaTypesSpec,
   serviceShapeSpec
 } from "./ShapeRules.check.ts"
 import { dualSpec } from "./Shapes.check.ts"
+import { hashedKitFiles } from "./internal/kit.ts"
+import type { Ledger } from "./internal/ledger.ts"
+import { readLedger } from "./internal/ledger.ts"
+import type { ListedSpec } from "./internal/listed.ts"
+import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Sweep.check")
 
 const pretty = S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))
 
-/** The laws the sweep reads; each ledger it emptied is deleted, and the law then allows only its exceptions. */
+/**
+ * The laws the sweep reads; each ledger it emptied is deleted, and the law then allows only its exceptions. The
+ * widened dual law's ledger is the one still held (goals/dual-everywhere), so `laws lower` lowers it.
+ */
 export const sweptSpecs: ReadonlyArray<ListedSpec> = [
   serviceShapeSpec,
   fnReturnSpec,
   dualSpec,
   dualGeneratorsSpec,
+  dualPlainSpec,
   schemaTypesSpec,
   opaqueStructsSpec
 ]

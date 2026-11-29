@@ -8,6 +8,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
@@ -15,24 +16,14 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { parseSync } from "oxc-parser"
-import { budgetOf, parseFailure, refsStepsPerCharacter, Unread, unreadable } from "./budget.ts"
+
 import type { Stopped } from "./budget.ts"
+import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
-
-/** A node of the syntax tree. */
-type Node = Readonly<Record<string, unknown>> & { readonly type: string; readonly start: number; readonly end: number }
-
-const isNode = (value: unknown): value is Node =>
-  P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
-const nodes = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
-const child = (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode)
-const nameOf = (node: Node): string => O.getOrElse(O.liftPredicate(node["name"], P.isString), () => "")
-const typeIs = (node: Node, ...types: ReadonlyArray<string>): boolean => A.contains(types, node.type)
-const children = (node: Node): ReadonlyArray<Node> =>
-  A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
-  )
+import type { Node } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
 
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
 const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: refsStepsPerCharacter }))

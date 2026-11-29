@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as P from "effect/Predicate"
 
 /** WeakSet accepts object failures only; null and primitive failures are logged on each occurrence. */

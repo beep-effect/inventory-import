@@ -22,19 +22,23 @@
  *
  * @packageDocumentation
  */
+
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import * as Formatter from "effect/Formatter"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Runtime from "effect/Runtime"
 import * as Str from "effect/String"
+
 import { chromium } from "playwright-core"
+
 import { TwoReviewersFailed } from "./TwoReviewers.errors.ts"
 
 const app = join(dirname(fileURLToPath(import.meta.url)), "..")
@@ -150,7 +154,7 @@ const freePort = Effect.callback((resume) => {
 /** The empty database: the migrations and the seeds' test accounts, in the run's own folder. */
 const migrate = (state) =>
   Effect.suspend(() => {
-    const done = spawnSync(process.execPath, [join(app, "scripts/migrate-local.mjs")], {
+    const done = spawnSync("bun", [join(app, "cli/src/bin.main.ts"), "db", "migrate"], {
       cwd: app,
       env: { ...process.env, INVENTORY_LOCAL_STATE: state },
       encoding: "utf8"

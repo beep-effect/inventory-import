@@ -1,8 +1,5 @@
-import { cycle } from "./cycle.ts"
-import * as Str from "effect/String"
+import * as A from "effect/Array"
 import { dual, identity, pipe } from "effect/Function"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
 /**
  * Made-up jobs for the same fabrication shop, for the gallery's "Records with a parent" state and its tests: each job
  * (the parent record) lists the material it needs, one line each. Development only: nothing in the app imports this.
@@ -11,9 +8,14 @@ import * as S from "effect/Schema"
  * whose rows end in different values), and a SKU that is not on the item list (type one, or leave the job out).
  */
 import * as O from "effect/Option"
-import * as A from "effect/Array"
-import { Choice, Fix, Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
 import type { RowDecision, SavedDecisions } from "@inventory/review/ReviewTypes"
+import { Choice, Fix, Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+
+import { cycle } from "./cycle.ts"
 
 export const lineKinds: ReadonlyArray<ProblemKind> = [
   ProblemKind.make({

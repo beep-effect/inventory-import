@@ -5,11 +5,13 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+
 import type { MemberId } from "@inventory/kernel/Ids"
 import type { Role } from "@inventory/kernel/Role"
 import type { DisplayName, Sentence } from "@inventory/kernel/Text"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
 
 /** A member as the rule sees them: who, with what role, and whether an account is linked (they can sign in). */
 export type AdminCandidate = { readonly memberId: MemberId; readonly role: Role; readonly linked: boolean }

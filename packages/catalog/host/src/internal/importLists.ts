@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -14,12 +15,19 @@ import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import type * as Statement from "effect/sql/Statement"
-import { D1, NoRows } from "@beep/d1/D1"
+
 import type { Pending } from "@beep/d1/D1"
+import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
+
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"
 import { PastImport } from "@inventory/catalog-contract/Import/Import.read"
+import type { ComparedAt } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Draft } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportListQuery } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import {
   decisionsClosed,
   decisionsItemsChanged,
@@ -27,19 +35,15 @@ import {
   decisionsRematched,
   decisionsSaved
 } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { ComparedAt } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { Draft } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { ImportListQuery } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
-import { Acting } from "./importRows.ts"
-import { piece } from "./pieces.ts"
+
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import type { ItemsGuard } from "../ImportStore.adapter.ts"
 import type { ImportReads } from "./importReads.ts"
+import { Acting } from "./importRows.ts"
+import { piece } from "./pieces.ts"
 
 /** The write lists and their guard, and the members that save, reopen and list. */
 export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "countOpen">) => {

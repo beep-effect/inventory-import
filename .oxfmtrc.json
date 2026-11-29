@@ -4,6 +4,60 @@
   "semi": false,
   "singleQuote": false,
   "trailingComma": "none",
+  "sortImports": {
+    "ignoreCase": false,
+    "newlinesBetween": true,
+    "internalPattern": ["@/"],
+    "customGroups": [
+      {
+        "groupName": "type-effect",
+        "selector": "type",
+        "elementNamePattern": ["effect", "effect/**", "@effect/**"]
+      },
+      {
+        "groupName": "effect",
+        "elementNamePattern": ["effect", "effect/**", "@effect/**"]
+      },
+      {
+        "groupName": "type-beep",
+        "selector": "type",
+        "elementNamePattern": ["@beep/**"]
+      },
+      {
+        "groupName": "beep",
+        "elementNamePattern": ["@beep/**"]
+      },
+      {
+        "groupName": "type-workspace",
+        "selector": "type",
+        "elementNamePattern": ["@inventory/**"]
+      },
+      {
+        "groupName": "workspace",
+        "elementNamePattern": ["@inventory/**"]
+      },
+      {
+        "groupName": "platform",
+        "elementNamePattern": ["cloudflare:*", "bun:*"]
+      }
+    ],
+    "groups": [
+      ["type-builtin", "value-builtin", "platform"],
+      ["type-effect", "effect"],
+      ["type-external", "value-external"],
+      ["type-beep", "beep"],
+      ["type-workspace", "workspace"],
+      ["type-internal", "value-internal"],
+      ["type-parent", "value-parent", "type-sibling", "value-sibling", "type-index", "value-index"],
+      "unknown",
+      ["side_effect_style", "side_effect"]
+    ]
+  },
+  "sortTailwindcss": {
+    "stylesheet": "packages/ui/src/theme.css",
+    "functions": ["cn", "cva"]
+  },
+  "overrides": [{ "files": ["packages/ui/src/components/**"], "options": { "sortTailwindcss": false } }],
   "ignorePatterns": [
     "apps/inventory/src/web/components/ui/**",
     "apps/inventory/src/web/shadcn-utilities.css",
@@ -14,6 +68,7 @@
     "packages/foundation/modeling/schema/**",
     "packages/foundation/modeling/utils/**",
     "scratchpad/**",
+    "vendor/**",
     "**/dist/**",
     "apps/inventory/migrations/**",
     "bun.lock",

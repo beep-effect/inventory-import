@@ -1,8 +1,9 @@
 import { expect, it } from "@effect/vitest"
-import * as Effect from "effect/Effect"
-import { vi } from "vitest"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+
+import { vi } from "vitest"
 
 const runtime = vi.hoisted(() => ({ runMain: vi.fn() }))
 vi.mock("@effect/platform-bun/BunRuntime", () => ({ runMain: runtime.runMain }))

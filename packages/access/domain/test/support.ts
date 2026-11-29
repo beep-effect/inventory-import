@@ -3,18 +3,20 @@
  *
  * @packageDocumentation
  */
-import { MemoryMembership } from "@inventory/access-domain/Access.memory"
-import type { AccessSeed } from "@inventory/access-domain/Access.memory"
+
+import type * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import type { AccessSeed } from "@inventory/access-domain/Access.memory"
+import { MemoryMembership } from "@inventory/access-domain/Access.memory"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
-import * as DateTime from "effect/DateTime"
-import type * as Cause from "effect/Cause"
-import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 
 const joined = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z")
 

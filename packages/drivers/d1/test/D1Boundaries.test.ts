@@ -3,18 +3,13 @@
  *
  * @packageDocumentation
  */
-import { D1, D1Binding, NoRows } from "@beep/d1/D1"
-import { D1Error } from "@beep/d1/D1Error"
-import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
-import { throwInTest } from "@beep/test-throw"
-import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types"
+
 import type * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import * as NodePath from "@effect/platform-node/NodePath"
 import { assert, expect, it, layer } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
-import { vi } from "vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -25,9 +20,18 @@ import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import * as SqlClient from "effect/sql/SqlClient"
 import * as Str from "effect/String"
+import * as SqlClient from "effect/sql/SqlClient"
+
+import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types"
+import { vi } from "vitest"
 import { getPlatformProxy } from "wrangler"
+
+import { D1, D1Binding, NoRows } from "@beep/d1/D1"
+import { D1Error } from "@beep/d1/D1Error"
+import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+import { throwInTest } from "@beep/test-throw"
+
 import { $D1Id } from "../src/internal/identity.ts"
 
 vi.mock("wrangler", { spy: true })

@@ -10,13 +10,16 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
-import { $VocabularyId } from "./internal/identity.ts"
-import { RdfVocab } from "./Rdf.vocab.ts"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { XsdTerm } from "./Rdf.vocab.ts"
+import { RdfVocab } from "./Rdf.vocab.ts"
+import { $VocabularyId } from "./internal/identity.ts"
 
 const $I = $VocabularyId.create("Model")
 

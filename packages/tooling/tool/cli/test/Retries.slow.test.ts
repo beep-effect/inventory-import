@@ -7,13 +7,15 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
+
+import { slowLimits } from "../../../../../vitest.shared.ts"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { slowLimits } from "../../../../../vitest.shared.ts"
 import { inTree } from "./support/tree.ts"
 
 const here = new URL("../../../../../", import.meta.url).pathname

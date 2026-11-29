@@ -4,19 +4,22 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { vi } from "vitest"
-import { promises, promisesLedger, promisesProfile, promiseSentence } from "../src/commands/Laws/Promises.check.ts"
-import { readPromises } from "../src/commands/Laws/internal/promiseCode.ts"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { inTree, json, onMain, printed } from "./support/tree.ts"
+import { promiseSentence, promises, promisesLedger, promisesProfile } from "../src/commands/Laws/Promises.check.ts"
+import { readPromises } from "../src/commands/Laws/internal/promiseCode.ts"
 import type { Tree } from "./support/tree.ts"
+import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** This repository's root, from this file's folder: its typed profile and what it has installed are the law's. */
 const real = (repo: Repo["Service"], path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)

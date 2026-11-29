@@ -11,29 +11,33 @@
  *
  * @packageDocumentation
  */
-import type * as Api from "@alchemy.run/domain/Api"
-import * as InMemory from "@alchemy.run/domain/InMemory"
+
 import { describe, expect, it } from "@effect/vitest"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
 import * as A from "effect/Array"
-import * as O from "effect/Option"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import type * as Scope from "effect/Scope"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+
+import type * as Api from "@alchemy.run/domain/Api"
+import * as InMemory from "@alchemy.run/domain/InMemory"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
-import type { Session } from "../src/Actor/Session.middleware.ts"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
-import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
-import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+
+import type { Session } from "../src/Actor/Session.middleware.ts"
+import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
+import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 
@@ -220,7 +224,14 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     expect(tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands, ...Item.definition.commands])).toEqual(
       tagsOf(Catalog.commands)
     )
-    expect(A.dedupe(A.map(CatalogMemberApi.serves, (served) => served.kind))).toEqual(["Command", "View", "Stream"])
+    // The reads are the member's view of an import's status (`ImportStatus.api.test.ts`), its acts, and the review
+    // its Review step opens on (`ImportReview.api.test.ts`).
+    expect(A.dedupe(A.map(CatalogMemberApi.serves, (served) => served.kind))).toEqual([
+      "Command",
+      "View",
+      "Stream",
+      "Query"
+    ])
     expect(A.dedupe(A.map(CatalogServerApi.serves, (served) => served.kind))).toEqual(["Command"])
   })
 

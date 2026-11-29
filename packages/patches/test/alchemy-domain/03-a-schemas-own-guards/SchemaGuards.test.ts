@@ -6,13 +6,16 @@
  *
  * @packageDocumentation
  */
-import * as Prove from "@alchemy.run/domain/Prove"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
+
+import * as Prove from "@alchemy.run/domain/Prove"
+
 import { Code } from "./Code.aggregate.ts"
 import { Exact, OptionalKey } from "./Exact.aggregate.ts"
 import { Ticket } from "./Ticket.aggregate.ts"

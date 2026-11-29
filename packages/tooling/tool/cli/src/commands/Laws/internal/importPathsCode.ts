@@ -13,29 +13,29 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { ImportFault, RepairLeft } from "../EffectImports.schema.ts"
+
 import { resolveExport } from "../Boundaries.check.ts"
+import { ImportFault, RepairLeft } from "../EffectImports.schema.ts"
 import {
   childOf as child,
-  editedText,
   isDeclaration as declares,
+  editedText,
   isPropertyName as isName,
-  nameOf,
-  nodes,
   parseFile as parse,
   sourceOf,
   specifiersOf,
-  typeIs,
   walkTree as walk
 } from "./effectImportsCode.ts"
-import type { Node } from "./tryCode.ts"
 import type { Hit } from "./effectImportsJudge.ts"
+import type { Node } from "./tryCode.ts"
+import { nameOf, nodes, typeIs } from "./tryCode.ts"
 
 /** One workspace package: its name, its folder from the root, and its `exports`. */
 export interface Owner {

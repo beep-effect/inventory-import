@@ -10,27 +10,47 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import { shapesLeftOut } from "./Shapes.check.ts"
 import { asOwner, exportName } from "./internal/importPathsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import { writtenEncodeds } from "./internal/shapesCode.ts"
 import { parsedAs } from "./internal/tryCode.ts"
-import { shapesLeftOut } from "./Shapes.check.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Encoded.check")
 
 /** The generated file's path in its package. */
 export const encodedTestFile = "test/Encoded.types.test.ts"
+
+/**
+ * The drift test as `bun run format` leaves it: the repository's own oxfmt, given the text on its standard input
+ * under the file's path, puts the imports in IM-1's layers by `.oxfmtrc.json`. A checkout with no oxfmt (a test's
+ * tree) keeps the text as generated, and so does an answer oxfmt refuses.
+ */
+const formattedAs = Effect.fn("Encoded.formattedAs")(function* (drift: {
+  readonly file: string
+  readonly text: string
+}): Effect.fn.Return<string, RepoError, Repo> {
+  const { file, text } = drift
+  const repo = yield* Repo
+  const oxfmt = repo.join(repo.root, "node_modules", ".bin", "oxfmt")
+  if (!(yield* repo.exists(oxfmt))) return text
+  const answer = yield* repo.run(oxfmt, [`--stdin-filepath=${file}`], { stdin: text })
+  return answer.code === 0 && Str.isNonEmpty(answer.stdout) ? answer.stdout : text
+})
 
 /**
  * What `laws encoded` finds: every package's drift test is current, or what is wrong with one.
@@ -126,6 +146,7 @@ export const driftTest = (written: ReadonlyArray<Written>): O.Option<string> => 
         " *",
         " * @packageDocumentation",
         " */",
+        "",
         'import { describe, expectTypeOf, it } from "vitest"',
         ...imports,
         "",
@@ -200,7 +221,10 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
       )
       const target = `${folder}/${encodedTestFile}`
       const path = repo.join(repo.root, target)
-      const wanted = driftTest(written)
+      const wanted = yield* O.match(driftTest(written), {
+        onNone: () => Effect.succeedNone,
+        onSome: (text) => Effect.asSome(Effect.provideService(formattedAs({ file: target, text }), Repo, repo))
+      })
       const there = yield* repo.exists(path)
       const now = yield* there ? Effect.asSome(repo.text(path)) : Effect.succeed(O.none<string>())
       if (O.isNone(wanted)) {

@@ -3,12 +3,15 @@
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { MemberId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 import { aboutClass, aboutPath, aboutProperty } from "@inventory/kernel/TermsPointer"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
 import { nullAsNone } from "@inventory/kernel/Wire"
-import * as S from "effect/Schema"
+
 import { $AccessContractId } from "../internal/identity.ts"
 import { AccountEmail } from "../values/AccountEmail.value.ts"
 

@@ -3,14 +3,18 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { Role } from "@inventory/kernel/Role"
-import { Sentence } from "@inventory/kernel/Text"
+
 import type * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { Role } from "@inventory/kernel/Role"
+import { Sentence } from "@inventory/kernel/Text"
+
 import { $AccessContractId } from "../internal/identity.ts"
-import { emailDescription, EmailToFind } from "./values/EmailToFind.value.ts"
 import { Person } from "./Person.read.ts"
+import { EmailToFind, emailDescription } from "./values/EmailToFind.value.ts"
 
 const $I = $AccessContractId.create("People/People")
 

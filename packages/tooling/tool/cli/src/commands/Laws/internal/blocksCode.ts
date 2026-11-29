@@ -18,16 +18,20 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { parseSync } from "oxc-parser"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { linesOf } from "./lines.ts"
-import { children, isNode } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
+import { child, children, isNode } from "./tryCode.ts"
 
 /**
  * What a file can declare: the eleven blocks the block-files law places by their ending, the other blocks of the
@@ -128,7 +132,6 @@ const services: Readonly<Record<string, BlockKind>> = {
 
 const domain = "@alchemy.run/domain"
 
-const child = (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode)
 const nameOf = (node: Node, key: string): O.Option<string> =>
   O.flatMap(child(node, key), (found) => O.liftPredicate(found["name"], P.isString))
 const stringOf = (node: Node, key: string): O.Option<string> =>

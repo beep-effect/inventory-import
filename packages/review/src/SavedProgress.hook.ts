@@ -5,17 +5,19 @@
  *
  * @packageDocumentation
  */
-import { fileDatabase } from "./internal/browser.ts"
+
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { progressKey, SavedProgress } from "./SavedProgress.schema.ts"
+
 import type { ProgressScope } from "./SavedProgress.schema.ts"
+import { SavedProgress, progressKey } from "./SavedProgress.schema.ts"
+import { fileDatabase } from "./internal/browser.ts"
 import { keptRuntime } from "./internal/keptStore.ts"
 
 // The chosen file, kept as a Blob in IndexedDB: a whole spreadsheet does not fit localStorage, and a Blob is stored
@@ -124,8 +126,15 @@ export const progressWith = (input: {
   })
 }
 
+/**
+ * Whether the browser would not keep the file chosen under one key (`FileNotKept`): true from the save that failed
+ * until the file is let go or another is kept. Under the empty key for no scope, where nothing is kept or said.
+ */
+const fileNotKeptAt = Atom.family((_key: string) => Atom.make(false))
+
 function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRuntime.ManagedRuntime<never, never>) {
   const at = progressOf(scope)
+  const [notKept, setNotKept] = useAtom(fileNotKeptAt(O.match(scope, { onNone: () => "", onSome: progressKey })))
   const kept = useAtomValue(at)
   const saved = kept
   // Given a function, the setter works the change out from the progress as it stands when written, so two changes in
@@ -139,7 +148,14 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
 
   const keepFile = (file: File) => {
     if (O.isNone(scope)) return
-    browserRuntime.runFork(saveFile(scope.value, file).pipe(Effect.ignore))
+    setNotKept(false)
+    // Said where the person is (the Upload step, beside the file's name) and logged: a refresh would lose the file.
+    browserRuntime.runFork(
+      saveFile(scope.value, file).pipe(
+        Effect.tapError((refused) => Effect.logWarning("The browser would not keep the chosen file", refused)),
+        Effect.catch(() => Effect.sync(() => setNotKept(true)))
+      )
+    )
   }
 
   const file = (): Promise<O.Option<File>> =>
@@ -151,17 +167,21 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
   const clear = () => {
     if (O.isNone(scope)) return
     update(() => O.none())
-    browserRuntime.runFork(dropFile(scope.value).pipe(Effect.ignore))
+    setNotKept(false)
+    browserRuntime.runFork(
+      dropFile(scope.value).pipe(Effect.ignore({ log: "Debug", message: "The kept file could not be removed" }))
+    )
   }
 
-  return { saved, save, keepFile, file, clear }
+  return { saved, save, keepFile, file, clear, notKept }
 }
 
 /**
  * One screen's saved progress for the person signed in. `saved` is what is kept now; `save` merges a change and
  * writes it at once; `keepFile` stores the chosen file; `file` reads it back; `clear` removes all of it (on Confirm,
  * or "Start again"). Where the browser keeps nothing (a private window, a full disk) the progress lasts for the
- * visit and the file is not kept: nothing is said, and the upload goes on. With no
+ * visit and the file is not kept: `notKept` is true for as long as that holds, for the screen to say, a Warn line is
+ * logged, and the upload goes on. With no
  * scope yet (the actor still loading) nothing is read or written; another person or organization reads their own,
  * never the last one's. `browserRuntime` is the page's one runtime: the file is read and written on it, so a Cancel
  * anywhere interrupts it.

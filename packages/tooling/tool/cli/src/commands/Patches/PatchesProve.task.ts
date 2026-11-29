@@ -16,20 +16,23 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { Repo } from "../../Repo.service.ts"
-import { err, out } from "../../Report.schema.ts"
-import type { Line } from "../../Report.schema.ts"
-import { patchesFolder, TestRun } from "./Patches.schema.ts"
-import { firstLine, gitApply, headerOf, installedAt, isKeptFile, readPatches, unpack } from "./PatchesRead.task.ts"
-import type { PatchFile, PatchSet } from "./PatchesRead.task.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import { TestRun, patchesFolder } from "./Patches.schema.ts"
+import type { PatchFile, PatchSet } from "./PatchesRead.task.ts"
+import { firstLine, gitApply, headerOf, installedAt, isKeptFile, readPatches, unpack } from "./PatchesRead.task.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesProve.rules")
 
@@ -392,7 +395,9 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
   })
 
   const perSet = yield* Effect.forEach(sets, proveSet, { concurrency: 1 }).pipe(
-    Effect.ensuring(Effect.ignore(repo.remove(home)))
+    Effect.ensuring(
+      Effect.ignore(repo.remove(home), { log: "Debug", message: "A temporary folder could not be removed" })
+    )
   )
   const found = A.flatten(perSet)
   const problems = A.filter(found, (finding) => !PatchesProveFinding.guards.Proved(finding))

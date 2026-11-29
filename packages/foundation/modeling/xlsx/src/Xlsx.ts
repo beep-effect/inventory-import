@@ -5,9 +5,10 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableList from "effect/MutableList"
@@ -21,12 +22,14 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+
 import { XlsxBlank, XlsxCell, XlsxText, XlsxValue, recordHeading } from "./XlsxCell.schema.ts"
-import { MissingPart } from "./XlsxDiagnostic.schema.ts"
 import type { XlsxContainer, XlsxFatal, XlsxWarning } from "./XlsxDiagnostic.schema.ts"
+import { MissingPart } from "./XlsxDiagnostic.schema.ts"
 import { XlsxParseError, XlsxStringifyError } from "./XlsxError.errors.ts"
 import { XlsxCodecOptions, XlsxReadOptions, XlsxSheetChoice, XlsxWriteOptions } from "./XlsxOptions.schema.ts"
 import { XlsxOutline, XlsxRead, XlsxSheetOutline } from "./XlsxRead.schema.ts"
+import type { XlsxSheetName } from "./XlsxWorkbook.schema.ts"
 import {
   XlsxRow,
   XlsxSheetCount,
@@ -36,13 +39,12 @@ import {
   XlsxWorksheet,
   findSheetByName
 } from "./XlsxWorkbook.schema.ts"
-import type { XlsxSheetName } from "./XlsxWorkbook.schema.ts"
 import { bodiesOf, sniffContainer, stop } from "./internal/container.ts"
 import { eventsOf } from "./internal/ooxml.ts"
-import { SheetReader, emptyLayout, toRow } from "./internal/sheet.ts"
 import type { ReadRow } from "./internal/sheet.ts"
-import { open } from "./internal/workbookPart.ts"
+import { SheetReader, emptyLayout, toRow } from "./internal/sheet.ts"
 import type { Opened, SheetEntry } from "./internal/workbookPart.ts"
+import { open } from "./internal/workbookPart.ts"
 import { archiveOf, partsOf } from "./internal/writer.ts"
 
 type ReadOptions = XlsxCodecOptions["read"]

@@ -4,29 +4,34 @@
  *
  * @packageDocumentation
  */
-import { Field, fieldWords } from "@inventory/catalog-contract/values/Field.value"
+
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
 import { skuPattern } from "@inventory/catalog-contract/Item/Item.read"
-import { categories } from "@inventory/catalog-contract/values/Category.value"
 import {
   Suggestion,
   suggestionField as suggestionFieldOf,
   suggestionFits
 } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as Str from "effect/String"
+import { categories } from "@inventory/catalog-contract/values/Category.value"
+import { Field, fieldWords } from "@inventory/catalog-contract/values/Field.value"
+
+import { plural } from "../../Words.rules.ts"
 import {
+  categoryStem,
+  dateReadings,
+  decimalComma,
+  isCategory,
+  named,
   readDate,
   readDecimal,
-  dateReadings,
   readVendors,
   said,
-  named,
-  isCategory,
-  twoDigitYear,
   thousandsComma,
-  decimalComma,
-  categoryStem,
+  twoDigitYear,
   wasRead,
   withPreferred
 } from "../CellReading.rules.ts"
@@ -40,11 +45,9 @@ import {
   ruleFor
 } from "../CellRules.rules.ts"
 import { keepSome } from "../Mapping.rules.ts"
-import { plural } from "../../Words.rules.ts"
 import type { ProblemKindId, Proposal } from "../Review.rules.ts"
+import type { Context, FileRow } from "./context.ts"
 import { preferredOf } from "./context.ts"
-import type { FileRow, Context } from "./context.ts"
-import { dual } from "effect/Function"
 
 const quoted = (text: string): string => (Str.isEmpty(text) ? "An empty cell" : said(text))
 

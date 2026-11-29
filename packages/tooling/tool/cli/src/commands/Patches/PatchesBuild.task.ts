@@ -4,14 +4,17 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import { Repo } from "../../Repo.service.ts"
-import { out } from "../../Report.schema.ts"
-import type { Line } from "../../Report.schema.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Line } from "../../Report.schema.ts"
+import { out } from "../../Report.schema.ts"
 import { builtText, readPatches } from "./PatchesRead.task.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesBuild.rules")

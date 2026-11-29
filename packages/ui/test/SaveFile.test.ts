@@ -1,8 +1,10 @@
+import { it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import { it } from "@effect/vitest"
+
 import { afterEach, expect, vi } from "vitest"
+
 import { saveCsv } from "@inventory/ui/SaveFile"
 
 afterEach(() => {

@@ -12,7 +12,7 @@
  *
  * @packageDocumentation
  */
-import { browserWindow, storageText } from "@inventory/client/Storage"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
@@ -21,28 +21,30 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import type * as Scope from "effect/Scope"
-import { perKey } from "@inventory/client/Api"
-import { member } from "@inventory/client/MemberAtoms"
-import { sharedStorage } from "@inventory/client/Storage"
-import { heldLocks, holdLock } from "@inventory/client/Locks"
-import type { LockRefused } from "@inventory/client/Locks"
-import { browserLocks, lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { perKey } from "@inventory/client/Api"
+import type { LockRefused } from "@inventory/client/Locks"
+import { heldLocks, holdLock } from "@inventory/client/Locks"
+import { member } from "@inventory/client/MemberAtoms"
+import { browserWindow, sharedStorage, storageText } from "@inventory/client/Storage"
+import { browserLocks, lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
 import { kept } from "@inventory/review/Kept"
 import { progressKey } from "@inventory/review/SavedProgress"
 import { leavingApp } from "@inventory/ui/Route"
+
 import { call } from "./Catalog.runtime.ts"
-import { emptyDraft, startAgain } from "./Draft.state.ts"
 import type { Draft, Named, Waiting } from "./Draft.state.ts"
+import { emptyDraft, startAgain } from "./Draft.state.ts"
+import { leaveRemoved, leaveTakenUp } from "./Notices.atoms.ts"
 import { decisionsIn, eachOnce } from "./internal/draftNaming.ts"
 import { waiting } from "./internal/draftSends.ts"
-import { fileNameOf, StoredWaiting, storedFromText, toStored, toWaiting } from "./internal/storedWaiting.ts"
-import { leaveRemoved, leaveTakenUp } from "./Notices.atoms.ts"
+import { StoredWaiting, fileNameOf, storedFromText, toStored, toWaiting } from "./internal/storedWaiting.ts"
 
 /**
  * One import's draft: what this tab holds of the server's decisions and what the person changed here that the server

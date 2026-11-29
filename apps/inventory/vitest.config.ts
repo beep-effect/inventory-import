@@ -1,5 +1,7 @@
 import { fileURLToPath } from "node:url"
+
 import { configDefaults, defineConfig } from "vitest/config"
+
 import { limits, realTime, saidAloud, slowLimits } from "../../vitest.shared.ts"
 
 // Unit tests run in Node, without the Cloudflare plugin: they cover the domain and
@@ -27,7 +29,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "fast",
-          include: ["test/**/*.test.ts"],
+          include: ["test/**/*.test.ts", "cli/test/**/*.test.ts"],
           exclude: [...configDefaults.exclude, ...slow, ...live],
           ...limits,
           ...realTime

@@ -30,10 +30,9 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
-import { API, SignatureKind, TypeFlags } from "typescript/unstable/async"
-import type { Checker, Project, Type } from "typescript/unstable/async"
-import { SyntaxKind } from "typescript/unstable/ast"
+
 import type { Node, SourceFile } from "typescript/unstable/ast"
+import { SyntaxKind } from "typescript/unstable/ast"
 import {
   isArrowFunction,
   isCallExpression,
@@ -45,6 +44,9 @@ import {
   isPropertyAccessExpression,
   isReturnStatement
 } from "typescript/unstable/ast/is"
+import type { Checker, Project, Type } from "typescript/unstable/async"
+import { API, SignatureKind, TypeFlags } from "typescript/unstable/async"
+
 import { RepoError } from "../../../Cli.errors.ts"
 
 /** One place the checker reads a Promise that no slot asks for: its file, from the root, its line, and the code. */

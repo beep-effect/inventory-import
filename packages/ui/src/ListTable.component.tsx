@@ -5,20 +5,26 @@
  *
  * @packageDocumentation
  */
-import { unsafeAssert } from "@beep/unsafe-assert"
+
+import { useAtomValue } from "@effect/atom-react"
+import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as O from "effect/Option"
-import * as A from "effect/Array"
-import * as Order from "effect/Order"
 import * as Str from "effect/String"
-import { createColumnHelper } from "@tanstack/react-table"
-import type { ColumnDef, RowData } from "@tanstack/react-table"
 import * as Atom from "effect/reactivity/Atom"
+
+import type { ColumnDef, RowData } from "@tanstack/react-table"
+import { createColumnHelper } from "@tanstack/react-table"
 import type * as React from "react"
+
+import { unsafeAssert } from "@beep/unsafe-assert"
+
+import { contentWidth, isNarrow } from "./ContentWidth.atoms.ts"
 import { TableSearch } from "./TableSearch.component.tsx"
 import { Button } from "./components/button.tsx"
-import { DataTable } from "./components/data-table/data-table.tsx"
 import { DataTableCards } from "./components/data-table/data-table-cards.tsx"
 import { DataTableColumnHeader } from "./components/data-table/data-table-column-header.tsx"
 import { createDataTableConfig } from "./components/data-table/data-table-config.ts"
@@ -26,10 +32,8 @@ import type { DataTableFeatures } from "./components/data-table/data-table-featu
 import { DataTablePagination } from "./components/data-table/data-table-pagination.tsx"
 import { DataTableToolbar } from "./components/data-table/data-table-toolbar.tsx"
 import type { ColumnSelectOption } from "./components/data-table/data-table-types.ts"
+import { DataTable } from "./components/data-table/data-table.tsx"
 import { useDataTable } from "./hooks/use-data-table.ts"
-import { useAtomValue } from "@effect/atom-react"
-import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
-import { contentWidth, isNarrow } from "./ContentWidth.atoms.ts"
 import { everyWord } from "./internal/ListSearch.rules.ts"
 
 /** One column of a held list. The first column is the record's name: semibold, and the card's heading on a phone. */

@@ -5,14 +5,16 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
 import { matchedByHeading, matchedByPerson, notMatched } from "@inventory/catalog-contract/Import/Mapping.read"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type { Columns } from "@inventory/catalog-domain/Import/values/Columns.value"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 
@@ -58,3 +60,5 @@ export const uomUnit = textOf(byHand("uom", 6))
 export const uomUoM = textOf(byHand("uom", 7))
 /** The unit of measure read from a column headed "Unit of measure". */
 export const uomUnitOfMeasure = textOf(byHand("uom", 8))
+/** The unit of measure read from column G, and tags filled by no column, on purpose. */
+export const uomUnitTagsNone = textOf(byHand("uom", 6), matchedByPerson({ field: "tags", column: O.none() }))

@@ -11,16 +11,20 @@
  *
  * @packageDocumentation
  */
-import * as InMemory from "@alchemy.run/domain/InMemory"
+
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
-import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+
+import * as InMemory from "@alchemy.run/domain/InMemory"
+
 import type { Actor } from "@inventory/usage-domain/Actor/Actor.context"
+import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session, SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import { Usage } from "@inventory/usage-domain/Usage.model"
+
 import { EveryoneStillIn } from "./session.ts"
 
 /** Both halves of the model's session, which a client here is given and so no longer needs. */
@@ -29,7 +33,7 @@ type Halves = Session | RpcMiddleware.ForClient<Session>
 /**
  * What a session given outright says of itself in its log lines. It is a string the Layer carries when it runs, so
  * it is still in a bundle after minifying, where the site's production identity check finds it
- * (apps/inventory/scripts/production-identity-markers.mjs); the same words are in the catalog model's `sessionAs`.
+ * (apps/inventory/src/build/ProductionIdentity.rules.ts); the same words are in the catalog model's `sessionAs`.
  */
 const givenByATest = "session given by a test, with no sign-in"
 

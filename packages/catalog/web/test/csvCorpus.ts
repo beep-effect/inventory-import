@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 
 const fixtures = ["quoted.csv", "ragged.csv", "semicolon-crlf.csv", "tab.csv", "utf8-bom.csv", "windows-1252.csv"]

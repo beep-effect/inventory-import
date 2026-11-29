@@ -7,9 +7,11 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import * as O from "effect/Option"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
+
 import type { ColumnSize } from "../ReviewRegion.schema.ts"
 
 /** One column as the rule sees it, in the table's order, the record's own column first. */

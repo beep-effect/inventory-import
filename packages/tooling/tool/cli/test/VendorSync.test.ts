@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+
 import { cataloguedIn, vendoredSpec } from "../src/commands/Vendor/VendorSync.task.ts"
 import { json } from "./support/tree.ts"
 

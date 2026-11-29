@@ -4,23 +4,26 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { decisionFromFlags, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
-import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
-import { ConfirmWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { review, noHistory } from "@inventory/catalog-domain/Review/Review.rules"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
+import { ConfirmWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+
 import { tableOf } from "./support.ts"
 
 class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(

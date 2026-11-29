@@ -12,21 +12,26 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as Effect from "effect/Effect"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+
 import * as React from "react"
+
+import { refreshSession, session, sessionView, signOut } from "@inventory/access-web/Session"
+import { CreateOrganization, SignIn } from "@inventory/access-web/SignIn"
+import { memberKey } from "@inventory/client/MemberAtoms"
+import { sayError } from "@inventory/client/SayError"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { Skeleton } from "@inventory/ui/components/skeleton"
-import { sessionEnded, signedOutHere, signInWithPassword } from "@/lib/Actor.atoms"
-import { refreshSession, session, sessionView, signOut } from "@inventory/access-web/Session"
-import { memberKey } from "@inventory/client/MemberAtoms"
-import { sayError } from "@inventory/client/SayError"
-import { CreateOrganization, SignIn } from "@inventory/access-web/SignIn"
+
+import { sessionEnded, signInWithPassword, signedOutHere } from "@/lib/Actor.atoms"
+
 import { AppShell } from "./AppShell.component.tsx"
 
 /** The sign-in card's place, in grey, while the session answer is on its way to a browser that was signed in. */
@@ -38,7 +43,7 @@ const Waiting = () => <Skeleton className="mx-auto h-80 w-full max-w-sm" aria-la
  * test accounts on it; the reason is for whoever is debugging.
  */
 /** Signing out from the page that asks for a first organization. A refusal leaves the person where they are. */
-const signOutHere = Atom.fn((_: void) => Effect.ignore(signOut))
+const signOutHere = Atom.fn((_: void) => Effect.ignore(signOut, { log: "Warn", message: "Signing out was refused" }))
 
 const developmentSignIn = Atom.make((get) => {
   const view = get(sessionView)

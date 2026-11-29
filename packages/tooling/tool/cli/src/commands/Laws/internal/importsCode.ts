@@ -6,20 +6,15 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
+
 import { parseSync } from "oxc-parser"
 
-/** A node of the syntax tree. */
-type Node = Readonly<Record<string, unknown>> & { readonly type: string }
-
-const isNode = (value: unknown): value is Node => P.isObject(value) && P.isString(value["type"])
-const children = (node: Node): ReadonlyArray<Node> =>
-  A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
-  )
+import type { Node } from "./tryCode.ts"
+import { children, isNode } from "./tryCode.ts"
 
 const importing = [
   "ImportDeclaration",

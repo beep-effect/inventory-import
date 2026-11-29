@@ -3,7 +3,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { $D1Id } from "../../src/internal/identity.ts"
 import { NoteId, NoteInput } from "./NoteInput.ts"
 

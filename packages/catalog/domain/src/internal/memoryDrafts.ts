@@ -4,26 +4,29 @@
  *
  * @packageDocumentation
  */
-import { dual } from "effect/Function"
-import type { ImportListQuery } from "../Import/ImportStore.port.ts"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import type { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
-import type { DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { StagedHeadJson, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import type { OrganizationId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-import type { ChoicesSaved } from "../Import/values/ChoicesSaved.value.ts"
+
+import type { DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import type { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import { StagedHeadJson, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
+
+import type { CatalogState } from "../Catalog.memory.ts"
+import type { ImportListQuery } from "../Import/ImportStore.port.ts"
+import type { ComparedAt, Decided, Draft, ImportStoreShape } from "../Import/ImportStore.port.ts"
 import {
   decisionsClosed,
   decisionsItemsChanged,
@@ -32,34 +35,34 @@ import {
   decisionsSaved,
   draftTries
 } from "../Import/ImportStore.port.ts"
-import type { ComparedAt, Decided, Draft, ImportStoreShape } from "../Import/ImportStore.port.ts"
-import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
+import type { CompareAtMatch } from "../Import/Rematch.rules.ts"
 import {
-  stillAsRead,
   planMatch,
+  sameColumn,
+  stillAsRead,
   takenBackOfMatch,
   takenBackWords,
-  withTakeBacks,
-  sameColumn
+  withTakeBacks
 } from "../Import/Rematch.rules.ts"
-import type { CompareAtMatch } from "../Import/Rematch.rules.ts"
+import type { ChoicesSaved } from "../Import/values/ChoicesSaved.value.ts"
+import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { ItemsAsRead } from "../Import/values/ItemsAsRead.value.ts"
+import { StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
 import { plural } from "../Words.rules.ts"
-import type { CatalogState } from "../Catalog.memory.ts"
 import type { MemDecision, MemDraft } from "./memoryRows.ts"
+import type { TwinParts } from "./memoryState.ts"
 import {
   ChoicesJson,
   DecisionJson,
+  MovesJson,
+  TakenBackJson,
   inForce,
   isOpen,
   line,
   mapDraft,
-  MovesJson,
   readNow,
-  sameDraft,
-  TakenBackJson
+  sameDraft
 } from "./memoryState.ts"
-import type { TwinParts } from "./memoryState.ts"
 import { withSaved } from "./memorySteps.ts"
 
 export const memoryDrafts = ({
@@ -79,7 +82,7 @@ export const memoryDrafts = ({
   | "reopen"
   | "table"
 > => {
-  const decide: {
+  const decideBy: {
     (
       draft: Draft,
       delta: DecisionDelta,
@@ -155,7 +158,7 @@ export const memoryDrafts = ({
   // One match, as the store's one batch: worked out from the state as it is read (`planMatch`, the same plan the D1
   // store writes), and written only if that state is still the one in place (otherwise worked out again), so
   // nothing falls between its parts.
-  const matchColumn: {
+  const matchColumnBy: {
     (
       draft: Draft,
       choice: { readonly field: Field; readonly column: O.Option<number> },
@@ -266,7 +269,7 @@ export const memoryDrafts = ({
     }, Effect.orDie)
   )
 
-  const reopen: {
+  const reopenBy: {
     (draft: Draft): (actor: Member) => Effect.Effect<void>
     (actor: Member, draft: Draft): Effect.Effect<void>
   } = dual(
@@ -303,7 +306,7 @@ export const memoryDrafts = ({
     })
   )
 
-  const remove: {
+  const removeBy: {
     (draft: Draft): (actor: Member) => Effect.Effect<boolean>
     (actor: Member, draft: Draft): Effect.Effect<boolean>
   } = dual(
@@ -352,119 +355,122 @@ export const memoryDrafts = ({
     })
   )
 
-  return {
-    find: dual(2, (self: string, organizationId: OrganizationId) => {
-      const perform: {
-        (id: string): (organizationId: OrganizationId) => Effect.Effect<O.Option<Draft>>
-        (organizationId: OrganizationId, id: string): Effect.Effect<O.Option<Draft>>
-      } = dual(
-        2,
-        Effect.fnUntraced(function* (organizationId: OrganizationId, id: string): Effect.fn.Return<O.Option<Draft>> {
-          const state = yield* Ref.get(ref)
-          return O.map(A.findFirst(state.drafts, sameDraft(organizationId, id)), (entry) => entry.draft)
-        })
+  const find: ImportStoreShape["find"] = dual(2, (self: string, organizationId: OrganizationId) => {
+    const perform: {
+      (id: string): (organizationId: OrganizationId) => Effect.Effect<O.Option<Draft>>
+      (organizationId: OrganizationId, id: string): Effect.Effect<O.Option<Draft>>
+    } = dual(
+      2,
+      Effect.fnUntraced(function* (organizationId: OrganizationId, id: string): Effect.fn.Return<O.Option<Draft>> {
+        const state = yield* Ref.get(ref)
+        return O.map(A.findFirst(state.drafts, sameDraft(organizationId, id)), (entry) => entry.draft)
+      })
+    )
+    return perform(organizationId, self)
+  })
+  const listOpen: ImportStoreShape["listOpen"] = Effect.fn("ImportStore.listOpen")(function* ({
+    organizationId,
+    limit
+  }: ImportListQuery): Effect.fn.Return<{ readonly drafts: ReadonlyArray<Draft>; readonly total: number }> {
+    const state = yield* Ref.get(ref)
+    const open = A.reverse(
+      A.sort(
+        A.filter(
+          state.drafts,
+          (entry) => entry.organizationId === organizationId && DraftStatus.is.open(entry.draft.status)
+        ),
+        Order.mapInput(DateTime.Order, (entry: MemDraft) => entry.draft.createdAt)
       )
-      return perform(organizationId, self)
-    }),
-    listOpen: Effect.fn("ImportStore.listOpen")(function* ({
-      organizationId,
-      limit
-    }: ImportListQuery): Effect.fn.Return<{ readonly drafts: ReadonlyArray<Draft>; readonly total: number }> {
-      const state = yield* Ref.get(ref)
-      const open = A.reverse(
-        A.sort(
-          A.filter(
-            state.drafts,
-            (entry) => entry.organizationId === organizationId && DraftStatus.is.open(entry.draft.status)
-          ),
-          Order.mapInput(DateTime.Order, (entry: MemDraft) => entry.draft.createdAt)
+    )
+    return { drafts: A.map(A.take(open, limit), (entry) => entry.draft), total: open.length }
+  })
+  const remove: ImportStoreShape["remove"] = dual(2, (self: Draft, actor: Member) => removeBy(actor, self))
+  const decisions: ImportStoreShape["decisions"] = dual(2, (self: string, organizationId: OrganizationId) => {
+    const perform: {
+      (importId: string): (organizationId: OrganizationId) => Effect.Effect<StoredDecisions>
+      (organizationId: OrganizationId, importId: string): Effect.Effect<StoredDecisions>
+    } = dual(
+      2,
+      Effect.fnUntraced(function* (
+        organizationId: OrganizationId,
+        importId: string
+      ): Effect.fn.Return<StoredDecisions> {
+        const state = yield* Ref.get(ref)
+        const found = A.findFirst(state.drafts, sameDraft(organizationId, importId))
+        const stored = O.match(found, {
+          onNone: A.empty<MemDecision>,
+          onSome: (entry) => entry.decisions
+        })
+        return StoredDecisions.make({
+          decisions: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.decision] as const)),
+          authors: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.author] as const)),
+          deciders: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.authorId] as const)),
+          savedAt: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.savedAt] as const)),
+          lastSavedBy: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.lastSavedBy] as const)),
+          lastSavedOn: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.lastSavedOn] as const)),
+          ...R.getSomes({ saves: O.map(found, (entry) => entry.saves) })
+        })
+      })
+    )
+    return perform(organizationId, self)
+  })
+  const decide: ImportStoreShape["decide"] = dual(
+    5,
+    (self: Draft, actor: Member, delta: DecisionDelta, read: ItemsAsRead, expected: O.Option<ComparedAt>) =>
+      decideBy(actor, self, delta, read, expected)
+  )
+  const choices: ImportStoreShape["choices"] = Effect.fnUntraced(function* (
+    draft: Draft
+  ): Effect.fn.Return<ReadonlyArray<MappingChoice>, S.SchemaError> {
+    return yield* S.decodeEffect(ChoicesJson)(draft.choicesJson)
+  }, Effect.orDie)
+  const moves: ImportStoreShape["moves"] = Effect.fnUntraced(function* (
+    draft: Draft
+  ): Effect.fn.Return<ReadonlyArray<ColumnMove>, S.SchemaError> {
+    return yield* S.decodeEffect(MovesJson)(draft.movesJson)
+  }, Effect.orDie)
+  const takenBack: ImportStoreShape["takenBack"] = Effect.fnUntraced(function* (
+    draft: Draft
+  ): Effect.fn.Return<ReadonlyArray<MatchTakeBack>, S.SchemaError> {
+    return yield* S.decodeEffect(TakenBackJson)(draft.takenBackJson)
+  }, Effect.orDie)
+  const matchColumn: ImportStoreShape["matchColumn"] = dual(
+    5,
+    (
+      self: Draft,
+      actor: Member,
+      choice: { readonly field: Field; readonly column: O.Option<number> },
+      detail: string,
+      compare: CompareAtMatch
+    ) => matchColumnBy(actor, self, choice, detail, compare)
+  )
+  const reopen: ImportStoreShape["reopen"] = dual(2, (self: Draft, actor: Member) => reopenBy(actor, self))
+  const table: ImportStoreShape["table"] = dual(2, (self: Draft, organizationId: OrganizationId) => {
+    const perform: {
+      (draft: Draft): (organizationId: OrganizationId) => Effect.Effect<StagedTable>
+      (organizationId: OrganizationId, draft: Draft): Effect.Effect<StagedTable>
+    } = dual(
+      2,
+      Effect.fnUntraced(function* (
+        organizationId: OrganizationId,
+        draft: Draft
+      ): Effect.fn.Return<StagedTable, S.SchemaError> {
+        const state = yield* Ref.get(ref)
+        const head = yield* S.decodeEffect(StagedHeadJson)(draft.headJson)
+        const table: StagedTable = StagedTable.make(
+          {
+            ...head,
+            rows: O.match(A.findFirst(state.drafts, sameDraft(organizationId, draft.id)), {
+              onNone: A.empty,
+              onSome: (entry) => entry.rows
+            })
+          },
+          { disableChecks: true }
         )
-      )
-      return { drafts: A.map(A.take(open, limit), (entry) => entry.draft), total: open.length }
-    }),
-    remove: dual(2, (self: Draft, actor: Member) => remove(actor, self)),
-    decisions: dual(2, (self: string, organizationId: OrganizationId) => {
-      const perform: {
-        (importId: string): (organizationId: OrganizationId) => Effect.Effect<StoredDecisions>
-        (organizationId: OrganizationId, importId: string): Effect.Effect<StoredDecisions>
-      } = dual(
-        2,
-        Effect.fnUntraced(function* (
-          organizationId: OrganizationId,
-          importId: string
-        ): Effect.fn.Return<StoredDecisions> {
-          const state = yield* Ref.get(ref)
-          const found = A.findFirst(state.drafts, sameDraft(organizationId, importId))
-          const stored = O.match(found, {
-            onNone: A.empty<MemDecision>,
-            onSome: (entry) => entry.decisions
-          })
-          return StoredDecisions.make({
-            decisions: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.decision] as const)),
-            authors: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.author] as const)),
-            deciders: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.authorId] as const)),
-            savedAt: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.savedAt] as const)),
-            lastSavedBy: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.lastSavedBy] as const)),
-            lastSavedOn: R.fromEntries(A.map(stored, (entry) => [entry.rowId, entry.lastSavedOn] as const)),
-            ...R.getSomes({ saves: O.map(found, (entry) => entry.saves) })
-          })
-        })
-      )
-      return perform(organizationId, self)
-    }),
-    decide: dual(
-      5,
-      (self: Draft, actor: Member, delta: DecisionDelta, read: ItemsAsRead, expected: O.Option<ComparedAt>) =>
-        decide(actor, self, delta, read, expected)
-    ),
-    choices: Effect.fnUntraced(function* (draft: Draft): Effect.fn.Return<ReadonlyArray<MappingChoice>, S.SchemaError> {
-      return yield* S.decodeEffect(ChoicesJson)(draft.choicesJson)
-    }, Effect.orDie),
-    moves: Effect.fnUntraced(function* (draft: Draft): Effect.fn.Return<ReadonlyArray<ColumnMove>, S.SchemaError> {
-      return yield* S.decodeEffect(MovesJson)(draft.movesJson)
-    }, Effect.orDie),
-    takenBack: Effect.fnUntraced(function* (
-      draft: Draft
-    ): Effect.fn.Return<ReadonlyArray<MatchTakeBack>, S.SchemaError> {
-      return yield* S.decodeEffect(TakenBackJson)(draft.takenBackJson)
-    }, Effect.orDie),
-    matchColumn: dual(
-      5,
-      (
-        self: Draft,
-        actor: Member,
-        choice: { readonly field: Field; readonly column: O.Option<number> },
-        detail: string,
-        compare: CompareAtMatch
-      ) => matchColumn(actor, self, choice, detail, compare)
-    ),
-    reopen: dual(2, (self: Draft, actor: Member) => reopen(actor, self)),
-    table: dual(2, (self: Draft, organizationId: OrganizationId) => {
-      const perform: {
-        (draft: Draft): (organizationId: OrganizationId) => Effect.Effect<StagedTable>
-        (organizationId: OrganizationId, draft: Draft): Effect.Effect<StagedTable>
-      } = dual(
-        2,
-        Effect.fnUntraced(function* (
-          organizationId: OrganizationId,
-          draft: Draft
-        ): Effect.fn.Return<StagedTable, S.SchemaError> {
-          const state = yield* Ref.get(ref)
-          const head = yield* S.decodeEffect(StagedHeadJson)(draft.headJson)
-          const table: StagedTable = StagedTable.make(
-            {
-              ...head,
-              rows: O.match(A.findFirst(state.drafts, sameDraft(organizationId, draft.id)), {
-                onNone: A.empty,
-                onSome: (entry) => entry.rows
-              })
-            },
-            { disableChecks: true }
-          )
-          return table
-        }, Effect.orDie)
-      )
-      return perform(organizationId, self)
-    })
-  }
+        return table
+      }, Effect.orDie)
+    )
+    return perform(organizationId, self)
+  })
+  return { find, listOpen, remove, decisions, decide, choices, moves, takenBack, matchColumn, reopen, table }
 }

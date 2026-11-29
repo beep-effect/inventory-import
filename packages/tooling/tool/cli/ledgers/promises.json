@@ -1,8 +1,5 @@
 {
-  "apps/inventory/scripts/auth-schema.mjs": 2,
-  "apps/inventory/scripts/dev-accounts.mjs": 1,
   "apps/inventory/scripts/grid-keys.mjs": 23,
-  "apps/inventory/scripts/telemetry.mjs": 5,
   "apps/inventory/src/web/Workspace.component.tsx": 5,
   "apps/inventory/src/web/lib/Otlp.layer.ts": 2,
   "apps/inventory/src/web/web.main.tsx": 1,

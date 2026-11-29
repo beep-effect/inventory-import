@@ -15,11 +15,7 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { fieldsOf, MarkReading, readKeyMark, readMarks, readSchemaMark, NoTermRead } from "@beep/vocabulary/Pointer"
-import type { FieldMark, LiftPathRead } from "@beep/vocabulary/Pointer"
-import { ParentLink, RangeTarget } from "@beep/vocabulary/Model"
-import type { Vocabulary } from "@beep/vocabulary/Model"
+
 import * as A from "effect/Array"
 import { identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
@@ -29,6 +25,13 @@ import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import type { Vocabulary } from "@beep/vocabulary/Model"
+import { ParentLink, RangeTarget } from "@beep/vocabulary/Model"
+import type { FieldMark, LiftPathRead } from "@beep/vocabulary/Pointer"
+import { MarkReading, NoTermRead, fieldsOf, readKeyMark, readMarks, readSchemaMark } from "@beep/vocabulary/Pointer"
+
 import { $OntologyId } from "./internal/identity.ts"
 import { classOf, localOf, propertyOf, schemaTermOf, schemeOf, storesNoId } from "./internal/terms.ts"
 

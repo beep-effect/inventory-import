@@ -5,16 +5,19 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { identity } from "effect/Function"
 import * as Effect from "effect/Effect"
-import * as Tuple from "effect/Tuple"
+import { identity } from "effect/Function"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as O from "effect/Option"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $ReviewId } from "./internal/identity.ts"
 
 const $I = $ReviewId.create("ReviewDecision")

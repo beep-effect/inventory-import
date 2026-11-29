@@ -4,12 +4,15 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+
 import * as React from "react"
-import { Field, FieldDescription, FieldLabel } from "@inventory/ui/components/field"
-import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+
 import type { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
+import { Field, FieldDescription, FieldLabel } from "@inventory/ui/components/field"
+import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 
 /**
  * The person sees which sheet of the workbook was read and why, and can read another one. Renders nothing unless

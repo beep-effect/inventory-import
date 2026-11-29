@@ -4,18 +4,20 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
+
 import { RepoError } from "../../Cli.errors.ts"
+import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { literally } from "../../Sync.rules.ts"
-import { patchesFolder, readPatch } from "./Patches.schema.ts"
 import type { PatchHeader, PatchRead } from "./Patches.schema.ts"
-import type { ToolAnswer } from "../../Repo.service.ts"
+import { patchesFolder, readPatch } from "./Patches.schema.ts"
 
 /** One patch file: one defect. */
 export interface PatchFile {
@@ -182,7 +184,7 @@ export const inTempFolder = <Value, E, R>(
         return dir
       }),
       use,
-      (dir) => Effect.ignore(repo.remove(dir))
+      (dir) => Effect.ignore(repo.remove(dir), { log: "Debug", message: "A temporary folder could not be removed" })
     )
   })
 

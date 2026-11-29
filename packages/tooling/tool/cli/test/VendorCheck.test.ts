@@ -2,8 +2,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import { vendorCheck, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
+
 import { render } from "../src/Report.schema.ts"
+import { vendorCheck, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const commit = "c5cebd5c9de7077493cb9ccaaa18e1d4f73da0b0"

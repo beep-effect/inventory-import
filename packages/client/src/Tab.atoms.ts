@@ -8,14 +8,16 @@
  *
  * @packageDocumentation
  */
-import * as SecureRandom from "effect/crypto/SecureRandom"
+
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as Atom from "effect/reactivity/Atom"
 import type * as Scope from "effect/Scope"
-import { holdLock, waitForLock } from "./Locks.browser.ts"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Atom from "effect/reactivity/Atom"
+
 import type { LockRefused } from "./Locks.browser.ts"
+import { holdLock, waitForLock } from "./Locks.browser.ts"
 import { tabStorage, browserLocks } from "./Storage.browser.ts"
 
 /** Where a tab keeps its id: in the tab's own storage, which a reload of the tab keeps and a new tab does not. */

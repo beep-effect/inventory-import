@@ -12,31 +12,35 @@
  *
  * @packageDocumentation
  */
-import { Memory } from "@alchemy.run/better-auth/Memory"
-import * as Domain from "@alchemy.run/domain"
+
 import { describe, expect, it } from "@effect/vitest"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
-import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
-import type { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
-import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
-import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
-import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
-import { workerOn } from "../src/Models.host.ts"
+import * as HttpClient from "effect/http/HttpClient"
+
+import { Memory } from "@alchemy.run/better-auth/Memory"
+import * as Domain from "@alchemy.run/domain"
+
+import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
+import type { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import { NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
+import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
+
 import { memberPrefix, serverPrefix } from "../src/Model.route.ts"
+import { workerOn } from "../src/Models.host.ts"
 import { sessionsOver } from "../src/SignIn.layer.ts"
 import { usageLayerOptions } from "../src/Usage.host.ts"
-import { throughBinding, saidPerCall } from "./support/binding.ts"
+import { saidPerCall, throughBinding } from "./support/binding.ts"
 import { authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 
 /** A call taken: the receipt `TakeCall` answers with, which the viewer's refused check turns into a failure. */

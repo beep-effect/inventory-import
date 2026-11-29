@@ -7,11 +7,13 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
-import { isNode, nodesIn, readStatements, scanWords } from "./tryCode.ts"
+
 import type { Node, Statement, StatementsRead } from "./tryCode.ts"
+import { isNode, nodesIn, readStatements, scanWords } from "./tryCode.ts"
 
 /** The package whose one function holds the one `throw` a test double may need. */
 export const throwHelper = "@beep/test-throw"

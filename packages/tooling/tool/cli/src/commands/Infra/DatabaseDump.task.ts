@@ -13,7 +13,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -24,9 +24,12 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import type { RepoError } from "../../Cli.errors.ts"
 import { CloudflareId } from "./InfraSetup.task.ts"
 import { Workstation } from "./Workstation.service.ts"
-import type { RepoError } from "../../Cli.errors.ts"
 
 const $I = $RepoCliId.create("commands/Infra/DatabaseDump.rules")
 
@@ -344,7 +347,9 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
     .pipe(Effect.timeoutOption(`${exportMinutes} minutes`))
   const finished = O.exists(exported, (code) => code === 0)
   if (!finished) {
-    yield* fs.remove(file, { force: true }).pipe(Effect.ignore)
+    yield* fs
+      .remove(file, { force: true })
+      .pipe(Effect.ignore({ log: "Warn", message: "The unfinished dump file could not be removed" }))
     return yield* stop(
       O.match(exported, {
         onNone: () => `The export was stopped after ${exportMinutes} minutes and its file removed. No dump was taken.`,
@@ -352,7 +357,9 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
       })
     )
   }
-  yield* fs.chmod(file, 0o600).pipe(Effect.ignore)
+  yield* fs
+    .chmod(file, 0o600)
+    .pipe(Effect.ignore({ log: "Warn", message: "The dump file could not be made readable by its owner only" }))
   const dump = yield* fs
     .readFileString(file)
     .pipe(

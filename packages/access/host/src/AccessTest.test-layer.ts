@@ -2,34 +2,37 @@
  * TEST IDENTITY. There are no credentials: the `x-acting-as` header names a member, and a request without it acts
  * as `defaultMemberId`. Handler and database tests use it to run as a fixed actor. The Worker does not: it is given
  * `SessionIdentityLive` (SessionIdentity.adapter.ts), which reads the session cookie; the app's build checks this
- * layer is not in the Worker bundle (its scripts/check-production-identity.mjs), and its Auth.slow.test.ts checks
+ * layer is not in the Worker bundle (its `build identity` command), and its Auth.slow.test.ts checks
  * the header changes nothing there.
  *
  * `requireRole` (@inventory/kernel/Actor) is shared by both: role checks run on the server whichever identity is in place.
  *
  * @packageDocumentation
  */
+
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as Types from "effect/Types"
+import type * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import type * as HttpServerResponse from "effect/http/HttpServerResponse"
-import type * as Types from "effect/Types"
+
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
+import { accessMemory } from "@inventory/access-domain/Access.memory"
+import type { MemberDirectoryShape } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import { MemberId } from "@inventory/kernel/Ids"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
-import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import type * as Headers from "effect/http/Headers"
-import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import type { MemberDirectoryShape } from "@inventory/access-domain/Session/MemberDirectory.port"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
-import type { Activity } from "@inventory/kernel/Activity"
 import type { Member } from "@inventory/kernel/Member"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
 
 /** Who a request without the header acts as in a test. */

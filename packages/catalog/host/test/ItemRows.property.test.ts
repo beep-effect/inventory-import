@@ -6,18 +6,20 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
-import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { ItemInsert, ItemsPiece } from "@inventory/catalog-host/ImportRows"
-import { jsonPieces, pieceBytes } from "@inventory/catalog-host/Pieces"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { ItemInsert, ItemsPiece } from "@inventory/catalog-host/ImportRows"
+import { jsonPieces, pieceBytes } from "@inventory/catalog-host/Pieces"
 
 const runs = { arbitrary: { runs: 200 } }
 

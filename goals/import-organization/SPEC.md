@@ -38,6 +38,10 @@ shadcn components left out):
 Every own file meets IM-1 to IM-8, and `bun run check` fails on a file that does not, with the line to write or a
 `--fix`/`--write` that repairs it.
 
+Since 2026-11-29 the goal also carries the three formatter options Benjamin adopted beyond import order, because
+it owns `.oxfmtrc.json` and the oxfmt pin: Tailwind classes sorted, wrapped operators leading in the domain's rules
+and transition files, and each `package.json`'s scripts sorted.
+
 ## Non-goals
 
 - The vendored kit packages (each with a `vendor.json`) and the shadcn components keep their upstream's imports,
@@ -63,6 +67,9 @@ Every own file meets IM-1 to IM-8, and `bun run check` fails on a file that does
       named React import and an app `../` import (IM-4, IM-5, IM-7, IM-8), each shown by a test, in `laws imports`.
 - [ ] `laws boundaries` refuses a relative path out of its package (IM-6), shown by a test; the gallery imports its
       fixtures from `@inventory/review` and `/gallery/review` is seen on screen in `bun run dev`.
+- [ ] `.oxfmtrc.json` holds `sortTailwindcss`, the operator override for the domain's `*.rules.ts` and
+      `*.transition.ts`, and `sortPackageJson.sortScripts`, each landed in its own pull request, and `jsdoc` is unset;
+      `bun run format:check` passes.
 - [ ] `bun run check` passes on each pull request; the messy sample imported and seen on screen after the reformat.
 
 ## Decisions
@@ -74,3 +81,4 @@ Every own file meets IM-1 to IM-8, and `bun run check` fails on a file that does
 - [Round five: `@alchemy.run`, react-dom, re-exports, merging the rules](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-five-alchemyrun-react-dom-re-exports-merging-the-rules)
 - [Round six: after #130, the edit hook, `@/` paths, oxfmt pinned](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-six-after-130-the-edit-hook--paths-oxfmt-pinned)
 - [Round seven: React whole against the atoms rule, and IM-6's reach](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-seven-react-whole-against-the-atoms-rule-and-im-6s-reach)
+- [Formatter options: what oxfmt does beyond import order](../../explorations/ideal-architecture/decisions/2026-11-29-formatter-options-what-oxfmt-does-beyond-import-order.md)

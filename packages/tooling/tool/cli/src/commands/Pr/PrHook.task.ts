@@ -7,19 +7,21 @@
  *
  * @packageDocumentation
  */
-import { dual } from "effect/Function"
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+
 import { CheckedOut } from "./CheckedOut.service.ts"
 import { refusalFor } from "./PrHook.rules.ts"
 import { PrHookInput } from "./PrHook.schema.ts"
-import { needsBranch, pushesOf, pushRefusal } from "./PushHook.rules.ts"
+import { needsBranch, pushRefusal, pushesOf } from "./PushHook.rules.ts"
 
 const decodeInput = S.decodeUnknownOption(S.fromJsonString(PrHookInput))
 
@@ -84,4 +86,7 @@ export const prHookMain: Effect.Effect<void, never, Stdio.Stdio | CheckedOut> = 
     onNone: () => Effect.void,
     onSome: (said) => Stream.run(Stream.make(`${said}\n`), stdio.stdout())
   })
-}).pipe(Effect.ignoreCause, Effect.withSpan("Pr.prHookMain"))
+}).pipe(
+  Effect.ignoreCause({ log: "Debug", message: "The pull request hook failed; a hook never stops a command" }),
+  Effect.withSpan("Pr.prHookMain")
+)

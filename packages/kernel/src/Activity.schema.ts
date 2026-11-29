@@ -7,8 +7,10 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
+
 import { ActivityId, MemberId, OrganizationId } from "./Ids.id.ts"
 import { aboutClass, aboutPath, aboutProperty, noTerm } from "./Terms.rules.ts"
 import { DisplayName } from "./Text.schema.ts"

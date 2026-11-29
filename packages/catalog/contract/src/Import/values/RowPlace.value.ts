@@ -4,8 +4,10 @@
  *
  * @packageDocumentation
  */
-import * as Tuple from "effect/Tuple"
+
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Where a row stands by the person's own word. */

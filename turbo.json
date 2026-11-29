@@ -579,6 +579,23 @@
       ],
       "outputs": []
     },
+    // A failure dropped on purpose names its log level (`beep laws swallow`).
+    "//#swallow:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every collection is Effect's, never the native Map or Set, as a value or a type (`beep laws collections`).
     "//#collections:check": {
       "inputs": [
@@ -689,6 +706,22 @@
     "//#type-imports:check": {
       "inputs": [
         ".oxlintrc.type-imports.jsonc",
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**"
+      ],
+      "outputs": []
+    },
+    // The names in an import's braces are sorted, case first (`docs/standards/imports.md`, IM-3; oxlint's
+    // `sort-imports`, `.oxlintrc.sort-imports.jsonc`, from the root); `sort-imports:fix` repairs code.
+    "//#sort-imports:check": {
+      "inputs": [
+        ".oxlintrc.sort-imports.jsonc",
         ".gitignore",
         "bun.lock",
         "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",

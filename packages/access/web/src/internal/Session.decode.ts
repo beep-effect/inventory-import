@@ -5,8 +5,10 @@
  *
  * @packageDocumentation
  */
+
 import type * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
 import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 
 /**

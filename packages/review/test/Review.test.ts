@@ -1,30 +1,33 @@
-import { totalCells } from "@inventory/review/ReviewDraft"
-import { identity } from "effect/Function"
-import { defaultReviewWords } from "@inventory/review/ReviewWords"
-import { fixableBy, leftOutForKept } from "@inventory/review/ReviewDraft"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import { it as fx } from "@effect/vitest"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
 import { describe, expect, it } from "vitest"
-import { Act, CellMark, Entry, GroupPatches, GroupRows, Patch } from "@inventory/review/ReviewTypes"
+
+import { ReviewDecision, kept as keptPlace } from "@inventory/review/ReviewDecision"
+import { totalCells } from "@inventory/review/ReviewDraft"
+import { fixableBy, leftOutForKept } from "@inventory/review/ReviewDraft"
 import {
-  act,
-  actsOf,
   Action,
   OtherAnswer,
+  Primary,
+  act,
+  actsOf,
   appliedGroups,
-  choicesOf,
   choiceText,
+  choicesOf,
   confirmLine,
   count,
   emptyState,
   entries,
+  fromDraft,
   groupUse,
   heldCsv,
   heldLine,
@@ -32,27 +35,27 @@ import {
   nextProblem,
   otherAnswers,
   pickedChoice,
-  Primary,
   primary,
   proposing,
+  queue,
   reasonOf,
   restored,
-  queue,
-  sections,
   result,
   saved,
+  sections,
   shownWith,
   toDraft,
-  fromDraft,
   viewRows,
   visible,
   waitingGroups,
   weakGuess,
   whyWords
 } from "@inventory/review/ReviewDraft"
-import { kept as keptPlace, ReviewDecision } from "@inventory/review/ReviewDecision"
-import { Choice, Problem, ReviewRow, SavedDecisions } from "@inventory/review/ReviewTypes"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
+import { Act, CellMark, Entry, GroupPatches, GroupRows, Patch } from "@inventory/review/ReviewTypes"
+import { Choice, Problem, ReviewRow, SavedDecisions } from "@inventory/review/ReviewTypes"
+import { defaultReviewWords } from "@inventory/review/ReviewWords"
+
 import { columns, columnsUnmatched, makeRows, problemKinds, recheck } from "./fixtures/fabrication.ts"
 import { lineColumns, lineKinds, makeJobs, questionRows, recheckLine, reviewJobs } from "./fixtures/jobs.ts"
 

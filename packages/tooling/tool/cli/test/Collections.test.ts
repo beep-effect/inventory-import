@@ -4,13 +4,15 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+
+import { render } from "../src/Report.schema.ts"
 import { collections, collectionsSentence, collectionsSpec } from "../src/commands/Laws/Collections.check.ts"
 import { collectionPlaces } from "../src/commands/Laws/internal/collectionsCode.ts"
 import { readListed } from "../src/commands/Laws/internal/listed.ts"
-import { render } from "../src/Report.schema.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
 const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n */\n"

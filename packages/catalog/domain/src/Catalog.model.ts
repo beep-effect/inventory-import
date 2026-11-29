@@ -11,21 +11,27 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { DraftRows, DraftRowsLive } from "./Draft/DraftRows.projection.ts"
 import { ImportActs, ImportActsLive } from "./Draft/ImportActs.stream.ts"
+import { ImportReview, ImportReviewLive } from "./Draft/ImportReview.query.ts"
 import { Group } from "./Group/Group.aggregate.ts"
 import * as GroupState from "./Group/Group.state.ts"
 import { inForce } from "./Group/Group.state.ts"
 import { GroupEvent } from "./Group/events/GroupEvent.union.ts"
 import { Import } from "./Import/Import.aggregate.ts"
-import { ImportEvent } from "./Import/events/ImportEvent.union.ts"
 import * as ImportState from "./Import/Import.state.ts"
 import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
+import { ImportEvent } from "./Import/events/ImportEvent.union.ts"
 import { Item } from "./Item/Item.aggregate.ts"
-import { ItemEvent } from "./Item/events/ItemEvent.union.ts"
 import { ItemRows, ItemRowsLive } from "./Item/ItemRows.projection.ts"
+import { ItemEvent } from "./Item/events/ItemEvent.union.ts"
 import { Deciding } from "./Review/Deciding.decision.ts"
 import { DecidingGroup } from "./Review/DecidingGroup.decision.ts"
 import { Undoing } from "./Review/Undoing.decision.ts"
@@ -33,8 +39,6 @@ import { UndoingGroup } from "./Review/UndoingGroup.decision.ts"
 import { Row } from "./Row/Row.aggregate.ts"
 import * as RowState from "./Row/Row.state.ts"
 import { RowEvent } from "./Row/events/RowEvent.union.ts"
-import { dual } from "effect/Function"
-import * as Layer from "effect/Layer"
 
 // What the invariants below are said in. An invariant of the model is searched, never proved: Verify runs it as it is
 // written and does not read its code, so it may call these. A relation is proved, so the two relations call nothing.
@@ -161,6 +165,7 @@ export class Catalog extends Domain.Model(
     views: [ImportStatus],
     streams: [ImportActs],
     projections: [ItemRows, DraftRows],
+    queries: [ImportReview],
     relations: {
       // A row that was decided belongs to the organization of its import.
       ARowBelongsToItsImportsOrganization: Domain.Relation({
@@ -256,11 +261,17 @@ export class Catalog extends Domain.Model(
 ) {}
 
 /**
- * What the model's blocks need to be hosted, merged: the validators of `ImportStatus` and `ImportActs`, and the
- * handlers of its two projections, `ItemRows` and `DraftRows`. A host gives it to `Catalog.layer` with the kernel's
- * `SessionLookup`, an `ItemRowStore` and a `DraftStore`.
+ * What the model's blocks need to be hosted, merged: the validators of `ImportStatus` and `ImportActs`, the handlers
+ * of its two projections, `ItemRows` and `DraftRows`, and of its query, `ImportReview`. A host gives it to
+ * `Catalog.layer` with the kernel's `SessionLookup`, an `ItemRowStore` and a `DraftStore`.
  *
  * @category layers
  * @since 0.0.0
  */
-export const CatalogHandlers = Layer.mergeAll(ImportStatusLive, ImportActsLive, ItemRowsLive, DraftRowsLive)
+export const CatalogHandlers = Layer.mergeAll(
+  ImportStatusLive,
+  ImportActsLive,
+  ItemRowsLive,
+  DraftRowsLive,
+  ImportReviewLive
+)

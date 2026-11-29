@@ -11,6 +11,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -20,21 +21,23 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
+
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+
 import type { TakenBack } from "../Import/values/TakenBack.value.ts"
 import type { RowKey } from "../values/RowKey.id.ts"
 import type {
   DecisionRow,
   DraftCompared,
   DraftFact,
-  DraftPlace,
   DraftStoreShape,
   DraftWrite,
   HistoryRow,
   InputPlace
 } from "./DraftStore.port.ts"
-import { DraftStore } from "./DraftStore.port.ts"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { DraftPlace, DraftRead, DraftStore } from "./DraftStore.port.ts"
 
 /**
  * What the drafts in memory hold, each by its import: the facts written, each row's decision, the history of acts on
@@ -85,6 +88,12 @@ const noFile: DraftCompared = {
   createdIds: [],
   suggestions: []
 }
+
+/** Where an import nothing was written for stands: as staged. */
+const asStaged = DraftPlace.make({ change: 0, standing: "open" })
+
+/** The rows of an import, by their key, so a read answers them in one order. */
+const byRow = Order.mapInput(Order.String, (row: DecisionRow): string => row.row)
 
 /** The mark a write leaves: its event's stream and number, as the D1 marker row is keyed. */
 const markOf = (place: InputPlace): string => `${place.stream}:${place.seq}`
@@ -215,7 +224,21 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
     ): Effect.fn.Return<void> {
       yield* Ref.update(ref, (state) => A.reduce(writes, state, writeOnce))
     })
-    return DraftStore.of({ organizationOf, facts, compared, write })
+    const read: DraftStoreShape["read"] = Effect.fn("DraftStore.read")(function* (
+      importId: string
+    ): Effect.fn.Return<DraftRead> {
+      const state = yield* Ref.get(ref)
+      const rows = O.match(HashMap.get(state.decisions, importId), {
+        onNone: A.empty<DecisionRow>,
+        onSome: (rows) => rows.pipe(HashMap.values, A.fromIterable, A.sort(byRow))
+      })
+      return DraftRead.make({
+        decisions: rows,
+        takenBack: O.match(HashMap.get(state.takenBack, importId), { onNone: A.empty<TakenBack>, onSome: identity }),
+        place: O.match(HashMap.get(state.places, importId), { onNone: () => asStaged, onSome: identity })
+      })
+    })
+    return DraftStore.of({ organizationOf, facts, compared, read, write })
   })
 )
 

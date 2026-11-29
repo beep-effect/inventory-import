@@ -7,17 +7,19 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import * as A from "effect/Array"
-import { Subscribe } from "@tanstack/react-table"
+
 import type { ReactTable, RowData } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import { CopyIcon, EraserIcon, ScissorsIcon, Trash2Icon } from "lucide-react"
 import * as React from "react"
 import { toast } from "sonner"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { ContextMenuState } from "@inventory/ui/components/data-grid/data-grid-types"
-
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,7 +27,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@inventory/ui/components/dropdown-menu"
-import { CopyIcon, ScissorsIcon, EraserIcon, Trash2Icon } from "lucide-react"
 
 interface DataGridContextMenuProps<TData extends RowData> {
   table: ReactTable<DataGridFeatures, TData, unknown>

@@ -4,15 +4,17 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import { dual, identity } from "effect/Function"
 import * as Eq from "effect/Equal"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
+import type { Draft, LinePick, RowDecision, Stepped, Waiting } from "../Draft.state.ts"
 import { DraftEffect, Keep, Said, eachDecision, hasDecision, only, sameDecision } from "../Draft.state.ts"
 import { Side } from "../Draft.state.ts"
-import type { Draft, LinePick, RowDecision, Stepped, Waiting } from "../Draft.state.ts"
-import { datesOf } from "./draftParts.ts"
+import type { Book } from "./draftHolds.ts"
 import {
   editing,
   flying,
@@ -29,9 +31,9 @@ import {
   shownSide,
   sidesOf
 } from "./draftHolds.ts"
-import type { Book } from "./draftHolds.ts"
 import { withSides } from "./draftLines.ts"
 import { againstImport, decisionsIn, joined, leaving, saidByImport } from "./draftNaming.ts"
+import { datesOf } from "./draftParts.ts"
 import { sending } from "./draftSends.ts"
 
 // -- The person's own presses ----------------------------------------------------------------------------------------

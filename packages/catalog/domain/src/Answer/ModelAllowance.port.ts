@@ -5,14 +5,18 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { CurrentActor } from "@inventory/kernel/Actor"
+
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Ref from "effect/Ref"
-import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { CurrentActor } from "@inventory/kernel/Actor"
+
 import { CatalogModelPurpose } from "./values/CatalogModelPurpose.value.ts"
 
 /** The two answers to taking a call. */

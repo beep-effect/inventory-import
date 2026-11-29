@@ -1,16 +1,19 @@
-import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import { makeTable } from "./support/Table.twin.ts"
-import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
-import { filterFixture } from "./support/Filter.fixture.ts"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { afterEach, expect, it, vi } from "vitest"
+
 import { location } from "@inventory/ui/Route"
+import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
+import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { dataTableAtoms, dataTableStore } from "@inventory/ui/hooks/use-data-table"
 
+import { filterFixture } from "./support/Filter.fixture.ts"
 import { HistoryWindow } from "./support/History.twin.ts"
+import { makeTable } from "./support/Table.twin.ts"
 
 const config = createDataTableConfig({
   columns: { name: { variant: "text" }, category: { variant: "select" } },
@@ -19,7 +22,20 @@ const config = createDataTableConfig({
 
 const startAddress = "https://inventory.test/items?page=3"
 
-const table = (start: string, tableConfig: Parameters<typeof dataTableStore>[0]["config"]) => {
+type TableConfig = Parameters<typeof dataTableStore>[0]["config"]
+
+/** A table over a stubbed browser window: its store, the address it writes, and how to end it. */
+interface Table {
+  readonly store: ReturnType<typeof dataTableStore>
+  readonly query: () => string
+  readonly address: () => string
+  readonly dispose: () => void
+}
+
+const table: {
+  (tableConfig: TableConfig): (start: string) => Table
+  (start: string, tableConfig: TableConfig): Table
+} = dual(2, (start: string, tableConfig: TableConfig): Table => {
   const browser = new HistoryWindow(start)
   vi.stubGlobal("window", browser)
   const registry = AtomRegistry.make({ defaultIdleTTL: 400 })
@@ -36,7 +52,7 @@ const table = (start: string, tableConfig: Parameters<typeof dataTableStore>[0][
     address: () => browser.location.href,
     dispose: () => registry.dispose()
   }
-}
+})
 
 afterEach(() => {
   vi.useRealTimers()

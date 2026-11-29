@@ -3,10 +3,12 @@
  *
  * @packageDocumentation
  */
+
 import { expect, it } from "@effect/vitest"
-import * as Effect from "effect/Effect"
 import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
 import { mayCreateAccount, signUpOfferOf } from "@inventory/access-domain/Session/SignUp.rules"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"

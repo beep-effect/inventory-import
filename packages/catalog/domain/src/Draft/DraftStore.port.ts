@@ -9,16 +9,20 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+
 import { Columns } from "../Import/values/Columns.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { Change } from "../values/Change.value.ts"
@@ -375,6 +379,45 @@ export declare namespace DraftWrite {
 }
 
 /**
+ * **Details**
+ *
+ * What `DraftRows` has written of one import, as `ImportReview` reads it: every row that holds a decision, as it reads
+ * now, the parts its matches took back, and its place. An import nothing was written for yet reads as staged: no row,
+ * nothing taken back, change 0, open.
+ *
+ * **Gotchas**
+ *
+ * `place` carries no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class DraftRead extends S.Opaque<DraftRead, { readonly brand: unique symbol }>()(
+  S.Struct({
+    decisions: S.Array(DecisionRow).pipe(
+      S.annotateKey({ description: "Every row that holds a decision, as it reads" })
+    ),
+    takenBack: S.Array(TakenBack).pipe(S.annotateKey({ description: "The parts the import's matches took back" })),
+    place: DraftPlace
+  }).annotate({
+    description: "What is written of one import's review: its rows, what its matches took back, its place"
+  })
+) {}
+/**
+ * The encoded side of `DraftRead`: the same fields.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace DraftRead {
+  export interface Encoded {
+    readonly decisions: ReadonlyArray<DecisionRow.Encoded>
+    readonly takenBack: ReadonlyArray<TakenBack.Encoded>
+    readonly place: DraftPlace.Encoded
+  }
+}
+
+/**
  * What an import's review is compared against when a match is read: its staged file, the organization's stored items
  * under the file's keys, the rows the import itself created, and its suggestions.
  *
@@ -401,6 +444,8 @@ export interface DraftStoreShape {
   readonly facts: (importId: ImportKey) => Effect.Effect<ReadonlyArray<DraftFact>>
   /** What the import's review is compared against. */
   readonly compared: (importId: ImportKey) => Effect.Effect<DraftCompared>
+  /** What is written of the import: its rows, what its matches took back, its place; as staged when nothing is. */
+  readonly read: (importId: ImportKey) => Effect.Effect<DraftRead>
   /** Writes one import's writes, in order, each at most once by its place. */
   readonly write: (writes: ReadonlyArray<DraftWrite>) => Effect.Effect<void>
 }

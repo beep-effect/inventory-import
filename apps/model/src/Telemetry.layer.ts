@@ -17,7 +17,7 @@
  *
  * @packageDocumentation
  */
-import { layerOtlp } from "alchemy/Telemetry"
+
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -25,6 +25,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+
+import { layerOtlp } from "alchemy/Telemetry"
 
 /**
  * The stage's collector as the stack hands it to this Worker: its base address, to which each signal's OTLP path is

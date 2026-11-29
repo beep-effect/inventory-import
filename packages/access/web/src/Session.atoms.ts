@@ -13,9 +13,28 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import { identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { betterAuthClient } from "@beep/better-auth/Client"
-import { Credentials } from "@beep/better-auth/ClientSchema"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import { Credentials } from "@beep/better-auth/ClientSchema"
+
+import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
+import { actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
+import type { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { forgetReads } from "@inventory/client/Api"
 import { forgetEarly } from "@inventory/client/Early"
 import { request } from "@inventory/client/Http"
@@ -26,27 +45,12 @@ import {
   memberOfAnswer,
   settledBeforeOwnSwitch
 } from "@inventory/client/MemberAtoms"
-import { leaveApp, navigate } from "@inventory/ui/Route"
-import { sharedStorage, tabStorage } from "@inventory/client/Storage"
-import { actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
-import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
-import type { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
-import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import type { Member } from "@inventory/kernel/Member"
-import * as A from "effect/Array"
-import { identity } from "effect/Function"
-import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as Effect from "effect/Effect"
-import * as Fiber from "effect/Fiber"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
-import * as HttpClientError from "effect/http/HttpClientError"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
-import * as Atom from "effect/reactivity/Atom"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { $AccessWebId } from "./internal/identity.ts"
 import { failureOf } from "@inventory/client/SayError"
+import { sharedStorage, tabStorage } from "@inventory/client/Storage"
+import type { Member } from "@inventory/kernel/Member"
+import { leaveApp, navigate } from "@inventory/ui/Route"
+
+import { $AccessWebId } from "./internal/identity.ts"
 
 const $I = $AccessWebId.create("Session")
 
@@ -412,7 +416,9 @@ export const switchOrganization = Atom.fn((organizationId: string, get) =>
       get.set(switchingTo, O.some(organizationId))
       get.refresh(session)
       // A session that cannot be read now is asked again by itself, and the switch is taken up then.
-      return AtomRegistry.getResult(get.registry, session, { suspendOnWaiting: true }).pipe(Effect.ignore)
+      return AtomRegistry.getResult(get.registry, session, { suspendOnWaiting: true }).pipe(
+        Effect.ignore({ log: "Debug", message: "The session could not be read after a switch; it is asked again" })
+      )
     })
   )
 )
@@ -427,7 +433,7 @@ export const signInAs = (account: {
   readonly password: string
 }): Effect.Effect<void, BetterAuthRefused> =>
   betterAuthClient.signOut.pipe(
-    Effect.ignore,
+    Effect.ignore({ log: "Warn", message: "Signing out before signing in as another account was refused" }),
     Effect.andThen(betterAuthClient.signIn(Credentials.make(account))),
     Effect.andThen(
       Effect.sync(() => {

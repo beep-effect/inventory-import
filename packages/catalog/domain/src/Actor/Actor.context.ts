@@ -7,11 +7,14 @@
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import * as Domain from "@alchemy.run/domain"
+
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { Role } from "@inventory/kernel/Role"
 import { absentAsNone } from "@inventory/kernel/Wire"
-import * as S from "effect/Schema"
 
 /** The text of a kernel id: at most 64 characters, as the kernel bounds it. */
 const IdText = S.String.check(S.isMaxLength(64))
