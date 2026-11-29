@@ -12,14 +12,15 @@ import type * as M3 from "../src/Import/values/FieldColumns.value.ts"
 import type * as M4 from "../src/Import/values/OutOfForce.value.ts"
 import type * as M5 from "../src/Import/values/TakenBack.value.ts"
 import type * as M6 from "../src/Item/Item.state.ts"
-import type * as M7 from "../src/Item/ItemText.schema.ts"
-import type * as M8 from "../src/Item/commands/CreateItem.command.ts"
-import type * as M9 from "../src/Item/commands/ItemCommand.union.ts"
-import type * as M10 from "../src/Item/commands/RemoveItem.command.ts"
-import type * as M11 from "../src/Item/commands/RestoreItem.command.ts"
-import type * as M12 from "../src/Item/events/ItemEvent.union.ts"
-import type * as M13 from "../src/Review/Review.rules.ts"
-import type * as M14 from "../src/values/ModelAvailability.value.ts"
+import type * as M7 from "../src/Item/ItemRowStore.port.ts"
+import type * as M8 from "../src/Item/ItemText.schema.ts"
+import type * as M9 from "../src/Item/commands/CreateItem.command.ts"
+import type * as M10 from "../src/Item/commands/ItemCommand.union.ts"
+import type * as M11 from "../src/Item/commands/RemoveItem.command.ts"
+import type * as M12 from "../src/Item/commands/RestoreItem.command.ts"
+import type * as M13 from "../src/Item/events/ItemEvent.union.ts"
+import type * as M14 from "../src/Review/Review.rules.ts"
+import type * as M15 from "../src/values/ModelAvailability.value.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
@@ -39,19 +40,24 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M6.Removed.Encoded>().toEqualTypeOf<typeof M6.Removed.Encoded>()
     expectTypeOf<M6.State.Encoded>().toEqualTypeOf<typeof M6.State.Encoded>()
     expectTypeOf<M6.Stored.Encoded>().toEqualTypeOf<typeof M6.Stored.Encoded>()
-    expectTypeOf<M7.ConfirmKey.Encoded>().toEqualTypeOf<typeof M7.ConfirmKey.Encoded>()
-    expectTypeOf<M7.Fields.Encoded>().toEqualTypeOf<typeof M7.Fields.Encoded>()
-    expectTypeOf<M7.OrganizationKey.Encoded>().toEqualTypeOf<typeof M7.OrganizationKey.Encoded>()
-    expectTypeOf<M7.SkuKey.Encoded>().toEqualTypeOf<typeof M7.SkuKey.Encoded>()
-    expectTypeOf<M7.SourcePart.Encoded>().toEqualTypeOf<typeof M7.SourcePart.Encoded>()
-    expectTypeOf<M7.SourceRow.Encoded>().toEqualTypeOf<typeof M7.SourceRow.Encoded>()
-    expectTypeOf<M7.Version.Encoded>().toEqualTypeOf<typeof M7.Version.Encoded>()
-    expectTypeOf<M8.Outcome.Encoded>().toEqualTypeOf<typeof M8.Outcome.Encoded>()
-    expectTypeOf<M9.ItemCommand.Encoded>().toEqualTypeOf<typeof M9.ItemCommand.Encoded>()
-    expectTypeOf<M10.Outcome.Encoded>().toEqualTypeOf<typeof M10.Outcome.Encoded>()
+    expectTypeOf<M7.ItemInstance.Encoded>().toEqualTypeOf<typeof M7.ItemInstance.Encoded>()
+    expectTypeOf<M7.ItemRow.Encoded>().toEqualTypeOf<typeof M7.ItemRow.Encoded>()
+    expectTypeOf<M7.ItemRowWrite.Encoded>().toEqualTypeOf<typeof M7.ItemRowWrite.Encoded>()
+    expectTypeOf<M7.ReplacedCopy.Encoded>().toEqualTypeOf<typeof M7.ReplacedCopy.Encoded>()
+    expectTypeOf<M7.WritePlace.Encoded>().toEqualTypeOf<typeof M7.WritePlace.Encoded>()
+    expectTypeOf<M8.ConfirmKey.Encoded>().toEqualTypeOf<typeof M8.ConfirmKey.Encoded>()
+    expectTypeOf<M8.Fields.Encoded>().toEqualTypeOf<typeof M8.Fields.Encoded>()
+    expectTypeOf<M8.OrganizationKey.Encoded>().toEqualTypeOf<typeof M8.OrganizationKey.Encoded>()
+    expectTypeOf<M8.SkuKey.Encoded>().toEqualTypeOf<typeof M8.SkuKey.Encoded>()
+    expectTypeOf<M8.SourcePart.Encoded>().toEqualTypeOf<typeof M8.SourcePart.Encoded>()
+    expectTypeOf<M8.SourceRow.Encoded>().toEqualTypeOf<typeof M8.SourceRow.Encoded>()
+    expectTypeOf<M8.Version.Encoded>().toEqualTypeOf<typeof M8.Version.Encoded>()
+    expectTypeOf<M9.Outcome.Encoded>().toEqualTypeOf<typeof M9.Outcome.Encoded>()
+    expectTypeOf<M10.ItemCommand.Encoded>().toEqualTypeOf<typeof M10.ItemCommand.Encoded>()
     expectTypeOf<M11.Outcome.Encoded>().toEqualTypeOf<typeof M11.Outcome.Encoded>()
-    expectTypeOf<M12.ItemEvent.Encoded>().toEqualTypeOf<typeof M12.ItemEvent.Encoded>()
-    expectTypeOf<M13.RivalStanding.Encoded>().toEqualTypeOf<typeof M13.RivalStanding.Encoded>()
-    expectTypeOf<M14.ModelAvailability.Encoded>().toEqualTypeOf<typeof M14.ModelAvailability.Encoded>()
+    expectTypeOf<M12.Outcome.Encoded>().toEqualTypeOf<typeof M12.Outcome.Encoded>()
+    expectTypeOf<M13.ItemEvent.Encoded>().toEqualTypeOf<typeof M13.ItemEvent.Encoded>()
+    expectTypeOf<M14.RivalStanding.Encoded>().toEqualTypeOf<typeof M14.RivalStanding.Encoded>()
+    expectTypeOf<M15.ModelAvailability.Encoded>().toEqualTypeOf<typeof M15.ModelAvailability.Encoded>()
   })
 })
