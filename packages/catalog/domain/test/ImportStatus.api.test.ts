@@ -35,6 +35,7 @@ import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { ImportNotFound, NoImportThere } from "../src/Import/Import.rejection.ts"
 import * as ImportState from "../src/Import/Import.state.ts"
 import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
+import { draftRowsMemory } from "../src/Draft/DraftStore.memory.ts"
 import { itemRowsMemory } from "../src/Item/ItemRowStore.memory.ts"
 import { columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
 import { noSession, sessionAs } from "./session.ts"
@@ -94,7 +95,8 @@ const hosted = Effect.gen(function* () {
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(InMemory.make().layer),
       Layer.provide(record),
-      Layer.provide(itemRowsMemory)
+      Layer.provide(itemRowsMemory),
+      Layer.provide(draftRowsMemory)
     )
   )
   const clientsAs = Effect.fnUntraced(function* (session: Layer.Layer<Session>) {
@@ -221,8 +223,8 @@ describe("ImportStatus, read in process through Session", () => {
             opening: 0,
             seen: 1,
             madeOn: 1,
-            patch: '{"accept":"unit"}',
-            rows: "row-2,row-3",
+            patch: '[{"kind":"accept","column":"unitCost","lift":false}]',
+            rows: '[["row-2","row-3"]]',
             count: 2,
             label: "2 fixes accepted"
           },
