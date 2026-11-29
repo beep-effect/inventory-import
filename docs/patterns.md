@@ -215,6 +215,13 @@ start({ file, onEnd })                    // returns at once; `onEnd` hears how 
   reader worker's own files, fetched only when a file is chosen. Both are this repository's own packages: no
   third-party parser runs in the browser. `@beep/xlsx` reads the archive and its XML with Effect's `Zip` and `Xml`,
   expands no entity, and stops a file that unpacks past 64 MB.
+- **The downloads.** The two files of rows not imported, the review's (`heldCsv`) and the Result step's
+  (`notImportedCsv`), are written by `@beep/csv`'s `Csv.stringify`: commas, CRLF after every line and the last,
+  a cell quoted only when it holds a comma, a quote, a line break or a leading byte-order mark, a byte-order mark
+  first so a spreadsheet reads UTF-8, and no formula guard, so a cell starting `=`, `+`, `-` or `@` is the text the
+  file had (Benjamin, 2026-11-29). The writer brings the reader's engine with it, so each button fetches it at the
+  press as a chunk of its own (about 45 KB, 19 KB compressed); never import `heldCsv` or `NotImported.rules` from a
+  module the page loads.
 - **Progress.** A CSV is parsed in pieces of 256 KiB (`Csv.parseBytesInPiecesResult`), giving the same rows, Notes and
   delimiter as parsing it at once (`packages/catalog/web/test/csvDifferential.test.ts`, every piece size from 5 characters), with a row
   estimate from how much text is read; a workbook says "Opening the file" while every sheet is counted, then reads the

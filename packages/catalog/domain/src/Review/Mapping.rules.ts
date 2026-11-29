@@ -12,15 +12,16 @@ import * as Str from "effect/String"
 
 import {
   ColumnMatch,
-  MappingChoice,
   matchedByHeading,
   matchedByPerson,
   notMatched
-} from "@inventory/catalog-contract/Import/Mapping.read"
+} from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { MatchHow } from "@inventory/catalog-contract/Import/values/MatchHow.value"
-import { StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 

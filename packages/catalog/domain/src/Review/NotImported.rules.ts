@@ -7,7 +7,10 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Str from "effect/String"
+
+import { Csv } from "@beep/csv/Csv"
+import { CsvWriteOptions } from "@beep/csv/CsvOptions"
+import type { CsvRecord } from "@beep/csv/CsvTable"
 
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 
@@ -15,7 +18,12 @@ import { shownAt } from "./CellRules.rules.ts"
 import { keepSome } from "./Mapping.rules.ts"
 import { rowPlace } from "./Review.rules.ts"
 
-const csvCell = (cell: string): string => (/[",\r\n]/.test(cell) ? `"${Str.replaceAll('"', '""')(cell)}"` : cell)
+/**
+ * How a file of rows that did not get in is spelled: commas, CRLF after every line, a cell quoted only when it must be,
+ * and a byte-order mark so a spreadsheet reads it as UTF-8. No formula guard: every cell is the text the file had
+ * (Benjamin, 2026-11-29).
+ */
+const downloadCsvOptions: CsvWriteOptions = CsvWriteOptions.make({ bom: true, formulaGuard: "none" })
 
 /**
  * The rows that are not in the system, with the reason for each, as a CSV the person can open: the file's own
@@ -25,7 +33,7 @@ const csvCell = (cell: string): string => (/[",\r\n]/.test(cell) ? `"${Str.repla
  *
  * @example
  * notImportedCsv({ table, rows: [{ rowNumber: 9, label: O.none(), reason: "No name" }] })
- * // "sku,name,Row,Why it was not imported\r\nZZZ-0003,,9,Name is empty."
+ * // "\uFEFFsku,name,Row,Why it was not imported\r\nZZZ-0003,,9,Name is empty.\r\n"
  */
 export const notImportedCsv = (input: {
   readonly table: StagedTable
@@ -35,17 +43,18 @@ export const notImportedCsv = (input: {
     readonly reason: string
   }>
 }): string => {
-  const head = [...A.map(input.table.columns, (column) => column.label), "Row", "Why it was not imported"]
+  const head: CsvRecord = A.appendAll(
+    A.map(input.table.columns, (column) => column.label),
+    ["Row", "Why it was not imported"] as const
+  )
   const byNumber = R.fromEntries(A.map(input.table.rows, (row) => [`${row.rowNumber}`, row] as const))
   const body = keepSome(input.rows, (held) =>
-    O.map(R.get(byNumber, `${held.rowNumber}`), (row) => [
-      ...A.map(input.table.columns, (column) => shownAt(row, column.index)),
-      rowPlace(held),
-      held.reason
-    ])
+    O.map(R.get(byNumber, `${held.rowNumber}`), (row): CsvRecord =>
+      A.appendAll(
+        A.map(input.table.columns, (column) => shownAt(row, column.index)),
+        [rowPlace(held), held.reason] as const
+      )
+    )
   )
-  return A.join(
-    A.map([head, ...body], (cells) => A.join(A.map(cells, csvCell), ",")),
-    "\r\n"
-  )
+  return Csv.stringify({ records: [head, ...body] }, downloadCsvOptions)
 }

@@ -30,7 +30,7 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -38,12 +38,10 @@ import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.mode
 import type { DraftRowsState } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftCompared } from "@inventory/catalog-domain/Draft/DraftStore.port"
-import {
-  DecisionRow,
-  DraftPlace,
-  DraftUploadActivity,
-  HistoryRow
-} from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
+import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
+import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
+import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"

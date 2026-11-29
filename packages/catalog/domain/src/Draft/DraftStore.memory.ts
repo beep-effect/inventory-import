@@ -28,18 +28,17 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 
 import type { TakenBack } from "../Import/values/TakenBack.value.ts"
 import type { RowKey } from "../values/RowKey.id.ts"
-import type {
-  DecisionRow,
-  DraftCompared,
-  DraftFact,
-  DraftStart,
-  DraftStoreShape,
-  DraftUploadActivity,
-  DraftWrite,
-  HistoryRow,
-  InputPlace
-} from "./DraftStore.port.ts"
-import { DraftPlace, DraftRead, DraftStore } from "./DraftStore.port.ts"
+import type { DraftCompared, DraftStoreShape } from "./DraftStore.port.ts"
+import { DraftStore } from "./DraftStore.port.ts"
+import type { DecisionRow } from "./values/DecisionRow.value.ts"
+import type { DraftFact } from "./values/DraftFact.value.ts"
+import type { DraftStart } from "./values/DraftStart.value.ts"
+import type { DraftUploadActivity } from "./values/DraftUploadActivity.value.ts"
+import { DraftPlace } from "./values/DraftPlace.value.ts"
+import { DraftRead } from "./values/DraftRead.value.ts"
+import type { DraftWrite } from "./values/DraftWrite.value.ts"
+import type { HistoryRow } from "./values/HistoryRow.value.ts"
+import type { InputPlace } from "./values/InputPlace.value.ts"
 
 /**
  * What each draft holds in memory: its start and upload Activity, facts, row decisions, acts in the order written,

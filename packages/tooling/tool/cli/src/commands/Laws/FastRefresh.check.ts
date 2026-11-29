@@ -4,10 +4,10 @@
  * its file exports nothing but components; a file that also exports an atom, a constant or a helper reloads the page
  * and loses what the person typed. The rule is oxlint's `react/only-export-components`, an error, run over our own
  * screen code from the root (`.oxlintrc.fast-refresh.jsonc`): the app's `src/web`, and the four packages the build
- * names as having screens (`screenPackages` in `apps/inventory/vite.config.ts`: `packages/ui`, `packages/review`,
+ * names as having screens (`screenPackages` in `apps/inventory/vite.config.ts`: `packages/foundation/ui-system/ui`, `packages/review`,
  * `packages/access/web`, `packages/catalog/web`), each under `src/`.
  *
- * Not read: the registry's components and hooks under `packages/ui/src/components/` and `packages/ui/src/hooks/`,
+ * Not read: the registry's components and hooks under `packages/foundation/ui-system/ui/src/components/` and `packages/foundation/ui-system/ui/src/hooks/`,
  * whose exports their registry sets (a component beside its `cva` variants, a hook beside its provider): 22 places
  * in 17 files on 2026-11-23, which a later `shadcn add` would put back. Benjamin chose this ("Skip registry folders",
  * 2026-11-23) for this rule alone: the readonly and dual laws still read those folders.
@@ -47,14 +47,17 @@ export const fastRefreshLedger = `${ledgersFolder}/fast-refresh.json`
 /** The folders of screen code that are read, from the root. */
 export const screenFolders: ReadonlyArray<string> = [
   "apps/inventory/src/web/",
-  "packages/ui/src/",
+  "packages/foundation/ui-system/ui/src/",
   "packages/review/src/",
   "packages/access/web/src/",
   "packages/catalog/web/src/"
 ]
 
 /** What is not read inside them: the registry's components and hooks, whose exports their registry sets. */
-export const fastRefreshLeftOut: ReadonlyArray<string> = ["packages/ui/src/components/", "packages/ui/src/hooks/"]
+export const fastRefreshLeftOut: ReadonlyArray<string> = [
+  "packages/foundation/ui-system/ui/src/components/",
+  "packages/foundation/ui-system/ui/src/hooks/"
+]
 
 const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 

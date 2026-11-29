@@ -26,14 +26,10 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  ConfirmRequest,
-  RowDecision,
-  SaveRequest,
-  decisionFromFlags
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportNotFound, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision, decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"

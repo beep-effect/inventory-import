@@ -37,10 +37,12 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { ColumnMatch, MappingChoice, UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
-import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
@@ -56,8 +58,11 @@ import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { carryDecisions, itemsOfRow, needsAtStart, review, ruleFixes } from "../Review/Review.rules.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { DraftRows } from "./DraftRows.projection.ts"
-import { DecisionRow, DraftFact, DraftPlace, DraftStore } from "./DraftStore.port.ts"
+import { DraftStore } from "./DraftStore.port.ts"
 import { choicesAt } from "./ReviewChoices.rules.ts"
+import { DecisionRow } from "./values/DecisionRow.value.ts"
+import { DraftFact } from "./values/DraftFact.value.ts"
+import { DraftPlace } from "./values/DraftPlace.value.ts"
 
 /**
  * How far an import's review is: the rows that needed the person when the file was staged, and now, by outcome.

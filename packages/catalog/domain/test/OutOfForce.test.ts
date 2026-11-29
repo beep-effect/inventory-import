@@ -22,19 +22,20 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type { RowDecisionFlags, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ConfirmRequest, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ColumnMove } from "@inventory/catalog-contract/Import/Mapping.read"
-import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import type { CompareAtMatch, GroupMade, OwnMade } from "@inventory/catalog-domain/Import/Rematch.rules"
+import type { CompareAtMatch } from "@inventory/catalog-domain/Import/Rematch.rules"
 import {
-  DecisionsMade,
   columnsAtOf,
   comparisonsChanged,
   outOfForce,
@@ -46,11 +47,13 @@ import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMa
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { MatchingColumns, readAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+import type { GroupMade, OwnMade } from "@inventory/catalog-domain/Import/values/DecisionsMade.value"
+import { DecisionsMade } from "@inventory/catalog-domain/Import/values/DecisionsMade.value"
 import { ColumnsText, FieldColumns, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { Patch } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 
 import { as, marcus, stage, stagedTableOf } from "./support.ts"

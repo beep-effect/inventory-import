@@ -62,7 +62,7 @@ which is why `from` names it; the other four rest on no exploration, and each sa
   passes on a lock written again on purpose, or `scratchpad/LOG.md` has the line that says the prover does not read
   one and why. Closed by the second, with another reason (2026-11-29): the prover reads a helper and the lock does
   not keep its text, so the transitions stay as written ([PLAN.md](PLAN.md), "Step 5").
-- [x] `git ls-files '*.ts' '*.tsx' | grep -v -e '^vendor/' -e '^\.agents/' -e '^packages/ui/src/components/' -e '^packages/foundation/modeling/identity/' -e '^packages/foundation/modeling/schema/' -e '^packages/foundation/modeling/utils/' -e '^packages/foundation/primitive/types/' | xargs wc -l | awk '$1 > 1000 && $2 != "total"'`
+- [x] `git ls-files '*.ts' '*.tsx' | grep -v -e '^vendor/' -e '^\.agents/' -e '^packages/foundation/ui-system/ui/src/components/' -e '^packages/foundation/modeling/identity/' -e '^packages/foundation/modeling/schema/' -e '^packages/foundation/modeling/utils/' -e '^packages/foundation/primitive/types/' | xargs wc -l | awk '$1 > 1000 && $2 != "total"'`
   prints only test files, and none of the five named in the plan. What it leaves out is what is not ours to split:
   the Alchemy packages, the skills, the vendored components, and beep-effect's kit, which is the four packages under
   `packages/foundation/` that hold a `vendor.json`. `@beep/csv`, `@beep/xlsx` and `@beep/vocabulary` are ours and are

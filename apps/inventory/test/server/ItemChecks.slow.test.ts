@@ -16,8 +16,8 @@ import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
-import { ItemFields, skuPattern } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { ItemFields, skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { UnitCost, decimalPattern } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
 import { TestDatabase } from "./support/app.ts"

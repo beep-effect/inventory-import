@@ -17,8 +17,8 @@ import {
   changeDecidedBy,
   changeHowWords,
   changeSource
-} from "@inventory/catalog-contract/Import/Change.read"
-import type { ChangeRecord } from "@inventory/catalog-contract/Import/Import.read"
+} from "@inventory/catalog-contract/Import/values/Change.value"
+import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import { answerOf } from "@inventory/client/Api"
 import { Code } from "@inventory/ui/Code"
