@@ -1,14 +1,11 @@
 // The columns' texts the stories and the Api's tests send, each written by the one encoder (`ColumnsText`) from the
 // matches of a small file, so no test holds a text no screen could send. The file: column A is headed "Name", B
 // "Cost", C "SKU", D "Unit", E "Tags", and F to J are headed by nothing the app knows.
-import {
-  type ColumnMatch,
-  matchedByHeading,
-  matchedByPerson,
-  notMatched
-} from "@inventory/catalog-contract/Import/Mapping.read"
+import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
+import { matchedByHeading, matchedByPerson, notMatched } from "@inventory/catalog-contract/Import/Mapping.read"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
-import { type Field, fields } from "@inventory/catalog-contract/values/Field.value"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
