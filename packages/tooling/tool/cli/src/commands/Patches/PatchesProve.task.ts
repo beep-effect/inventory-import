@@ -395,7 +395,9 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
   })
 
   const perSet = yield* Effect.forEach(sets, proveSet, { concurrency: 1 }).pipe(
-    Effect.ensuring(Effect.ignore(repo.remove(home)))
+    Effect.ensuring(
+      Effect.ignore(repo.remove(home), { log: "Debug", message: "A temporary folder could not be removed" })
+    )
   )
   const found = A.flatten(perSet)
   const problems = A.filter(found, (finding) => !PatchesProveFinding.guards.Proved(finding))
