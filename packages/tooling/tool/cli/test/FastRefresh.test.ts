@@ -5,6 +5,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import { vi } from "vitest"
 import {
   fastRefresh,
   fastRefreshLedger,
@@ -57,6 +58,22 @@ describe("laws fast-refresh", () => {
         `err: ${screen}:3  an export that is not a component: move it to a file of its own (an atom to a .atoms.ts, a helper to a .rules.ts), so fast refresh keeps the screen's state`
       )
     })
+  )
+
+  // A JetBrains terminal sets this variable, and oxlint then names each file by a `file://` address of its whole
+  // path. The law compares the name with the ledger's, so before it read the report through `oxlintReport` it said of
+  // the listed file that it "breaks the rule no more", and printed the new place as an address.
+  it.effect("reads a report whose files are file:// addresses as it reads one with paths from the root", () =>
+    Effect.gen(function* () {
+      vi.stubEnv("TERMINAL_EMULATOR", "JetBrains-JediTerm")
+      const held = { [fastRefreshLedger]: json({ [screen]: 2 }), [screen]: mixed(2) }
+      const kept = yield* inTree(held, inRepository())
+      expect(kept).toEqual([expect.stringContaining("out: fast-refresh:check OK")])
+      const said = yield* inTree({ [screen]: mixed(1) }, inRepository())
+      expect(said).toContain(
+        `err: ${screen}:3  an export that is not a component: move it to a file of its own (an atom to a .atoms.ts, a helper to a .rules.ts), so fast refresh keeps the screen's state`
+      )
+    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())))
   )
 
   it.effect("does not read the registry's components and hooks, or code outside the screen folders", () =>
