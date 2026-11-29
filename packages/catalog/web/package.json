@@ -33,7 +33,9 @@
     "./AnsweredByWords": "./src/internal/answeredBy.ts",
     "./UploadMachine": "./src/Upload.state.ts",
     "./ImportDecisions": "./src/ImportDecisions.screen.tsx",
-    "./KeptNotices": "./src/KeptNotices.screen.tsx"
+    "./KeptNotices": "./src/KeptNotices.screen.tsx",
+    "./LazyScreen": "./src/LazyScreen.atoms.ts",
+    "./NewerVersion": "./src/NewerVersion.screen.tsx"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

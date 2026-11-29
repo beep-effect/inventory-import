@@ -55,7 +55,7 @@ import { navigate } from "@inventory/ui/Route"
 import { importAddress } from "./internal/route.ts"
 import { ReadMessage, ReadRequest, ReaderCause, ReaderWorkbook, ReaderProgress } from "./internal/protocol.ts"
 import { failureOf, sayError } from "@inventory/client/SayError"
-import { ChunkNotLoaded } from "@inventory/client/Chunk"
+import { ChunkNotLoaded, prefetchChunk } from "@inventory/client/Chunk"
 import { FileMoved } from "@inventory/client/File"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -154,7 +154,7 @@ const set = (registry: AtomRegistry.AtomRegistry, next: UploadState) => {
     )
   }
   // While the rows are saving, fetch the review's code, so it is ready when the import is.
-  if (UploadState.guards.Saving(next)) void import("./ReviewStep.screen.tsx")
+  if (UploadState.guards.Saving(next)) prefetchChunk(() => import("./ReviewStep.screen.tsx"))
 }
 
 /** How an upload ended, for a caller that keeps something until it does (the chosen file, for Continue). */

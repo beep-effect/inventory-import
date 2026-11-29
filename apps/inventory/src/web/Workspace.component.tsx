@@ -5,6 +5,9 @@
  * @packageDocumentation
  */
 import * as React from "react"
+import * as Effect from "effect/Effect"
+import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
+import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
 import { AppShell } from "@/components/app/AppShell.component"
 import { appPages, AppSidebar } from "@/components/app/AppSidebar.component"
 import type { AppPage } from "@/components/app/AppSidebar.component"
@@ -38,18 +41,19 @@ import { linkTo, location } from "@inventory/ui/Route"
 // Each page is its own chunk, fetched when it is first opened: the shell loads without the review table, the
 // spreadsheet reader or the other pages.
 const importPage = () => import("@inventory/catalog-web/ImportPage")
-const ImportPage = React.lazy(() => importPage().then((module) => ({ default: module.ImportPage })))
+// A page whose code did not load (a deploy replaced it) reads "A newer version is out" in its place (lazyScreen).
+const ImportPage = lazyScreen(loadChunk(importPage).pipe(Effect.map((module) => module.ImportPage)))
 // A signed-in person most likely lands on the import page: its code is fetched with this chunk, not after it. An
 // import the address names is already on its way (`Preload.browser.ts` asks for its view and rows early).
-if (window.location.pathname === "/") void importPage()
-const ItemsPage = React.lazy(() =>
-  import("@inventory/catalog-web/ItemsPage").then((module) => ({ default: module.ItemsPage }))
+if (window.location.pathname === "/") prefetchChunk(importPage)
+const ItemsPage = lazyScreen(
+  loadChunk(() => import("@inventory/catalog-web/ItemsPage")).pipe(Effect.map((module) => module.ItemsPage))
 )
-const ActivityPage = React.lazy(() =>
-  import("@/pages/ActivityPage.screen").then((module) => ({ default: module.ActivityPage }))
+const ActivityPage = lazyScreen(
+  loadChunk(() => import("@/pages/ActivityPage.screen")).pipe(Effect.map((module) => module.ActivityPage))
 )
-const PeoplePage = React.lazy(() =>
-  import("@inventory/access-web/People").then((module) => ({ default: module.PeoplePage }))
+const PeoplePage = lazyScreen(
+  loadChunk(() => import("@inventory/access-web/People")).pipe(Effect.map((module) => module.PeoplePage))
 )
 
 const peoplePath = "/people"

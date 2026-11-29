@@ -13,6 +13,9 @@ import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as React from "react"
+import * as Effect from "effect/Effect"
+import { loadChunk } from "@inventory/client/Chunk"
+import { lazyScreen } from "./LazyScreen.atoms.ts"
 import * as ReactDOM from "react-dom"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
@@ -45,12 +48,15 @@ import { isTransient, sayError } from "@inventory/client/SayError"
 
 // The steps after Upload are separate chunks: the first screen does not wait for the review table's code. While one
 // is on its way the person sees a skeleton of that step, in its own boxes.
-const MatchStep = React.lazy(() => import("./MatchStep.screen.tsx").then((module) => ({ default: module.MatchStep })))
-const ReviewStep = React.lazy(() =>
-  import("./ReviewStep.screen.tsx").then((module) => ({ default: module.ReviewStep }))
+// A step whose code did not load (a deploy replaced it) reads "A newer version is out" in its place (lazyScreen).
+const MatchStep = lazyScreen(
+  loadChunk(() => import("./MatchStep.screen.tsx")).pipe(Effect.map((module) => module.MatchStep))
 )
-const ResultStep = React.lazy(() =>
-  import("./ResultStep.screen.tsx").then((module) => ({ default: module.ResultStep }))
+const ReviewStep = lazyScreen(
+  loadChunk(() => import("./ReviewStep.screen.tsx")).pipe(Effect.map((module) => module.ReviewStep))
+)
+const ResultStep = lazyScreen(
+  loadChunk(() => import("./ResultStep.screen.tsx")).pipe(Effect.map((module) => module.ResultStep))
 )
 
 const steps = [

@@ -7,7 +7,10 @@
  *
  * @packageDocumentation
  */
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import { loadChunk } from "@inventory/client/Chunk"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as Tracer from "effect/Tracer"
@@ -58,6 +61,12 @@ const telemetryIsOn = HttpClient.get("/api/otlp/status").pipe(
 /** Asks the server once and, when telemetry is on, loads and plugs in the exporters. Called once, at start. */
 export const startTelemetry = Effect.gen(function* () {
   if (!(yield* telemetryIsOn)) return
-  const { start } = yield* Effect.promise(() => import("./Otlp.layer.ts"))
-  yield* start
+  // The exporters' code may not load (a deploy replaced it): the app runs on without telemetry, and says so at Warn.
+  const exporters = yield* loadChunk(() => import("./Otlp.layer.ts")).pipe(
+    Effect.asSome,
+    Effect.catchTag("ChunkNotLoaded", (unloaded) =>
+      Effect.as(Effect.logWarning("The telemetry exporters' code did not load", Cause.fail(unloaded)), O.none())
+    )
+  )
+  if (O.isSome(exporters)) yield* exporters.value.start
 })

@@ -1,0 +1,62 @@
+/**
+ * A screen whose code is its own chunk (`lazyScreen`). The claims that would hurt most if wrong: a chunk a deploy
+ * replaced blanks the page (no words, no way on), and the page reloads by itself, losing what the browser would not
+ * keep. Each screen is drawn as React draws it on a page, `Suspense` and all, and what it drew is read as text.
+ *
+ * @packageDocumentation
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import * as Str from "effect/String"
+import * as React from "react"
+import * as ReactDOMStatic from "react-dom/static"
+import { vi } from "vitest"
+import { loadChunk } from "@inventory/client/Chunk"
+import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
+
+// The page's window, as far as the Reload button reaches: every reload it is asked for is kept.
+const page = vi.hoisted(() => {
+  const reloads: Array<string> = []
+  Object.assign(globalThis, { window: { location: { reload: () => reloads.push("reload") } } })
+  return { reloads }
+})
+
+/** What the platform hands back when it fails to fetch: a body whose stream failed rejects with `reason`. */
+const rejected = (reason: unknown) =>
+  new Response(new ReadableStream({ start: (controller) => controller.error(reason) })).arrayBuffer()
+
+/** The screen a chunk holds, standing in for a step of the import. */
+function MatchStand() {
+  return React.createElement("p", null, "Match the columns")
+}
+
+/** Draws `screen` inside a `Suspense`, waits for every chunk it asks for, and answers the markup it drew. */
+const drawn = (screen: React.FunctionComponent): Effect.Effect<string> =>
+  Effect.promise(() =>
+    ReactDOMStatic.prerender(
+      React.createElement(React.Suspense, { fallback: "on its way" }, React.createElement(screen))
+    )
+  ).pipe(Effect.flatMap(({ prelude }) => Effect.promise(() => new Response(prelude).text())))
+
+describe("a lazy screen", () => {
+  it.live("draws its screen once the chunk is here", () =>
+    Effect.gen(function* () {
+      const Screen = lazyScreen(loadChunk(() => new Response("{}").json()).pipe(Effect.as(MatchStand)))
+      const html = yield* drawn(Screen)
+      expect(Str.includes("Match the columns")(html)).toBe(true)
+    })
+  )
+
+  it.live("draws the newer-version words and the Reload button where its chunk did not load, and never reloads", () =>
+    Effect.gen(function* () {
+      const missing = rejected(new DOMException("Failed to fetch dynamically imported module", "NetworkError"))
+      const Screen = lazyScreen(loadChunk(() => missing).pipe(Effect.as(MatchStand)))
+      const html = yield* drawn(Screen)
+      expect(Str.includes("A newer version is out")(html)).toBe(true)
+      expect(Str.includes("Reload to carry on.")(html)).toBe(true)
+      expect(html).toMatch(/<button[^>]*>Reload<\/button>/)
+      expect(Str.includes("Match the columns")(html)).toBe(false)
+      expect(page.reloads).toEqual([])
+    })
+  )
+})

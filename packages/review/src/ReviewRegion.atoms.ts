@@ -16,6 +16,7 @@ import type { Act, Entry } from "./ReviewRegion.schema.ts"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import { createColumnHelper } from "@tanstack/react-table"
 import type { Table } from "@tanstack/react-table"
+import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 import * as A from "effect/Array"
 import * as Order from "effect/Order"
@@ -452,7 +453,14 @@ const makeRegion: {
     const layout: Layout = get(regionLayout)
     // The phone's drawers (vaul) are their own chunk, fetched here, where the review turns out to be narrow, so the
     // first press opens them at once; never on a desk. Asked for again, the browser hands back the one it has.
-    if (layout === "narrow") void import("./internal/PhoneDrawer.tsx")
+    // One that does not load is logged at Debug: nothing is lost, the drawer's own React.lazy meets it when opened.
+    if (layout === "narrow") {
+      Effect.runFork(
+        Effect.promise(() => import("./internal/PhoneDrawer.tsx")).pipe(
+          Effect.ignoreCause({ log: "Debug", message: "The phone drawer's code, fetched ahead, did not load" })
+        )
+      )
+    }
     return layout === "narrow" || get(filter) !== "needs" || A.isReadonlyArrayEmpty(get(work))
       ? O.none()
       : O.some(layout === "wide" ? "rail" : "chips")

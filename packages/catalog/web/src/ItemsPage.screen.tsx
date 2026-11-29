@@ -15,6 +15,9 @@ import { createColumnHelper } from "@tanstack/react-table"
 import type { Column, ReactTable } from "@tanstack/react-table"
 import { ArrowDownUp, ListFilter } from "lucide-react"
 import * as React from "react"
+import * as Effect from "effect/Effect"
+import { loadChunk } from "@inventory/client/Chunk"
+import { lazyScreen } from "./LazyScreen.atoms.ts"
 import { Code } from "@inventory/ui/Code"
 import { PageHeader } from "@inventory/ui/PageHeader"
 import { NotSet } from "@inventory/ui/NotSet"
@@ -56,15 +59,15 @@ import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and
 // words, switched off, so nothing moves when it arrives.
-const DataTableSortMenu = React.lazy(() =>
-  import("@inventory/ui/components/data-table/data-table-sort-menu").then((module) => ({
-    default: module.DataTableSortMenu<StoredItem>
-  }))
+const DataTableSortMenu = lazyScreen(
+  loadChunk(() => import("@inventory/ui/components/data-table/data-table-sort-menu")).pipe(
+    Effect.map((module) => module.DataTableSortMenu<StoredItem>)
+  )
 )
-const DataTableFilterMenu = React.lazy(() =>
-  import("@inventory/ui/components/data-table/data-table-filter-menu").then((module) => ({
-    default: module.DataTableFilterMenu<StoredItem>
-  }))
+const DataTableFilterMenu = lazyScreen(
+  loadChunk(() => import("@inventory/ui/components/data-table/data-table-filter-menu")).pipe(
+    Effect.map((module) => module.DataTableFilterMenu<StoredItem>)
+  )
 )
 
 /** The menus of the toolbar, with a stand-in for each while its code arrives. */

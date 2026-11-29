@@ -46,7 +46,8 @@ import { cancelUpload, startUpload, UploadEnd, uploadState } from "./Upload.atom
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileNameOf, isBusy, isStoppable, progressOf, UploadState } from "./Upload.state.ts"
-import { fileNotKept, newerVersion, reloadAction, sayError } from "@inventory/client/SayError"
+import { fileNotKept, sayError } from "@inventory/client/SayError"
+import { NewerVersion } from "./NewerVersion.screen.tsx"
 
 /**
  * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them
@@ -622,15 +623,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
           })}
           {outdated ? (
             // The page is older than the server: the person reloads when ready; the page never reloads by itself.
-            <Alert aria-live="polite">
-              <AlertTitle>{newerVersion.title}</AlertTitle>
-              <AlertDescription>
-                <p>{newerVersion.sentence}</p>
-                <Button variant="outline" size="sm" onClick={reloadAction.onClick}>
-                  {reloadAction.label}
-                </Button>
-              </AlertDescription>
-            </Alert>
+            <NewerVersion />
           ) : null}
           {O.match(
             O.orElse(problem, () => O.map(failed, (failure) => failure.message)),

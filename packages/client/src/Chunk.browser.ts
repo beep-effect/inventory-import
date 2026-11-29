@@ -29,7 +29,7 @@ export declare namespace ChunkNotLoaded {
 }
 
 /** What fetches a chunk: the platform's `() => import("…")`, in the form `Effect.tryPromise` takes. */
-type ChunkLoad<A> = Parameters<typeof Effect.tryPromise<A>>[0]
+export type ChunkLoad<A> = Parameters<typeof Effect.tryPromise<A>>[0]
 
 /**
  * Loads a chunk of the page's code: the module, or `ChunkNotLoaded` when the browser could not fetch or run it.
@@ -38,3 +38,14 @@ type ChunkLoad<A> = Parameters<typeof Effect.tryPromise<A>>[0]
  */
 export const loadChunk = <A>(load: ChunkLoad<A>): Effect.Effect<A, ChunkNotLoaded> =>
   Effect.tryPromise({ try: load, catch: (cause) => ChunkNotLoaded.make({ cause }) })
+
+/**
+ * Fetches a chunk ahead of its use, so it is here when asked for. A chunk that does not load is logged at Debug and
+ * dropped: nothing is lost, the place that uses it says so when it asks (`lazyScreen`, `loadChunk`), and no rejection
+ * goes unhandled.
+ *
+ * @example prefetchChunk(() => import("./ReviewStep.screen.tsx"))
+ */
+export const prefetchChunk = <A>(load: ChunkLoad<A>): void => {
+  Effect.runFork(loadChunk(load).pipe(Effect.ignore({ log: "Debug", message: "A chunk fetched ahead did not load" })))
+}

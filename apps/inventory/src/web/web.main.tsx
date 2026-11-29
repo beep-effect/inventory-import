@@ -11,6 +11,7 @@ import * as ReactDOMClient from "react-dom/client"
 import { appRuntime } from "@/lib/Api.runtime"
 import { modelSentences } from "@inventory/catalog-web/AnsweredByWords"
 import { startTelemetry } from "@/lib/Telemetry.layer"
+import { prefetchChunk } from "@inventory/client/Chunk"
 import { installTroubleSentences } from "@inventory/client/SayError"
 import { Root } from "./Root.component.tsx"
 import "./index.css"
@@ -18,7 +19,7 @@ import "./index.css"
 // Development only: hold a key and click any element to copy its component and source location for a coding agent.
 // It is never part of a production build.
 if (import.meta.env.DEV) {
-  void import("react-grab")
+  prefetchChunk(() => import("react-grab"))
 }
 
 // A model failure is said in the contract's sentences, by kind.
