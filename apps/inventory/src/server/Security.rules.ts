@@ -30,6 +30,8 @@ import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import * as Base64 from "effect/encoding/Base64"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import { docsPath } from "../api/v1/Api.contract.ts"
 
 const headers: ReadonlyArray<readonly [string, string]> = [
@@ -124,7 +126,8 @@ export const withSecurityHeaders: {
       A.fromIterable(Str.matchAll(inlineScripts)(html)),
       (match) =>
         O.match(A.get(match, 1), {
-          onNone: () => Effect.die("A matched inline script must have its content capture"),
+          onNone: () =>
+            Effect.die(Invariant.make({ message: "A matched inline script must have its content capture" })),
           onSome: sha256Base64
         }),
       { concurrency: "unbounded" }

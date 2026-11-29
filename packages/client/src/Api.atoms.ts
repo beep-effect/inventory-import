@@ -30,6 +30,8 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Reactivity from "effect/reactivity/Reactivity"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import { memberKey } from "./Member.atoms.ts"
 import { isTransient } from "./SayError.rules.ts"
 
@@ -45,7 +47,7 @@ export const keepUnwatched = 5 * 60_000
  * does, every API atom fails with a defect naming the omission, which no screen should ever show.
  */
 export const apiRuntime: Atom.AtomRuntime<unknown> = Effect.die(
-  "The app did not provide the API's layer to the atom registry (provideApi)."
+  Invariant.make({ message: "The app did not provide the API's layer to the atom registry (provideApi)." })
 ).pipe(Layer.effectContext, Atom.runtime)
 
 /**

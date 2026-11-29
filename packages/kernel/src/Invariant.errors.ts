@@ -1,0 +1,45 @@
+/**
+ * The defect of a broken invariant: something the code relies on did not hold. The one thing a reader must not
+ * break: it is a defect, never a refusal a person reads, and `Effect.die` takes it, never a text (`bun run die:check`).
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { $KernelId } from "./internal/identity.ts"
+
+const $I = $KernelId.create("Invariant")
+
+/**
+ * Something the code relies on did not hold: a count that answered no row, a binding that is not there. It goes to
+ * `Effect.die`, so its log line has a tag to search by and a stack: `Effect.die(Invariant.make({ message: "item count
+ * returned no row" }))`. The message is the error's own, so `Cause.pretty` prints it after the tag; it says what broke
+ * for whoever reads the log, never row content or a secret. A refusal the person reads is a typed failure instead
+ * (Benjamin, 2026-11-29, "NotSentElsewhere is a typed refusal, not a defect").
+ *
+ * @category errors
+ */
+export class Invariant extends S.TaggedError<Invariant, { readonly brand: unique symbol }>($I`Invariant`)(
+  "Invariant",
+  {
+    message: S.String.pipe(
+      S.annotateKey({ description: "What broke, for whoever reads the log: never row content or a secret." })
+    )
+  },
+  $I.annoteError<Invariant>("Invariant", {
+    description: "A broken invariant: something the code relies on did not hold. A defect, never a refusal."
+  })
+) {}
+
+/**
+ * `Invariant` as data.
+ *
+ * @category errors
+ */
+export declare namespace Invariant {
+  export interface Encoded {
+    readonly _tag: "Invariant"
+    readonly message: string
+  }
+}

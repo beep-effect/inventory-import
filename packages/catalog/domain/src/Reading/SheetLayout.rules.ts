@@ -18,6 +18,7 @@ import { columnLetters } from "@beep/xlsx/XlsxAddress"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { plural } from "../Words.rules.ts"
 import { SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
@@ -215,7 +216,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     first: A.findFirstIndex(headerRow.cells, (cell) => !CellType.is.empty(cell.type)),
     last: A.findLastIndex(headerRow.cells, (cell) => !CellType.is.empty(cell.type))
   })
-  if (O.isNone(span)) return yield* Effect.die("the header row has no named cell")
+  if (O.isNone(span)) return yield* Effect.die(Invariant.make({ message: "the header row has no named cell" }))
   const firstColumn = span.value.first
   const lastColumn = span.value.last
   const seen: Record<string, number> = {}
@@ -321,7 +322,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   let secondTable: O.Option<{ readonly first: number; readonly last: number; readonly names: string }> = O.none()
   // The header row is one of the grid's rows, so it has a place among them.
   const start = A.findFirstIndex(grid.rows, (row) => row.rowNumber === headerRow.rowNumber)
-  if (O.isNone(start)) return yield* Effect.die("the header row is not in the grid")
+  if (O.isNone(start)) return yield* Effect.die(Invariant.make({ message: "the header row is not in the grid" }))
   const width = lastColumn - firstColumn + 1
   const under = A.drop(grid.rows, start.value + 1)
   let at = -1
@@ -747,7 +748,7 @@ export const describeWorkbook = Effect.fn("SheetLayout.describeWorkbook")(functi
     notes: input.notes,
     grid: (index) =>
       O.match(A.get(input.sheets, index), {
-        onNone: () => Effect.die("sheet index out of range"),
+        onNone: () => Effect.die(Invariant.make({ message: "sheet index out of range" })),
         onSome: (sheet) => Effect.succeed({ grid: sheet.grid, notes: [] })
       })
   })

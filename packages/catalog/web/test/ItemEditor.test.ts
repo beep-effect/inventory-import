@@ -30,6 +30,7 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { editItem, itemEditor, saveOut } from "@inventory/catalog-web/ItemEditor"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
@@ -326,7 +327,7 @@ describe("an item edited again after its save has answered, before the table is 
         })
       )
       const base = yield* EditorState.match(registry.get(itemEditor(itemId)), {
-        Closed: () => Effect.die("the test opened the editor"),
+        Closed: () => Effect.die(Invariant.make({ message: "the test opened the editor" })),
         Open: (editor) => Effect.succeed(editor.base)
       })
       const again = ItemEdit.make({ ...base, name: "Hex bolt M6 × 20", revision: base.revision })

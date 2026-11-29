@@ -54,6 +54,7 @@ import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.eve
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level } from "@inventory/catalog-domain/values/Level.value"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { CatalogApi } from "../src/Catalog.api.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
@@ -85,7 +86,9 @@ const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
     ([name]) => name
   )
   // An empty list would require nothing: a lock with no rule a proof covers is a broken lock, not a pass.
-  return yield* A.isReadonlyArrayNonEmpty(proved) ? Effect.succeed(proved) : Effect.die("the lock names no proved rule")
+  return yield* A.isReadonlyArrayNonEmpty(proved)
+    ? Effect.succeed(proved)
+    : Effect.die(Invariant.make({ message: "the lock names no proved rule" }))
 }, Effect.orDie)
 
 /**

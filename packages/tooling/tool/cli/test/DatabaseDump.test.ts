@@ -22,6 +22,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
@@ -102,6 +103,11 @@ const said = (w: MutableRef.MutableRef<World>, entry: string) =>
 const line = (command: string, args: ReadonlyArray<string>) => A.join([command, ...args], " ")
 
 /** The workstation as a dump uses it; the handed export writes `dumpText` to the path after `--output`. */
+/** A stand-in asked for what a dump never asks: the test's own invariant, so a defect with a tag. */
+class NotAsked extends S.TaggedError<NotAsked, { readonly brand: unique symbol }>()("NotAsked", {
+  message: S.String
+}) {}
+
 const standIn = (w: MutableRef.MutableRef<World>, fs: FileSystem.FileSystem) =>
   Workstation.of({
     say: Effect.fnUntraced(function* (text: string): Effect.fn.Return<MutableRef.MutableRef<World>, never> {
@@ -113,7 +119,9 @@ const standIn = (w: MutableRef.MutableRef<World>, fs: FileSystem.FileSystem) =>
         return self === "bunx" ? w.current.state : w.current.tables
       })
     ),
-    quiet: dual(2, (_self: string, _args: ReadonlyArray<string>) => Effect.die("a dump runs no tool quietly")),
+    quiet: dual(2, (_self: string, _args: ReadonlyArray<string>) =>
+      Effect.die(NotAsked.make({ message: "a dump runs no tool quietly" }))
+    ),
     hand: dual(
       (args) => P.isString(args[0]),
       (self: string, args: ReadonlyArray<string>) =>
@@ -130,7 +138,9 @@ const standIn = (w: MutableRef.MutableRef<World>, fs: FileSystem.FileSystem) =>
       said(w, `confirm: ${question}`)
       return yield* Effect.succeed(w.current.yes)
     }),
-    choose: dual(2, (_self: string, _choices: ReadonlyArray<unknown>) => Effect.die("a dump asks for no choice"))
+    choose: dual(2, (_self: string, _choices: ReadonlyArray<unknown>) =>
+      Effect.die(NotAsked.make({ message: "a dump asks for no choice" }))
+    )
   })
 
 const options = {

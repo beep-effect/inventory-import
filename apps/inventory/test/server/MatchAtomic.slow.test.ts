@@ -51,6 +51,7 @@ import { StoreSuggestions, SuggestionStore } from "@inventory/catalog-domain/Sug
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -140,10 +141,15 @@ const waitingNow = () => [
 
 /** Everything waiting, as a test that failed before its batches ran would leave it. */
 const leaveEverythingWaiting = () => {
-  MutableRef.set(coming, [{ after: O.none(), before: O.some(Effect.die("a batch of the test before")) }])
+  MutableRef.set(coming, [
+    { after: O.none(), before: Invariant.make({ message: "a batch of the test before" }).pipe(Effect.die, O.some) }
+  ])
   MutableRef.set(sent, 3)
   MutableRef.set(inside, true)
-  MutableRef.set(between, O.some({ before: "decide", run: () => Effect.die("a save of the test before") }))
+  MutableRef.set(
+    between,
+    O.some({ before: "decide", run: () => Effect.die(Invariant.make({ message: "a save of the test before" })) })
+  )
 }
 
 // The real D1 store, built afresh (the app's own is shared, on the plain D1) on the stepped D1, with a stand-in around

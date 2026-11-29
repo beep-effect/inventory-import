@@ -17,6 +17,7 @@ import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/Aud
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { Activity } from "@inventory/kernel/Activity"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 /** How many lines of the audit trail one organization has, as the count query answers it. */
 class ActivityCount extends S.Opaque<ActivityCount, { readonly brand: unique symbol }>()(
@@ -57,7 +58,7 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.Sq
     ): Effect.fn.Return<number, SqlError.SqlError | S.SchemaError> {
       const found = yield* countOf(organization)
       return yield* O.match(found, {
-        onNone: () => Effect.die("COUNT(*) returned no activity count row"),
+        onNone: () => Effect.die(Invariant.make({ message: "COUNT(*) returned no activity count row" })),
         onSome: (row) => Effect.succeed(row.n)
       })
     }, Effect.orDie)
