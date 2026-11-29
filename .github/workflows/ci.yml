@@ -308,7 +308,7 @@ jobs:
         run: |
           # A branch's first push has no commit before it: nothing to compare with, so the journey runs.
           case "$BASE" in 0000000000000000000000000000000000000000) echo "run=true" >> "$GITHUB_OUTPUT"; exit 0;; esac
-          bun run --silent beep check affects "$BASE" @inventory/app @inventory/review @inventory/catalog-web @inventory/catalog-host @inventory/catalog-model @inventory/catalog-contract @inventory/access-web @inventory/access-host @inventory/access-model @inventory/access-contract | tee affects.txt
+          bun run --silent beep check affects "$BASE" @inventory/app @inventory/review @inventory/catalog-web @inventory/catalog-host @inventory/catalog-domain @inventory/catalog-contract @inventory/access-web @inventory/access-host @inventory/access-domain @inventory/access-contract | tee affects.txt
           tail -n 1 affects.txt >> "$GITHUB_OUTPUT"
       - name: Two reviewers, one draft
         if: ${{ steps.affects.outputs.run == 'true' }}
