@@ -1,0 +1,341 @@
+/**
+ * A confirm or take-back whose D1 batch fails part-way leaves its audit line, "Import failed, nothing was written" or
+ * "Take-back failed, nothing was changed", with the file's name, who tried and the reference, and the stored items
+ * are as they were (decisions "failed-confirm-in-activity" and "failed-activity-words" of the observability packet).
+ * The one thing not to break: the line is written only when nothing was, so a batch that landed and then lost its
+ * answer leaves no such line, and a refusal leaves none. On the real handlers and SQL, a fresh D1, with a D1 that
+ * breaks the store's next batch when a test says: a statement that fails when it runs, put in just before the last.
+ *
+ * @packageDocumentation
+ */
+import { afterEach, beforeEach, expect, layer } from "@effect/vitest"
+import { D1 } from "@beep/d1/D1"
+import type { D1Shape, Pending } from "@beep/d1/D1"
+import { D1Error } from "@beep/d1/D1Error"
+import { ConfirmRequest, decisionFromFlags, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { Forbidden } from "@inventory/kernel/AccessError"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as SqlClient from "effect/sql/SqlClient"
+import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import clean from "../../public/samples/items_clean.csv?raw"
+import { Api } from "../../src/api/v1/Api.contract.ts"
+import { as, testAppAround } from "./support/app.ts"
+import { stage } from "./support/files.ts"
+import { upload } from "./support/upload.ts"
+
+/** The defect a lost answer is, here: the batch landed, and what it answered never came back. */
+class AnswerLost extends S.TaggedError<AnswerLost, { readonly brand: unique symbol }>()("AnswerLost", {
+  message: S.String
+}) {}
+declare namespace AnswerLost {
+  export interface Encoded {
+    readonly _tag: "AnswerLost"
+    readonly message: string
+  }
+}
+
+/** How the next confirm's or take-back's batch breaks: part-way inside D1, or after it landed. */
+type Break = "midway" | "afterward"
+/** What a test asked for, waiting for the store's next confirm or take-back. */
+const armed = MutableRef.make<O.Option<{ readonly at: "commit" | "takeBack"; readonly how: Break }>>(O.none())
+/** What the next batch does, once that write has begun. */
+const nextBatch = MutableRef.make<O.Option<Break>>(O.none())
+const arm = (at: "commit" | "takeBack", how: Break) => Effect.sync(() => MutableRef.set(armed, O.some({ at, how })))
+const nothingArmed = () => {
+  MutableRef.set(armed, O.none())
+  MutableRef.set(nextBatch, O.none())
+}
+beforeEach(nothingArmed)
+afterEach(nothingArmed)
+
+/**
+ * The batch with `failing` put in just before its last statement. The first signature is stated over the second, which
+ * is the one checked: the batch it is given to never answers (it fails at `failing`), so its answers keep the types of
+ * the statements as given.
+ */
+function failingBeforeLast<const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
+  queries: Queries,
+  failing: Pending<unknown, never>
+): Queries
+function failingBeforeLast<E, R>(
+  queries: ReadonlyArray<Pending<unknown, E, R>>,
+  failing: Pending<unknown, never>
+): ReadonlyArray<Pending<unknown, E, R>> {
+  return A.appendAll(A.append(A.dropRight(queries, 1), failing), A.takeRight(queries, 1))
+}
+
+// D1 as it is, but the batch after an armed write began breaks as it says.
+const BreakingD1 = Layer.effect(
+  D1,
+  Effect.gen(function* () {
+    const d1 = yield* D1
+    const sql = yield* SqlClient.SqlClient
+    // Fails when it runs, not when it is prepared (malformed JSON), so the statements before it in the batch ran.
+    const failing: Pending<unknown, never> = Effect.succeed({
+      statement: sql`SELECT json_extract('{', '$')`,
+      decode: () => Effect.succeed([])
+    })
+    const batch: D1Shape["batch"] = <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
+      queries: Queries
+    ) =>
+      Effect.suspend(() => {
+        const how = MutableRef.get(nextBatch)
+        MutableRef.set(nextBatch, O.none())
+        return O.match(how, {
+          onNone: () => d1.batch(queries),
+          onSome: (how) =>
+            how === "midway"
+              ? Effect.andThen(
+                  d1.batch(failingBeforeLast(queries, failing)),
+                  Effect.die(AnswerLost.make({ message: "the batch with a failing statement answered" }))
+                )
+              : Effect.andThen(
+                  d1.batch(queries),
+                  Effect.die(AnswerLost.make({ message: "the batch's answer was lost" }))
+                )
+        })
+      })
+    const run: D1Shape["run"] = d1.run
+    return D1.of({ run, batch })
+  })
+)
+
+// The real D1 store, built afresh on the breaking D1: an armed confirm or take-back breaks its own batch.
+const Around = Layer.effect(
+  ImportStore,
+  Effect.gen(function* () {
+    const inner = yield* ImportStore
+    const begin = (at: "commit" | "takeBack") =>
+      Effect.sync(() =>
+        O.match(
+          O.filter(MutableRef.get(armed), (armedFor) => armedFor.at === at),
+          {
+            onNone: () => undefined,
+            onSome: (waiting) => {
+              MutableRef.set(armed, O.none())
+              MutableRef.set(nextBatch, O.some(waiting.how))
+            }
+          }
+        )
+      )
+    const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
+    const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
+    const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
+    const uploadChunks: ImportStoreShape["uploadChunks"] = inner.uploadChunks
+    const finishUpload: ImportStoreShape["finishUpload"] = inner.finishUpload
+    const discardUpload: ImportStoreShape["discardUpload"] = inner.discardUpload
+    const find: ImportStoreShape["find"] = inner.find
+    const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
+    const listPast: ImportStoreShape["listPast"] = inner.listPast
+    const remove: ImportStoreShape["remove"] = inner.remove
+    const decisions: ImportStoreShape["decisions"] = inner.decisions
+    const decide: ImportStoreShape["decide"] = inner.decide
+    const choices: ImportStoreShape["choices"] = inner.choices
+    const moves: ImportStoreShape["moves"] = inner.moves
+    const takenBack: ImportStoreShape["takenBack"] = inner.takenBack
+    const matchColumn: ImportStoreShape["matchColumn"] = inner.matchColumn
+    const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
+    const reopen: ImportStoreShape["reopen"] = inner.reopen
+    const changes: ImportStoreShape["changes"] = inner.changes
+    const table: ImportStoreShape["table"] = inner.table
+    const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
+    const fixed: ImportStoreShape["fixed"] = inner.fixed
+    const failed: ImportStoreShape["failed"] = inner.failed
+    const history: ImportStoreShape["history"] = inner.history
+    const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
+    const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
+    const items: ImportStoreShape["items"] = inner.items
+    const commit: ImportStoreShape["commit"] = (write) => Effect.andThen(begin("commit"), inner.commit(write))
+    const takeBack: ImportStoreShape["takeBack"] = (write) => Effect.andThen(begin("takeBack"), inner.takeBack(write))
+    return ImportStore.of({
+      beginUpload,
+      findUpload,
+      putChunk,
+      uploadChunks,
+      finishUpload,
+      discardUpload,
+      find,
+      listOpen,
+      listPast,
+      remove,
+      decisions,
+      decide,
+      choices,
+      moves,
+      takenBack,
+      matchColumn,
+      createdRows,
+      reopen,
+      changes,
+      table,
+      storedAmong,
+      fixed,
+      commit,
+      takeBack,
+      failed,
+      history,
+      takeBackState,
+      outcomes,
+      items
+    })
+  })
+).pipe(Layer.provide(Layer.fresh(ImportStoreD1).pipe(Layer.provide(BreakingD1))))
+
+const App = testAppAround(Around)
+
+/** The stage of the D1 failure an exit dies with: what the caller receives when the batch itself failed. */
+const stageOf = <A, E>(exit: Exit.Exit<A, E>) =>
+  Exit.findDefect(exit).pipe(
+    Result.getSuccess,
+    O.filter(S.is(D1Error)),
+    O.map((error) => error.stage)
+  )
+
+const confirmOf = (revision: number) =>
+  ConfirmRequest.make({ revision, madeOn: {}, set: {}, clear: [] }, { disableChecks: true })
+
+layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
+  it.effect(
+    "a confirm that fails part-way leaves 'Import failed, nothing was written' with the file, who and the reference, and nothing else",
+    () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+        const marcus = as("mem_marcus")
+        const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
+        const params = { id: staged.id }
+        const itemsBefore = yield* client.items.list().pipe(marcus)
+        yield* arm("commit", "midway")
+        const exit = yield* client.imports
+          .commit({ params, payload: confirmOf(staged.revision) })
+          .pipe(marcus, Effect.exit)
+        // The person still gets the failure: the batch's own defect, as before this line existed, nothing in its place.
+        expect(stageOf(exit)).toEqual(O.some("execute"))
+        expect(MutableRef.get(nextBatch)).toEqual(O.none())
+        const trail = yield* client.activity.recent().pipe(marcus)
+        const failed = A.filter(trail, (line) => line.action === "Import failed, nothing was written")
+        expect(A.map(failed, (line) => [line.detail, line.actorName, line.actorId])).toEqual([
+          ["items_clean.csv", "Marcus Oyelaran", "mem_marcus"]
+        ])
+        expect(A.map(failed, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
+        // The batch ran up to the failing statement and was rolled back: no item, no line for an import, the import
+        // open at the revision it had.
+        const itemsAfter = yield* client.items.list().pipe(marcus)
+        const still = yield* client.imports.get({ params }).pipe(marcus)
+        expect([
+          itemsAfter.length,
+          itemsBefore.length,
+          A.filter(trail, (line) => line.action === "Imported items").length,
+          still.status,
+          still.revision
+        ]).toEqual([0, 0, 0, "open", staged.revision])
+        // Confirmed again with nothing broken, it imports: the failed one held nothing back.
+        const confirmed = yield* client.imports.commit({ params, payload: confirmOf(staged.revision) }).pipe(marcus)
+        expect(confirmed.status).toBe("imported")
+      })
+  )
+
+  it.effect("a confirm whose batch landed and then lost its answer leaves no failure line: its own is there", () =>
+    Effect.gen(function* () {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const marcus = as("mem_marcus")
+      const staged = yield* upload({ client, table: yield* stage(new File([clean], "landed.csv")) }).pipe(marcus)
+      const before = yield* client.activity.recent().pipe(marcus)
+      yield* arm("commit", "afterward")
+      const exit = yield* client.imports
+        .commit({ params: { id: staged.id }, payload: confirmOf(staged.revision) })
+        .pipe(marcus, Effect.exit)
+      expect(
+        Exit.findDefect(exit).pipe(
+          Result.getSuccess,
+          O.filter(S.is(AnswerLost)),
+          O.map((lost) => lost.message)
+        )
+      ).toEqual(O.some("the batch's answer was lost"))
+      const trail = yield* client.activity.recent().pipe(marcus)
+      const failedCount = (lines: typeof trail) => A.filter(lines, (line) => Str.includes("failed")(line.action)).length
+      expect(failedCount(trail)).toBe(failedCount(before))
+      expect(
+        A.filter(trail, (line) => line.action === "Imported items" && Str.includes("landed.csv")(line.detail)).length
+      ).toBe(1)
+      const still = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
+      expect(still.status).toBe("imported")
+    })
+  )
+
+  it.effect("a take-back that fails part-way leaves 'Take-back failed, nothing was changed' and every item stays", () =>
+    Effect.gen(function* () {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const marcus = as("mem_marcus")
+      const staged = yield* upload({ client, table: yield* stage(new File([clean], "taken.csv")) }).pipe(marcus)
+      const params = { id: staged.id }
+      const confirmed = yield* client.imports.commit({ params, payload: confirmOf(staged.revision) }).pipe(marcus)
+      const itemsBefore = yield* client.items.list().pipe(marcus)
+      yield* arm("takeBack", "midway")
+      const exit = yield* client.imports
+        .takeBack({ params, payload: { confirms: confirmed.takeBack.confirms } })
+        .pipe(marcus, Effect.exit)
+      expect(stageOf(exit)).toEqual(O.some("execute"))
+      const trail = yield* client.activity.recent().pipe(marcus)
+      const failed = A.filter(trail, (line) => line.action === "Take-back failed, nothing was changed")
+      expect(A.map(failed, (line) => [line.detail, line.actorName, O.isSome(line.reference)])).toEqual([
+        ["taken.csv", "Marcus Oyelaran", true]
+      ])
+      expect(A.filter(trail, (line) => line.action === "Took back an import").length).toBe(0)
+      const itemsAfter = yield* client.items.list().pipe(marcus)
+      const still = yield* client.imports.get({ params }).pipe(marcus)
+      expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "imported"])
+    })
+  )
+
+  it.effect(
+    "a refusal leaves no failure line: a confirm on a draft that moved on, a viewer's confirm and take-back",
+    () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
+        const marcus = as("mem_marcus")
+        const staged = yield* upload({ client, table: yield* stage(new File([clean], "refused.csv")) }).pipe(marcus)
+        const params = { id: staged.id }
+        // Dana decides a row Marcus's screen has not shown: the draft moves on by one.
+        const set = { "row-2": decisionFromFlags({ out: true }) }
+        yield* client.imports
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": staged.revision }, set, clear: [] },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as("mem_dana"))
+        const before = yield* client.activity.recent().pipe(marcus)
+        const moved = yield* Effect.flip(
+          client.imports.commit({ params, payload: confirmOf(staged.revision) }).pipe(marcus)
+        )
+        expect(S.is(DraftMoved)(moved)).toBe(true)
+        const viewer = as("mem_priya")
+        const forbidden = yield* Effect.flip(
+          client.imports.commit({ params, payload: confirmOf(staged.revision + 1) }).pipe(viewer)
+        )
+        const backForbidden = yield* Effect.flip(
+          client.imports
+            .takeBack({ params, payload: { confirms: [ConfirmId.make("00000000-0000-4000-8000-000000000001")] } })
+            .pipe(viewer)
+        )
+        expect([S.is(Forbidden)(forbidden), S.is(Forbidden)(backForbidden)]).toEqual([true, true])
+        const trail = yield* client.activity.recent().pipe(marcus)
+        expect(trail.length).toBe(before.length)
+      })
+  )
+})

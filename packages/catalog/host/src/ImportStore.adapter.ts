@@ -50,6 +50,7 @@ import { readsOf } from "./internal/importReads.ts"
 import { removingOf } from "./internal/importRemoving.ts"
 import { stagedOf } from "./internal/importStaged.ts"
 import { takeBackOf } from "./internal/importTakeBack.ts"
+import { failedOf } from "./internal/importFailed.ts"
 import { uploadsOf } from "./internal/importUploads.ts"
 import { jsonPieces } from "./internal/pieces.ts"
 import { Acting, ItemInsert, OutcomeInsert, storedOutcome } from "./internal/importRows.ts"
@@ -322,6 +323,7 @@ export const ImportStoreD1 = Layer.effect(
     })
     const confirming = confirmOf({ ...kit, ...lists })
     const takeBacks = takeBackOf({ ...kit, ...reads })
+    const failings = failedOf(kit)
 
     const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = dual(
@@ -352,6 +354,7 @@ export const ImportStoreD1 = Layer.effect(
     )
     const commit: ImportStoreShape["commit"] = confirming.commit
     const takeBack: ImportStoreShape["takeBack"] = takeBacks.takeBack
+    const failed: ImportStoreShape["failed"] = failings.failed
     const history: ImportStoreShape["history"] = takeBacks.history
     const takeBackState: ImportStoreShape["takeBackState"] = takeBacks.takeBackState
     const decisions: ImportStoreShape["decisions"] = staged.decisions
@@ -425,6 +428,7 @@ export const ImportStoreD1 = Layer.effect(
       fixed,
       commit,
       takeBack,
+      failed,
       history,
       takeBackState,
       decisions,

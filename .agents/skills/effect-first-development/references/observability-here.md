@@ -64,3 +64,36 @@ saveFile(scope, file).pipe(
   example: `useSavedProgress(...).notKept`, drawn by the Upload step in `fileNotKept`'s words).
 - A promise's `.catch(() => {})` is refused too: log in the handler on the app's runtime, or make the call an Effect.
 - A message never holds row content, a secret or a person's search text.
+
+## Recording a failure outside the failed transaction
+
+A write that dies leaves nothing behind it: the batch is rolled back, and so is any audit line inside it. A line that
+says it failed is written after it, on its own, and only for a defect: `Effect.onErrorIf` with `Cause.hasDies`
+(`node_modules/effect/src/Effect.ts`, `onErrorIf`; its finalizer runs uninterruptibly and the original cause is kept).
+A typed failure is a refusal, and an interrupt is not a failure: neither writes it.
+
+```ts
+// packages/catalog/domain/src/Import/Imports.handler.ts, `saidWhenDies`
+Effect.flatMap(currentReference, (reference) =>
+  Effect.onErrorIf(attempt, Cause.hasDies, () =>
+    lineOf(actor, failedAction[kind]).pipe(
+      Effect.map((line) => Activity.make({ ...line, reference })),
+      Effect.flatMap(writeOf),
+      Effect.flatMap(imports.failed),
+      // Never replaces the failure: a line that cannot be written is logged and let go.
+      Effect.ignoreCause({ log: "Warn", message: "The audit line of a failed write could not be written" })
+    )
+  )
+)
+```
+
+- The reference is the trace id of the span the request runs in: `Effect.currentParentSpan` (a local or an external
+  span; `currentSpan` fails on an external one), its `traceId` decoded as `TraceId`. None when there is no span:
+  never a made-up id.
+- Read it before the attempt runs, so the finalizer does not depend on what the failure left of the context.
+- The store writes the line only while nothing the attempt sent is stored, in the same statement
+  (`INSERT … SELECT … WHERE NOT EXISTS (<the attempt's own row>)`). A D1 batch is all or nothing, but its answer is
+  decoded after it ran (`D1Shape.batch`), so a write can die after it landed: the guard keeps "nothing was written"
+  true. Keep the ids the attempt sent (a `Ref` of the confirms it tried; a take-back's id made before anything is read)
+  so the guard can name them.
+- The words, the fields and who sees the line are product decisions: ask before adding a new failure line.

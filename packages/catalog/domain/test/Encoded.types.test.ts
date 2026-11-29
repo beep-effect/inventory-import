@@ -103,6 +103,7 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M9.ConfirmedKind.Encoded>().toEqualTypeOf<typeof M9.ConfirmedKind.Encoded>()
     expectTypeOf<M9.DecidedKind.Encoded>().toEqualTypeOf<typeof M9.DecidedKind.Encoded>()
     expectTypeOf<M9.Draft.Encoded>().toEqualTypeOf<typeof M9.Draft.Encoded>()
+    expectTypeOf<M9.FailedKind.Encoded>().toEqualTypeOf<typeof M9.FailedKind.Encoded>()
     expectTypeOf<M9.ImportListQuery.Encoded>().toEqualTypeOf<typeof M9.ImportListQuery.Encoded>()
     expectTypeOf<M9.TakeBackWrite.Encoded>().toEqualTypeOf<typeof M9.TakeBackWrite.Encoded>()
     expectTypeOf<M9.TookBackKind.Encoded>().toEqualTypeOf<typeof M9.TookBackKind.Encoded>()

@@ -1,6 +1,7 @@
 /**
  * The audit trail's read side. Lines are written by the store of the thing a line records, in the same atomic write,
- * never on their own; this port only reads them.
+ * never on their own, but for the line of a confirm or take-back that died (`ImportStore.failed`); this port only reads
+ * them.
  *
  * @packageDocumentation
  */

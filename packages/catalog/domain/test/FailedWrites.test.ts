@@ -1,0 +1,301 @@
+/**
+ * A confirm or take-back that dies on our side leaves its audit line, "Import failed, nothing was written" or
+ * "Take-back failed, nothing was changed", with the file's name, who tried and the reference (decisions
+ * "failed-confirm-in-activity" and "failed-activity-words" of the observability packet). The one thing not to break:
+ * the line is there only when nothing was written, a refusal leaves none, and the person still gets the failure as it
+ * was. Over the in-memory twins, with a store whose writes die when a test says; the same on D1 is in the app's
+ * FailedWrites slow test.
+ *
+ * @packageDocumentation
+ */
+import { describe, expect, layer } from "@effect/vitest"
+import { beforeEach } from "vitest"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
+import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
+import { Forbidden } from "@inventory/kernel/AccessError"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Formatter from "effect/Formatter"
+import * as TestConsole from "effect/testing/TestConsole"
+import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import { as, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
+
+/** The defect a write dies with here: a bug on our side, as a D1 batch that throws would be. */
+class Broken extends S.TaggedError<Broken, { readonly brand: unique symbol }>()("Broken", { message: S.String }) {}
+declare namespace Broken {
+  export interface Encoded {
+    readonly _tag: "Broken"
+    readonly message: string
+  }
+}
+
+/** Where each write dies: before it is stored, after it is stored (its answer lost), or not at all. */
+type Breaks = {
+  readonly commit: "before" | "after" | "no"
+  readonly takeBack: "before" | "no"
+  readonly line: boolean
+}
+const intact: Breaks = { commit: "no", takeBack: "no", line: false }
+const breaks = MutableRef.make<Breaks>(intact)
+const breaking = (next: Partial<Breaks>) => Effect.sync(() => MutableRef.set(breaks, { ...intact, ...next }))
+beforeEach(() => MutableRef.set(breaks, intact))
+
+const died = (what: string) => Effect.die(Broken.make({ message: what }))
+
+// The twin, but each write dies where `breaks` says.
+const BreakingStore = Layer.effect(
+  ImportStore,
+  Effect.gen(function* () {
+    const inner = yield* ImportStore
+    const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
+    const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
+    const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
+    const uploadChunks: ImportStoreShape["uploadChunks"] = inner.uploadChunks
+    const finishUpload: ImportStoreShape["finishUpload"] = inner.finishUpload
+    const discardUpload: ImportStoreShape["discardUpload"] = inner.discardUpload
+    const find: ImportStoreShape["find"] = inner.find
+    const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
+    const listPast: ImportStoreShape["listPast"] = inner.listPast
+    const remove: ImportStoreShape["remove"] = inner.remove
+    const decisions: ImportStoreShape["decisions"] = inner.decisions
+    const decide: ImportStoreShape["decide"] = inner.decide
+    const choices: ImportStoreShape["choices"] = inner.choices
+    const moves: ImportStoreShape["moves"] = inner.moves
+    const takenBack: ImportStoreShape["takenBack"] = inner.takenBack
+    const matchColumn: ImportStoreShape["matchColumn"] = inner.matchColumn
+    const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
+    const reopen: ImportStoreShape["reopen"] = inner.reopen
+    const changes: ImportStoreShape["changes"] = inner.changes
+    const table: ImportStoreShape["table"] = inner.table
+    const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
+    const fixed: ImportStoreShape["fixed"] = inner.fixed
+    const history: ImportStoreShape["history"] = inner.history
+    const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
+    const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
+    const items: ImportStoreShape["items"] = inner.items
+    const commit: ImportStoreShape["commit"] = (write) =>
+      Effect.suspend(() => {
+        const how = MutableRef.get(breaks).commit
+        if (how === "before") return died("the confirm's write failed")
+        if (how === "after") return Effect.andThen(inner.commit(write), died("the confirm's answer was lost"))
+        return inner.commit(write)
+      })
+    const takeBack: ImportStoreShape["takeBack"] = (write) =>
+      Effect.suspend(() =>
+        MutableRef.get(breaks).takeBack === "before" ? died("the take-back's write failed") : inner.takeBack(write)
+      )
+    const failed: ImportStoreShape["failed"] = (write) =>
+      Effect.suspend(() => (MutableRef.get(breaks).line ? died("the failure's line failed") : inner.failed(write)))
+    return ImportStore.of({
+      beginUpload,
+      findUpload,
+      putChunk,
+      uploadChunks,
+      finishUpload,
+      discardUpload,
+      find,
+      listOpen,
+      listPast,
+      remove,
+      decisions,
+      decide,
+      choices,
+      moves,
+      takenBack,
+      matchColumn,
+      createdRows,
+      reopen,
+      changes,
+      table,
+      storedAmong,
+      fixed,
+      history,
+      takeBackState,
+      outcomes,
+      items,
+      commit,
+      takeBack,
+      failed
+    })
+  })
+)
+
+const App = Layer.mergeAll(Layer.provideMerge(BreakingStore, catalogMemory), SecureRandom.layerWebCrypto)
+
+const trail = Effect.map(Effect.flatMap(CatalogMemoryRef, Ref.get), (state) => state.activity)
+const failedLines = Effect.map(
+  trail,
+  A.filter((line) => Str.includes("failed")(line.action))
+)
+const none = { set: {}, clear: [] }
+/** The defect a failed exit carries, if it is one of ours. */
+const brokenOf = <A, E>(exit: Exit.Exit<A, E>) =>
+  Exit.findDefect(exit).pipe(
+    Result.getSuccess,
+    O.filter(S.is(Broken)),
+    O.map((broken) => broken.message)
+  )
+
+describe("a confirm or take-back that dies on our side", () => {
+  layer(App)("over the twins", (it) => {
+    it.effect(
+      "a confirm that dies leaves 'Import failed, nothing was written', stores nothing, and still dies as it did",
+      () =>
+        Effect.gen(function* () {
+          const imports = yield* importsEndpoints
+          const items = yield* itemsEndpoints
+          const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
+          const params = { id: view.id }
+          yield* breaking({ commit: "before" })
+          const exit = yield* imports
+            .commit({
+              params,
+              payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+            })
+            .pipe(as(marcus), Effect.exit)
+          // The caller gets the same failure: the write's own defect, nothing in its place.
+          expect(brokenOf(exit)).toEqual(O.some("the confirm's write failed"))
+          const lines = yield* failedLines
+          expect(
+            A.map(lines, (line) => [line.action, line.detail, line.actorName, line.actorId, line.organizationId])
+          ).toEqual([
+            ["Import failed, nothing was written", "five.csv", "Marcus Oyelaran", "mem_marcus", "org_prairie"]
+          ])
+          // The reference is the request's trace id: 32 hex digits.
+          expect(A.map(lines, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
+          // Nothing was written: no item, the import open at the revision it had, no line for an import.
+          const stored = yield* items.list().pipe(as(marcus))
+          const still = yield* imports.get({ params }).pipe(as(marcus))
+          const imported = yield* Effect.map(
+            trail,
+            A.filter((line) => line.action === "Imported items")
+          )
+          expect([stored.length, still.status, still.revision, imported.length]).toEqual([0, "open", view.revision, 0])
+        })
+    )
+
+    it.effect("a confirm that dies after its write was stored leaves no failure line: its own line is there", () =>
+      Effect.gen(function* () {
+        const imports = yield* importsEndpoints
+        const items = yield* itemsEndpoints
+        const view = yield* stage(tableOf({ fileName: "after.csv", lines: fiveLines })).pipe(as(marcus))
+        const before = yield* failedLines
+        yield* breaking({ commit: "after" })
+        const exit = yield* imports
+          .commit({
+            params: { id: view.id },
+            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+          })
+          .pipe(as(marcus), Effect.exit)
+        expect(brokenOf(exit)).toEqual(O.some("the confirm's answer was lost"))
+        expect((yield* failedLines).length).toBe(before.length)
+        const imported = yield* Effect.map(
+          trail,
+          A.filter((line) => line.action === "Imported items" && Str.includes("after.csv")(line.detail))
+        )
+        expect(imported.length).toBe(1)
+        expect((yield* items.list().pipe(as(marcus))).length).toBeGreaterThan(0)
+      })
+    )
+
+    it.effect("a take-back that dies leaves 'Take-back failed, nothing was changed' and changes nothing", () =>
+      Effect.gen(function* () {
+        const imports = yield* importsEndpoints
+        const items = yield* itemsEndpoints
+        const view = yield* stage(tableOf({ fileName: "back.csv", lines: fiveLines })).pipe(as(marcus))
+        const params = { id: view.id }
+        const confirmed = yield* imports
+          .commit({
+            params,
+            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+          })
+          .pipe(as(marcus))
+        const storedBefore = yield* items.list().pipe(as(marcus))
+        const before = yield* failedLines
+        yield* breaking({ takeBack: "before" })
+        const exit = yield* imports
+          .takeBack({ params, payload: { confirms: confirmed.takeBack.confirms } })
+          .pipe(as(marcus), Effect.exit)
+        expect(brokenOf(exit)).toEqual(O.some("the take-back's write failed"))
+        const after = yield* failedLines
+        const added = A.drop(after, before.length)
+        expect(A.map(added, (line) => [line.action, line.detail, line.actorName])).toEqual([
+          ["Take-back failed, nothing was changed", "back.csv", "Marcus Oyelaran"]
+        ])
+        expect(A.map(added, (line) => O.isSome(line.reference))).toEqual([true])
+        const storedAfter = yield* items.list().pipe(as(marcus))
+        const still = yield* imports.get({ params }).pipe(as(marcus))
+        expect([storedAfter, still.status]).toEqual([storedBefore, "imported"])
+      })
+    )
+
+    it.effect("a refusal leaves no failure line: a confirm on a moved draft, a viewer's confirm and take-back", () =>
+      Effect.gen(function* () {
+        const imports = yield* importsEndpoints
+        const view = yield* stage(tableOf({ fileName: "refused.csv", lines: fiveLines })).pipe(as(marcus))
+        const params = { id: view.id }
+        const before = yield* failedLines
+        const moved = yield* Effect.flip(
+          imports
+            .commit({
+              params,
+              payload: ConfirmRequest.make(
+                { ...none, revision: view.revision - 1, madeOn: {} },
+                { disableChecks: true }
+              )
+            })
+            .pipe(as(marcus))
+        )
+        expect(moved).toBeInstanceOf(DraftMoved)
+        const viewer = yield* Effect.flip(
+          imports
+            .commit({
+              params,
+              payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+            })
+            .pipe(as(priya))
+        )
+        expect(viewer).toBeInstanceOf(Forbidden)
+        const back = yield* Effect.flip(imports.takeBack({ params, payload: { confirms: [] } }).pipe(as(priya)))
+        expect(back).toBeInstanceOf(Forbidden)
+        expect((yield* failedLines).length).toBe(before.length)
+      })
+    )
+
+    it.effect("a line that cannot be written is let go: the caller still gets the write's own failure", () =>
+      Effect.gen(function* () {
+        const imports = yield* importsEndpoints
+        const view = yield* stage(tableOf({ fileName: "twice.csv", lines: fiveLines })).pipe(as(marcus))
+        const before = yield* failedLines
+        yield* breaking({ commit: "before", line: true })
+        const exit = yield* imports
+          .commit({
+            params: { id: view.id },
+            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+          })
+          .pipe(as(marcus), Effect.exit)
+        expect(brokenOf(exit)).toEqual(O.some("the confirm's write failed"))
+        expect((yield* failedLines).length).toBe(before.length)
+        // Not in silence: the line that could not be written is logged (at Warn, `Effect.ignoreCause`'s `log`), once.
+        const logged = yield* Effect.map(Effect.zip(TestConsole.logLines, TestConsole.errorLines), ([out, err]) =>
+          A.map(A.appendAll(out, err), (line) => Formatter.format(line))
+        )
+        const warned = A.filter(logged, Str.includes("The audit line of a failed write could not be written"))
+        expect(warned.length).toBe(1)
+      })
+    )
+  })
+})

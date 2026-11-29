@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -22,10 +23,12 @@ import {
   ImportStore,
   Draft,
   draftTries,
+  failedAction,
+  FailedWrite,
   ImportListQuery,
   TakeBackWrite
 } from "./ImportStore.port.ts"
-import type { Upload } from "./ImportStore.port.ts"
+import type { FailedKind, Upload } from "./ImportStore.port.ts"
 import { DraftStatus } from "./values/DraftStatus.value.ts"
 import { noStoredDecisions, StoredDecisions } from "./values/StoredDecisions.value.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
@@ -35,7 +38,7 @@ import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { Activity } from "@inventory/kernel/Activity"
-import { ActivityId } from "@inventory/kernel/Ids"
+import { ActivityId, TraceId } from "@inventory/kernel/Ids"
 import { ConfirmId as ConfirmIdSchema } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -203,6 +206,13 @@ type SaveAsked = Pick<SaveRequest, "madeOn" | "set" | "clear"> & { readonly over
 /** How many tries a save has left, what overtook the earlier ones, and what they answered. */
 type SaveTries = { readonly left: number; readonly overtaken: Overtaken; readonly held: O.Option<HeldTries> }
 
+// The reference of a failure on our side: the request's trace id, read from the span this runs in (Effect makes one
+// for every request, exported or not). None where there is no span, or its id is not a trace id: none is made up.
+const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.currentParentSpan.pipe(
+  Effect.map((span) => S.decodeOption(TraceId)(span.traceId)),
+  Effect.orElseSucceed(O.none)
+)
+
 /** What a save answers: the revision it left, whether it changed anything, and the rows it did not apply. */
 type Saved = {
   readonly revision: number
@@ -285,6 +295,54 @@ export const importsEndpoints = Effect.gen(function* () {
         createdAt
       })
     })
+  )
+
+  // A confirm or take-back that dies on our side leaves its audit line ("Import failed, nothing was written"), so the
+  // person and their colleagues see in Activity that it was tried and that nothing changed. Only a defect does: a
+  // typed failure is a refusal the person reads (not allowed, the import gone or no longer open, busy, a row the
+  // review refused, a draft moved on) and leaves nothing, as before, and an interrupt is not a failure. The line is
+  // written after the failed write and on its own, so the write's rollback cannot take it along, and the store writes
+  // it only while nothing the attempt sent is stored. The failure goes on to the person and to the log as it was:
+  // the line never replaces it, and a line that cannot be written is logged at Warn and let go.
+  const saidWhenDies: {
+    (failure: {
+      readonly actor: Member
+      readonly kind: FailedKind
+      readonly write: (line: Activity) => Effect.Effect<FailedWrite>
+    }): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+    <A, E, R>(
+      self: Effect.Effect<A, E, R>,
+      failure: {
+        readonly actor: Member
+        readonly kind: FailedKind
+        readonly write: (line: Activity) => Effect.Effect<FailedWrite>
+      }
+    ): Effect.Effect<A, E, R>
+  } = dual(
+    2,
+    <A, E, R>(
+      self: Effect.Effect<A, E, R>,
+      failure: {
+        readonly actor: Member
+        readonly kind: FailedKind
+        readonly write: (line: Activity) => Effect.Effect<FailedWrite>
+      }
+    ): Effect.Effect<A, E, R> =>
+      Effect.flatMap(currentReference, (reference) =>
+        Effect.onErrorIf(self, Cause.hasDies, () =>
+          auditLine(failure.actor, failedAction[failure.kind]).pipe(
+            Effect.map((line) => Activity.make({ ...line, reference })),
+            Effect.flatMap(failure.write),
+            Effect.flatMap(imports.failed),
+            Effect.flatMap((written) =>
+              written
+                ? Effect.void
+                : Effect.logDebug("A write died after it was stored, or its import is gone: no failure line")
+            ),
+            Effect.ignoreCause({ log: "Warn", message: "The audit line of a failed write could not be written" })
+          )
+        )
+      )
   )
 
   // Which codes of this import the organization already has: the file's own, and any the person typed. Asked
@@ -737,7 +795,8 @@ export const importsEndpoints = Effect.gen(function* () {
       id: ImportId,
       payload: ConfirmRequest,
       triesLeft: number,
-      earlier: O.Option<HeldTries>
+      earlier: O.Option<HeldTries>,
+      tried: Ref.Ref<ReadonlyArray<ConfirmId>>
     ): (
       actor: Member
     ) => Effect.Effect<
@@ -749,19 +808,21 @@ export const importsEndpoints = Effect.gen(function* () {
       id: ImportId,
       payload: ConfirmRequest,
       triesLeft: number,
-      earlier: O.Option<HeldTries>
+      earlier: O.Option<HeldTries>,
+      tried: Ref.Ref<ReadonlyArray<ConfirmId>>
     ): Effect.Effect<
       Draft,
       AlreadyImported | ImportNotFound | RevisionAhead | DraftMoved | AcceptsTakenBack | DraftBusy
     >
   } = dual(
-    5,
+    6,
     Effect.fn("imports.confirmChecked")(function* (
       actor: Member,
       id: ImportId,
       payload: ConfirmRequest,
       triesLeft: number,
-      earlier: O.Option<HeldTries>
+      earlier: O.Option<HeldTries>,
+      tried: Ref.Ref<ReadonlyArray<ConfirmId>>
     ): Effect.fn.Return<
       Draft,
       AlreadyImported | ImportNotFound | RevisionAhead | DraftMoved | AcceptsTakenBack | DraftBusy
@@ -803,11 +864,14 @@ export const importsEndpoints = Effect.gen(function* () {
         { concurrency: 1 }
       )
       const audit = yield* auditLine(actor, "Imported items")
+      const confirmId = ConfirmIdSchema.make(confirm)
+      // Kept before it is sent: a write that dies leaves its line only while no confirm this request sent is stored.
+      yield* Ref.update(tried, A.append(confirmId))
       const done = yield* imports.commit(
         ConfirmWrite.make({
           draft: draft.id,
           fileName: draft.fileName,
-          confirm: ConfirmIdSchema.make(confirm),
+          confirm: confirmId,
           plan,
           itemIds,
           audit,
@@ -824,7 +888,7 @@ export const importsEndpoints = Effect.gen(function* () {
         itemsChanged: () =>
           triesLeft <= 1
             ? Effect.fail(busy({ draft: false, items: true }))
-            : confirmChecked(actor, id, payload, triesLeft - 1, held)
+            : confirmChecked(actor, id, payload, triesLeft - 1, held, tried)
       })
     })
   )
@@ -1145,9 +1209,21 @@ export const importsEndpoints = Effect.gen(function* () {
       CurrentActor
     > {
       const actor = yield* requireRole("editor")
-      const draft = yield* confirmChecked(actor, params.id, payload, draftTries, O.none())
-      const after = yield* find(actor, draft.id)
-      return yield* viewOf(actor, after)
+      const tried = yield* Ref.make<ReadonlyArray<ConfirmId>>([])
+      return yield* Effect.gen(function* () {
+        const draft = yield* confirmChecked(actor, params.id, payload, draftTries, O.none(), tried)
+        const after = yield* find(actor, draft.id)
+        return yield* viewOf(actor, after)
+      }).pipe(
+        saidWhenDies({
+          actor,
+          kind: "confirm",
+          write: (line) =>
+            Effect.map(Ref.get(tried), (confirms) =>
+              FailedWrite.cases.confirm.make({ draft: params.id, confirms, line })
+            )
+        })
+      )
     }),
     // Takes back the confirms the person was shown, if they are still in force. A second press finds them taken back
     // already and writes nothing; either way the answer is the import as it now is, counted from what is stored.
@@ -1159,14 +1235,23 @@ export const importsEndpoints = Effect.gen(function* () {
       readonly payload: { readonly confirms: ReadonlyArray<ConfirmId> }
     }): Effect.fn.Return<ImportView, Forbidden | ImportNotFound, CurrentActor> {
       const actor = yield* requireRole("editor")
-      const draft = yield* find(actor, params.id)
+      // Made before anything is read: a take-back that dies leaves its line only while no confirm is marked with it.
       const takeBack = yield* random.uuidV4()
-      const audit = yield* auditLine(actor, "Took back an import")
-      yield* imports.takeBack(
-        TakeBackWrite.make({ draft: draft.id, fileName: draft.fileName, takeBack, confirms: payload.confirms, audit })
+      return yield* Effect.gen(function* () {
+        const draft = yield* find(actor, params.id)
+        const audit = yield* auditLine(actor, "Took back an import")
+        yield* imports.takeBack(
+          TakeBackWrite.make({ draft: draft.id, fileName: draft.fileName, takeBack, confirms: payload.confirms, audit })
+        )
+        const after = yield* find(actor, draft.id)
+        return yield* viewOf(actor, after)
+      }).pipe(
+        saidWhenDies({
+          actor,
+          kind: "takeBack",
+          write: (line) => Effect.succeed(FailedWrite.cases.takeBack.make({ draft: params.id, takeBack, line }))
+        })
       )
-      const after = yield* find(actor, draft.id)
-      return yield* viewOf(actor, after)
     }),
     reopen: Effect.fn("imports.reopen")(function* ({
       params

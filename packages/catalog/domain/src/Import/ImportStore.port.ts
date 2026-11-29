@@ -166,6 +166,7 @@ export declare namespace ConfirmWrite {
       readonly action: string
       readonly detail: string
       readonly agent: string | null
+      readonly reference: string | null
       readonly createdAt: string
     }
   }
@@ -266,6 +267,7 @@ export declare namespace TakeBackWrite {
       readonly action: string
       readonly detail: string
       readonly agent: string | null
+      readonly reference: string | null
       readonly createdAt: string
     }
   }
@@ -308,6 +310,77 @@ export type TookBack = typeof TookBack.Type
 export const tookBack: TookBack = TakenBack.make({})
 /** None of the confirms was in force any more. */
 export const nothingInForce: TookBack = NothingInForce.make({})
+
+/** Which write died on our side: a confirm or a take-back. */
+export const FailedKind = LiteralKit(["confirm", "takeBack"]).annotate({
+  identifier: "FailedKind",
+  description: "The write that died on our side: a confirm or a take-back"
+})
+/** The decoded value of `FailedKind`. */
+export type FailedKind = typeof FailedKind.Type
+/** `FailedKind` on the wire. */
+export declare namespace FailedKind {
+  export type Encoded = "confirm" | "takeBack"
+}
+
+/**
+ * The action of a failed attempt's audit line, in Benjamin's words (decision "failed-activity-words" of the
+ * observability packet): what was tried, and that the stored data is as it was. No count: it would be the only number
+ * in Activity not read back from what is stored.
+ */
+export const failedAction: { readonly [Kind in FailedKind]: string } = {
+  confirm: "Import failed, nothing was written",
+  takeBack: "Take-back failed, nothing was changed"
+}
+
+class ConfirmFailed extends S.Opaque<ConfirmFailed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("confirm"),
+    draft: ImportId,
+    confirms: S.Array(ConfirmId).pipe(
+      S.annotateKey({
+        description:
+          "The confirms the request sent to be written, one per try; none when it died before it sent one. The line is written only while none of them is stored"
+      })
+    ),
+    line: Activity.pipe(
+      S.annotateKey({ description: `"${failedAction.confirm}": its detail is filled in by the store, the file's name` })
+    )
+  }).annotate({ identifier: "ConfirmFailed", description: "A confirm that died on our side, as its line is written" })
+) {}
+
+class TakeBackFailed extends S.Opaque<TakeBackFailed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("takeBack"),
+    draft: ImportId,
+    takeBack: S.String.check(S.isUUID()).pipe(
+      S.annotateKey({
+        description:
+          "The take-back's own id, made before anything was read: the line is written only while no confirm is marked with it"
+      })
+    ),
+    line: Activity.pipe(
+      S.annotateKey({
+        description: `"${failedAction.takeBack}": its detail is filled in by the store, the file's name`
+      })
+    )
+  }).annotate({
+    identifier: "TakeBackFailed",
+    description: "A take-back that died on our side, as its line is written"
+  })
+) {}
+
+/**
+ * A confirm or take-back that died on our side, as its audit line is written: on its own, after the failed write,
+ * so the write's rollback cannot take the line with it. Built with `FailedWrite.cases.confirm.make` and
+ * `.cases.takeBack.make`, told apart with `FailedWrite.match`.
+ */
+export const FailedWrite = FailedKind.mapMembers(() => Tuple.make(ConfirmFailed, TakeBackFailed)).pipe(
+  S.annotate({ identifier: "FailedWrite", description: "A confirm or take-back that died on our side" }),
+  S.toTaggedUnion("kind")
+)
+/** The decoded value of `FailedWrite`. */
+export type FailedWrite = typeof FailedWrite.Type
 
 /** What a save of decisions did. */
 export const DecidedKind = LiteralKit(["saved", "closed", "rematched", "moved", "itemsChanged"]).annotate({
@@ -649,6 +722,14 @@ export interface ImportStoreShape {
    * writes the audit line. `nothingInForce`, having written nothing, when none of them is in force any more.
    */
   readonly takeBack: (write: TakeBackWrite) => Effect.Effect<TookBack>
+  /**
+   * Writes the audit line of a confirm or take-back that died on our side, on its own and after it, so the rollback
+   * of the failed write cannot take the line along. One statement, written only while the import is the
+   * organization's and nothing the attempt sent is stored (none of its confirms; no confirm marked by its take-back),
+   * with the import's file name as its detail: so the line never says nothing was written of a write that landed.
+   * Answers whether it wrote the line.
+   */
+  readonly failed: (write: FailedWrite) => Effect.Effect<boolean>
   /** Every confirm and take-back of the import, oldest first, with the numbers they stored. */
   readonly history: {
     (organizationId: OrganizationId): (self: string) => Effect.Effect<ReadonlyArray<ImportEvent>>

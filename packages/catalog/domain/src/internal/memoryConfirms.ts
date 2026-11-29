@@ -33,7 +33,9 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import { FailedWrite } from "../Import/ImportStore.port.ts"
 import type { Confirmed, ConfirmWrite, ImportStoreShape, TakeBackWrite, TookBack } from "../Import/ImportStore.port.ts"
+import { Activity } from "@inventory/kernel/Activity"
 import type { CatalogState } from "../Catalog.memory.ts"
 import type { MemConfirm, MemItem, MemOutcome, MemReplaced } from "./memoryRows.ts"
 import { DecisionJson, inForce, sameDraft } from "./memoryState.ts"
@@ -53,6 +55,7 @@ export const memoryConfirms = ({
   | "fixed"
   | "commit"
   | "takeBack"
+  | "failed"
   | "history"
   | "takeBackState"
   | "outcomes"
@@ -391,6 +394,22 @@ export const memoryConfirms = ({
     }, Effect.orDie),
     takeBack: Effect.fnUntraced(function* (write: TakeBackWrite): Effect.fn.Return<TookBack> {
       return yield* Ref.modify(ref, (state) => takeBackStep(state, write))
+    }),
+    // As the D1 store: only while nothing the attempt sent is stored, with the import's file name as its detail.
+    failed: Effect.fnUntraced(function* (write: FailedWrite): Effect.fn.Return<boolean> {
+      return yield* Ref.modify(ref, (state): readonly [boolean, CatalogState] => {
+        const org = write.line.organizationId
+        const ofOrg = A.filter(state.confirms, (confirm) => confirm.organizationId === org)
+        const landed = FailedWrite.match(write, {
+          confirm: (tried) => A.some(ofOrg, (confirm) => A.contains(tried.confirms, confirm.id)),
+          takeBack: (tried) =>
+            A.some(ofOrg, (confirm) => O.exists(confirm.takeBack, (taken) => taken.id === tried.takeBack))
+        })
+        const draft = A.findFirst(state.drafts, sameDraft(org, write.draft))
+        if (landed || O.isNone(draft)) return [false, state]
+        const said = Activity.make({ ...write.line, detail: draft.value.draft.fileName })
+        return [true, { ...state, activity: A.append(state.activity, said) }]
+      })
     }),
     history: dual(2, (self: string, organizationId: OrganizationId) => history(organizationId, self)),
     takeBackState: dual(2, (self: string, organizationId: OrganizationId) => takeBackState(organizationId, self)),
