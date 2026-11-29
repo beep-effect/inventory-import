@@ -5,10 +5,10 @@
  * @packageDocumentation
  */
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/D1.errors.ts"
-import type * as M1 from "../src/D1.service.ts"
-import type * as M2 from "../src/D1.test-layer.ts"
-import type * as M3 from "../src/D1Instant.schema.ts"
+import type * as M0 from "@beep/d1/D1Error"
+import type * as M1 from "@beep/d1/D1"
+import type * as M2 from "@beep/d1/D1Test"
+import type * as M3 from "@beep/d1/D1Instant"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

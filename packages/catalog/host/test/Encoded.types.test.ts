@@ -5,10 +5,10 @@
  * @packageDocumentation
  */
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/ImportStore.adapter.ts"
-import type * as M1 from "../src/ItemStore.adapter.ts"
-import type * as M2 from "../src/internal/importRows.ts"
-import type * as M3 from "../src/internal/itemRow.ts"
+import type * as M0 from "@inventory/catalog-host/ImportStoreD1"
+import type * as M1 from "@inventory/catalog-host/ItemStoreD1"
+import type * as M2 from "@inventory/catalog-host/ImportRows"
+import type * as M3 from "@inventory/catalog-host/ItemRow"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

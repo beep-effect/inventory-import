@@ -20,7 +20,7 @@ import * as HashMap from "effect/HashMap"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { useId } from "react"
+import * as React from "react"
 import { toast } from "sonner"
 import { navigate } from "@inventory/ui/Route"
 import { Code } from "@inventory/ui/Code"
@@ -314,17 +314,17 @@ export function ItemEditor(props: {
   readonly trigger: "icon" | "button"
 }) {
   const ids = {
-    name: useId(),
-    description: useId(),
-    category: useId(),
-    uom: useId(),
-    unitCost: useId(),
-    quantityOnHand: useId(),
-    reorderPoint: useId(),
-    isActive: useId(),
-    lotTracked: useId(),
-    firstReceivedOn: useId(),
-    discontinuedOn: useId()
+    name: React.useId(),
+    description: React.useId(),
+    category: React.useId(),
+    uom: React.useId(),
+    unitCost: React.useId(),
+    quantityOnHand: React.useId(),
+    reorderPoint: React.useId(),
+    isActive: React.useId(),
+    lotTracked: React.useId(),
+    firstReceivedOn: React.useId(),
+    discontinuedOn: React.useId()
   }
   const itemId = props.item.id
   const [editor, setEditor] = useAtom(itemEditor(itemId))

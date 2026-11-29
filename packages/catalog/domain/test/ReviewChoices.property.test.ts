@@ -5,6 +5,12 @@
  * records are what a screen sends: the review's mapping under the stored choices, a choice of none kept as none on
  * purpose.
  *
+ * The one known divergence (Benjamin, 2026-11-29, "By its heading"): a field picked by hand to the column its heading
+ * already gives reads `how: "heading"` from the derived choices and `how: "person"` from today's, the column the same.
+ * So the reading compared is every row, count and unused column, and each field's column, the mapping's `how` left to
+ * the derivation. `at` is not compared either: today's is a draft revision, the derived one a matching number, and
+ * `review` reads neither.
+ *
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
@@ -20,14 +26,14 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { choicesAt } from "../src/Draft/ReviewChoices.rules.ts"
-import { noComparison, planMatch, sameColumn } from "../src/Import/Rematch.rules.ts"
-import { MatchingColumns } from "../src/Import/values/ColumnsAt.value.ts"
-import type { ColumnsAt } from "../src/Import/values/ColumnsAt.value.ts"
-import { ColumnsText, fieldColumnsOf } from "../src/Import/values/FieldColumns.value.ts"
-import type { FieldColumns } from "../src/Import/values/FieldColumns.value.ts"
-import { matchColumns } from "../src/Review/Mapping.rules.ts"
-import { itemsOfRow, review } from "../src/Review/Review.rules.ts"
+import { choicesAt } from "@inventory/catalog-domain/Draft/ReviewChoices.rules"
+import { noComparison, planMatch, sameColumn } from "@inventory/catalog-domain/Import/Rematch.rules"
+import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import type { FieldColumns } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
+import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 
 const labels = ["Name", "Cost", "SKU", "Unit", "Tags", "Bin", "Shelf", "Remark", "Supplier ref", "Notes"]
 const lines = [

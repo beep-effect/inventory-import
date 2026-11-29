@@ -18,7 +18,7 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
 import { aggregateFailures, whatBroke } from "./proving.ts"
-import { Row } from "../src/Row/Row.aggregate.ts"
+import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 
 layer(NodeServices.layer)("Row", (it) => {
   it.effect(

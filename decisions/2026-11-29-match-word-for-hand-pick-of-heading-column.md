@@ -9,8 +9,9 @@ reversal: "Record how each column was settled in the import's events (a new even
 Question: what the Match step's "Matched" says for a field picked by hand to the column its heading already gave, now
 that the model records nothing for such a pick ("Nothing recorded", the same day).
 
-Answer: "By its heading": the pick records nothing, so the field reads as its heading's. Rejected: "By a person", as
-today, with how each column was settled recorded in the import's events. "I chose; the agent recommended the same."
+Answer: "By its heading". The pick records nothing, so the field reads as its heading's. I chose; the agent recommended
+the same. Rejected: "By a person", as today, with how each column was settled recorded in the import's events (a new
+event field).
 
 What happens to the person's data: items.csv with column A "SKU", A picked by hand for SKU: the field reads "By its
 heading" where it read "By a person". The column, every row and every count read the same; only that word changes.
