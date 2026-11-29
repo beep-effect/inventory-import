@@ -8,8 +8,8 @@ import { Membership } from "@inventory/access-contract/Session/values/Membership
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { MemberDirectory } from "@inventory/access-model/Session/MemberDirectory.port"
-import type { SignedInUser } from "@inventory/access-model/Session/MemberDirectory.port"
+import { MemberDirectory } from '@inventory/access-model/Session/MemberDirectory.port';
+import type { MemberDirectoryShape, SignedInUser } from '@inventory/access-model/Session/MemberDirectory.port';
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
@@ -109,46 +109,57 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, SqlClient.Sq
         ORDER BY m.createdAt, m.id`
     })
 
-    return MemberDirectory.of({
-      byId: Effect.fn("Members.findById")(function* (id: MemberId) {
-        return yield* findOne(id).pipe(Effect.orDie)
-      }),
-      stillIn: Effect.fn("Members.stillIn")(function* (member: Pick<Member, "id" | "organizationId">) {
-        // Checked when the query encodes it, as before.
-        return yield* findStillIn(
-          MemberIn.make({ id: member.id, organizationId: member.organizationId }, { disableChecks: true })
-        ).pipe(Effect.orDie)
-      }),
-      actorFor: Effect.fn("Members.findByUser")(function* (user: SignedInUser) {
-        return yield* findMembership(
-          Chosen.make({ userId: user.userId, organizationId: user.active }, { disableChecks: true })
-        ).pipe(Effect.orDie)
-      }),
-      inOrganization: Effect.fn("Members.inOrganization")(function* (organizationId: OrganizationId) {
-        return yield* findInOrganization(organizationId).pipe(Effect.orDie)
-      }),
-      organizationsOf: Effect.fn("Members.organizationsOf")(function* (userId: UserId) {
-        return yield* findOrganizations(userId).pipe(Effect.orDie)
-      }),
-      testAccounts: Effect.fn("Members.testAccounts")(function* (userIds: ReadonlyArray<UserId>) {
-        if (!A.isReadonlyArrayNonEmpty(userIds)) return []
-        const rows = yield* findAccounts(A.copy(userIds)).pipe(Effect.orDie)
-        // In the order asked for, each with its memberships, earliest first.
-        return A.getSomes(
-          A.map(userIds, (userId) => {
-            const mine = A.filter(rows, (row) => row.userId === userId)
-            return O.map(A.head(mine), (first) =>
-              TestAccount.make({
-                email: first.email,
-                name: first.name,
-                memberships: A.map(mine, (row) =>
-                  Membership.make({ organizationName: row.organizationName, role: row.role })
-                )
-              })
-            )
-          })
-        )
-      })
+    const byId: MemberDirectoryShape["byId"] = Effect.fn("Members.findById")(function* (
+      id: MemberId
+    ): Effect.fn.Return<O.Option<Member>> {
+      return yield* findOne(id).pipe(Effect.orDie)
     })
+    const stillIn: MemberDirectoryShape["stillIn"] = Effect.fn("Members.stillIn")(function* (
+      member: Pick<Member, "id" | "organizationId">
+    ): Effect.fn.Return<O.Option<Member>> {
+      // Checked when the query encodes it, as before.
+      return yield* findStillIn(
+        MemberIn.make({ id: member.id, organizationId: member.organizationId }, { disableChecks: true })
+      ).pipe(Effect.orDie)
+    })
+    const actorFor: MemberDirectoryShape["actorFor"] = Effect.fn("Members.findByUser")(function* (
+      user: SignedInUser
+    ): Effect.fn.Return<O.Option<Member>> {
+      return yield* findMembership(
+        Chosen.make({ userId: user.userId, organizationId: user.active }, { disableChecks: true })
+      ).pipe(Effect.orDie)
+    })
+    const inOrganization: MemberDirectoryShape["inOrganization"] = Effect.fn("Members.inOrganization")(function* (
+      organizationId: OrganizationId
+    ): Effect.fn.Return<ReadonlyArray<Member>> {
+      return yield* findInOrganization(organizationId).pipe(Effect.orDie)
+    })
+    const organizationsOf: MemberDirectoryShape["organizationsOf"] = Effect.fn("Members.organizationsOf")(function* (
+      userId: UserId
+    ): Effect.fn.Return<ReadonlyArray<OrganizationChoice>> {
+      return yield* findOrganizations(userId).pipe(Effect.orDie)
+    })
+    const testAccounts: MemberDirectoryShape["testAccounts"] = Effect.fn("Members.testAccounts")(function* (
+      userIds: ReadonlyArray<UserId>
+    ): Effect.fn.Return<ReadonlyArray<TestAccount>> {
+      if (!A.isReadonlyArrayNonEmpty(userIds)) return []
+      const rows = yield* findAccounts(A.copy(userIds)).pipe(Effect.orDie)
+      // In the order asked for, each with its memberships, earliest first.
+      return A.getSomes(
+        A.map(userIds, (userId) => {
+          const mine = A.filter(rows, (row) => row.userId === userId)
+          return O.map(A.head(mine), (first) =>
+            TestAccount.make({
+              email: first.email,
+              name: first.name,
+              memberships: A.map(mine, (row) =>
+                Membership.make({ organizationName: row.organizationName, role: row.role })
+              )
+            })
+          )
+        })
+      )
+    })
+    return MemberDirectory.of({ byId, stillIn, actorFor, inOrganization, organizationsOf, testAccounts })
   })
 )

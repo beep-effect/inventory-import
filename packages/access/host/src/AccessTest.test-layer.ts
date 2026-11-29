@@ -4,14 +4,16 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import type * as HttpServerResponse from "effect/http/HttpServerResponse"
+import type * as Types from "effect/Types"
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import { MemberId } from "@inventory/kernel/Ids"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, type SessionLookupShape, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type * as Headers from "effect/http/Headers"
-import { MemberDirectory } from "@inventory/access-model/Session/MemberDirectory.port"
+import { MemberDirectory, type MemberDirectoryShape } from "@inventory/access-model/Session/MemberDirectory.port"
 import { accessMemory } from "@inventory/access-model/Access.memory"
 import type { Activity } from "@inventory/kernel/Activity"
 import type { Member } from "@inventory/kernel/Member"
@@ -38,7 +40,11 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
   /* @__PURE__ */ Effect.gen(function* () {
     const directory = yield* MemberDirectory
     return Identity.of(
-      Effect.fn("Identity")(function* (httpEffect) {
+      Effect.fn("Identity")(function* (httpEffect): Effect.fn.Return<
+        HttpServerResponse.HttpServerResponse,
+        NotSignedIn | Types.unhandled,
+        HttpServerRequest.HttpServerRequest
+      > {
         const request = yield* HttpServerRequest.HttpServerRequest
         const header = request.headers[actingAsHeader]
         const id = yield* S.decodeEffect(ActingHeader)(header).pipe(Effect.option)
@@ -73,19 +79,21 @@ export const HeaderSessions = /* @__PURE__ */ Layer.effect(
   SessionLookup,
   /* @__PURE__ */ Effect.gen(function* () {
     const directory = yield* MemberDirectory
-    return SessionLookup.of({
-      verdictOf: Effect.fn("SessionLookup.verdictOf")(function* (headers: Headers.Headers) {
-        const id = yield* S.decodeEffect(ActingHeader)(headers[actingAsHeader]).pipe(Effect.option)
-        const member = O.isSome(id) ? yield* directory.byId(id.value) : O.none()
-        if (O.isNone(member))
-          return yield* NotSignedIn.make({ reason: "The test identity names no member of this app." })
-        const at = yield* DateTime.now
-        return SessionVerdict.judged({ member: member.value, at, sessionEnds: O.none() })
-      }),
-      memberNow: Effect.fn("SessionLookup.memberNow")(function* (member: Pick<Member, "id" | "organizationId">) {
-        return yield* directory.stillIn(member)
-      })
+    const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
+      headers: Headers.Headers
+    ): Effect.fn.Return<SessionVerdict, NotSignedIn> {
+      const id = yield* S.decodeEffect(ActingHeader)(headers[actingAsHeader]).pipe(Effect.option)
+      const member = O.isSome(id) ? yield* directory.byId(id.value) : O.none()
+      if (O.isNone(member)) return yield* NotSignedIn.make({ reason: "The test identity names no member of this app." })
+      const at = yield* DateTime.now
+      return SessionVerdict.judged({ member: member.value, at, sessionEnds: O.none() })
     })
+    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
+      member: Pick<Member, "id" | "organizationId">
+    ): Effect.fn.Return<O.Option<Member>> {
+      return yield* directory.stillIn(member)
+    })
+    return SessionLookup.of({ verdictOf, memberNow })
   })
 )
 
@@ -98,15 +106,22 @@ export const actingAs = (options: { readonly member: Member; readonly lines: Rea
     MemberDirectory,
     Effect.gen(function* () {
       const memory = yield* MemberDirectory
-      return MemberDirectory.of({
-        ...memory,
-        byId: Effect.fn("Members.findById")(function* () {
-          return yield* Effect.succeedSome(options.member)
-        }),
-        actorFor: Effect.fn("Members.findByUser")(function* () {
-          return yield* Effect.succeedSome(options.member)
-        })
+      // The twin's own members, but the two that find who a request acts as.
+      const organizationsOf: MemberDirectoryShape["organizationsOf"] = memory.organizationsOf
+      const inOrganization: MemberDirectoryShape["inOrganization"] = memory.inOrganization
+      const testAccounts: MemberDirectoryShape["testAccounts"] = memory.testAccounts
+      const stillIn: MemberDirectoryShape["stillIn"] = memory.stillIn
+      const byId: MemberDirectoryShape["byId"] = Effect.fn("Members.findById")(function* (): Effect.fn.Return<
+        O.Option<Member>
+      > {
+        return yield* Effect.succeedSome(options.member)
       })
+      const actorFor: MemberDirectoryShape["actorFor"] = Effect.fn("Members.findByUser")(function* (): Effect.fn.Return<
+        O.Option<Member>
+      > {
+        return yield* Effect.succeedSome(options.member)
+      })
+      return MemberDirectory.of({ actorFor, organizationsOf, inOrganization, testAccounts, byId, stillIn })
     })
   ).pipe(
     Layer.provideMerge(
@@ -126,11 +141,17 @@ export const directoryFollowing = (current: () => MemberId) =>
     MemberDirectory,
     Effect.gen(function* () {
       const real = yield* MemberDirectory
-      return MemberDirectory.of({
-        ...real,
-        byId: Effect.fn("Members.findById")(function* () {
-          return yield* real.byId(current())
-        })
+      // The D1 directory's own members, but the one the header identity looks up.
+      const actorFor: MemberDirectoryShape["actorFor"] = real.actorFor
+      const organizationsOf: MemberDirectoryShape["organizationsOf"] = real.organizationsOf
+      const inOrganization: MemberDirectoryShape["inOrganization"] = real.inOrganization
+      const testAccounts: MemberDirectoryShape["testAccounts"] = real.testAccounts
+      const stillIn: MemberDirectoryShape["stillIn"] = real.stillIn
+      const byId: MemberDirectoryShape["byId"] = Effect.fn("Members.findById")(function* (): Effect.fn.Return<
+        O.Option<Member>
+      > {
+        return yield* real.byId(current())
       })
+      return MemberDirectory.of({ actorFor, organizationsOf, inOrganization, testAccounts, byId, stillIn })
     })
   ).pipe(Layer.provide(MemberDirectoryD1))

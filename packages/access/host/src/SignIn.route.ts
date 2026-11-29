@@ -85,7 +85,10 @@ const refused = HttpServerResponse.schemaJson(CrossSiteRequest)(
 /** Better Auth's endpoints at /api/auth/*, served by the same router as the HttpApi, behind the cross-site rule. */
 export const SignInRoute = BetterAuth.route({
   basePath: "/api/auth",
-  guard: Effect.fn("SignIn.guard")(function* (request: HttpServerRequest.HttpServerRequest, publicOrigin) {
+  guard: Effect.fn("SignIn.guard")(function* (
+    request: HttpServerRequest.HttpServerRequest,
+    publicOrigin
+  ): Effect.fn.Return<O.Option<HttpServerResponse.HttpServerResponse>> {
     const source = RequestSource.make({
       method: request.method,
       fetchSite: O.fromUndefinedOr(request.headers["sec-fetch-site"]),
