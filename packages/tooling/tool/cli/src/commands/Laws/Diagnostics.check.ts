@@ -38,8 +38,6 @@ import { readLedgerScope } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Diagnostics.rules")
 
-/** A code file, by its name: TypeScript or JavaScript, wherever it is. */
-
 /** What is not read, each from the root, a folder with its closing slash. */
 export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/", `${scratchpadFolder}/`]
 

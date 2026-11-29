@@ -75,8 +75,6 @@ import type { PromiseUse } from "./internal/promiseCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Promises.rules")
 
-/** A code file, by its name: TypeScript or JavaScript, wherever it is. */
-
 /**
  * What is not read, each from the root, a folder with its closing slash: the agent skills, copied as published and run
  * by nothing; the scratchpad, where this law applies when an experiment graduates into a package; and the Alchemy
