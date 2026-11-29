@@ -1,6 +1,4 @@
 {
-  "apps/inventory/scripts/grid-keys.mjs": 1,
-  "apps/inventory/scripts/two-reviewers.mjs": 5,
   "apps/inventory/src/api/v1/Document.rules.ts": 2,
   "apps/inventory/src/web/Preload.browser.ts": 1,
   "apps/inventory/src/web/pages/ReviewGallery.screen.tsx": 1,

@@ -55,7 +55,7 @@ const buildSettings = (mode: string): BuildSettings => {
     // one server each start the Worker, so ours stands down. Unset everywhere else.
     servedByAlchemy: env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] === "1",
     // The folder the local database and the Worker's other state are kept in, in place of `.wrangler/state`.
-    // `bun run two-reviewers` (scripts/two-reviewers.mjs) gives each run a new one, so it starts on an empty database
+    // `bun run two-reviewers` (cli/src/commands/Journey/TwoReviewers.command.ts) gives each run a new one, so it starts on an empty database
     // and leaves the developer's own alone; `db migrate` (cli/src/commands/Db/Migrate.command.ts) reads the same name. Unset everywhere else.
     localState: env["INVENTORY_LOCAL_STATE"]
   }
