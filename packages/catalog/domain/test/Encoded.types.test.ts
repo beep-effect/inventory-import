@@ -91,6 +91,7 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M5.HistoryRow.Encoded>().toEqualTypeOf<typeof M5.HistoryRow.Encoded>()
     expectTypeOf<M5.InputPlace.Encoded>().toEqualTypeOf<typeof M5.InputPlace.Encoded>()
     expectTypeOf<M6.ImportReviewRead.Encoded>().toEqualTypeOf<typeof M6.ImportReviewRead.Encoded>()
+    expectTypeOf<M6.ReviewProgress.Encoded>().toEqualTypeOf<typeof M6.ReviewProgress.Encoded>()
     expectTypeOf<M7.Decided.Encoded>().toEqualTypeOf<typeof M7.Decided.Encoded>()
     expectTypeOf<M7.State.Encoded>().toEqualTypeOf<typeof M7.State.Encoded>()
     expectTypeOf<M7.Untouched.Encoded>().toEqualTypeOf<typeof M7.Untouched.Encoded>()

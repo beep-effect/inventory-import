@@ -14,14 +14,17 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { describe, expect, it } from "@effect/vitest"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { MappingChoice, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -36,6 +39,7 @@ import type { Session } from "../src/Actor/Session.middleware.ts"
 import { Catalog, CatalogHandlers } from "../src/Catalog.model.ts"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
+import { ReviewProgress } from "../src/Draft/ImportReview.query.ts"
 import { DraftRowsMemory, DraftStoreMemory } from "../src/Draft/DraftStore.memory.ts"
 import type { DraftRowsMemoryShape } from "../src/Draft/DraftStore.memory.ts"
 import { DecisionRow, DraftFact, DraftPlace, DraftStore } from "../src/Draft/DraftStore.port.ts"
@@ -44,7 +48,7 @@ import { ImportNotFound, NoImportThere } from "../src/Import/Import.rejection.ts
 import { MatchingColumns } from "../src/Import/values/ColumnsAt.value.ts"
 import { ColumnsText } from "../src/Import/values/FieldColumns.value.ts"
 import { itemRowsMemory } from "../src/Item/ItemRowStore.memory.ts"
-import { columnsByHeading, skuInA } from "./columnTexts.ts"
+import { columnsByHeading, skuInA, uomUnit, uomUnitTagsNone } from "./columnTexts.ts"
 import { noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
@@ -66,11 +70,24 @@ const compared: DraftCompared = {
     kind: "csv",
     sheet: O.none(),
     headerRowNumber: 1,
-    columns: [
-      StagedColumn.make({ index: 0, letter: "A", label: "SKU" }),
-      StagedColumn.make({ index: 1, letter: "B", label: "Name" })
-    ],
-    rows: [],
+    // The file the column texts are written for: A "Name", B "Cost", C "SKU", D "Unit", E "Tags", F to J headed by
+    // nothing the app knows.
+    columns: A.map(
+      ["Name", "Cost", "SKU", "Unit", "Tags", "Bin", "Shelf", "Remark", "Supplier ref", "Notes"],
+      (label, index) => StagedColumn.make({ index, letter: String.fromCharCode(65 + index), label })
+    ),
+    // No column for Category: every row waits for one, so each needs the person until it is left out.
+    rows: A.map(
+      [
+        ["Hex bolt M8", "0.42", "HBM-0008", "pcs", "steel"],
+        ["", "1.05", "WSH-0002", "pcs", ""],
+        ["Nut M8", "0.10", "NUT-0008", "pcs", ""]
+      ],
+      (line, index) => ({
+        rowNumber: index + 2,
+        cells: A.map(line, (text) => StagedCell.make({ text, shown: O.none() }))
+      })
+    ),
     notes: []
   }),
   storedItems: [],
@@ -227,6 +244,18 @@ describe("ImportReview, read right after the act it follows", () => {
       const byHeading = yield* columnsOf(columnsByHeading)
       expect(read.columnsAt).toEqual([MatchingColumns.make({ matching: 0, change: 0, columns: byHeading })])
       expect(read.createdIds).toEqual(["row-7"])
+      expect(read.progress).toEqual(
+        ReviewProgress.make({
+          needsAtStart: 3,
+          needs: 3,
+          decision: 0,
+          cannot: 3,
+          ready: 0,
+          fixedRows: 0,
+          fixedCells: 0,
+          rows: 3
+        })
+      )
     }).pipe(Effect.scoped)
   )
 
@@ -253,6 +282,10 @@ describe("ImportReview, read right after the act it follows", () => {
         decisionRow("row-4", { out: true }, 2, "ana")
       ])
       expect(read.place).toEqual(DraftPlace.make({ change: 2, standing: "open" }))
+      // Rows 3 and 4 left out: only row 2 still needs the person, as it did at the start.
+      expect([read.progress.needsAtStart, read.progress.needs, read.progress.cannot, read.progress.rows]).toEqual([
+        3, 1, 1, 3
+      ])
     }).pipe(Effect.scoped)
   )
 
@@ -268,6 +301,36 @@ describe("ImportReview, read right after the act it follows", () => {
         MatchingColumns.make({ matching: 1, change: 1, columns: byHand })
       ])
       expect(read.place).toEqual(DraftPlace.make({ change: 1, standing: "open" }))
+    }).pipe(Effect.scoped)
+  )
+})
+
+describe("ImportReview, the review it runs", () => {
+  it.effect("a hand match: the choices read back from the columns, each with its matching, and the mapping", () =>
+    Effect.gen(function* () {
+      const { asAna } = yield* staged
+      const first = yield* asAna.member.MatchColumn({ importId, columns: uomUnit, saw: 0, opening: 0 })
+      yield* asAna.member.ImportReview({ importId }, { atLeast: first.commits })
+      const second = yield* asAna.member.MatchColumn({ importId, columns: uomUnitTagsNone, saw: 1, opening: 0 })
+      const read = yield* asAna.member.ImportReview({ importId }, { atLeast: second.commits })
+      // The unit from column G since the first matching, the tags none on purpose since the second; the fields whose
+      // columns their headings give are no choice.
+      expect(read.choices).toEqual([
+        MappingChoice.make({ field: "uom", column: O.some(6), by: "person", at: 1 }),
+        MappingChoice.make({ field: "tags", column: O.none(), by: "person", at: 2 })
+      ])
+      const how = A.map(
+        read.mapping,
+        (match) => [match.field, match.how, O.map(matchedColumn(match), (column) => column.index)] as const
+      )
+      expect(A.filter(how, ([, kind]) => kind !== "none")).toEqual([
+        ["sku", "heading", O.some(2)],
+        ["name", "heading", O.some(0)],
+        ["uom", "person", O.some(6)],
+        ["unitCost", "heading", O.some(1)]
+      ])
+      expect(read.fileName).toBe("items.csv")
+      expect(A.map(read.unusedColumns, (column) => column.index)).toEqual([3, 4, 5, 7, 8, 9])
     }).pipe(Effect.scoped)
   )
 })

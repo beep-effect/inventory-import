@@ -59,7 +59,8 @@
     // import, named by its ending (views, queries, projections, streams, policies, sagas, external systems, Apis,
     // middleware, request contexts, rewrites, compactions and the schemas they share), the ports the projections'
     // Layers write through and their in-memory twins (`Item/ItemRowStore`, `Draft/DraftStore`), the rules `DraftRows`
-    // reads a match with (`Import/Rematch.rules.ts` and the review's rules it calls), its own test, and the lock file
+    // reads a match with (`Import/Rematch.rules.ts` and the review's rules it calls), the choices `ImportReview` reads
+    // back from the columns for the review it runs (`Draft/ReviewChoices.rules.ts`), its own test, and the lock file
     // that keeps the rules as written. `bun run beep laws model-inputs` walks the relative imports of the model and
     // its Api, and of every code file of the package these inputs read (its own test), and fails on a file no input
     // here reads, so this list cannot fall behind the model.
@@ -83,6 +84,7 @@
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/CommandText.rules.ts",
         "src/Import/Rematch.rules.ts",
+        "src/Draft/ReviewChoices.rules.ts",
         "src/Review/{Review,ReviewFold,Mapping,CellReading,CellRules}.rules.ts",
         "src/Review/internal/{context,proposals,faults}.ts",
         "src/Words.rules.ts",
@@ -126,6 +128,7 @@
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/CommandText.rules.ts",
         "src/Import/Rematch.rules.ts",
+        "src/Draft/ReviewChoices.rules.ts",
         "src/Review/{Review,ReviewFold,Mapping,CellReading,CellRules}.rules.ts",
         "src/Review/internal/{context,proposals,faults}.ts",
         "src/Words.rules.ts",
@@ -169,6 +172,7 @@
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/CommandText.rules.ts",
         "src/Import/Rematch.rules.ts",
+        "src/Draft/ReviewChoices.rules.ts",
         "src/Review/{Review,ReviewFold,Mapping,CellReading,CellRules}.rules.ts",
         "src/Review/internal/{context,proposals,faults}.ts",
         "src/Words.rules.ts",

@@ -2,14 +2,18 @@
  * What the Review step opens on: one import's review as `DraftRows` stored it, asked once with the import's place and
  * followed from there. Every row that holds a decision, as it reads through the groups in force over it, with the
  * change and the member of the act that last shaped it; the parts the import's matches took back; the columns at each
- * matching; what its review is compared against (the stored items under the file's keys, the rows an earlier confirm
- * created, the stored suggestions); and the place, the last change all of it includes. It is one answer, not paged:
+ * matching and the choices a person made, read back from them; what its review is compared against (the stored items
+ * under the file's keys, the rows an earlier confirm created, the stored suggestions); what `review` makes of all of
+ * it (the mapping, the columns no field reads, the progress); and the place, the last change all of it includes. It
+ * is one answer, not paged:
  * the screen reads the rows once, with their place (whether a file of 50,000 decided rows fits one answer is measured
  * on a stage, and the fallback is a paged query with the place on its first page).
  *
- * It judges no row: `review` stays the one function that does, on the screen and at the confirm, over this answer and
- * the staged table (`GET /imports/:id/table` stays HTTP, decision 31). A query has no total, so "N rows need a
- * decision" stays what `review` gives.
+ * The handler runs the one `review`, over the staged table `DraftStore.compared` gives, the rows' decisions carried as
+ * every review carries them (`carryDecisions`) and the choices `choicesAt` reads from the columns, so "N rows need a
+ * decision" is the number every other screen works out from the same rows. It never judges a row of its own. The
+ * table's rows are not in the answer: `GET /imports/:id/table` stays HTTP (decision 31). A query has no total, so the
+ * count is `review`'s.
  *
  * Who may read it: every member of the import's organization, whatever their role, while the organization's record
  * still holds them (decision 22), as `ImportStatus` lets them. A query's handler does its own check: it reads the
@@ -22,7 +26,9 @@
  * @packageDocumentation
  */
 import * as Domain from "@alchemy.run/domain"
+import { ColumnMatch, MappingChoice, UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
 import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -31,6 +37,7 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import { CurrentActor } from "../Actor/Actor.context.ts"
@@ -41,19 +48,59 @@ import * as ImportState from "../Import/Import.state.ts"
 import { ColumnsAt, MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
 import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
+import { carryDecisions, firstDecisions, itemsOfRow, review, ruleFixes } from "../Review/Review.rules.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { DraftRows } from "./DraftRows.projection.ts"
 import { DecisionRow, DraftFact, DraftPlace, DraftStore } from "./DraftStore.port.ts"
+import { choicesAt } from "./ReviewChoices.rules.ts"
+
+/**
+ * How far an import's review is: the rows that needed the person when the file was staged, and now, by outcome.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class ReviewProgress extends S.Opaque<ReviewProgress, { readonly brand: unique symbol }>()(
+  S.Struct({
+    needsAtStart: S.Int.pipe(S.annotateKey({ description: "Rows that needed the person when the file was staged" })),
+    needs: S.Int.pipe(S.annotateKey({ description: "Rows that still need the person: decision and cannot together" })),
+    decision: S.Int.pipe(S.annotateKey({ description: "Rows that wait for a proposal or a choice: Needs a decision" })),
+    cannot: S.Int.pipe(S.annotateKey({ description: "Rows that wait for a typed value: Cannot import" })),
+    ready: S.Int.pipe(S.annotateKey({ description: "Rows a confirm would write now" })),
+    fixedRows: S.Int.pipe(S.annotateKey({ description: "Rows with a value a form-only rule changed, still in force" })),
+    fixedCells: S.Int.pipe(S.annotateKey({ description: "Values a form-only rule changed, still in force" })),
+    rows: S.Int.pipe(S.annotateKey({ description: "Record rows in the file: every row but blank and total rows" }))
+  }).annotate({ description: "How far the review is: rows that needed the person at first, and now" })
+) {}
+/**
+ * The encoded side of `ReviewProgress`: the same fields.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace ReviewProgress {
+  export interface Encoded {
+    readonly needsAtStart: number
+    readonly needs: number
+    readonly decision: number
+    readonly cannot: number
+    readonly ready: number
+    readonly fixedRows: number
+    readonly fixedCells: number
+    readonly rows: number
+  }
+}
 
 /**
  * **Details**
  *
  * One import's review as it is stored, up to its place: every row that holds a decision, the parts its matches took
- * back, the columns at each matching, what its review is compared against, and the place.
+ * back, the columns at each matching and the choices read from them, what its review is compared against, what
+ * `review` makes of it, and the place.
  *
  * **Gotchas**
  *
- * `place` and `columnsAt` carry no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct. An
+ * `place`, `columnsAt` and `progress` carry no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct. An
  * act on a group is two events that may arrive in either order, and the rows a group names are written when its rows
  * arrive, so `decisions` may hold a group act's rows past `place` while the import's count of it is on its way.
  *
@@ -70,6 +117,17 @@ export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly bran
       S.annotateKey({ description: "The parts the import's matches took back, oldest match first" })
     ),
     columnsAt: ColumnsAt,
+    fileName: S.String.pipe(S.annotateKey({ description: "The file's name as it was chosen" })),
+    choices: S.Array(MappingChoice).pipe(
+      S.annotateKey({
+        description: "The columns a person chose, read from the columns at each matching; `at` is a matching"
+      })
+    ),
+    mapping: S.Array(ColumnMatch).pipe(S.annotateKey({ description: "Which file column fills each field, and how" })),
+    unusedColumns: S.Array(UnusedColumn).pipe(
+      S.annotateKey({ description: "File columns no field reads, each with how many rows hold a value in it" })
+    ),
+    progress: ReviewProgress,
     storedItems: S.Array(ItemFields).pipe(
       S.annotateKey({
         description: "The organization's stored items under the file's keys, which the rows compare with"
@@ -95,6 +153,11 @@ export declare namespace ImportReviewRead {
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>
     readonly takenBack: ReadonlyArray<TakenBack.Encoded>
     readonly columnsAt: ColumnsAt.Encoded
+    readonly fileName: string
+    readonly choices: ReadonlyArray<MappingChoice.Encoded>
+    readonly mapping: ReadonlyArray<ColumnMatch.Encoded>
+    readonly unusedColumns: ReadonlyArray<UnusedColumn.Encoded>
+    readonly progress: ReviewProgress.Encoded
     readonly storedItems: ReadonlyArray<ItemFields.Encoded>
     readonly createdIds: ReadonlyArray<string>
     readonly suggestions: ReadonlyArray<Suggestion.Encoded>
@@ -128,7 +191,7 @@ export class ImportReview extends Domain.Query(
   },
   {
     description:
-      "One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns, and the last change it includes"
+      "One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns and choices, the review's mapping and progress, and the last change it includes"
   }
 ) {}
 
@@ -189,11 +252,47 @@ export const ImportReviewLive = ImportReview.toLayer(
       const written = yield* store.read(importId)
       const facts = yield* store.facts(importId)
       const compared = yield* store.compared(importId)
+      const { table } = compared
+      const columnsAt = columnsUpTo(facts, written.place)
+      const choices = choicesAt({ head: StagedHead.make(table), columnsAt })
+      // Each row's decision, carried as every review carries the stored ones: a lossless fix nobody took held back.
+      const decisions = carryDecisions({
+        table,
+        choices,
+        decisions: R.fromEntries(A.map(written.decisions, (row) => [row.row, row.decision] as const)),
+        mode: ruleFixes,
+        itemsOf: itemsOfRow
+      })
+      const current = review({ ...compared, choices, decisions, itemsOf: itemsOfRow })
+      // What needed the person when the file was staged: the staging's own review, as the upload's finish worked it.
+      const atStart = review({
+        table,
+        choices: [],
+        decisions: firstDecisions({ table, choices: [], mode: ruleFixes, itemsOf: itemsOfRow }),
+        storedItems: [],
+        createdIds: [],
+        suggestions: [],
+        itemsOf: itemsOfRow
+      })
       return ImportReviewRead.make({
         place: written.place,
         decisions: written.decisions,
         takenBack: written.takenBack,
-        columnsAt: columnsUpTo(facts, written.place),
+        columnsAt,
+        fileName: table.fileName,
+        choices,
+        mapping: current.mapping,
+        unusedColumns: current.unusedColumns,
+        progress: ReviewProgress.make({
+          needsAtStart: atStart.counts.needs,
+          needs: current.counts.needs,
+          decision: current.counts.decision,
+          cannot: current.counts.cannot,
+          ready: current.counts.ready,
+          fixedRows: current.fixed.rows,
+          fixedCells: current.fixed.cells,
+          rows: current.counts.rows
+        }),
         storedItems: compared.storedItems,
         createdIds: compared.createdIds,
         suggestions: compared.suggestions

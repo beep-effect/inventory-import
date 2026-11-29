@@ -1,0 +1,153 @@
+/**
+ * The choices `ImportReview` reads back from an import's columns (`choicesAt`) against the choices a draft stores
+ * today: over any run of matches, each worked out by `planMatch` (the plan both of today's stores write) and recorded
+ * as a matching whenever it changes the columns, `review` reads the file the same from either. The columns each match
+ * records are what a screen sends: the review's mapping under the stored choices, a choice of none kept as none on
+ * purpose.
+ *
+ * @packageDocumentation
+ */
+import { describe, expect, it } from "@effect/vitest"
+import { MappingChoice, matchedByPerson, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
+import { StagedHead, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import * as A from "effect/Array"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import { choicesAt } from "../src/Draft/ReviewChoices.rules.ts"
+import { noComparison, planMatch, sameColumn } from "../src/Import/Rematch.rules.ts"
+import { MatchingColumns } from "../src/Import/values/ColumnsAt.value.ts"
+import type { ColumnsAt } from "../src/Import/values/ColumnsAt.value.ts"
+import { ColumnsText, fieldColumnsOf } from "../src/Import/values/FieldColumns.value.ts"
+import type { FieldColumns } from "../src/Import/values/FieldColumns.value.ts"
+import { matchColumns } from "../src/Review/Mapping.rules.ts"
+import { itemsOfRow, review } from "../src/Review/Review.rules.ts"
+
+const labels = ["Name", "Cost", "SKU", "Unit", "Tags", "Bin", "Shelf", "Remark", "Supplier ref", "Notes"]
+const lines = [
+  ["Hex bolt M8", "0.42", "HB-8", "pcs", "steel", "B4", "S1", "", "V-118", "ok"],
+  ["Washer", "1,05", "WS-2", "box", "", "B5", "S2", "fragile", "V-119", ""],
+  ["Total", "1.47", "", "", "", "", "", "", "", ""]
+]
+/** A file whose first five columns have headings the app knows and whose last five have none. */
+const table = StagedTable.make({
+  fileName: "items.csv",
+  kind: "csv",
+  sheet: O.none(),
+  headerRowNumber: 1,
+  columns: A.map(labels, (label, index) =>
+    StagedColumn.make({ index, letter: String.fromCharCode(65 + index), label })
+  ),
+  notes: [],
+  rows: A.map(lines, (line, index) => ({
+    rowNumber: index + 2,
+    cells: A.map(line, (text) => StagedCell.make({ text, shown: O.none() }))
+  }))
+})
+const head = StagedHead.make(table)
+
+class Pick extends S.Opaque<Pick, { readonly brand: unique symbol }>()(
+  S.Struct({
+    field: S.Literals(fields),
+    column: S.Option(S.Int.check(S.isBetween({ minimum: 0, maximum: labels.length - 1 })))
+  })
+) {}
+const Picks = S.Array(Pick).check(S.isMaxLength(6))
+
+/** What a screen sends after a match: the mapping the stored choices give, a choice of none kept as on purpose. */
+const columnsUnder = (choices: ReadonlyArray<MappingChoice>): FieldColumns =>
+  fieldColumnsOf([
+    ...matchColumns({ table, choices }),
+    ...A.flatMap(choices, (choice): ReadonlyArray<ColumnMatch> =>
+      O.match(choice.column, {
+        onNone: () => [matchedByPerson({ field: choice.field, column: O.none() })],
+        onSome: () => []
+      })
+    )
+  ])
+const textOf = S.encodeEffect(ColumnsText)
+
+/**
+ * Today's stored choices after the picks, the columns at each matching the picks recorded, and the last of them.
+ */
+type Run = {
+  readonly stored: ReadonlyArray<MappingChoice>
+  readonly columnsAt: ColumnsAt
+  readonly last: MatchingColumns
+  readonly revision: number
+}
+
+const staged = MatchingColumns.make({ matching: 0, change: 0, columns: columnsUnder([]) })
+
+/** One pick on a run so far: what the store keeps after it, and the matching it records when the columns change. */
+const step: {
+  (pick: Pick): (sofar: Run) => Effect.Effect<Run, S.SchemaError>
+  (sofar: Run, pick: Pick): Effect.Effect<Run, S.SchemaError>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (sofar: Run, pick: Pick): Effect.fn.Return<Run, S.SchemaError> {
+    // The memory store's "same": a choice already so is no match.
+    if (A.some(sofar.stored, (old) => old.field === pick.field && sameColumn(old.column, pick.column))) return sofar
+    const plan = yield* planMatch({
+      head,
+      choices: sofar.stored,
+      moves: [],
+      decisions: {},
+      savedAt: {},
+      choice: { field: pick.field, column: pick.column },
+      revision: sofar.revision,
+      compare: noComparison
+    })
+    const columns = columnsUnder(plan.choices)
+    const now = yield* textOf(columns)
+    const before = yield* textOf(sofar.last.columns)
+    // The same columns again are no match: `MatchColumn` records nothing, so the matching does not move.
+    if (now === before) return { ...sofar, stored: plan.choices, revision: plan.at }
+    const matched = MatchingColumns.make({ matching: sofar.last.matching + 1, change: plan.at, columns })
+    return { stored: plan.choices, revision: plan.at, columnsAt: [...sofar.columnsAt, matched], last: matched }
+  })
+)
+
+const run = (picks: ReadonlyArray<Pick>): Effect.Effect<Run, S.SchemaError> =>
+  Effect.reduce(
+    picks,
+    (): Run => ({ stored: [], columnsAt: [staged], last: staged, revision: 0 }),
+    (sofar, pick) => step(sofar, pick)
+  )
+
+/** What `review` reads under some choices, with the column each field reads but not how it was settled. */
+const readingUnder = (choices: ReadonlyArray<MappingChoice>) => {
+  const { mapping, ...rest } = review({
+    table,
+    choices,
+    decisions: {},
+    storedItems: [],
+    createdIds: [],
+    suggestions: [],
+    itemsOf: itemsOfRow
+  })
+  return {
+    ...rest,
+    columns: A.map(mapping, (match) => [match.field, O.map(matchedColumn(match), (column) => column.index)] as const)
+  }
+}
+
+describe("the choices read back from the columns", () => {
+  it.effect.prop(
+    "give `review` the same reading of the file as the choices a draft stores today, over any matches",
+    [Arbitrary.schema(Picks)],
+    ([picks]) =>
+      Effect.gen(function* () {
+        const { stored, columnsAt } = yield* run(picks)
+        const derived = choicesAt({ head, columnsAt })
+        expect(readingUnder(derived)).toEqual(readingUnder(stored))
+      }),
+    { arbitrary: { runs: 500 } }
+  )
+})
