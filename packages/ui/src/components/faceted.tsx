@@ -22,7 +22,7 @@ import {
   useContext,
   useId
 } from "react"
-import type { ComponentProps, ReactNode, Ref, RefCallback, RefObject } from "react"
+import type { ComponentProps, ReactNode, Ref, RefCallback } from "react"
 
 import {
   Command,
@@ -32,6 +32,7 @@ import {
   CommandList,
   CommandSeparator
 } from "@inventory/ui/components/command"
+import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { ChevronDown, SearchIcon, Check } from "lucide-react"
 
@@ -350,33 +351,28 @@ function followActiveItem(input: HTMLInputElement | null) {
 }
 
 /**
- * One input on screen: the box each draw writes the caller's ref into, and its one ref callback, the same in every
- * draw, which hands the node to the caller's ref as it was when React attached it, and follows the active item.
+ * One input on screen, and its ref callback, made again only when the caller hands another ref, as React's own
+ * composition did: the same function in every draw that hands the same ref, which hands the node to that ref and
+ * follows the active item.
  */
 interface InputKept {
-  readonly theirs: RefObject<Ref<HTMLInputElement> | undefined>
-  readonly ref: RefCallback<HTMLInputElement>
+  readonly refFor: (theirs: Ref<HTMLInputElement> | undefined) => RefCallback<HTMLInputElement>
 }
 
 /** An input's `InputKept`, made for each instance (its `useId`) and let go when the input goes. */
 const facetedInput = Atom.family((_instance: string) =>
   Atom.readable((): InputKept => {
-    const theirs: RefObject<Ref<HTMLInputElement> | undefined> = { current: undefined }
+    const keep = keepOne<RefCallback<HTMLInputElement>>()
     return {
-      theirs,
-      ref: (node) => {
-        const ref = theirs.current
-        if (ref === undefined) return followActiveItem(node)
-        return composeRefs(ref, followActiveItem)(node)
-      }
+      refFor: (theirs) =>
+        keep([theirs], () => (theirs === undefined ? followActiveItem : composeRefs(theirs, followActiveItem)))
     }
   }).pipe(Atom.setIdleTTL(0))
 )
 
 function FacetedInput({ variant = "default", className, ref, ...props }: FacetedInputProps) {
   const instance = useId()
-  const input = useAtomValue(facetedInput(instance))
-  input.theirs.current = ref
+  const inputRef = useAtomValue(facetedInput(instance)).refFor(ref)
 
   if (variant === "line") {
     return (
@@ -387,7 +383,7 @@ function FacetedInput({ variant = "default", className, ref, ...props }: Faceted
       >
         <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
         <CommandPrimitive.Input
-          ref={input.ref}
+          ref={inputRef}
           data-slot="faceted-input"
           className={cn(
             "h-full w-full bg-transparent text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
@@ -399,7 +395,7 @@ function FacetedInput({ variant = "default", className, ref, ...props }: Faceted
     )
   }
 
-  return <CommandInput ref={input.ref} data-slot="faceted-input" className={className} {...props} />
+  return <CommandInput ref={inputRef} data-slot="faceted-input" className={className} {...props} />
 }
 
 function FacetedList({ ...props }: ComponentProps<typeof CommandList>) {

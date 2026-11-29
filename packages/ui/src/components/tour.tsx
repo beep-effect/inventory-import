@@ -52,6 +52,7 @@ import type {
   ReactElement,
   ReactNode,
   Ref,
+  RefCallback,
   RefObject
 } from "react"
 import { createPortal } from "react-dom"
@@ -319,9 +320,12 @@ interface FooterDraw {
   readonly isDefault: boolean
 }
 
+/**
+ * One footer on screen: its ref callback, made again only when what the draw hands it changes (the caller's ref, the
+ * step, whether this is the default footer), as upstream's `useComposedRefs`, so React hands the node to a new ref.
+ */
 interface FooterInstance {
-  readonly drawn: RefObject<FooterDraw | null>
-  readonly ref: RefObject<HTMLDivElement | null>
+  readonly refFor: (draw: FooterDraw) => RefCallback<HTMLDivElement>
 }
 
 /** A token for a prop as it stands: `keepOne` makes a new one in the draw in which the prop changes. */
@@ -919,21 +923,20 @@ function attachRef<T>(ref: Ref<T> | undefined, node: T): () => void {
 }
 
 function makeFooter(registry: AtomRegistry.AtomRegistry): FooterInstance {
-  const footer: FooterInstance = {
-    drawn: { current: null },
+  const keep = keepOne<RefCallback<HTMLDivElement>>()
+  return {
     // As upstream's composed ref: the caller's ref, then the step's footer unless this is the tour's default footer.
-    ref: onScreenRef((node: HTMLDivElement) => {
-      const draw = footer.drawn.current
-      if (draw === null) return () => undefined
-      const release = attachRef(draw.userRef, node)
-      if (!draw.isDefault) registry.set(draw.step.footer, node)
-      return () => {
-        release()
-        if (!draw.isDefault && registry.get(draw.step.footer) === node) registry.set(draw.step.footer, null)
-      }
-    })
+    refFor: (draw) =>
+      keep([draw.userRef, draw.step, draw.isDefault], () => (node: HTMLDivElement | null) => {
+        if (node === null) return undefined
+        const release = attachRef(draw.userRef, node)
+        if (!draw.isDefault) registry.set(draw.step.footer, node)
+        return () => {
+          release()
+          if (!draw.isDefault && registry.get(draw.step.footer) === node) registry.set(draw.step.footer, null)
+        }
+      })
   }
-  return footer
 }
 
 /** One footer on screen, made for its `useId`. */
@@ -1658,7 +1661,7 @@ function TourFooter(props: DivProps) {
   const { stepId } = stepPartsOf(parts, FOOTER_NAME)
   const step = useAtomValue(stepInstance(stepId))
   const footer = useAtomValue(footerInstance(useId()))
-  footer.drawn.current = { userRef: ref, step, isDefault: parts.defaultFooter }
+  const footerRef = footer.refFor({ userRef: ref, step, isDefault: parts.defaultFooter })
 
   const FooterPrimitive = asChild ? SlotPrimitive.Slot : "div"
 
@@ -1667,7 +1670,7 @@ function TourFooter(props: DivProps) {
       data-slot="tour-footer"
       dir={parts.dir}
       {...footerProps}
-      ref={footer.ref}
+      ref={footerRef}
       className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
     />
   )
