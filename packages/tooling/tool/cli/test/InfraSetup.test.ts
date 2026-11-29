@@ -172,7 +172,8 @@ const world = (over: Partial<World> = {}): MutableRef.MutableRef<World> =>
     ...over
   })
 
-const answer = (stdout: string, code = 0): Answer => workstationAnswer({ stdout, stderr: code === 0 ? "" : "refused", code })
+const answer = (stdout: string, code = 0): Answer =>
+  workstationAnswer({ stdout, stderr: code === 0 ? "" : "refused", code })
 
 /** The stand-in workstation: tools that read and change `w`, and a log of everything in order. */
 const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
