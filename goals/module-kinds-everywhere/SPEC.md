@@ -69,7 +69,7 @@ what it did before.
   (`Kinds.schema.ts`, "A file under `internal/` is its package's own and is not asked"): no ending is required of
   it and the laws do not place it. The census still lists each one, so what hides there is counted.
 - **Answered decisions bind**: 1 to 13 as module-kinds built them, 14 to 23 as answered on 2026-11-28, 24 of 2026-11-29, 25 of
-  the same day, which replaces 5, 8a and 8c and answers 23b, and 26 to 34 of the same day. Where an entry
+  the same day, which replaces 5, 8a and 8c and answers 23b, and 26 to 35 of the same day. Where an entry
   says the agent placed it, the call is his to overturn.
 - **No model's lock changes.** `packages/catalog/model/test/Catalog.lock.json` and
   `packages/usage/model/test/Usage.lock.json` are byte for byte the same after every step. A run that needs
@@ -107,38 +107,51 @@ what it did before.
 - [x] The registry has a layer for every package of the workspace, and `bun run check` fails on a file of any
       package outside `internal/` that it does not hold (a test in `packages/tooling/tool/cli/test` adds one to a driver, one to an app
       and one to a library, and expects each refusal).
-- [ ] No file outside a library has no ending:
+- [x] No file outside a library has no ending:
       `bun run beep laws block-files` lists none, and the registry names no file by its path.
 - [x] No `.rules.ts` file is left whose census row names another kind, and the registry's `rules` row says what the
       ending means.
-- [ ] The registry has a `value` row and `laws block-files` holds a model's `.value.ts` to one value, a `.id.ts` to
+- [x] The registry has a `value` row and `laws block-files` holds a model's `.value.ts` to one value, a `.id.ts` to
       one id, and either to a `values/` folder, each with a test.
-- [ ] `laws block-files` refuses a command of a model outside a `commands/` folder and an event outside an
+- [x] `laws block-files` refuses a command of a model outside a `commands/` folder and an event outside an
       `events/` folder, whatever the count, with a test; no model's lock changed by the move.
 - [ ] No value of a model that a second file reads is declared outside a `.value.ts` or `.id.ts`: the list of
       [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md), re-run on the three
-      models, names none.
-- [ ] No file of `Import/`, `Row/` or `Group/` of the catalog's model imports from `Review/`
-      (`rg "Review/" packages/catalog/model/src/{Import,Row,Group}` prints nothing).
+      models, names none. Step 14 moved the list's values. Re-run by a second reader on 2026-11-29
+      ([research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md)): every row of
+      the list holds, and the method, run over the whole tree, finds 17 schemas a port takes or answers with that the
+      list never named, of the sort step 14 moved three of. He answered that they move (decision 35a); open until
+      step 23 has moved them.
+- [x] No file of `Import/`, `Row/` or `Group/` of the catalog's model imports a value from `Review/`. Benjamin read
+      decision 25d so on 2026-11-29 ("Values only"): `rg "Review/" packages/catalog/model/src/{Import,Row,Group}`
+      prints four lines, each a function or a reference of `Review/` read by `Import/Rematch.rules.ts` or
+      `Import/Imports.handler.ts`, and none a value.
 - [x] The experiment's report says, for each of the six tools, whether it resolves a pattern key, with the command
       run and what it printed
       ([research 03](../../explorations/module-taxonomy/research/03-a-pattern-export-key-in-six-tools.md), step 17:
       all six do; `laws boundaries`, outside the six, does not read one).
-- [ ] The `exports` of the three models and the three contracts hold one pattern key for each kind another package
+- [x] The `exports` of the three models and the three contracts hold one pattern key for each kind another package
       reads and no key written for one file, and a law refuses a key that names a file, with a test.
 - [ ] No value of a contract that a second file reads is declared outside a `.value.ts` or `.id.ts`: research 01's
-      list, re-run on the three contracts, names none.
+      list, re-run on the three contracts, names none. Step 19 moved the list's values and seven of the eight
+      its checker added. Re-run by a second reader on 2026-11-29 (research 04): every row of the list holds, and the
+      method finds 31 parts of a contract's read or payload the list never named, of the sort of the eight. He
+      answered that they move (decision 35a); open until step 23 has moved them.
 - [x] The census lists each kind outside a model with what its files must declare and whether a law can check it.
-- [ ] `laws block-files` reads the tests of a model and refuses one that picks `Event`, `Command`, `decide` or
+- [x] `laws block-files` reads the tests of a model and refuses one that picks `Event`, `Command`, `decide` or
       `evolve` by name, with a test.
-- [ ] `docs/` holds an upstream note for patch `04` and one for patch `05`, each listed in `docs/index.md`.
-- [ ] The messy sample imported through Confirm on a fresh database stores 155 items, seen on screen after each step
+- [x] `docs/` holds an upstream note for patch `04` and one for patch `05`, each listed in `docs/index.md`.
+- [x] The messy sample imported through Confirm on a fresh database stores 155 items, seen on screen after each step
       that renames a file of `packages/catalog`, `packages/client` or an app.
-- [ ] `bun run check`, `bun run check:full` and `bun run docs:check` pass after each step.
+- [x] `bun run check`, `bun run check:full` and `bun run docs:check` pass after each step. `check` passed at each
+      step; `check:full` was run once, after step 15 (134 of 135 tasks, the app's slow suite failing one test on a
+      timeout, then passing 138 of 138 run again alone).
 
 ## Decisions
 
 - 2026-11-28: "New goal, same exploration". This packet, with module-kinds closing on its own step 4.
+- Decision 35 (the 48 values of research 04 move; the nine unchecked `make` calls stay; four Defaults exemptions
+  out; the domain agent's two `Allowance.rules.ts` rows rewritten): the same file, 2026-11-29.
 - Decision 34 (`machine`, `controller` and `keys` merged into other kinds): the same file, 2026-11-29.
 - Decisions 26 to 33 (the new kinds of each family, the three rules of the `.rules.ts` files, the barrels): the same
 - Decision 25 (a kind's folder whatever the count, a pattern export key per kind, and four changes more): the same

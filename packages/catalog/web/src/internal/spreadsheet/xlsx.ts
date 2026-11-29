@@ -17,7 +17,7 @@ import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Stream from "effect/Stream"
-import { type FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { type FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import {
   dateText,
   describeSheets,

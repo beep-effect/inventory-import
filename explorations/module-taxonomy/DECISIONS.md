@@ -14,10 +14,51 @@ agent's, made from his answers beside it, and his to overturn.
 ## Open
 
 None. Decisions 6 and 7 and the home of a model's merged Live were answered on 2026-11-27, after the review loop,
-decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, the same day, and decisions 24 to 34 on
+decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, the same day, and decisions 24 to 35 on
 2026-11-29.
 
 ## Answered
+
+### 2026-11-29: decision 35, after the second reading of the values
+
+Asked by dialog after [research 04](research/04-the-values-read-a-second-time.md) re-ran research 01's list and
+found 48 schemas it never named, with the three questions the plan of `module-kinds-everywhere` held open since step
+15 and 19. Four questions, the recommended option first. He chose the recommended option in each.
+
+- **35a. The 48 values.** Question: 31 parts of a contract's read or payload (the sort of the eight above) and 17
+  schemas a port takes or answers with (the sort of `StoredDecisions`, `ChoicesSaved` and `DraftStatus`, which step
+  14 moved): do they move? Answer: "Move both kinds". I chose; the agent recommended the same. All 48 move by
+  decision 23, as a step of their own after pull request 107 and the shape-rules goal's step 4 have merged, so no file
+  is rewritten under an open branch. Rejected: a part of a read, a payload or a port is that block's and stays; and
+  moving the contract parts only. Reverse: move a value back into its `.read.ts`, `.payload.ts` or `.port.ts`.
+- **35b. The nine `make` calls built unchecked.** Question: step 19 gave nine calls in three files (staging, the
+  vendor and dimensions readers, the Items page's column catalog) `{ disableChecks: true }`, so a too-long cell
+  reaches the checks and the reason it reached before; do they check at construction? Answer: "Keep them
+  unchecked". I chose; the agent recommended the same. Rejected: checking at construction, where a too-long cell
+  would throw in `make` instead of becoming a reason the person reads. Reverse: drop `unchecked` from the calls and
+  give the throw a reason.
+- **35c. The four Defaults exemptions the tree passes without.** Question: `access/host`'s
+  `internal/authOptions.ts`, the client's `Storage.browser.ts`, and the `internal/browser.ts` of `catalog/web` and of
+  `ui` pass the Defaults law with their entry removed (step 15); do the entries stay? Answer: "Take all four out". I
+  chose; the agent recommended the same. An exemption on a file with nothing to exempt lets the next absence written
+  there pass unseen. Rejected: keeping them as places named on 2026-11-26. Reverse: put an entry back, with its
+  reason, when a place there needs one.
+- **35d. The domain agent's two rows on `Allowance.rules.ts`.** Question: rows of `.claude/agents/domain.md` name a
+  file deleted when usage's model replaced it; are they rewritten? Answer: "Rewrite both now". I chose; the agent
+  recommended the same. Rejected: leaving them for the uptake goal's next pass over its inventory. Reverse: the old
+  text is in git.
+
+### 2026-11-29: the eight values research 01's reader missed in the contracts
+
+Step 19 moved the 87 values [research 01](research/01-the-values-of-the-models.md) lists for the contracts. Its
+checker named eight more the reader missed: the catalog's `RowOutcome`, `FileProblem` and `UploadDiscard`, and
+access's `Membership`, `TestAccount`, `TestAccountsOffer`, `SignInFeatures` and `OrganizationChoice`.
+
+Question: should they move under decision 23 too? Answer: "Read each, move by decision 23". I chose; the agent
+recommended the same. Each of the eight is read for what it is: a value a second file reads takes a `.value.ts` in
+`values/`; a record of fields, or a value one file reads, stays. Where `Membership` or `OrganizationChoice` moves,
+the ontology's enrolment names the new path in the same pull request. Rejected: "Leave all 8". Reverse: move a
+value back into its `.read.ts` or `.payload.ts`.
 
 ### 2026-11-29: decision 25d after step 14, the check is about values
 

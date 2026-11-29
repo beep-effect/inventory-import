@@ -21,7 +21,7 @@ from: explorations/ideal-architecture
 | 7 | `@inventory/review`: the region's state with undo, saved progress, the grid, the queue; the A6 remodel | done |
 | 8 | TanStack Query removed (A2); the lint everywhere; the documents the move made false | done |
 | 9 | The kit, batch 2: the data grid ("The kit on atoms") | done |
-| 10 | The kit, batch 3: the frame and the form pieces | todo |
+| 10 | The kit, batch 3: the frame and the form pieces | done |
 | 11 | The kit, batch 4: the pieces no screen uses today | todo |
 
 Steps 9 to 11 are the goal's widening of 2026-11-22 ("atoms A1, the kit too": the whole kit, the table first). Batch 1,
@@ -32,7 +32,7 @@ batch 4 110. `packages/ui/.oxlintrc.kit.json` reads batch 1's files only.
 
 ## Current blocker
 
-None for batches 2 and 3. Batch 4 asks Benjamin first whether a piece no screen uses is moved or deleted
+None: batches 2 and 3 are done. Batch 4 asks Benjamin first whether a piece no screen uses is moved or deleted
 ("The kit on atoms"). The goal is `done` when step 11 is, the kit lint reads the two folders whole and the SPEC's
 acceptance is ticked.
 
@@ -1121,6 +1121,80 @@ the select column and a row added (the gallery turns on neither), search on the 
 core lane turned it on for one run: Ctrl+F opened "Find in table...", `https` read "1 of 12"). One thing to know:
 `afterEachCommit` follows TanStack Table's internal `table._reactivity`, which a TanStack update could change without a
 type error.
+
+### Batch 3, the frame and the form pieces (2026-11-29)
+
+Counted by name over the nine files, on `main` at `8a925f39` and after: 32 calls before (the table's 30 left out the
+two `useId`s), 16 after, and no state or effect hook among them. `packages/ui/.oxlintrc.kit.json` reads the nine files
+(a `useState` planted in `toggle-group.tsx` was refused at line 87).
+
+| File | Before | After |
+| --- | --- | --- |
+| `hooks/use-mobile.ts` | useEffect 1, useState 1 | none |
+| `components/sidebar.tsx` | useCallback 2, useContext 1, useEffect 1, useMemo 2, useState 2 | useContext 1, useId 2 |
+| `components/carousel.tsx` | useCallback 4, useContext 1, useEffect 2, useState 2 | useContext 1, useId 1 |
+| `components/chart.tsx` | useContext 1, useId 1, useMemo 1 | useContext 1, useId 1 |
+| `components/field.tsx` | useMemo 1 | none |
+| `components/form.tsx` | useContext 2, useId 1 | useContext 2, useId 1 |
+| `components/sticky-table.tsx` | useContext 4 | useContext 4 |
+| `components/toggle-group.tsx` | useContext 1 | useContext 1 |
+| `components/input-otp.tsx` | useContext 1 | useContext 1 |
+
+How each moved:
+
+- **Phone width** (`use-mobile.ts`): `phoneWidth`, one atom for the page, follows the window's media query while
+  anything reads it and lets go of its listener with the atom. Known on the first read, as before. `useIsMobile`
+  reads it.
+- **The sidebar** (`sidebar.tsx`): per provider (its `useId`), `sidebarOwnOpen` (the open state when the caller holds
+  none: the app's shell holds it in `sidebarExpanded`), `sidebarOpenMobile` (the drawer), and `sidebarInstance`, whose
+  `setOpen`, `setOpenMobile` and `toggleSidebar` are made once and read the state when they run. What the provider was
+  last drawn with (`open`, `onOpenChange`, `defaultOpen`) is in the instance's `drawn` box, set in the draw as batch 2's
+  grid does. The context value is kept by batch 2's `keepOne` while state, open, phone width and drawer are the same.
+  Ctrl+B is `sidebarShortcut`, a window listener in an atom the provider mounts, gone with it. A skeleton line's random
+  width is an atom per skeleton. The instance outlives a second with nobody reading it (batch 2's regression).
+- **The carousel** (`carousel.tsx`): `carouselEdges` per carousel holds whether it can scroll back and on. Embla
+  tells the carousel through a plugin of the carousel's own (`init` when Embla makes its API, `destroy` when it lets it
+  go), where upstream had two effects: one handed the API to `setApi`, one listened for "select" and "reInit". The
+  plugin takes both listeners off on `destroy`; upstream took "select" off only. The arrows' handlers are plain
+  functions.
+- **Memos that kept nothing**: `field.tsx`'s error content and `chart.tsx`'s tooltip label are plain values (each
+  keyed on children, errors or a payload that are new in each draw). `FieldError` drops repeated messages with
+  `A.dedupeWith` in place of a native `Map`; what it shows is the same.
+- **Import only**: `form.tsx`, `sticky-table.tsx`, `toggle-group.tsx`, `input-otp.tsx` import React's values by name
+  (the atoms lint refuses a namespace import). Their types still read `React.ComponentProps` and the like through
+  React's global type namespace, as `field.tsx` already did.
+
+The hooks left, each with its reason:
+
+- `useId` (5): the key each per-instance atom is made for, and `form.tsx`'s and `chart.tsx`'s own ids, as upstream.
+- **`useContext` (11), kept by Benjamin on 2026-11-29** ("Yes, keep them (Recommended)", the exploration's DECISIONS).
+  Each is read past the lint by one `oxlint-disable-next-line` on its import with the reason, as his ruling of
+  2026-11-26 kept the six in batches 1 and 2. Ten carry what a
+  component was drawn with down to the parts drawn in it, the same case: `sidebar.tsx` 1 (the provider's state and
+  handlers), `sticky-table.tsx` 4 (`framed` on the frame, read by each cell for its gutter), `form.tsx` 2 (the field's
+  name and the item's id), `toggle-group.tsx` 1 (variant, size, spacing), `chart.tsx` 1 (the config), `carousel.tsx`
+  1 (Embla's ref and API). The eleventh, `input-otp.tsx`, reads `OTPInputContext`, the input-otp library's own context
+  (each slot's character, caret and focus), which is the library's way and cannot be an atom without replacing it.
+
+**Seen on screen** (headless Chromium, a dev server of this branch on port 5174, a fresh database, the clean sample
+imported: "Import 25 items"):
+
+- The sidebar open on `/items` at 1440 × 900: 255 px wide, the page from x = 256. The header's button folded it to
+  the icons: `data-state` "collapsed", the page from x = 48, the cookie `sidebar_state=false`. Ctrl+B opened it again:
+  "expanded", x = 256, `sidebar_state=true`.
+- At 390 × 844 the desktop sidebar was gone with no reload (the phone width followed the resize). The header's button
+  opened the drawer: the organization, the four pages at a finger's height, Dana Whitfield at the foot. A tap on
+  Activity went to `/activity` and closed the drawer. Ctrl+B there opened the drawer.
+- The item editor on "Steel Coil" (BKM-0586): every field drawn as before. Name emptied and Qty on hand 21.5, then
+  Save: under Name "Name is empty. Every item needs a name.", under Qty on hand "Quantity on hand is not a whole
+  number. Write it as digits, for example 120.", both boxes ringed red. Typed "Steel Coil HD" and 1960, Save: the
+  dialog closed and the row reads "Steel Coil HD, BKM-0586, raw-materials, KG, $15.47, 1,960 KG".
+- The review of the clean sample drew its outcome switch ("Needs a decision 0", "Ready 25", a toggle group) and its
+  sticky table. The console had no error or warning through all of it.
+
+**Not seen:** the carousel, the chart and the one-time-code input: no screen or gallery page draws them. The
+sidebar's own open state (no `open` prop), since the app's shell always holds it. `form.tsx` (react-hook-form's
+form): no screen uses it.
 
 ## Hand-written discriminators in the web packages
 

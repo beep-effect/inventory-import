@@ -1,0 +1,41 @@
+/**
+ * A seeded test account the sign-in page offers in one click.
+ *
+ * @packageDocumentation
+ */
+import { DisplayName } from "@inventory/kernel/Text"
+import * as S from "effect/Schema"
+import { AccountEmail } from "../../values/AccountEmail.value.ts"
+import { Membership } from "./Membership.value.ts"
+import { $AccessContractId } from "../../internal/identity.ts"
+
+// The identifier keeps the subject it had in SessionState.read.ts: the annotation reads "Session/SessionState".
+const $I = $AccessContractId.create("Session/SessionState")
+
+/**
+ * A seeded test account the sign-in page offers in one click: who it is, and where it belongs as what.
+ *
+ * @category schemas
+ */
+export class TestAccount extends S.Opaque<TestAccount, { readonly brand: unique symbol }>()(
+  S.Struct({
+    email: AccountEmail.pipe(S.annotateKey({ description: "The email the account signs in with" })),
+    name: DisplayName.pipe(S.annotateKey({ description: "The account's name, as the sign-in page shows it" })),
+    memberships: S.Array(Membership)
+      .check(S.isMaxLength(20))
+      .pipe(S.annotateKey({ description: "Where the account belongs, earliest first" }))
+  }).pipe(
+    $I.annoteSchema("TestAccount", {
+      description: "A local test account: written by `bun run dev`, never in a deployed database."
+    })
+  )
+) {}
+
+/** The encoded value of `TestAccount`, written out. */
+export declare namespace TestAccount {
+  export interface Encoded {
+    readonly email: AccountEmail.Encoded
+    readonly name: string
+    readonly memberships: ReadonlyArray<Membership.Encoded>
+  }
+}

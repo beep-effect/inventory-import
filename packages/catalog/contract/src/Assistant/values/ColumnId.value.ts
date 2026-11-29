@@ -7,7 +7,7 @@ export const ColumnId = S.String.check(S.isMinLength(1), S.isMaxLength(64)).anno
 })
 /** The decoded value of `ColumnId`. */
 export type ColumnId = typeof ColumnId.Type
-/** `ColumnId` as it is written and sent. */
+/** The encoded value of `ColumnId`, written out. */
 export declare namespace ColumnId {
   export type Encoded = string
 }

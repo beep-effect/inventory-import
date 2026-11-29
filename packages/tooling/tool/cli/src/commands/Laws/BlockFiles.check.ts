@@ -51,8 +51,7 @@
  * Every other package has a layer too (`layerOf`; goals/module-kinds-everywhere, step 5): the kernel, a driver, the
  * client, the review kit, the infrastructure, the ontology, a tool, an app, a library. Its files are asked their
  * ending alone. A library's file with no ending is named for its module and is held, and one vendored from
- * beep-effect is not asked. A file that waits for the step that renames it is listed by its path in the registry
- * (`waiting`), and a path listed there with no file is refused.
+ * beep-effect is not asked. The registry names no file by its path, so every file outside `internal/` is asked.
  *
  * A file whose ending is an event's or a command's is read as a namespace named for its stem (explorations/
  * module-taxonomy, decision 2), so three things hold of it: its block's tag is the file's stem, the block is exported
@@ -88,7 +87,7 @@ import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
 import { err, type Line, out } from "../../Report.schema.ts"
 import { type BlockAt, type BlocksRead, readBlocks } from "./internal/blocksCode.ts"
-import { endingOf, isVendored, kinds, type Layer, layerOf, place, Placement, waiting } from "./Kinds.schema.ts"
+import { endingOf, isVendored, kinds, type Layer, layerOf, place, Placement } from "./Kinds.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/BlockFiles.rules")
 
@@ -753,7 +752,6 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
         )
         return {
           files: files.length,
-          seen: A.map(asked, (one) => one.file),
           findings: A.flatMap(asked, (one) => one.findings)
         }
       }
@@ -799,7 +797,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
           O.toArray(unkind(file, workspace.layer)),
           declares ? declared : [],
           declares ? shaped(file, blocks, workspace.model) : [],
-          declares && !R.has(waiting, file) ? named(file, blocks.exported) : [],
+          declares ? named(file, blocks.exported) : [],
           pickedByName(file, blocks)
         ])
       })
@@ -816,43 +814,20 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
         }),
         { concurrency: 1 }
       )
-      const relative = A.map(read, (one) => one.file)
-      // A file that waits for its step is not asked its folder either.
       const folds = declares
         ? foldered(
-            A.filter(relative, (file) => !R.has(waiting, file)),
+            A.map(read, (one) => one.file),
             (file) => repo.dirname(file)
           )
         : []
       return {
         files: files.length + tests.length,
-        seen: relative,
         findings: A.flatten([A.flatten(findings), folds, A.flatten(inTests)])
       }
     }),
     { concurrency: 1 }
   )
-  // A file that waits is named by its path: once it is renamed or gone from a package that was read, its line of the
-  // registry says nothing.
-  const seen = A.flatMap(perPackage, (one) => one.seen)
-  const stale = A.map(
-    A.filter(
-      A.sort(R.keys(waiting), Order.String),
-      (file) =>
-        !A.contains(seen, file) &&
-        A.some(layered, (workspace) => Str.startsWith(`${repo.relative(workspace.dir, repo.root)}/`)(file))
-    ),
-    (file) =>
-      BlockFilesFinding.cases.Unkind.make({
-        file,
-        says: "waits in the registry for the step that renames it, and is not there",
-        write: "take its line out of `waiting` (Kinds.schema.ts)"
-      })
-  )
-  const problems = A.appendAll(
-    A.flatMap(perPackage, (one) => one.findings),
-    stale
-  )
+  const problems = A.flatMap(perPackage, (one) => one.findings)
   return A.isArrayNonEmpty(problems)
     ? A.prepend<BlockFilesFinding, BlockFilesFinding>(problems, BlockFilesFinding.cases.Refused.make({}))
     : A.of<BlockFilesFinding>(

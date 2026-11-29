@@ -14,6 +14,9 @@ class CostParts extends S.Opaque<CostParts, { readonly brand: unique symbol }>()
   S.Struct({
     dollars: S.Int.check(S.isBetween({ minimum: 0, maximum: 999_999_999_999 })),
     tenThousandths: S.Int.check(S.isBetween({ minimum: 0, maximum: 9_999 }))
+  }).annotate({
+    identifier: "CostParts",
+    description: "A cost drawn for a test: its whole dollars and its ten-thousandths"
   })
 ) {}
 const isCost = (input: unknown): input is BigDecimal.BigDecimal =>
@@ -61,7 +64,7 @@ export const UnitCost = S.String.check(S.isPattern(decimalPattern))
   )
 /** The decoded value of `UnitCost`. */
 export type UnitCost = typeof UnitCost.Type
-/** `UnitCost` as it is written and sent. */
+/** The encoded value of `UnitCost`, written out. */
 export declare namespace UnitCost {
   export type Encoded = string
 }

@@ -23,7 +23,8 @@ export class Dimensions extends S.Opaque<Dimensions, { readonly brand: unique sy
       .annotateKey({ description: "The unit all three measurements are in: centimetres or inches" })
   }).annotate({ identifier: "Dimensions", description: "An item's size: three measurements together and their unit" })
 ) {}
-/** `Dimensions` as it is written and sent. */
+
+/** The encoded value of `Dimensions`, written out. */
 export declare namespace Dimensions {
   export interface Encoded {
     readonly length: number

@@ -22,7 +22,8 @@ export class CatalogColumn extends S.Opaque<CatalogColumn, { readonly brand: uni
       .annotateKey({ description: "For a select column, every value it can hold; empty otherwise" })
   }).annotate({ identifier: "CatalogColumn", description: "One column of a table as the assistant may use it" })
 ) {}
-/** `CatalogColumn` as it is written and sent. */
+
+/** The encoded value of `CatalogColumn`, written out. */
 export declare namespace CatalogColumn {
   export interface Encoded {
     readonly id: ColumnId.Encoded

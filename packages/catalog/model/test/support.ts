@@ -1,6 +1,4 @@
 // A small file of items and three members, for the tests over the in-memory twins: no sample file, no database.
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
@@ -17,6 +15,8 @@ import * as R from "effect/Record"
 import { emptyText } from "@inventory/catalog-model/Review/CellReading.rules"
 import { columnLetter } from "@inventory/catalog-model/Reading/SheetLayout.rules"
 import { inject } from "vitest"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 const member = (id: string, name: string, role: Role, organization: string): Member =>
   Member.make({

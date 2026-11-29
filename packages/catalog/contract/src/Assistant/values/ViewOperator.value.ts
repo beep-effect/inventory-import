@@ -21,7 +21,7 @@ export const ViewOperator = S.Literals([
 })
 /** The decoded value of `ViewOperator`. */
 export type ViewOperator = typeof ViewOperator.Type
-/** `ViewOperator` as it is written and sent. */
+/** The encoded value of `ViewOperator`, written out. */
 export declare namespace ViewOperator {
   export type Encoded =
     | "iLike"

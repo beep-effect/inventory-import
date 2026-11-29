@@ -1,5 +1,3 @@
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { assertTrue } from "@effect/vitest/utils"
 // The review's draft against the server's own handler, over the in-memory twins: a save of hers partly written (a part
 // not applied, or one a match took back since) whose answer was lost goes again over what this tab sent, and the server
@@ -25,6 +23,8 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { type Draft, DraftEffect, DraftEvent, emptyDraft, shown, step, waiting } from "../src/Draft.state.ts"
 import { keptForm } from "../src/internal/storedWaiting.ts"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 

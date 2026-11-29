@@ -33,10 +33,9 @@ import {
   type ChangedItem,
   ImportEvent,
   type ImportResult,
-  type ImportView,
-  outcomeReasonOf,
-  type RowOutcome
+  type ImportView
 } from "@inventory/catalog-contract/Import/Import.read"
+import { outcomeReasonOf, type RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { rowPlace } from "@inventory/catalog-model/Review/Review.rules"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"

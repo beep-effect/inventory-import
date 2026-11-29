@@ -27,7 +27,9 @@ const name = Argument.String("name").pipe(
   Argument.withDescription("The experiment's name: small letters, digits and hyphens (stock-count)")
 )
 const template = Flag.Literals("template", templates).pipe(
-  Flag.withDescription("What it starts from: a probe, a service with a test layer, a screen, or a Verify model"),
+  Flag.withDescription(
+    "What it starts from: a probe, a service with a test layer, a screen, a Verify model, or a served model (a view, a policy and an outside system behind its Api)"
+  ),
   Flag.withDefault(Template.Enum.probe)
 )
 const question = Flag.String("question").pipe(
@@ -35,7 +37,7 @@ const question = Flag.String("question").pipe(
   Flag.withDefault("")
 )
 
-/** `scratch new <name> [--template probe|service|screen|verify]`: an experiment whose test already passes. */
+/** `scratch new <name> [--template probe|service|screen|verify|served]`: an experiment whose test already passes. */
 export const scratchNewCommand = Command.make("new", { name, template, question }, (flags) =>
   Effect.flatMap(scratchNew(flags), emit(scratchSentence))
 ).pipe(Command.withDescription("Start an experiment in its own folder of the scratchpad, from a template that runs"))

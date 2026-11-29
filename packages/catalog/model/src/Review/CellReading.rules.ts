@@ -18,6 +18,10 @@ import { isActive, discontinuedOn } from "@inventory/catalog-contract/Item/value
 import * as S from "effect/Schema"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
+// Built unchecked, as the plain objects these were before their schemas became Opaque classes: a value past a bound
+// is not thrown here, and reaches the checks it reached before.
+const unchecked = { disableChecks: true } as const
+
 /**
  * The text of an empty cell, and of a cell its row ends before: a row of a CSV may stop short of the last column, and
  * what it leaves out reads as empty, as a spreadsheet shows it. It is also the text of a value an item leaves out.
@@ -254,10 +258,10 @@ export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
   }
   // A cell that names no unit is read in centimetres, as before the unit was a column of its own.
   return O.match(unit, {
-    onNone: () => ok(O.some(Dimensions.make({ ...sizes, unit: "cm" }, { disableChecks: true }))),
+    onNone: () => ok(O.some(Dimensions.make({ ...sizes, unit: "cm" }, unchecked))),
     onSome: (written) =>
       written === "cm" || written === "in"
-        ? ok(O.some(Dimensions.make({ ...sizes, unit: written }, { disableChecks: true })))
+        ? ok(O.some(Dimensions.make({ ...sizes, unit: written }, unchecked)))
         : bad(`Dimensions has the unit ${said(written)}, not cm or in.`)
   })
 }
@@ -298,7 +302,7 @@ export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
           leadTimeDays: lead,
           isPreferred: O.contains(vendor.is_preferred, true)
         },
-        { disableChecks: true }
+        unchecked
       )
     )
   })

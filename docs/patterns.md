@@ -188,7 +188,7 @@ The reader exists; do not write another. A file the person chooses is read by se
 (`@inventory/catalog-web/Upload`, [the kit](kit.md) "Steps and upload"): a module worker runs the reader, so the page never freezes, and
 the screen shows its progress and Cancel. Inside the worker and in tests, `readSpreadsheet({ file, sheet?,
 onProgress? })` from `@inventory/catalog-web/Spreadsheet` returns an `Effect<SpreadsheetTable, FileProblem>` (shapes in
-`packages/catalog/model/src/Reading/Spreadsheet.rules.ts` and `packages/catalog/contract/src/Staging/FileProblem.read.ts`): `columns` (header as found, a
+`packages/catalog/model/src/Reading/Spreadsheet.rules.ts` and `packages/catalog/contract/src/Staging/values/FileProblem.value.ts`): `columns` (header as found, a
 unique `label`, the file's column `letter`), `rows` (each with `rowNumber` as Excel shows it, and one `Cell` per column:
 `type` text, number, date, boolean, empty or error, and `text` with nothing coerced), `headerRowNumber`, `format`
 (CSV delimiter and encoding, or every sheet and which one was chosen and why) and `notes`: what was skipped or needs a
@@ -277,7 +277,7 @@ the row, never a 400 or a 500. The import shows the whole shape.
 - **The payload bounds sizes only** (`StagedRow`, `UploadChunk`: every string `Schema.isMaxLength`, every number
   `Schema.Int` or `Schema.Finite`, a chunk at most 500 rows), looser than the rules, so an odd value reaches the
   review instead of failing the request.
-- **A file that cannot be staged is a `FileProblem`** (`packages/catalog/contract/src/Staging/FileProblem.read.ts`), answered with 200 inside a
+- **A file that cannot be staged is a `FileProblem`** (`packages/catalog/contract/src/Staging/values/FileProblem.value.ts`), answered with 200 inside a
   `StagingOutcome` by each upload step, so the screen titles it by kind wherever it was found.
 - **A pure review states the rules** (`review` in `packages/catalog/model/src/Review/Review.rules.ts`): for every row its status, its
   problems in order, each a sentence naming the column and the value, and what the rules propose. The browser's
@@ -351,7 +351,8 @@ and its foreign keys, so a new table joins it without editing a list. The actor 
   from the Schema itself (`packages/catalog/model/test/ItemSearch.test.ts`, `TableView.test.ts`). Raise `size` until the generator
   reaches the rule's limits.
 - **Anything timed** (retries, timeouts, polling): the `TestClock`, never real waiting. Fork the work, then move the
-  clock; `settle` in `test/server/Ai.test.ts` does it for work that also waits on a promise.
+  clock (`packages/drivers/openrouter/test/OpenRouter.test.ts`: a call that never answers is forked, the clock moved past
+  its timeout, then joined).
 - **Not** a test that repeats what the types already prove.
 
 ## 14. The API reference
@@ -444,14 +445,13 @@ A file with a row per item and a quantity column per month, or a row that lists 
 one row. The import does this end to end: one function says how a row becomes records, and the review, the screen,
 the confirm, the result and the take-back key each record on its own id. Files: `packages/catalog/model/src/Review/Review.rules.ts`
 (`ItemsOfRow`, `recordsOfRow`, `rowId`, `rowPlace`), `packages/catalog/model/src/Review/ItemsOfRow.reference.ts`, `packages/catalog/host/src/ImportStore.adapter.ts`,
-`migrations/0001_init.sql` (`part`, `sourcePart`), `packages/catalog/web/src/ImportReview.rules.ts`,
-`test/domain/RowParts.test.ts` and `test/server/RowParts.slow.test.ts`. The gallery's "One line, several records"
+`migrations/0001_init.sql` (`part`, `sourcePart`) and `packages/catalog/web/src/ImportReview.rules.ts`. The gallery's "One line, several records"
 (`/gallery/review?state=months`) shows the region with it.
 
-- **Say it once, in the domain.** `itemsOfRow` in `ItemImport.ts` says how a row becomes items; the review screen
+- **Say it once, in the domain.** `itemsOfRow` in `packages/catalog/model/src/Review/Review.rules.ts` says how a row becomes items; the review screen
   uses it, and the server reviews with `ItemsOfRow` (`packages/catalog/model/src/Review/ItemsOfRow.reference.ts`), which defaults to it. Never give the server another in the app: the
-  confirm would then write records the screen never showed. A test provides its own (`Layer.succeed(ItemsOfRow,
-  byMonth)`).
+  confirm would then write records the screen never showed. A test provides its own (`Effect.provideService(ItemsOfRow,
+  counting)` in `packages/catalog/model/test/WaitedRows.test.ts`).
 - **A record has its own id; its row keeps its number.** Each record of a row has a `part` (1, 2, ...) and the
   file's word for it (`label`, "Feb"). Its id is `rowId({ rowNumber, part })`, `row-8.2`; decisions, rivals,
   rechecks (`recheckRow` takes the id), what an earlier confirm created (`createdIds`) and the stored outcomes are

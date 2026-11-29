@@ -13,12 +13,12 @@ import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
+import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
 import {
   FileProblem,
   fileProblem,
-  fileProblemTitles,
-  StagingOutcome
-} from "@inventory/catalog-contract/Staging/FileProblem.read"
+  fileProblemTitles
+} from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 const Staged = S.Struct({ rows: S.Int })
 
 class StagingApi extends HttpApi.make("staging").add(

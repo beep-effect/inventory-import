@@ -10,7 +10,7 @@ import { StoredDecisions } from "./Import/values/StoredDecisions.value.ts"
 // search's forgiveness of one wrong letter (the twin finds a word only as it is typed).
 import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
 import { RowDecision, type DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { FileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -21,11 +21,10 @@ import {
   changedItemsShown,
   ImportEvent,
   MatchTakeBack,
-  outcomeOf,
   type PastImport,
-  type RowOutcome,
   type TakeBackState
 } from "@inventory/catalog-contract/Import/Import.read"
+import { outcomeOf, type RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { type DecidedBy, decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { type ItemEdit, type ItemFields, type StoredItem } from "@inventory/catalog-contract/Item/Item.read"
