@@ -77,11 +77,11 @@
     "mutants:sample": "beep-cli mutants . --sample"
   },
   "dependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.87-32b476f",
+    "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
     "@beep/schema": "workspace:*",
     "@inventory/catalog-contract": "workspace:*",
     "@inventory/kernel": "workspace:*",
-    "alchemy": "2.0.0-beta.87-32b476f",
+    "alchemy": "2.0.0-beta.87-449ba5c",
     "effect": "catalog:"
   },
   "devDependencies": {

@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-32b476f.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-449ba5c.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3858
 Why: When a decision's `keyOf` builds an instance's id from two fields (`${cmd.importId}/${cmd.row}`), the prover
   replays the solver's answer under an empty id, on a stream the real `keyOf` never reads. A rule the decision
@@ -79,7 +79,7 @@ index 322992f..680af81 100644
    );
 +};
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-32b476f.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-449ba5c.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3862
 Why: The prover reads `X.make(...)` of an event or a rejection, `constTrue` and `constFalse`, and a tagged union's
   `guards`, `isAnyOf`, `match` and `matchOrElse` itself, but not `Schema.is`: a `decide` or an `evolve` that asks
@@ -870,7 +870,7 @@ index 6f78f0b..50fbb3c 100644
  export interface Unbuildable {
    readonly _tag: "Unbuildable";
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-32b476f.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-449ba5c.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3859
 Why: A lock keeps each rule as the text written at its place in the aggregate, the decision or the model. For a
   rule listed by name (`transitions: { ARule }`, `ARule: Rules.ARule`) that text is the name. A transition moved to
@@ -1052,7 +1052,7 @@ index 98d616c..8b8b20f 100644
        }
      }
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-32b476f.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-449ba5c.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3861
 Why: The prover reads `State.make({...})` of a struct as the fields written and nothing more, where the library's
   `make` adds each field left out that has a constructor default (`Schema.withConstructorDefault`, and the tag of
@@ -1216,7 +1216,7 @@ index e4502fb..8e01f7d 100644
          }
          return (
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-32b476f.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-449ba5c.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3860
 Why: Verify runs each sequence its search found as a `Story`, and a `Story` starts its clock at a time of its own
   (2026-01-01 at this pin). The search gives the commands of a short sequence one time, the solver's first (the
