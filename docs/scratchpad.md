@@ -36,19 +36,20 @@ bun run scratch:drop stock-count --learned "The table library already does this.
 | `bun run scratch:graduate <name> --to <path> --learned "<one line>"` | The code has moved into a package: deletes the folder, removes the libraries only it named, appends the line to `scratchpad/LOG.md` |
 | `bun run scratch:drop <name> --learned "<one line>"` | The idea is not pursued: the same, without a place |
 
-## The four starting points
+## The five starting points
 
 Each is a few files and a test that passes as written. A test in the repository's CLI makes each one and runs the
 real test runner and type-checker over it, so a template that stops working fails `bun run check:full`. The `verify`
-template is in that test only once `@alchemy.run/domain` is installed at the root (a package asks for it); until then
-the test's name says it was not run, and it was checked by hand.
+and `served` templates are in that test only once `@alchemy.run/domain` is installed at the root (a package asks for
+it); until then the test's name says they were not run, and they were checked by hand.
 
 | Template | What it gives |
 | --- | --- |
 | `probe` | A plain function, the same as an Effect, and a test of both. It imports `@inventory/kernel/Role`, to show that any package is imported by its name |
 | `service` | A `Context.Service`, its twin for tests with everything in memory, something that uses it, and a test through the twin |
 | `screen` | A page of its own (`index.html`, `web.main.tsx`), a screen from the design system's components over atoms, and a test of the atoms. Served by `scratch:serve`; the app never loads it |
-| `verify` | An aggregate the prover reads (`<Name>.aggregate.ts`), a story that runs its model and a proof of its rules. It takes `@alchemy.run/domain` from the root's install: until a package asks for it, `scratch:new` refuses this template and says so. An event or a rejection is built with `.make` in every file, the aggregate included: the prover reads it as the instance it builds (the repository's third patch to the library, `docs/patches.md`) |
+| `verify` | An aggregate the prover reads, its model with a `sometimes` rule and its Api (`<Name>.aggregate.ts`), every declaration with its `description`, written as the catalog's model is. Its test runs a story, holds every rule `Verify.aggregate` reports to "proved" (a rule that slips to "checked" fails it, by its name, and no rule name is written by hand), and runs `Verify.model` through the Api with nothing left undone. A graduated model adds a lock and `require.proved` read from it, as a comment in the test says; the template writes no lock. It takes `@alchemy.run/domain` from the root's install: until a package asks for it, `scratch:new` refuses this template and says so. An event or a rejection is built with `.make` in every file, the aggregate included: the prover reads it as the instance it builds (the repository's third patch to the library, `docs/patches.md`) |
+| `served` | The blocks the app's own models do not use yet, in `<Name>.model.ts`: the same shelf, a view of it (`ShelfCount`), an outside system declared by the one operation the model uses (`Notifier`), a policy that calls it when a shelf is full with a key made from the event, since a policy may run twice (`TellWhenFull`), the model and its Api. Its test runs a story with the notifier stubbed, which answers the policy's call (and fails when the call is left unanswered), and calls the Api in process on the library's memory host, with a twin of the notifier that records what it was told. Refused, as `verify` is, until `@alchemy.run/domain` is installed at the root |
 
 ## What is and is not enforced inside it
 
