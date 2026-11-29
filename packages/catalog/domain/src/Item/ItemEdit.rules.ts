@@ -12,7 +12,8 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 /** The edit form as the person filled it in: the text of each box, and the choices as they are. */
-import { ItemEdit, maxDescriptionLength, maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
+import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"

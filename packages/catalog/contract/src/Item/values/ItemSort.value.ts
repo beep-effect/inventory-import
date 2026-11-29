@@ -1,0 +1,28 @@
+/**
+ * One column of the Items table's order: its id, and whether it runs from high to low. The one thing not to break: a
+ * column is named only by an id from `ItemSortColumn`.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { ItemSortColumn } from "./ItemSortColumn.value.ts"
+
+/** One column of the order: its id, and whether it runs from high to low. */
+export class ItemSort extends S.Opaque<ItemSort, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: ItemSortColumn,
+    desc: S.Boolean.annotateKey({ description: "True: from high to low, Z to A" })
+  }).annotate({
+    identifier: "ItemSort",
+    description: "One column of the order: its id, and whether it runs from high to low"
+  })
+) {}
+/** `ItemSort` on the wire. */
+export declare namespace ItemSort {
+  export interface Encoded {
+    readonly id: ItemSortColumn.Encoded
+    readonly desc: boolean
+  }
+}

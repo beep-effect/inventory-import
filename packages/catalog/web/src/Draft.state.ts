@@ -37,13 +37,13 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import {
-  DecisionDelta,
   RowDecision as DecisionValue,
-  StaleAccept,
   decisionFromFlags
-} from "@inventory/catalog-contract/Import/Decision.payload"
+} from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 /** One row's decision, as the server keeps it. */
 export type RowDecision = SavedDecisions[string]
@@ -64,7 +64,7 @@ export interface Picture {
  * A decision the server did not apply: a column it rests on was matched again after it was made. `kind` says which
  * part of the row's decision it was (an accept when not said); `field` the field whose column was matched again.
  */
-export type { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+export type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 /** A row of a save the server did not write: it waited, and what the server holds of it now is none of its `over`. */
 export interface DecidedSince {

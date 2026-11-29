@@ -5,7 +5,7 @@ description: What inventory-import becomes as a model-first Turborepo of deep pa
 status: graduated
 stage: graduated
 next: its goals carry the work (the table "Goals" below); infra waits on Benjamin's Cloudflare login and `alchemy state bootstrap`; DECISIONS.md stays the binding architecture log
-goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, beep-xlsx, infra, atoms, tooling-cli, defaults-at-boundaries, defaults-closeout, focus-and-friction, person-session, alchemy-uptake, ci-speed, shape-rules, idiom-rules, import-organization, change-classification]
+goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, beep-xlsx, infra, atoms, tooling-cli, defaults-at-boundaries, defaults-closeout, focus-and-friction, person-session, alchemy-uptake, ci-speed, shape-rules, idiom-rules, import-organization, change-classification, create-package]
 ---
 
 # Ideal architecture
@@ -54,6 +54,7 @@ Status as of 2026-11-29; each goal's SPEC is the current word.
 | [shape-rules](../../goals/shape-rules/SPEC.md) | his six rules of 2026-11-29 | active |
 | [idiom-rules](../../goals/idiom-rules/SPEC.md) | his three rules of 2026-11-29 | active |
 | [import-organization](../../goals/import-organization/SPEC.md) | his rules of 2026-11-29, IM-1 to IM-8 | active |
+| [create-package](../../goals/create-package/SPEC.md) | his request of 2026-11-29, the decisions "`beep create-package`, rounds one to three" | active |
 
 ## Where the research disagrees with the request
 

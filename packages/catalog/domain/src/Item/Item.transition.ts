@@ -33,13 +33,13 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
  * @since 0.0.0
  */
 export const ASecondCreateChangesNothing: Rule = ({ before, after, command }) =>
-  !ItemCommand.guards.CreateItem(command) ||
-  !ItemState.guards.Stored(before) ||
-  (ItemState.guards.Stored(after) &&
-    after.organizationId === before.organizationId &&
-    after.createdBy === before.createdBy &&
-    after.fields === before.fields &&
-    after.version === before.version)
+  !ItemCommand.guards.CreateItem(command)
+  || !ItemState.guards.Stored(before)
+  || (ItemState.guards.Stored(after)
+    && after.organizationId === before.organizationId
+    && after.createdBy === before.createdBy
+    && after.fields === before.fields
+    && after.version === before.version)
 
 /**
  * A replace changes only a stored item, only on the version it names, and to exactly the record and version it
@@ -49,11 +49,11 @@ export const ASecondCreateChangesNothing: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const AReplaceIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, after, command }) =>
-  !ItemCommand.guards.ReplaceItem(command) ||
-  (ItemState.guards.Stored(before)
-    ? ItemState.guards.Stored(after) &&
-      ((after.fields === before.fields && after.version === before.version) ||
-        (before.version === command.expect && after.fields === command.fields && after.version === command.version))
+  !ItemCommand.guards.ReplaceItem(command)
+  || (ItemState.guards.Stored(before)
+    ? ItemState.guards.Stored(after)
+      && ((after.fields === before.fields && after.version === before.version)
+        || (before.version === command.expect && after.fields === command.fields && after.version === command.version))
     : after.status === before.status)
 
 /**
@@ -67,8 +67,8 @@ export const AReplaceKeepsWhatItPutAside: Rule = ({ before, events }) =>
   A.every(
     events,
     (e) =>
-      !ItemEvent.guards.ItemReplaced(e) ||
-      (ItemState.guards.Stored(before) && e.was === before.fields && e.wasVersion === before.version)
+      !ItemEvent.guards.ItemReplaced(e)
+      || (ItemState.guards.Stored(before) && e.was === before.fields && e.wasVersion === before.version)
   )
 
 /**
@@ -78,11 +78,11 @@ export const AReplaceKeepsWhatItPutAside: Rule = ({ before, events }) =>
  * @since 0.0.0
  */
 export const ARestoreIsOnlyOfAnUnchangedItemAndExact: Rule = ({ before, after, command }) =>
-  !ItemCommand.guards.RestoreItem(command) ||
-  (ItemState.guards.Stored(before)
-    ? ItemState.guards.Stored(after) &&
-      ((after.fields === before.fields && after.version === before.version) ||
-        (before.version === command.after && after.fields === command.fields && after.version === command.version))
+  !ItemCommand.guards.RestoreItem(command)
+  || (ItemState.guards.Stored(before)
+    ? ItemState.guards.Stored(after)
+      && ((after.fields === before.fields && after.version === before.version)
+        || (before.version === command.after && after.fields === command.fields && after.version === command.version))
     : after.status === before.status)
 
 /**
@@ -92,9 +92,9 @@ export const ARestoreIsOnlyOfAnUnchangedItemAndExact: Rule = ({ before, after, c
  * @since 0.0.0
  */
 export const ARemovalIsOnlyOfAnUnchangedItem: Rule = ({ before, after, command }) =>
-  !ItemState.guards.Removed(after) ||
-  ItemState.guards.Removed(before) ||
-  (ItemCommand.guards.RemoveItem(command) && ItemState.guards.Stored(before) && before.version === command.after)
+  !ItemState.guards.Removed(after)
+  || ItemState.guards.Removed(before)
+  || (ItemCommand.guards.RemoveItem(command) && ItemState.guards.Stored(before) && before.version === command.after)
 
 /**
  * A take-back of an item that is not stored records nothing: only a create records on an item that is absent or

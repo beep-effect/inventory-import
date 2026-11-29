@@ -58,7 +58,11 @@
     "functions": ["cn", "cva"]
   },
   "overrides": [
-    { "files": ["packages/foundation/ui-system/ui/src/components/**"], "options": { "sortTailwindcss": false } }
+    { "files": ["packages/foundation/ui-system/ui/src/components/**"], "options": { "sortTailwindcss": false } },
+    {
+      "files": ["packages/**/domain/src/**/*.rules.ts", "packages/**/domain/src/**/*.transition.ts"],
+      "options": { "experimentalOperatorPosition": "start" }
+    }
   ],
   "ignorePatterns": [
     "apps/inventory/src/web/components/ui/**",
