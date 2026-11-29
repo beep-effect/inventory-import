@@ -148,7 +148,7 @@ that each job's check name is a job's name in a workflow.
 
 ## Step 4
 
-Built on the branch `goal/change-classification-ci`, not pushed: it waits with the two pull requests before it.
+Built on the branch `goal/change-classification-ci`, on top of the replay branch (#188), which is on top of #171.
 
 - **`bun run beep check laws`** runs the `//#` words of the root's `check` script and nothing else, through the
   same runner as `bun run check`. `check changed` reads the same words from the same place.
@@ -162,7 +162,9 @@ Built on the branch `goal/change-classification-ci`, not pushed: it waits with t
 - **`run=false` is not acted on yet**: a code change still runs every job. That is step 5, after this is seen on CI.
 - `web`, the proofs and `reason` now fetch the whole history, which the comparison needs.
 
-Checked: `bun run check:changed`, 47 of 47; `bun run beep check laws` here, 44 root laws passed. Not seen on CI:
+Checked: `bun run check`, 134 of 134 tasks; `bun run beep check laws` here, 44 root laws passed; the fallow audit
+against main shows no duplication, after the three check commands were given one reading of the change and of the
+workspaces (`CheckChange.task.ts`). Not seen on CI:
 this pull request changes `ci.yml`, which is on the always-run list, so its own run runs everything. The first
 documents-only pull request after it merges is where the skip is seen.
 
