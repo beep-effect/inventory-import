@@ -52,9 +52,10 @@ import {
   placed,
   renderArray,
   stringsIn,
-  stringValues
+  stringValues,
+  syncTextReaders
 } from "../../Sync.rules.ts"
-import type { Found, FoundBlock } from "../../Sync.rules.ts"
+import type { Found, FoundBlock, SyncText } from "../../Sync.rules.ts"
 import { Drift, mergePlans, Plan, Problem, settle, SyncFinding } from "../../Sync.schema.ts"
 import type { Mode } from "../../Sync.schema.ts"
 
@@ -135,15 +136,8 @@ export declare namespace TurboFile {
   }
 }
 
-/** A file's text with where it is, from the root and on disk. */
-interface Text {
-  readonly file: string
-  readonly absolute: string
-  readonly text: string
-}
-
 const drift = (
-  at: Text,
+  at: SyncText,
   span: { readonly start: number; readonly end: number },
   words: { readonly what: string; readonly found: string; readonly expected: string; readonly text: string }
 ): Drift => Drift.make({ file: at.file, line: lineAt(at.text)(span.start), start: span.start, end: span.end, ...words })
@@ -153,7 +147,7 @@ const one = (plan: { readonly drifts?: ReadonlyArray<Drift>; readonly problems?:
 const agreed = Plan.make({ checked: 1, drifts: [], problems: [] })
 
 /** Whether a stretch of a file holds a comment, which rewriting the stretch whole would lose. */
-const commentIn = (at: Text, span: { readonly start: number; readonly end: number }): boolean =>
+const commentIn = (at: SyncText, span: { readonly start: number; readonly end: number }): boolean =>
   Str.slice(span.start, span.end)(at.text) !== Str.slice(span.start, span.end)(blankComments(at.text))
 
 /**
@@ -161,7 +155,7 @@ const commentIn = (at: Text, span: { readonly start: number; readonly end: numbe
  * what to change by hand.
  */
 const blockDrift = (
-  at: Text,
+  at: SyncText,
   span: { readonly start: number; readonly end: number },
   words: { readonly what: string; readonly found: string; readonly expected: string; readonly text: string }
 ): Plan =>
@@ -189,17 +183,7 @@ const base = "tsconfig.base.json"
  */
 export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.fn.Return<Plan, RepoError, Repo> {
   const repo = yield* Repo
-  const read = Effect.fn("ConfigSync.read")(function* (absolute: string): Effect.fn.Return<Text, RepoError> {
-    const text = yield* repo.text(absolute)
-    return { file: repo.relative(absolute, repo.root), absolute, text } satisfies Text
-  })
-  const readIfThere = Effect.fn("ConfigSync.readIfThere")(function* (
-    absolute: string
-  ): Effect.fn.Return<O.Option<Text>, RepoError> {
-    if (!(yield* repo.exists(absolute))) return O.none<Text>()
-    const at = yield* read(absolute)
-    return O.some(at)
-  })
+  const { read, readIfThere } = syncTextReaders("ConfigSync")(repo)
   const fromHere = (dir: string, target: string) => {
     const relative = repo.relative(target, dir)
     return Str.startsWith(".")(relative) ? relative : `./${relative}`
@@ -336,12 +320,12 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
 
   // paths: a `$schema`, an `extends` and a path in a script name a file that exists.
   const repairedPath: {
-    (found: Found, what: string): (at: Text) => Effect.Effect<Plan>
-    (at: Text, found: Found, what: string): Effect.Effect<Plan>
+    (found: Found, what: string): (at: SyncText) => Effect.Effect<Plan>
+    (at: SyncText, found: Found, what: string): Effect.Effect<Plan>
   } = dual(
     3,
     Effect.fn("ConfigSync.repairedPath")(function* (
-      at: Text,
+      at: SyncText,
       found: Found,
       what: string
     ): Effect.fn.Return<Plan, never> {
@@ -437,9 +421,9 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
   // references: what each solution file and each project with references names.
   const tsconfigOf = Effect.fn("ConfigSync.tsconfigOf")(function* (
     absolute: string
-  ): Effect.fn.Return<O.Option<{ readonly at: Text; readonly config: TsconfigFile }>, RepoError> {
+  ): Effect.fn.Return<O.Option<{ readonly at: SyncText; readonly config: TsconfigFile }>, RepoError> {
     const at = yield* readIfThere(absolute)
-    if (O.isNone(at)) return O.none<{ readonly at: Text; readonly config: TsconfigFile }>()
+    if (O.isNone(at)) return O.none<{ readonly at: SyncText; readonly config: TsconfigFile }>()
     const config = yield* decodeJsonc(TsconfigFile)(at.value.file, at.value.text)
     return O.some({ at: at.value, config })
   })
@@ -462,13 +446,13 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
   })
   const solutionOf = Effect.fn("ConfigSync.solutionOf")(function* (
     dir: string
-  ): Effect.fn.Return<O.Option<{ readonly at: Text; readonly config: TsconfigFile }>, RepoError> {
+  ): Effect.fn.Return<O.Option<{ readonly at: SyncText; readonly config: TsconfigFile }>, RepoError> {
     const main = yield* tsconfigOf(repo.join(dir, "tsconfig.json"))
     return O.filter(main, (found) => isSolution(found.config))
   })
   const referencesDrift: {
     (
-      at: Text,
+      at: SyncText,
       config: TsconfigFile,
       wanted: ReadonlyArray<string>,
       keepOthers: boolean,
@@ -476,7 +460,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     ): (dir: string) => Effect.Effect<Plan>
     (
       dir: string,
-      at: Text,
+      at: SyncText,
       config: TsconfigFile,
       wanted: ReadonlyArray<string>,
       keepOthers: boolean,
@@ -486,7 +470,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     6,
     Effect.fn("ConfigSync.referencesDrift")(function* (
       dir: string,
-      at: Text,
+      at: SyncText,
       config: TsconfigFile,
       wanted: ReadonlyArray<string>,
       keepOthers: boolean,

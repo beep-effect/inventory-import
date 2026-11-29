@@ -235,6 +235,62 @@ interface Checked {
 }
 
 const nothing: Checked = { problems: [], patched: [], counted: 0 }
+const patchHashProblems = ({
+  entry,
+  patches,
+  first,
+  name
+}: {
+  readonly entry: VendorFile
+  readonly patches: NonNullable<VendorFile["patches"]>
+  readonly first: string
+  readonly name: string
+}): ReadonlyArray<VendorCheckFinding> => {
+  const cases = VendorCheckFinding.cases
+  return [
+    ...(entry.sha256 === entry.sourceSha256 ? [cases.PatchEqualsUpstream.make({ file: name })] : []),
+    ...(!A.every(patches, (patch) => P.isString(patch.reason) && Str.isNonEmpty(patch.reason))
+      ? [cases.PatchWithoutReason.make({ file: name })]
+      : []),
+    ...(!Str.includes("Patched on purpose")(first) ? [cases.PatchUnsaid.make({ file: name })] : [])
+  ]
+}
+
+const checkHashes = ({
+  actual,
+  commit,
+  entry,
+  first,
+  name,
+  upstreamHash
+}: {
+  readonly actual: string
+  readonly commit: string
+  readonly entry: VendorFile
+  readonly first: string
+  readonly name: string
+  readonly upstreamHash: O.Option<string>
+}): Checked => {
+  const patches = entry.patches ?? []
+  const hasPatches = A.isReadonlyArrayNonEmpty(patches)
+  const one = (finding: VendorCheckFinding) => A.of(finding)
+  const none = A.empty<VendorCheckFinding>()
+  const problems = A.flatten([
+    actual !== entry.sha256 ? one(VendorCheckFinding.cases.Changed.make({ file: name, sha256: actual })) : none,
+    A.isReadonlyArrayEmpty(entry.rewrites) && !hasPatches && entry.sha256 !== entry.sourceSha256
+      ? one(VendorCheckFinding.cases.HashDiffers.make({ file: name }))
+      : none,
+    hasPatches ? patchHashProblems({ entry, patches, first, name }) : none,
+    O.exists(upstreamHash, (hash) => hash !== entry.sourceSha256)
+      ? one(VendorCheckFinding.cases.SourceHashWrong.make({ file: name, commit }))
+      : none
+  ])
+  const patched = hasPatches
+    ? one(VendorCheckFinding.cases.Patched.make({ file: name, patches: patches.length, commit }))
+    : none
+  return { problems, patched, counted: 1 } satisfies Checked
+}
+
 const problem = (finding: VendorCheckFinding): Checked => ({ problems: [finding], patched: [], counted: 0 })
 const merge = (all: ReadonlyArray<Checked>): Checked => ({
   problems: A.flatMap(all, (one) => one.problems),
@@ -292,7 +348,6 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
           return problem(VendorCheckFinding.cases.NoProvenance.make({ file: name, expected: Str.trim(expectedFirst) }))
         }
         const actual = yield* repo.sha256(content.subarray(newline + 1))
-        const patches = entry.patches ?? []
         const upstreamHash = yield* O.match(source, {
           onNone: () => Effect.succeedNone,
           onSome: (checkout) =>
@@ -301,33 +356,7 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
               Effect.asSome
             )
         })
-        const one = (finding: VendorCheckFinding) => A.of(finding)
-        const none = A.empty<VendorCheckFinding>()
-        const problems = A.flatten([
-          actual !== entry.sha256 ? one(VendorCheckFinding.cases.Changed.make({ file: name, sha256: actual })) : none,
-          A.isReadonlyArrayEmpty(entry.rewrites) &&
-          A.isReadonlyArrayEmpty(patches) &&
-          entry.sha256 !== entry.sourceSha256
-            ? one(VendorCheckFinding.cases.HashDiffers.make({ file: name }))
-            : none,
-          A.isReadonlyArrayNonEmpty(patches) && entry.sha256 === entry.sourceSha256
-            ? one(VendorCheckFinding.cases.PatchEqualsUpstream.make({ file: name }))
-            : none,
-          A.isReadonlyArrayNonEmpty(patches) &&
-          !A.every(patches, (patch) => P.isString(patch.reason) && Str.isNonEmpty(patch.reason))
-            ? one(VendorCheckFinding.cases.PatchWithoutReason.make({ file: name }))
-            : none,
-          A.isReadonlyArrayNonEmpty(patches) && !Str.includes("Patched on purpose")(first)
-            ? one(VendorCheckFinding.cases.PatchUnsaid.make({ file: name }))
-            : none,
-          O.exists(upstreamHash, (hash) => hash !== entry.sourceSha256)
-            ? one(VendorCheckFinding.cases.SourceHashWrong.make({ file: name, commit }))
-            : none
-        ])
-        const patched = A.isReadonlyArrayNonEmpty(patches)
-          ? one(VendorCheckFinding.cases.Patched.make({ file: name, patches: patches.length, commit }))
-          : none
-        return { problems, patched, counted: 1 } satisfies Checked
+        return checkHashes({ actual, commit, entry, first, name, upstreamHash })
       })
       const files = yield* Effect.forEach(manifest.files, checkFile, { concurrency: 1 })
 
