@@ -228,8 +228,11 @@ Comments are for the next person who has to change this, not for the compiler.
   whose name is unclear, has `annotateKey` (with `messageMissingKey`): the same text is the code's doc, the OpenAPI
   document's and the model's. Required on every new schema.
 - **`@example` on exported pure helpers** whose use is not obvious, showing a real value from the sample data.
-- **A file that holds a decision opens with it**: two or three lines on the file's role and the one thing a reader
-  must not break (see `packages/access/host/src/AccessTest.test-layer.ts`).
+- **Every source module opens with a JSDoc header, never a `//` comment**: two or three lines on the file's role and
+  the one thing a reader must not break, then `@packageDocumentation`, with no `@since` (see
+  `packages/access/host/src/PeopleStore.adapter.ts`). A test, a configuration file or a vendored ui component may go
+  without one; if it has one, it is JSDoc. Only a hashbang or a tool's directive comment comes before it, and a
+  `"use client"` after it (`docs/standards/idioms.md`, ID-2; `module-headers:check`).
 - **React components**: one line on what the person does with it. Document a prop only when its name is not enough.
 - Explain *why*, and what was rejected. No commented-out code, no `TODO` without a name and a reason, no
   `@author` tag. `@category` and `@since` are written on every export of a model's block files (an event, a

@@ -1,7 +1,11 @@
-// Which column fills each of an item's fifteen fields, as a value, and the one encoder that writes it as the text an
-// import holds (`Columns`). How a column was settled, by its heading or by hand, is not in the value: the same column
-// either way is the same text, so a pick by hand of the column a heading already gave is no match (Benjamin,
-// 2026-11-29, "Nothing recorded"). "None, on purpose" is a value of its own, apart from no column found.
+/**
+ * Which column fills each of an item's fifteen fields, as a value, and the one encoder that writes it as the text an
+ * import holds (`Columns`). How a column was settled, by its heading or by hand, is not in the value: the same column
+ * either way is the same text, so a pick by hand of the column a heading already gave is no match (Benjamin,
+ * 2026-11-29, "Nothing recorded"). "None, on purpose" is a value of its own, apart from no column found.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
 import { Field } from "@inventory/catalog-contract/values/Field.value"

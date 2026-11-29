@@ -1,6 +1,10 @@
-// The texts the review's model carries and never reads inside (`Columns`, `Flags`, `Rows`, `Patch`) each have one
-// encoder, and the same value is the same text: the model's "the same columns again record nothing" and "the same
-// decision again records nothing" compare texts, so they hold only as far as this does.
+/**
+ * The texts the review's model carries and never reads inside (`Columns`, `Flags`, `Rows`, `Patch`) each have one
+ * encoder, and the same value is the same text: the model's "the same columns again record nothing" and "the same
+ * decision again records nothing" compare texts, so they hold only as far as this does.
+ *
+ * @packageDocumentation
+ */
 import { expect, it } from "@effect/vitest"
 import { decisionOf, nothingDecided, RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
