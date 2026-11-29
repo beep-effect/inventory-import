@@ -18,10 +18,11 @@ once, before your first edit; a brief does not repeat them.
 
 Web code is type-checked under beep-effect's full Effect profile (`docs/laws.md` "What the type-check enforces"):
 explicit boolean conditions, no `JSON.parse`/`JSON.stringify`, `fetch`, `console`, `new Date()`, `async` functions or
-`crypto.randomUUID()` outside the edges the code already has. Four style rules (native array, string and record
-methods, and pipeable two-argument helpers) are only counted, against a ceiling that may only fall: write new code
-with `A`, `Str` and `R` (`import * as A from "effect/Array"`; `docs/standards/effect-imports.md`) so the count does
-not rise.
+`crypto.randomUUID()` outside the edges the code already has. Native array, string and record methods are errors
+here too (`preferEffectArray`, `preferEffectString`, `preferEffectRecord`), and so is an exported two-argument helper
+with no pipeable signature: write `A`, `Str` and `R` (`import * as A from "effect/Array"`;
+`docs/standards/effect-imports.md`). The list methods the type-check misses (`.includes`, `.slice`, `.at`, `.indexOf`,
+`.sort`, `.reverse`, `.concat`, `Array.from`) are refused by `native-arrays:check` (`docs/standards/idioms.md`, ID-3).
 
 ## What is already here: use it, do not build it
 
@@ -80,8 +81,8 @@ or `A.isReadonlyArrayNonEmpty` for a list, `Str.isEmpty` or `Str.isNonEmpty` for
 or one, `.length` as a condition (`{rows.length && …}`) or a comparison with `""`. A list the contract says must hold
 something is already `NonEmptyReadonlyArray` and is tested for nothing. Every module of ours opens with a JSDoc header,
 a lead on what it is for and the one thing a reader must not break, then `@packageDocumentation`; a vendored component
-may go without one, but a header it has is JSDoc, and its `"use client"` comes after it. `empty-checks:check` and
-`module-headers:check` refuse a new break, and the edit hook says so at once with the line.
+may go without one, but a header it has is JSDoc, and its `"use client"` comes after it. `empty-checks:check`,
+`module-headers:check` and `native-arrays:check` refuse a new break, and the edit hook says so at once with the line.
 
 ## What the design lints fail
 

@@ -6,6 +6,7 @@
  */
 
 import { CheckIcon } from "lucide-react"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { Suspense } from "react"
 import { AgentRun } from "@inventory/ui/AgentRun"
@@ -27,7 +28,7 @@ export function ActivityPanel(props: {
       <AgentRun
         title="Steps"
         producer=""
-        steps={props.activity.steps.map((step) => ({
+        steps={A.map(props.activity.steps, (step) => ({
           id: step.id,
           label: step.label,
           status: "done" as const,
@@ -39,7 +40,7 @@ export function ActivityPanel(props: {
       <section aria-label="Allowed to" className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold">Allowed to</h2>
         <ul className="flex flex-col gap-1 text-muted-foreground">
-          {props.activity.allowed.map((line) => (
+          {A.map(props.activity.allowed, (line) => (
             <li key={line} className="flex items-start gap-2">
               <CheckIcon aria-hidden className="mt-1 size-3.5 shrink-0" />
               {line}
@@ -48,7 +49,7 @@ export function ActivityPanel(props: {
         </ul>
       </section>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 border-t pt-4">
-        {props.activity.facts.map((fact) => (
+        {A.map(props.activity.facts, (fact) => (
           <div key={fact.label} className="contents">
             <dt className="text-muted-foreground">{fact.label}</dt>
             <dd className="text-right tabular-nums">{fact.value}</dd>
