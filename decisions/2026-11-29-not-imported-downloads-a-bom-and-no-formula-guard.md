@@ -19,5 +19,11 @@ quantity of -5 would download as '-5, and a row fixed in that file and imported 
 Every cell stays exactly as the person's file had it; a cell that was a formula in their file is still one in the
 download.
 
+What this accepts, as the option I chose said: neither file guards formulas, as neither does today. A cell or a column
+heading that starts `=`, `+`, `-` or `@` in the uploaded file is written as it was, and a spreadsheet program may
+evaluate it when the download is opened. The download holds no formula the uploaded file did not hold, and it goes only
+to people of the organization that uploaded it; a reviewer other than the uploader can be the one who opens it. Look at
+this again if a download ever leaves the organization, or carries text that did not come from the file.
+
 Not built: today neither file has a mark or a guard. No stored data changes. The writer both files will use is settled
 in `explorations/ideal-architecture/decisions/2026-11-29-beep-csv-against-effect-encoding-csv.md`.
