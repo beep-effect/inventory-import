@@ -7,6 +7,10 @@ from: explorations/ideal-architecture
 
 # Field verdicts
 
+> Frozen on 2026-11-29: this log takes no further entry. A new verdict is its own file in the folder `verdicts/` beside
+> this file, named `<date>-<slug>.md`; `bun run beep decisions move` moves an entry a branch added here. The reason is in
+> `explorations/merge-conflicts/decisions/2026-11-29-old-logs-frozen.md`.
+
 One verdict per field, from the table in [SPEC.md](SPEC.md)'s goal: **Empty** (starts empty or at a usual value:
 `withConstructorDefault` and a decoding default, or `emptyWhenLeftOut` where the stored form leaves the key out),
 **Non-empty** (a non-empty array, proved once where it is built), **Absent** (`Option`, decoded by the `OptionFrom*`
