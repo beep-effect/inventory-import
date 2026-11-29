@@ -5,7 +5,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { sayError } from "@inventory/client/SayError"
-import { AllowanceNotFound } from "@inventory/usage-model/Allowance"
+import { AllowanceNotFound } from "@inventory/usage-model/AllowanceRejection"
 import { UsageMemberApi } from "@inventory/usage-model/MemberApi"
 import * as A from "effect/Array"
 import { vi } from "vitest"

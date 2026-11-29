@@ -18,7 +18,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
-import { Allowance, AllowanceNotFound } from "./Allowance.aggregate.ts"
+import { Allowance } from "./Allowance.aggregate.ts"
+import { AllowanceNotFound } from "./Allowance.rejection.ts"
 
 /** The day of the allowance's last call and how many calls it took: no call yet reads day 0 and none taken. */
 export const AllowanceTodayState = S.Struct({

@@ -6,7 +6,7 @@
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import { dailyModelCalls } from "@inventory/usage-contract/ModelCall"
-import { dayMs } from "./Allowance.aggregate.ts"
+import { dayMs } from "./Allowance.state.ts"
 import type { AllowanceTodayState } from "./AllowanceToday.view.ts"
 
 /** The UTC day a time falls on, as whole days since 1970-01-01: the number the allowance counts against. */

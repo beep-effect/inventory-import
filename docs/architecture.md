@@ -387,7 +387,7 @@ docs/                   Standards, the kit, patterns, the glossary and sign-in (
 explorations/           Questions being shaped: research, decisions, briefs.
 goals/                  Work with a definition of done: SPEC.md and PLAN.md.
 packages/tooling/tool/cli/  @beep/repo-cli: the repository's own rules as commands (`bun run beep <group> <command>`):
-                        `laws` (boundaries: which package may import which; screens: every package with screens in
+                        `laws` (boundaries: which package may import which, and which kind of file of a context's package; screens: every package with screens in
                         both stylesheet lists; block-files: every kind of block of a model in the file its ending names
                         (a command, its events and rejections in the file of the aggregate or decision that decides it
                         too, an event beside its view or stream, a rejection beside its saga), a file with a block's

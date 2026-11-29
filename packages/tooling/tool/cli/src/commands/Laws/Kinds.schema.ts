@@ -4,7 +4,8 @@
  * declares that block and what else its file may hold (goals/module-kinds, step 1; explorations/module-taxonomy,
  * decisions 3 and 4).
  *
- * One record by ending. `laws block-files` reads every ending and layer from it. An ending that says what another
+ * One record by ending. `laws block-files` reads every ending and layer from it, and `laws boundaries` reads who
+ * imports a kind, of each import of a context's package. An ending that says what another
  * kind says is listed under `renamed`, so the refusal names the ending to write. The packages outside a context
  * (the kernel, the drivers, the client, the app) have no row: they have not been counted.
  *
@@ -119,8 +120,14 @@ const placed = (
     beside
   })
 
-/** What a command's file holds beside it, as a decider's does: its events and its rejections. */
+/** What a command's file holds beside it: its events and its rejections. */
 const itsCommands = ["command", "event", "rejection"]
+
+/**
+ * What a decider's file holds beside its aggregate or decision: a rejection, and nothing else. A command is in its
+ * own `.command.ts` and an event in its own `.event.ts` (explorations/module-taxonomy, decisions 1 and 20).
+ */
+const itsRejections = ["rejection"]
 
 /**
  * The kinds, by ending.
@@ -177,7 +184,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     importedBy: everyone,
     block: O.some("Domain.Aggregate"),
     holds: ["aggregate"],
-    beside: itsCommands
+    beside: itsRejections
   }),
   decision: Kind.make({
     declares: "one Domain.Decision",
@@ -185,7 +192,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     importedBy: everyone,
     block: O.some("Domain.Decision"),
     holds: ["decision"],
-    beside: itsCommands
+    beside: itsRejections
   }),
   // A handler's own default. Never a `.context.ts`: the model's proofs read every one of those, and a default
   // imports the rule it defaults to (Benjamin, 2026-11-26 and 2026-11-27).

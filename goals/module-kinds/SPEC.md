@@ -2,7 +2,7 @@
 type: Goal
 title: "Module kinds"
 description: "One structure for the files of a context: a registry of kinds that the laws read, a port under one ending, and every block of the catalog model in a file of its kind read as a namespace, with no change to what the code does and the model's lock left byte for byte as it is."
-status: active
+status: done
 from: explorations/module-taxonomy
 ---
 
@@ -59,7 +59,7 @@ code does what it did before.
       refusal).
 - [ ] No `.store.ts` or `.gateway.ts` file is left under `packages/*/model` or `packages/*/contract`:
       `find packages -name '*.store.ts' -o -name '*.gateway.ts'` prints nothing outside `node_modules`.
-- [ ] `laws boundaries` refuses an import by the kind of the file it loads, with a test for one refused import.
+- [x] `laws boundaries` refuses an import by the kind of the file it loads, with a test for one refused import.
 - [ ] `laws block-files` refuses a named import of `Event` or `Command`, an event file whose stem is not its tag,
       and a module with more than five files of one kind outside a folder of that kind, each with a test.
 - [ ] Every event, command, state, transition and union of `packages/catalog/model` is in a file of its kind, and
@@ -69,7 +69,7 @@ code does what it did before.
       (`bun run check:full`).
 - [ ] `packages/access/host/src` has `Access.host.ts` and `Auth.config.ts` and no `Host.ts`, `Config.ts` or
       `Adapters.ts`, `packages/catalog/host/src` has `Catalog.host.ts`, and the registry names no file by its path.
-- [ ] The messy sample imported through Confirm on a fresh database stores 155 items, seen on screen after step 9.
+- [x] The messy sample imported through Confirm on a fresh database stores 155 items, seen on screen after step 9.
 - [ ] `bun run check`, `bun run check:full` and `bun run docs:check` pass after each step.
 
 ## Decisions

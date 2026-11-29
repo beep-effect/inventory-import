@@ -7,7 +7,9 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { CurrentActor } from "../src/Actor/Actor.context.ts"
 import { dailyModelCalls } from "@inventory/usage-contract/ModelCall"
-import { Allowance, CallTaken, TakeCall } from "../src/Allowance/Allowance.aggregate.ts"
+import { Allowance } from "../src/Allowance/Allowance.aggregate.ts"
+import * as CallTaken from "../src/Allowance/CallTaken.event.ts"
+import * as TakeCall from "../src/Allowance/TakeCall.command.ts"
 import { dayOf, leftOn } from "../src/Allowance/AllowanceLeft.rules.ts"
 import { AllowanceTodayAnyone } from "./session.ts"
 import { Usage } from "../src/Usage.model.ts"
@@ -51,16 +53,16 @@ describe("dayOf", () => {
     Story.make(Usage, { layer: AllowanceTodayAnyone })(
       Story.provide(CurrentActor, { organizationId: "org_prairie", memberId: "ana", role: "editor" }),
       Story.clock(DateTime.toEpochMillis(lastMinute)),
-      Story.when(TakeCall.make({ organizationId: "org_prairie", purpose: "view" })),
+      Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "view" })),
       Story.then(
         Allowance.ref("org_prairie"),
-        CallTaken.make({ organizationId: "org_prairie", day: dayOf(lastMinute), by: "ana", purpose: "view" })
+        CallTaken.Event.make({ organizationId: "org_prairie", day: dayOf(lastMinute), by: "ana", purpose: "view" })
       ),
       Story.clock(DateTime.toEpochMillis(midnight)),
-      Story.when(TakeCall.make({ organizationId: "org_prairie", purpose: "view" })),
+      Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "view" })),
       Story.then(
         Allowance.ref("org_prairie"),
-        CallTaken.make({ organizationId: "org_prairie", day: dayOf(midnight), by: "ana", purpose: "view" })
+        CallTaken.Event.make({ organizationId: "org_prairie", day: dayOf(midnight), by: "ana", purpose: "view" })
       )
     )
   )

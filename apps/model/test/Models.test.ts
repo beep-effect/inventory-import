@@ -7,7 +7,8 @@
 import * as Domain from "@alchemy.run/domain"
 import { DefinitionError, LazyViewNeedsOneSource, WriterKeyMismatch } from "@alchemy.run/domain/DefinitionError"
 import { describe, expect, it } from "@effect/vitest"
-import { Allowance, CallTaken } from "@inventory/usage-model/Allowance"
+import { Allowance } from "@inventory/usage-model/Allowance"
+import * as CallTaken from "@inventory/usage-model/CallTaken"
 import { AllowanceTodayLive } from "@inventory/usage-model/AllowanceToday"
 import { UsageMemberApi } from "@inventory/usage-model/MemberApi"
 import { Usage } from "@inventory/usage-model/Model"
@@ -55,7 +56,7 @@ class TakenLog extends Domain.Stream(
 /** A trial projection keyed by the allowance that writes the stream keyed by text: the mistake the build refuses. */
 class TakenWriter extends Domain.Projection(
   "TakenWriter",
-  { from: [Allowance], key: Allowance, on: [CallTaken], writes: [TakenLog] },
+  { from: [Allowance], key: Allowance, on: [CallTaken.Event], writes: [TakenLog] },
   { description: "Trial: a projection keyed otherwise than the stream it writes" }
 ) {}
 

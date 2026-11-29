@@ -25,6 +25,14 @@
  * (`alchemy.run.ts`, what a deploy runs) are read too. A path written some other way, built at run time, is not seen. The scratchpad
  * imports every package; if a package could import it back, an experiment would be part of the app.
  *
+ * And a file of a context's package is loaded only by who its kind is for (goals/module-kinds, step 4;
+ * explorations/module-taxonomy, decisions 3 and 5). The row above says a screen may import its context's model; the
+ * registry of kinds (`Kinds.schema.ts`) says which files of it. Each import of a context's package from the `src` of
+ * another context package or of an app is resolved through that package's `exports` to a file, and the file's ending
+ * names its kind: a port, a handler, an in-memory twin, a policy or a saga is never loaded by a screen. `import type`
+ * loads nothing and is not asked, nor is a test, nor an entry whose file has no ending the registry knows
+ * (`laws block-files` refuses that file where it sits).
+ *
  * Every form of import is read: `import`, `export … from`, `import x = require(…)` and `import(…)`.
  *
  * @packageDocumentation
@@ -33,6 +41,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -40,7 +49,8 @@ import { Repo, type Workspace } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, type Line, out } from "../../Report.schema.ts"
 import { objectOf, stringsIn } from "../../Sync.rules.ts"
-import { readImports } from "./internal/importsCode.ts"
+import { readImports, readWrittenImports } from "./internal/importsCode.ts"
+import { endingOf, Importer, kinds, renamed } from "./Kinds.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Boundaries.rules")
 
@@ -80,6 +90,13 @@ export const BoundariesFinding = S.TaggedUnion({
     where: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
     imported: S.String.pipe(S.annotateKey({ description: "The workspace package its row refuses" }))
   },
+  ClosedKind: {
+    where: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
+    specifier: S.String.pipe(S.annotateKey({ description: "The entry of a context's package it imports" })),
+    ending: S.String.pipe(S.annotateKey({ description: "The ending of the file that entry names: its kind" })),
+    from: Importer.pipe(S.annotateKey({ description: "Who imports it: a layer of a context, or the app" })),
+    importedBy: S.Array(Importer).pipe(S.annotateKey({ description: "Who the registry lets import the kind" }))
+  },
   DeclaresScratchpad: {
     name: S.String.pipe(S.annotateKey({ description: "The workspace that declares the scratchpad" })),
     dependency: S.String.pipe(S.annotateKey({ description: "The scratchpad's package name" }))
@@ -99,6 +116,8 @@ export const BoundariesFinding = S.TaggedUnion({
  */
 export type BoundariesFinding = typeof BoundariesFinding.Type
 
+const importerName = (from: Importer): string => (from === "app" ? "the app" : `a ${from} package`)
+
 /**
  * The line each finding prints.
  *
@@ -117,6 +136,10 @@ export const boundariesSentence: (finding: BoundariesFinding) => Line = Boundari
       `  ${where} imports ${imported}, which ${name} declares only for its tests (devDependencies): declare it in dependencies, or keep it in test`
     ),
   ImportedAgainstRow: ({ where, imported }) => err(`  ${where} imports ${imported}, which its layer may not use`),
+  ClosedKind: ({ where, specifier, ending, from, importedBy }) =>
+    err(
+      `  ${where} imports ${specifier}, a .${ending}.ts file: ${importerName(from)} never loads one (${A.join(importedBy, ", ")} may; Kinds.schema.ts). Write \`import type\` if only its types are read`
+    ),
   DeclaresScratchpad: ({ name, dependency }) =>
     err(`  ${name} declares ${dependency}: nothing depends on the scratchpad. Move what it needs into a package`),
   IntoScratchpad: ({ where, specifier }) =>
@@ -228,6 +251,31 @@ export const workerEntry = "Worker"
  * @category rules
  */
 export const modelApp = "@inventory/model-app"
+
+/** Who a workspace is to the registry of kinds: the app, a layer of a context, or nobody it has a row for. */
+const importerOf = (kind: Kind): O.Option<Importer> =>
+  kind.family === "app" ? O.some<Importer>("app") : S.decodeUnknownOption(Importer)(kind.layer)
+
+/**
+ * Whether the registry closes the file an entry of a context's package names to an importer: the finding's parts when
+ * it does. The ending of a kind under an older name (`renamed`) is asked as that kind.
+ */
+const closedTo = ({
+  from,
+  target
+}: {
+  readonly from: Importer
+  readonly target: string
+}): O.Option<{ readonly ending: string; readonly importedBy: ReadonlyArray<Importer> }> =>
+  O.flatMap(endingOf(target), (ending) =>
+    R.get(
+      kinds,
+      O.getOrElse(R.get(renamed, ending), () => ending)
+    ).pipe(
+      O.filter((kind) => !A.contains(kind.importedBy, from)),
+      O.map((kind) => ({ ending, importedBy: kind.importedBy }))
+    )
+  )
 
 const Declared = S.optionalKey(S.Record(S.String, S.String))
 /** The part of the root manifest this rule reads: what it declares for every workspace. */
@@ -368,6 +416,35 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
           O.map(kindOf),
           O.exists((other) => other.family === "app")
         )
+      // The registry's question, of an import the row allows: what kind of file the entry names in a context's
+      // package, and whether this workspace is one the kind is for.
+      const closedKind = ({
+        imported,
+        specifier,
+        where
+      }: {
+        readonly imported: string
+        readonly specifier: string
+        readonly where: string
+      }): ReadonlyArray<BoundariesFinding> =>
+        O.all({
+          from: importerOf(kind),
+          target: R.get(byName, imported).pipe(
+            O.filter((other) => kindOf(other).family === "context"),
+            O.flatMap((other) =>
+              R.get({ ...other.manifest.exports }, `.${Str.slice(Str.length(imported))(specifier)}`)
+            ),
+            // An entry written as conditions names no one file, and is not asked.
+            O.filter(P.isString)
+          )
+        }).pipe(
+          O.flatMap(({ from, target }) =>
+            O.map(closedTo({ from, target }), ({ ending, importedBy }) =>
+              BoundariesFinding.cases.ClosedKind.make({ where, specifier, ending, from, importedBy })
+            )
+          ),
+          O.toArray
+        )
       const fromManifest = A.appendAll(
         A.flatMap(declared, (dependency) =>
           may(dependency) || forStackTest(dependency) || forStack(dependency)
@@ -433,7 +510,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
               )
               return A.appendAll(
                 globbed,
-                A.flatMap(readImports({ file, source: text }), (specifier) => {
+                A.flatMap(readWrittenImports({ file, source: text }), ({ specifier, typeOnly }) => {
                   if (intoScratchpad(file, specifier)) {
                     return A.of(BoundariesFinding.cases.IntoScratchpad.make({ where, specifier }))
                   }
@@ -461,9 +538,10 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
                   if (code && forStack(imported) && specifier === `${imported}/${workerEntry}`) {
                     return A.empty<BoundariesFinding>()
                   }
-                  return may(imported)
-                    ? A.empty<BoundariesFinding>()
-                    : A.of(BoundariesFinding.cases.ImportedAgainstRow.make({ where, imported }))
+                  if (!may(imported)) {
+                    return A.of(BoundariesFinding.cases.ImportedAgainstRow.make({ where, imported }))
+                  }
+                  return code && !typeOnly ? closedKind({ where, imported, specifier }) : A.empty<BoundariesFinding>()
                 })
               )
             })
