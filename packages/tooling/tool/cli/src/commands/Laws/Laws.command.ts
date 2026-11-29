@@ -21,6 +21,7 @@ import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
+import { collections, collectionsSentence } from "./Collections.check.ts"
 import { emptyChecks, emptyChecksSentence, moduleHeaders, moduleHeadersSentence } from "./IdiomRules.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
@@ -199,6 +200,18 @@ export const lowerCommand = Command.make("lower", {}, () => Effect.flatMap(sweep
 )
 
 /**
+ * `laws collections [file...]`: every collection is Effect's, never the native Map or Set, as a value or a type. Given
+ * files it reads only those, which is how an edit is answered at once.
+ */
+export const collectionsCommand = Command.make("collections", { files }, (flags) =>
+  Effect.flatMap(collections(flags.files), emit(collectionsSentence))
+).pipe(
+  Command.withDescription(
+    "Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set"
+  )
+)
+
+/**
  * `laws empty-checks [file...]`: every emptiness test is a predicate of effect/Array or effect/String (I2). Given files
  * it reads only those, which is how an edit is answered at once.
  */
@@ -292,6 +305,7 @@ export const lawsCommand = Command.make("laws").pipe(
     assertionsCommand,
     blockFilesCommand,
     boundariesCommand,
+    collectionsCommand,
     defaultsCommand,
     deprecatedApisCommand,
     diagnosticsCommand,
