@@ -15,15 +15,15 @@ request 2 is the branch `fallow/gate`, which merges the lanes `fallow/sweep`, `f
 | # | Step | PR | Waits on | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Pin `fallow` and `fallow-similar-code` 3.51.0 in the root catalog | 1 | nothing | done |
-| 2 | `.fallowrc.jsonc` from research 01 §9, without its two package ignores; re-measure | 1 | 1 | done ("Measured" below) |
+| 2 | `.fallowrc.jsonc` from research 01 §9, without its two package ignores; re-measure | 1 | 1 | done [notes](history/2026-11-29-status-notes.md) |
 | 3 | Skills in `.agents/skills` with links; MCP server in `.mcp.json` and `.codex/config.toml`; a row in `docs/agents.md` | 1 | 1 | done |
-| 4 | `fallow.yml` on pull requests, advisory: the audit in fallow's comment and check run; the security candidates in a sticky comment the workflow writes, since the Action posts none for `security` | 1 | 2 | done: on #138 the audit's comment and check run and the security comment posted, and the run passed (49 s) |
-| 5 | Nightly mutation and similar-code jobs (in `fallow.yml`, not `proofs-nightly.yml`, which opens an issue on a failure); time one run of each | 1 | 2 | done: the `workflow_dispatch` run 46274820352 is timed below ("Nightly, on CI") |
-| 6 | Badge job and `badges` branch; README link | 1 | 2 | done: the `badges` branch holds `health.svg`, and the README shows it |
-| 7 | Delete the confirmed-unused files and dependencies | 2 | PR 1 merged | done (`fallow/sweep`): `dead-code` reports 0 unused files and dependencies, 0 unlisted dependencies and binaries |
-| 8 | Break the value cycles; allow `Otlp` ↔ `Telemetry` with its reason | 2 | PR 1 merged | done (`fallow/cycles-catalog`, `fallow/cycles-review`): `architecture --cycles` reports 0; the 24 of catalog web and the 5 of review were broken by moving code down, none hidden behind `import()` or a type-only import |
-| 9 | Type-aware coverage: all 26 projects; `type-aware-require` in the Action | 2 | PR 1 merged | done as decision 14 answers it: no blocking diagnostic in any of the 64 projects; 56 complete, 8 unavailable from fallow's abstentions; type-aware analysis stays out of CI, since those abstentions leave the run partial ("Type-aware coverage" below) |
-| 10 | Gate on new dead code, dependency and cycle findings | 2 | 7 and 8 | done: `fail-on-issues: true`; complexity and clones at `warn` ("The gate" below) |
+| 4 | `fallow.yml` on pull requests, advisory: the audit in fallow's comment and check run; the security candidates in a sticky comment the workflow writes, since the Action posts none for `security` | 1 | 2 | done [notes](history/2026-11-29-status-notes.md) |
+| 5 | Nightly mutation and similar-code jobs (in `fallow.yml`, not `proofs-nightly.yml`, which opens an issue on a failure); time one run of each | 1 | 2 | done [notes](history/2026-11-29-status-notes.md) |
+| 6 | Badge job and `badges` branch; README link | 1 | 2 | done [notes](history/2026-11-29-status-notes.md) |
+| 7 | Delete the confirmed-unused files and dependencies | 2 | PR 1 merged | done [notes](history/2026-11-29-status-notes.md) |
+| 8 | Break the value cycles; allow `Otlp` ↔ `Telemetry` with its reason | 2 | PR 1 merged | done [notes](history/2026-11-29-status-notes.md) |
+| 9 | Type-aware coverage: all 26 projects; `type-aware-require` in the Action | 2 | PR 1 merged | done [notes](history/2026-11-29-status-notes.md) |
+| 10 | Gate on new dead code, dependency and cycle findings | 2 | 7 and 8 | done [notes](history/2026-11-29-status-notes.md) |
 
 Benjamin's: running `fallow similar-code setup --local` once on DankStation (decision 6).
 
