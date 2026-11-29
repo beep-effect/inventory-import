@@ -8,8 +8,8 @@
 
 // The test identity's own refusal sentence, and the header it reads; the drivers' test layers (@beep/d1/D1Test starts
 // wrangler's platform proxy, @beep/openrouter/OpenRouterTest plays scripted replies); and the models' test sessions:
-// the log annotation of a session given outright (`sessionAs` in packages/catalog/model/test/session.ts, `sessionOf`
-// in packages/usage/model/test/inProcess.ts) and the header the usage model's `SessionTest` reads. None belongs in
+// the log annotation of a session given outright (`sessionAs` in packages/catalog/domain/test/session.ts, `sessionOf`
+// in packages/usage/domain/test/inProcess.ts) and the header the usage model's `SessionTest` reads. None belongs in
 // what is deployed.
 export const markers = [
   "The test identity names no member",

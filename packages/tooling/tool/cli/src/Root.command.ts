@@ -1,6 +1,6 @@
 /**
  * The root command, `beep`: one group per kind of rule, the three commands that keep what is derived in step,
- * `patches`, `pr` (a pull request with its provenance footer), `release`, `mutants`, a model package's mutants, and
+ * `patches`, `pr` (a pull request with its provenance footer), `release`, `mutants`, a domain package's mutants, and
  * `infra`, the owner's setup before a first deploy.
  *
  * @packageDocumentation

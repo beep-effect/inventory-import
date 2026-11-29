@@ -172,7 +172,7 @@ const isVendoredUi = (file: string): boolean =>
  * Whether a file is one of our own source modules, which must open with a header (I3): not a test, a config file or
  * a vendored ui component, each of which may go without one.
  *
- * @example isSourceModule("packages/catalog/model/src/Import/Imports.handler.ts") // true
+ * @example isSourceModule("packages/catalog/domain/src/Import/Imports.handler.ts") // true
  */
 export const isSourceModule = (file: string): boolean => !isTest(file) && !isConfig(file) && !isVendoredUi(file)
 

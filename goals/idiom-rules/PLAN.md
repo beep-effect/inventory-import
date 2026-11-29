@@ -13,7 +13,8 @@ Progress shows as each law's ledger shrinking. A package is done when no ledger 
 This packet was on branch `docs/idiom-rules-goal`, cut from `main` at `62379396`. Each later step gets its own
 branch. Steps 2 and 3 are on `idiom-rules/standards-and-laws`, cut from `main` at `0845825a` (pull request #120).
 Step 4 is on `idiom-rules/worked-example`, built on that branch; each later step is built on the one before it, so
-none waits for a merge. Step 5 is on `idiom-rules/headers`.
+none waits for a merge. Step 5 is on `idiom-rules/headers`. Step 7 is on `idiom-rules/agents-hooks`, built on step 5 while step 6's lanes ran,
+since neither needs the other.
 
 ## Order
 
@@ -26,7 +27,7 @@ none waits for a merge. Step 5 is on `idiom-rules/headers`.
 | 4 | Worked example by hand: Benjamin's three files (`PeopleStore.adapter.ts`, `data-table-state.ts`, `Imports.handler.ts`), then the rest of `packages/access` | agent | done |
 | 5 | Header script: every `//` header becomes JSDoc, one package for each commit, then the script is deleted | agent | done |
 | 6 | Lanes, one package each, for I2 read against I1 and for the 101 missing headers: catalog model, contract, host and web; review; ui (its own pieces, then the vendored components); foundation outside the hashed kit; ontology; client; usage; drivers; kernel; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | todo |
-| 7 | Agents and hooks: `backend.md`, `frontend.md` and `domain.md` told the rules; the edit hook names a new break | agent | todo |
+| 7 | Agents and hooks: `backend.md`, `frontend.md` and `domain.md` told the rules; the edit hook names a new break | agent | done |
 | 8 | Close: ledgers empty and deleted, `bun run check:full`, the messy sample seen on screen, the closing note | agent | todo |
 | — | An I1 move that changes what a person sees, or a model's lock file | Benjamin | — |
 | — | Merging each pull request | Benjamin | — |
@@ -115,6 +116,25 @@ unchanged at 617 places.
 Checked: `bun run check:changed` passed before each of the 18 commits and on the merge with step 4, and the script's
 output was read over the whole tree as a dry run first (no tool pragma such as `@vitest-environment` among the
 headers, no line longer than it was). Not checked on screen: comments change nothing a person sees.
+
+## Where step 7 stands
+
+On `idiom-rules/agents-hooks`. `.claude/agents/backend.md` (item 4 of what costs a fix cycle), `frontend.md` (a
+section of its own) and `domain.md` (beside "Building one item", with the lock: a test inside an existing rule's
+body is a lock change) state I1 to I3 and name both laws.
+
+Both laws take files now (`bun run beep laws empty-checks <file>…`, `listedLawOf` in `internal/listed.ts`). Given
+files, a law reads only those and refuses only a new place: one in a file its ledger does not name, or a listed
+file's number that rose. A number that fell, and the ledger against main's, stay the whole tree's run, as with
+`defaults`. The edit hook `.claude/hooks/idioms.sh`, beside `defaults.sh` in `.claude/settings.json`, runs both
+over the file an `Edit`, `Write` or `MultiEdit` touched and hands the lines back with exit 2. `docs/laws.md` and
+`docs/standards/idioms.md` say so.
+
+Checked: `IdiomRules.test.ts` has a case for files (a new place in a named file is refused, a named listed file whose
+number fell is not, and a file not named is not read), and its 11 tests pass. The hook was run by hand on a new file
+in `packages/kernel/src` with `xs.length === 0` and no header: it printed both laws' lines and exited 2 (4.3 s); with
+the predicate and a header it exited 0. Not checked: the hook firing from a live Claude Code edit, which needs this
+branch's `.claude/settings.json` in the project the session opened.
 
 ## What the laws read
 

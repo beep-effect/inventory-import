@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import { offline } from "@inventory/catalog-model/Catalog.memory"
+import { offline } from "@inventory/catalog-domain/Catalog.memory"
 import * as Usage from "@inventory/usage-contract/Allowance/ModelCall.payload"
 
 describe("the copies of the day's model calls", () => {

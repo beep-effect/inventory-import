@@ -34,7 +34,7 @@ const $I = $RepoCliId.create("commands/Laws/Kinds.schema")
  */
 export const Layer = LiteralKit([
   "contract",
-  "model",
+  "domain",
   "host",
   "web",
   "kernel",
@@ -49,7 +49,7 @@ export const Layer = LiteralKit([
 ]).pipe(
   $I.annoteSchema("Layer", {
     description:
-      "What a package is to the registry: a layer of a context (contract, model, host, web), or the kernel, a driver, the client, the review kit, the infrastructure, the ontology, a tool, an app or a library"
+      "What a package is to the registry: a layer of a context (contract, domain, host, web), or the kernel, a driver, the client, the review kit, the infrastructure, the ontology, a tool, an app or a library"
   })
 )
 
@@ -65,7 +65,7 @@ export type Layer = typeof Layer.Type
  *
  * @category schemas
  */
-export const Importer = LiteralKit(["contract", "model", "host", "web", "app"]).pipe(
+export const Importer = LiteralKit(["contract", "domain", "host", "web", "app"]).pipe(
   $I.annoteSchema("Importer", { description: "A layer of a context, or the app that composes the contexts" })
 )
 
@@ -139,10 +139,10 @@ export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
   }).pipe($I.annoteSchema("Kind", { description: "One kind of file: what it declares, who holds it, who imports it" }))
 ) {}
 
-const everyone: ReadonlyArray<Importer> = ["contract", "model", "host", "web", "app"]
-const serverSide: ReadonlyArray<Importer> = ["model", "host", "app"]
+const everyone: ReadonlyArray<Importer> = ["contract", "domain", "host", "web", "app"]
+const serverSide: ReadonlyArray<Importer> = ["domain", "host", "app"]
 const screens: ReadonlyArray<Importer> = ["web", "app"]
-const words: ReadonlyArray<Layer> = ["contract", "model"]
+const words: ReadonlyArray<Layer> = ["contract", "domain"]
 /** The layers outside a context. Boundaries asks no import of their files by kind, so who imports one is everyone. */
 const outside: ReadonlyArray<Layer> = [
   "kernel",
@@ -168,7 +168,7 @@ const placed = (
 ): Kind =>
   Kind.make({
     declares: `one ${block}`,
-    heldBy: ["model"],
+    heldBy: ["domain"],
     importedBy,
     exportedBy,
     block: O.some(block),
@@ -193,7 +193,7 @@ const itsRejections = ["rejection"]
  */
 export const kinds: Readonly<Record<string, Kind>> = {
   // Words: what both sides of the wire name.
-  // One id to a file named for it in a model and a contract, in `values/` (decisions 23c and 25a); the kernel's file of
+  // One id to a file named for it in a domain and a contract, in `values/` (decisions 23c and 25a); the kernel's file of
   // ids is not asked.
   id: Kind.make({
     declares: "one branded id, the file named for it; in the kernel, its ids",
@@ -248,7 +248,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: [...words, "tool"],
     elsewhere: { tool: "one command of the terminal: its flags and the Effect it runs" },
     importedBy: everyone,
-    exportedBy: ["model"],
+    exportedBy: ["domain"],
     block: O.some("Domain.Command"),
     alone: true,
     folder: O.some("commands"),
@@ -257,9 +257,9 @@ export const kinds: Readonly<Record<string, Kind>> = {
   // An event and its `evolve`, one event to a file (decision 1 as replaced).
   event: Kind.make({
     declares: "one Domain.Event and what it makes of a state",
-    heldBy: ["model"],
+    heldBy: ["domain"],
     importedBy: everyone,
-    exportedBy: ["model"],
+    exportedBy: ["domain"],
     block: O.some("Domain.Event"),
     alone: true,
     folder: O.some("events"),
@@ -267,13 +267,17 @@ export const kinds: Readonly<Record<string, Kind>> = {
   }),
   state: Kind.make({
     declares: "the tagged union of the states a subject is in, with the pure functions over it",
-    heldBy: ["model", "web"],
+    heldBy: ["domain", "web"],
     importedBy: everyone,
-    exportedBy: ["model"]
+    exportedBy: ["domain"]
   }),
-  transition: Kind.make({ declares: "the rules of a step, each by its name", heldBy: ["model"], importedBy: everyone }),
-  union: Kind.make({ declares: "one tagged union, the file named for it", heldBy: ["model"], importedBy: everyone }),
-  sealed: Kind.make({ declares: "one Domain.Sealed value", heldBy: ["model"], importedBy: everyone }),
+  transition: Kind.make({
+    declares: "the rules of a step, each by its name",
+    heldBy: ["domain"],
+    importedBy: everyone
+  }),
+  union: Kind.make({ declares: "one tagged union, the file named for it", heldBy: ["domain"], importedBy: everyone }),
+  sealed: Kind.make({ declares: "one Domain.Sealed value", heldBy: ["domain"], importedBy: everyone }),
   // Deciders: pure, run by the screen and the server alike.
   // An Effect that needs nothing provided, and a tagged error beside the function that returns it, are both a rule's
   // (decision 32).
@@ -286,16 +290,16 @@ export const kinds: Readonly<Record<string, Kind>> = {
   }),
   aggregate: Kind.make({
     declares: "one Domain.Aggregate",
-    heldBy: ["model"],
+    heldBy: ["domain"],
     importedBy: everyone,
-    exportedBy: ["model"],
+    exportedBy: ["domain"],
     block: O.some("Domain.Aggregate"),
     holds: ["aggregate"],
     beside: itsRejections
   }),
   decision: Kind.make({
     declares: "one Domain.Decision",
-    heldBy: ["model"],
+    heldBy: ["domain"],
     importedBy: everyone,
     block: O.some("Domain.Decision"),
     holds: ["decision"],
@@ -305,42 +309,42 @@ export const kinds: Readonly<Record<string, Kind>> = {
   // imports the rule it defaults to (Benjamin, 2026-11-26 and 2026-11-27).
   reference: Kind.make({
     declares: "one Context.Reference and its default",
-    heldBy: ["model"],
+    heldBy: ["domain"],
     importedBy: everyone,
-    exportedBy: ["model"]
+    exportedBy: ["domain"]
   }),
   // The kernel's are what a model's wrap: the actor and the agent a request carries, as plain services.
   context: Kind.make({
     declares: "one Domain.RequestContext",
-    heldBy: ["model", "kernel"],
+    heldBy: ["domain", "kernel"],
     elsewhere: { kernel: "one Context.Service a request carries, with the checks that read it" },
     importedBy: everyone,
-    exportedBy: ["model"],
+    exportedBy: ["domain"],
     block: O.some("Domain.RequestContext"),
     holds: ["context"]
   }),
   model: Kind.make({
     declares: "the Domain.Model, and the Layer that merges its blocks' Lives",
-    heldBy: ["model"],
+    heldBy: ["domain"],
     importedBy: everyone,
-    exportedBy: ["model"],
+    exportedBy: ["domain"],
     block: O.some("Domain.Model"),
     holds: ["model"],
     beside: ["relation"]
   }),
   middleware: Kind.make({
     declares: "one RpcMiddleware.Service",
-    heldBy: ["model", "kernel"],
+    heldBy: ["domain", "kernel"],
     elsewhere: { kernel: "one HttpApiMiddleware" },
     importedBy: everyone,
-    exportedBy: ["model"],
+    exportedBy: ["domain"],
     block: O.some("RpcMiddleware.Service"),
     alone: true,
     holds: ["middleware"]
   }),
-  api: placed("api", "Domain.Api", everyone, [], ["model"]),
+  api: placed("api", "Domain.Api", everyone, [], ["domain"]),
   // Reads: what a client asks a model.
-  view: placed("view", "Domain.View", everyone, ["event"], ["model"]),
+  view: placed("view", "Domain.View", everyone, ["event"], ["domain"]),
   query: placed("query", "Domain.Query", everyone),
   stream: placed("stream", "Domain.Stream", everyone, ["event"]),
   // What a model does after the fact, and what it calls. Never loaded by a screen.
@@ -367,27 +371,27 @@ export const kinds: Readonly<Record<string, Kind>> = {
   }),
   ports: Kind.make({
     declares: "the context's ports, as one type",
-    heldBy: ["model"],
+    heldBy: ["domain"],
     importedBy: serverSide,
-    exportedBy: ["model"]
+    exportedBy: ["domain"]
   }),
   handler: Kind.make({
     declares: "what a group of endpoints does",
-    heldBy: ["model"],
+    heldBy: ["domain"],
     importedBy: serverSide,
-    exportedBy: ["model"]
+    exportedBy: ["domain"]
   }),
   handlers: Kind.make({
     declares: "every handler of the context; in an app, of the app",
-    heldBy: ["model", "app"],
+    heldBy: ["domain", "app"],
     importedBy: serverSide,
-    exportedBy: ["model"]
+    exportedBy: ["domain"]
   }),
   memory: Kind.make({
     declares: "the ports' in-memory twins",
-    heldBy: ["model"],
+    heldBy: ["domain"],
     importedBy: serverSide,
-    exportedBy: ["model"]
+    exportedBy: ["domain"]
   }),
   adapter: Kind.make({ declares: "a port's Layer over a driver", heldBy: ["host"], importedBy: ["host", "app"] }),
   http: Kind.make({ declares: "the context's endpoints, served", heldBy: ["host"], importedBy: ["app"] }),
@@ -480,8 +484,8 @@ export const kinds: Readonly<Record<string, Kind>> = {
 }
 
 /**
- * The one export key of a kind a model or a contract opens, and its target: `"./*.event": "./src/*.event.ts"`
- * (decision 25b). An import then names the file's path and kind: `@inventory/catalog-model/Import/events/ActCounted.event`.
+ * The one export key of a kind a domain or a contract opens, and its target: `"./*.event": "./src/*.event.ts"`
+ * (decision 25b). An import then names the file's path and kind: `@inventory/catalog-domain/Import/events/ActCounted.event`.
  *
  * @category rules
  */

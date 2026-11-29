@@ -16,7 +16,6 @@ Answered decisions move below with the date, the answer and how to reverse it.
 | # | Question | Recommendation | Source |
 | --- | --- | --- | --- |
 | 13 | A second vendor for confidence scores? | Not until a labelled calibration run shows a gain (at odds with "ai-typesafe confidence" on his list of wanted items; see "core, reversed"; asked again as decisions 45 to 47 of the alchemy-domain brief) | 03 §7.3 |
-| 15 | Do model-preselected values count as Ready? | No | 03 §7.8 |
 | 16 | MCP for agents? | Own tools: reads plus proposal-only writes that need approval (asked again as decisions 50 and 51 of the alchemy-domain brief) | 01 §3 |
 
 ### Round four: shipping (answered 2026-11-19, entries "infra I1" to "infra I9" below)
@@ -52,7 +51,8 @@ the published packages when they exist.
 Question: how is the app's code cut and named? Answer: two contexts, `access` and `catalog`, each as contract, model,
 host and web; `@beep/*` for product-neutral foundation, drivers and infra; `@inventory/*` for kernel, contexts, ui and
 the app. Rationale: items and imports share one atomic write; `@beep/ui` would collide with beep-effect's. Rejected
-were one scope and a package per feature. Reverse: a context can be split when it gains its own invariant.
+were one scope and a package per feature. Reverse: a context can be split when it gains its own invariant. The `model`
+package was renamed `domain` on 2026-11-29 ("slice layers: `model` becomes `domain`", below).
 
 ### 2026-11-18 — file naming
 
@@ -2776,6 +2776,36 @@ Answer: I chose each; the agent recommended the same each time.
 
 Reverse: middleware, delete the four entries and teach the law to read the middleware's class. Lock, write the three
 return types and run the lock's write. `InfraStage`, wrap the plan and change each reader.
+
+### 2026-11-29 — the type-check profile's mirror of beep-effect
+
+Question: how is the root `tsconfig.base.json` kept equal to beep-effect's after an `@effect/tsgo` bump? Answer: by
+hand, and the file's header names the beep-effect commit it was last compared with (main 719e6432f36, where every
+option and severity agrees). I chose; the agent recommended the same. Rationale: CI has no beep-effect checkout, so a
+check could only run on one workstation, and the comparison is needed once per tsgo bump, which `deps:update` already
+holds back with a reminder to name new diagnostics. Rejected were a local-only `beep` command that diffs the two files
+and a line in `deps:update`'s tsgo hint. Reverse: add the command and call it from `check:full`.
+
+### 2026-11-29 — the quality loop opens its pull request
+
+Question: the `quality-review-fix-loop` skill, copied unchanged from beep-effect, says "no push/PR unless explicitly
+asked", where `CLAUDE.md` makes finished work a pull request without being asked, opened with `bun run beep pr open`.
+Change the skill here? Answer: "Amend it here (Recommended)". I chose; the agent recommended the same. Its
+`publish_policy` pushes the branch and opens or updates the pull request once the zero gate holds and `bun run check`
+passes; a sub-agent's lane still commits and hands back, and the loop never merges. `.agents/skills/README.md` names
+the one difference from beep-effect's copy. Rejected: a skill an agent could follow to stop before the pull request
+`CLAUDE.md` asks for. Reverse: copy beep-effect's `SKILL.md` and `references/templates.md` back and drop the README's
+paragraph.
+
+### 2026-11-29 — decision 15: a model's value never counts as Ready
+
+Question: do model-preselected values count as Ready (round three, decision 15, open since 2026-11-18)? Answer:
+"Close it: No (Recommended)". I chose; the agent recommended the same. The rules already said so: `CLAUDE.md`'s
+suggestion is "never preselected", `docs/standards/proposals.md` has nothing chosen until I choose, and
+`docs/architecture.md` has a medium proposal wait for an accept and a low one ask with nothing preselected. A model's
+value arrives as a proposal and waits for the person; nothing built changes. Rejected: holding it open for the
+confidence scores, which alchemy-domain decisions 45 to 47 ask on their own. Reverse: a new decision by me, with those
+scores.
 
 ### 2026-11-29 — no `throw` statement, repository wide
 

@@ -16,7 +16,7 @@
  */
 import { emptinessTests, headersBroken } from "./internal/idiomsCode.ts"
 import { ledgersFolder } from "./internal/ledger.ts"
-import { listedLaw, listedSentence } from "./internal/listed.ts"
+import { listedLawOf, listedSentence } from "./internal/listed.ts"
 import type { ListedSpec } from "./internal/listed.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
 
@@ -46,10 +46,10 @@ export const moduleHeadersSpec: ListedSpec = {
   exceptions: []
 }
 
-/** `laws empty-checks`. */
-export const emptyChecks = listedLaw(emptyChecksSpec)
-/** `laws module-headers`. */
-export const moduleHeaders = listedLaw(moduleHeadersSpec)
+/** `laws empty-checks [file...]`: over the files named, or every file when none is. */
+export const emptyChecks = (only: ReadonlyArray<string>) => listedLawOf({ spec: emptyChecksSpec, only })
+/** `laws module-headers [file...]`: over the files named, or every file when none is. */
+export const moduleHeaders = (only: ReadonlyArray<string>) => listedLawOf({ spec: moduleHeadersSpec, only })
 
 /** The lines `laws empty-checks` prints. */
 export const emptyChecksSentence = listedSentence(emptyChecksSpec)

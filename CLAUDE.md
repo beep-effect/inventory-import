@@ -28,7 +28,7 @@ Benjamin's rules, each with its check; the ones the person feels come first. Loo
 before calling a screen done.
 
 **Before writing or changing any Effect Schema, read `docs/standards/schema-first.md`**: Benjamin's schema rules
-(SF-1 to SF-9), each with its check. They bind every new package and all code as it moves into one.
+(SF-1 to SF-10), each with its check. They bind every new package and all code as it moves into one.
 
 **Every Effect import follows `docs/standards/effect-imports.md`** (beep-effect's rules): each module whole from its
 own path under its one name (`import * as O from "effect/Option"`, `import * as HttpClient from
@@ -108,11 +108,12 @@ goes wrong.
 - **One decision where one settles a column.** When one reading explains a whole column or file (a date format, a
   unit spelling), propose it once with its evidence as counts from the file, before any question row by row, and list
   the rows it does not explain for a look. A row the proposal does not explain is never loaded without a word.
-- **The outcomes, and they add up.** What happens to a row is Ready, Needs a decision or Cannot import, and every
-  count on screen and in the documents uses those names. They add up to the rows in the file, shown on screen. Offering a fix
-  does not change a row's outcome: a row that cannot be loaded as written is counted there, with the fix offered
-  beside it. A row that could be right is never auto-accepted, and a one-click "accept all suggestions" never
-  includes rows that are probably wrong.
+- **The outcomes, and they add up.** What happens to a row is Ready, Needs a decision, Cannot import, Left out (the
+  person, or a keep they chose, left it out) or Already there (a second import found it stored), and every count on
+  screen and in the documents uses those names (Benjamin, 2026-11-29: five, as the screens count). They add up to
+  the rows in the file, shown on screen. Offering a fix does not change a row's outcome: a row that cannot be
+  loaded as written is counted there, with the fix offered beside it. A row that could be right is never
+  auto-accepted, and a one-click "accept all suggestions" never includes rows that are probably wrong.
 - **Every row that is left out has a reason** a person can act on, naming the column and the value, and the left-out
   rows can be downloaded with their reasons. No empty reason cells.
 - **Show totals before the commit**: row counts, and the sums that matter (value per currency, a quantity per item),
@@ -125,8 +126,9 @@ goes wrong.
 - **A confirmed import can be taken back** while its records are unchanged: one atomic write, a changed record kept
   and named, the take-back recorded (`takeBack` in `packages/catalog/host/src/ImportStore.adapter.ts`, the Result step's button).
 - **A second import of the same file adds nothing** and says so, counted from what is stored. Keys are normalised
-  before comparing (case, spaces, punctuation). Whether a re-import of a changed row updates it, keeps what is stored
-  or asks is Benjamin's decision (recorded in `DECISIONS.md`), and is said before Confirm.
+  before comparing (case and spaces; punctuation is kept, so SHH-9574 and SHH9574 are two items: Benjamin,
+  2026-11-29). Whether a re-import of a changed row updates it, keeps what is stored or asks is Benjamin's decision
+  (recorded in `DECISIONS.md`), and is said before Confirm.
 - **Money is whole cents read from the digits**, never `Math.round(Number(x) * 100)`: "1.005" becomes 100.
 - **Check the domain rule, not just the type.** A quantity of 21.5 is a number and still wrong for an item counted
   in Each. Ask what each column means for this business before accepting it.
