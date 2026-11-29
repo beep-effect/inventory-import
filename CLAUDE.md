@@ -19,9 +19,10 @@ on anything that is costly to undo.
 
 **Where the work is going** is in `explorations/` (questions being shaped: research, decisions, a brief) and `goals/`
 (work with a definition of done: `SPEC.md` and `PLAN.md`). Their READMEs state the scheme and the graduation rule.
-The current direction is `explorations/ideal-architecture/`: a bun + Turborepo workspace in beep-effect's model-first
-package shape. Its `DECISIONS.md` is binding where a decision is answered; an open one is Benjamin's, not yours. Keep
-the active goal's `PLAN.md` current as you work.
+The direction is `explorations/ideal-architecture/`, graduated into its goals: a bun + Turborepo workspace in
+beep-effect's model-first package shape. Its `DECISIONS.md` stays the binding architecture log: binding where a
+decision is answered; an open one is Benjamin's, not yours. Each other packet's `DECISIONS.md` binds its own goals.
+Keep the `PLAN.md` of the goal you work on current as you work.
 
 **Before building, read `docs/index.md` and the standards under "Read before building" in `docs/standards/`**:
 Benjamin's rules, each with its check; the ones the person feels come first. Look up the rest, and `docs/reviewing/`

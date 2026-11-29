@@ -29,6 +29,7 @@ import {
 } from "@inventory/review/SavedProgress"
 import { progressOf } from "@inventory/review/SavedProgressHook"
 import { density } from "../src/Density.atoms.ts"
+import { throwInTest } from "@beep/test-throw"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []
@@ -42,7 +43,7 @@ const browser = vi.hoisted(() => {
       localStorage: {
         getItem: (key: string) => StorageTwin.getItem(state.items, key),
         setItem: (key: string, value: string) => {
-          if (state.refuse) throw new Error("QuotaExceededError")
+          if (state.refuse) throwInTest(new Error("QuotaExceededError"))
           state.items[key] = value
         },
         removeItem: (key: string) => {

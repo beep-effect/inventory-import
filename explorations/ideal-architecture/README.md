@@ -2,15 +2,15 @@
 type: Exploration
 title: Ideal architecture
 description: What inventory-import becomes as a model-first Turborepo of deep packages, shipped with Alchemy.
-status: active
-stage: shape
-next: step 8, `@beep/xlsx`; goals ui-packages and contexts are built
-goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, alchemy-uptake, ci-speed, shape-rules]
+status: graduated
+stage: graduated
+next: its goals carry the work (the table "Goals" below); infra waits on Benjamin's Cloudflare login and `alchemy state bootstrap`; DECISIONS.md stays the binding architecture log
+goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, beep-xlsx, infra, atoms, tooling-cli, defaults-at-boundaries, defaults-closeout, focus-and-friction, person-session, alchemy-uptake, ci-speed, shape-rules, idiom-rules, import-organization]
 ---
 
 # Ideal architecture
 
-Four research reports are in `research/`. This page brings them together. Nothing in it was compiled or deployed;
+Five research reports are in `research/`. This page brings them together. Nothing in it was compiled or deployed;
 each report lists what it could not verify.
 
 | Report | Headline |
@@ -21,16 +21,38 @@ each report lists what it could not verify.
 | [04 beep-effect direction](research/04-beep-direction.md) | Two contexts in the model-first shape, nineteen packages and one app. `@beep/csv` first, `@beep/xlsx` last. |
 | [05 Alchemy, unused](research/05-alchemy-unused.md) | Eight things Alchemy offers that the repository does by hand or not at all, outside the domain library; the Worker as an Effect is the large one, deferred. Read from source, none run. |
 
-The brief for `beep-csv` (step 4) is [BRIEF.md](BRIEF.md); Benjamin said it matches, and the goal is open at
-[goals/beep-csv](../../goals/beep-csv/SPEC.md). Each later goal's brief is its own file, `BRIEF-<goal>.md`; the first
-brief keeps its name. Step 5's is [BRIEF-kernel-drivers.md](BRIEF-kernel-drivers.md); Benjamin said it matches, and the goal is done at
-[goals/kernel-drivers](../../goals/kernel-drivers/SPEC.md). Step 6's is [BRIEF-ui-packages.md](BRIEF-ui-packages.md)
-and step 7's [BRIEF-contexts.md](BRIEF-contexts.md); Benjamin said both match, and the goals are open at
-[goals/ui-packages](../../goals/ui-packages/SPEC.md) and [goals/contexts](../../goals/contexts/SPEC.md). Step 8's is
-[BRIEF-xlsx.md](BRIEF-xlsx.md), which Benjamin said matches; the goal is done at
-[goals/beep-xlsx](../../goals/beep-xlsx/SPEC.md). Step 9's is [BRIEF-infra.md](BRIEF-infra.md), which Benjamin
-said matches; its goal is opened after the Effect-imports migration is merged. [BRIEF-atoms.md](BRIEF-atoms.md)
-follows infra; Benjamin said it matches too.
+The brief for `beep-csv` (step 4) is [BRIEF.md](BRIEF.md). Each later goal's brief is its own file,
+`BRIEF-<goal>.md`; the first brief keeps its name. Benjamin said each of the eight briefs matches, and each became a
+goal. The packet graduated on 2026-11-29 (DECISIONS.md, "graduation"): every step of the order of work has its goal,
+and this file's DECISIONS.md stays the binding architecture log, where the rounds of its goals and the
+repository-wide rules keep being logged.
+
+## Goals
+
+Eighteen goals name this packet in their `from:`. Eight came from a brief Benjamin said matches; the other ten were
+opened by a request of his or by a logged decision, which their SPEC cites (DECISIONS.md, "goals without a brief").
+Status as of 2026-11-29; each goal's SPEC is the current word.
+
+| Goal | Opened from | Status |
+| --- | --- | --- |
+| [workspace-and-strictness](../../goals/workspace-and-strictness/SPEC.md) | steps 0 to 2; accepted as opened ("packets") | done |
+| [beep-csv](../../goals/beep-csv/SPEC.md) | step 4, [BRIEF.md](BRIEF.md) | done |
+| [kernel-drivers](../../goals/kernel-drivers/SPEC.md) | step 5, [BRIEF-kernel-drivers.md](BRIEF-kernel-drivers.md) | done |
+| [ui-packages](../../goals/ui-packages/SPEC.md) | step 6, [BRIEF-ui-packages.md](BRIEF-ui-packages.md) | done |
+| [contexts](../../goals/contexts/SPEC.md) | step 7, [BRIEF-contexts.md](BRIEF-contexts.md) | done |
+| [beep-xlsx](../../goals/beep-xlsx/SPEC.md) | step 8, [BRIEF-xlsx.md](BRIEF-xlsx.md) | done |
+| [infra](../../goals/infra/SPEC.md) | step 9, [BRIEF-infra.md](BRIEF-infra.md) | active; waits on his Cloudflare login |
+| [atoms](../../goals/atoms/SPEC.md) | [BRIEF-atoms.md](BRIEF-atoms.md), after infra | done |
+| [tooling-cli](../../goals/tooling-cli/SPEC.md) | [BRIEF-tooling-cli.md](BRIEF-tooling-cli.md) | done |
+| [defaults-at-boundaries](../../goals/defaults-at-boundaries/SPEC.md) | decision "the defaults law" (2026-11-23) | done |
+| [defaults-closeout](../../goals/defaults-closeout/SPEC.md) | the work defaults-at-boundaries left | done |
+| [focus-and-friction](../../goals/focus-and-friction/SPEC.md) | his request of 2026-11-26 | done |
+| [person-session](../../goals/person-session/SPEC.md) | step 3 of focus-and-friction, on his answer | active; step 1 is his |
+| [alchemy-uptake](../../goals/alchemy-uptake/SPEC.md) | his request, from [research 05](research/05-alchemy-unused.md) | active |
+| [ci-speed](../../goals/ci-speed/SPEC.md) | his request of 2026-11-26 for an audit | active |
+| [shape-rules](../../goals/shape-rules/SPEC.md) | his six rules of 2026-11-29 | active |
+| [idiom-rules](../../goals/idiom-rules/SPEC.md) | his three rules of 2026-11-29 | active |
+| [import-organization](../../goals/import-organization/SPEC.md) | his rules of 2026-11-29, IM-1 to IM-8 | active |
 
 ## Where the research disagrees with the request
 
@@ -44,7 +66,7 @@ are asked at their move. The recommendation column is kept as it was written, fo
 | Asked for | What the research found | Recommendation |
 | --- | --- | --- |
 | Alchemy domain as the core | It does not build on Effect's `schema/Model`. The documented API (npm `2.0.0-beta.87`) already differs from GitHub `main`. Confirm and take-back would stop being one atomic write. | Model-first package shape now, over D1 state tables behind ports. Move the import lifecycle onto an aggregate later, once a release with `Decision` is published. **Reversed 2026-11-19: to be used, all of it. How is the alchemy-domain brief, whose decisions 1 to 40 were answered on 2026-11-22, except 9 (fell away) and 24 (rests on infra I8), with 21a open for move 6.** |
-| Effect Cluster, workflows, singletons | The SQL storage needs transactions, which the D1 driver cannot do. The only Workers path keeps state in Durable Objects and is experimental. No step of an import needs them today. | Not now. Revisit if a model pass outgrows one request. **Marked as wanted by him. How is decisions 25 to 28 and 56 of the alchemy-domain brief: 25 to 28 answered on 2026-11-22, 56 asked at its move.** |
+| Effect Cluster, workflows, singletons | The SQL storage needs transactions, which the D1 driver cannot do. The only Workers path keeps state in Durable Objects and is experimental. No step of an import needs them today. | Not now. Revisit if a model pass outgrows one request. **Marked as wanted by him. How is decisions 25 to 28 and 56 of the alchemy-domain brief: 25 to 28 answered on 2026-11-22, 56 on 2026-11-29 ("A workflow with D1").** |
 | Drizzle v1 in Durable Objects | A second schema language beside Effect Schema, and no help for the hard SQL (full-text search, triggers, composite keys). | Keep D1 with raw SQL and `Model.Class` row schemas. **Marked as wanted by him. How is decision 26 of the alchemy-domain brief, answered on 2026-11-22: an aggregate per organization, not Drizzle. The brief proposes Drizzle for one import's suggestions at its move 8; not asked.** |
 | `@effect/atom-react` and reactivity | Works, but undo per change, invalidate-after-last-write and keep-previous-data paging must be rebuilt by hand. | Keep TanStack Query for the first version; atoms as a later, separate change. **Reversed 2026-11-19 by "client state, reversed": the atoms goal.** |
 | `effect/graphql` | A client only. There is no server to call. | Leave out. **Marked as wanted by him. How is decision 54 of the alchemy-domain brief, open.** |
@@ -77,19 +99,23 @@ inventory-import/
 
 Each step ends with the full check and an import of the messy sample in a browser, three numbers agreeing.
 
-0. Remove the timed-build tooling and rename the starter's placeholder names.
-1. Workspace and Turborepo; the app moves unchanged to `apps/inventory`.
-2. tsgo profile from beep-effect, staged.
-3. Vendored `@beep/identity`, `@beep/schema`, `@beep/utils`.
-4. `@beep/csv`, proved against today's reader, which is then removed.
-5. Kernel and drivers.
-6. UI packages.
-7. Contexts: `access`, then `catalog`.
-8. `@beep/xlsx`.
-9. `@beep/infra` and the first deploy to inventory.beep-effect.com.
+0. Remove the timed-build tooling and rename the starter's placeholder names. Done: `workspace-and-strictness`.
+1. Workspace and Turborepo; the app moves unchanged to `apps/inventory`. Done: `workspace-and-strictness`.
+2. tsgo profile from beep-effect, staged. Done: `workspace-and-strictness`.
+3. Vendored `@beep/identity`, `@beep/schema`, `@beep/utils`. Done without a goal of its own (`9b0a72f4`, 2026-11-18).
+4. `@beep/csv`, proved against today's reader, which is then removed. Done: `beep-csv`.
+5. Kernel and drivers. Done: `kernel-drivers`.
+6. UI packages. Done: `ui-packages`.
+7. Contexts: `access`, then `catalog`. Done: `contexts`.
+8. `@beep/xlsx`. Done: `beep-xlsx`.
+9. `@beep/infra` and the first deploy to inventory.beep-effect.com. Built as far as this machine allows: `infra`;
+   the deploy waits on Benjamin's Cloudflare login and `alchemy state bootstrap`.
 
 ## Trail
 
+- 2026-11-29: graduated on Benjamin's "lets graduate all exploration packets" (DECISIONS.md, "graduation"):
+  eighteen goals, eleven done; DECISIONS.md stays the architecture log; ten goals opened without a brief are valid by
+  "goals without a brief", and the two thin briefs stand as signed.
 - 2026-11-29: [goals/atoms](../../goals/atoms/SPEC.md) done: the kit's batch 4 (the stepper, the file upload, the
   tour, the action bar) moved to atoms, the kit lint and `refs:check` read `packages/ui/src/components` and
   `src/hooks` whole, and the SPEC's acceptance was seen on a fresh database.

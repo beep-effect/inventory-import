@@ -10,9 +10,9 @@
  * `SignIn.layer.ts`, and the member directory, both on the site's D1 database, which the stack binds: `Bindings.rules.ts`). What
  * its platform states: how long its dedupe rows are kept (host-07, `Retention.data.ts`) and how long a deploy waits for a
  * new view to be filled (host-08, `BackfillWait.data.ts`). Where its own spans and metrics go is the stage's collector, as
- * the stack hands it (host-05, `Telemetry.ts`). The one thing not to break: every model the Worker hosts is provided
+ * the stack hands it (host-05, `Telemetry.layer.ts`). The one thing not to break: every model the Worker hosts is provided
  * the same `layerDurableObjects(...)` options, so they share one platform and one workflow engine
- * (`@alchemy.run/domain/src/Cloudflare/index.ts`, `layerDurableObjects`): that is `modelsOn` (`Models.ts`), which its
+ * (`@alchemy.run/domain/src/Cloudflare/index.ts`, `layerDurableObjects`): that is `modelsOn` (`Models.host.ts`), which its
  * test calls too.
  *
  * @packageDocumentation
@@ -38,7 +38,7 @@ import { ModelTelemetry } from "./Telemetry.layer.ts"
  */
 export { ModelWorkerEnv, modelWorkerEnv } from "./Bindings.rules.ts"
 
-/** The collector the stack gives this Worker (`Telemetry.ts`), and its schema, from the same one entry. */
+/** The collector the stack gives this Worker (`Telemetry.layer.ts`), and its schema, from the same one entry. */
 export { Collector, ModelWorkerCollector } from "./Telemetry.layer.ts"
 
 /**

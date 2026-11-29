@@ -122,18 +122,21 @@ const usedSourcesOnly = (): Plugin => ({
   enforce: "pre",
   transform(code, id) {
     if (!Str.endsWith("/src/web/index.css")(id)) return undefined
-    const files = reachableSources({
+    const reached = reachableSources({
       entry: `${web}/web.main.tsx`,
       root: web,
       alias: web,
       packages: screenPackages,
       except: developmentPages
     })
+    // A file the walk could not follow, or a stylesheet with nowhere to put the list, stops the build: Rollup's own
+    // way for a plugin to fail, which names the plugin and the file.
+    if (reached.problem !== undefined) return this.error(reached.problem)
+    if (!Str.includes('@source "./";')(code)) return this.error('index.css must name its sources with @source "./";')
     const sources = A.join(
-      A.map(files, (file) => `@source "${file}";`),
+      A.map(reached.files, (file) => `@source "${file}";`),
       "\n"
     )
-    if (!Str.includes('@source "./";')(code)) throw new Error('index.css must name its sources with @source "./";')
     const narrowed = Str.replace(/^@source "\.\.\/\.\.\/\.\.\/\.\.\/packages\/[^"]+";\n/gm, "")(code)
     return Str.replace('@source "./";', sources)(narrowed)
   }

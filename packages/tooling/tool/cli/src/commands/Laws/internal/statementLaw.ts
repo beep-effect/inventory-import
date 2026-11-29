@@ -1,0 +1,118 @@
+/**
+ * What the laws that refuse one kind of statement in every code file share (`laws try`, `laws throw`): the paths they
+ * leave out, the findings they have in common, and the walk over the files git would commit, which reads each file's
+ * silencing comments and statements and says each as a finding. A law gives its words and what it looks for
+ * (`StatementLaw`); the reading is `tryCode.ts`'s.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import type { RepoError } from "../../../Cli.errors.ts"
+import { Repo } from "../../../Repo.service.ts"
+import { unreadSentence } from "./budget.ts"
+import { silencings } from "./directives.ts"
+import { codeFiles } from "./listed.ts"
+import type { StatementAt, StatementsRead } from "./tryCode.ts"
+
+/**
+ * Whether `file`, from the root, is one of `leftOut`: a folder by its closing slash, a file by its whole path.
+ *
+ * @example isLeftOutBy([".agents/", "a/b.ts"])("a/b.ts") // true
+ */
+export const isLeftOutBy =
+  (leftOut: ReadonlyArray<string>) =>
+  (file: string): boolean =>
+    A.some(leftOut, (path) => (Str.endsWith("/")(path) ? Str.startsWith(path)(file) : file === path))
+
+/**
+ * The paths not read, as a law's output names them each time.
+ *
+ * @example notReadOf([".agents/", "a/b.ts"]) // ".agents/ and a/b.ts are not read"
+ */
+export const notReadOf = (leftOut: ReadonlyArray<string>): string =>
+  `${A.join(A.dropRight(leftOut, 1), ", ")} and ${A.join(A.takeRight(leftOut, 1), "")} are not read`
+
+/**
+ * The fields of the findings every law of this shape has beside its own: nothing found, the refusal that heads the
+ * lines, a listing git could not give, a comment that would turn the law off, and a file it did not read.
+ */
+export const statementFindings = {
+  Clean: {},
+  Refused: {},
+  Unlisted: {
+    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
+  },
+  Silenced: {
+    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
+    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
+  },
+  Unread: {
+    place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
+    why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
+  }
+}
+
+/** One law of this shape: its span's name, what it leaves out, how it reads a file, and how it says each finding. */
+export interface StatementLaw<Finding, Form> {
+  readonly name: string
+  /** What is not read, each from the root: a folder with its closing slash, a file by its whole path. */
+  readonly leftOut: ReadonlyArray<string>
+  /** Whether a comment's directive, naming these rules (none for every rule), turns the law's rule off. */
+  readonly silences: (rules: ReadonlyArray<string>) => boolean
+  readonly read: (input: { readonly file: string; readonly source: string }) => StatementsRead<Form>
+  /** What one statement found in `file` is said as: nothing when the law allows it there. */
+  readonly found: (input: { readonly file: string; readonly statement: StatementAt<Form> }) => ReadonlyArray<Finding>
+  readonly make: {
+    readonly clean: () => Finding
+    readonly refused: () => Finding
+    readonly unlisted: (why: string) => Finding
+    readonly silenced: (input: { readonly place: string; readonly directive: string }) => Finding
+    readonly unread: (input: { readonly place: string; readonly why: string }) => Finding
+  }
+}
+
+/** What one file gives `law`: each comment that would turn it off, then each statement, or where it stopped. */
+const findingsIn = <Finding, Form>(
+  law: StatementLaw<Finding, Form>,
+  read: { readonly file: string; readonly source: string }
+): ReadonlyArray<Finding> => {
+  const { file, source } = read
+  const comments = A.map(silencings({ text: source, silences: law.silences }), ({ directive, line }) =>
+    law.make.silenced({ place: `${file}:${line}`, directive })
+  )
+  const statements = law.read(read)
+  // A file the law did not read is refused once, where it stopped, in words that say why.
+  const said = O.match(statements.unread, {
+    onNone: (): ReadonlyArray<Finding> => A.flatMap(statements.found, (statement) => law.found({ file, statement })),
+    onSome: ({ line, unread }): ReadonlyArray<Finding> =>
+      A.of(law.make.unread({ place: `${file}:${line}`, why: unreadSentence(unread) }))
+  })
+  return A.appendAll(comments, said)
+}
+
+/**
+ * The run of `law` over every code file git would commit, from the repository's root, but what it leaves out: a
+ * refusal and each finding, or that nothing was found. A list git could not give is not an empty list: nothing was
+ * checked, and the law says so.
+ *
+ * @category rules
+ */
+export const statementLawOf = <Finding, Form>(law: StatementLaw<Finding, Form>) =>
+  Effect.fn(law.name)(function* (): Effect.fn.Return<ReadonlyArray<Finding>, RepoError, Repo> {
+    const repo = yield* Repo
+    const isLeftOut = isLeftOutBy(law.leftOut)
+    const listed = yield* codeFiles((file) => !isLeftOut(file))
+    if (Result.isFailure(listed)) return A.make(law.make.refused(), law.make.unlisted(listed.failure))
+    const found = yield* Effect.forEach(
+      listed.success,
+      (file) => Effect.map(repo.text(repo.join(repo.root, file)), (source) => findingsIn(law, { file, source })),
+      { concurrency: 1 }
+    )
+    const problems = A.flatten(found)
+    return A.isArrayNonEmpty(problems) ? A.prepend(problems, law.make.refused()) : A.of(law.make.clean())
+  })

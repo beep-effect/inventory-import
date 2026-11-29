@@ -4,9 +4,7 @@
  *
  * @packageDocumentation
  */
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
@@ -45,16 +43,12 @@ export const request: typeof globalThis.fetch = (input, init) => {
     ),
     Effect.provideService(HttpClient.TracerDisabledWhen, () => true)
   )
-  return runtime
-    .runPromiseExit(
-      O.match(O.fromUndefinedOr(init), {
-        onNone: () => sent,
-        onSome: (init) => sent.pipe(Effect.provideService(FetchHttpClient.RequestInit, init))
-      }),
-      { signal: native.signal }
-    )
-    .then((exit) => {
-      if (Exit.isSuccess(exit)) return exit.value
-      throw Cause.squash(exit.cause)
-    })
+  // A failure rejects the promise as the squashed cause (`runPromise`), as fetch rejects: the transport error itself.
+  return runtime.runPromise(
+    O.match(O.fromUndefinedOr(init), {
+      onNone: () => sent,
+      onSome: (init) => sent.pipe(Effect.provideService(FetchHttpClient.RequestInit, init))
+    }),
+    { signal: native.signal }
+  )
 }
