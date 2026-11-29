@@ -7,12 +7,20 @@
  * at nothing. It can pass without looking: it reads the file list through `find | sort -z`, and if that fails it
  * scans nothing and still says "conformant".
  *
+ * A `status` is this repository's own too. The validator knows the format's three (`draft`, `stable`, `deprecated`)
+ * and warns of any other, which was once for every goal and exploration, so a real warning was hard to see. A goal
+ * and an exploration have their own statuses, and the README of each folder names them (`goals/README.md`,
+ * `explorations/README.md`: the words in backticks after `status`). In those two bundles the rule reads them from
+ * there: a status the README names is not warned about, and one it does not name is refused. `docs/` keeps the
+ * format's three and the validator's warning.
+ *
  * @packageDocumentation
  */
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
@@ -20,6 +28,8 @@ import { Repo } from "../../Repo.service.ts"
 import { err, type Line, out } from "../../Report.schema.ts"
 
 const bundles = ["docs", "explorations", "goals"] as const
+/** The bundles whose README names the statuses a file in them may have. */
+const withOwnStatuses: ReadonlyArray<string> = ["explorations", "goals"]
 const tools = ["find", "sort", "grep", "sed", "awk", "xargs", "date"] as const
 
 const $I = $RepoCliId.create("commands/Docs/Okf.rules")
@@ -45,6 +55,13 @@ export const OkfFinding = S.TaggedUnion({
       S.annotateKey({ description: "How many files the validator said it scanned; empty when it said none" })
     ),
     expected: S.Int.pipe(S.annotateKey({ description: "How many markdown files the bundle has" }))
+  },
+  StatusesUnnamed: { bundle: bundleKey },
+  UnknownStatus: {
+    bundle: bundleKey,
+    file: S.String.pipe(S.annotateKey({ description: "The file, from the bundle's folder" })),
+    status: S.String.pipe(S.annotateKey({ description: "The status it has" })),
+    named: S.Array(S.String).pipe(S.annotateKey({ description: "The statuses the bundle's README names" }))
   },
   Conformant: {
     bundle: bundleKey,
@@ -86,9 +103,30 @@ export const okfSentence: (finding: OkfFinding) => Line = OkfFinding.match({
     fail(
       `the validator scanned ${scanned === "" ? "no" : scanned} files of the ${expected} in ${bundle}/, so it did not run properly.`
     ),
+  StatusesUnnamed: ({ bundle }) =>
+    fail(
+      `${bundle}/README.md does not say which statuses a file here may have: write them in backticks after \`status\`, as "\`status\` (\`active\`, \`done\` or \`dropped\`)".`
+    ),
+  UnknownStatus: ({ bundle, file, status, named }) =>
+    fail(
+      `${bundle}/${file} has the status '${status}', which ${bundle}/README.md does not name: it is one of ${A.join(named, ", ")}.`
+    ),
   Conformant: ({ bundle, files }) =>
     out(`docs:check OK  all ${files} markdown files in ${bundle}/ conform to OKF v0.2 (--verbose for the full report)`)
 })
+
+/** The statuses a folder's README names: the words in backticks between `status` and the bracket that closes them. */
+const statusesNamed = (readme: string): ReadonlyArray<string> =>
+  A.flatMap(A.fromNullishOr(/`status` \(([^)]*)\)/.exec(readme)?.[1]), (words) =>
+    A.map(A.fromIterable(Str.matchAll(/`([^`]+)`/g)(words)), (match) => match[1] ?? "")
+  )
+
+/** The file and the status of a line in which the validator warns of a status it does not know; none for another line. */
+const unknownStatus = (line: string): O.Option<{ readonly file: string; readonly status: string }> =>
+  O.map(O.fromNullishOr(/W: (.+?) — unknown status value '([^']*)'/.exec(line)), (match) => ({
+    file: match[1] ?? "",
+    status: match[2] ?? ""
+  }))
 
 /** What one bundle found, and whether to stop there. */
 interface Step {
@@ -152,10 +190,31 @@ export const okf = Effect.fn("Okf.okf")(function* (verbose: boolean) {
         stop: true
       }
     }
+    // A status the bundle's README names is the bundle's own: its warning is dropped. One it does not name is refused.
+    const statuses = A.filterMap(reportLines, (line) => Result.fromOption(unknownStatus(line), () => line))
+    const asked = A.contains(withOwnStatuses, bundle) && A.isReadonlyArrayNonEmpty(statuses)
+    const readme = asked
+      ? yield* repo.text(repo.join(repo.root, bundle, "README.md")).pipe(Effect.orElseSucceed(() => ""))
+      : ""
+    const named = statusesNamed(readme)
+    if (asked) {
+      if (A.isReadonlyArrayEmpty(named))
+        return { found: [OkfFinding.cases.StatusesUnnamed.make({ bundle })], stop: true }
+      const refused = A.filter(statuses, ({ status }) => !A.contains(named, status))
+      if (A.isReadonlyArrayNonEmpty(refused)) {
+        return {
+          found: A.map(refused, ({ file, status }) =>
+            OkfFinding.cases.UnknownStatus.make({ bundle, file, status, named })
+          ),
+          stop: true
+        }
+      }
+    }
+    const own = (line: string) => A.contains(withOwnStatuses, bundle) && O.isSome(unknownStatus(line))
     const shown: ReadonlyArray<OkfFinding> = verbose
       ? [OkfFinding.cases.Printed.make({ text: report })]
       : A.map(
-          A.filter(reportLines, (line) => /W[0-9]*: /.test(line)),
+          A.filter(reportLines, (line) => /W[0-9]*: /.test(line) && !own(line)),
           (text) => OkfFinding.cases.Printed.make({ text })
         )
     return { found: A.append(shown, OkfFinding.cases.Conformant.make({ bundle, files: expected })), stop: false }

@@ -53,7 +53,7 @@ which is why `from` names it; the other four rest on no exploration, and each sa
 
 ## Acceptance
 
-- [ ] `TERMINAL_EMULATOR=JetBrains-JediTerm bun run check` passes, and a test feeds each law that reads oxlint's
+- [x] `TERMINAL_EMULATOR=JetBrains-JediTerm bun run check` passes, and a test feeds each law that reads oxlint's
   report a finding whose file is a `file://` address.
 - [ ] `bun run --cwd packages/catalog/model prove` passes with no `status:` written in any `make` of a state, the
   patch's own test fails without the patch (`bun run beep patches prove`), and `CLAUDE.md` no longer asks for the
@@ -68,7 +68,7 @@ which is why `from` names it; the other four rest on no exploration, and each sa
   counted.
 - [ ] `grep -n "src/domain" .claude/agents/*.md` finds nothing. The length of `CLAUDE.md` moved to
   [focus-and-friction](../focus-and-friction/SPEC.md) on 2026-11-26, at 200 lines.
-- [ ] `bun run docs:check` prints no warning; `.claude/settings.json` on `main` asks before a push; the explorations'
+- [x] `bun run docs:check` prints no warning; `.claude/settings.json` on `main` asks before a push; the explorations'
   README says where each one stands.
 - [ ] The alchemy-domain exploration has graduated into a goal of its own, that goal is `done`, and
   `docs/verify.md` no longer says "Nothing a person sees uses the model yet".
