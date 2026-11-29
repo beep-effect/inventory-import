@@ -11,6 +11,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
+import type { D1Shape } from "@beep/d1/D1"
 // A match and another person's write that fall into each other, on the real handlers and SQL, a fresh D1. Benjamin's
 // answer "Server refuses, screen says so" holds only if nothing can land between a match's read and its write, or
 // between a save's check of the choices and its write. The match reads the draft, its decisions and the stored items
@@ -30,6 +31,7 @@ import {
   SaveRequest,
   decisionFromFlags
 } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported, DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -40,6 +42,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore, decisionsSaved, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
@@ -51,6 +55,7 @@ import { Member } from "@inventory/kernel/Member"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
@@ -86,7 +91,7 @@ const SteppedD1 = Layer.effect(
   D1,
   Effect.gen(function* () {
     const d1 = yield* D1
-    const batch: D1["Service"]["batch"] = (queries) =>
+    const batch: D1Shape["batch"] = (queries) =>
       Effect.suspend(() => {
         if (MutableRef.get(inside)) return d1.batch(queries)
         return A.matchLeft(MutableRef.get(coming), {
@@ -101,7 +106,8 @@ const SteppedD1 = Layer.effect(
           }
         })
       })
-    return D1.of({ run: d1.run, batch })
+    const run: D1Shape["run"] = d1.run
+    return D1.of({ run, batch })
   })
 )
 
@@ -159,24 +165,80 @@ const Around = Layer.effect(
           }
         )
       )
+    const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
+    const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
+    const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
+    const uploadChunks: ImportStoreShape["uploadChunks"] = inner.uploadChunks
+    const finishUpload: ImportStoreShape["finishUpload"] = inner.finishUpload
+    const discardUpload: ImportStoreShape["discardUpload"] = inner.discardUpload
+    const find: ImportStoreShape["find"] = inner.find
+    const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
+    const listPast: ImportStoreShape["listPast"] = inner.listPast
+    const remove: ImportStoreShape["remove"] = inner.remove
+    const decisions: ImportStoreShape["decisions"] = inner.decisions
+    const choices: ImportStoreShape["choices"] = inner.choices
+    const moves: ImportStoreShape["moves"] = inner.moves
+    const takenBack: ImportStoreShape["takenBack"] = inner.takenBack
+    const matchColumn: ImportStoreShape["matchColumn"] = inner.matchColumn
+    const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
+    const reopen: ImportStoreShape["reopen"] = inner.reopen
+    const changes: ImportStoreShape["changes"] = inner.changes
+    const table: ImportStoreShape["table"] = inner.table
+    const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
+    const fixed: ImportStoreShape["fixed"] = inner.fixed
+    const commit: ImportStoreShape["commit"] = inner.commit
+    const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
+    const history: ImportStoreShape["history"] = inner.history
+    const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
+    const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
+    const items: ImportStoreShape["items"] = inner.items
+    const decide: ImportStoreShape["decide"] = dual(
+      5,
+      (
+        self: Parameters<ImportStoreShape["decide"]>[0],
+        actor: Parameters<ImportStoreShape["decide"]>[1],
+        delta: Parameters<ImportStoreShape["decide"]>[2],
+        read: Parameters<ImportStoreShape["decide"]>[3],
+        expected: Parameters<ImportStoreShape["decide"]>[4]
+      ) => {
+        const perform = Effect.fn("Around.decide")(function* (
+          ...args: Parameters<ImportStoreShape["decide"]>
+        ): Effect.fn.Return<Decided, never> {
+          yield* first("decide")
+          return yield* inner.decide(...args)
+        })
+        return perform(self, actor, delta, read, expected)
+      }
+    )
     return ImportStore.of({
-      ...inner,
-      decide: dual(
-        5,
-        (
-          self: Parameters<ImportStore["Service"]["decide"]>[0],
-          actor: Parameters<ImportStore["Service"]["decide"]>[1],
-          delta: Parameters<ImportStore["Service"]["decide"]>[2],
-          read: Parameters<ImportStore["Service"]["decide"]>[3],
-          expected: Parameters<ImportStore["Service"]["decide"]>[4]
-        ) => {
-          const perform = Effect.fn("Around.decide")(function* (...args: Parameters<ImportStore["Service"]["decide"]>) {
-            yield* first("decide")
-            return yield* inner.decide(...args)
-          })
-          return perform(self, actor, delta, read, expected)
-        }
-      )
+      beginUpload,
+      findUpload,
+      putChunk,
+      uploadChunks,
+      finishUpload,
+      discardUpload,
+      find,
+      listOpen,
+      listPast,
+      remove,
+      decisions,
+      choices,
+      moves,
+      takenBack,
+      matchColumn,
+      createdRows,
+      reopen,
+      changes,
+      table,
+      storedAmong,
+      fixed,
+      commit,
+      takeBack,
+      history,
+      takeBackState,
+      outcomes,
+      items,
+      decide
     })
   })
 ).pipe(Layer.provide(Layer.fresh(ImportStoreD1).pipe(Layer.provide(SteppedD1))))
@@ -277,51 +339,75 @@ const item = {
 /** A Replace on row 2. */
 const replace = flags({ "row-2": { stored: "replace" } })
 
+interface SuggestionPlacement {
+  readonly importId: ImportId
+  readonly ids: { readonly suggestion: string; readonly line: string }
+}
+
 /** A suggestion for row 2 of the import, stored through the suggestion store with its audit line. */
-const suggestionStored = Effect.fn("suggestionStored")(function* (
-  suggestions: SuggestionStore["Service"],
-  importId: ImportId,
-  ids: { readonly suggestion: string; readonly line: string }
-) {
-  const at = yield* DateTime.now
-  yield* suggestions.store(
-    StoreSuggestions.make({
-      draft: importId,
-      suggestions: [
-        storedSuggestion({
-          id: SuggestionId.make(ids.suggestion),
-          made: {
-            kind: "name",
-            rowId: RowId.make("row-2"),
-            rowNumber: 2,
-            from: "Brass Hinge",
-            to: "Brass Hinge M6",
-            by: suggestedByRule,
-            confidence: "low",
-            basis: "A suggestion stored while the request was worked out"
-          }
+const suggestionStored: {
+  (options: SuggestionPlacement): (suggestions: SuggestionStore["Service"]) => Effect.Effect<void>
+  (suggestions: SuggestionStore["Service"], options: SuggestionPlacement): Effect.Effect<void>
+} = dual(
+  2,
+  Effect.fn("suggestionStored")(function* (
+    suggestions: SuggestionStore["Service"],
+    { importId, ids }: SuggestionPlacement
+  ): Effect.fn.Return<void, never> {
+    const at = yield* DateTime.now
+    yield* suggestions.store(
+      StoreSuggestions.make({
+        draft: importId,
+        suggestions: [
+          storedSuggestion({
+            id: SuggestionId.make(ids.suggestion),
+            made: {
+              kind: "name",
+              rowId: RowId.make("row-2"),
+              rowNumber: 2,
+              from: "Brass Hinge",
+              to: "Brass Hinge M6",
+              by: suggestedByRule,
+              confidence: "low",
+              basis: "A suggestion stored while the request was worked out"
+            }
+          })
+        ],
+        audit: Activity.make({
+          id: ActivityId.make(ids.line),
+          organizationId: prairie,
+          actorId: MemberId.make("mem_marcus"),
+          actorName: "Marcus Oyelaran",
+          action: "Asked for suggestions",
+          detail: "",
+          agent: O.none(),
+          createdAt: at
         })
-      ],
-      audit: Activity.make({
-        id: ActivityId.make(ids.line),
-        organizationId: prairie,
-        actorId: MemberId.make("mem_marcus"),
-        actorName: "Marcus Oyelaran",
-        action: "Asked for suggestions",
-        detail: "",
-        agent: O.none(),
-        createdAt: at
       })
-    })
-  )
-})
+    )
+  })
+)
+
+interface JudgedImport {
+  readonly client: TestClient
+  readonly view: ImportView
+  readonly params: { readonly id: ImportId }
+  readonly matched: ImportView
+  readonly stock: Effect.Effect<ImportView>
+}
 
 /**
  * A file whose row 2 (under `sku`) costs 9.00 under "unit_cost" and 3 under "List cost", staged with its cost matched to
  * "List cost"; and `stock`, the confirm of a staged import that stocks the SKU at 3. With nothing stored a Replace made
  * before the match compares the same under both columns and stands; with the item stored it compares otherwise.
  */
-const judgedAgainst = Effect.fn("judgedAgainst")(function* (sku: string) {
+const judgedAgainst = Effect.fn("judgedAgainst")(function* (
+  sku: string
+): Effect.fn.Return<
+  JudgedImport,
+  Effect.Error<ReturnType<typeof upload>> | Effect.Error<ReturnType<TestClient["imports"]["match"]>>,
+  TestApiNeeds<"imports" | "items">
+> {
   const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
   const stocking = yield* upload({
     client,
@@ -920,9 +1006,12 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       Effect.gen(function* () {
         const { client, view, params } = yield* judgedAgainst("EEE-0003")
         const suggestions = yield* SuggestionStore
-        const stored = suggestionStored(suggestions, view.id, {
-          suggestion: "00000000-0000-4000-8000-000000000301",
-          line: "00000000-0000-4000-8000-000000000302"
+        const stored = suggestionStored(suggestions, {
+          importId: view.id,
+          ids: {
+            suggestion: "00000000-0000-4000-8000-000000000301",
+            line: "00000000-0000-4000-8000-000000000302"
+          }
         })
         yield* around([
           { after: O.none(), before: O.some(stored) },
@@ -951,9 +1040,12 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const look = Effect.orDie(
           Effect.map(client.imports.get({ params }).pipe(as("mem_marcus")), (now) => MutableRef.set(seen, now.status))
         )
-        const stored = suggestionStored(suggestions, view.id, {
-          suggestion: "00000000-0000-4000-8000-000000000303",
-          line: "00000000-0000-4000-8000-000000000304"
+        const stored = suggestionStored(suggestions, {
+          importId: view.id,
+          ids: {
+            suggestion: "00000000-0000-4000-8000-000000000303",
+            line: "00000000-0000-4000-8000-000000000304"
+          }
         })
         yield* around([{ before: O.some(stored), after: O.some(look) }])
         const confirmed = yield* client.imports
@@ -1071,9 +1163,12 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         yield* around([
           {
             before: O.some(
-              suggestionStored(suggestions, view.id, {
-                suggestion: "00000000-0000-4000-8000-000000000305",
-                line: "00000000-0000-4000-8000-000000000306"
+              suggestionStored(suggestions, {
+                importId: view.id,
+                ids: {
+                  suggestion: "00000000-0000-4000-8000-000000000305",
+                  line: "00000000-0000-4000-8000-000000000306"
+                }
               })
             ),
             after: match("Net cost").pipe(Effect.orDie, O.some)

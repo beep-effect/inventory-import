@@ -34,29 +34,40 @@ export class CounterFailed extends S.TaggedError<CounterFailed, { readonly brand
   cause: S.Defect()
 }) {}
 
+/** The encoded form of `CounterFailed`. */
+export declare namespace CounterFailed {
+  export interface Encoded {
+    readonly _tag: "CounterFailed"
+    readonly cause: S.Json
+  }
+}
+
+/** The members provided by `AddressLimit`. */
+export interface AddressLimitShape {
+  /** Counts one request and says whether it is within the limit. */
+  readonly take: (key: string) => Effect.Effect<boolean>
+}
+
 /** The coarse limit's counter: whether one more request from `key` is within the minute's limit. */
-export class AddressLimit extends Context.Service<
-  AddressLimit,
-  { readonly take: (key: string) => Effect.Effect<boolean> }
->()("@inventory/app/server/AddressLimit.service/AddressLimit") {
+export class AddressLimit extends Context.Service<AddressLimit, AddressLimitShape>()(
+  "@inventory/app/server/AddressLimit.service/AddressLimit"
+) {
   /**
    * On a count that can fail (the Worker's rate-limit binding, which worker.main.ts hands in): a failure lets the request
    * on, and is logged.
    */
   static readonly counting = (count: (key: string) => Effect.Effect<boolean, CounterFailed>) =>
-    Layer.succeed(
-      AddressLimit,
-      AddressLimit.of({
-        take: Effect.fn("AddressLimit.take")(
-          count,
-          Effect.catch((failed) =>
-            Effect.logWarning("The address limit could not be counted; the request went on", failed.cause).pipe(
-              Effect.as(true)
-            )
+    Layer.sync(AddressLimit, () => {
+      const take: AddressLimitShape["take"] = Effect.fn("AddressLimit.take")(
+        count,
+        Effect.catch((failed) =>
+          Effect.logWarning("The address limit could not be counted; the request went on", failed.cause).pipe(
+            Effect.as(true)
           )
         )
-      })
-    )
+      )
+      return AddressLimit.of({ take })
+    })
 
   /** No limit: every request goes on. For the tests that are not about the limit. */
   static readonly open = AddressLimit.counting(() => Effect.succeed(true))

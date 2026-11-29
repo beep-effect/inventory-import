@@ -32,6 +32,7 @@ import {
 } from "./ShapeRules.check.ts"
 import { dualSpec } from "./Shapes.check.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
+import type { Ledger } from "./internal/ledger.ts"
 import { readLedger } from "./internal/ledger.ts"
 import type { ListedSpec } from "./internal/listed.ts"
 import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
@@ -40,7 +41,7 @@ const $I = $RepoCliId.create("commands/Laws/Sweep.check")
 
 const pretty = S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))
 
-/** The laws the sweep reads, each with its ledger. */
+/** The laws the sweep reads; each ledger it emptied is deleted, and the law then allows only its exceptions. */
 export const sweptSpecs: ReadonlyArray<ListedSpec> = [
   serviceShapeSpec,
   fnReturnSpec,
@@ -173,7 +174,7 @@ const linesOf = Effect.fnUntraced(function* (
 })
 
 /**
- * `laws places <path>`: every place under `path` that breaks one of the swept laws, its own file listed or not.
+ * `laws places <path>`: every place under `path` that breaks one of the swept laws, its own file excepted or not.
  *
  * @category rules
  */
@@ -253,7 +254,7 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
   return [
     ...found,
     SweepFinding.cases.Done.make({
-      said: `${A.length(A.filter(found, SweepFinding.guards.Lowered))} files lowered in ${A.length(sweptSpecs)} ledgers`
+      said: `${A.length(A.filter(found, SweepFinding.guards.Lowered))} files lowered in ${A.length(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger)))} ledgers`
     })
   ]
 })
@@ -261,7 +262,8 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
 const isCode = (file: string): boolean => O.isSome(Str.match(/\.[cm]?[jt]sx?$/)(file))
 
 /**
- * `laws shapes <file…>`: each file that now holds more places than its ledger and exceptions allow in a swept law,
+ * `laws shapes <file…>`: each file that now holds more places than its ledger (none once deleted) and exceptions allow
+ * in a swept law,
  * with its lines, so an edit is answered while it is fresh. A file at or under its number says nothing.
  *
  * @category rules
@@ -283,9 +285,8 @@ export const sweepFiles = Effect.fn("Sweep.files")(function* (
   const each = yield* Effect.forEach(
     sweptSpecs,
     Effect.fnUntraced(function* (spec: ListedSpec): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
-      if (O.isNone(spec.ledger)) return []
-      const path = spec.ledger.value
-      const ledger = yield* readLedger(path)
+      // A law whose ledger the sweep deleted allows no place but its exceptions.
+      const ledger = O.isSome(spec.ledger) ? yield* readLedger(spec.ledger.value) : Result.succeed<Ledger>({})
       if (Result.isFailure(ledger)) return [SweepFinding.cases.Unlisted.make({ why: ledger.failure })]
       const readable = A.filter(read, ({ file }) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)))
       return A.flatMap(readable, ({ file, source }) => {

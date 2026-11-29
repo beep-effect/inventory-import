@@ -1,6 +1,5 @@
 /**
- * Two of Benjamin's rules on how code is shaped, each held by a law with a list of today's files that may only shrink
- * (`internal/listed.ts`).
+ * Two of Benjamin's rules on how code is shaped, each held by a law (`internal/listed.ts`).
  *
  * - Helpers take the value they act on first and are `dual` (2026-11-22: "If we are going to make helpers. We make
  *   them dual & pipe friendly with properly ordered parameters. i.e `cause` should be first parameter"). The law
@@ -26,8 +25,9 @@
  * changed here since it was first committed and nothing holds it to its registry, so they are read and listed like
  * any other file.
  *
- * Each ledger (`ledgers/dual.json`, `ledgers/readonly.json`) names a file with the number of places it breaks its
- * rule, which only falls, held against the files there are and against main (`internal/ledger.ts`).
+ * The readonly law's ledger (`ledgers/readonly.json`) names a file with the number of places it breaks its rule,
+ * which only falls, held against the files there are and against main (`internal/ledger.ts`). The dual law's ledger
+ * was emptied and deleted by the shape-rules sweep (goals/shape-rules, step 7), so it refuses every place.
  *
  * @packageDocumentation
  */
@@ -49,7 +49,7 @@ export const dualSpec: ListedSpec = {
   rule: "helpers naming their subject and multi-value service methods are dual, with self first and data-last calls",
   instead:
     "a helper or multi-value service method is not dual: put the subject first (self for a service), declare matching data-first and data-last signatures, and implement with dual from effect/Function. Write: readonly method: { (query: Query): (self: Self) => Effect.Effect<Result>; (self: Self, query: Query): Effect.Effect<Result> }; method: dual(2, (self: Self, query: Query) => body)",
-  ledger: O.some(`${ledgersFolder}/dual.json`),
+  ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: helpersNotDual,

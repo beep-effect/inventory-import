@@ -38,21 +38,27 @@ const App = TestFetch.layer(
 )
 
 // The parts of the OpenAPI document the document's own corrections (src/api/v1/Document.rules.ts) change.
-const Operation = S.Struct({
-  responses: S.Record(S.String, S.Unknown),
-  security: S.Array(S.Record(S.String, S.Array(S.String)))
-})
-const OpenApiDocument = S.Struct({
-  paths: S.Record(S.String, S.Record(S.String, Operation)),
-  components: S.Struct({
-    schemas: S.Record(S.String, S.Unknown),
-    securitySchemes: S.Record(S.String, S.Unknown)
-  })
-})
+class Operation extends S.Opaque<Operation, { readonly brand: unique symbol }>()(
+  S.Struct({
+    responses: S.Record(S.String, S.Unknown),
+    security: S.Array(S.Record(S.String, S.Array(S.String)))
+  }).annotate({ description: "An operation described by OpenAPI." })
+) {}
+class OpenApiDocument extends S.Opaque<OpenApiDocument, { readonly brand: unique symbol }>()(
+  S.Struct({
+    paths: S.Record(S.String, S.Record(S.String, Operation)),
+    components: S.Struct({
+      schemas: S.Record(S.String, S.Unknown),
+      securitySchemes: S.Record(S.String, S.Unknown)
+    })
+  }).annotate({ description: "The OpenAPI document fields inspected by the security test." })
+) {}
 
-const ProblemDocument = S.Struct({
-  errors: S.Array(S.Struct({ path: S.Array(S.Union([S.String, S.Int])), message: S.String }))
-})
+class ProblemDocument extends S.Opaque<ProblemDocument, { readonly brand: unique symbol }>()(
+  S.Struct({
+    errors: S.Array(S.Struct({ path: S.Array(S.Union([S.String, S.Int])), message: S.String }))
+  }).annotate({ description: "The validation errors in a problem response." })
+) {}
 
 // A request to the table assistant: a POST any member may send, so it stands for every write in these tests.
 const view = (prompt: string) => ({

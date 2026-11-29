@@ -36,7 +36,11 @@ const SkuText = S.Union([
   S.String
 ])
 /** A key: the SKU's own, the SKU as it is written, or any text. */
-const KeyChoice = S.Struct({ of: S.Literals(["own", "written", "other"]), other: S.String })
+class KeyChoice extends S.Opaque<KeyChoice, { readonly brand: unique symbol }>()(
+  S.Struct({ of: S.Literals(["own", "written", "other"]), other: S.String }).annotate({
+    description: "Which key the test checks against the stored item."
+  })
+) {}
 
 // The rows an item points at: a seeded member of a seeded organization (seeds/organizations.sql), and one import and
 // its confirm, made once and kept.

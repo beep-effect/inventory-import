@@ -28,7 +28,7 @@ import { askModel } from "@inventory/catalog-host/Model"
 import { aiStatusOf, modelLayer } from "../../src/server/Model.layer.ts"
 import { settingsLayer } from "./support/app.ts"
 
-const Greeting = S.Struct({ greeting: S.String })
+class Greeting extends S.Opaque<Greeting, { readonly brand: unique symbol }>()(S.Struct({ greeting: S.String })) {}
 const ask = OpenRouter.pipe(
   Effect.flatMap((openRouter) => askModel(openRouter, { name: "greeting", prompt: "Say hello.", schema: Greeting }))
 )

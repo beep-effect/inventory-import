@@ -34,6 +34,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { modelsOn } from "@inventory/model-app/Models"
 import { usageWorker } from "@inventory/model-app/UsageHost"
@@ -70,33 +71,38 @@ interface Seen {
  * only refuse, as the one session lookup does. It writes down what each call carried.
  */
 const lookupSeeing = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
-  SessionLookup.of({
-    verdictOf: Effect.fn("SessionLookup.verdictOf")(function* (headers) {
-      const cookie = Headers.get(headers, "cookie")
-      const pageMember = Headers.get(headers, pageMemberHeader)
-      const others = A.filter(["x-acting-as", "authorization"], (name) => O.isSome(Headers.get(headers, name)))
-      MutableRef.update(seen, A.append({ cookie, pageMember, others }))
-      if (!O.contains(cookie, anasCookie)) return yield* NotSignedIn.make({ reason: "Sign in to continue." })
-      if (O.exists(pageMember, (page) => page !== `${ana.id}/${ana.organizationId}`)) {
-        return yield* NotSignedIn.make({
-          reason: "This page was opened for somebody else than is signed in now. Load the page again."
-        })
+  Layer.sync(SessionLookup, () => {
+    const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
+      function* (headers): Effect.fn.Return<SessionVerdict, NotSignedIn> {
+        const cookie = Headers.get(headers, "cookie")
+        const pageMember = Headers.get(headers, pageMemberHeader)
+        const others = A.filter(["x-acting-as", "authorization"], (name) => O.isSome(Headers.get(headers, name)))
+        MutableRef.update(seen, A.append({ cookie, pageMember, others }))
+        if (!O.contains(cookie, anasCookie)) return yield* NotSignedIn.make({ reason: "Sign in to continue." })
+        if (O.exists(pageMember, (page) => page !== `${ana.id}/${ana.organizationId}`)) {
+          return yield* NotSignedIn.make({
+            reason: "This page was opened for somebody else than is signed in now. Load the page again."
+          })
+        }
+        return SessionVerdict.judged({ member: ana, at: yield* DateTime.now, sessionEnds: O.none() })
       }
-      return SessionVerdict.judged({ member: ana, at: yield* DateTime.now, sessionEnds: O.none() })
-    }),
-    memberNow: Effect.fn("SessionLookup.memberNow")(function* () {
-      return yield* Effect.succeedSome(ana)
-    })
+    )
+    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
+      function* (): Effect.fn.Return<O.Option<Member>, never> {
+        return yield* Effect.succeedSome(ana)
+      }
+    )
+    return SessionLookup.of({ verdictOf, memberNow })
   })
 
 /**
  * The binding as the site's Worker holds it, answered by the model Worker's own `fetch` on the memory host: a request
  * in, a response out, through the platform's own web handler (`HttpEffect.toWebHandler`).
  */
-const bindingTo = Effect.fnUntraced(function* (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) {
-  const hosted = yield* Layer.build(
-    modelsOn({ platform: Domain.InMemory, sessions: Layer.succeed(SessionLookup, lookupSeeing(seen)) })
-  )
+const bindingTo = Effect.fnUntraced(function* (
+  seen: MutableRef.MutableRef<ReadonlyArray<Seen>>
+): Effect.fn.Return<ModelBinding, never, Scope.Scope> {
+  const hosted = yield* Layer.build(modelsOn({ platform: Domain.InMemory, sessions: lookupSeeing(seen) }))
   const worker = yield* Effect.provideContext(usageWorker, hosted)
   return answeredBy(worker.fetch)
 })
@@ -138,7 +144,7 @@ const take = Effect.flatMap(Effect.service(ModelAllowanceGateway), (gateway) => 
 describe("the allowance's gateway over the binding to the model's Worker", () => {
   it.effect(
     "carries the cookie and the page's member header of the request it answers, and nothing else of it",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const seen = MutableRef.make<ReadonlyArray<Seen>>([])
       const binding = yield* bindingTo(seen)
       const gateway = yield* gatewayOver(binding)
@@ -155,7 +161,7 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
 
   it.effect(
     "takes nothing for a page opened for somebody else, nor with no request to carry: each is a defect",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const seen = MutableRef.make<ReadonlyArray<Seen>>([])
       const binding = yield* bindingTo(seen)
       const gateway = yield* gatewayOver(binding)
@@ -174,7 +180,7 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
 
   it.effect(
     "answers the forty-first take of the day used up, with the sentence a person reads",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const seen = MutableRef.make<ReadonlyArray<Seen>>([])
       const binding = yield* bindingTo(seen)
       const gateway = yield* gatewayOver(binding)
@@ -196,7 +202,7 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
     { said: "answers 500", binding: answeredBy(HttpServerResponse.empty({ status: 500 }).pipe(Effect.succeed)) }
   ])(
     "is a defect when the binding $said: the asker's request ends as a 500, as a failed count on D1 did",
-    Effect.fnUntraced(function* ({ binding }) {
+    Effect.fnUntraced(function* ({ binding }): Effect.fn.Return<void, never, Scope.Scope> {
       const gateway = yield* gatewayOver(binding)
       const exit = yield* take.pipe(answering({}), Effect.provideContext(gateway), Effect.exit)
       expect(Exit.hasDies(exit)).toBe(true)

@@ -16,7 +16,9 @@ import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import { ConfirmRequest, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
+import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 
@@ -24,6 +26,7 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { digits } from "../support/cost.ts"
+import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
@@ -108,8 +111,23 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
   )
 })
 
+interface Replacement {
+  readonly client: TestClient
+  readonly marcus: ReturnType<typeof as>
+  readonly first: ImportView
+  readonly second: ImportView
+  readonly replaced: ImportView
+  readonly insert: StoredItem
+}
+
 // The clean sample, then a copy whose row 2 (SKU SHH-9574) has another name and cost, replaced as the person chose.
-const replaceRow2 = Effect.fn("test.replaceRow2")(function* () {
+const replaceRow2 = Effect.fn("test.replaceRow2")(function* (): Effect.fn.Return<
+  Replacement,
+  | Effect.Error<ReturnType<typeof upload>>
+  | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
+  | Effect.Error<ReturnType<TestClient["items"]["list"]>>,
+  TestApiNeeds<"imports" | "items" | "activity">
+> {
   const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
   const marcus = as("mem_marcus")
   const first = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)

@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -47,18 +48,24 @@ const authWith = (pwnedPasswordCheck: boolean) =>
 const toJson = S.encodeEffect(S.fromJsonString(S.Unknown))
 
 /** A sign-up as the app's own page sends it. */
-const signUp = Effect.fnUntraced(function* (auth: ReturnType<typeof authWith>, email: string) {
-  const body = yield* toJson({ name: "Someone", email, password: breached }).pipe(Effect.orDie)
-  return yield* Effect.promise(() =>
-    auth.handler(
-      new Request("http://localhost/api/auth/sign-up/email", {
-        method: "POST",
-        headers: { "content-type": "application/json", origin: "http://localhost", "sec-fetch-site": "same-origin" },
-        body
-      })
+const signUp: {
+  (email: string): (auth: ReturnType<typeof authWith>) => Effect.Effect<Response>
+  (auth: ReturnType<typeof authWith>, email: string): Effect.Effect<Response>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (auth: ReturnType<typeof authWith>, email: string): Effect.fn.Return<Response, never> {
+    const body = yield* toJson({ name: "Someone", email, password: breached }).pipe(Effect.orDie)
+    return yield* Effect.promise(() =>
+      auth.handler(
+        new Request("http://localhost/api/auth/sign-up/email", {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost", "sec-fetch-site": "same-origin" },
+          body
+        })
+      )
     )
-  )
-})
+  })
+)
 
 /**
  * Every request sent out while `effect` runs, answered by `answer`: the breach service is the only one sign-up asks,
