@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import { TestDatabase } from "./support/app.ts"
+import type * as SqlError from "effect/sql/SqlError"
 
 // The statements whose speed depends on an index, asked of SQLite's own planner on the real migrations, in D1 itself.
 // A page of items in its default order is read off `item_org_sku` in both directions, with no sort; removing an
@@ -18,7 +19,9 @@ const decodePlan = S.decodeUnknownEffect(S.Array(PlanRow))
 const columns = "id, sku, name, category, uom, unitCost, quantityOnHand, createdAt, createdBy, revision"
 
 /** The planner's steps for `query`, joined in order. */
-const planOf = Effect.fnUntraced(function* (query: string) {
+const planOf = Effect.fnUntraced(function* (
+  query: string
+): Effect.fn.Return<string, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
   const rows = yield* sql.unsafe(`EXPLAIN QUERY PLAN ${query}`)
   const plan = yield* decodePlan(rows)

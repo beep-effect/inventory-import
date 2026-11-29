@@ -33,7 +33,10 @@ export type Client = HttpApiClient.ForApi<typeof Api>
 const withEarly = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
   HttpClient.transform(
     client,
-    Effect.fnUntraced(function* (response, request) {
+    Effect.fnUntraced(function* (response, request): Effect.fn.Return<
+      HttpClientResponse.HttpClientResponse,
+      HttpClientError.HttpClientError
+    > {
       if (request.method !== "GET") return yield* response
       const answer = takeEarly(Str.replace(/^https?:\/\/[^/]+/, "")(request.url))
       return yield* O.match(answer, {

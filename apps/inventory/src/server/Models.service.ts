@@ -48,6 +48,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import type { AllowanceAnswer } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
 /** The client of the usage model's server Api (`TakeCall`), which only the site's own code holds. */
 export type UsageServerClient = ClientOf<typeof UsageServerApi>
@@ -138,7 +139,10 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
           Effect.provideService(HttpClient.HttpClient, http),
           Effect.provideContext(perCall)
         )
-        const usageMember: ModelsShape["usageMember"] = Effect.fnUntraced(function* ({ request, pageMember }) {
+        const usageMember: ModelsShape["usageMember"] = Effect.fnUntraced(function* ({
+          request,
+          pageMember
+        }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
           const source = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
           // The path past the route's prefix is the model Worker's own: `/member`, or `/member/<id>` for a live read.
           const path = O.match(HttpServerRequest.toURL(request), {
@@ -198,7 +202,10 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
           Effect.provideContext(hosted),
           Effect.provideContext(perCall)
         )
-        const usageMember: ModelsShape["usageMember"] = Effect.fnUntraced(function* ({ request, pageMember }) {
+        const usageMember: ModelsShape["usageMember"] = Effect.fnUntraced(function* ({
+          request,
+          pageMember
+        }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
           const named = O.match(pageMember, {
             onNone: () => request,
             onSome: (key) => request.modify({ headers: Headers.set(request.headers, pageMemberHeader, key) })
@@ -233,7 +240,7 @@ export const ModelAllowanceOverUsage = Layer.effect(
     const models = yield* Models
     const take: ModelAllowanceGatewayShape["take"] = Effect.fn("ModelAllowance.take")(function* (
       purpose: ModelCallPurpose
-    ) {
+    ): Effect.fn.Return<AllowanceAnswer, never, CurrentActor | Scope.Scope> {
       const actor = yield* CurrentActor
       const request = yield* Effect.serviceOption(HttpServerRequest.HttpServerRequest)
       const headers = O.match(request, { onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) })

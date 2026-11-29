@@ -67,6 +67,9 @@ import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
 import { ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { dual } from "effect/Function"
+import type * as HttpApiClient from "effect/http-api/HttpApiClient"
+import type * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type { Api } from "../../../src/api/v1/Api.contract.ts"
 
 const migrations = new URL("../../../migrations/", import.meta.url)
 // The two test organizations and their people: a seed, not a migration, so a production database starts empty.
@@ -416,6 +419,27 @@ export const testOrigin = "http://localhost:5320"
 export const settled = (pending: ReadonlyArray<Fiber.Fiber<void>>): Effect.Effect<void> =>
   Effect.asVoid(Fiber.joinAll(pending))
 
+interface TestResponse {
+  readonly status: number
+  readonly headers: Headers
+  readonly json: Effect.Success<ReturnType<typeof fromJson>>
+  readonly text: string
+}
+
+/** The typed HTTP client obtained from the app's handler fixtures. */
+export type TestClient = HttpApiClient.ForApi<typeof Api>
+
+/** The handler fixture services a test client needs for the selected groups. */
+export type TestApiNeeds<Group extends keyof typeof Api.groups> = Effect.Services<
+  ReturnType<
+    typeof HttpApiTest.groups<
+      (typeof Api)["identifier"],
+      (typeof Api.groups)[keyof typeof Api.groups],
+      ReadonlyArray<Group>
+    >
+  >
+>
+
 /**
  * Sends one request to the app the way a browser or curl would, as the member named by `actingAs` (the demo
  * identity header), and reads back the status, the headers and the JSON body.
@@ -426,7 +450,7 @@ export const send = Effect.fn("test.send")(function* (options: {
   readonly actingAs: O.Option<string>
   readonly body: O.Option<unknown>
   readonly headers: Record<string, string>
-}) {
+}): Effect.fn.Return<TestResponse, never, TestFetch> {
   const { handle } = yield* TestFetch
   const body = yield* O.match(options.body, {
     onNone: () => Effect.succeed(O.none<string>()),

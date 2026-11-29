@@ -44,7 +44,10 @@ const lookups = MutableRef.make(0)
 
 const RecordingModels = Layer.sync(Models, () => {
   const usageServer: ModelsShape["usageServer"] = Effect.die("The route never reaches the server Api.")
-  const usageMember: ModelsShape["usageMember"] = Effect.fnUntraced(function* ({ request, pageMember }) {
+  const usageMember: ModelsShape["usageMember"] = Effect.fnUntraced(function* ({
+    request,
+    pageMember
+  }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
     const path = O.match(HttpServerRequest.toURL(request), { onNone: () => "", onSome: (url) => url.pathname })
     MutableRef.update(forwarded, (all) => [...all, { path, pageMember }])
     return yield* Effect.succeed(HttpServerResponse.empty({ status: 204 }))
@@ -53,14 +56,18 @@ const RecordingModels = Layer.sync(Models, () => {
 })
 
 const CountingSessions = Layer.sync(SessionLookup, () => {
-  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* () {
-    MutableRef.update(lookups, (n) => n + 1)
-    const at = yield* DateTime.now
-    return SessionVerdict.judged({ member: signedIn, at, sessionEnds: O.none() })
-  })
-  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* () {
-    return yield* Effect.succeedSome(signedIn)
-  })
+  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
+    function* (): Effect.fn.Return<SessionVerdict, never> {
+      MutableRef.update(lookups, (n) => n + 1)
+      const at = yield* DateTime.now
+      return SessionVerdict.judged({ member: signedIn, at, sessionEnds: O.none() })
+    }
+  )
+  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
+    function* (): Effect.fn.Return<O.Option<Member>, never> {
+      return yield* Effect.succeedSome(signedIn)
+    }
+  )
   return SessionLookup.of({ verdictOf, memberNow })
 })
 

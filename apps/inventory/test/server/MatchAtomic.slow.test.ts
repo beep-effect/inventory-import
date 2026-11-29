@@ -53,6 +53,9 @@ import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.va
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { D1Shape } from "@beep/d1/D1"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type { TestApiNeeds, TestClient } from "./support/app.ts"
 
 /** What runs around one of the store's next batches: just before it is sent, and just after it answered. */
 type Around = { readonly before: O.Option<Effect.Effect<unknown>>; readonly after: O.Option<Effect.Effect<unknown>> }
@@ -195,7 +198,9 @@ const Around = Layer.effect(
         read: Parameters<ImportStoreShape["decide"]>[3],
         expected: Parameters<ImportStoreShape["decide"]>[4]
       ) => {
-        const perform = Effect.fn("Around.decide")(function* (...args: Parameters<ImportStoreShape["decide"]>) {
+        const perform = Effect.fn("Around.decide")(function* (
+          ...args: Parameters<ImportStoreShape["decide"]>
+        ): Effect.fn.Return<Decided, never> {
           yield* first("decide")
           return yield* inner.decide(...args)
         })
@@ -380,12 +385,26 @@ const suggestionStored: {
   })
 )
 
+interface JudgedImport {
+  readonly client: TestClient
+  readonly view: ImportView
+  readonly params: { readonly id: ImportId }
+  readonly matched: ImportView
+  readonly stock: Effect.Effect<ImportView>
+}
+
 /**
  * A file whose row 2 (under `sku`) costs 9.00 under "unit_cost" and 3 under "List cost", staged with its cost matched to
  * "List cost"; and `stock`, the confirm of a staged import that stocks the SKU at 3. With nothing stored a Replace made
  * before the match compares the same under both columns and stands; with the item stored it compares otherwise.
  */
-const judgedAgainst = Effect.fn("judgedAgainst")(function* (sku: string) {
+const judgedAgainst = Effect.fn("judgedAgainst")(function* (
+  sku: string
+): Effect.fn.Return<
+  JudgedImport,
+  Effect.Error<ReturnType<typeof upload>> | Effect.Error<ReturnType<TestClient["imports"]["match"]>>,
+  TestApiNeeds<"imports" | "items">
+> {
   const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
   const stocking = yield* upload({
     client,

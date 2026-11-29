@@ -177,7 +177,9 @@ const seeded: {
 )
 
 /** How many of the import's decisions are stored, and how many pieces of a write's lists are left behind. */
-const savedFor = Effect.fn("savedFor")(function* (id: ImportId) {
+const savedFor = Effect.fn("savedFor")(function* (
+  id: ImportId
+): Effect.fn.Return<Array<Array<number>>, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
   const found = yield* SqlSchema.findAll({
     Request: S.Void,
@@ -204,7 +206,9 @@ const everything = ItemsAsRead.make({
 })
 
 /** What `everything` says is there: an import confirmed before and reopened, whose every row held three items. */
-const createdBefore = Effect.fn("createdBefore")(function* (id: ImportId) {
+const createdBefore = Effect.fn("createdBefore")(function* (
+  id: ImportId
+): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
   yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows}),
       p(part) AS (VALUES (1), (2), (3))

@@ -74,7 +74,7 @@ const docsPolicy = (scriptHashes: ReadonlyArray<string>) =>
 const encoder = new TextEncoder()
 
 /** A script's SHA-256 hash in base64, as a content security policy names it. */
-const sha256Base64 = Effect.fnUntraced(function* (text: string) {
+const sha256Base64 = Effect.fnUntraced(function* (text: string): Effect.fn.Return<string, never, Digest.Digest> {
   const digest = yield* Digest.Digest
   const bytes = yield* digest.digest(Digest.sha256, encoder.encode(text))
   return Base64.encode(bytes)
@@ -107,7 +107,10 @@ export const withSecurityHeaders: {
   (response: Response, request: Request): Effect.Effect<Response, UnreadablePage, Digest.Digest>
 } = dual(
   2,
-  Effect.fnUntraced(function* (response: Response, request: Request) {
+  Effect.fnUntraced(function* (
+    response: Response,
+    request: Request
+  ): Effect.fn.Return<Response, UnreadablePage, Digest.Digest> {
     const secured = new Response(response.body, response)
     for (const [name, value] of headers) secured.headers.set(name, value)
     if (!import.meta.env.DEV || new URL(request.url).pathname !== docsPath || response.status !== 200) return secured

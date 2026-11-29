@@ -50,6 +50,7 @@ import { RequestSource } from "@inventory/kernel/SameOrigin"
 import { relay } from "alchemy/TelemetryRelay"
 import { logSettings, telemetrySettings } from "./Settings.config.ts"
 import { dual } from "effect/Function"
+import type * as Config from "effect/Config"
 
 /** Where the browser posts its telemetry: `${otlpPrefix}/v1/traces`, `/v1/logs`, `/v1/metrics`. */
 export const otlpPrefix = "/api/otlp"
@@ -212,7 +213,9 @@ const relayed = relay({ signals: ["traces", "logs", "metrics"], maxBytes: Number
  * The collector's own answer to a batch it did not take, as the page is given it: its status, its body and only its
  * `content-type` and `retry-after`, so the exporter's back-off works and no collector cookie reaches the page.
  */
-const collectorRefused = Effect.fnUntraced(function* (response: HttpClientResponse.HttpClientResponse) {
+const collectorRefused = Effect.fnUntraced(function* (
+  response: HttpClientResponse.HttpClientResponse
+): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
   const body = yield* response.arrayBuffer.pipe(Effect.orElseSucceed(() => new ArrayBuffer(0)))
   const headers = R.getSomes({ "retry-after": O.fromUndefinedOr(response.headers["retry-after"]) })
   return body.byteLength === 0
@@ -287,7 +290,7 @@ const forwardBatch: {
  * MiB. Not traced or logged itself.
  */
 export const OtlpProxyRoute = withRouter(
-  Effect.fn(function* (router) {
+  Effect.fn(function* (router): Effect.fn.Return<void, Config.ConfigError, HttpClient.HttpClient> {
     const settings = yield* telemetrySettings
     yield* router.add(
       "GET",

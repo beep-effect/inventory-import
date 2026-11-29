@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -28,6 +29,9 @@ import { as, TypedApp } from "./support/app.ts"
 import { upload } from "./support/upload.ts"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import type { TestClient } from "./support/app.ts"
+
+type SaveAnswer = HttpApiEndpoint.Success<(typeof Api.groups.imports.endpoints)["decide"]>["Type"]
 
 const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "Alt code", "Net cost"] as const
 const letters = ["A", "B", "C", "D", "E", "F", "G", "H"]
@@ -123,7 +127,9 @@ const seeded = Effect.gen(function* () {
     client,
     view,
     params,
-    marcusSaves: Effect.fnUntraced(function* (save: Omit<SaveInput, "on">) {
+    marcusSaves: Effect.fnUntraced(function* (
+      save: Omit<SaveInput, "on">
+    ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
       const now = yield* client.imports.get({ params }).pipe(marcus)
       return yield* client.imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(marcus)
     }),
@@ -306,7 +312,9 @@ const seededSacks = Effect.gen(function* () {
     stock,
     stored,
     danaSaves: (save: SaveInput) => client.imports.decide({ params, payload: request(save) }).pipe(dana),
-    marcusSaves: Effect.fnUntraced(function* (save: Omit<SaveInput, "on">) {
+    marcusSaves: Effect.fnUntraced(function* (
+      save: Omit<SaveInput, "on">
+    ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
       const now = yield* client.imports.get({ params }).pipe(marcus)
       return yield* client.imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(marcus)
     }),
@@ -557,7 +565,9 @@ const sacksStocked = Effect.gen(function* () {
   const sends = (who: Person) => (save: SaveInput) =>
     client.imports.decide({ params, payload: request(save) }).pipe(who.act)
   const presses = (who: Person) =>
-    Effect.fnUntraced(function* (save: Omit<SaveInput, "on">) {
+    Effect.fnUntraced(function* (
+      save: Omit<SaveInput, "on">
+    ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
       const now = yield* client.imports.get({ params }).pipe(who.act)
       return yield* sends(who)({ ...save, on: now.revision })
     })

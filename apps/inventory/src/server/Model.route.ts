@@ -66,7 +66,9 @@ const pageMemberFor: {
  * refused. `addressed` is the member a live read's path names.
  */
 const forward = (reach: { readonly models: Models["Service"]; readonly sessions: SessionLookup["Service"] }) =>
-  Effect.fnUntraced(function* (addressed: O.Option<string>) {
+  Effect.fnUntraced(function* (
+    addressed: O.Option<string>
+  ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest> {
     const request = yield* HttpServerRequest.HttpServerRequest
     const upgrade = isUpgrade(request)
     if (!upgrade && request.method !== "POST") return HttpServerResponse.empty({ status: 405 })
@@ -93,7 +95,7 @@ const forward = (reach: { readonly models: Models["Service"]; readonly sessions:
 const withRouter = HttpRouter.use
 
 export const ModelRoute = withRouter(
-  Effect.fn(function* (router) {
+  Effect.fn(function* (router): Effect.fn.Return<void, never, Models | SessionLookup> {
     const answer = forward({ models: yield* Models, sessions: yield* SessionLookup })
     yield* router.add("*", memberRoute, answer(O.none()))
     yield* router.add(

@@ -29,6 +29,12 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { vi } from "vitest"
 import { inNoOrganization, nobody, openPage, signedInAs, pageStart } from "./support/page.ts"
 import { dual } from "effect/Function"
+import type * as Scope from "effect/Scope"
+import type { Query } from "@inventory/client/Api"
+import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
+import type { Member } from "@inventory/kernel/Member"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
@@ -283,7 +289,7 @@ describe("the person's own switch of organization", () => {
 })
 
 describe("a session found ended", () => {
-  const ended = Effect.fnUntraced(function* (at: string) {
+  const ended = Effect.fnUntraced(function* (at: string): Effect.fn.Return<ReturnType<typeof openPage>, never> {
     const t = yield* loadAs({ ...pageStart(), at }, signedInAs({ who: "dana", organization: "prairie" }))
     t.ask()
     yield* settle
@@ -448,7 +454,9 @@ describe("what is typed, chosen or open", () => {
 
 describe("the workspace", () => {
   /** What the sign-in gate draws: the workspace, with the key it is drawn under (if any), or none for anything else. */
-  const gate = Effect.fnUntraced(function* (t: { readonly registry: AtomRegistry.AtomRegistry }) {
+  const gate = Effect.fnUntraced(function* (t: {
+    readonly registry: AtomRegistry.AtomRegistry
+  }): Effect.fn.Return<O.Option<O.Option<string>>, never> {
     const { SignedIn } = yield* Effect.promise(() => import("../../src/web/components/app/SignedIn.component.tsx"))
     const seen = MutableRef.make<ReactNode>(undefined)
     // The gate's own element, read where its hooks run; it is drawn only when it is not the workspace's.
@@ -507,12 +515,28 @@ class RowServer extends Context.Service<RowServer, RowServerShape>()(
   "@inventory/app/test/web/session.test/RowServer"
 ) {}
 
+interface BrowserWithServer {
+  readonly page: ReturnType<typeof openPage>
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly server: Record<"cookie", string> & {
+    readonly done: ReadonlyArray<string>
+    readonly named: ReadonlyArray<string>
+  }
+  readonly rows: Query<string, never>
+  readonly save: Atom.AtomResultFn<void, string, never>
+  readonly drawn: () => string
+  readonly marcusSignsInElsewhere: (said: boolean) => void
+  readonly api: typeof import("@inventory/client/Api")
+  readonly member: typeof import("@inventory/client/MemberAtoms")
+  readonly session: typeof import("@inventory/access-web/Session")
+}
+
 /**
  * A page of the app with the API's client as the app makes it, on a server that keeps one cookie for the browser (whose
  * session it is) and refuses a request named for another member than the cookie's, as the Worker does. `done` is every
  * write the server made, and as whom; the rows are those of whoever the cookie is.
  */
-const browserWithServer = Effect.fnUntraced(function* () {
+const browserWithServer = Effect.fnUntraced(function* (): Effect.fn.Return<BrowserWithServer, never> {
   const page = openPage({ ...pageStart() })
   vi.resetModules()
   const [root, api, member, session, http, HttpClient, HttpClientRequest, HttpClientResponse, Headers] =
@@ -753,7 +777,7 @@ describe("a read refused while the person switches organization", () => {
   it.live("is not taken where she went, and is read again when she is back: never left as being read for good", () =>
     Effect.gen(function* () {
       const t = yield* browserWithServer()
-      const go = Effect.fnUntraced(function* (organization: "prairie" | "northline") {
+      const go = Effect.fnUntraced(function* (organization: "prairie" | "northline"): Effect.fn.Return<void, never> {
         t.registry.mount(t.session.switchOrganization)
         t.registry.set(t.session.switchOrganization, `org_${organization}`)
         t.server.cookie = `mem_dana/org_${organization}`
@@ -812,6 +836,21 @@ describe("the screen that creates a first organization", () => {
   )
 })
 
+type CountRead = ReturnType<(typeof UsageMemberApi.Client)["Service"]["AllowanceToday"]["get"]>
+
+interface BrowserWithModel {
+  readonly page: ReturnType<typeof openPage>
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly server: Record<"cookie", string> & {
+    readonly named: ReadonlyArray<string>
+    readonly readAs: ReadonlyArray<string>
+  }
+  readonly count: Query<Effect.Success<CountRead>, Effect.Error<CountRead>>
+  readonly drawn: () => O.Option<Effect.Success<CountRead>>
+  readonly marcusSignsInElsewhere: () => void
+  readonly member: typeof import("@inventory/client/MemberAtoms")
+}
+
 /**
  * A page of the app with the usage model's member client as the page builds it (`usageClientOver`: the session's
  * client half included), over the protocol in process instead of the socket, to the usage model hosted in memory
@@ -819,7 +858,7 @@ describe("the screen that creates a first organization", () => {
  * a call named for another member than the cookie's, as the one session lookup does. `named` is the page-member
  * header of every call the model was sent, and `readAs` the cookie of every call it let in.
  */
-const browserWithModel = Effect.fnUntraced(function* () {
+const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<BrowserWithModel, never, Scope.Scope> {
   const page = openPage({ ...pageStart() })
   vi.resetModules()
   const [root, member, session, models, modelApp, lookups, errors, members, ids, memberApi, access, Domain, Headers] =
@@ -857,7 +896,7 @@ const browserWithModel = Effect.fnUntraced(function* () {
   ])
   const memberOfCookie = (cookie: string) => R.get(people, cookie)
   const lookup = lookups.SessionLookup.of({
-    verdictOf: Effect.fn("SessionLookup.verdictOf")(function* (headers) {
+    verdictOf: Effect.fn("SessionLookup.verdictOf")(function* (headers): Effect.fn.Return<SessionVerdict, NotSignedIn> {
       const named = Headers.get(headers, access.pageMemberHeader)
       server.named.push(O.match(named, { onNone: () => "nobody", onSome: (page) => page }))
       const signedIn = yield* Effect.fromOption(memberOfCookie(server.cookie)).pipe(
@@ -872,7 +911,7 @@ const browserWithModel = Effect.fnUntraced(function* () {
       const at = yield* DateTime.now
       return lookups.SessionVerdict.judged({ member: signedIn, at, sessionEnds: O.none() })
     }),
-    memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked) {
+    memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked): Effect.fn.Return<O.Option<Member>, never> {
       return yield* Effect.succeed(memberOfCookie(`${asked.id}/${asked.organizationId}`))
     })
   })

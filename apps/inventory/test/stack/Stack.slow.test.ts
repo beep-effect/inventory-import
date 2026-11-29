@@ -77,6 +77,7 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { dual } from "effect/Function"
 import type * as Cause from "effect/Cause"
 import type * as HttpClientError from "effect/http/HttpClientError"
+import type * as Scope from "effect/Scope"
 
 // A personal stage: the dev stack's guard lets only `alchemy dev` (here, the harness's `dev: true`) start one.
 const stageName = "dev_stacktest"
@@ -269,12 +270,16 @@ const modelWorkerUrl = Effect.gen(function* () {
  * A WebSocket that sends `cookie` with its upgrade, as a browser sends the site's cookie with every request to its
  * origin: the library's live read sends no header of its own (`@alchemy.run/domain/src/Api.ts`, `protocolWebSocket`).
  */
-const socketsWithCookie = Effect.fnUntraced(function* (cookie: string) {
+const socketsWithCookie = Effect.fnUntraced(function* (
+  cookie: string
+): Effect.fn.Return<Socket.WebSocketConstructor["Service"], never, Scope.Scope> {
   return yield* socketsWith({ cookie })
 })
 
 /** A WebSocket that sends `headers` with its upgrade: the cookie, and the `Origin` a browser's page sends. */
-const socketsWith = Effect.fnUntraced(function* (headers: Record<string, string>) {
+const socketsWith = Effect.fnUntraced(function* (
+  headers: Record<string, string>
+): Effect.fn.Return<Socket.WebSocketConstructor["Service"], never, Scope.Scope> {
   const node = yield* Layer.build(NodeSocket.layerWebSocketConstructor)
   const open = Context.get(node, Socket.WebSocketConstructor)
   return Socket.WebSocketConstructor.of((address, options) =>
@@ -296,7 +301,7 @@ const sessionsOverSite = (url: string) => {
       const http = yield* HttpClient.HttpClient
       const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
         headers: Headers.Headers
-      ) {
+      ): Effect.fn.Return<SessionVerdict, NotSignedIn> {
         const ready = yield* Effect.fromOption(Headers.get(headers, "cookie")).pipe(
           Effect.flatMap((cookie) =>
             http.execute(
@@ -313,11 +318,13 @@ const sessionsOverSite = (url: string) => {
         const at = yield* DateTime.now
         return SessionVerdict.judged({ member: ready.actor, at, sessionEnds: O.none() })
       })
-      const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (asked) {
-        return yield* Effect.succeed(
-          O.filter(MutableHashMap.get(seen, asked.id), (member) => member.organizationId === asked.organizationId)
-        )
-      })
+      const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
+        function* (asked): Effect.fn.Return<O.Option<Member>, never> {
+          return yield* Effect.succeed(
+            O.filter(MutableHashMap.get(seen, asked.id), (member) => member.organizationId === asked.organizationId)
+          )
+        }
+      )
       return SessionLookup.of({ verdictOf, memberNow })
     })
   )
