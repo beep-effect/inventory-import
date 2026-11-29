@@ -59,7 +59,7 @@ layer(NodeServices.layer)("compression's middleware, as its typings say it", (it
         A.join(
           [
             'import type { IncomingMessage, ServerResponse } from "node:http"',
-            `import compression from ${JSON.stringify(path.join(typings, "index.js"))}`,
+            `import compression from "${path.join(typings, "index.js")}"`,
             "type Handle = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => void",
             "export const use = (handle: Handle): Handle => handle",
             "export const used = use(compression())",
