@@ -8,12 +8,11 @@ from: explorations/ideal-architecture
 # Plan
 
 [SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`; `built` is written
-and passing `bun run check`, and not yet seen on a run of CI. No step is started: Benjamin has answered the
-decisions and has not yet said to build.
+and passing `bun run check`, and not yet seen on a run of CI. Benjamin said to build on 2026-11-29.
 
 | # | Step | Returns | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 1 | The schema: `ChangeProfile` (the job, `documentsOnly`, `run`, the first file that decided it, the reason when everything runs), the documents table and the one always-run list, in `commands/Check/`; `check affects` and `check changed` read the shared list | closes `check changed`'s gap; nothing on CI yet | nothing | todo |
+| 1 | The schema: `ChangeProfile` (the job, `documentsOnly`, `run`, the first file that decided it, the reason when everything runs), the documents table and the one always-run list, in `commands/Check/`; `check affects` and `check changed` read the shared list | closes `check changed`'s gap; nothing on CI yet | nothing | done ("Step 1" below) |
 | 2 | The pure classifier and `beep check profile <job> <base>`, each job's subjects in one table, the inputs a task reads outside its workspace counted as its own, with the tests in SPEC | the command every later step asks | step 1 | todo |
 | 3 | `beep check replay`: every merged pull request classified and compared with its run's job results; the table written below | the evidence; no skip is enforced before it reads 0 | step 2 | todo |
 | 4 | Documents only in `ci.yml`: `rest` runs the root laws alone, every other job skips its work | about 9 of 11 minutes on 14 of the last 60 pull requests | step 3 | todo |
@@ -32,6 +31,30 @@ None. Step 4 on waits on pull request #160 (`goal/commands-only`) merging or on 
   because both required gates would have to tell a wanted `skipped` from an unwanted one.
 - **`two-reviewers`' step is the pattern**: `check profile` is `check affects` with the documents rule and the
   job's subjects moved out of the workflow into the CLI.
+
+## Step 1
+
+`commands/Check/CheckProfile.schema.ts` holds the always-run list (`alwaysRun`), the documents table (`documents`)
+and the profile's schema (`ProfileJob`, `ChangeKind`, `ChangeProfile`). `check affects` lost its own list
+(`everyInstallReads`) and `check changed` its four file names.
+
+- **The list has two kinds of entry.** `install` is what every install reads; `rules` is what decides a skip (every
+  workspace's `package.json`, `.github/workflows/`, `commands/Check/`). `check affects` runs on either. `check
+  changed` takes only `install` as a change to every package: turbo already selects a workspace by its own
+  manifest, and with `rules` counted one added dependency would run every package's tests before a commit.
+- **What changed for `check changed`**: a change to only `.bun-version`, `.tool-versions`, `bunfig.toml`, a patch
+  or `vendor/` now plans every package; before, it planned the root laws only (`CheckProfile.test.ts`, "what check
+  changed takes as a change to every package").
+- **What changed for `two-reviewers`**, which asks `check affects`: it now also runs on a change to any workspace's
+  manifest, to any workflow (before, `ci.yml` alone) and to the `Check` commands.
+- **A document is markdown only.** The three folders hold 768 `.yaml`, 10 `.ttl`, 8 `.rq` and 3 `.json` files
+  beside 260 `.md`; the ontology's tasks read them, so they are code.
+- **Left for step 2**: `readByTasks` is empty, and no job reads `documents` yet. `check affects` still skips on a
+  root file that is in no workspace and on no list (`vitest.shared.ts`, `.oxlintrc.json`); the profile's `Unknown`
+  kind is what runs everything for such a path.
+
+Checked: `bun run check:changed`, 46 of 46 tasks, the CLI's 1,192 tests among them. Not checked: `check changed`
+was not run on a tree with only `.bun-version` changed; the test holds the pure half (`installChanged`).
 
 ## What the design left unchecked
 

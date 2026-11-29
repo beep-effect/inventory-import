@@ -14,6 +14,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { ChangedCheckInput, CheckPackage, TurboPackages, changedCheckPlan } from "./CheckChanged.schema.ts"
+import { installChanged } from "./CheckProfile.schema.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 
 /** Resolves changed packages against origin/main, including dirty and untracked files, before running turbo. */
@@ -44,9 +45,7 @@ export const checkChanged = Effect.fn("Check.changed")(function* (args: Readonly
       path: "git",
       message: `Cannot read changed files: ${diff.stderr}${untracked.stderr}`
     })
-  const globalChange = A.some(Str.split("\0")(`${diff.stdout}${untracked.stdout}`), (file) =>
-    A.contains(["turbo.json", "bun.lock", "package.json", "tsconfig.base.json"], file)
-  )
+  const globalChange = installChanged(Str.split("\0")(`${diff.stdout}${untracked.stdout}`))
   const root = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
   const check = R.get(root.scripts, "check")
   if (O.isNone(check))

@@ -1,7 +1,7 @@
 /**
  * Whether a change can reach a job's subjects: a file of one of the named workspaces, of a workspace they depend on
- * at any depth, or of what every install reads (goals/repository-acceptance, step 4; Benjamin, 2026-11-29: "On
- * relevant pull requests").
+ * at any depth, or a path on the always-run list (`CheckProfile.schema.ts`; goals/repository-acceptance, step 4;
+ * Benjamin, 2026-11-29: "On relevant pull requests").
  *
  * @packageDocumentation
  */
@@ -11,25 +11,9 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import { AlwaysRunKind, alwaysRunLabel, alwaysRunMatch } from "./CheckProfile.schema.ts"
 
 const $I = $RepoCliId.create("commands/Check/CheckAffects.schema")
-
-/**
- * Files outside any workspace that change what every workspace is built or installed from: the root manifest and
- * lockfile, the shared compiler and turbo settings, the tool pins, the Alchemy packages kept as files, the patches
- * bun applies to installed packages, and the workflow that runs the job. A folder ends with `/`.
- */
-export const everyInstallReads: ReadonlyArray<string> = [
-  "package.json",
-  "bun.lock",
-  "tsconfig.base.json",
-  "turbo.json",
-  ".bun-version",
-  ".tool-versions",
-  "vendor/",
-  "packages/patches/",
-  ".github/workflows/ci.yml"
-]
 
 /** One workspace as the selection reads it. */
 export class AffectsPackage extends S.Opaque<AffectsPackage, { readonly brand: unique symbol }>()(
@@ -158,12 +142,16 @@ export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
     names,
     A.filter(input.subjects, (subject) => A.contains(names, subject))
   )
-  const matches = A.flatMap(input.changedFiles, (file): ReadonlyArray<AffectsMatch> => {
-    const shared = A.findFirst(everyInstallReads, (path) =>
-      Str.endsWith("/")(path) ? Str.startsWith(path)(file) : file === path
-    )
-    return O.match(shared, {
-      onSome: (path) => [AffectsMatch.make({ file, why: `every install reads ${path}` })],
+  const matches = A.flatMap(input.changedFiles, (file): ReadonlyArray<AffectsMatch> =>
+    O.match(alwaysRunMatch(file), {
+      onSome: (entry) => [
+        AffectsMatch.make({
+          file,
+          why: AlwaysRunKind.is.install(entry.kind)
+            ? `every install reads ${alwaysRunLabel(entry)}`
+            : `a skip is decided by ${alwaysRunLabel(entry)}`
+        })
+      ],
       onNone: () =>
         O.match(
           O.filter(owner(input.packages, file), (pkg) => A.contains(reached, pkg.name)),
@@ -180,7 +168,7 @@ export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
           }
         )
     })
-  })
+  )
   const shortBase = Str.slice(0, 8)(input.base)
   const unknown = A.isReadonlyArrayNonEmpty(unknownSubjects)
   const sentence = unknown
@@ -189,7 +177,7 @@ export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
         onSome: (first) =>
           `runs: ${matches.length} of ${files(input.changedFiles.length)} since ${shortBase} reach it, first ${first.file} (${first.why}).`,
         onNone: () =>
-          `skips: none of ${files(input.changedFiles.length)} since ${shortBase} is in the ${reached.length} workspaces it reaches or in what every install reads.`
+          `skips: none of ${files(input.changedFiles.length)} since ${shortBase} is in the ${reached.length} workspaces it reaches or on the always-run list.`
       })
   return AffectsVerdict.make({
     run: unknown || A.isReadonlyArrayNonEmpty(matches),
