@@ -11,7 +11,7 @@ import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -22,6 +22,7 @@ import * as Tracer from "effect/Tracer"
 
 import { Xlsx } from "@beep/xlsx/Xlsx"
 import { XlsxCell, XlsxDate, XlsxNumber, XlsxValue } from "@beep/xlsx/XlsxCell"
+import type { XlsxParseError } from "@beep/xlsx/XlsxError"
 import { XlsxFirstSheet, XlsxLimits, XlsxNamedSheets, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
 import type { XlsxRead } from "@beep/xlsx/XlsxRead"
 import { MAX_SERIAL, XlsxCalendar } from "@beep/xlsx/XlsxSerial"
@@ -42,14 +43,22 @@ import {
   workbook
 } from "./support/workbooks.ts"
 
-const read = (bytes: Uint8Array, options: XlsxReadOptions) =>
+const read: {
+  (options: XlsxReadOptions): (bytes: Uint8Array) => Effect.Effect<XlsxRead, XlsxParseError>
+  (bytes: Uint8Array, options: XlsxReadOptions): Effect.Effect<XlsxRead, XlsxParseError>
+} = dual(2, (bytes: Uint8Array, options: XlsxReadOptions): Effect.Effect<XlsxRead, XlsxParseError> =>
   Xlsx.parse(bytes, options).pipe(
     Effect.tap((found) => Effect.sync(() => expect(S.is(XlsxWorkbook)(found.workbook)).toBe(true)))
   )
+)
 
 /** A hand-built workbook, built and read. */
-const readOf = (recipe: RecipeInput, options: XlsxReadOptions) =>
+const readOf: {
+  (options: XlsxReadOptions): (recipe: RecipeInput) => Effect.Effect<XlsxRead, S.SchemaError | XlsxParseError>
+  (recipe: RecipeInput, options: XlsxReadOptions): Effect.Effect<XlsxRead, S.SchemaError | XlsxParseError>
+} = dual(2, (recipe: RecipeInput, options: XlsxReadOptions): Effect.Effect<XlsxRead, S.SchemaError | XlsxParseError> =>
   Effect.flatMap(workbook(recipe), (bytes) => read(bytes, options))
+)
 
 type Sheet = XlsxRead["workbook"]["sheets"][number]
 const first = (found: XlsxRead): Sheet => found.workbook.sheets[0]
