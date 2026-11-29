@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /** A UUID as text, checked: the base each uuid id brands, so a request cannot send an id no row could have. */

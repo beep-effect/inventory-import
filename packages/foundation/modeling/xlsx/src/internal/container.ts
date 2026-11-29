@@ -7,17 +7,19 @@
  *
  * @packageDocumentation
  */
+
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
-import * as Zip from "effect/encoding/Zip"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import { DamagedArchive, DuplicatePart, LimitExceeded, XlsxFatal } from "../XlsxDiagnostic.schema.ts"
+import * as Zip from "effect/encoding/Zip"
+
 import type { XlsxContainer } from "../XlsxDiagnostic.schema.ts"
+import { DamagedArchive, DuplicatePart, LimitExceeded, XlsxFatal } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxReadOptions } from "../XlsxOptions.schema.ts"
 
 /** A byte cap as a safe numeric comparison bound. */

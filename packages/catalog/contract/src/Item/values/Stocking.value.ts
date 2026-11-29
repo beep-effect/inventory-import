@@ -4,10 +4,13 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
-import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { IsoDate } from "./IsoDate.value.ts"
 
 /** The three ways an item stands in the stock list. */

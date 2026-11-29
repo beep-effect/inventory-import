@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 try {
   var t = localStorage.getItem("theme")
   if (t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches)) {

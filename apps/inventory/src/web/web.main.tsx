@@ -4,16 +4,22 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+
 import * as React from "react"
 import * as ReactDOMClient from "react-dom/client"
-import { appRuntime } from "@/lib/Api.runtime"
+
 import { modelSentences } from "@inventory/catalog-web/AnsweredByWords"
-import { startTelemetry } from "@/lib/Telemetry.layer"
 import { prefetchChunk } from "@inventory/client/Chunk"
 import { installTroubleSentences } from "@inventory/client/SayError"
+
+import { appRuntime } from "@/lib/Api.runtime"
+import { startTelemetry } from "@/lib/Telemetry.layer"
+
 import { Root } from "./Root.component.tsx"
+
 import "./index.css"
 
 // Development only: hold a key and click any element to copy its component and source location for a coding agent.

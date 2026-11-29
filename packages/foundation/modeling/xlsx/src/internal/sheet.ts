@@ -7,7 +7,7 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
@@ -15,28 +15,32 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableList from "effect/MutableList"
 import * as MutableRef from "effect/MutableRef"
-import * as Order from "effect/Order"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { MAX_COLUMN, MAX_ROW, XlsxAddress, XlsxRange } from "../XlsxAddress.schema.ts"
+import type { XlsxValue } from "../XlsxCell.schema.ts"
 import {
   MAX_FORMULA_CHARS,
   XlsxBlank,
   XlsxBoolean,
   XlsxCell,
+  XlsxDate,
   XlsxError,
   XlsxErrorCode,
-  XlsxNumberFormat,
-  holdsSomething,
-  XlsxDate,
   XlsxNumber,
+  XlsxNumberFormat,
   XlsxText,
-  XlsxUnreadable
+  XlsxUnreadable,
+  holdsSomething
 } from "../XlsxCell.schema.ts"
-import type { XlsxValue } from "../XlsxCell.schema.ts"
+import type { XlsxFatal, XlsxLimit } from "../XlsxDiagnostic.schema.ts"
 import {
   BadAddress,
   DeclaredExtentWrong,
@@ -49,20 +53,19 @@ import {
   UnreadableCell,
   XlsxWarning
 } from "../XlsxDiagnostic.schema.ts"
-import type { XlsxFatal, XlsxLimit } from "../XlsxDiagnostic.schema.ts"
-import { MAX_SERIAL, XlsxSerial } from "../XlsxSerial.schema.ts"
+import type { XlsxReadOptions } from "../XlsxOptions.schema.ts"
 import { XlsxSheetOutline } from "../XlsxRead.schema.ts"
+import { MAX_SERIAL, XlsxSerial } from "../XlsxSerial.schema.ts"
 import { XlsxRow, XlsxSheetCount, XlsxSheetInfo } from "../XlsxWorkbook.schema.ts"
 import { stop } from "./container.ts"
-import type { XlsxReadOptions } from "../XlsxOptions.schema.ts"
-import { $XlsxId } from "./identity.ts"
 import { shifted } from "./formula.ts"
-import { isTrue, localName, unescaped } from "./ooxml.ts"
+import { $XlsxId } from "./identity.ts"
 import type { XmlEvent } from "./ooxml.ts"
+import { isTrue, localName, unescaped } from "./ooxml.ts"
 import { serialOf } from "./serial.ts"
 import { detached } from "./trusted.ts"
-import { generalStyle, styleOf } from "./workbookPart.ts"
 import type { StyleFormat } from "./workbookPart.ts"
+import { generalStyle, styleOf } from "./workbookPart.ts"
 
 /** A cell as a row holds it. */
 export type ReadCell = XlsxRow["cells"][number]

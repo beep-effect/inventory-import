@@ -2,8 +2,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
-import { blockFiles, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
+
 import { render } from "../src/Report.schema.ts"
+import { blockFiles, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const domain = 'import * as Domain from "@alchemy.run/domain"\n'

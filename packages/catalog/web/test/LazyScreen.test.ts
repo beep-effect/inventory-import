@@ -5,14 +5,17 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
+
 import * as React from "react"
 import * as ReactDOMStatic from "react-dom/static"
 import { vi } from "vitest"
-import { loadChunk } from "@inventory/client/Chunk"
+
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
+import { loadChunk } from "@inventory/client/Chunk"
 
 // The page's window, as far as the Reload button reaches: every reload it is asked for is kept.
 const page = vi.hoisted(() => {

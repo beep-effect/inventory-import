@@ -1,11 +1,13 @@
-import { StorageTwin } from "@inventory/ui/StorageTwin"
-import type { ReviewColumn } from "@inventory/review/ReviewTypes"
-import { assertDefined } from "@effect/vitest/utils"
-import { fixableBy } from "@inventory/review/ReviewDraft"
-// What a refresh brings back. The rules that would hurt if wrong: progress saved for one person in one organization is
-// never read for anyone else; the decisions and the undo history come back exactly as they were left; a draft that no
-// longer decodes is never shown half; and what this browser kept before the atoms kept it is still read.
+/**
+ * What a refresh brings back. The rules that would hurt if wrong: progress saved for one person in one organization is
+ * never read for anyone else; the decisions and the undo history come back exactly as they were left; a draft that no
+ * longer decodes is never shown half; and what this browser kept before the atoms kept it is still read.
+ *
+ * @packageDocumentation
+ */
+
 import { it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
@@ -14,22 +16,29 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { describe, expect, vi } from "vitest"
+
+import { throwInTest } from "@beep/test-throw"
+
 import { ReviewDecision } from "@inventory/review/ReviewDecision"
+import { fixableBy } from "@inventory/review/ReviewDraft"
 import { act, emptyState } from "@inventory/review/ReviewDraft"
-import { Problem, ReviewRow } from "@inventory/review/ReviewTypes"
+import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
+import { Problem, ReviewRow } from "@inventory/review/ReviewTypes"
 import {
-  progressKey,
-  restoredReview,
   SavedProgress,
   StoredFile,
-  storedReview,
-  StoredReview
+  StoredReview,
+  progressKey,
+  restoredReview,
+  storedReview
 } from "@inventory/review/SavedProgress"
 import { progressOf } from "@inventory/review/SavedProgressHook"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
+
 import { density } from "../src/Density.atoms.ts"
-import { throwInTest } from "@beep/test-throw"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

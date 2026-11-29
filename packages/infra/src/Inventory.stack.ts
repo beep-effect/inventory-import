@@ -11,29 +11,32 @@
  *
  * @packageDocumentation
  */
-import * as Cloudflare from "@alchemy.run/cloudflare"
-import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
-import ModelWorker, {
-  Collector,
-  ModelWorkerCollector,
-  ModelWorkerEnv,
-  modelWorkerEnv
-} from "@inventory/model-app/Worker"
-import * as Alchemy from "alchemy"
-import * as Secrets from "alchemy/Secrets"
-import * as Output from "alchemy/Output"
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { NonBlankSecret } from "./internal/Secret.ts"
+
+import * as Cloudflare from "@alchemy.run/cloudflare"
+import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
+import * as Alchemy from "alchemy"
+import * as Output from "alchemy/Output"
+import * as Secrets from "alchemy/Secrets"
+
+import ModelWorker, {
+  Collector,
+  ModelWorkerCollector,
+  ModelWorkerEnv,
+  modelWorkerEnv
+} from "@inventory/model-app/Worker"
+
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
@@ -41,14 +44,15 @@ import type { StagePlan } from "./Stage.schema.ts"
 import {
   accessEmailsFor,
   givenTestPassword,
-  telemetryFor,
   modelCollectorFor,
   modelKeyFor,
-  previewPasswordVariable,
-  testPasswordOf,
   planFor,
+  previewPasswordVariable,
+  telemetryFor,
+  testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
+import { NonBlankSecret } from "./internal/Secret.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,

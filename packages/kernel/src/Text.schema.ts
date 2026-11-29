@@ -4,8 +4,10 @@
  *
  * @packageDocumentation
  */
+
 import * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
+
 import { $KernelId } from "./internal/identity.ts"
 
 const $I = $KernelId.create("Text")

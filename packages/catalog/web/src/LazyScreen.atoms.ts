@@ -11,13 +11,17 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomSuspense } from "@effect/atom-react"
-import type { ChunkNotLoaded } from "@inventory/client/Chunk"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+
 import * as React from "react"
+
+import type { ChunkNotLoaded } from "@inventory/client/Chunk"
+
 import { NewerVersion } from "./NewerVersion.screen.tsx"
 
 /**

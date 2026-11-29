@@ -2,9 +2,10 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
-import { configSync } from "../src/commands/ConfigSync/ConfigSync.task.ts"
+
 import { Repo } from "../src/Repo.service.ts"
 import { syncSentence } from "../src/Sync.schema.ts"
+import { configSync } from "../src/commands/ConfigSync/ConfigSync.task.ts"
 import { cycle, lines } from "./support/sync.ts"
 import { json } from "./support/tree.ts"
 

@@ -1,12 +1,16 @@
-import * as O from "effect/Option"
-import { D1Binding } from "@beep/d1/D1"
-import { getMigrations } from "better-auth/db/migration"
+import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { expect, layer } from "@effect/vitest"
+
+import { getMigrations } from "better-auth/db/migration"
+
+import { D1Binding } from "@beep/d1/D1"
+
 import { authOptions } from "@inventory/access-host/AuthOptions"
+
 import { TestDatabase } from "./support/app.ts"
 
 // The migrations give Better Auth every table and column its configuration needs. Adding a plugin (or a field) to

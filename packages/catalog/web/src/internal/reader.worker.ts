@@ -4,25 +4,28 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as Match from "effect/Match"
-import { stringify } from "@inventory/ui/Json"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
 import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
-import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { stageTable, stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
-import { readSpreadsheet } from "./spreadsheet/read.ts"
-import type { ReadProgress } from "./spreadsheet/read.ts"
-import { ReadMessage, ReadRequest, ReaderCause } from "./protocol.ts"
+import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { ChunkNotLoaded } from "@inventory/client/Chunk"
 import { FileMoved } from "@inventory/client/File"
-import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
-import { stageTable, stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { stringify } from "@inventory/ui/Json"
+
+import { ReadMessage, ReadRequest, ReaderCause } from "./protocol.ts"
+import type { ReadProgress } from "./spreadsheet/read.ts"
+import { readSpreadsheet } from "./spreadsheet/read.ts"
 
 const post = (message: ReadMessage) => self.postMessage(message)
 

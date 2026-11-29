@@ -5,9 +5,9 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
-import { vi } from "vitest"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
@@ -16,6 +16,9 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+
+import { vi } from "vitest"
+
 import { referencesIn, secretNamesOf } from "@beep/infra/OpReferences"
 import { referencesWanted } from "@beep/infra/OpReferencesSecrets"
 import { planFor } from "@beep/infra/StagePlan"

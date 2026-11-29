@@ -8,20 +8,24 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
 import type { BetterAuthOptions } from "better-auth"
-import { HookRefused, hook } from "@beep/better-auth/Hooks"
-import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
-import * as Effect from "effect/Effect"
 import { verifyPassword } from "better-auth/crypto"
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
 import { organization } from "better-auth/plugins/organization"
 import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
-import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
+
+import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
+import { HookRefused, hook } from "@beep/better-auth/Hooks"
+
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
+import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 
 /**
  * The app's roles as organisation-plugin roles. An admin holds every plugin permission (the plugin's owner), so

@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import { newerVersion, reloadAction } from "@inventory/client/SayError"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"

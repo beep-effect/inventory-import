@@ -8,22 +8,24 @@
  *
  * @packageDocumentation
  */
+
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Stdio from "effect/Stdio"
-import { changedCheckArguments } from "./commands/Check/CheckChanged.schema.ts"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
+
+import { sayEnding } from "./Ending.rules.ts"
+import { Repo } from "./Repo.service.ts"
+import { rootCommand } from "./Root.command.ts"
+import { changedCheckArguments } from "./commands/Check/CheckChanged.schema.ts"
 import { Workstation } from "./commands/Infra/Workstation.service.ts"
 import { Vitest } from "./commands/Mutants/Vitest.service.ts"
 import { CheckedOutLive } from "./commands/Pr/CheckedOut.service.ts"
 import { GitHubLive } from "./commands/Pr/GitHub.service.ts"
 import { SessionSourcesLive } from "./commands/Pr/SessionSources.service.ts"
-import { sayEnding } from "./Ending.rules.ts"
-import { Repo } from "./Repo.service.ts"
-import { rootCommand } from "./Root.command.ts"
 
 /**
  * What every command runs with: the workstation's tools, vitest, GitHub and a session's sources (`pr`), the branch

@@ -1,14 +1,16 @@
-import * as O from "effect/Option"
 import { expect, it } from "@effect/vitest"
-import { betterAuth } from "better-auth"
-import { memoryAdapter } from "better-auth/adapters/memory"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Str from "effect/String"
-import * as S from "effect/Schema"
-import { vi } from "vitest"
-import { authOptions } from "@inventory/access-host/AuthOptions"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { betterAuth } from "better-auth"
+import { memoryAdapter } from "better-auth/adapters/memory"
+import { vi } from "vitest"
+
+import { authOptions } from "@inventory/access-host/AuthOptions"
 
 // The breach check (Have I Been Pwned) is a setting, PWNED_PASSWORD_CHECK. Off, sign-up never calls the service. On
 // and unreachable, sign-up is refused: the check fails closed, as the README says. The real service is asked in

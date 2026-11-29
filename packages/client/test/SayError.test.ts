@@ -4,13 +4,32 @@
  *
  * @packageDocumentation
  */
+
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
+import { it as effectIt } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
-import * as HttpApiError from "effect/http-api/HttpApiError"
-import * as A from "effect/Array"
-import * as S from "effect/Schema"
+import * as HttpServer from "effect/http/HttpServer"
+import type * as HttpServerError from "effect/http/HttpServerError"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import * as RpcClientError from "effect/rpc/RpcClientError"
+import * as Socket from "effect/socket/Socket"
+
+import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { describe, expect, it, vi } from "vitest"
+
+import { ChunkNotLoaded, loadChunk } from "@inventory/client/Chunk"
+import { FileMoved, fileBytes } from "@inventory/client/File"
+import { modelHttpClient } from "@inventory/client/Http"
 import {
   failureOf,
   installRejectionSentences,
@@ -23,23 +42,8 @@ import {
   toastCause,
   toastError
 } from "@inventory/client/SayError"
-import { ChunkNotLoaded, loadChunk } from "@inventory/client/Chunk"
-import { FileMoved, fileBytes } from "@inventory/client/File"
-import { BelowZero, CounterIds, CountingApi, CountingHost, judging, signing, TooHigh } from "./Counting.fixture"
-import { ConsistencyTimeout } from "@alchemy.run/domain/View"
-import { it as effectIt } from "@effect/vitest"
-import * as Cause from "effect/Cause"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
-import * as RpcClientError from "effect/rpc/RpcClientError"
-import * as Socket from "effect/socket/Socket"
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
-import * as HttpServer from "effect/http/HttpServer"
-import type * as HttpServerError from "effect/http/HttpServerError"
-import type * as Scope from "effect/Scope"
-import * as HttpServerResponse from "effect/http/HttpServerResponse"
-import { modelHttpClient } from "@inventory/client/Http"
+
+import { BelowZero, CounterIds, CountingApi, CountingHost, TooHigh, judging, signing } from "./Counting.fixture"
 
 // The catalog's model failure, as this package meets it: an error of another package, read by its tag alone. A stand-in
 // with its own constructor, since this package holds no contract.

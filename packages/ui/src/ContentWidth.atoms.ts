@@ -7,8 +7,13 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { identity } from "effect/Function"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -18,8 +23,19 @@ export const sidebarOpen = 256
 export const sidebarFolded = 48
 const drawerBelow = 768
 
+const SidebarPreference = S.String.pipe(
+  S.decodeTo(
+    S.Boolean,
+    SchemaTransformation.transform({
+      decode: (cookie) => !A.contains(Str.split("; ")(cookie), "sidebar_state=false"),
+      encode: (open) => (open ? "sidebar_state=true" : "sidebar_state=false")
+    })
+  )
+).annotate({ description: "The sidebar starts open unless the cookie text contains an exact closed preference." })
+const readSidebarPreference = S.decodeResult(SidebarPreference)
+
 /** Whether the sidebar was left open last time. The sidebar writes this cookie itself when it is toggled. */
-export const sidebarWasOpen = (): boolean => !A.contains(Str.split("; ")(document.cookie), "sidebar_state=false")
+export const sidebarWasOpen = (): boolean => Result.getOrThrowWith(readSidebarPreference(document.cookie), identity)
 
 /** The window's width, following it as it is resized. */
 export const windowWidth: Atom.Atom<number> = Atom.readable((get) => {

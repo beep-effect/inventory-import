@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -15,11 +16,14 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+
 import { vi } from "vitest"
+
 import { ChunkNotLoaded } from "@inventory/client/Chunk"
 import { FileMoved } from "@inventory/client/File"
-import { ReadMessage, ReaderCause } from "../src/internal/protocol.ts"
+
 import type { ReadRequest } from "../src/internal/protocol.ts"
+import { ReadMessage, ReaderCause } from "../src/internal/protocol.ts"
 
 // The worker's global scope: what it posts is what the page would receive, and each handler its module sets is kept.
 const scope = vi.hoisted(() => {

@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /** The categories an item may be filed under: the list the category column is checked against. */

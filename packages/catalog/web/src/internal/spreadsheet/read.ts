@@ -4,25 +4,29 @@
  *
  * @packageDocumentation
  */
-import * as Str from "effect/String"
-import { dual } from "effect/Function"
+
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import type { ReaderProgress } from "../protocol.ts"
-import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import * as Str from "effect/String"
+
 import { XlsxContainer } from "@beep/xlsx/XlsxDiagnostic"
-import { loadChunk } from "@inventory/client/Chunk"
-import type { ChunkNotLoaded } from "@inventory/client/Chunk"
-import { fileBytes } from "@inventory/client/File"
-import type { FileMoved } from "@inventory/client/File"
+
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk"
+import { loadChunk } from "@inventory/client/Chunk"
+import type { FileMoved } from "@inventory/client/File"
+import { fileBytes } from "@inventory/client/File"
+
+import type { ReaderProgress } from "../protocol.ts"
 
 /**
  * How far a read has got: rows of the file read so far, and how many it has (`exact` once counted; an estimate from

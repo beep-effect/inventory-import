@@ -7,17 +7,20 @@
  *
  * @packageDocumentation
  */
+
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import { loadChunk } from "@inventory/client/Chunk"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
-import * as Tracer from "effect/Tracer"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Tracer from "effect/Tracer"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+
+import { loadChunk } from "@inventory/client/Chunk"
+
 import { sendTraceContext, traceContextGate } from "./TraceContext.layer.ts"
 
 let tracer: Tracer.Tracer = Tracer.nativeTracer

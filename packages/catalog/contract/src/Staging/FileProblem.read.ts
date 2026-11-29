@@ -8,7 +8,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { FileProblem } from "./values/FileProblem.value.ts"
 
 // The wire side named, so the OpenAPI document holds the shape once as a `FileProblem` component, referenced from

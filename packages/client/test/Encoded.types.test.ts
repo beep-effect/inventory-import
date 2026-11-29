@@ -4,10 +4,13 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
+
 import type * as M0 from "@inventory/client/Chunk"
 import type * as M1 from "@inventory/client/File"
 import type * as M2 from "@inventory/client/MemberAtoms"
+
 import type * as M3 from "../src/internal/consistencyTimeout.schema.ts"
 
 describe("each written-out Encoded", () => {

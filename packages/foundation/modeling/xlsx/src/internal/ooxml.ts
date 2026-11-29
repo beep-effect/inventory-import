@@ -6,16 +6,18 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Xml from "effect/encoding/Xml"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import { DamagedXml, LimitExceeded } from "../XlsxDiagnostic.schema.ts"
+import * as Xml from "effect/encoding/Xml"
+
 import type { XlsxFatal } from "../XlsxDiagnostic.schema.ts"
+import { DamagedXml, LimitExceeded } from "../XlsxDiagnostic.schema.ts"
 import { stop } from "./container.ts"
 
 /** One event of a part's XML. */

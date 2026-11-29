@@ -5,12 +5,15 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
-import { loadChunk } from "@inventory/client/Chunk"
-import type { ChunkNotLoaded } from "@inventory/client/Chunk"
-import type { FileMoved } from "@inventory/client/File"
+
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk"
+import { loadChunk } from "@inventory/client/Chunk"
+import type { FileMoved } from "@inventory/client/File"
+
 import type { ReadSpreadsheetInput } from "./read.ts"
 
 export type { ReadProgress, ReadSpreadsheetInput } from "./read.ts"

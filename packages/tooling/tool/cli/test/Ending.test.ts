@@ -1,14 +1,15 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Cause from "effect/Cause"
-import * as CliError from "effect/cli/CliError"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as CliError from "effect/cli/CliError"
 import * as TestConsole from "effect/testing/TestConsole"
+
 import { CheckFailed, HookRefused, RepoError } from "../src/Cli.errors.ts"
-import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import { endingText, sayEnding } from "../src/Ending.rules.ts"
+import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 
 // What the CLI prints at its root when a run fails (src/Ending.rules.ts, before runMain, which prints nothing). The
 // claims that would hurt most if wrong: a failure no command names ends the run with exit 1 and no word, a defect is

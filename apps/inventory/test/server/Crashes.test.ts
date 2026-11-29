@@ -2,22 +2,25 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as Logger from "effect/Logger"
 import * as Str from "effect/String"
-import { OpenRouter } from "@beep/openrouter/OpenRouter"
+
 import type { AnswerSchema, ModelAnswer, OpenRouterShape } from "@beep/openrouter/OpenRouter"
+import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import type { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
-import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import type { ModelPrompt } from "@beep/openrouter/OpenRouterModel"
+import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
-import { inMemoryApp, noNetwork, send, TestFetch, testOrigin, testSettings } from "./support/app.ts"
+
+import { TestFetch, inMemoryApp, noNetwork, send, testOrigin, testSettings } from "./support/app.ts"
 
 // A crash leaves a record, and never reaches the response (decision "stack inside, none to the browser"). The claims
 // that would hurt most if wrong: a request to an app whose layer did not build is answered by the platform's own page,

@@ -9,17 +9,20 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
-import type * as Projection from "@alchemy.run/domain/Projection"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { ItemEvent } from "./events/ItemEvent.union.ts"
+
+import * as Domain from "@alchemy.run/domain"
+import type * as Projection from "@alchemy.run/domain/Projection"
+
+import { Item } from "./Item.aggregate.ts"
+import { ItemRow, ItemRowStore, ItemRowWrite, ReplacedCopy, WritePlace } from "./ItemRowStore.port.ts"
 import * as ItemCreated from "./events/ItemCreated.event.ts"
+import { ItemEvent } from "./events/ItemEvent.union.ts"
 import * as ItemRemoved from "./events/ItemRemoved.event.ts"
 import * as ItemReplaced from "./events/ItemReplaced.event.ts"
 import * as ItemRestored from "./events/ItemRestored.event.ts"
-import { Item } from "./Item.aggregate.ts"
-import { ItemRow, ItemRowStore, ItemRowWrite, ReplacedCopy, WritePlace } from "./ItemRowStore.port.ts"
 
 /**
  * **Details**

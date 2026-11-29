@@ -4,15 +4,18 @@
  *
  * @packageDocumentation
  */
+
 import * as Config from "effect/Config"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
-
-import * as S from "effect/Schema"
 import * as P from "effect/Predicate"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+
 import { PublicUrl } from "@beep/better-auth/BetterAuthConfig"
-import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
+
 import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
+import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
+
 import { testAccountPassword } from "./internal/TestAccounts.ts"
 
 /** An address setting: unset or blank is none, anything else must be an http(s) origin (`PublicUrl`). */

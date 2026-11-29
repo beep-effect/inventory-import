@@ -3,7 +3,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { MAX_COLUMN } from "@beep/xlsx/XlsxAddress"
 
 /** Excel's last column, XFD, from 0: a column's place in a file is never past it. The workbook reader's own bound. */

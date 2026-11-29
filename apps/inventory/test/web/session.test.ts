@@ -6,34 +6,39 @@
  *
  * @packageDocumentation
  */
-import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+
+import { RegistryContext } from "@effect/atom-react"
 import { describe, expect, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
-import { RegistryContext } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
-import { inNoOrganization, nobody, openPage, signedInAs, pageStart } from "./support/page.ts"
-import { dual } from "effect/Function"
-import type * as Scope from "effect/Scope"
+
+import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+
 import type { Query } from "@inventory/client/Api"
-import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
-import type { Member } from "@inventory/kernel/Member"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { Member } from "@inventory/kernel/Member"
+import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
+
+import { inNoOrganization, nobody, openPage, pageStart, signedInAs } from "./support/page.ts"
 
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })

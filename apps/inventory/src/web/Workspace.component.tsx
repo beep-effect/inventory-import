@@ -4,13 +4,30 @@
  *
  * @packageDocumentation
  */
-import * as React from "react"
+
+import { useAtomMount, useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
+import * as O from "effect/Option"
+import * as UrlParams from "effect/http/UrlParams"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
+
+import * as React from "react"
+
+import { session, sessionView } from "@inventory/access-web/Session"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { askBeforeLeaving, importViewShown } from "@inventory/catalog-web/Imports"
+import { KeptNotices } from "@inventory/catalog-web/KeptNotices"
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
-import { AppShell } from "@/components/app/AppShell.component"
-import { appPages, AppSidebar } from "@/components/app/AppSidebar.component"
-import type { AppPage } from "@/components/app/AppSidebar.component"
+import { importInAddress } from "@inventory/catalog-web/Route"
+import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
+import { sayError } from "@inventory/client/SayError"
+import { isNarrow } from "@inventory/ui/ContentWidth"
+import { contentBelow } from "@inventory/ui/ContentWidth"
+import { linkTo, location } from "@inventory/ui/Route"
+import { ReviewSkeleton, StepsSkeleton, TablePageSkeleton, UploadSkeleton, someColumns } from "@inventory/ui/Skeletons"
+import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -19,24 +36,11 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator
 } from "@inventory/ui/components/breadcrumb"
-import { ReviewSkeleton, someColumns, StepsSkeleton, TablePageSkeleton, UploadSkeleton } from "@inventory/ui/Skeletons"
-import { useAtomMount, useAtomRefresh, useAtomValue } from "@effect/atom-react"
-import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
-import { isNarrow } from "@inventory/ui/ContentWidth"
-import { sayError } from "@inventory/client/SayError"
-import { session, sessionView } from "@inventory/access-web/Session"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { importInAddress } from "@inventory/catalog-web/Route"
-import { KeptNotices } from "@inventory/catalog-web/KeptNotices"
-import { askBeforeLeaving, importViewShown } from "@inventory/catalog-web/Imports"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as UrlParams from "effect/http/UrlParams"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
-import * as Atom from "effect/reactivity/Atom"
-import { contentBelow } from "@inventory/ui/ContentWidth"
-import { linkTo, location } from "@inventory/ui/Route"
+
+import { AppShell } from "@/components/app/AppShell.component"
+import type { AppPage } from "@/components/app/AppSidebar.component"
+import { AppSidebar, appPages } from "@/components/app/AppSidebar.component"
 
 // Each page is its own chunk, fetched when it is first opened: the shell loads without the review table, the
 // spreadsheet reader or the other pages.

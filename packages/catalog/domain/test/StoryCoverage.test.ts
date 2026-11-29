@@ -13,10 +13,13 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Str from "effect/String"
+
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+
 import groupStories from "./Group.story.test.ts?raw"
 import itemStories from "./Item.story.test.ts?raw"
 import reviewStories from "./Review.story.test.ts?raw"

@@ -7,9 +7,7 @@
  *
  * @packageDocumentation
  */
-import { D1Binding } from "@beep/d1/D1"
-import type { D1 } from "@beep/d1/D1"
-import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -21,34 +19,33 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Str from "effect/String"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as DevTools from "effect/devtools/DevTools"
-import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
+import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import type * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServer from "effect/http/HttpServer"
-import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
-import { actingAs, directoryFollowing, HeaderIdentity, HeaderSessions } from "@inventory/access-host/AccessTest"
+import type * as SqlClient from "effect/sql/SqlClient"
+
+import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
+
+import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
+import type { D1 } from "@beep/d1/D1"
+import { D1Binding } from "@beep/d1/D1"
+import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+import { OpenRouter } from "@beep/openrouter/OpenRouter"
+import { ModelId } from "@beep/openrouter/OpenRouterModel"
+import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+
+import { HeaderIdentity, HeaderSessions, actingAs, directoryFollowing } from "@inventory/access-host/AccessTest"
 import { accessServices } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
-import { Activity } from "@inventory/kernel/Activity"
-import { ActivityId } from "@inventory/kernel/Ids"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
-import { OpenRouter } from "@beep/openrouter/OpenRouter"
-import { ModelId } from "@beep/openrouter/OpenRouterModel"
-import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
-import { makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
-import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
-import { Handlers } from "../../../src/server/App.handlers.ts"
-import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import {
   AssistantLogMemory,
   CatalogMemoryRef,
@@ -56,20 +53,30 @@ import {
   ItemStoreMemory,
   SuggestionStoreMemory
 } from "@inventory/catalog-domain/Catalog.memory"
-import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type * as SqlClient from "effect/sql/SqlClient"
+import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
+import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
+import { Activity } from "@inventory/kernel/Activity"
+import { ActivityId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
+
+import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
+import { Handlers } from "../../../src/server/App.handlers.ts"
+import { makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
 
 /** What a stand-in store may build on: the real store, or the test database itself (a store of its own on it). */
 type StoreNeeds = ImportStore | D1 | SqlClient.SqlClient
-import * as Observability from "../../../src/server/Observability.layer.ts"
-import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
-import { ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
-import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { dual } from "effect/Function"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import type * as HttpApiTest from "effect/http-api/HttpApiTest"
+
+import { testAccountPassword } from "@inventory/access-host/TestAccounts"
+
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
+import { ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
+import * as Observability from "../../../src/server/Observability.layer.ts"
+import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
 
 const migrations = new URL("../../../migrations/", import.meta.url)
 // The two test organizations and their people: a seed, not a migration, so a production database starts empty.

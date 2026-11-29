@@ -3,14 +3,18 @@
  *
  * @packageDocumentation
  */
-import { makeBetterAuthClient } from "@beep/better-auth/Client"
-import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
-import { betterAuth } from "better-auth"
-import { memoryAdapter } from "better-auth/adapters/memory"
-import { organization } from "better-auth/plugins/organization"
+
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
+
+import { betterAuth } from "better-auth"
+import { memoryAdapter } from "better-auth/adapters/memory"
+import { organization } from "better-auth/plugins/organization"
+
+import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { makeBetterAuthClient } from "@beep/better-auth/Client"
+
 import { makeBrowserClient } from "../../src/internal/browserClient.ts"
 
 export const origin = "http://localhost"

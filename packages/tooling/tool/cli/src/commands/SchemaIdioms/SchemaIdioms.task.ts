@@ -10,21 +10,22 @@ import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { mapFileError } from "../IdiomIndex/IdiomIndex.errors.ts"
-import { IdiomIndexDirectory } from "../IdiomIndex/IdiomIndex.schema.ts"
 import type { IdiomIndexDrift, IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+import { IdiomIndexDirectory } from "../IdiomIndex/IdiomIndex.schema.ts"
 import { diffIdiomIndexDirectory, writeIdiomIndexDirectory } from "../IdiomIndex/IdiomIndex.task.ts"
-import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
 import { schemaIdiomHints } from "./SchemaIdiomHints.rules.ts"
+import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
+import type { SchemaIdiomsLookupTopic } from "./SchemaIdioms.schema.ts"
 import {
+  SCHEMA_INDEX_DIRECTORY,
   lookupSliceFile,
   renderSchemaIdiomHints,
-  renderSchemaIndexFiles,
-  SCHEMA_INDEX_DIRECTORY
+  renderSchemaIndexFiles
 } from "./SchemaIdiomsRender.rules.ts"
-import type { RepoError } from "../../Cli.errors.ts"
-import type { SchemaIdiomsLookupTopic } from "./SchemaIdioms.schema.ts"
 
 const schemaIndexDirectory = (repoRoot: string): IdiomIndexDirectory =>
   IdiomIndexDirectory.make({ repoRoot, directory: SCHEMA_INDEX_DIRECTORY })

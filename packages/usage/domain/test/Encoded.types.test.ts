@@ -4,10 +4,13 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
+
 import type * as M0 from "@inventory/usage-domain/Actor/Actor.context"
-import type * as M1 from "../src/Allowance/Allowance.state.ts"
 import type * as M2 from "@inventory/usage-domain/Allowance/AllowanceToday.view"
+
+import type * as M1 from "../src/Allowance/Allowance.state.ts"
 import type * as M3 from "../src/values/IdText.value.ts"
 
 describe("each written-out Encoded", () => {

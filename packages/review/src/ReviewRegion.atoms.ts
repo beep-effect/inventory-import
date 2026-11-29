@@ -6,32 +6,32 @@
  *
  * @packageDocumentation
  */
-import { CountStart, FacetStart } from "./internal/CountStart.schema.ts"
-import { ReviewText } from "./internal/ReviewText.rules.ts"
-import { AtomContext } from "./internal/atomContext.adapter.ts"
-import { TotalCells } from "./ReviewDraft.rules.ts"
-import { refCallback } from "./internal/browser.ts"
-import { CellMark } from "./ReviewRegion.schema.ts"
-import type { Act, Entry } from "./ReviewRegion.schema.ts"
+
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
-import { createColumnHelper } from "@tanstack/react-table"
-import type { Table } from "@tanstack/react-table"
-import * as Effect from "effect/Effect"
-import * as Str from "effect/String"
 import * as A from "effect/Array"
-import * as Order from "effect/Order"
+import * as Effect from "effect/Effect"
 import { dual, identity, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import type { Table } from "@tanstack/react-table"
+import { createColumnHelper } from "@tanstack/react-table"
 import { toast } from "sonner"
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+
 import { contentWidth } from "@inventory/ui/ContentWidth"
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+
+import { Density, density } from "./Density.atoms.ts"
+import type { Action } from "./ReviewDraft.rules.ts"
+import { TotalCells } from "./ReviewDraft.rules.ts"
 import {
   appliedGroups,
   count,
@@ -44,6 +44,7 @@ import {
   waitingGroups,
   workList
 } from "./ReviewDraft.rules.ts"
+import type { Act, Entry } from "./ReviewRegion.schema.ts"
 import type {
   Counts,
   FilterId,
@@ -57,13 +58,16 @@ import type {
   RowView
 } from "./ReviewRegion.schema.ts"
 import type { RowAction } from "./ReviewRegion.schema.ts"
-import type { Action } from "./ReviewDraft.rules.ts"
+import { CellMark } from "./ReviewRegion.schema.ts"
 import { reviewWords } from "./ReviewWords.data.ts"
-import { Density, density } from "./Density.atoms.ts"
-import { regionLayout } from "./internal/parts.tsx"
-import type { Layout } from "./internal/parts.tsx"
+import { CountStart, FacetStart } from "./internal/CountStart.schema.ts"
+import { ReviewText } from "./internal/ReviewText.rules.ts"
+import { AtomContext } from "./internal/atomContext.adapter.ts"
 import type { Stop, Wanted } from "./internal/atoms/moves.ts"
 import { makeRegionTable } from "./internal/atoms/regionTable.ts"
+import { refCallback } from "./internal/browser.ts"
+import type { Layout } from "./internal/parts.tsx"
+import { regionLayout } from "./internal/parts.tsx"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied

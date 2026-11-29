@@ -4,20 +4,23 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
-import * as Alchemy from "alchemy"
-import { AlchemyContext } from "alchemy/AlchemyContext"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
+
+import * as Alchemy from "alchemy"
+import { AlchemyContext } from "alchemy/AlchemyContext"
+
 import GitHubStack from "@beep/infra/GitHub"
 import { InfraStage, NotOnThisMachine, StageNotDeployed } from "@beep/infra/InfraStage"
-import InventoryDevStack from "@beep/infra/InventoryDev"
 import InventoryStack from "@beep/infra/Inventory"
+import InventoryDevStack from "@beep/infra/InventoryDev"
 import { UnknownStage } from "@beep/infra/StagePlan"
 
 /** What building the service gives for a stage of this name: its plan, or how the deploy stops. */

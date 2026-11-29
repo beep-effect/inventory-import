@@ -1,4 +1,5 @@
 /** The shipped primitive schemas and the field names that suggest richer schemas. @packageDocumentation */
+
 import { SchemaIdiomTell, SchemaPrimitiveHead } from "./SchemaIdiomHints.schema.ts"
 
 /**

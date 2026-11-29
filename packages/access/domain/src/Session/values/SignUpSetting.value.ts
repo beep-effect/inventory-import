@@ -3,12 +3,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
-import { SignUpRule } from "./SignUpRule.value.ts"
+
 import { $AccessDomainId } from "../../internal/identity.ts"
+import { SignUpRule } from "./SignUpRule.value.ts"
 
 // The identifiers keep the subject they had in SignUp.rules.ts: the annotations read "Session/SignUp".
 const $I = $AccessDomainId.create("Session/SignUp")

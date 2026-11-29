@@ -1,11 +1,11 @@
-import {
-  lookupSliceFile,
-  renderSchemaIdiomHintMessage,
-  renderSchemaIdiomHints,
-  renderSchemaIndexFiles,
-  shortTypeText,
-  sliceOfEntry
-} from "../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
+import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as SemVer from "effect/SemVer"
+import * as Str from "effect/String"
+
+import { SchemaIdiomHint } from "../src/commands/SchemaIdioms/SchemaIdiomHints.schema.ts"
 import {
   SchemaGetterEntry,
   SchemaIdiomsLookupTopic,
@@ -14,13 +14,14 @@ import {
   SchemaIndexCodec,
   SchemaIndexCombinator
 } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
-import { SchemaIdiomHint } from "../src/commands/SchemaIdioms/SchemaIdiomHints.schema.ts"
-import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as SemVer from "effect/SemVer"
-import * as Str from "effect/String"
+import {
+  lookupSliceFile,
+  renderSchemaIdiomHintMessage,
+  renderSchemaIdiomHints,
+  renderSchemaIndexFiles,
+  shortTypeText,
+  sliceOfEntry
+} from "../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
 
 const codec = (name: string, decoded: string, encoded: string, summary: O.Option<string>) =>
   SchemaIndexCodec.make({ name, decoded, encoded, summary, category: O.some("schemas") })

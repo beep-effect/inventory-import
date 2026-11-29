@@ -20,13 +20,20 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
+import { refCallbacks, refCallbacksSentence } from "../src/commands/Laws/RefCallbacks.check.ts"
+import { tags, tagsSentence } from "../src/commands/Laws/Tags.check.ts"
 import {
+  Unread,
   budgetOf,
   maxBrackets,
   maxChain,
@@ -36,19 +43,14 @@ import {
   maxSteps,
   refsStepsPerCharacter,
   tagsStepsPerCharacter,
-  Unread,
-  unreadable,
-  unreadSentence
+  unreadSentence,
+  unreadable
 } from "../src/commands/Laws/internal/budget.ts"
 import { linesOf } from "../src/commands/Laws/internal/lines.ts"
 import { readScreen } from "../src/commands/Laws/internal/refCallbacksCode.ts"
 import { readTags } from "../src/commands/Laws/internal/tagsCode.ts"
 import { readTry } from "../src/commands/Laws/internal/tryCode.ts"
-import { refCallbacks, refCallbacksSentence } from "../src/commands/Laws/RefCallbacks.check.ts"
-import { tags, tagsSentence } from "../src/commands/Laws/Tags.check.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
-import { inTree, printed } from "./support/tree.ts"
+import type { Shape } from "./support/shapes.ts"
 import {
   chainRefShapes,
   chainTagShapes,
@@ -67,7 +69,7 @@ import {
   whyOf,
   within
 } from "./support/shapes.ts"
-import type { Shape } from "./support/shapes.ts"
+import { inTree, printed } from "./support/tree.ts"
 
 describe("a law ends on any file within its budget, judged or refused in words", () => {
   it.each(R.toEntries(tagShapes))("the tags law: %s", (name, shape) => {

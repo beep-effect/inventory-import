@@ -4,12 +4,14 @@
  *
  * @packageDocumentation
  */
-import type * as Prove from "@alchemy.run/domain/Prove"
+
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
+import type * as Prove from "@alchemy.run/domain/Prove"
 
 /**
  * The parts of a rendered report that say something is wrong: its first line, then each rule that is not proved with

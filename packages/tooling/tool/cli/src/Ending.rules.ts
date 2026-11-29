@@ -9,14 +9,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as CliError from "effect/cli/CliError"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as CliError from "effect/cli/CliError"
+
 import { CheckFailed, HookRefused, RepoError } from "./Cli.errors.ts"
 import { CheckRunFailed } from "./commands/Check/CheckSummary.schema.ts"
 

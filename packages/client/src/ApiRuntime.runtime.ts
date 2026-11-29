@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import type * as Fiber from "effect/Fiber"
@@ -13,7 +14,9 @@ import { dual } from "effect/Function"
 import type * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Schedule from "effect/Schedule"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+
 import { RequestId } from "@inventory/kernel/Ids"
+
 import { isTransient } from "./SayError.rules.ts"
 
 /** Runs one program against the API as a Promise, for what runs outside an atom; a typed API error rejects as itself. */

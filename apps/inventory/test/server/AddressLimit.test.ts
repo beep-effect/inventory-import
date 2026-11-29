@@ -7,21 +7,24 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+
 import { TooManyRequests } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+
 import { openApiPath } from "../../src/api/v1/Api.contract.ts"
+import type { AddressLimitShape } from "../../src/server/AddressLimit.service.ts"
 import {
   AddressLimit,
+  CounterFailed,
   addressLimit,
   counted,
-  CounterFailed,
   windowSeconds
 } from "../../src/server/AddressLimit.service.ts"
-import { inMemoryAppLimited, noNetwork, send, TestFetch, testSettings } from "./support/app.ts"
-import type { AddressLimitShape } from "../../src/server/AddressLimit.service.ts"
+import { TestFetch, inMemoryAppLimited, noNetwork, send, testSettings } from "./support/app.ts"
 
 // The coarse limit in front of sign-in, sign-up and the model's endpoints (src/server/AddressLimit.service.ts), through the
 // Worker's own fetch on in-memory storage. The counter here is a stand-in that lets two requests of a key through

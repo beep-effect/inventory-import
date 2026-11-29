@@ -10,6 +10,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -20,6 +21,7 @@ import * as Headers from "effect/http/Headers"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+
 import { TooManyRequests } from "@inventory/kernel/AccessError"
 
 /** How many counted requests one address may send in `windowSeconds`. The binding holds the same two numbers. */

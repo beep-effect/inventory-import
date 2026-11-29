@@ -3,10 +3,12 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { StagePassword } from "@inventory/access-host/Config"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
+
+import { StagePassword } from "@inventory/access-host/Config"
 
 const runs = { arbitrary: { runs: 50 } }
 
