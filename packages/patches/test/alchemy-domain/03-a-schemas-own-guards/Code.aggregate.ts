@@ -1,10 +1,20 @@
-// A code kept only when a pattern allows it. The prover does not read a pattern, so it cannot say what `Schema.is`
-// answers here, and has to say so: a rule that rests on the answer is "not supported", never proved.
+/**
+ * A code kept only when a pattern allows it. The prover does not read a pattern, so it cannot say what `Schema.is`
+ * answers here, and has to say so: a rule that rests on the answer is "not supported", never proved.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
 
 /** A code of capital letters. */
 export const Capitals = S.String.check(S.isPattern(/^[A-Z]+$/))
+/** A code of capital letters, as code holds it. */
+export type Capitals = typeof Capitals.Type
+/** `Capitals` on the wire. */
+export declare namespace Capitals {
+  export type Encoded = string
+}
 
 /** A code was kept. */
 export class Kept extends Domain.Event("Kept", { code: S.String }) {}

@@ -1,6 +1,10 @@
-// What reading an uploaded spreadsheet (.csv or .xlsx) needs beside the table it produces (`SpreadsheetTable` and
-// its parts, in values/): how a cell's left-out keys are read, and how large a file may be. Every way reading can fail
-// is a `FileProblem` (FileProblem.ts): what is wrong with the file and what to do, data the screen shows.
+/**
+ * What reading an uploaded spreadsheet (.csv or .xlsx) needs beside the table it produces (`SpreadsheetTable` and
+ * its parts, in values/): how a cell's left-out keys are read, and how large a file may be. Every way reading can fail
+ * is a `FileProblem` (FileProblem.ts): what is wrong with the file and what to do, data the screen shows.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import type { Cell } from "./values/Cell.value.ts"
 

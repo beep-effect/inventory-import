@@ -1,4 +1,8 @@
-// A column's id as a table names it, which every change the table assistant answers with names.
+/**
+ * A column's id as a table names it, which every change the table assistant answers with names.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** A column's id as the table names it, for example "unit". Checked against the request's catalog before use. */

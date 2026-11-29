@@ -1,8 +1,12 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
-// The table's page, order, search and filters live in the address (`urlState`) or in atoms of this table's own, and a
-// typed filter waits for a pause in an atom's timer. The rule this file protects: a change reads the state as it is
-// now (the registry), never as the last draw saw it, so two changes in one tick both land and the address after a
-// sort, a filter or a page is what it was when this was React state.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * The table's page, order, search and filters live in the address (`urlState`) or in atoms of this table's own, and a
+ * typed filter waits for a pause in an atom's timer. The rule this file protects: a change reads the state as it is
+ * now (the registry), never as the last draw saw it, so two changes in one tick both land and the address after a
+ * sort, a filter or a page is what it was when this was React state.
+ *
+ * @packageDocumentation
+ */
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import { functionalUpdate, useTable } from "@tanstack/react-table"
 import type {

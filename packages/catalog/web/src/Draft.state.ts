@@ -1,26 +1,30 @@
-// The review's draft for one import, as one pure transition. It says what to send and what to ask; it sends and asks
-// nothing itself, so every ordering of what can happen is tested without a server. The model it is built on:
-//
-// 1. What is sent is what the person did. A save and a confirm carry the rows the person changed here and nothing else;
-//    the server's picture is something the screen follows, never the base a difference is worked out from. A confirm
-//    names the revision of the picture the screen holds, and is refused when the draft is at another.
-// 2. The server decides whether a row that waited may be written. A row that waited (its save failed, it was kept
-//    across a reload, a closed tab kept it, the person picked it on a line, somebody saved since it was pressed) goes
-//    with `over`: the decisions this tab knows the server may hold of it. The server writes it only while it holds one
-//    of them, and names it decided since otherwise. So nothing is asked before a row goes, and no picture is judged
-//    first. A press that never waited goes without `over`: the last one stands.
-// 3. What the server may hold of a row (`Side.seen`) is what it was known to hold when the person began deciding it,
-//    then each decision of hers that was sent and whose fate is not known. An answer trims that to what it stored.
-// 4. An answer belongs to its save or confirm by the id it was sent with. One of another id settles nothing here; what
-//    it proves of the server is still used.
-// 5. A decision of the person's is on the server, waiting (`unsent`, or on its way in `flight`), a side of its row's
-//    line, or named. A row has a line while more than one answer of it is alive (this tab's, each closed tab's, and
-//    what the server holds when that is none of them) or the server refused one. Every line comes from one rule
-//    (`lined`), run after everything that happens: a side the server comes to hold goes, what somebody decided since is
-//    said as theirs, and a line with nothing left to ask goes, its one decision waiting again.
-// 6. A column matched again takes back what was decided before it, and the server judges that by the one revision a row
-//    names. Each part of a decision keeps the revision it was made on; a row with parts from before and after a match is
-//    sent as its older parts first, so the server judges them on their own revision, and whole once that is answered.
+/**
+ * The review's draft for one import, as one pure transition. It says what to send and what to ask; it sends and asks
+ * nothing itself, so every ordering of what can happen is tested without a server. The model it is built on:
+ *
+ * 1. What is sent is what the person did. A save and a confirm carry the rows the person changed here and nothing else;
+ *    the server's picture is something the screen follows, never the base a difference is worked out from. A confirm
+ *    names the revision of the picture the screen holds, and is refused when the draft is at another.
+ * 2. The server decides whether a row that waited may be written. A row that waited (its save failed, it was kept
+ *    across a reload, a closed tab kept it, the person picked it on a line, somebody saved since it was pressed) goes
+ *    with `over`: the decisions this tab knows the server may hold of it. The server writes it only while it holds one
+ *    of them, and names it decided since otherwise. So nothing is asked before a row goes, and no picture is judged
+ *    first. A press that never waited goes without `over`: the last one stands.
+ * 3. What the server may hold of a row (`Side.seen`) is what it was known to hold when the person began deciding it,
+ *    then each decision of hers that was sent and whose fate is not known. An answer trims that to what it stored.
+ * 4. An answer belongs to its save or confirm by the id it was sent with. One of another id settles nothing here; what
+ *    it proves of the server is still used.
+ * 5. A decision of the person's is on the server, waiting (`unsent`, or on its way in `flight`), a side of its row's
+ *    line, or named. A row has a line while more than one answer of it is alive (this tab's, each closed tab's, and
+ *    what the server holds when that is none of them) or the server refused one. Every line comes from one rule
+ *    (`lined`), run after everything that happens: a side the server comes to hold goes, what somebody decided since is
+ *    said as theirs, and a line with nothing left to ask goes, its one decision waiting again.
+ * 6. A column matched again takes back what was decided before it, and the server judges that by the one revision a row
+ *    names. Each part of a decision keeps the revision it was made on; a row with parts from before and after a match is
+ *    sent as its older parts first, so the server judges them on their own revision, and whole once that is answered.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"

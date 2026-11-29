@@ -1,5 +1,9 @@
-// Compile-only (report 14 section 6.6): each call under a directive must stay a type error, or the unused directive
-// fails the type-check. Not a `*.test.ts` file, so Vitest never collects it; `tsconfig.test.json` compiles it.
+/**
+ * Compile-only (report 14 section 6.6): each call under a directive must stay a type error, or the unused directive
+ * fails the type-check. Not a `*.test.ts` file, so Vitest never collects it; `tsconfig.test.json` compiles it.
+ *
+ * @packageDocumentation
+ */
 import { aboutClass, aboutPath, aboutProperty, aboutScheme } from "@inventory/kernel/TermsPointer"
 
 const node = { property: "inv:grantedTo", reverse: true, node: "inv:Grant" } as const

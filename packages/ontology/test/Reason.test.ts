@@ -1,7 +1,11 @@
-// Gate 9's checks, on a machine written for each case (report 14 section 6.9): the gate fails, never skips, when no
-// Java of the pinned version is installed, when the jar cannot be fetched and when its bytes are not the approved
-// ones, and it fails when a run does not come to what it must. No Java and no jar is used here: the real run is the
-// package's `reason` task, in `bun run check:full`.
+/**
+ * Gate 9's checks, on a machine written for each case (report 14 section 6.9): the gate fails, never skips, when no
+ * Java of the pinned version is installed, when the jar cannot be fetched and when its bytes are not the approved
+ * ones, and it fails when a run does not come to what it must. No Java and no jar is used here: the real run is the
+ * package's `reason` task, in `bun run check:full`.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -29,6 +33,7 @@ import {
   JavaFound,
   RobotResult
 } from "../src/Reason.service.ts"
+import type { MachineShape, RobotLock } from "../src/Reason.service.ts"
 import { linesOf } from "../src/Graph.schema.ts"
 import { threadHandWritten } from "../src/Thread.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"
@@ -67,7 +72,18 @@ const honest = (command: "validate-profile" | "reason", document: string): Robot
   command === "reason" && A.some(refusedFiles, (text) => Str.includes(text)(document)) ? inconsistent : fine
 
 /** Runs the gate on the machine of one case; answers what it came to, each call ROBOT got, and the fetches. */
-const gate = Effect.fn("gate")(function* (asked: Case) {
+const gate = Effect.fn("gate")(function* (asked: Case): Effect.fn.Return<
+  {
+    readonly result: Result.Result<
+      ReadonlyArray<string>,
+      S.SchemaError | JavaNotPinned | JarNotFetched | JarNotPinned | RunRefused
+    >
+    readonly calls: ReadonlyArray<string>
+    readonly fetches: ReadonlyArray<string>
+    readonly pin: RobotLock
+  },
+  S.SchemaError
+> {
   const pin = yield* robotPin
   const approved = JarFound.make({ sha256: pin.sha256, bytes: pin.bytes })
   // What a case leaves out is the machine that passes: both Javas, the approved jar, a fetch that works, honest ROBOT.
@@ -81,21 +97,28 @@ const gate = Effect.fn("gate")(function* (asked: Case) {
   }
   const calls = yield* Ref.make<ReadonlyArray<string>>([])
   const fetches = yield* Ref.make<ReadonlyArray<string>>([])
-  const machine = Machine.of({
-    javas: Effect.succeed(given.javas),
-    jar: Effect.map(Ref.get(fetches), (made) => (A.isReadonlyArrayEmpty(made) ? given.jar : given.fetched)),
-    fetch: Effect.fnUntraced(function* (url: string) {
-      yield* O.match(given.fetchFails, {
-        onNone: () => Effect.void,
-        onSome: (reason) => Effect.fail(JarNotFetched.make({ url, reason }))
-      })
-      yield* Ref.update(fetches, A.append(url))
-    }),
-    robot: Effect.fnUntraced(function* ({ command, document, java }) {
-      yield* Ref.update(calls, A.append(`${java} ${command}`))
-      return given.robot(command, document)
+  const javas: MachineShape["javas"] = Effect.succeed(given.javas)
+  const jar: MachineShape["jar"] = Effect.map(Ref.get(fetches), (made) =>
+    A.isReadonlyArrayEmpty(made) ? given.jar : given.fetched
+  )
+  const fetch: MachineShape["fetch"] = Effect.fnUntraced(function* (
+    url: string
+  ): Effect.fn.Return<void, JarNotFetched> {
+    yield* O.match(given.fetchFails, {
+      onNone: () => Effect.void,
+      onSome: (reason) => Effect.fail(JarNotFetched.make({ url, reason }))
     })
+    yield* Ref.update(fetches, A.append(url))
   })
+  const robot: MachineShape["robot"] = Effect.fnUntraced(function* ({
+    command,
+    document,
+    java
+  }): Effect.fn.Return<RobotResult> {
+    yield* Ref.update(calls, A.append(`${java} ${command}`))
+    return given.robot(command, document)
+  })
+  const machine = Machine.of({ javas, jar, fetch, robot })
   const result = yield* Effect.result(Effect.provideService(reason(), Machine, machine))
   return { result, calls: yield* Ref.get(calls), fetches: yield* Ref.get(fetches), pin }
 })

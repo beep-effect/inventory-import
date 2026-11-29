@@ -1,5 +1,9 @@
-// The table assistant's one trace: an audit line when a model answered. It changes nothing else, so this port has
-// one method and no read.
+/**
+ * The table assistant's one trace: an audit line when a model answered. It changes nothing else, so this port has
+ * one method and no read.
+ *
+ * @packageDocumentation
+ */
 import type { Activity } from "@inventory/kernel/Activity"
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"

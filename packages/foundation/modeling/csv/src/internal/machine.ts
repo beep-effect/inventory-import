@@ -1,9 +1,14 @@
-// The only CSV parser in the package: a push machine. `push(state, chunk)` reads one chunk and returns the next state
-// with the records and findings the chunk completed; `end(state)` flushes the last record. Splitting the input
-// anywhere gives the same records and findings (the chunk-invariance law in Csv.property.test.ts). Inside one chunk
-// the state lives in local variables, for speed; a `MachineState` value is built only at the chunk's end. Engine code
-// never imports the `Csv` facade: it returns findings as schema values and the facade decides what fails.
+/**
+ * The only CSV parser in the package: a push machine. `push(state, chunk)` reads one chunk and returns the next state
+ * with the records and findings the chunk completed; `end(state)` flushes the last record. Splitting the input
+ * anywhere gives the same records and findings (the chunk-invariance law in Csv.property.test.ts). Inside one chunk
+ * the state lives in local variables, for speed; a `MachineState` value is built only at the chunk's end. Engine code
+ * never imports the `Csv` facade: it returns findings as schema values and the facade decides what fails.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import type * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableList from "effect/MutableList"
@@ -32,6 +37,7 @@ import {
   CsvRaggedRule,
   CsvTrimRule
 } from "../CsvOptions.schema.ts"
+import type { CsvLimits } from "../CsvOptions.schema.ts"
 import { CsvIndex, CsvRecordEnd, CsvTextSpan } from "../CsvPosition.schema.ts"
 import { CsvCell, CsvRecord } from "../CsvTable.schema.ts"
 import { $CsvId } from "./identity.ts"
@@ -44,20 +50,48 @@ const $I = $CsvId.create("internal/machine")
 export class FieldStart extends S.Opaque<FieldStart, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("fieldStart") }).pipe($I.annoteSchema("FieldStart", { description: "Before a field" }))
 ) {}
+
+/** `FieldStart` on the wire. */
+export declare namespace FieldStart {
+  export interface Encoded {
+    readonly mode: "fieldStart"
+  }
+}
 /** Inside a field that did not start with a quote. */
 export class Unquoted extends S.Opaque<Unquoted, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("unquoted") }).pipe($I.annoteSchema("Unquoted", { description: "Inside an unquoted field" }))
 ) {}
+
+/** `Unquoted` on the wire. */
+export declare namespace Unquoted {
+  export interface Encoded {
+    readonly mode: "unquoted"
+  }
+}
 /** Inside a quoted field. */
 export class Quoted extends S.Opaque<Quoted, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("quoted") }).pipe($I.annoteSchema("Quoted", { description: "Inside a quoted field" }))
 ) {}
+
+/** `Quoted` on the wire. */
+export declare namespace Quoted {
+  export interface Encoded {
+    readonly mode: "quoted"
+  }
+}
 /** Just after a quote inside a quoted field: it closes the field or starts a doubled quote. */
 export class QuoteInQuoted extends S.Opaque<QuoteInQuoted, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("quoteInQuoted") }).pipe(
     $I.annoteSchema("QuoteInQuoted", { description: "Just after a quote inside a quoted field" })
   )
 ) {}
+
+/** `QuoteInQuoted` on the wire. */
+export declare namespace QuoteInQuoted {
+  export interface Encoded {
+    readonly mode: "quoteInQuoted"
+  }
+}
 /** Spaces after a closing quote; a delimiter or line break next drops them (papaparse's rule). */
 export class AfterQuoteSpaces extends S.Opaque<AfterQuoteSpaces, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -66,12 +100,30 @@ export class AfterQuoteSpaces extends S.Opaque<AfterQuoteSpaces, { readonly bran
   }).pipe($I.annoteSchema("AfterQuoteSpaces", { description: "Spaces after a closing quote" }))
 ) {}
 
+/** `AfterQuoteSpaces` on the wire. */
+export declare namespace AfterQuoteSpaces {
+  export interface Encoded {
+    readonly mode: "afterQuoteSpaces"
+    readonly spaces: CsvIndex.Encoded
+  }
+}
+
 /** Where the machine is inside a record. */
 const Mode = LiteralKit(["fieldStart", "unquoted", "quoted", "quoteInQuoted", "afterQuoteSpaces"])
 export const MachineMode = Mode.mapMembers(() =>
   Tuple.make(FieldStart, Unquoted, Quoted, QuoteInQuoted, AfterQuoteSpaces)
 ).pipe(S.toTaggedUnion("mode"), $I.annoteSchema("MachineMode", { description: "Where the machine is in a record" }))
 export type MachineMode = typeof MachineMode.Type
+
+/** `MachineMode` on the wire. */
+export declare namespace MachineMode {
+  export type Encoded =
+    | FieldStart.Encoded
+    | Unquoted.Encoded
+    | Quoted.Encoded
+    | QuoteInQuoted.Encoded
+    | AfterQuoteSpaces.Encoded
+}
 
 const point = CsvIndex
 /** The machine's state between chunks. */
@@ -166,6 +218,35 @@ export class MachineState extends S.Opaque<MachineState, { readonly brand: uniqu
   static readonly initial: MachineState = MachineState.make({})
 }
 
+/** `MachineState` on the wire. */
+export declare namespace MachineState {
+  export interface Encoded {
+    readonly mode: MachineMode.Encoded
+    readonly cells: ReadonlyArray<CsvCell.Encoded>
+    readonly quoted: ReadonlyArray<boolean>
+    readonly field: CsvCell.Encoded
+    readonly fieldQuoted: boolean
+    readonly content: boolean
+    readonly held: boolean
+    readonly crInQuotes: boolean
+    readonly offset: CsvIndex.Encoded
+    readonly line: CsvIndex.Encoded
+    readonly character: CsvIndex.Encoded
+    readonly recordOffset: CsvIndex.Encoded
+    readonly recordLine: CsvIndex.Encoded
+    readonly recordCharacter: CsvIndex.Encoded
+    readonly quoteOffset: CsvIndex.Encoded
+    readonly quoteLine: CsvIndex.Encoded
+    readonly quoteCharacter: CsvIndex.Encoded
+    readonly record: CsvIndex.Encoded
+    readonly emitted: CsvIndex.Encoded
+    readonly width: O.Option<CsvIndex.Encoded>
+    readonly firstEnd: O.Option<CsvRecordEnd.Encoded>
+    readonly mixedReported: boolean
+    readonly stopped: boolean
+  }
+}
+
 /** A record as the machine emits it: cells, per-cell quoting and how it ended, so a lossless document can follow. */
 export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -176,6 +257,17 @@ export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symb
     end: CsvRecordEnd.pipe(S.annotateKey({ description: "How the record ended" }))
   }).pipe($I.annoteSchema("RawRecord", { description: "A record as the machine emits it" }))
 ) {}
+
+/** `RawRecord` on the wire. */
+export declare namespace RawRecord {
+  export interface Encoded {
+    readonly cells: CsvRecord.Encoded
+    readonly quoted: A.NonEmptyReadonlyArray<boolean>
+    readonly record: CsvIndex.Encoded
+    readonly span: CsvTextSpan.Encoded
+    readonly end: CsvRecordEnd.Encoded
+  }
+}
 
 /** The rules the machine reads by. */
 export class MachineConfig extends S.Opaque<
@@ -193,6 +285,18 @@ export class MachineConfig extends S.Opaque<
     limits: CsvReadOptions.fields.limits
   })
 ) {}
+
+/** `MachineConfig` on the wire. */
+export declare namespace MachineConfig {
+  export interface Encoded {
+    readonly delimiter: string
+    readonly quotes: CsvQuoteRule.Encoded
+    readonly ragged: CsvRaggedRule.Encoded
+    readonly blankLines: CsvBlankLineRule.Encoded
+    readonly trim: CsvTrimRule.Encoded
+    readonly limits?: CsvLimits.Encoded
+  }
+}
 
 /** What one step produced. */
 export interface Step {

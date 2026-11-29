@@ -1,9 +1,13 @@
-// Sutton's coverage table read against the module (PLAN, step 14): report 18 section 9, the table SPEC proposed with
-// decisions 130 to 175's answers, read from the report's accepted text as gate 4 reads the decision log, never copied.
-// What must not break: every name a "Placed as" cell gives is a term of the module, a field of the table or a file,
-// and a field the table gives no term, no property or no path, leaves unplaced or leaves for a later slice has no
-// property named after it. Only names are read: that the term a field is placed on means what the field holds, or is
-// of the kind the field needs, is the report's reading, which no test can see.
+/**
+ * Sutton's coverage table read against the module (PLAN, step 14): report 18 section 9, the table SPEC proposed with
+ * decisions 130 to 175's answers, read from the report's accepted text as gate 4 reads the decision log, never copied.
+ * What must not break: every name a "Placed as" cell gives is a term of the module, a field of the table or a file,
+ * and a field the table gives no term, no property or no path, leaves unplaced or leaves for a later slice has no
+ * property named after it. Only names are read: that the term a field is placed on means what the field holds, or is
+ * of the kind the field needs, is the report's reading, which no test can see.
+ *
+ * @packageDocumentation
+ */
 import type { Vocabulary } from "@beep/vocabulary/Model"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"

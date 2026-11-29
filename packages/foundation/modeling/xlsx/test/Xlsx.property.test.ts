@@ -1,6 +1,10 @@
-// The round-trip laws, over workbooks the schema generates. They are about values, never bytes, and are stated up
-// to `XlsxWorkbook.canonical`, the form a file gives a workbook back in: writing then reading returns the canonical
-// workbook, and the canonical form does not move under a second pass.
+/**
+ * The round-trip laws, over workbooks the schema generates. They are about values, never bytes, and are stated up
+ * to `XlsxWorkbook.canonical`, the form a file gives a workbook back in: writing then reading returns the canonical
+ * workbook, and the canonical form does not move under a second pass.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -197,12 +201,14 @@ describe("the codecs", () => {
     })
   )
 
-  const Item = S.Struct({
-    SKU: S.toType(XlsxText),
-    Quantity: S.toType(XlsxNumber),
-    Active: S.toType(S.Union([XlsxBoolean, XlsxBlank])),
-    Counted: S.toType(XlsxDate)
-  })
+  class Item extends S.Opaque<Item, { readonly brand: unique symbol }>()(
+    S.Struct({
+      SKU: S.toType(XlsxText),
+      Quantity: S.toType(XlsxNumber),
+      Active: S.toType(S.Union([XlsxBoolean, XlsxBlank])),
+      Counted: S.toType(XlsxDate)
+    })
+  ) {}
 
   it.effect("one sheet's rows under its first row's headings, through a row schema", () =>
     Effect.gen(function* () {

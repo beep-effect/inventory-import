@@ -1,15 +1,19 @@
-// `bun run dev:https`: the dev server over HTTPS with a local certificate, so the app runs the way a deployed copy
-// does: an https: origin, Secure cookies once sign-in is added, and HSTS that the browser actually applies. Optional:
-// `bun run dev` stays plain HTTP and needs none of this. Arguments pass through to Vite
-// (`bun run dev:https -- --port 5174 --strictPort`).
-//
-// The certificate comes from, in order:
-// 1. DEV_HTTPS_CERT and DEV_HTTPS_KEY, if both are set: your own certificate and key files (PEM).
-// 2. .wrangler/certs/localhost.pem, made by an earlier run.
-// 3. mkcert (https://github.com/FiloSottile/mkcert), which this script runs to make one for localhost, 127.0.0.1 and
-//    ::1. For the browser to trust it, run `mkcert -install` once per machine: it adds mkcert's local certificate
-//    authority to the system and browser trust stores. This script never runs that; it changes what the machine
-//    trusts, so it is your call. Without it the page still loads after the browser's certificate warning.
+/**
+ * `bun run dev:https`: the dev server over HTTPS with a local certificate, so the app runs the way a deployed copy
+ * does: an https: origin, Secure cookies once sign-in is added, and HSTS that the browser actually applies. Optional:
+ * `bun run dev` stays plain HTTP and needs none of this. Arguments pass through to Vite
+ * (`bun run dev:https -- --port 5174 --strictPort`).
+ *
+ * The certificate comes from, in order:
+ * 1. DEV_HTTPS_CERT and DEV_HTTPS_KEY, if both are set: your own certificate and key files (PEM).
+ * 2. .wrangler/certs/localhost.pem, made by an earlier run.
+ * 3. mkcert (https://github.com/FiloSottile/mkcert), which this script runs to make one for localhost, 127.0.0.1 and
+ *    ::1. For the browser to trust it, run `mkcert -install` once per machine: it adds mkcert's local certificate
+ *    authority to the system and browser trust stores. This script never runs that; it changes what the machine
+ *    trusts, so it is your call. Without it the page still loads after the browser's certificate warning.
+ *
+ * @packageDocumentation
+ */
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"

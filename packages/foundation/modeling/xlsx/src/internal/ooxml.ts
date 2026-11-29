@@ -1,7 +1,11 @@
-// The XML of a workbook's parts, read with Effect's XML reader. This is the only file that imports
-// `effect/encoding/Xml`. That reader reports names as written and has no namespace option, so elements and
-// attributes are matched by their local name: `x:row` is `row`. It expands no entity declared in a DOCTYPE and
-// reads no outside resource.
+/**
+ * The XML of a workbook's parts, read with Effect's XML reader. This is the only file that imports
+ * `effect/encoding/Xml`. That reader reports names as written and has no namespace option, so elements and
+ * attributes are matched by their local name: `x:row` is `row`. It expands no entity declared in a DOCTYPE and
+ * reads no outside resource.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Xml from "effect/encoding/Xml"
@@ -81,7 +85,7 @@ export const rootOf = Effect.fnUntraced(function* (input: {
   readonly path: string
   readonly bytes: Uint8Array
   readonly cellChars: number
-}) {
+}): Effect.fn.Return<XmlElement, XlsxFatal> {
   const roots = yield* Stream.make(input.bytes).pipe(
     Stream.pipeThroughChannel(Xml.decode(decodeOptions(input.cellChars))),
     Stream.pipeThroughChannel(Xml.elements(["*"], { maxElementSize: Number.POSITIVE_INFINITY })),

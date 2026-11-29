@@ -1,6 +1,10 @@
-// What the table and the phone draw from the rows as they stand: the table's lines, the phone's queue, the work list
-// beside the table, and where "Next problem" goes.
-// The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
+/**
+ * What the table and the phone draw from the rows as they stand: the table's lines, the phone's queue, the work list
+ * beside the table, and where "Next problem" goes.
+ * The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
+ *
+ * @packageDocumentation
+ */
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"

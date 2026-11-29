@@ -1,4 +1,8 @@
-// One event of the item, and what it makes of an item.
+/**
+ * One event of the item, and what it makes of an item.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"

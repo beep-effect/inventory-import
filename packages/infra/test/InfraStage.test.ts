@@ -1,5 +1,9 @@
-// The one service the stacks ask: it hands over the plan of the stage being deployed, and stops a deploy whose
-// stage is none of this app's before any resource is looked at. Also that both stacks load from the repository alone.
+/**
+ * The one service the stacks ask: it hands over the plan of the stage being deployed, and stops a deploy whose
+ * stage is none of this app's before any resource is looked at. Also that both stacks load from the repository alone.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Alchemy from "alchemy"

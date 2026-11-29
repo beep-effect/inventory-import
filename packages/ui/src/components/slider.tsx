@@ -1,4 +1,8 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ *
+ * @packageDocumentation
+ */
 import type { ComponentProps } from "react"
 import { cn } from "cn"
 import { Slider as SliderPrimitive } from "radix-ui"

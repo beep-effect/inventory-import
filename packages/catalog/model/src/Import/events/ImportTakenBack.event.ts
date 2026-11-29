@@ -1,4 +1,8 @@
-// One event of the import, and what it makes of an import.
+/**
+ * One event of the import, and what it makes of an import.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"

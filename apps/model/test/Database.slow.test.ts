@@ -1,8 +1,12 @@
-// The model Worker's D1 client (host-02) on a test database in workerd: `D1.layerFromClient` over Alchemy's
-// `SQL.D1Layer`, given a bare Effect of the test's binding as a Worker would give it the bound database. What it holds:
-// a statement passes its Schemas both ways, and a batch whose second statement fails writes neither row, so a port
-// written against `D1` keeps its batch all or none on this Worker too. Each run is in a scope of its own, as each
-// event of a Worker is: the client opens once per execution and is never reached outside one.
+/**
+ * The model Worker's D1 client (host-02) on a test database in workerd: `D1.layerFromClient` over Alchemy's
+ * `SQL.D1Layer`, given a bare Effect of the test's binding as a Worker would give it the bound database. What it holds:
+ * a statement passes its Schemas both ways, and a batch whose second statement fails writes neither row, so a port
+ * written against `D1` keeps its batch all or none on this Worker too. Each run is in a scope of its own, as each
+ * event of a Worker is: the client opens once per execution and is never reached outside one.
+ *
+ * @packageDocumentation
+ */
 import { D1, D1Binding, NoRows } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"

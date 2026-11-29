@@ -1,25 +1,30 @@
-// Gates 1, 2 and 3 on the three generated files (report 14 sections 6.1 to 6.3).
-//
-// Gate 1: what the projector and the writer make now is, byte for byte, what is committed under `generated/`.
-// Gate 2: each committed text, read back with N3.js, holds exactly the triples the writer was given.
-// Gate 3: each committed text states only what its file may: its predicates, its types, the namespaces it may name,
-// and no blank node.
-//
-// Each gate has its planted mistake, and gates 2 and 3 the further negatives the report and SPEC name. The files
-// under `fixtures/negative/` are hand-written Turtle that exists to be refused here; nothing else reads them. A
-// refused IRI is named as a namespace of the registry followed by a local name, never as one text, so the source law
-// that scans code for forbidden constructs is silent on this file.
-//
-// The party slice's constructs (PLAN, step 2) are tried on an in-memory copy of the kernel's literal that holds each
-// of them (`support/constructs.ts`): what the projector writes for each, that the writer's text reads back, and what
-// gate 3 refuses. Since step 9 the kernel's module holds the constructs that step brings (category parents, the two
-// gist properties and their subPropertyOf links, boolean ranges), and the committed files carry them; the copy still
-// tries the ones the kernel lacks, such as the retirements and the planted attribute.
+/**
+ * Gates 1, 2 and 3 on the three generated files (report 14 sections 6.1 to 6.3).
+ *
+ * Gate 1: what the projector and the writer make now is, byte for byte, what is committed under `generated/`.
+ * Gate 2: each committed text, read back with N3.js, holds exactly the triples the writer was given.
+ * Gate 3: each committed text states only what its file may: its predicates, its types, the namespaces it may name,
+ * and no blank node.
+ *
+ * Each gate has its planted mistake, and gates 2 and 3 the further negatives the report and SPEC name. The files
+ * under `fixtures/negative/` are hand-written Turtle that exists to be refused here; nothing else reads them. A
+ * refused IRI is named as a namespace of the registry followed by a local name, never as one text, so the source law
+ * that scans code for forbidden constructs is silent on this file.
+ *
+ * The party slice's constructs (PLAN, step 2) are tried on an in-memory copy of the kernel's literal that holds each
+ * of them (`support/constructs.ts`): what the projector writes for each, that the writer's text reads back, and what
+ * gate 3 refuses. Since step 9 the kernel's module holds the constructs that step brings (category parents, the two
+ * gist properties and their subPropertyOf links, boolean ranges), and the committed files carry them; the copy still
+ * tries the ones the kernel lacks, such as the retirements and the planted attribute.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { ClassTerm, IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -43,6 +48,7 @@ import { graphProjection, owlProjection, skosProjection, triplesOf } from "../sr
 import type { ProjectContext } from "../src/Project.rules.ts"
 import { threadContext } from "../src/Thread.rules.ts"
 import { parseTurtle, readTurtle } from "../src/Turtle.rules.ts"
+import type { TurtleRefused } from "../src/Turtle.rules.ts"
 import { writeTurtle } from "../src/Write.rules.ts"
 import { vocabulary as kernelVocabulary } from "@inventory/kernel/Terms"
 import { constructsVocabulary } from "./support/constructs.ts"
@@ -55,7 +61,9 @@ const source = "packages/kernel/src/Terms.vocab.ts"
 const named = (findings: ReadonlyArray<ConstructFinding>) => A.map(findings, (found) => [found.rule, found.about])
 
 /** Gate 3 on a hand-written text, given as the OWL file. */
-const refusedAsOwl = Effect.fn("refusedAsOwl")(function* (text: string) {
+const refusedAsOwl = Effect.fn("refusedAsOwl")(function* (
+  text: string
+): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError | TurtleRefused> {
   const { vocabulary } = yield* threadContext
   const statements = yield* parseTurtle(vocabulary.base, text)
   return named(constructFindings({ kind: "owl", vocabulary, statements }))
@@ -286,14 +294,27 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     () =>
       Effect.gen(function* () {
         const { vocabulary } = yield* threadContext
-        const refusedObject = Effect.fn("refusedObject")(function* (
-          subject: string,
-          predicate: string,
-          object: string
-        ) {
-          const statements = yield* parseTurtle(vocabulary.base, `<${subject}> <${predicate}> <${object}> .\n`)
-          return named(constructFindings({ kind: "owl", vocabulary, statements }))
-        })
+        const refusedObject: {
+          (
+            predicate: string,
+            object: string
+          ): (subject: string) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+          (
+            subject: string,
+            predicate: string,
+            object: string
+          ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+        } = dual(
+          3,
+          Effect.fn("refusedObject")(function* (
+            subject: string,
+            predicate: string,
+            object: string
+          ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> {
+            const statements = yield* parseTurtle(vocabulary.base, `<${subject}> <${predicate}> <${object}> .\n`)
+            return named(constructFindings({ kind: "owl", vocabulary, statements }))
+          })
+        )
         const sameness = `${RdfVocab.owl.iri}${"sameAs"}`
         const restricted = `${RdfVocab.owl.iri}${"Restriction"}`
         const underSameness = yield* refusedObject(
@@ -320,7 +341,9 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
   it.effect("the source of the OWL file is gist's version and no other host", () =>
     Effect.gen(function* () {
       const { vocabulary } = yield* threadContext
-      const sourced = Effect.fn("sourced")(function* (object: string) {
+      const sourced = Effect.fn("sourced")(function* (
+        object: string
+      ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> {
         const statements = yield* parseTurtle(
           vocabulary.base,
           `<${vocabulary.base}/ontology> <${RdfVocab.dcterms.iri}source> <${object}> .\n`
@@ -745,13 +768,23 @@ describe("the projector, for the party slice's constructs", () => {
         const context = yield* constructsContext
         const { vocabulary } = context
         const member = `${vocabulary.base}/fixture/Member/test_Held`
-        const refusal = Effect.fn("refusal")(function* (predicate: string, value: string, datatype: string) {
-          const projection = graphProjection(context, "a planted graph", [
-            literal(member, `${vocabulary.namespace}${predicate}`, value, `${RdfVocab.xsd.iri}${datatype}`)
-          ])
-          const refused = yield* Effect.flip(writeTurtle(projection))
-          return refused.reason
-        })
+        const refusal: {
+          (value: string, datatype: string): (predicate: string) => Effect.Effect<string, string>
+          (predicate: string, value: string, datatype: string): Effect.Effect<string, string>
+        } = dual(
+          3,
+          Effect.fn("refusal")(function* (
+            predicate: string,
+            value: string,
+            datatype: string
+          ): Effect.fn.Return<string, string> {
+            const projection = graphProjection(context, "a planted graph", [
+              literal(member, `${vocabulary.namespace}${predicate}`, value, `${RdfVocab.xsd.iri}${datatype}`)
+            ])
+            const refused = yield* Effect.flip(writeTurtle(projection))
+            return refused.reason
+          })
+        )
         const word = yield* refusal("onHold", "yes", "boolean")
         const digit = yield* refusal("onHold", "1", "boolean")
         const day = yield* refusal("recordedAt", "2026-11-01", "dateTime")
@@ -798,10 +831,27 @@ describe("the projector, for the party slice's constructs", () => {
 
 describe("gate 3, for the party slice's constructs", () => {
   /** Gate 3 on one Turtle text, read as the `kind` file of `vocabulary`. */
-  const refusedIn = Effect.fn("refusedIn")(function* (kind: FileKind, text: string, vocabulary: Vocabulary) {
-    const statements = yield* parseTurtle(vocabulary.base, text)
-    return named(constructFindings({ kind, vocabulary, statements }))
-  })
+  const refusedIn: {
+    (
+      text: string,
+      vocabulary: Vocabulary
+    ): (kind: FileKind) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+    (
+      kind: FileKind,
+      text: string,
+      vocabulary: Vocabulary
+    ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+  } = dual(
+    3,
+    Effect.fn("refusedIn")(function* (
+      kind: FileKind,
+      text: string,
+      vocabulary: Vocabulary
+    ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> {
+      const statements = yield* parseTurtle(vocabulary.base, text)
+      return named(constructFindings({ kind, vocabulary, statements }))
+    })
+  )
 
   it.effect("planted: a retirement's three predicates are refused in the graph file, whose list lacks them", () =>
     Effect.gen(function* () {

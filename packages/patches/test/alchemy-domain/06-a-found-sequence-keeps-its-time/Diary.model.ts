@@ -1,6 +1,10 @@
-// A diary that writes down the UTC day of its last entry: the smallest model whose `decide` reads `now` and records
-// what it read. Verify's search runs every command of a short sequence at one time, the solver's first, and a story
-// starts at 2026-01-01; the day written is what tells the two apart.
+/**
+ * A diary that writes down the UTC day of its last entry: the smallest model whose `decide` reads `now` and records
+ * what it read. Verify's search runs every command of a short sequence at one time, the solver's first, and a story
+ * starts at 2026-01-01; the day written is what tells the two apart.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -23,7 +27,11 @@ export class Diary extends Domain.Aggregate("Diary", {
   commands: [WriteEntry],
   keyOf: () => "diary",
   decide: {
-    WriteEntry: Effect.fn("Diary.WriteEntry")(function* (_s, _cmd, { now }) {
+    WriteEntry: Effect.fn("Diary.WriteEntry")(function* (
+      _s,
+      _cmd,
+      { now }
+    ): Effect.fn.Return<ReadonlyArray<EntryWritten>> {
       return [EntryWritten.make({ day: Math.floor(DateTime.toEpochMillis(now) / dayMs) })]
     })
   },

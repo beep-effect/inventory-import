@@ -1,5 +1,9 @@
-// The items an organization has, as its endpoints answer for them: the organization is always the actor's, never one
-// named in the request.
+/**
+ * The items an organization has, as its endpoints answer for them: the organization is always the actor's, never one
+ * named in the request.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import { ImportStore } from "../Import/ImportStore.port.ts"
 import { EditOutcome, ItemStore } from "./ItemStore.port.ts"

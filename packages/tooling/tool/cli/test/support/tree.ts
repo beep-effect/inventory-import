@@ -1,6 +1,10 @@
-// A rule run on a small repository written to a real temporary folder (decision T8): the files a test names, a root
-// package.json with workspaces unless the test writes its own, and the Repo service pointed at one of its folders.
-// A test builds its repository per case, so its services are built here, for that case, and not once per file.
+/**
+ * A rule run on a small repository written to a real temporary folder (decision T8): the files a test names, a root
+ * package.json with workspaces unless the test writes its own, and the Repo service pointed at one of its folders.
+ * A test builds its repository per case, so its services are built here, for that case, and not once per file.
+ *
+ * @packageDocumentation
+ */
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"

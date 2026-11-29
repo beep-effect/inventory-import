@@ -1,5 +1,9 @@
-// The laws: a table written and read back is the same table; canonical text read and written back is the same text;
-// and reading in pieces, split anywhere, gives what reading at once gives.
+/**
+ * The laws: a table written and read back is the same table; canonical text read and written back is the same text;
+ * and reading in pieces, split anywhere, gives what reading at once gives.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -140,7 +144,9 @@ describe("chunk invariance", () => {
 describe("decodeSchema", () => {
   it.effect("decodes rows through the header view", () =>
     Effect.gen(function* () {
-      const Row = S.Struct({ SKU: S.String, Qty: S.FiniteFromString })
+      class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(
+        S.Struct({ SKU: S.String, Qty: S.FiniteFromString })
+      ) {}
       const bytes = new TextEncoder().encode("SKU,Qty\nBRK-040,12\nBLT-0042,3\n")
       const rows = yield* Stream.make(bytes).pipe(
         Stream.pipeThroughChannel(Csv.decodeSchema(Row)(CsvReadOptions.default)),

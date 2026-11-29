@@ -1,4 +1,8 @@
-// What a confirm compares: the screen's digest of what it draws against the plan's of what it will write.
+/**
+ * What a confirm compares: the screen's digest of what it draws against the plan's of what it will write.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**

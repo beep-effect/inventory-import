@@ -1,4 +1,8 @@
-// What one act on a group does to its rows, as the group's state and the command that decides it hold it.
+/**
+ * What one act on a group does to its rows, as the group's state and the command that decides it hold it.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**

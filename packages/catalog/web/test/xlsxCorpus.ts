@@ -1,5 +1,9 @@
-// The workbooks the parity test reads: the fixtures, for the sheet the reader would pick and for every sheet a person
-// could choose, and files built here from hand-written parts, each named for what it holds.
+/**
+ * The workbooks the parity test reads: the fixtures, for the sheet the reader would pick and for every sheet a person
+ * could choose, and files built here from hand-written parts, each named for what it holds.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"

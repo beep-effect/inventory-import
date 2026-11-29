@@ -1,6 +1,10 @@
-// The rules the driver protects: a statement's values pass through its request Schema and its rows through its
-// result Schema, a write that answers rows when none were expected fails, a batch lands whole or not at all, and each
-// answer of a batch is the rows of its own statement decoded by that statement's own result Schema.
+/**
+ * The rules the driver protects: a statement's values pass through its request Schema and its rows through its
+ * result Schema, a write that answers rows when none were expected fails, a batch lands whole or not at all, and each
+ * answer of a batch is the rows of its own statement decoded by that statement's own result Schema.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
@@ -24,7 +28,9 @@ const Database = D1Test.layer(
 const NoteId = S.String.check(S.isMinLength(1)).pipe(S.brand("NoteId"))
 // A note's text as a statement binds it: at most 200 characters, so a request can be refused before any SQL runs.
 const Body = S.String.check(S.isMaxLength(200))
-const Note = S.Struct({ id: NoteId, body: S.String, tag: S.String })
+class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
+  S.Struct({ id: NoteId, body: S.String, tag: S.String })
+) {}
 
 /**
  * What a statement of a drawn batch does: a write that answers nothing, a write that answers the id it wrote, or a read

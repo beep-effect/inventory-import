@@ -1,4 +1,8 @@
-// An event of the import that only a decision records, and what it makes of an import.
+/**
+ * An event of the import that only a decision records, and what it makes of an import.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"

@@ -1,4 +1,8 @@
-// Where an import's step lives in the address. The address helpers themselves are in @/ui-kit/Route.hook.
+/**
+ * Where an import's step lives in the address. The address helpers themselves are in @/ui-kit/Route.hook.
+ *
+ * @packageDocumentation
+ */
 import { parameter } from "./browser.ts"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"

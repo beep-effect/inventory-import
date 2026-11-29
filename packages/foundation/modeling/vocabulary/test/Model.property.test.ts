@@ -1,4 +1,8 @@
-// Every exported schema of the metamodel generates only values it accepts (schema-first rule SF-7).
+/**
+ * Every exported schema of the metamodel generates only values it accepts (schema-first rule SF-7).
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import {
   BaseIri,

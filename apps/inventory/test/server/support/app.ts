@@ -1,8 +1,12 @@
-// The app as the tests run it. Two storages: `TestDatabase`, a real D1 database in local workerd with the real
-// migrations (slow: name the file `*.slow.test.ts`), and the in-memory services in `inMemory`, for rules that live in
-// the handlers and middleware (fast). Settings come from a ConfigProvider, the same way the Worker gets them. Sign-in
-// is real on the D1 database (`TestAuth`, Better Auth on the same binding); in memory nobody is signed in to it
-// (`SignedOutAuth`), and the header identity names the actor.
+/**
+ * The app as the tests run it. Two storages: `TestDatabase`, a real D1 database in local workerd with the real
+ * migrations (slow: name the file `*.slow.test.ts`), and the in-memory services in `inMemory`, for rules that live in
+ * the handlers and middleware (fast). Settings come from a ConfigProvider, the same way the Worker gets them. Sign-in
+ * is real on the D1 database (`TestAuth`, Better Auth on the same binding); in memory nobody is signed in to it
+ * (`SignedOutAuth`), and the header identity names the actor.
+ *
+ * @packageDocumentation
+ */
 import { D1Binding } from "@beep/d1/D1"
 import type { D1 } from "@beep/d1/D1"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"

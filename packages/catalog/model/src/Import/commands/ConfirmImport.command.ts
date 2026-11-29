@@ -1,4 +1,8 @@
-// One command of the import: the rejections only it returns, and what the import decides of it.
+/**
+ * One command of the import: the rejections only it returns, and what the import decides of it.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"

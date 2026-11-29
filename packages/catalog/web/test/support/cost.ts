@@ -1,4 +1,8 @@
-// Costs in tests: written as digits, compared as digits.
+/**
+ * Costs in tests: written as digits, compared as digits.
+ *
+ * @packageDocumentation
+ */
 import * as BigDecimal from "effect/BigDecimal"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"

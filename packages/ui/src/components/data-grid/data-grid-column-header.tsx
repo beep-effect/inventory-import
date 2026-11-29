@@ -1,7 +1,11 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
-// The header's and the resizer's handlers were `useCallback`s that go to Radix's trigger and to a plain element, where
-// nothing compares them by identity, so they are plain functions. The resizer is still drawn again only when its memo's
-// compare says so, so its handlers close over the same header and table as upstream's did.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * The header's and the resizer's handlers were `useCallback`s that go to Radix's trigger and to a plain element, where
+ * nothing compares them by identity, so they are plain functions. The resizer is still drawn again only when its memo's
+ * compare says so, so its handlers close over the same header and table as upstream's did.
+ *
+ * @packageDocumentation
+ */
 "use client"
 
 import { Subscribe } from "@tanstack/react-table"

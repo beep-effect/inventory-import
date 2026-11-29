@@ -1,21 +1,25 @@
-// Says aloud every test that passed only on a second try, so nothing passes that way unseen.
-//
-// Benjamin's decision of 2026-11-22 ("Retry for now, said aloud; remove after TestClock"): the tests that wait in
-// real time are tried again until they are moved onto `TestClock`, and every test that needed it is named. This
-// reporter names it in the run's output (file, line, test, which try passed, what the failed tries said) and, on
-// GitHub, as a warning on that line of the file (`::warning file=…`). At the end of each run it says how many.
-//
-// It says what happened and never why: a test that passed on a later try failed for a reason nobody has read yet.
-// Every test of a package that uses `realTime` is tried again, not only the ones that wait, so the fault may be
-// anything: a wait in real time, a test that leans on what another left behind, a real fault that shows only
-// sometimes.
-//
-// It also holds the rule vitest cannot: a hang or a falsified property is never tried again. Vitest asks its retry
-// condition about the last error of a try only, so a hook that fails after a hang hides the hang and the test is
-// tried again. This reporter reads every error of every try; when it finds a try that should have ended the test,
-// it says so and fails the run, even if a later try passed.
-//
-// It goes with `realTime` in vitest.shared.ts, in the same change that moves the last of those tests onto TestClock.
+/**
+ * Says aloud every test that passed only on a second try, so nothing passes that way unseen.
+ *
+ * Benjamin's decision of 2026-11-22 ("Retry for now, said aloud; remove after TestClock"): the tests that wait in
+ * real time are tried again until they are moved onto `TestClock`, and every test that needed it is named. This
+ * reporter names it in the run's output (file, line, test, which try passed, what the failed tries said) and, on
+ * GitHub, as a warning on that line of the file (`::warning file=…`). At the end of each run it says how many.
+ *
+ * It says what happened and never why: a test that passed on a later try failed for a reason nobody has read yet.
+ * Every test of a package that uses `realTime` is tried again, not only the ones that wait, so the fault may be
+ * anything: a wait in real time, a test that leans on what another left behind, a real fault that shows only
+ * sometimes.
+ *
+ * It also holds the rule vitest cannot: a hang or a falsified property is never tried again. Vitest asks its retry
+ * condition about the last error of a try only, so a hook that fails after a hang hides the hang and the test is
+ * tried again. This reporter reads every error of every try; when it finds a try that should have ended the test,
+ * it says so and fails the run, even if a later try passed.
+ *
+ * It goes with `realTime` in vitest.shared.ts, in the same change that moves the last of those tests onto TestClock.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"

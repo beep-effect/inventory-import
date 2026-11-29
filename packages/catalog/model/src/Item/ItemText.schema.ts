@@ -1,9 +1,13 @@
-// The values every block of the item shares: the key a SKU is compared by, the id of the instance it names in one
-// organization, the item's whole record as one text, and the version, which is the id of the change that made the
-// record and never a counter. Each is a bounded text or a whole number, because the prover reads a bound and tries
-// only values a real command can carry. No rule reads inside the record: an item is the same as it was when its text
-// and its version are. The one thing not to break: a version is compared for equality only, so nothing here may give
-// it an order.
+/**
+ * The values every block of the item shares: the key a SKU is compared by, the id of the instance it names in one
+ * organization, the item's whole record as one text, and the version, which is the id of the change that made the
+ * record and never a counter. Each is a bounded text or a whole number, because the prover reads a bound and tries
+ * only values a real command can carry. No rule reads inside the record: an item is the same as it was when its text
+ * and its version are. The one thing not to break: a version is compared for equality only, so nothing here may give
+ * it an order.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**

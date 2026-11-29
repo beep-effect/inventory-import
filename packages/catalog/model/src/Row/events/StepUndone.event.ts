@@ -1,4 +1,8 @@
-// One event of a row, and what it makes of a row.
+/**
+ * One event of a row, and what it makes of a row.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"

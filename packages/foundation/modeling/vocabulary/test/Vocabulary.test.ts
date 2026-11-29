@@ -1,6 +1,10 @@
-// A hand-written vocabulary literal decodes through `Vocabulary` strictly, and a ratification that names a `rat-`
-// record, or a field the metamodel does not have, is refused. The literal is an example library's, not this
-// repository's: the package names no term of any one vocabulary.
+/**
+ * A hand-written vocabulary literal decodes through `Vocabulary` strictly, and a ratification that names a `rat-`
+ * record, or a field the metamodel does not have, is refused. The literal is an example library's, not this
+ * repository's: the package names no term of any one vocabulary.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import type { Curie } from "@beep/identity/Vocab"
 import { ClassTerm, Ratification, Vocabulary } from "@beep/vocabulary/Model"
@@ -46,7 +50,7 @@ const twoTerms = {
     }
   },
   schemes: {}
-} as const satisfies typeof Vocabulary.Encoded
+} as const satisfies Vocabulary.Encoded
 
 describe("Vocabulary", () => {
   it.effect("decodes a two-term literal written against its encoded side", () =>
@@ -141,13 +145,13 @@ describe("Vocabulary", () => {
 describe("the types a vocabulary module leans on", () => {
   it("rejects a rat- string on the encoded side at compile time", () => {
     // @ts-expect-error a ratification is { decision }, never the name of a rat- record
-    const wrong: typeof Ratification.Encoded = "rat-x"
+    const wrong: Ratification.Encoded = "rat-x"
     expect(S.is(Ratification)(wrong)).toBe(false)
   })
 
   it.effect("keeps an Opaque class's fields, so a struct can be built from them", () =>
     Effect.gen(function* () {
-      const copy = S.Struct({ ...ClassTerm.fields })
+      class copy extends S.Opaque<copy, { readonly brand: unique symbol }>()(S.Struct({ ...ClassTerm.fields })) {}
       const decoded = yield* S.decodeEffect(copy, strict)(book)
       expect(decoded.ratification.decision).toBe(3)
     })

@@ -1,26 +1,30 @@
-// Gate 5, record pointers on the AST (report 14 section 6.5): the committed `enrolment.json`, decoded strictly, the
-// schemas `src/Enrolled.data.ts` maps it to and the kernel's vocabulary give no finding of P1 to P15. The gate reads the
-// real records, never copies: the marks are read from their ASTs through `@beep/vocabulary/Pointer`'s reader.
-//
-// P13's table states section 3's placements (3.3, 3.5, 3.6) as report 18 section 7 changes and adds to them, twenty-two
-// rows over five records, each mark built with the kernel's helper that writes it and turned into a reading by the
-// same reader, so no annotation key is written here by hand.
-//
-// Each negative hands the gate one planted input in place of a real one, and the table's rows for a planted field are
-// the plant's own marks, so the negative names its rule alone. The two the report specifies (the unmarked `name`,
-// and the swapped `Activity` properties) are kept as it writes them.
-//
-// The party slice's step 3 runs the gate on step 2's in-memory copy (`support/constructs.ts`) and on copies of it:
-// a category walk through `Party` (decision 12), and P14, a pointer at a retired term (report 05's V14, decision 33),
-// with a retired notation of a live scheme still passing P8 (V12). Its planted records point at the copy's terms
-// through helpers bound to the copy's own keys, so a misspelt name is a type error here too.
-//
-// Step 7 adds, on copies too: P4 for a class that stores no id (decision 135), `Run`, a class of this test's own; and
-// the enrolment kind `noTerm` (decision 21), on planted exports beside the real ones, with P2, P8, P9 and P15 on them. A
-// malformed mark is written by a helper given what its checker would refuse with the real vocabulary's names (a slice
-// with no name, a property with no prefix), since gate 7's rule 6 refuses a mark written by hand here. Step 11 enrols the
-// real `Membership` as `noTerm`, `AgentRun` and `OrganizationChoice` as records and `ModelCallPurpose` as a scheme, and
-// no mark is deferred to the party slice any more.
+/**
+ * Gate 5, record pointers on the AST (report 14 section 6.5): the committed `enrolment.json`, decoded strictly, the
+ * schemas `src/Enrolled.data.ts` maps it to and the kernel's vocabulary give no finding of P1 to P15. The gate reads the
+ * real records, never copies: the marks are read from their ASTs through `@beep/vocabulary/Pointer`'s reader.
+ *
+ * P13's table states section 3's placements (3.3, 3.5, 3.6) as report 18 section 7 changes and adds to them, twenty-two
+ * rows over five records, each mark built with the kernel's helper that writes it and turned into a reading by the
+ * same reader, so no annotation key is written here by hand.
+ *
+ * Each negative hands the gate one planted input in place of a real one, and the table's rows for a planted field are
+ * the plant's own marks, so the negative names its rule alone. The two the report specifies (the unmarked `name`,
+ * and the swapped `Activity` properties) are kept as it writes them.
+ *
+ * The party slice's step 3 runs the gate on step 2's in-memory copy (`support/constructs.ts`) and on copies of it:
+ * a category walk through `Party` (decision 12), and P14, a pointer at a retired term (report 05's V14, decision 33),
+ * with a retired notation of a live scheme still passing P8 (V12). Its planted records point at the copy's terms
+ * through helpers bound to the copy's own keys, so a misspelt name is a type error here too.
+ *
+ * Step 7 adds, on copies too: P4 for a class that stores no id (decision 135), `Run`, a class of this test's own; and
+ * the enrolment kind `noTerm` (decision 21), on planted exports beside the real ones, with P2, P8, P9 and P15 on them. A
+ * malformed mark is written by a helper given what its checker would refuse with the real vocabulary's names (a slice
+ * with no name, a property with no prefix), since gate 7's rule 6 refuses a mark written by hand here. Step 11 enrols the
+ * real `Membership` as `noTerm`, `AgentRun` and `OrganizationChoice` as records and `ModelCallPurpose` as a scheme, and
+ * no mark is deferred to the party slice any more.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import type { Curie } from "@beep/identity/Vocab"
 import { Vocabulary } from "@beep/vocabulary/Model"
@@ -28,7 +32,7 @@ import { noTermFor, pathFor, pointerFor, readKeyMark } from "@beep/vocabulary/Po
 import type { LiftPath, PathMark } from "@beep/vocabulary/Pointer"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -127,7 +131,9 @@ const named = (findings: ReadonlyArray<PointerFinding>) =>
   A.map(findings, (found) => [found.rule, found.entry, O.match(found.field, { onNone: () => "", onSome: identity })])
 
 /** The real inputs, decoded; a negative overrides one of them. */
-const gate = Effect.fn("gate")(function* (overrides: Partial<PointerInput>) {
+const gate = Effect.fn("gate")(function* (
+  overrides: Partial<PointerInput>
+): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError> {
   const decoded = yield* decodeVocabulary(vocabulary)
   const enrolment = yield* decodeEnrolment(enrolmentFile)
   return named(
@@ -476,7 +482,7 @@ describe("gate 5's negatives, one rule each", () => {
 const live = {
   ...constructsVocabulary,
   datatypeProperties: { ...constructsVocabulary.datatypeProperties, action: vocabulary.datatypeProperties.action }
-} as const satisfies typeof Vocabulary.Encoded
+} as const satisfies Vocabulary.Encoded
 
 /** That copy with two properties of this test's own whose domain is the category `Party`, each shown on a fixture. */
 const partied = {
@@ -503,7 +509,7 @@ const partied = {
       ratification: { decision: 12 }
     }
   }
-} as const satisfies typeof Vocabulary.Encoded
+} as const satisfies Vocabulary.Encoded
 
 /**
  * That copy with `scopeKind`, a retired relation of this test's own from a grant to a scheme, as `grantScope` is: a
@@ -524,7 +530,7 @@ const retiring = {
       ratification: { decision: 33 }
     }
   }
-} as const satisfies typeof Vocabulary.Encoded
+} as const satisfies Vocabulary.Encoded
 
 /**
  * That copy with a live concept, `basic`, in the retired `AccessLevelScheme`, and `accessLevel`, a live relation from a
@@ -557,7 +563,7 @@ const lapsedScheme = {
       }
     }
   }
-} as const satisfies typeof Vocabulary.Encoded
+} as const satisfies Vocabulary.Encoded
 
 /**
  * The copy with `partied`'s terms and `Run`, a class of this test's own whose records store no id (decision 135), with
@@ -599,13 +605,13 @@ const unkeyed = {
       ratification: { decision: 135 }
     }
   }
-} as const satisfies typeof Vocabulary.Encoded
+} as const satisfies Vocabulary.Encoded
 
 /** The same copy with `Run` storing an id, so P4 asks one field to name it again. */
 const keyedRun = {
   ...unkeyed,
   classes: { ...unkeyed.classes, Run: { ...unkeyed.classes.Run, storesId: true } }
-} as const satisfies typeof Vocabulary.Encoded
+} as const satisfies Vocabulary.Encoded
 
 type Planted = typeof lapsedScheme & typeof unkeyed
 type PlantedRegistry<K extends string> = {
@@ -632,16 +638,29 @@ const plantedFile = "packages/ontology/test/Pointers.test.ts"
  * A planted record enrolled beside the real ones: the enrolment list with its entry, the schemas with it, and P13's
  * table holding the plant's own marks, so a finding names the rule the plant breaks and no other.
  */
-const withRecord = Effect.fn("withRecord")(function* (
-  name: string,
-  schema: S.Top,
-  marks: ReadonlyArray<readonly [string, S.Annotations.Key<string>]>
-) {
-  const key = `${plantedFile}#${name}`
-  const enrolment = yield* decodeEnrolment([...enrolmentFile, { file: plantedFile, export: name, as: "record" }])
-  const rows = A.map(marks, ([field, mark]) => Placement.make({ entry: key, field, mark: reading(mark) }))
-  return { enrolment, enrolled: { ...enrolled, [key]: schema }, placements: [...placements, ...rows] }
-})
+const withRecord: {
+  (
+    schema: S.Top,
+    marks: ReadonlyArray<readonly [string, S.Annotations.Key<string>]>
+  ): (name: string) => Effect.Effect<Pick<PointerInput, "enrolment" | "enrolled" | "placements">, S.SchemaError>
+  (
+    name: string,
+    schema: S.Top,
+    marks: ReadonlyArray<readonly [string, S.Annotations.Key<string>]>
+  ): Effect.Effect<Pick<PointerInput, "enrolment" | "enrolled" | "placements">, S.SchemaError>
+} = dual(
+  3,
+  Effect.fn("withRecord")(function* (
+    name: string,
+    schema: S.Top,
+    marks: ReadonlyArray<readonly [string, S.Annotations.Key<string>]>
+  ): Effect.fn.Return<Pick<PointerInput, "enrolment" | "enrolled" | "placements">, S.SchemaError> {
+    const key = `${plantedFile}#${name}`
+    const enrolment = yield* decodeEnrolment([...enrolmentFile, { file: plantedFile, export: name, as: "record" }])
+    const rows = A.map(marks, ([field, mark]) => Placement.make({ entry: key, field, mark: reading(mark) }))
+    return { enrolment, enrolled: { ...enrolled, [key]: schema }, placements: [...placements, ...rows] }
+  })
+)
 
 /**
  * A record of `cls` whose `knownAs` fills the property whose domain is `Party`. A `Person` stores no id (decision
@@ -681,10 +700,12 @@ const memberPathRecord = (path: S.Annotations.Key<string>) => {
     ["id", plantedClass("inv:Member")],
     ["reached", path]
   ] as const
-  const schema = S.Struct({
-    id: S.String.pipe(S.annotateKey(marks[0][1])),
-    reached: S.String.pipe(S.annotateKey(path))
-  }).pipe(S.annotate(plantedClass("inv:Member")))
+  class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
+    S.Struct({
+      id: S.String.pipe(S.annotateKey(marks[0][1])),
+      reached: S.String.pipe(S.annotateKey(path))
+    }).pipe(S.annotate(plantedClass("inv:Member")))
+  ) {}
   return withRecord("Reached", schema, marks)
 }
 
@@ -764,7 +785,9 @@ describe("gate 5 on the party slice's constructs", () => {
     Effect.gen(function* () {
       const decoded = yield* decodeVocabulary(live)
       const mark = plantedClass("inv:Workspace")
-      const schema = S.Struct({ id: S.String.pipe(S.annotateKey(mark)) }).pipe(S.annotate(mark))
+      class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
+        S.Struct({ id: S.String.pipe(S.annotateKey(mark)) }).pipe(S.annotate(mark))
+      ) {}
       const planted = yield* withRecord("Retired", schema, [["id", mark]])
       const found = yield* gate({ vocabulary: decoded, ...planted })
       expect(found).toEqual([["P14", `${plantedFile}#Retired`, ""]])
@@ -778,10 +801,12 @@ describe("gate 5 on the party slice's constructs", () => {
         ["id", plantedClass("inv:Member")],
         ["organizationId", plantedProperty("inv:workspaceMembership")]
       ] as const
-      const schema = S.Struct({
-        id: S.String.pipe(S.annotateKey(marks[0][1])),
-        organizationId: S.String.pipe(S.annotateKey(marks[1][1]))
-      }).pipe(S.annotate(plantedClass("inv:Member")))
+      class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
+        S.Struct({
+          id: S.String.pipe(S.annotateKey(marks[0][1])),
+          organizationId: S.String.pipe(S.annotateKey(marks[1][1]))
+        }).pipe(S.annotate(plantedClass("inv:Member")))
+      ) {}
       const planted = yield* withRecord("Membership", schema, marks)
       const found = yield* gate({ vocabulary: decoded, ...planted })
       expect(found).toEqual([["P14", `${plantedFile}#Membership`, "organizationId"]])
@@ -940,18 +965,27 @@ const runRecord = (id: O.Option<S.Annotations.Key<string>>) => {
   const agentMark = plantedProperty("inv:runAgent")
   const idMarks = O.match(id, { onNone: () => [], onSome: (mark) => [["id", mark] as const] })
   const idFields = O.match(id, { onNone: () => ({}), onSome: (mark) => ({ id: S.String.pipe(S.annotateKey(mark)) }) })
-  const schema = S.Struct({ ...idFields, agent: S.String.pipe(S.annotateKey(agentMark)) }).pipe(
-    S.annotate(plantedClass("inv:Run"))
-  )
+  class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
+    S.Struct({ ...idFields, agent: S.String.pipe(S.annotateKey(agentMark)) }).pipe(S.annotate(plantedClass("inv:Run")))
+  ) {}
   return withRecord("Run", schema, [...idMarks, ["agent", agentMark]])
 }
 
 /** An export enrolled as standing for no term beside the real ones, P13's table untouched. */
-const withNoTerm = Effect.fn("withNoTerm")(function* (name: string, schema: S.Top) {
-  const key = `${plantedFile}#${name}`
-  const enrolment = yield* decodeEnrolment([...enrolmentFile, { file: plantedFile, export: name, as: "noTerm" }])
-  return { enrolment, enrolled: { ...enrolled, [key]: schema } }
-})
+const withNoTerm: {
+  (schema: S.Top): (name: string) => Effect.Effect<Pick<PointerInput, "enrolment" | "enrolled">, S.SchemaError>
+  (name: string, schema: S.Top): Effect.Effect<Pick<PointerInput, "enrolment" | "enrolled">, S.SchemaError>
+} = dual(
+  2,
+  Effect.fn("withNoTerm")(function* (
+    name: string,
+    schema: S.Top
+  ): Effect.fn.Return<Pick<PointerInput, "enrolment" | "enrolled">, S.SchemaError> {
+    const key = `${plantedFile}#${name}`
+    const enrolment = yield* decodeEnrolment([...enrolmentFile, { file: plantedFile, export: name, as: "noTerm" }])
+    return { enrolment, enrolled: { ...enrolled, [key]: schema } }
+  })
+)
 
 /** The sign-in page's words for one membership, as `Membership` holds them: a name and a role, and no member id. */
 const wordsFields = { organizationName: DisplayName, role: Role }
@@ -994,10 +1028,12 @@ describe("gate 5, a class that stores no id (decision 135)", () => {
         ["id", plantedClass("inv:AuditEntry")],
         ["agent", path]
       ] as const
-      const schema = S.Struct({
-        id: S.String.pipe(S.annotateKey(marks[0][1])),
-        agent: S.String.pipe(S.annotateKey(path))
-      }).pipe(S.annotate(plantedClass("inv:AuditEntry")))
+      class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
+        S.Struct({
+          id: S.String.pipe(S.annotateKey(marks[0][1])),
+          agent: S.String.pipe(S.annotateKey(path))
+        }).pipe(S.annotate(plantedClass("inv:AuditEntry")))
+      ) {}
       const planted = yield* withRecord("Agent", schema, marks)
       const found = yield* gate({ vocabulary: decoded, ...planted })
       expect(found).toEqual([])
@@ -1008,7 +1044,9 @@ describe("gate 5, a class that stores no id (decision 135)", () => {
 describe("gate 5, an export enrolled as standing for no term", () => {
   it.effect("near miss: a struct of screen words marked noTerm screen, its role field pointed at the role scheme", () =>
     Effect.gen(function* () {
-      const schema = S.Struct(wordsFields).pipe(S.annotate({ description: "Words", ...noTerm("screen") }))
+      class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
+        S.Struct(wordsFields).pipe(S.annotate({ description: "Words", ...noTerm("screen") }))
+      ) {}
       const planted = yield* withNoTerm("Words", schema)
       const found = yield* gate(planted)
       expect(found).toEqual([])
@@ -1025,7 +1063,9 @@ describe("gate 5, an export enrolled as standing for no term", () => {
 
   it.effect("P2: the struct pointed at Member, which a record entry would be, enrolled as standing for no term", () =>
     Effect.gen(function* () {
-      const schema = S.Struct(wordsFields).pipe(S.annotate(aboutClass("inv:Member")))
+      class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
+        S.Struct(wordsFields).pipe(S.annotate(aboutClass("inv:Member")))
+      ) {}
       const planted = yield* withNoTerm("Words", schema)
       const found = yield* gate(planted)
       expect(found).toEqual([["P2", words, ""]])
@@ -1034,7 +1074,9 @@ describe("gate 5, an export enrolled as standing for no term", () => {
 
   it.effect("P2: the struct deferred to the party slice, whose slice enrols it when it places it (decision 99)", () =>
     Effect.gen(function* () {
-      const schema = S.Struct(wordsFields).pipe(S.annotate(noTerm("deferred", "party")))
+      class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
+        S.Struct(wordsFields).pipe(S.annotate(noTerm("deferred", "party")))
+      ) {}
       const planted = yield* withNoTerm("Words", schema)
       const found = yield* gate(planted)
       expect(found).toEqual([["P2", words, ""]])
@@ -1072,7 +1114,9 @@ describe("gate 5, an export enrolled as standing for no term", () => {
 
   it.effect("P2: the struct's annotations carry a noTerm mark and a class's both", () =>
     Effect.gen(function* () {
-      const schema = S.Struct(wordsFields).pipe(S.annotate({ ...noTerm("screen"), ...aboutClass("inv:Member") }))
+      class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
+        S.Struct(wordsFields).pipe(S.annotate({ ...noTerm("screen"), ...aboutClass("inv:Member") }))
+      ) {}
       const planted = yield* withNoTerm("Words", schema)
       const found = yield* gate(planted)
       expect(found).toEqual([["P2", words, ""]])
@@ -1081,10 +1125,12 @@ describe("gate 5, an export enrolled as standing for no term", () => {
 
   it.effect("P15: a field of the struct carries a mark, of a term and of no term alike", () =>
     Effect.gen(function* () {
-      const schema = S.Struct({
-        organizationName: DisplayName.pipe(S.annotateKey(noTerm("screen"))),
-        role: Role.pipe(S.annotateKey(aboutProperty("inv:grantsRole")))
-      }).pipe(S.annotate(noTerm("screen")))
+      class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
+        S.Struct({
+          organizationName: DisplayName.pipe(S.annotateKey(noTerm("screen"))),
+          role: Role.pipe(S.annotateKey(aboutProperty("inv:grantsRole")))
+        }).pipe(S.annotate(noTerm("screen")))
+      ) {}
       const planted = yield* withNoTerm("Words", schema)
       const found = yield* gate(planted)
       expect(found).toEqual([
@@ -1097,7 +1143,9 @@ describe("gate 5, an export enrolled as standing for no term", () => {
   it.effect("P8: the struct's role field allows a literal the role scheme has no notation for", () =>
     Effect.gen(function* () {
       const widened = S.Literals(["viewer", "owner"]).pipe(S.annotate(aboutScheme("inv:MemberRoleScheme")))
-      const schema = S.Struct({ ...wordsFields, role: widened }).pipe(S.annotate(noTerm("screen")))
+      class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
+        S.Struct({ ...wordsFields, role: widened }).pipe(S.annotate(noTerm("screen")))
+      ) {}
       const planted = yield* withNoTerm("Words", schema)
       const found = yield* gate(planted)
       expect(found).toEqual([["P8", words, "role"]])
@@ -1106,7 +1154,9 @@ describe("gate 5, an export enrolled as standing for no term", () => {
 
   it.effect("P13 and P10: a placement row and a variants table for it, which a record alone has", () =>
     Effect.gen(function* () {
-      const schema = S.Struct(wordsFields).pipe(S.annotate(noTerm("screen")))
+      class schema extends S.Opaque<schema, { readonly brand: unique symbol }>()(
+        S.Struct(wordsFields).pipe(S.annotate(noTerm("screen")))
+      ) {}
       const planted = yield* withNoTerm("Words", schema)
       const stray = Placement.make({ entry: words, field: "role", mark: reading(noTerm("screen")) })
       const found = yield* gate({

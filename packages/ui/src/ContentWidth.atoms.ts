@@ -1,8 +1,12 @@
-// How wide the page's own area is: the window less what the shell beside it takes (the sidebar, open or folded), as
-// atoms. Screens choose a table, a shorter table or cards from this, not from the window, so a tablet with the sidebar
-// open gets the layout that fits what is left. Worked out from the window's width and the sidebar's state, never by
-// measuring an element: reading an element's size forces a layout pass in the middle of a render. The rule this file
-// protects: the room the sidebar takes is derived from its state and the window, never written from a render.
+/**
+ * How wide the page's own area is: the window less what the shell beside it takes (the sidebar, open or folded), as
+ * atoms. Screens choose a table, a shorter table or cards from this, not from the window, so a tablet with the sidebar
+ * open gets the layout that fits what is left. Worked out from the window's width and the sidebar's state, never by
+ * measuring an element: reading an element's size forces a layout pass in the middle of a render. The rule this file
+ * protects: the room the sidebar takes is derived from its state and the window, never written from a render.
+ *
+ * @packageDocumentation
+ */
 import { useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
 

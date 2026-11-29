@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { $BetterAuthId } from "./internal/identity.ts"
 
@@ -28,6 +29,18 @@ export class Credentials extends S.Opaque<Credentials, { readonly brand: unique 
 ) {}
 
 /**
+ * `Credentials` on the wire.
+ *
+ * @category schemas
+ */
+export declare namespace Credentials {
+  export interface Encoded {
+    readonly email: string
+    readonly password: string
+  }
+}
+
+/**
  * A new account: the person's name, and the email and password it will sign in with.
  *
  * @category schemas
@@ -39,6 +52,19 @@ export class NewAccount extends S.Opaque<NewAccount, { readonly brand: unique sy
     password: Typed.pipe(S.annotateKey({ description: "The password as typed, never logged" }))
   }).pipe($I.annoteSchema("NewAccount", { description: "A new account, as typed on the sign-up form" }))
 ) {}
+
+/**
+ * `NewAccount` on the wire.
+ *
+ * @category schemas
+ */
+export declare namespace NewAccount {
+  export interface Encoded {
+    readonly name: string
+    readonly email: string
+    readonly password: string
+  }
+}
 
 /**
  * A new organization: its name, and the slug the organization plugin requires.
@@ -53,22 +79,47 @@ export class NewOrganization extends S.Opaque<NewOrganization, { readonly brand:
 ) {}
 
 /**
+ * `NewOrganization` on the wire.
+ *
+ * @category schemas
+ */
+export declare namespace NewOrganization {
+  export interface Encoded {
+    readonly name: string
+    readonly slug: string
+  }
+}
+
+/**
  * The part of the client's answer this driver reads: no error, or the error's HTTP status and Better Auth's sentence.
  * Whatever else is in it (the session, the user, the organization) is ignored: who is signed in is asked of the app.
  *
  * @category schemas
  */
-export const ClientAnswer = S.Struct({
-  error: S.OptionFromNullOr(
-    S.Struct({
-      status: S.Int.pipe(S.annotateKey({ description: "The HTTP status of the refusal (429: too many attempts)" })),
-      message: S.String.pipe(
-        S.annotateKey({ description: "Better Auth's sentence for the person, when it has one" }),
-        S.OptionFromOptional
-      )
-    })
-  ).pipe(S.annotateKey({ description: "None when Better Auth did what was asked" }))
-}).pipe($I.annoteSchema("ClientAnswer", { description: "Whether Better Auth did what the browser asked" }))
+export class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({
+    error: S.OptionFromNullOr(
+      S.Struct({
+        status: S.Int.pipe(S.annotateKey({ description: "The HTTP status of the refusal (429: too many attempts)" })),
+        message: S.String.pipe(
+          S.annotateKey({ description: "Better Auth's sentence for the person, when it has one" }),
+          S.OptionFromOptional
+        )
+      })
+    ).pipe(S.annotateKey({ description: "None when Better Auth did what was asked" }))
+  }).pipe($I.annoteSchema("ClientAnswer", { description: "Whether Better Auth did what the browser asked" }))
+) {}
+
+/**
+ * `ClientAnswer` as the client answers.
+ *
+ * @category schemas
+ */
+export declare namespace ClientAnswer {
+  export interface Encoded {
+    readonly error: { readonly status: number; readonly message?: string | undefined } | null
+  }
+}
 
 /**
  * Better Auth did not do what the browser asked. `status` is the refusal's HTTP status, none when no answer came (the
@@ -89,3 +140,16 @@ export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readon
     description: "Better Auth did not do what the browser asked"
   })
 ) {}
+
+/**
+ * `BetterAuthRefused` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace BetterAuthRefused {
+  export interface Encoded {
+    readonly _tag: "BetterAuthRefused"
+    readonly status: O.Option<number>
+    readonly sentence: O.Option<string>
+  }
+}

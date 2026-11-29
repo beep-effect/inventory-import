@@ -1,7 +1,11 @@
-// The member check the session lookup's `memberNow` makes, on D1 with the real migrations and the seeded people: a
-// member is found only in their own organization, and not once they were removed from it. The removal is a real
-// People remove through the handlers, not a row edited by hand. The rule that would hurt if wrong: a member of
-// another organization, or a removed one, found by `memberNow`, which a guarded read is to trust on every push.
+/**
+ * The member check the session lookup's `memberNow` makes, on D1 with the real migrations and the seeded people: a
+ * member is found only in their own organization, and not once they were removed from it. The removal is a real
+ * People remove through the handlers, not a row edited by hand. The rule that would hurt if wrong: a member of
+ * another organization, or a removed one, found by `memberNow`, which a guarded read is to trust on every push.
+ *
+ * @packageDocumentation
+ */
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import { expect, layer } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"

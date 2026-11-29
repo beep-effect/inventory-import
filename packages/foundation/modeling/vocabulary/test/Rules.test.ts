@@ -1,14 +1,19 @@
-// Gate 4's rules on a small vocabulary of an example library, not this repository's: the valid one gives no finding,
-// and each copy changed to break one rule gives that rule's findings and no other. The decision log is text handed
-// in, so C12's planted number 999 changes no committed file. The party slice's constructs (a category, a retirement,
-// a gist property, an identity criterion's basis) are planted on copies too, each beside a near miss that passes; the
-// gist properties C9 compares with are written on planted gist lists only, never read from gist's file, one of them as
-// decision 153 read gist 14.1.0: no domain and no range.
+/**
+ * Gate 4's rules on a small vocabulary of an example library, not this repository's: the valid one gives no finding,
+ * and each copy changed to break one rule gives that rule's findings and no other. The decision log is text handed
+ * in, so C12's planted number 999 changes no committed file. The party slice's constructs (a category, a retirement,
+ * a gist property, an identity criterion's basis) are planted on copies too, each beside a near miss that passes; the
+ * gist properties C9 compares with are written on planted gist lists only, never read from gist's file, one of them as
+ * decision 153 read gist 14.1.0: no domain and no range.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -159,19 +164,28 @@ const valid = {
   objectProperties: { loanOf, loanStatus, heldAt },
   datatypeProperties: { publishedAt },
   schemes: { LoanStatusScheme: loanStatusScheme, GenreScheme: genreScheme }
-} as const satisfies typeof Vocabulary.Encoded
+} as const satisfies Vocabulary.Encoded
 
 const exceptions = [{ class: "Genre", reason: genreReason, ratification: { decision: 2 } }] as const
 
 /** The rule and key of each finding the gate reports for a copy of the vocabulary and an exception list. */
-const findingsWith = Effect.fn("findingsWith")(function* (vocabulary: unknown, list: unknown) {
-  const decoded = yield* decodeVocabulary(vocabulary)
-  const entries = yield* decodeExceptions(list)
-  return A.map(
-    coherenceFindings({ vocabulary: decoded, exceptions: entries, decisions: decisionHeadings(log) }),
-    (finding) => [finding.rule, finding.kind, finding.key]
-  )
-})
+const findingsWith: {
+  (list: unknown): (vocabulary: unknown) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError>
+  (vocabulary: unknown, list: unknown): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError>
+} = dual(
+  2,
+  Effect.fn("findingsWith")(function* (
+    vocabulary: unknown,
+    list: unknown
+  ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError> {
+    const decoded = yield* decodeVocabulary(vocabulary)
+    const entries = yield* decodeExceptions(list)
+    return A.map(
+      coherenceFindings({ vocabulary: decoded, exceptions: entries, decisions: decisionHeadings(log) }),
+      (finding) => [finding.rule, finding.kind, finding.key]
+    )
+  })
+)
 
 /** The same, with the library's own exception list. */
 const findingsOf = (vocabulary: unknown) => findingsWith(vocabulary, exceptions)
@@ -481,7 +495,7 @@ const lender = {
 const withLender = {
   ...valid,
   classes: { ...valid.classes, Lender: lender, Library: { ...library, categoryParents: ["Lender"] } }
-} as const satisfies typeof Vocabulary.Encoded
+} as const satisfies Vocabulary.Encoded
 
 /** A phase of a book, which inherits the book's criterion (V17). */
 const onLoan = {
@@ -1030,7 +1044,7 @@ const registrationNumber = {
 const withBases = {
   ...valid,
   datatypeProperties: { ...valid.datatypeProperties, libraryName, libraryEmail, registrationNumber }
-} as const satisfies typeof Vocabulary.Encoded
+} as const satisfies Vocabulary.Encoded
 
 /** A stated criterion with the sentence of `term`'s and the basis given. */
 const restingOn = (term: typeof library | typeof book | typeof loan, restsOn: ReadonlyArray<string>) => ({

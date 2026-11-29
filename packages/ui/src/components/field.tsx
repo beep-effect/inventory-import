@@ -1,4 +1,8 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { cva } from "class-variance-authority"
 import type { VariantProps } from "class-variance-authority"

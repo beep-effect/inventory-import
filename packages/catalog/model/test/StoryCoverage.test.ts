@@ -1,14 +1,18 @@
-// Every command of the model is sent in a story and every refusal it can give is named by one (Benjamin, 2026-11-22:
-// "Yes, tests hold it, said plainly" and "Yes, one per command"). The model is the list: a command or a rejection
-// added to it with no story fails here, naming it. The one thing not to break: no list of names is written in this file.
-//
-// What it holds, and what it does not: that a name is written in a story file, not which story or which step. A
-// command counts once its `<Tag>.make(` is in a story file (`<Tag>.Command.make(` for a command in a file of its
-// own, read as a namespace), directly in `Story.when(` or in a helper a story sends
-// (`act`, `undo`, `group` and `confirm` build four of them). A rejection counts once a `Story.rejected(<Tag>` is
-// there, held once for the model, so a rejection one command already has a story for is not asked again of a twelfth
-// command that declares it: that needs the stories' steps as data. That a step ran and stated every event is the
-// story's own doing (`Review.story.test.ts`, its header).
+/**
+ * Every command of the model is sent in a story and every refusal it can give is named by one (Benjamin, 2026-11-22:
+ * "Yes, tests hold it, said plainly" and "Yes, one per command"). The model is the list: a command or a rejection
+ * added to it with no story fails here, naming it. The one thing not to break: no list of names is written in this file.
+ *
+ * What it holds, and what it does not: that a name is written in a story file, not which story or which step. A
+ * command counts once its `<Tag>.make(` is in a story file (`<Tag>.Command.make(` for a command in a file of its
+ * own, read as a namespace), directly in `Story.when(` or in a helper a story sends
+ * (`act`, `undo`, `group` and `confirm` build four of them). A rejection counts once a `Story.rejected(<Tag>` is
+ * there, held once for the model, so a rejection one command already has a story for is not asked again of a twelfth
+ * command that declares it: that needs the stories' steps as data. That a step ran and stated every event is the
+ * story's own doing (`Review.story.test.ts`, its header).
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Str from "effect/String"

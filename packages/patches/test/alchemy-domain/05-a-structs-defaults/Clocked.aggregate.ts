@@ -1,5 +1,9 @@
-// A meter whose reading starts from a default that is worked out when it is asked for. The prover cannot say what it
-// gives, and has to say so: a rule that rests on it is not proved.
+/**
+ * A meter whose reading starts from a default that is worked out when it is asked for. The prover cannot say what it
+ * gives, and has to say so: a rule that rests on it is not proved.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
@@ -9,6 +13,12 @@ export const Reading = S.Struct({
   reading: S.Int.pipe(S.withConstructorDefault(Effect.suspend(() => Effect.succeed(0)))),
   steps: S.Int
 })
+/** A reading, as code holds it. */
+export type Reading = typeof Reading.Type
+/** `Reading` on the wire. */
+export declare namespace Reading {
+  export type Encoded = { readonly reading: number; readonly steps: number }
+}
 
 /** A clocked meter was started. */
 export class Clocked extends Domain.Event("Clocked", { steps: S.Int }) {}

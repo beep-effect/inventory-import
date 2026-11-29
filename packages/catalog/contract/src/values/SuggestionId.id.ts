@@ -1,5 +1,9 @@
-// A stored suggestion's id. Branded, so no other id can stand in for it, and checked, so a malformed one is refused
-// as a 400 naming it, before any lookup.
+/**
+ * A stored suggestion's id. Branded, so no other id can stand in for it, and checked, so a malformed one is refused
+ * as a 400 naming it, before any lookup.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { Uuid } from "./Uuid.value.ts"
 

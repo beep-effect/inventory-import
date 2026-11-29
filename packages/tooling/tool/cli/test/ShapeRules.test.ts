@@ -1,7 +1,13 @@
-// The shape-rules laws (goals/shape-rules, R1 to R6): each refuses a broken case and passes the form it asks for.
+/**
+ * The shape-rules laws (goals/shape-rules, R1 to R6): each refuses a broken case and passes the form it asks for.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { readListed } from "../src/commands/Laws/internal/listed.ts"
+import * as Str from "effect/String"
+import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import {
   generatorsNotDual,
   generatorsUntyped,
@@ -18,6 +24,7 @@ import {
   serviceShapeSpec,
   dualGeneratorsSpec
 } from "../src/commands/Laws/ShapeRules.check.ts"
+import { sweepFiles, sweepLower, sweepPlaces, sweepSentence, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -40,6 +47,25 @@ export const live = Layer.effect(Store, Effect.gen(function* () {
 export const plain = Layer.sync(Store, () => {
   const ready: StoreShape["ready"] = false
   return Store.of({ ready })
+})
+`
+    expect(lines(source, servicesUnshaped)).toEqual([])
+  })
+
+  it("reads the member named in its own layer, not one of the same name in another", () => {
+    const source = `import * as Context from "effect/Context"
+import * as Layer from "effect/Layer"
+export interface AShape { readonly rows: number }
+export class A extends Context.Service<A, AShape>()("A") {}
+export interface BShape { readonly rows: number }
+export class B extends Context.Service<B, BShape>()("B") {}
+export const a = Layer.sync(A, () => {
+  const rows: AShape["rows"] = 1
+  return A.of({ rows })
+})
+export const b = Layer.sync(B, () => {
+  const rows: BShape["rows"] = 2
+  return B.of({ rows })
 })
 `
     expect(lines(source, servicesUnshaped)).toEqual([])
@@ -158,6 +184,92 @@ describe("the shape-rules laws over a repository", () => {
         })
       )
       expect(said).toContain(`err: packages/x/src/a.ts:2  ${fnReturnSpec.instead}`)
+    })
+  )
+
+  it.effect("lowers a ledger to what the tree holds, never raises one, and names every place under a path", () =>
+    Effect.gen(function* () {
+      const generators =
+        'import * as Effect from "effect/Effect"\nexport const f = Effect.fn("f")(function* () { return 1 })\n'
+      const said = yield* inTree(
+        { "packages/x/src/a.ts": generators, "packages/x/src/b.ts": generators },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          for (const spec of sweptSpecs) yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
+          yield* repo.write(repo.join(repo.root, fnReturnSpec.ledger), json({ "packages/x/src/a.ts": 3 }))
+          yield* onMain()
+          const placed = yield* sweepPlaces("packages/x")
+          const lowered = yield* sweepLower()
+          const ledger = yield* repo.text(repo.join(repo.root, fnReturnSpec.ledger))
+          return {
+            placed: printed(render(sweepSentence)(placed)),
+            lowered: printed(render(sweepSentence)(lowered)),
+            ledger
+          }
+        })
+      )
+      expect(said.placed).toContain("out: packages/x/src/a.ts:2  fn-return:check")
+      expect(said.placed).toContain("out: packages/x/src/b.ts:2  fn-return:check")
+      expect(said.lowered).toContain(`out: lowered ${fnReturnSpec.ledger}  packages/x/src/a.ts  3 -> 1`)
+      expect(said.lowered).toContain(
+        `err: ${fnReturnSpec.ledger}  packages/x/src/b.ts  rose from 0 to 1: the law refuses it; write what its lines say instead`
+      )
+      expect(said.ledger).toBe('{\n  "packages/x/src/a.ts": 1\n}\n')
+    })
+  )
+
+  it.effect("names an edited file above its ledger, and says nothing of one at its number", () =>
+    Effect.gen(function* () {
+      const generator = 'export const f = Effect.fn("f")(function* () { return 1 })\n'
+      const source = (count: number) => `import * as Effect from "effect/Effect"\n${Str.repeat(count)(generator)}`
+      const said = yield* inTree(
+        { "packages/x/src/a.ts": source(2), "packages/x/src/b.ts": source(1) },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          for (const spec of sweptSpecs) yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
+          yield* repo.write(
+            repo.join(repo.root, fnReturnSpec.ledger),
+            json({ "packages/x/src/a.ts": 1, "packages/x/src/b.ts": 1 })
+          )
+          const found = yield* sweepFiles(["packages/x/src/a.ts", "packages/x/src/b.ts"])
+          return printed(render(sweepSentence)(found))
+        })
+      )
+      expect(said).toContain(
+        `err: packages/x/src/a.ts  fn-return:check: 2 places where 1 are allowed, at lines 2, 3; write ${fnReturnSpec.instead}`
+      )
+      expect(A.join(said, "\n")).not.toContain("packages/x/src/b.ts")
+      expect(said).toContain("out: 1 new breaks in 2 files")
+    })
+  )
+
+  it.effect("passes a file at exactly its exception, and refuses one above it or below it", () =>
+    Effect.gen(function* () {
+      const generator = 'export const f = Effect.fn("f")(function* () { return 1 })\n'
+      const source = (count: number) => `import * as Effect from "effect/Effect"\n${Str.repeat(count)(generator)}`
+      const spec = {
+        ...fnReturnSpec,
+        exceptions: [{ file: "packages/x/src/a.ts", places: 2, reason: "a test" }]
+      }
+      const run = (count: number) =>
+        inTree(
+          { "packages/x/src/a.ts": source(count) },
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
+            yield* onMain()
+            const found = yield* listedLaw(spec)
+            return printed(render(listedSentence(spec))(found))
+          })
+        )
+      const exact = yield* run(2)
+      const above = yield* run(3)
+      const below = yield* run(1)
+      expect(exact[0]).toMatch(/^out: fn-return:check OK/)
+      expect(above).toContain(`err: packages/x/src/a.ts:2  ${fnReturnSpec.instead}`)
+      expect(below).toContain(
+        "err: packages/x/src/a.ts  holds 1 places, and its exception in fn-return:check's source allows 2: lower the exception to what it holds"
+      )
     })
   )
 })

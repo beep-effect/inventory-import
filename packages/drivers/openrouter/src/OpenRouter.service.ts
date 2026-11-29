@@ -41,24 +41,28 @@ const withMaxTokens = <A, E, R>(effect: Effect.Effect<A, E, R>, maxOutputTokens:
   })
 
 /**
+ * What the model service does: what will answer, and one structured answer.
+ *
+ * @category services
+ */
+export interface OpenRouterShape {
+  /** What will answer, for a status screen. */
+  readonly status: ModelStatus
+  /** One structured answer. Pass an `S.Struct`: models answer with a JSON object. */
+  readonly generateObject: {
+    <Sc extends AnswerSchema>(
+      schema: Sc
+    ): (self: ModelPrompt) => Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable>
+    <Sc extends AnswerSchema>(self: ModelPrompt, schema: Sc): Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable>
+  }
+}
+
+/**
  * One structured answer from a model, or why none came.
  *
  * @category services
  */
-export class OpenRouter extends Context.Service<
-  OpenRouter,
-  {
-    /** What will answer, for a status screen. */
-    readonly status: ModelStatus
-    /** One structured answer. Pass an `S.Struct`: models answer with a JSON object. */
-    readonly generateObject: {
-      <Sc extends AnswerSchema>(
-        schema: Sc
-      ): (self: ModelPrompt) => Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable>
-      <Sc extends AnswerSchema>(self: ModelPrompt, schema: Sc): Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable>
-    }
-  }
->()($I`OpenRouter`) {
+export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($I`OpenRouter`) {
   /**
    * The service from the settings: on, it builds an `OpenRouterClient` with the key over the given `HttpClient`; off,
    * it builds nothing and every call fails with `noKey`.
@@ -71,20 +75,18 @@ export class OpenRouter extends Context.Service<
       OpenRouter,
       Effect.gen(function* () {
         const access = modelAccessOf(settings)
-        const status = modelStatusOf(access)
+        const status: OpenRouterShape["status"] = modelStatusOf(access)
         if (ModelAccess.guards.off(access)) {
-          return OpenRouter.of({
-            status,
-            generateObject: dual<
-              OpenRouter["Service"]["generateObject"],
-              (self: ModelPrompt, schema: AnswerSchema) => Effect.Effect<never, ModelUnavailable>
-            >(
-              2,
-              Effect.fn("OpenRouter.generateObject")(function* () {
-                return yield* ModelUnavailable.make({ trouble: "noKey", retryable: false })
-              })
-            )
-          })
+          const generateObject: OpenRouterShape["generateObject"] = dual<
+            OpenRouterShape["generateObject"],
+            (self: ModelPrompt, schema: AnswerSchema) => Effect.Effect<never, ModelUnavailable>
+          >(
+            2,
+            Effect.fn("OpenRouter.generateObject")(function* (): Effect.fn.Return<never, ModelUnavailable> {
+              return yield* ModelUnavailable.make({ trouble: "noKey", retryable: false })
+            })
+          )
+          return OpenRouter.of({ status, generateObject })
         }
         const models = yield* Layer.build(
           OpenRouterLanguageModel.model(access.model, {
@@ -94,24 +96,25 @@ export class OpenRouter extends Context.Service<
             strictJsonSchema: true
           }).pipe(Layer.provide(OpenRouterClient.layer({ apiKey: access.apiKey })))
         )
-        return OpenRouter.of({
-          status,
-          generateObject: dual(
-            2,
-            Effect.fn("OpenRouter.generateObject")(function* <Sc extends AnswerSchema>(self: ModelPrompt, schema: Sc) {
-              yield* Effect.annotateCurrentSpan("ai.model", access.model)
-              return yield* ask({
-                models,
-                model: access.model,
-                fallbackModels: access.fallbackModels,
-                policy,
-                prompt: self,
-                schema,
-                withConfig: withMaxTokens
-              })
+        const generateObject: OpenRouterShape["generateObject"] = dual(
+          2,
+          Effect.fn("OpenRouter.generateObject")(function* <Sc extends AnswerSchema>(
+            self: ModelPrompt,
+            schema: Sc
+          ): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
+            yield* Effect.annotateCurrentSpan("ai.model", access.model)
+            return yield* ask({
+              models,
+              model: access.model,
+              fallbackModels: access.fallbackModels,
+              policy,
+              prompt: self,
+              schema,
+              withConfig: withMaxTokens
             })
-          )
-        })
+          })
+        )
+        return OpenRouter.of({ status, generateObject })
       })
     )
 

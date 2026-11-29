@@ -1,5 +1,9 @@
-// The steps of an `infra setup` run as data, and what a run and a dry run say of them: the map, each step's title,
-// the calls it may start and what a deploy is given. `InfraSetup.task.ts` runs them.
+/**
+ * The steps of an `infra setup` run as data, and what a run and a dry run say of them: the map, each step's title,
+ * the calls it may start and what a deploy is given. `InfraSetup.task.ts` runs them.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"

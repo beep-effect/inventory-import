@@ -1,6 +1,10 @@
-// Bindings and variables from wrangler.jsonc, plus secrets from .dev.vars (local) or the stack's `env` (deployed).
-// Only worker.main.ts reads `env`, and only to pass the D1 binding and to build the ConfigProvider that src/server/Settings.config.ts
-// reads every setting through. Valid values for each are in .dev.vars.example.
+/**
+ * Bindings and variables from wrangler.jsonc, plus secrets from .dev.vars (local) or the stack's `env` (deployed).
+ * Only worker.main.ts reads `env`, and only to pass the D1 binding and to build the ConfigProvider that src/server/Settings.config.ts
+ * reads every setting through. Valid values for each are in .dev.vars.example.
+ *
+ * @packageDocumentation
+ */
 interface Env {
   readonly DB: D1Database
   /** The coarse limit's counter: 30 in 60 seconds for each key (AddressLimit.service.ts). */

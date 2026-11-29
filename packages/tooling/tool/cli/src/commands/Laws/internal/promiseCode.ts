@@ -1,12 +1,16 @@
-// The Promises of one file, read from its syntax tree: an `async` function, an `await`, a `new Promise`, a call of
-// `Promise.*`, a `Promise<…>` or `PromiseLike<…>` type, a `.then(`, `.catch(` or `.finally(` call, and an Effect run
-// as a Promise (`runPromise`). A `.then`, `.catch` or `.finally` called on a name an import binds (`Effect.catch`,
-// `Story.then`) is a module's member, not a promise's, and passes; on anything else it is taken for a promise's, which
-// errs on the side of the rule; a thenable imported from a module passes, which only the types could tell, and the
-// parser alone does not read them. `Promise` itself is caught however it is reached: by its name, through
-// `globalThis`, `self` or `window`, by a member written in brackets (`Promise["all"]`), and as a value handed to a
-// name (`const Q = Promise`), which is refused where it is taken. The file is read the way the `try` law reads one (`tryCode.ts`): refused at the place
-// being read when the scan before parsing or the parser cannot read it, never passed in silence.
+/**
+ * The Promises of one file, read from its syntax tree: an `async` function, an `await`, a `new Promise`, a call of
+ * `Promise.*`, a `Promise<…>` or `PromiseLike<…>` type, a `.then(`, `.catch(` or `.finally(` call, and an Effect run
+ * as a Promise (`runPromise`). A `.then`, `.catch` or `.finally` called on a name an import binds (`Effect.catch`,
+ * `Story.then`) is a module's member, not a promise's, and passes; on anything else it is taken for a promise's, which
+ * errs on the side of the rule; a thenable imported from a module passes, which only the types could tell, and the
+ * parser alone does not read them. `Promise` itself is caught however it is reached: by its name, through
+ * `globalThis`, `self` or `window`, by a member written in brackets (`Promise["all"]`), and as a value handed to a
+ * name (`const Q = Promise`), which is refused where it is taken. The file is read the way the `try` law reads one (`tryCode.ts`): refused at the place
+ * being read when the scan before parsing or the parser cannot read it, never passed in silence.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { dual } from "effect/Function"

@@ -1,8 +1,12 @@
-// The person's decisions the server has not taken, as one pure transition: a row that waited goes with what it may be
-// written over, and the server says when somebody decided it since; what the server may hold of a row is trimmed by
-// each answer; an answer settles only its own save; and every row has one line, of one shape, while more than one
-// answer of it is alive or one was refused: named whole when the import closes, never sent by itself while it asks,
-// and never holding this tab's ready decision for a closed tab's refused one.
+/**
+ * The person's decisions the server has not taken, as one pure transition: a row that waited goes with what it may be
+ * written over, and the server says when somebody decided it since; what the server may hold of a row is trimmed by
+ * each answer; an answer settles only its own save; and every row has one line, of one shape, while more than one
+ * answer of it is alive or one was refused: named whole when the import closes, never sent by itself while it asks,
+ * and never holding this tab's ready decision for a closed tab's refused one.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Formatter from "effect/Formatter"

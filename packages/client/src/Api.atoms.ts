@@ -1,10 +1,14 @@
-// The browser's seam to the API as atoms, with no contract in it. One runtime for every web package: the app gives it
-// its layer once, at the root (`provideApi`), and each package makes its query and write atoms against the client tag it
-// declares (`makeApiAtoms`), so a screen reads `useAtomValue(people)` and never runs an Effect itself. The rules this
-// file protects: a failure stays typed (a refusal is the endpoint's own error, never a defect); a read is asked again
-// once, and a write twice, only for a failure that may pass, never for a refusal; an answer equal to the one held keeps
-// the object held, so nothing derived from it is rebuilt; a read belongs to the member who asked, so another member or
-// another organization starts from nothing instead of seeing the last one's answer.
+/**
+ * The browser's seam to the API as atoms, with no contract in it. One runtime for every web package: the app gives it
+ * its layer once, at the root (`provideApi`), and each package makes its query and write atoms against the client tag it
+ * declares (`makeApiAtoms`), so a screen reads `useAtomValue(people)` and never runs an Effect itself. The rules this
+ * file protects: a failure stays typed (a refusal is the endpoint's own error, never a defect); a read is asked again
+ * once, and a write twice, only for a failure that may pass, never for a refusal; an answer equal to the one held keeps
+ * the object held, so nothing derived from it is rebuilt; a read belongs to the member who asked, so another member or
+ * another organization starts from nothing instead of seeing the last one's answer.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"

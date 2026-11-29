@@ -1,4 +1,8 @@
-// What kind of decision a re-match took back.
+/**
+ * What kind of decision a re-match took back.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**

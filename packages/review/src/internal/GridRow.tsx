@@ -1,5 +1,9 @@
-// One row of the grid: its name, its cells with what was proposed or fixed in them, its Why?, and its answers.
-// Moved whole from `ReviewGrid.tsx`.
+/**
+ * One row of the grid: its name, its cells with what was proposed or fixed in them, its Why?, and its answers.
+ * Moved whole from `ReviewGrid.tsx`.
+ *
+ * @packageDocumentation
+ */
 import { CellMark } from "@inventory/review/ReviewTypes"
 import { OtherAnswer } from "@inventory/review/ReviewDraft"
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"

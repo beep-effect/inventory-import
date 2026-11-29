@@ -1,5 +1,9 @@
-// The browser's storage, refused. The rule that would hurt if wrong: a private window, a full disk or blocked site data
-// never throws into a screen; every call answers none, and what the browser does keep is read back as it was kept.
+/**
+ * The browser's storage, refused. The rule that would hurt if wrong: a private window, a full disk or blocked site data
+ * never throws into a screen; every call answers none, and what the browser does keep is read back as it was kept.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"

@@ -1,5 +1,9 @@
-// What one act on a group of rows holds. Read as a namespace named `GroupState`: `GroupState.State`,
-// `GroupState.Decided`, `GroupState.guards.Decided`.
+/**
+ * What one act on a group of rows holds. Read as a namespace named `GroupState`: `GroupState.State`,
+ * `GroupState.Decided`, `GroupState.guards.Decided`.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import { Change } from "../values/Change.value.ts"

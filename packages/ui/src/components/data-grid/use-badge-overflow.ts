@@ -1,6 +1,10 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
-// `useBadgeOverflow` keeps its name and its answer, without the memo: both of its callers hand it a new list and a new
-// `getLabel` in each draw, so the memo never kept anything, and each badge's width is cached below by its label.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * `useBadgeOverflow` keeps its name and its answer, without the memo: both of its callers hand it a new list and a new
+ * `getLabel` in each draw, so the memo never kept anything, and each badge's width is cached below by its label.
+ *
+ * @packageDocumentation
+ */
 import { getRootFontScale } from "@inventory/ui/components/data-grid/data-grid-utils"
 
 const MAX_CACHED_BADGE_WIDTHS = 1000

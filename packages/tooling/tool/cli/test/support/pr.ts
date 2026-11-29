@@ -1,5 +1,9 @@
-// What the `pr` tests stand on: a SessionSources and a GitHub that answer from a table and write down what they
-// were asked, and the session's variables as a config of their own. No real gh, t3, network or $HOME.
+/**
+ * What the `pr` tests stand on: a SessionSources and a GitHub that answer from a table and write down what they
+ * were asked, and the session's variables as a config of their own. No real gh, t3, network or $HOME.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"

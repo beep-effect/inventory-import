@@ -1,4 +1,8 @@
-// One command of the review: the rejections only it returns, what its decision decides of it, and what it answers.
+/**
+ * One command of the review: the rejections only it returns, what its decision decides of it, and what it answers.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

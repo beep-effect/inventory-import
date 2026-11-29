@@ -1,8 +1,12 @@
-// The archive a workbook is: what the first bytes say the file is, and the passes over its parts with Effect's zip
-// reader. This file reads with `effect/encoding/Zip` and internal/writer.ts writes with it; nothing else imports it. The reader goes through local headers in order
-// and never reads the central directory, so one path met twice is refused: Excel would open the entry the
-// directory names, and a file could otherwise show two readers two workbooks. Caps are counted as bytes are
-// inflated, never taken from the sizes a file declares.
+/**
+ * The archive a workbook is: what the first bytes say the file is, and the passes over its parts with Effect's zip
+ * reader. This file reads with `effect/encoding/Zip` and internal/writer.ts writes with it; nothing else imports it. The reader goes through local headers in order
+ * and never reads the central directory, so one path met twice is refused: Excel would open the entry the
+ * directory names, and a file could otherwise show two readers two workbooks. Caps are counted as bytes are
+ * inflated, never taken from the sizes a file declares.
+ *
+ * @packageDocumentation
+ */
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as Zip from "effect/encoding/Zip"
@@ -105,7 +109,10 @@ export const census = Effect.fnUntraced(function* (input: {
   readonly bytes: Uint8Array
   readonly caps: Caps
   readonly keep: (path: string) => boolean
-}) {
+}): Effect.fn.Return<
+  { readonly paths: ReadonlyArray<string>; readonly kept: MutableHashMap.MutableHashMap<string, Uint8Array> },
+  XlsxFatal
+> {
   const { caps, keep } = input
   const paths: Array<string> = []
   const seen = MutableHashSet.empty<string>()
@@ -153,7 +160,7 @@ export const census = Effect.fnUntraced(function* (input: {
 export const collect = Effect.fnUntraced(function* (input: {
   readonly bytes: Uint8Array
   readonly wanted: (path: string) => boolean
-}) {
+}): Effect.fn.Return<MutableHashMap.MutableHashMap<string, Uint8Array>, XlsxFatal> {
   const kept = MutableHashMap.empty<string, Uint8Array>()
   yield* entriesOf(input.bytes).pipe(
     Stream.mapError(damaged),

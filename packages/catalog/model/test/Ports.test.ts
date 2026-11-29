@@ -1,5 +1,9 @@
-// `handlersOf` is the check that keeps the catalog's handlers on its ports: a handler that yields anything else does
-// not compile where it is registered.
+/**
+ * `handlersOf` is the check that keeps the catalog's handlers on its ports: a handler that yields anything else does
+ * not compile where it is registered.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { expectTypeOf } from "vitest"
 import { handlersOf } from "@inventory/catalog-model/Catalog.ports"

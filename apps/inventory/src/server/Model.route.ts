@@ -1,15 +1,19 @@
-// THE FORWARDING ROUTE (host-04). A member's page reaches the app's models on this origin, at `/api/model/member`:
-// a call is a POST there (or at a live read's address), and a live read is a WebSocket upgrade at
-// `/api/model/member/<member id>` (Benjamin, 2026-11-26: "Member id in the socket's address"; the library puts the
-// read itself in the query, `?read=`). Each is handed to the usage model's member Api (`Models.usageMember`), and to
-// nothing else: no path here reaches the server Api, which only the site's own code holds (`Models.usageServer`).
-//
-// The one thing not to break: the model's Api has no origin check of its own, so this route is the lock. Every
-// request is judged as a write by the cross-site rule before anything is read or forwarded, an upgrade included,
-// although it is a GET: a live read follows a person's data. And a live read carries no header, so the member its
-// address names is checked here against the session before it is forwarded: when the session is somebody else's, the
-// read goes on with the page's member header naming the address's member, which the model's session refuses with
-// the lookup's own sentence ("This page was opened for somebody else ..."), typed, as a page reads any refusal.
+/**
+ * THE FORWARDING ROUTE (host-04). A member's page reaches the app's models on this origin, at `/api/model/member`:
+ * a call is a POST there (or at a live read's address), and a live read is a WebSocket upgrade at
+ * `/api/model/member/<member id>` (Benjamin, 2026-11-26: "Member id in the socket's address"; the library puts the
+ * read itself in the query, `?read=`). Each is handed to the usage model's member Api (`Models.usageMember`), and to
+ * nothing else: no path here reaches the server Api, which only the site's own code holds (`Models.usageServer`).
+ *
+ * The one thing not to break: the model's Api has no origin check of its own, so this route is the lock. Every
+ * request is judged as a write by the cross-site rule before anything is read or forwarded, an upgrade included,
+ * although it is a GET: a live read follows a person's data. And a live read carries no header, so the member its
+ * address names is checked here against the session before it is forwarded: when the session is somebody else's, the
+ * read goes on with the page's member header naming the address's member, which the model's session refuses with
+ * the lookup's own sentence ("This page was opened for somebody else ..."), typed, as a page reads any refusal.
+ *
+ * @packageDocumentation
+ */
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { MemberId } from "@inventory/kernel/Ids"
 import { RequestSource } from "@inventory/kernel/SameOrigin"

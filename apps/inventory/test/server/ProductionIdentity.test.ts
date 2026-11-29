@@ -1,6 +1,10 @@
-// The production identity check's list (scripts/production-identity-markers.mjs), held without a build: a bundle
-// text that carries a model's test session is refused, and one that carries none is let through. A test session gives
-// a member with no sign-in, so the one thing not to break is that the site's build fails on it.
+/**
+ * The production identity check's list (scripts/production-identity-markers.mjs), held without a build: a bundle
+ * text that carries a model's test session is refused, and one that carries none is let through. A test session gives
+ * a member with no sign-in, so the one thing not to break is that the site's build fails on it.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { markers, markersIn } from "../../scripts/production-identity-markers.mjs"

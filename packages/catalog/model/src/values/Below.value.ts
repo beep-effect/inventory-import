@@ -1,5 +1,9 @@
-// The history a row keeps below its decisions, sealed into one text: how long it may grow, what stands for one that
-// was let go, and the bound a command's history is held to.
+/**
+ * The history a row keeps below its decisions, sealed into one text: how long it may grow, what stands for one that
+ * was let go, and the bound a command's history is held to.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**

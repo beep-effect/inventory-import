@@ -1,9 +1,13 @@
-// `bun run build:report`: what each chunk of the browser's build is made of, read from the visualizer's data
-// (.scratch/bundle/client.json; the treemap is .scratch/bundle/client.html). One line per chunk, largest first, with
-// its brotli size and the packages (or app folders) that make it up, so a byte is moved to the route that needs it
-// on evidence, not on a guess.
-//   bun run build:report               every chunk over 2 kB
-//   bun run build:report -- index      only the chunks whose name contains "index"
+/**
+ * `bun run build:report`: what each chunk of the browser's build is made of, read from the visualizer's data
+ * (.scratch/bundle/client.json; the treemap is .scratch/bundle/client.html). One line per chunk, largest first, with
+ * its brotli size and the packages (or app folders) that make it up, so a byte is moved to the route that needs it
+ * on evidence, not on a guess.
+ *   bun run build:report               every chunk over 2 kB
+ *   bun run build:report -- index      only the chunks whose name contains "index"
+ *
+ * @packageDocumentation
+ */
 import { readFileSync } from "node:fs"
 
 const data = JSON.parse(readFileSync(new URL("../.scratch/bundle/client.json", import.meta.url), "utf8"))

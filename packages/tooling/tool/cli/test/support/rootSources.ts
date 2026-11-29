@@ -1,7 +1,11 @@
-// The files of other packages that the CLI's tests read from the repository itself, by their path from its root. The
-// CLI depends on none of these packages, so turbo knows of them only as inputs written for the CLI's test task in the
-// root's turbo.json; one left out there is a change the test exists to catch and turbo replays its cached pass
-// instead. `TurboCache.test.ts` holds each one there, so a test reads such a file only through this list.
+/**
+ * The files of other packages that the CLI's tests read from the repository itself, by their path from its root. The
+ * CLI depends on none of these packages, so turbo knows of them only as inputs written for the CLI's test task in the
+ * root's turbo.json; one left out there is a change the test exists to catch and turbo replays its cached pass
+ * instead. `TurboCache.test.ts` holds each one there, so a test reads such a file only through this list.
+ *
+ * @packageDocumentation
+ */
 
 /** The app's stack: the plan guard's test reads the database's name and the model Worker's place in it. */
 export const stackSource = "packages/infra/src/Inventory.stack.ts"

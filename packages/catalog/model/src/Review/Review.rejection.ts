@@ -1,5 +1,9 @@
-// The rejections more than one command of the review returns, and `whose`, a record of fields that one of them and
-// two of `DecideRow`'s own rejections spread.
+/**
+ * The rejections more than one command of the review returns, and `whose`, a record of fields that one of them and
+ * two of `DecideRow`'s own rejections spread.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
 import { Change } from "../values/Change.value.ts"

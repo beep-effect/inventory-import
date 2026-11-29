@@ -1,4 +1,8 @@
-// What a reader's note is about, so the screen can group or filter notes.
+/**
+ * What a reader's note is about, so the screen can group or filter notes.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** What kind of thing a Note reports. The screen may group or filter by it. */

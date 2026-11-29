@@ -1,5 +1,9 @@
-// The shapes of source the budget's tests read (Steps.test.ts, and the at-scale ones in Steps.slow.test.ts), each as
-// long as its size says, and `within`: a law's read of one, held to end within the steps its length allows.
+/**
+ * The shapes of source the budget's tests read (Steps.test.ts, and the at-scale ones in Steps.slow.test.ts), each as
+ * long as its size says, and `within`: a law's read of one, held to end within the steps its length allows.
+ *
+ * @packageDocumentation
+ */
 import { expect } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"

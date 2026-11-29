@@ -1,5 +1,7 @@
-/*
+/**
  * Geometry from @beep/brand (MIT, Copyright (c) 2026 beep-effect); the notice is in public/LICENSE-brand.txt.
+ *
+ * @packageDocumentation
  */
 
 /**

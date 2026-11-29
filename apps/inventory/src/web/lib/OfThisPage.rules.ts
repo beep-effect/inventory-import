@@ -1,7 +1,11 @@
-// The requests of the API's one client as requests of this page: whose they are, and what their answers say of the
-// page. The one thing not to break: what one person pressed is never sent as another, and what is read for one person
-// is never taken for another's. One browser has one session cookie for all its tabs, so every request names the member
-// its page is for (`pageMemberHeader`), and the server refuses it when the cookie is somebody else's by then.
+/**
+ * The requests of the API's one client as requests of this page: whose they are, and what their answers say of the
+ * page. The one thing not to break: what one person pressed is never sent as another, and what is read for one person
+ * is never taken for another's. One browser has one session cookie for all its tabs, so every request names the member
+ * its page is for (`pageMemberHeader`), and the server refuses it when the cookie is somebody else's by then.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as HttpClient from "effect/http/HttpClient"

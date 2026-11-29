@@ -1,6 +1,10 @@
-// Taking a confirm back, the import's history and what a take-back would do now: a part of
-// `ImportStore.adapter.ts`. The one thing not to break: a take-back is the only statement that deletes from `item`
-// or puts a replaced item back, one atomic batch that acts only on the confirms it marked.
+/**
+ * Taking a confirm back, the import's history and what a take-back would do now: a part of
+ * `ImportStore.adapter.ts`. The one thing not to break: a take-back is the only statement that deletes from `item`
+ * or puts a replaced item back, one atomic batch that acts only on the confirms it marked.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"

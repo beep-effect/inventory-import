@@ -1,6 +1,10 @@
-// The parts of the draft's test world that a command moves: the server and what it stores of a save, the saves and
-// pictures on their way, the draft's own events and effects, and the person's presses and picks.
-// Support code beside `draftWorld.ts`, which alone imports it for the tests.
+/**
+ * The parts of the draft's test world that a command moves: the server and what it stores of a save, the saves and
+ * pictures on their way, the draft's own events and effects, and the person's presses and picks.
+ * Support code beside `draftWorld.ts`, which alone imports it for the tests.
+ *
+ * @packageDocumentation
+ */
 import { expect } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

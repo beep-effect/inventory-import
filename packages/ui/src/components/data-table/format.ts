@@ -1,4 +1,8 @@
-// Local change: `Option`, for the `try` statement upstream has here.
+/**
+ * Local change: `Option`, for the `try` statement upstream has here.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 
 export function formatDate(date: Date | string | number | undefined, opts: Intl.DateTimeFormatOptions = {}) {

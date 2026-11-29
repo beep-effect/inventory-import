@@ -1,4 +1,8 @@
-// The table assistant's audit line, on D1.
+/**
+ * The table assistant's audit line, on D1.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { AssistantLog } from "@inventory/catalog-model/Assistant/AssistantLog.port"

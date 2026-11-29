@@ -1,11 +1,16 @@
-// The catalog's model, as far as it is built: the review of one import, with an act on a group of rows decided as one
-// unit. The import's lifecycle, one instance per decided row, one per act on a group, the four decisions that record
-// an act on the import and on a row or a group, and the rules that hold across them; and one instance per item, which
-// no command of the review reaches yet (a saga sends its commands, at its own item), with `ItemRows`, which writes each
-// item's events into a store. Nothing is hosted and nothing is stored: the screens and the server run on D1 as before,
-// and this model runs in memory under its stories and under Verify, `ItemRows` on its in-memory twin. The one thing not to break: a rule over every instance at once (a model invariant) is searched over short
-// sequences and never proved, and a `sometimes` rule says only that one sequence gets there, so nothing here may be
-// said to be proved of either.
+/**
+ * The catalog's model, as far as it is built: the review of one import, with an act on a group of rows decided as one
+ * unit. The import's lifecycle, one instance per decided row, one per act on a group, the four decisions that record
+ * an act on the import and on a row or a group, and the rules that hold across them; and one instance per item, which
+ * no command of the review reaches yet (a saga sends its commands, at its own item), with `ItemRows`, which writes each
+ * item's events into a store. Nothing is hosted and nothing is stored: the screens and the server run on D1 as before,
+ * and this model runs in memory under its stories and under Verify, `ItemRows` on its in-memory twin. The one thing
+ * not to break: a rule over every instance at once (a model invariant) is searched over short sequences and never
+ * proved, and a `sometimes` rule says only that one sequence gets there, so nothing here may be said to be proved of
+ * either.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as A from "effect/Array"
 import { Group } from "./Group/Group.aggregate.ts"

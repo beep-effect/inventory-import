@@ -1,13 +1,17 @@
-// The model Worker's own spans and metrics (host-05, host-13), recorded in process: the Worker's own composition
-// (`workerOn`) on the memory host and on its own session lookup over Better Auth in memory, called over HTTP through
-// its own `fetch` with a member's cookie, as the site's Worker calls it, with every span recorded by a tracer of the
-// test's. What it holds: a served call's trace holds the session's span with the member's ids and role, and the
-// library's `Domain.send` and `Domain.decide` of the command, the view's span for the event it applied (views traced
-// on purpose for this model), and the read's `Domain.validate`; the ids are on the library's send span too; no
-// attribute of any span holds the member's name, email or organization's name; and the library counts each command in
-// `domain.commands` by its outcome, `accepted` or the rejection's tag. What it does not hold: an exporter (the stage's
-// collector is the Worker's, `test/Telemetry.test.ts`), a deploy, and the Durable Objects host, where `decide` runs in
-// the object and its span is found by the trace alone.
+/**
+ * The model Worker's own spans and metrics (host-05, host-13), recorded in process: the Worker's own composition
+ * (`workerOn`) on the memory host and on its own session lookup over Better Auth in memory, called over HTTP through
+ * its own `fetch` with a member's cookie, as the site's Worker calls it, with every span recorded by a tracer of the
+ * test's. What it holds: a served call's trace holds the session's span with the member's ids and role, and the
+ * library's `Domain.send` and `Domain.decide` of the command, the view's span for the event it applied (views traced
+ * on purpose for this model), and the read's `Domain.validate`; the ids are on the library's send span too; no
+ * attribute of any span holds the member's name, email or organization's name; and the library counts each command in
+ * `domain.commands` by its outcome, `accepted` or the rejection's tag. What it does not hold: an exporter (the stage's
+ * collector is the Worker's, `test/Telemetry.test.ts`), a deploy, and the Durable Objects host, where `decide` runs in
+ * the object and its span is found by the trace alone.
+ *
+ * @packageDocumentation
+ */
 import { Memory } from "@alchemy.run/better-auth/Memory"
 import * as Domain from "@alchemy.run/domain"
 import { describe, expect, it } from "@effect/vitest"

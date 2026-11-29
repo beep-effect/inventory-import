@@ -1,41 +1,45 @@
-// What the dual-helper and readonly laws read in a file's tree.
-//
-// A helper is a function of ours given a name where it is declared: `function f(a, b) {}`, `const f = (a, b) => …`
-// with no type of its own on `f`, or `const f = Effect.fn("f")(function* (a, b) {…})`. What a library's type sets the
-// order of is not read outside service contracts and layer implementations: a function handed to a call, a method or a callback in an object (a call's options, a
-// reducer, an interface's method), a class's method, and a `const` typed by a library (`const f: Reducer = …`). The law covers the clear case and no more: a helper of two
-// values or more (a TypeScript `this` parameter is not one) that names one `cause`, `error`, `self` or `input` is
-// written `dual`, that one first; one written `dual(…)` that names it after another is refused too. Which value a
-// helper with none of those names acts on is not in its words, so such a helper is not read.
-//
-// A property is a signature of an object type or an interface, an index signature, a class's field (`abstract` ones
-// included), a constructor's parameter property, or the properties a mapped type makes. An `accessor` field is not
-// read: TypeScript allows no `readonly` on one, so there is nothing to write. A mutable
-// array type (`T[]`, `Array<T>`, `globalThis.Array<T>`) or a mutable tuple is one too when it stands in a property's
-// own type or in a type alias, which a property names (`readonly rows: Rows` with `type Rows = Row[]`). One inside
-// `declare global` or `declare module "…"` belongs to a type another library declared, whose shape is not ours to
-// make readonly; a `declare namespace` of our own is read.
-//
-// What the shape-rules laws read in a file's tree (goals/shape-rules, R1 to R6; Benjamin, 2026-11-29).
-//
-// - R1, a service's shape: `class X extends Context.Service<X, XShape>()(…)` names an interface `XShape` declared in
-//   the same file; a layer that builds `X` (`Layer.effect`, `Layer.succeed`, `Layer.sync`) ends `return X.of({ … })`
-//   with shorthand properties only, each a `const member: XShape["member"] = …` of the layer's own.
-// - R2, a generator's return type: every `Effect.fn` and `Effect.fnUntraced` generator states
-//   `Effect.fn.Return<A, E, R>`.
-// - R3, a named generator of two values or more is dual: `const f = Effect.fn(…)(function* (a, b) …)`, typed or not,
-//   whatever its values are called. A generator handed to a call (`dual(2, Effect.fn(…))`, a callback) is not read
-//   here: `dual` sets its order, and the call sets a callback's.
-// - R4 and R5, a schema's types under its own name: an exported schema that is not a class has
-//   `export type X = typeof X.Type` and `export declare namespace X { export type Encoded = … }`, its `Encoded`
-//   written out; an exported `S.Opaque`, `S.Class`, `S.TaggedClass` or `S.TaggedError` class has the namespace with
-//   `export interface Encoded { … }`. No code writes `typeof X.Type` or `typeof X.Encoded` (or a case's,
-//   `typeof X.cases.Model.Type`) but R4's own line.
-// - R6, every named struct schema is an `S.Opaque` class: no `const X = S.Struct(…)` or `S.TaggedStruct(…)`, with or
-//   without a `.pipe(…)` after it.
-//
-// Effect's Schema module is the one imported whole from "effect/Schema" (`import * as S`), under whatever name it has
-// in the file; a library's blocks (`Domain.Command`, `Model.Class`) are its own and not read.
+/**
+ * What the dual-helper and readonly laws read in a file's tree.
+ *
+ * A helper is a function of ours given a name where it is declared: `function f(a, b) {}`, `const f = (a, b) => …`
+ * with no type of its own on `f`, or `const f = Effect.fn("f")(function* (a, b) {…})`. What a library's type sets the
+ * order of is not read outside service contracts and layer implementations: a function handed to a call, a method or a callback in an object (a call's options, a
+ * reducer, an interface's method), a class's method, and a `const` typed by a library (`const f: Reducer = …`). The law covers the clear case and no more: a helper of two
+ * values or more (a TypeScript `this` parameter is not one) that names one `cause`, `error`, `self` or `input` is
+ * written `dual`, that one first; one written `dual(…)` that names it after another is refused too. Which value a
+ * helper with none of those names acts on is not in its words, so such a helper is not read.
+ *
+ * A property is a signature of an object type or an interface, an index signature, a class's field (`abstract` ones
+ * included), a constructor's parameter property, or the properties a mapped type makes. An `accessor` field is not
+ * read: TypeScript allows no `readonly` on one, so there is nothing to write. A mutable
+ * array type (`T[]`, `Array<T>`, `globalThis.Array<T>`) or a mutable tuple is one too when it stands in a property's
+ * own type or in a type alias, which a property names (`readonly rows: Rows` with `type Rows = Row[]`). One inside
+ * `declare global` or `declare module "…"` belongs to a type another library declared, whose shape is not ours to
+ * make readonly; a `declare namespace` of our own is read.
+ *
+ * What the shape-rules laws read in a file's tree (goals/shape-rules, R1 to R6; Benjamin, 2026-11-29).
+ *
+ * - R1, a service's shape: `class X extends Context.Service<X, XShape>()(…)` names an interface `XShape` declared in
+ *   the same file; a layer that builds `X` (`Layer.effect`, `Layer.succeed`, `Layer.sync`) ends `return X.of({ … })`
+ *   with shorthand properties only, each a `const member: XShape["member"] = …` of the layer's own.
+ * - R2, a generator's return type: every `Effect.fn` and `Effect.fnUntraced` generator states
+ *   `Effect.fn.Return<A, E, R>`.
+ * - R3, a named generator of two values or more is dual: `const f = Effect.fn(…)(function* (a, b) …)`, typed or not,
+ *   whatever its values are called. A generator handed to a call (`dual(2, Effect.fn(…))`, a callback) is not read
+ *   here: `dual` sets its order, and the call sets a callback's.
+ * - R4 and R5, a schema's types under its own name: an exported schema that is not a class has
+ *   `export type X = typeof X.Type` and `export declare namespace X { export type Encoded = … }`, its `Encoded`
+ *   written out; an exported `S.Opaque`, `S.Class`, `S.TaggedClass` or `S.TaggedError` class has the namespace with
+ *   `export interface Encoded { … }`. No code writes `typeof X.Type` or `typeof X.Encoded` (or a case's,
+ *   `typeof X.cases.Model.Type`) but R4's own line.
+ * - R6, every named struct schema is an `S.Opaque` class: no `const X = S.Struct(…)` or `S.TaggedStruct(…)`, with or
+ *   without a `.pipe(…)` after it.
+ *
+ * Effect's Schema module is the one imported whole from "effect/Schema" (`import * as S`), under whatever name it has
+ * in the file; a library's blocks (`Domain.Command`, `Model.Class`) are its own and not read.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -393,7 +397,10 @@ const servicesNotDual = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
               bodies,
               (body) =>
                 valuesOf(body).length >= 2 &&
-                !O.exists(A.head(valuesOf(body)), (parameter) => O.contains(parameterName(parameter), "self"))
+                // `_self` is the subject a twin does not read, as the compiler's unused-parameter rule asks it be named.
+                !O.exists(A.head(valuesOf(body)), (parameter) =>
+                  O.exists(parameterName(parameter), (name) => name === "self" || name === "_self")
+                )
             )
           )
             found.push(property.start)
@@ -869,12 +876,25 @@ const typedAsMember = (declarator: Node, shape: string, member: string): boolean
   )
 }
 
-/** The nearest declarator before `at` with the name `name`. */
+/** The nearest declarator before `at` with the name `name`, in a block that holds `at`, by where it stands. */
 const declaratorBefore = (all: ReadonlyArray<Node>, name: string, at: number): O.Option<Node> =>
   A.last(
-    A.filter(
-      all,
-      (node) => node.type === "VariableDeclarator" && node.start < at && O.contains(nameOf(node["id"]), name)
+    A.sort(
+      A.filter(
+        all,
+        (node) =>
+          node.type === "VariableDeclarator" &&
+          node.start < at &&
+          O.contains(nameOf(node["id"]), name) &&
+          A.every(
+            all,
+            (scope) =>
+              scope.type !== "BlockStatement" ||
+              !(scope.start < node.start && node.end < scope.end) ||
+              (scope.start < at && at < scope.end)
+          )
+      ),
+      Order.mapInput(Order.Number, (node: Node) => node.start)
     )
   )
 
