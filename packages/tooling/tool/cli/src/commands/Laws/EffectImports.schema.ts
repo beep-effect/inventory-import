@@ -22,6 +22,14 @@ export const BarrelKind = LiteralKit(["root-barrel", "nested-barrel"]).pipe(
   $I.annoteSchema("BarrelKind", { description: "The root barrel, or a folder of modules" })
 )
 
+/** The decoded value of `BarrelKind`. */
+export type BarrelKind = typeof BarrelKind.Type
+
+/** The encoded value of `BarrelKind`, written out. */
+export declare namespace BarrelKind {
+  export type Encoded = "root-barrel" | "nested-barrel"
+}
+
 const kind = BarrelKind.pipe(S.annotateKey({ description: "The root barrel, or a folder of modules" }))
 const source = S.String.pipe(S.annotateKey({ description: "The specifier the import names" }))
 const imported = S.String.pipe(S.annotateKey({ description: "The name picked out of it" }))
@@ -70,6 +78,107 @@ export const ImportFault = S.TaggedUnion({
  */
 export type ImportFault = typeof ImportFault.Type
 
+/** The encoded value of `ImportFault`, written out, and each of its cases. */
+export declare namespace ImportFault {
+  export type UnknownPath = Extract<ImportFault, { readonly _tag: "UnknownPath" }>
+  export namespace UnknownPath {
+    export interface Encoded {
+      readonly _tag: "UnknownPath"
+      readonly source: string
+      readonly package: string
+    }
+  }
+  export type BarrelBare = Extract<ImportFault, { readonly _tag: "BarrelBare" }>
+  export namespace BarrelBare {
+    export interface Encoded {
+      readonly _tag: "BarrelBare"
+      readonly kind: BarrelKind.Encoded
+      readonly source: string
+    }
+  }
+  export type BarrelWhole = Extract<ImportFault, { readonly _tag: "BarrelWhole" }>
+  export namespace BarrelWhole {
+    export interface Encoded {
+      readonly _tag: "BarrelWhole"
+      readonly kind: BarrelKind.Encoded
+      readonly source: string
+    }
+  }
+  export type BarrelModule = Extract<ImportFault, { readonly _tag: "BarrelModule" }>
+  export namespace BarrelModule {
+    export interface Encoded {
+      readonly _tag: "BarrelModule"
+      readonly kind: BarrelKind.Encoded
+      readonly imported: string
+      readonly source: string
+      readonly write: string
+    }
+  }
+  export type BarrelFunction = Extract<ImportFault, { readonly _tag: "BarrelFunction" }>
+  export namespace BarrelFunction {
+    export interface Encoded {
+      readonly _tag: "BarrelFunction"
+      readonly kind: BarrelKind.Encoded
+      readonly imported: string
+    }
+  }
+  export type BarrelNoModule = Extract<ImportFault, { readonly _tag: "BarrelNoModule" }>
+  export namespace BarrelNoModule {
+    export interface Encoded {
+      readonly _tag: "BarrelNoModule"
+      readonly kind: BarrelKind.Encoded
+      readonly imported: string
+      readonly source: string
+      readonly leaf: string
+    }
+  }
+  export type Alias = Extract<ImportFault, { readonly _tag: "Alias" }>
+  export namespace Alias {
+    export interface Encoded {
+      readonly _tag: "Alias"
+      readonly source: string
+      readonly local: string
+      readonly write: string
+      readonly others: ReadonlyArray<string>
+    }
+  }
+  export type NamedImport = Extract<ImportFault, { readonly _tag: "NamedImport" }>
+  export namespace NamedImport {
+    export interface Encoded {
+      readonly _tag: "NamedImport"
+      readonly imported: string
+      readonly source: string
+      readonly write: string
+      readonly name: string
+    }
+  }
+  export type ReExport = Extract<ImportFault, { readonly _tag: "ReExport" }>
+  export namespace ReExport {
+    export interface Encoded {
+      readonly _tag: "ReExport"
+      readonly source: string
+    }
+  }
+  export type DynamicImport = Extract<ImportFault, { readonly _tag: "DynamicImport" }>
+  export namespace DynamicImport {
+    export interface Encoded {
+      readonly _tag: "DynamicImport"
+      readonly source: string
+    }
+  }
+  export type Encoded =
+    | UnknownPath.Encoded
+    | BarrelBare.Encoded
+    | BarrelWhole.Encoded
+    | BarrelModule.Encoded
+    | BarrelFunction.Encoded
+    | BarrelNoModule.Encoded
+    | Alias.Encoded
+    | NamedImport.Encoded
+    | ReExport.Encoded
+    | DynamicImport.Encoded
+}
+
 /**
  * The sentence for one fault, ending with the line to write.
  *
@@ -114,6 +223,31 @@ export const RepairLeft = S.TaggedUnion({
  * @category models
  */
 export type RepairLeft = typeof RepairLeft.Type
+
+/** The encoded value of `RepairLeft`, written out, and each of its cases. */
+export declare namespace RepairLeft {
+  export type SharedName = Extract<RepairLeft, { readonly _tag: "SharedName" }>
+  export namespace SharedName {
+    export interface Encoded {
+      readonly _tag: "SharedName"
+    }
+  }
+  export type Overlap = Extract<RepairLeft, { readonly _tag: "Overlap" }>
+  export namespace Overlap {
+    export interface Encoded {
+      readonly _tag: "Overlap"
+    }
+  }
+  export type DeclaredAgain = Extract<RepairLeft, { readonly _tag: "DeclaredAgain" }>
+  export namespace DeclaredAgain {
+    export interface Encoded {
+      readonly _tag: "DeclaredAgain"
+      readonly name: string
+      readonly to: string
+    }
+  }
+  export type Encoded = SharedName.Encoded | Overlap.Encoded | DeclaredAgain.Encoded
+}
 
 /**
  * The sentence for what a repair left.
@@ -162,6 +296,52 @@ export const EffectImportsFinding = S.TaggedUnion({
  * @category models
  */
 export type EffectImportsFinding = typeof EffectImportsFinding.Type
+
+/** The encoded value of `EffectImportsFinding`, written out, and each of its cases. */
+export declare namespace EffectImportsFinding {
+  export type Wrote = Extract<EffectImportsFinding, { readonly _tag: "Wrote" }>
+  export namespace Wrote {
+    export interface Encoded {
+      readonly _tag: "Wrote"
+      readonly changed: number
+      readonly files: number
+    }
+  }
+  export type Held = Extract<EffectImportsFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly files: number
+    }
+  }
+  export type Refused = Extract<EffectImportsFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly problems: number
+      readonly files: number
+    }
+  }
+  export type Left = Extract<EffectImportsFinding, { readonly _tag: "Left" }>
+  export namespace Left {
+    export interface Encoded {
+      readonly _tag: "Left"
+      readonly file: string
+      readonly left: RepairLeft.Encoded
+    }
+  }
+  export type Fault = Extract<EffectImportsFinding, { readonly _tag: "Fault" }>
+  export namespace Fault {
+    export interface Encoded {
+      readonly _tag: "Fault"
+      readonly file: string
+      readonly line: number
+      readonly inComment: boolean
+      readonly fault: ImportFault.Encoded
+    }
+  }
+  export type Encoded = Wrote.Encoded | Held.Encoded | Refused.Encoded | Left.Encoded | Fault.Encoded
+}
 
 /**
  * The line each finding prints.

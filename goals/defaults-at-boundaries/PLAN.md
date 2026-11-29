@@ -75,7 +75,7 @@ change to a schema that the browser sends.
   `withConstructorDefault`), and a file of no bytes is its own maker (`emptyFile`) instead of `noValues` with no
   `where`.
 - **`skuKey` stays a function for now.** As a schema transformation it needs `S.decodeSync` in pure code, which the
-  type-check refuses (`schemaSync`); SPEC, open question 3.
+  type-check refuses (`schemaSync`); SPEC, question 3, answered 2026-11-23: its own file, `Item/SkuKey.rules.ts`, exempt for clean-ups.
 
 - **`emptyWhenLeftOut`** (`@inventory/kernel/Wire`): a key decoded always present, left out of the encoded form while
   it holds its empty value. The kit's `ArrayKeyDefaultEmpty` encodes the key even when empty, which would change what

@@ -1,0 +1,41 @@
+Package: cloudflare
+Applies-to: 5.2.0
+Upstream: not yet reported
+Why: The file shims of the Cloudflare SDK (`_shims/index.d.ts`) declare the type `FileFromPathOptions` twice, and
+  TypeScript's binder reports both as "Duplicate identifier" (TS2300). wrangler 4 pins this SDK at 5.2.0, and every
+  project that type-checks code importing wrangler (`getPlatformProxy` in the D1 driver, the app's tests) reads the
+  file. `tsrs` hides it with `skipLibCheck`, but fallow's type-aware pass reads every binding diagnostic of a
+  project, so it checked none of those five projects (goals/fallow, PLAN, "Type-aware coverage"). The two
+  declarations are the same alias, so with one gone the type is unchanged.
+Remove-when: wrangler depends on a Cloudflare SDK that declares the type once: 7.0.0 has no `_shims` at all.
+  `bun run beep patches prove` then says this patch's test passes without it.
+Test: test/cloudflare/01-one-file-from-path-options/OneFileFromPathOptions.test.ts
+
+diff --git a/_shims/index.d.ts b/_shims/index.d.ts
+index e393716..fa61d4c 100644
+--- a/_shims/index.d.ts
++++ b/_shims/index.d.ts
+@@ -72,9 +72,6 @@ export function getMultipartRequestOptions<T = Record<string, unknown>>(
+ 
+ export function getDefaultAgent(url: string): any;
+ 
+-// @ts-ignore
+-export type FileFromPathOptions = SelectType<manual.FileFromPathOptions, auto.FileFromPathOptions>;
+-
+ export function fileFromPath(path: string, options?: FileFromPathOptions): Promise<File>;
+ export function fileFromPath(path: string, filename?: string, options?: FileFromPathOptions): Promise<File>;
+ 
+diff --git a/src/_shims/index.d.ts b/src/_shims/index.d.ts
+index 9171ed8..5fdbc95 100644
+--- a/src/_shims/index.d.ts
++++ b/src/_shims/index.d.ts
+@@ -72,9 +72,6 @@ export function getMultipartRequestOptions<T = Record<string, unknown>>(
+ 
+ export function getDefaultAgent(url: string): any;
+ 
+-// @ts-ignore
+-export type FileFromPathOptions = SelectType<manual.FileFromPathOptions, auto.FileFromPathOptions>;
+-
+ export function fileFromPath(path: string, options?: FileFromPathOptions): Promise<File>;
+ export function fileFromPath(path: string, filename?: string, options?: FileFromPathOptions): Promise<File>;
+ 

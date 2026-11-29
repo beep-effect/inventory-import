@@ -68,7 +68,8 @@ function Compare(props: {
   readonly onKeep: ((rowId: string) => void) | undefined
 }) {
   const { view, other } = props
-  const differing = props.columns.filter(
+  const differing = A.filter(
+    props.columns,
     (column, index) => index === 0 || cellText(view.cells, column.id) !== cellText(other.cells, column.id)
   )
   return (
@@ -77,7 +78,7 @@ function Compare(props: {
         <span />
         <span className="text-muted-foreground">Row {rowName(view.row)}</span>
         <span className="text-muted-foreground">Row {rowName(other.row)}</span>
-        {differing.slice(0, 6).map((column) => (
+        {A.map(A.take(differing, 6), (column) => (
           <Fragment key={column.id}>
             <span className="text-muted-foreground">{column.label}</span>
             <CutText text={cellText(view.cells, column.id)} className={cn("font-medium", codeFace(column))} />
@@ -153,10 +154,10 @@ export const Row = memo(function Row(props: {
     out ||
     O.isNone(subject) ||
     (O.isNone(R.get(view.marks, subject.value)) && subjectEmpty) ||
-    columns.some((column) => O.contains(subject, column.id)) ||
-    props.under.some((column) => O.contains(subject, column.id))
+    A.some(columns, (column) => O.contains(subject, column.id)) ||
+    A.some(props.under, (column) => O.contains(subject, column.id))
       ? O.none<ReviewColumn>()
-      : O.fromUndefinedOr(props.allColumns.find((column) => O.contains(subject, column.id)))
+      : A.findFirst(props.allColumns, (column) => O.contains(subject, column.id))
   const bad =
     O.contains(
       O.orElse(
@@ -194,7 +195,11 @@ export const Row = memo(function Row(props: {
       <Overlay
         title={O.match(choices, {
           onNone: () => `Why ${valueWords(fix.value, fix.value.to)}?`,
-          onSome: (present) => `${present.map((choice) => valueWords(fix.value, choice)).join(" or ")}?`
+          onSome: (present) =>
+            `${A.join(
+              A.map(present, (choice) => valueWords(fix.value, choice)),
+              " or "
+            )}?`
         })}
         about={`Why ${valueWords(fix.value, fix.value.to)} is proposed for ${name}`}
         className="w-80"
@@ -501,7 +506,7 @@ export const Row = memo(function Row(props: {
                 // thin bar of its own that takes no room from the choices.
                 <ScrollArea className={picks.value.length > 7 ? "h-80" : undefined}>
                   <span className="flex flex-col gap-2 pr-3">
-                    {picks.value.map((pick) => (
+                    {A.map(picks.value, (pick) => (
                       <Button
                         key={pick.value}
                         variant="outline"
@@ -528,7 +533,7 @@ export const Row = memo(function Row(props: {
     } else if (O.isSome(fix) && O.isSome(choices)) {
       main = O.some(
         <ButtonGroup aria-label={`Choose for ${name}`} className="min-w-32 shrink">
-          {choices.value.map((choice, at) => (
+          {A.map(choices.value, (choice, at) => (
             <Tooltip key={choice}>
               <TooltipTrigger asChild>
                 <Button
@@ -597,7 +602,10 @@ export const Row = memo(function Row(props: {
                   size="icon-xs"
                   className="-mr-1.5 flex-none"
                   aria-expanded={props.expanded}
-                  aria-label={`${props.expanded ? "Hide" : "Show"} ${props.folded.map((column) => column.label).join(", ")} for row ${rowName(view.row)}`}
+                  aria-label={`${props.expanded ? "Hide" : "Show"} ${A.join(
+                    A.map(props.folded, (column) => column.label),
+                    ", "
+                  )} for row ${rowName(view.row)}`}
                   onClick={() => props.onExpand(view.row.id)}
                 >
                   {props.expanded ? <ChevronDownIcon aria-hidden /> : <ChevronRightIcon aria-hidden />}
@@ -625,7 +633,7 @@ export const Row = memo(function Row(props: {
                       props.dense ? "text-xs leading-3.5" : "items-center text-xs leading-4"
                     )}
                   >
-                    {props.under.map((column) => (
+                    {A.map(props.under, (column) => (
                       <span key={column.id} className="min-w-0">
                         <span className="sr-only">{column.label} </span>
                         {value(column)}
@@ -661,7 +669,7 @@ export const Row = memo(function Row(props: {
           })}
         </StickyTableCell>
       ) : null}
-      {columns.slice(1).map((column) => (
+      {A.map(A.drop(columns, 1), (column) => (
         <StickyTableCell
           key={column.id}
           {...R.getSomes({ align: column.align })}
@@ -714,7 +722,7 @@ export const Row = memo(function Row(props: {
                 >
                   {(close) => (
                     <span className="flex flex-col gap-3">
-                      {others.value.map((answer) =>
+                      {A.map(others.value, (answer) =>
                         OtherAnswer.$match(answer, {
                           Type: () =>
                             O.match(subject, {

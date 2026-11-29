@@ -1,11 +1,13 @@
 /**
- * The recorded exceptions of a package with screens (the app, `@inventory/ui`, `@inventory/review` and the rest),
- * held to account. Run from the package's folder with its ceiling file.
+ * The recorded exceptions of a package with its own profile, held to account: today `@inventory/ui` alone, for its
+ * vendored components (stage D). Run from the package's folder with its ceiling file.
  *
  * 1. The package's Effect plugin options (its `tsconfig.base.json`) must equal the root's (`tsconfig.base.json`,
  *    copied from beep-effect) everywhere but `overrides`: `plugins` replaces the inherited list whole, so a drift
  *    would be silent otherwise.
- * 2. Stage C turns four style rules off for own code. Their findings are counted here with that override taken out,
+ * 2. Stage C turned four style rules off for own code until 2026-11-29, when its findings were fixed and its override
+ *    removed; a ceiling file still names them, at 0, so an override that comes back is counted. Findings are counted
+ *    here with such an override taken out,
  *    in the files under the ceiling file's `own` folders and outside its `vendored` ones (stage D), and the count
  *    must equal its `ceiling`: above it fails (new findings), below it fails too until the ceiling is lowered to the
  *    new count, so the recorded number only ever falls and stays true. `quality ceilings` keeps the packages' sum.
@@ -16,6 +18,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -48,6 +51,15 @@ export class Finding extends S.Class<Finding, { readonly brand: unique symbol }>
   },
   $I.annote("Finding", { description: "One finding of the Effect diagnostics: where, and which rule" })
 ) {}
+/** `Finding` on the wire. */
+export declare namespace Finding {
+  export interface Encoded {
+    readonly file: string
+    readonly line: number
+    readonly column: number
+    readonly name: string
+  }
+}
 
 /**
  * What `quality strict` finds: the ledger's counts by rule with where each finding is, and the total against the
@@ -93,6 +105,94 @@ export const StrictFinding = S.TaggedUnion({
  * @category models
  */
 export type StrictFinding = typeof StrictFinding.Type
+/** `StrictFinding` on the wire. */
+export declare namespace StrictFinding {
+  export type NoPlugin = Extract<StrictFinding, { readonly _tag: "NoPlugin" }>
+  export namespace NoPlugin {
+    export interface Encoded {
+      readonly _tag: "NoPlugin"
+    }
+  }
+  export type Drift = Extract<StrictFinding, { readonly _tag: "Drift" }>
+  export namespace Drift {
+    export interface Encoded {
+      readonly _tag: "Drift"
+    }
+  }
+  export type NoCeilingFile = Extract<StrictFinding, { readonly _tag: "NoCeilingFile" }>
+  export namespace NoCeilingFile {
+    export interface Encoded {
+      readonly _tag: "NoCeilingFile"
+    }
+  }
+  export type Ledger = Extract<StrictFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly rules: ReadonlyArray<string>
+      readonly own: ReadonlyArray<string>
+    }
+  }
+  export type RuleCount = Extract<StrictFinding, { readonly _tag: "RuleCount" }>
+  export namespace RuleCount {
+    export interface Encoded {
+      readonly _tag: "RuleCount"
+      readonly rule: string
+      readonly count: number
+    }
+  }
+  export type At = Extract<StrictFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly file: string
+      readonly line: number
+      readonly column: number
+    }
+  }
+  export type More = Extract<StrictFinding, { readonly _tag: "More" }>
+  export namespace More {
+    export interface Encoded {
+      readonly _tag: "More"
+      readonly count: number
+    }
+  }
+  export type Total = Extract<StrictFinding, { readonly _tag: "Total" }>
+  export namespace Total {
+    export interface Encoded {
+      readonly _tag: "Total"
+      readonly total: number
+      readonly ceiling: number
+      readonly seconds: string
+    }
+  }
+  export type Above = Extract<StrictFinding, { readonly _tag: "Above" }>
+  export namespace Above {
+    export interface Encoded {
+      readonly _tag: "Above"
+      readonly by: number
+    }
+  }
+  export type Below = Extract<StrictFinding, { readonly _tag: "Below" }>
+  export namespace Below {
+    export interface Encoded {
+      readonly _tag: "Below"
+      readonly total: number
+      readonly ceilingFile: string
+    }
+  }
+  export type Encoded =
+    | NoPlugin.Encoded
+    | Drift.Encoded
+    | NoCeilingFile.Encoded
+    | Ledger.Encoded
+    | RuleCount.Encoded
+    | At.Encoded
+    | More.Encoded
+    | Total.Encoded
+    | Above.Encoded
+    | Below.Encoded
+}
 
 const fail = (message: string): Line => err(`check:strict FAIL  ${message}`)
 
@@ -115,9 +215,11 @@ export const strictSentence: (finding: StrictFinding) => Line = StrictFinding.ma
   Below: ({ total, ceilingFile }) => fail(`the count fell to ${total}: set "ceiling" to ${total} in ${ceilingFile}`)
 })
 
-const Diagnostics = S.Struct({
-  diagnostics: S.Array(Finding).pipe(S.annotateKey({ description: "Every finding in the project" }))
-}).pipe($I.annoteSchema("Diagnostics", { description: "The type-checker's diagnostics report" }))
+class Diagnostics extends S.Opaque<Diagnostics, { readonly brand: unique symbol }>()(
+  S.Struct({
+    diagnostics: S.Array(Finding).pipe(S.annotateKey({ description: "Every finding in the project" }))
+  }).pipe($I.annoteSchema("Diagnostics", { description: "The type-checker's diagnostics report" }))
+) {}
 
 /**
  * JSON with comments and trailing commas (a tsconfig) as plain JSON text. Strings are kept as they are.
@@ -186,101 +288,110 @@ const withoutLedger = (plugin: Record<string, unknown>, rules: ReadonlyArray<str
  *
  * @category rules
  */
-export const strict = Effect.fn("Strict.strict")(function* (ceilingFile: O.Option<string>, all: boolean) {
-  const repo = yield* Repo
-  const started = yield* Clock.currentTimeMillis
+export const strict: {
+  (all: boolean): (ceilingFile: O.Option<string>) => Effect.Effect<ReadonlyArray<StrictFinding>, RepoError, Repo>
+  (ceilingFile: O.Option<string>, all: boolean): Effect.Effect<ReadonlyArray<StrictFinding>, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("Strict.strict")(function* (
+    ceilingFile: O.Option<string>,
+    all: boolean
+  ): Effect.fn.Return<ReadonlyArray<StrictFinding>, RepoError, Repo> {
+    const repo = yield* Repo
+    const started = yield* Clock.currentTimeMillis
 
-  /** The plugin options a project resolves to: its own, or the first found up its `extends` chain. */
-  const pluginOf: (tsconfig: string) => Effect.Effect<O.Option<Record<string, unknown>>, RepoError> = Effect.fn(
-    "Strict.pluginOf"
-  )(function* (tsconfig: string) {
-    const text = yield* repo.text(tsconfig)
-    const config = yield* fromJson(stripJsonc(text)).pipe(
-      Effect.mapError((cause) =>
-        RepoError.make({ path: tsconfig, message: `${tsconfig} is not what was expected: ${cause.message}` })
-      )
-    )
-    const own = A.findFirst(
-      list(field(field(config, "compilerOptions"), "plugins")),
-      (plugin) => field(plugin, "name") === "@effect/language-service"
-    )
-    if (O.isSome(own)) return O.some(record(own.value))
-    const parent = field(config, "extends")
-    if (!P.isString(parent)) return O.none()
-    return yield* pluginOf(repo.resolve(repo.dirname(tsconfig), parent))
-  })
-
-  const own = yield* pluginOf(repo.join(repo.cwd, "tsconfig.base.json"))
-  const root = yield* pluginOf(repo.join(repo.root, "tsconfig.base.json"))
-  if (O.isNone(own) || O.isNone(root)) {
-    return A.of<StrictFinding>(StrictFinding.cases.NoPlugin.make({}))
-  }
-  const ownText = yield* asJson({ ...own.value, overrides: [] }).pipe(Effect.orDie)
-  const rootText = yield* asJson({ ...root.value, overrides: [] }).pipe(Effect.orDie)
-  const drift =
-    ownText === rootText ? A.empty<StrictFinding>() : A.of<StrictFinding>(StrictFinding.cases.Drift.make({}))
-
-  if (O.isNone(ceilingFile))
-    return A.append<StrictFinding, StrictFinding>(drift, StrictFinding.cases.NoCeilingFile.make({}))
-  const ledger = yield* repo.json(StrictCeiling)(repo.join(repo.cwd, ceilingFile.value))
-  const tsgo = repo.join(repo.root, "node_modules", "@effect/tsgo/dist/effect-tsgo.cjs")
-  if (!(yield* repo.exists(tsgo))) {
-    return yield* RepoError.make({
-      path: tsgo,
-      message: "@effect/tsgo/dist/effect-tsgo.cjs is not installed: run `bun install` at the repository root."
-    })
-  }
-  const lspconfig = yield* asJson(withoutLedger(own.value, ledger.rules)).pipe(Effect.orDie)
-  // The command exits 1 when it finds an error; its report is still on standard output.
-  const answer = yield* repo.run("node", [
-    tsgo,
-    "diagnostics",
-    "--project",
-    repo.join(repo.cwd, ledger.project),
-    "--format",
-    "json",
-    "--lspconfig",
-    lspconfig
-  ])
-  const report = Str.isEmpty(Str.trim(answer.stdout))
-    ? { diagnostics: A.empty<Finding>() }
-    : yield* S.decodeEffect(S.fromJsonString(Diagnostics))(answer.stdout).pipe(
+    /** The plugin options a project resolves to: its own, or the first found up its `extends` chain. */
+    const pluginOf: (tsconfig: string) => Effect.Effect<O.Option<Record<string, unknown>>, RepoError> = Effect.fn(
+      "Strict.pluginOf"
+    )(function* (tsconfig: string): Effect.fn.Return<O.Option<Record<string, unknown>>, RepoError> {
+      const text = yield* repo.text(tsconfig)
+      const config = yield* fromJson(stripJsonc(text)).pipe(
         Effect.mapError((cause) =>
-          RepoError.make({ path: tsgo, message: `the diagnostics report could not be read: ${cause.message}` })
+          RepoError.make({ path: tsconfig, message: `${tsconfig} is not what was expected: ${cause.message}` })
         )
       )
-  const inOwn = (finding: Finding): boolean => {
-    const path = repo.relative(finding.file, repo.cwd)
-    return (
-      A.some(ledger.own, (dir) => Str.startsWith(dir)(path)) &&
-      !A.some(ledger.vendored, (dir) => Str.startsWith(dir)(path))
+      const own = A.findFirst(
+        list(field(field(config, "compilerOptions"), "plugins")),
+        (plugin) => field(plugin, "name") === "@effect/language-service"
+      )
+      if (O.isSome(own)) return O.some(record(own.value))
+      const parent = field(config, "extends")
+      if (!P.isString(parent)) return O.none()
+      return yield* pluginOf(repo.resolve(repo.dirname(tsconfig), parent))
+    })
+
+    const own = yield* pluginOf(repo.join(repo.cwd, "tsconfig.base.json"))
+    const root = yield* pluginOf(repo.join(repo.root, "tsconfig.base.json"))
+    if (O.isNone(own) || O.isNone(root)) {
+      return A.of<StrictFinding>(StrictFinding.cases.NoPlugin.make({}))
+    }
+    const ownText = yield* asJson({ ...own.value, overrides: [] }).pipe(Effect.orDie)
+    const rootText = yield* asJson({ ...root.value, overrides: [] }).pipe(Effect.orDie)
+    const drift =
+      ownText === rootText ? A.empty<StrictFinding>() : A.of<StrictFinding>(StrictFinding.cases.Drift.make({}))
+
+    if (O.isNone(ceilingFile))
+      return A.append<StrictFinding, StrictFinding>(drift, StrictFinding.cases.NoCeilingFile.make({}))
+    const ledger = yield* repo.json(StrictCeiling)(repo.join(repo.cwd, ceilingFile.value))
+    const tsgo = repo.join(repo.root, "node_modules", "@effect/tsgo/dist/effect-tsgo.cjs")
+    if (!(yield* repo.exists(tsgo))) {
+      return yield* RepoError.make({
+        path: tsgo,
+        message: "@effect/tsgo/dist/effect-tsgo.cjs is not installed: run `bun install` at the repository root."
+      })
+    }
+    const lspconfig = yield* asJson(withoutLedger(own.value, ledger.rules)).pipe(Effect.orDie)
+    // The command exits 1 when it finds an error; its report is still on standard output.
+    const answer = yield* repo.run("node", [
+      tsgo,
+      "diagnostics",
+      "--project",
+      repo.join(repo.cwd, ledger.project),
+      "--format",
+      "json",
+      "--lspconfig",
+      lspconfig
+    ])
+    const report = Str.isEmpty(Str.trim(answer.stdout))
+      ? { diagnostics: A.empty<Finding>() }
+      : yield* S.decodeEffect(S.fromJsonString(Diagnostics))(answer.stdout).pipe(
+          Effect.mapError((cause) =>
+            RepoError.make({ path: tsgo, message: `the diagnostics report could not be read: ${cause.message}` })
+          )
+        )
+    const inOwn = (finding: Finding): boolean => {
+      const path = repo.relative(finding.file, repo.cwd)
+      return (
+        A.some(ledger.own, (dir) => Str.startsWith(dir)(path)) &&
+        !A.some(ledger.vendored, (dir) => Str.startsWith(dir)(path))
+      )
+    }
+    const { total, rules } = groupFindings(
+      A.filter(report.diagnostics, (finding) => inOwn(finding) && A.contains(ledger.rules, finding.name))
     )
-  }
-  const { total, rules } = groupFindings(
-    A.filter(report.diagnostics, (finding) => inOwn(finding) && A.contains(ledger.rules, finding.name))
-  )
-  const perRule = A.flatMap(rules, ([rule, found]): ReadonlyArray<StrictFinding> => {
-    const shown = all ? found : A.take(found, 3)
+    const perRule = A.flatMap(rules, ([rule, found]): ReadonlyArray<StrictFinding> => {
+      const shown = all ? found : A.take(found, 3)
+      return A.flatten<ReadonlyArray<ReadonlyArray<StrictFinding>>>([
+        [StrictFinding.cases.RuleCount.make({ rule, count: found.length })],
+        A.map(shown, (finding) =>
+          StrictFinding.cases.At.make({
+            file: repo.relative(finding.file, repo.cwd),
+            line: finding.line,
+            column: finding.column
+          })
+        ),
+        found.length > shown.length ? [StrictFinding.cases.More.make({ count: found.length - shown.length })] : []
+      ])
+    })
+    const finished = yield* Clock.currentTimeMillis
+    const seconds = Num.round((finished - started) / 1000, 1).toFixed(1)
     return A.flatten<ReadonlyArray<ReadonlyArray<StrictFinding>>>([
-      [StrictFinding.cases.RuleCount.make({ rule, count: found.length })],
-      A.map(shown, (finding) =>
-        StrictFinding.cases.At.make({
-          file: repo.relative(finding.file, repo.cwd),
-          line: finding.line,
-          column: finding.column
-        })
-      ),
-      found.length > shown.length ? [StrictFinding.cases.More.make({ count: found.length - shown.length })] : []
+      drift,
+      [StrictFinding.cases.Ledger.make({ rules: ledger.rules, own: ledger.own })],
+      perRule,
+      [StrictFinding.cases.Total.make({ total, ceiling: ledger.ceiling, seconds })],
+      total > ledger.ceiling ? [StrictFinding.cases.Above.make({ by: total - ledger.ceiling })] : [],
+      total < ledger.ceiling ? [StrictFinding.cases.Below.make({ total, ceilingFile: ceilingFile.value })] : []
     ])
   })
-  const finished = yield* Clock.currentTimeMillis
-  const seconds = Num.round((finished - started) / 1000, 1).toFixed(1)
-  return A.flatten<ReadonlyArray<ReadonlyArray<StrictFinding>>>([
-    drift,
-    [StrictFinding.cases.Ledger.make({ rules: ledger.rules, own: ledger.own })],
-    perRule,
-    [StrictFinding.cases.Total.make({ total, ceiling: ledger.ceiling, seconds })],
-    total > ledger.ceiling ? [StrictFinding.cases.Above.make({ by: total - ledger.ceiling })] : [],
-    total < ledger.ceiling ? [StrictFinding.cases.Below.make({ total, ceilingFile: ceilingFile.value })] : []
-  ])
-})
+)

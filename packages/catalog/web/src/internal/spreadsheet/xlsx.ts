@@ -26,10 +26,11 @@ import * as Str from "effect/String"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { dateText, describeSheets, emptyCell, numberText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
-import type { GridRow, MergedRange } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+import type { GridRow, MergedRange, SheetGrid } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { maxFileBytes, maxWorkbookInflatedBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
-import type { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
-import type { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
+import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import type { ReadProgress } from "./read.ts"
 
 const options = XlsxReadOptions.make({
@@ -39,13 +40,16 @@ const options = XlsxReadOptions.make({
   })
 })
 
-const withShown = (cell: Cell, shown: O.Option<string>, formula: O.Option<string>): Cell => {
+const withShown = (cell: Pick<Cell, "type" | "text">, shown: O.Option<string>, formula: O.Option<string>): Cell => {
   const display = O.filter(shown, (text) => text !== cell.text)
-  return {
-    ...cell,
-    ...(O.isSome(display) ? { shown: display.value } : {}),
-    ...(O.isSome(formula) ? { formula: `=${formula.value}` } : {})
-  }
+  return Cell.make(
+    {
+      ...cell,
+      ...(O.isSome(display) ? { shown: display.value } : {}),
+      ...(O.isSome(formula) ? { formula: `=${formula.value}` } : {})
+    },
+    { disableChecks: true }
+  )
 }
 
 /** One cell of the package as the app's cell: its type, its text without coercion, and its displayed text. */
@@ -114,7 +118,7 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
   readonly sheet: O.Option<string>
   readonly notes: ReadonlyArray<Note>
   readonly onProgress: (progress: ReadProgress) => void
-}) {
+}): Effect.fn.Return<SpreadsheetTable, FileProblem> {
   const { fileName, bytes } = input
   const failed = (error: XlsxParseError): FileProblem => problemOf(error, fileName, bytes.length)
   const outline = yield* Effect.mapError(Xlsx.outline(bytes, options), failed)
@@ -129,7 +133,9 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
     })),
     sheet: input.sheet,
     notes: input.notes,
-    grid: Effect.fnUntraced(function* (index: number) {
+    grid: Effect.fnUntraced(function* (
+      index: number
+    ): Effect.fn.Return<{ readonly grid: SheetGrid; readonly notes: ReadonlyArray<Note> }, FileProblem> {
       const sheet = yield* O.match(A.get(outline.sheets, index), {
         onNone: () => Effect.die("sheet index out of range"),
         onSome: Effect.succeed
@@ -187,20 +193,30 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
       }
       const notes: Array<Note> = []
       if (A.isReadonlyArrayNonEmpty(unreadable)) {
-        notes.push({
-          kind: "unreadableCells",
-          level: "warning",
-          message: `${plural(unreadable.length, "cell", "cells")} could not be read and ${unreadable.length === 1 ? "was" : "were"} left empty: ${listed(unreadable, 5)}. The file itself holds no usable value there; open it in Excel and retype ${unreadable.length === 1 ? "it" : "them"} if ${unreadable.length === 1 ? "it matters" : "they matter"}.`,
-          rows: unreadableRows
-        })
+        notes.push(
+          Note.make(
+            {
+              kind: "unreadableCells",
+              level: "warning",
+              message: `${plural(unreadable.length, "cell", "cells")} could not be read and ${unreadable.length === 1 ? "was" : "were"} left empty: ${listed(unreadable, 5)}. The file itself holds no usable value there; open it in Excel and retype ${unreadable.length === 1 ? "it" : "them"} if ${unreadable.length === 1 ? "it matters" : "they matter"}.`,
+              rows: unreadableRows
+            },
+            { disableChecks: true }
+          )
+        )
       }
       for (const [code, cells] of notShown) {
-        notes.push({
-          kind: "formatNotShown",
-          level: "info",
-          message: `${plural(cells, "cell has", "cells have")} the number format ${code}, which is not shown here as Excel shows it; the stored ${cells === 1 ? "value was" : "values were"} read.`,
-          rows: []
-        })
+        notes.push(
+          Note.make(
+            {
+              kind: "formatNotShown",
+              level: "info",
+              message: `${plural(cells, "cell has", "cells have")} the number format ${code}, which is not shown here as Excel shows it; the stored ${cells === 1 ? "value was" : "values were"} read.`,
+              rows: []
+            },
+            { disableChecks: true }
+          )
+        )
       }
       const merges: Array<MergedRange> = A.map(sheet.merges, (range) => ({
         firstRow: range.first.row,

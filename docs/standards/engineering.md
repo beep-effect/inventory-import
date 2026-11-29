@@ -21,12 +21,12 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   CI passes on every commit pushed.
 - **Check every Effect API against the Effect 4 source** (`node_modules/effect/src`) before using it; never write
   Effect 3 from memory. Check: `bun run typecheck` passes, and no import names `@effect/platform`.
-- **Effect's collections, never `Map` or `Set`**, in `src` and `test`: `HashMap` and `HashSet` for a value handed on
-  (React state included), `MutableHashMap` and `MutableHashSet` for one a function fills and reads. `WeakMap` and
-  `WeakSet` stay where an entry must go with its key; Effect has no weak collection. A module whose download must
-  hold no Effect code may keep a listener list as an array; none here does, since `web.main.tsx` loads Effect for the
-  API client. The vendored components in `packages/ui/src/components` (`@inventory/ui`) are as published. Check: `bun run check`
-  (oxlint's `no-restricted-globals` refuses `new Map(` and `new Set(`).
+- **Effect's collections, never `Map` or `Set`**, in every code file, as a value or as a type: `HashMap` and `HashSet`
+  for a value handed on (React state included), `MutableHashMap` and `MutableHashSet` for one a function fills and
+  reads. `WeakMap` and `WeakSet` stay where an entry must go with its key; Effect has no weak collection. `HashMap` and
+  `HashSet` keep no insertion order, and all four compare objects by their fields: [the laws](../laws.md) say what to
+  do about each. Check:
+  `bun run check` (`collections:check`).
 - **No deprecated API is used**, a library's or our own ([deprecated APIs](deprecated-apis.md)). Check: `bun run
   check` (`deprecated:check`).
 - **No `try` statement**, in any code file or a doc comment's example: `Effect.try` or `Effect.tryPromise` with a

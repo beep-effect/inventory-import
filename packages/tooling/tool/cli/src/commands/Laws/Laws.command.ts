@@ -21,7 +21,16 @@ import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
-import { emptyChecks, emptyChecksSentence, moduleHeaders, moduleHeadersSentence } from "./IdiomRules.check.ts"
+import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
+import { collections, collectionsSentence } from "./Collections.check.ts"
+import {
+  emptyChecks,
+  emptyChecksSentence,
+  moduleHeaders,
+  moduleHeadersSentence,
+  nativeArrays,
+  nativeArraysSentence
+} from "./IdiomRules.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
@@ -30,6 +39,7 @@ import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promises, promiseSentence } from "./Promises.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
+import { scripts, scriptsExceptions, scriptsHookMain, scriptsSentence } from "./Scripts.check.ts"
 import {
   dualGenerators,
   dualGeneratorsSentence,
@@ -82,6 +92,15 @@ export const deprecatedApisCommand = Command.make("deprecated-apis", {}, () =>
   Effect.flatMap(deprecatedApis(), emit(deprecatedApisSentence))
 ).pipe(Command.withDescription("No deprecated API is used, in any code file git would commit outside .agents"))
 
+/** `laws fallow-projects`: every TypeScript project that compiles files is named for fallow's type-aware pass. */
+export const fallowProjectsCommand = Command.make("fallow-projects", {}, () =>
+  Effect.flatMap(fallowProjects(), emit(fallowProjectsSentence))
+).pipe(
+  Command.withDescription(
+    "Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else"
+  )
+)
+
 /** `laws keys`: no key-shaped string in any file git would commit. */
 export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(), emit(keysSentence))).pipe(
   Command.withDescription("No key-shaped string is in any file git would commit")
@@ -100,6 +119,25 @@ export const ontologyTermsCommand = Command.make("ontology-terms", {}, () =>
 export const privatePathsCommand = Command.make("private-paths", {}, () =>
   Effect.flatMap(privatePaths(), emit(privatePathsSentence))
 ).pipe(Command.withDescription("No home path or private folder is named in any file of the scratchpad"))
+
+/** `laws scripts`: every runnable thing is a command, but in the files its ledger names. */
+export const scriptsCommand = Command.make("scripts", {}, () =>
+  Effect.flatMap(scripts(scriptsExceptions), emit(scriptsSentence(scriptsExceptions)))
+).pipe(
+  Command.withDescription(
+    "Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow"
+  )
+)
+
+/**
+ * `laws scripts-hook`: Claude Code's `PreToolUse` hook on `Write`. Reads the payload from standard input and refuses,
+ * with exit 2, a file the scripts law would count as a new script file; says nothing otherwise.
+ */
+export const scriptsHookCommand = Command.make("scripts-hook", {}, () => scriptsHookMain(scriptsExceptions)).pipe(
+  Command.withDescription(
+    "The edit hook on Write: reads Claude Code's payload on standard input and refuses a new script file with exit 2"
+  )
+)
 
 /** `laws ref-callbacks`: every ref is a DOM ref or a callback that stays the same across draws. */
 export const refCallbacksCommand = Command.make("ref-callbacks", {}, () =>
@@ -199,6 +237,18 @@ export const lowerCommand = Command.make("lower", {}, () => Effect.flatMap(sweep
 )
 
 /**
+ * `laws collections [file...]`: every collection is Effect's, never the native Map or Set, as a value or a type. Given
+ * files it reads only those, which is how an edit is answered at once.
+ */
+export const collectionsCommand = Command.make("collections", { files }, (flags) =>
+  Effect.flatMap(collections(flags.files), emit(collectionsSentence))
+).pipe(
+  Command.withDescription(
+    "Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set"
+  )
+)
+
+/**
  * `laws empty-checks [file...]`: every emptiness test is a predicate of effect/Array or effect/String (I2). Given files
  * it reads only those, which is how an edit is answered at once.
  */
@@ -219,6 +269,18 @@ export const moduleHeadersCommand = Command.make("module-headers", { files }, (f
 ).pipe(
   Command.withDescription(
     "Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one"
+  )
+)
+
+/**
+ * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
+ * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
+ */
+export const nativeArraysCommand = Command.make("native-arrays", { files }, (flags) =>
+  Effect.flatMap(nativeArrays(flags.files), emit(nativeArraysSentence))
+).pipe(
+  Command.withDescription(
+    "Every .includes, .slice, .at, .indexOf, .lastIndexOf, .sort, .reverse, .concat and Array.from is an effect/Array call"
   )
 )
 
@@ -258,7 +320,7 @@ export const fastRefreshCommand = Command.make("fast-refresh", {}, () =>
 
 /** `laws effect-imports [--write] [files]`: every Effect import from its own path under its own name. */
 export const effectImportsCommand = Command.make("effect-imports", { write, check, files }, (flags) =>
-  Effect.flatMap(effectImports(flags.write, flags.files), emit(effectImportsSentence))
+  Effect.flatMap(effectImports(flags.files, flags.write), emit(effectImportsSentence))
 ).pipe(Command.withDescription("Every Effect import comes from its module's own path under its one name"))
 
 /**
@@ -275,7 +337,7 @@ export const defaultsCommand = Command.make(
     ),
     files
   },
-  (flags) => Effect.flatMap(defaults(flags.write, flags.files, exemptions), emit(defaultsSentence))
+  (flags) => Effect.flatMap(defaults(flags.files, { write: flags.write, exempt: exemptions }), emit(defaultsSentence))
 ).pipe(
   Command.withDescription("Absence, starting values and clean-ups are a schema's: no file holds more than its baseline")
 )
@@ -292,6 +354,7 @@ export const lawsCommand = Command.make("laws").pipe(
     assertionsCommand,
     blockFilesCommand,
     boundariesCommand,
+    collectionsCommand,
     defaultsCommand,
     deprecatedApisCommand,
     diagnosticsCommand,
@@ -300,12 +363,14 @@ export const lawsCommand = Command.make("laws").pipe(
     emptyChecksCommand,
     encodedCommand,
     exportsCommand,
+    fallowProjectsCommand,
     fastRefreshCommand,
     fnReturnCommand,
     keysCommand,
     lowerCommand,
     modelInputsCommand,
     moduleHeadersCommand,
+    nativeArraysCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,
@@ -316,6 +381,8 @@ export const lawsCommand = Command.make("laws").pipe(
     refCallbacksCommand,
     schemaTypesCommand,
     screensCommand,
+    scriptsCommand,
+    scriptsHookCommand,
     serviceShapeCommand,
     tagsCommand,
     throwCommand,

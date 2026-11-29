@@ -9,7 +9,9 @@
 
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as SemVer from "effect/SemVer"
 import * as Tuple from "effect/Tuple"
 
 const $I = $RepoCliId.create("commands/SchemaIdioms/SchemaIdioms.schema")
@@ -26,6 +28,11 @@ export const SchemaWireType = LiteralKit(["string", "number", "bigint", "date", 
  * @category models
  */
 export type SchemaWireType = typeof SchemaWireType.Type
+
+/** `SchemaWireType` as it is written. */
+export declare namespace SchemaWireType {
+  export type Encoded = "string" | "number" | "bigint" | "date" | "other"
+}
 
 /** An export with a resolved decoded and encoded type. */
 export class SchemaIndexCodec extends S.Opaque<SchemaIndexCodec, { readonly brand: unique symbol }>()(
@@ -46,6 +53,18 @@ export class SchemaIndexCodec extends S.Opaque<SchemaIndexCodec, { readonly bran
   )
 ) {}
 
+/** `SchemaIndexCodec` as it is written. */
+export declare namespace SchemaIndexCodec {
+  export interface Encoded {
+    readonly kind: "codec"
+    readonly name: string
+    readonly decoded: string
+    readonly encoded: string
+    readonly summary: O.Option<string>
+    readonly category: O.Option<string>
+  }
+}
+
 /** An export that builds a check for a resolved input type. */
 export class SchemaIndexCheck extends S.Opaque<SchemaIndexCheck, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -64,6 +83,17 @@ export class SchemaIndexCheck extends S.Opaque<SchemaIndexCheck, { readonly bran
   )
 ) {}
 
+/** `SchemaIndexCheck` as it is written. */
+export declare namespace SchemaIndexCheck {
+  export interface Encoded {
+    readonly kind: "check"
+    readonly name: string
+    readonly input: string
+    readonly summary: O.Option<string>
+    readonly category: O.Option<string>
+  }
+}
+
 /** An export without a resolved codec or check type. */
 export class SchemaIndexCombinator extends S.Opaque<SchemaIndexCombinator, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -80,6 +110,16 @@ export class SchemaIndexCombinator extends S.Opaque<SchemaIndexCombinator, { rea
     })
   )
 ) {}
+
+/** `SchemaIndexCombinator` as it is written. */
+export declare namespace SchemaIndexCombinator {
+  export interface Encoded {
+    readonly kind: "combinator"
+    readonly name: string
+    readonly summary: O.Option<string>
+    readonly category: O.Option<string>
+  }
+}
 
 const SchemaIndexEntryKind = LiteralKit(["codec", "check", "combinator"])
 
@@ -102,6 +142,11 @@ export const SchemaIndexEntry = SchemaIndexEntryKind.mapMembers(() =>
  */
 export type SchemaIndexEntry = typeof SchemaIndexEntry.Type
 
+/** `SchemaIndexEntry` as it is written. */
+export declare namespace SchemaIndexEntry {
+  export type Encoded = SchemaIndexCodec.Encoded | SchemaIndexCheck.Encoded | SchemaIndexCombinator.Encoded
+}
+
 /** The modules whose helpers the index lists. */
 export const SchemaGetterModule = LiteralKit(["SchemaGetter", "SchemaTransformation"]).pipe(
   $I.annoteSchema("SchemaGetterModule", {
@@ -113,6 +158,11 @@ export const SchemaGetterModule = LiteralKit(["SchemaGetter", "SchemaTransformat
  * @category models
  */
 export type SchemaGetterModule = typeof SchemaGetterModule.Type
+
+/** `SchemaGetterModule` as it is written. */
+export declare namespace SchemaGetterModule {
+  export type Encoded = "SchemaGetter" | "SchemaTransformation"
+}
 
 /** A named getter or transformation. */
 export class SchemaGetterEntry extends S.Opaque<SchemaGetterEntry, { readonly brand: unique symbol }>()(
@@ -131,6 +181,16 @@ export class SchemaGetterEntry extends S.Opaque<SchemaGetterEntry, { readonly br
   )
 ) {}
 
+/** `SchemaGetterEntry` as it is written. */
+export declare namespace SchemaGetterEntry {
+  export interface Encoded {
+    readonly module: SchemaGetterModule.Encoded
+    readonly name: string
+    readonly summary: O.Option<string>
+    readonly category: O.Option<string>
+  }
+}
+
 /** The generated inventory of installed Effect schemas and helpers. */
 export class SchemaIndex extends S.Opaque<SchemaIndex, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -148,6 +208,15 @@ export class SchemaIndex extends S.Opaque<SchemaIndex, { readonly brand: unique 
     })
   )
 ) {}
+
+/** `SchemaIndex` as it is written. */
+export declare namespace SchemaIndex {
+  export interface Encoded {
+    readonly effectVersion: SemVer.SemVer
+    readonly entries: ReadonlyArray<SchemaIndexEntry.Encoded>
+    readonly getters: ReadonlyArray<SchemaGetterEntry.Encoded>
+  }
+}
 
 /** The names of the generated index slices. */
 export const SchemaIndexSlice = LiteralKit([
@@ -171,6 +240,19 @@ export const SchemaIndexSlice = LiteralKit([
  */
 export type SchemaIndexSlice = typeof SchemaIndexSlice.Type
 
+/** `SchemaIndexSlice` as it is written. */
+export declare namespace SchemaIndexSlice {
+  export type Encoded =
+    | "wire-string"
+    | "wire-number"
+    | "wire-bigint"
+    | "wire-date"
+    | "wire-other"
+    | "checks-collections"
+    | "takes-a-schema"
+    | "getters"
+}
+
 /** The topics accepted by the lookup command. */
 export const SchemaIdiomsLookupTopic = LiteralKit([
   "string",
@@ -193,6 +275,11 @@ export const SchemaIdiomsLookupTopic = LiteralKit([
  */
 export type SchemaIdiomsLookupTopic = typeof SchemaIdiomsLookupTopic.Type
 
+/** `SchemaIdiomsLookupTopic` as it is written. */
+export declare namespace SchemaIdiomsLookupTopic {
+  export type Encoded = "string" | "number" | "bigint" | "date" | "other" | "collections" | "constructors" | "getters"
+}
+
 /** A generated Markdown file. */
 export class SchemaIndexFile extends S.Opaque<SchemaIndexFile, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -207,6 +294,15 @@ export class SchemaIndexFile extends S.Opaque<SchemaIndexFile, { readonly brand:
   )
 ) {}
 
+/** `SchemaIndexFile` as it is written. */
+export declare namespace SchemaIndexFile {
+  export interface Encoded {
+    readonly file: string
+    readonly entries: number
+    readonly content: string
+  }
+}
+
 /** The differences the index command can repair. */
 export const SchemaIndexDriftChange = LiteralKit(["missing", "changed", "extra"]).pipe(
   $I.annoteSchema("SchemaIndexDriftChange", {
@@ -219,6 +315,11 @@ export const SchemaIndexDriftChange = LiteralKit(["missing", "changed", "extra"]
  * @category models
  */
 export type SchemaIndexDriftChange = typeof SchemaIndexDriftChange.Type
+
+/** `SchemaIndexDriftChange` as it is written. */
+export declare namespace SchemaIndexDriftChange {
+  export type Encoded = "missing" | "changed" | "extra"
+}
 
 /** One difference between a committed file and the generated index. */
 export class SchemaIndexDrift extends S.Opaque<SchemaIndexDrift, { readonly brand: unique symbol }>()(
@@ -234,3 +335,11 @@ export class SchemaIndexDrift extends S.Opaque<SchemaIndexDrift, { readonly bran
     })
   )
 ) {}
+
+/** `SchemaIndexDrift` as it is written. */
+export declare namespace SchemaIndexDrift {
+  export interface Encoded {
+    readonly file: string
+    readonly change: SchemaIndexDriftChange.Encoded
+  }
+}

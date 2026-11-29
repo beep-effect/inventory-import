@@ -8,7 +8,7 @@ from: explorations/ideal-architecture
 # Plan
 
 [SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `closed` (tried, did
-not hold up, with the reason). Nothing is built yet: this packet was written on 2026-11-26.
+not hold up, with the reason). This packet was written on 2026-11-26.
 
 Each step begins with its proof, because the report read every item from source and ran none. A proof that fails
 closes the step with what was seen; it does not get worked around.
@@ -18,7 +18,7 @@ closes the step with what was seen; it does not get worked around.
 | 1 | CLI inspection: `docs/operations.md` with plan, drift, logs and state for a stage; the plan and its guard before each deploy in `deploy.yml` | nothing | done |
 | 2 | Limits and placement: measure a sign-in and a confirm of a large file, then declare them | a deployed stage to measure on: his | waits for his measurement ("What Benjamin does by hand"); nothing declared |
 | 3 | D1 export: `beep infra export --dry-run` and the procedure in `docs/operations.md` | answered 2026-11-26: his workstation, by hand | built; the dump and the restore seen on a local database, never on a deployed one. A real run is his |
-| 4 | Stack tests: the harness in `scratchpad/` first (does it deploy this stack locally, where does its state go), then one test in `check:full` | npm's `@alchemy.run/test` 2.0.0-beta.87 (the registry never builds it) | done: `apps/inventory/test/stack/Stack.slow.test.ts` in `check:full`; not yet run on CI |
+| 4 | Stack tests: the harness in `scratchpad/` first (does it deploy this stack locally, where does its state go), then one test in `check:full` | npm's `@alchemy.run/test` 2.0.0-beta.87 (the registry never builds it) | done: `apps/inventory/test/stack/Stack.slow.test.ts` in `check:full` and in CI's slow job |
 | 5 | `alchemy dev` trial: `bun run dev:alchemy` beside `bun run dev`, compared and written up here | nothing | done: it runs; my recommendation was that the no-go stands ("The `alchemy dev` trial", below). Answered 2026-11-29 the other way: from move 3 `bun run dev` is `alchemy dev` with an encrypted state file (alchemy-domain `DECISIONS.md`, "`bun run dev` keeps its state in an encrypted file") |
 | 6 | Rate limiter: the binding in the stack and locally, the check in front of sign-in and the model | answered 2026-11-26: by address, 30 a minute, a failed binding lets the request on | done locally; not seen on a deployed stage |
 | 7 | Access on previews: the policy in `planFor` for `pr-<number>` | answered 2026-11-26: the emails in the preview environment's secret `PREVIEW_ACCESS` | built; waits for his three steps under "What Benjamin does by hand" |
@@ -31,7 +31,7 @@ The order is smallest and least blocked first: 1 and 5 need nothing from him; 4 
 
 Nothing an agent can do is left. Step 2 waits for Benjamin, and steps 6, 7, 8 and 3 are built and unseen on a real
 account: each is under "What Benjamin does by hand" and "What waits for a real account". Step 4's stack test runs in
-`check:full` on this machine; it has not run on CI yet.
+`check:full` on this machine and in CI's slow job.
 
 ## What each proof must show
 

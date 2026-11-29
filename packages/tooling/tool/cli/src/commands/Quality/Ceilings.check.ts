@@ -1,13 +1,15 @@
 /**
- * The stage C ceilings of every package with screens add up to at most the number recorded when the exception was
- * split between them (decision "ui-packages brief", (d)): 678. Each package's own check keeps its ceiling equal to
- * its count, so the sum only falls; this keeps a package from raising its own while another's falls.
+ * The stage C ceilings of every package with screens add up to at most 0: the exception was split between them at
+ * 678 (decision "ui-packages brief", (d)) and swept to nothing on 2026-11-29 (Benjamin, "native array and string
+ * methods"), when every package but `@inventory/ui` lost its ceiling file. `@inventory/ui` keeps one at 0 for its
+ * profile's drift check; this keeps any package from bringing a ceiling back.
  *
  * @packageDocumentation
  */
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -20,7 +22,7 @@ import type { Line } from "../../Report.schema.ts"
 const $I = $RepoCliId.create("commands/Quality/Ceilings.rules")
 
 /** The sum the ceilings may not pass. */
-export const cap = 678
+export const cap = 0
 
 /**
  * What `quality ceilings` finds: each package's ceiling, their sum, and the sum above the cap.
@@ -48,6 +50,34 @@ export const CeilingsFinding = S.TaggedUnion({
  * @category models
  */
 export type CeilingsFinding = typeof CeilingsFinding.Type
+/** `CeilingsFinding` on the wire. */
+export declare namespace CeilingsFinding {
+  export type Ceiling = Extract<CeilingsFinding, { readonly _tag: "Ceiling" }>
+  export namespace Ceiling {
+    export interface Encoded {
+      readonly _tag: "Ceiling"
+      readonly where: string
+      readonly ceiling: number
+    }
+  }
+  export type Sum = Extract<CeilingsFinding, { readonly _tag: "Sum" }>
+  export namespace Sum {
+    export interface Encoded {
+      readonly _tag: "Sum"
+      readonly sum: number
+      readonly cap: number
+    }
+  }
+  export type AboveCap = Extract<CeilingsFinding, { readonly _tag: "AboveCap" }>
+  export namespace AboveCap {
+    export interface Encoded {
+      readonly _tag: "AboveCap"
+      readonly sum: number
+      readonly cap: number
+    }
+  }
+  export type Encoded = Ceiling.Encoded | Sum.Encoded | AboveCap.Encoded
+}
 
 /**
  * The line each finding prints.
@@ -66,29 +96,40 @@ export const ceilingsSentence: (finding: CeilingsFinding) => Line = CeilingsFind
  *
  * @category rules
  */
-export const ceilings = Effect.fn("Ceilings.ceilings")(function* () {
+export const ceilings = Effect.fn("Ceilings.ceilings")(function* (): Effect.fn.Return<
+  ReadonlyArray<CeilingsFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const readCeiling = repo.json(StrictCeiling)
-  const walk: (dir: string, depth: number) => Effect.Effect<ReadonlyArray<string>, RepoError> = Effect.fn(
-    "Ceilings.walk"
-  )(function* (dir: string, depth: number) {
-    if (depth > 3) return A.empty<string>()
-    const entries = yield* repo.entries(dir)
-    const nested = yield* Effect.forEach(
-      A.filter(
-        entries,
-        (entry) => entry.directory && entry.name !== "node_modules" && !Str.startsWith(".")(entry.name)
-      ),
-      Effect.fnUntraced(function* (entry) {
-        const file = repo.join(entry.path, "strict-ceiling.json")
-        const present = yield* repo.exists(file)
-        const below = yield* walk(entry.path, depth + 1)
-        return A.appendAll(present ? A.of(file) : A.empty<string>(), below)
-      }),
-      { concurrency: 1 }
-    )
-    return A.flatten(nested)
-  })
+  const walk: {
+    (depth: number): (dir: string) => Effect.Effect<ReadonlyArray<string>, RepoError>
+    (dir: string, depth: number): Effect.Effect<ReadonlyArray<string>, RepoError>
+  } = dual(
+    2,
+    Effect.fn("Ceilings.walk")(function* (
+      dir: string,
+      depth: number
+    ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+      if (depth > 3) return A.empty<string>()
+      const entries = yield* repo.entries(dir)
+      const nested = yield* Effect.forEach(
+        A.filter(
+          entries,
+          (entry) => entry.directory && entry.name !== "node_modules" && !Str.startsWith(".")(entry.name)
+        ),
+        Effect.fnUntraced(function* (entry): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+          const file = repo.join(entry.path, "strict-ceiling.json")
+          const present = yield* repo.exists(file)
+          const below = yield* walk(entry.path, depth + 1)
+          return A.appendAll(present ? A.of(file) : A.empty<string>(), below)
+        }),
+        { concurrency: 1 }
+      )
+      return A.flatten(nested)
+    })
+  )
   const inApps = yield* walk(repo.join(repo.root, "apps"), 0)
   const inPackages = yield* walk(repo.join(repo.root, "packages"), 0)
   const found = A.appendAll(inApps, inPackages)

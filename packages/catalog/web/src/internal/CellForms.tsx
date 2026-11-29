@@ -22,7 +22,7 @@ import { Label } from "@inventory/ui/components/label"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 import { RadioGroup, RadioGroupItem } from "@inventory/ui/components/radio-group"
 import { dimensionsDraft, emptyVendor, numberOrText, vendorsDraft } from "./cellDrafts.ts"
-import type { DimensionsDraft, VendorDraft } from "./cellDrafts.ts"
+import { DimensionsDraft, VendorDraft } from "./cellDrafts.ts"
 import { readDimensions, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
 
 /** The dimensions as the brief's JSON text. */
@@ -69,8 +69,11 @@ function DimensionsFields(props: CellFormProps) {
   })
   const { error } = held
   const setError = (message: string) => setHeld((now) => ({ ...now, error: O.some(message) }))
-  const set = (key: keyof DimensionsDraft, value: string) =>
-    setHeld({ typed: O.some({ ...draft, [key]: value }), error: O.none() })
+  const set = (key: keyof DimensionsDraft.Encoded, value: string) =>
+    setHeld({
+      typed: O.some(DimensionsDraft.make({ ...draft, [key]: value }, { disableChecks: true })),
+      error: O.none()
+    })
   return (
     <form
       className="flex flex-col gap-3"
@@ -82,7 +85,7 @@ function DimensionsFields(props: CellFormProps) {
       }}
     >
       <div className="grid grid-cols-2 gap-3">
-        {(["length", "width", "height"] as const).map((key, index) => (
+        {A.map(["length", "width", "height"] as const, (key, index) => (
           <Field key={key}>
             <FieldLabel htmlFor={`${id}-${key}`}>
               {{ length: "Length", width: "Width", height: "Height" }[key]}
@@ -127,11 +130,11 @@ function DimensionsFields(props: CellFormProps) {
 /** The vendors as the brief's JSON text. */
 const vendorsCell = (vendors: ReadonlyArray<VendorDraft>): string =>
   stringify(
-    vendors.map((vendor) => ({
-      vendor_name: vendor.name.trim(),
-      vendor_sku: Str.isEmpty(vendor.sku.trim()) ? null : vendor.sku.trim(),
-      ...(Str.isEmpty(vendor.cost.trim()) ? {} : { unit_cost: numberOrText(vendor.cost) }),
-      lead_time_days: Str.isEmpty(vendor.lead.trim()) ? null : numberOrText(vendor.lead),
+    A.map(vendors, (vendor) => ({
+      vendor_name: Str.trim(vendor.name),
+      vendor_sku: Str.isEmpty(Str.trim(vendor.sku)) ? null : Str.trim(vendor.sku),
+      ...(Str.isEmpty(Str.trim(vendor.cost)) ? {} : { unit_cost: numberOrText(vendor.cost) }),
+      lead_time_days: Str.isEmpty(Str.trim(vendor.lead)) ? null : numberOrText(vendor.lead),
       is_preferred: vendor.preferred
     }))
   )
@@ -159,8 +162,12 @@ function VendorsFields(props: CellFormProps) {
   const setError = (message: string) => setHeld((now) => ({ ...now, error: O.some(message) }))
   const change = (next: ReadonlyArray<VendorDraft>) => setHeld({ typed: O.some(next), error: O.none() })
   const set = (at: number, key: "name" | "sku" | "cost" | "lead", value: string) =>
-    change(vendors.map((vendor, index) => (index === at ? { ...vendor, [key]: value } : vendor)))
-  const preferred = vendors.findIndex((vendor) => vendor.preferred)
+    change(
+      A.map(vendors, (vendor, index) =>
+        index === at ? VendorDraft.make({ ...vendor, [key]: value }, { disableChecks: true }) : vendor
+      )
+    )
+  const preferred = A.findFirstIndex(vendors, (vendor) => vendor.preferred)
   const fields = [
     ["name", "Name", "text"],
     ["sku", "Vendor SKU", "text"],
@@ -179,17 +186,21 @@ function VendorsFields(props: CellFormProps) {
     >
       <RadioGroup
         aria-label="Preferred vendor"
-        value={preferred === -1 ? "" : `${preferred}`}
+        value={O.match(preferred, { onNone: () => "", onSome: (index) => `${index}` })}
         onValueChange={(next) =>
-          change(vendors.map((vendor, index) => ({ ...vendor, preferred: `${index}` === next })))
+          change(
+            A.map(vendors, (vendor, index) =>
+              VendorDraft.make({ ...vendor, preferred: `${index}` === next }, { disableChecks: true })
+            )
+          )
         }
       >
-        {vendors.map((vendor, at) => (
+        {A.map(vendors, (vendor, at) => (
           <div key={at} className="border-b pb-3">
             <FieldSet>
               <FieldLegend variant="label">Vendor {at + 1}</FieldLegend>
               <div className="grid grid-cols-2 gap-2">
-                {fields.map(([key, label, mode]) => (
+                {A.map(fields, ([key, label, mode]) => (
                   <Field key={key}>
                     <FieldLabel htmlFor={`${id}-${at}-${key}`}>{label}</FieldLabel>
                     <Input
@@ -213,7 +224,7 @@ function VendorsFields(props: CellFormProps) {
                   variant="ghost"
                   size="sm"
                   className="max-md:h-11"
-                  onClick={() => change(vendors.filter((_, index) => index !== at))}
+                  onClick={() => change(A.filter(vendors, (_, index) => index !== at))}
                 >
                   <Trash2Icon aria-hidden />
                   Remove vendor {at + 1}

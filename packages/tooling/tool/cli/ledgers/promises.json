@@ -17,7 +17,6 @@
   "packages/catalog/contract/test/FileProblem.test.ts": 1,
   "packages/catalog/web/src/Catalog.runtime.ts": 2,
   "packages/catalog/web/src/Draft.atoms.ts": 4,
-  "packages/catalog/web/src/Draft.state.ts": 1,
   "packages/catalog/web/src/ImportPage.screen.tsx": 3,
   "packages/catalog/web/src/ItemsPage.screen.tsx": 2,
   "packages/catalog/web/src/MatchStep.screen.tsx": 1,

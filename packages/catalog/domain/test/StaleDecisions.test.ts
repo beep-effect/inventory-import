@@ -9,7 +9,21 @@ import { dual } from "effect/Function"
 import { describe, expect, it, layer } from "@effect/vitest"
 import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import { decisionFromFlags, ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { RowDecisionFlags, SavedDecisions, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import type {
+  AlreadyImported,
+  ColumnNotFound,
+  DraftBusy,
+  DraftMoved,
+  ImportNotFound,
+  RevisionAhead,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import type { Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import type * as Cause from "effect/Cause"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
 import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -124,6 +138,16 @@ const seeded = Effect.gen(function* () {
 
 const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, decisionFromFlags)
 
+/** What `scenario` reads back: the save's and the confirm's answers, and the decisions stored after each match. */
+type Scenario = {
+  readonly notApplied: ReadonlyArray<StaleAccept>
+  readonly saved: SavedDecisions
+  readonly refused: ReadonlyArray<StaleAccept>
+  readonly status: ImportView["status"]
+  readonly matched: SavedDecisions
+  readonly matchedView: ImportView
+}
+
 /**
  * One rule end to end on the twins: `rematch` on the first import, a save of `set` made before it (what it names, and
  * the decisions stored after), a confirm carrying the same (refused, naming the same, nothing imported); then on the
@@ -132,7 +156,22 @@ const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map
 const scenario = Effect.fn("scenario")(function* (input: {
   readonly rematch: ReadonlyArray<{ readonly field: MappingChoice["field"]; readonly column: number }>
   readonly set: Readonly<Record<string, RowDecisionFlags.Encoded>>
-}) {
+}): Effect.fn.Return<
+  Scenario,
+  | AcceptsTakenBack
+  | AlreadyImported
+  | ColumnNotFound
+  | DraftBusy
+  | DraftMoved
+  | FileProblem
+  | Forbidden
+  | ImportNotFound
+  | ImportView
+  | Cause.NoSuchElementError
+  | RevisionAhead
+  | UploadNotFound,
+  Effect.Services<typeof importsEndpoints>
+> {
   const { imports, saving, matching } = yield* seeded
   const set = flags(input.set)
   const madeOn = R.map(set, () => saving.revision)
@@ -788,7 +827,13 @@ describe("a field matched by hand to the column it already reads", () => {
       { field: "unitCost", column: column("unit_cost") },
       { field: "uom", column: column("uom") }
     ]
-    const picked = Effect.fn("picked")(function* (id: ImportView["id"]) {
+    const picked = Effect.fn("picked")(function* (
+      id: ImportView["id"]
+    ): Effect.fn.Return<
+      void,
+      AlreadyImported | ColumnNotFound | DraftBusy | Forbidden | ImportNotFound,
+      Effect.Services<typeof importsEndpoints>
+    > {
       const imports = yield* importsEndpoints
       yield* Effect.forEach(
         picks,
@@ -966,7 +1011,9 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
     { rowId: "row-3", field: "unitCost", kind: "stored" }
   ]
   /** The import as a match of its cost to "List cost" left it before moves were kept: a choice, and no move. */
-  const matchedLongAgo = Effect.fn("matchedLongAgo")(function* (id: ImportView["id"]) {
+  const matchedLongAgo = Effect.fn("matchedLongAgo")(function* (
+    id: ImportView["id"]
+  ): Effect.fn.Return<void, never, CatalogMemoryRef> {
     const ref = yield* CatalogMemoryRef
     yield* Ref.update(ref, (state) => ({
       ...state,
@@ -1158,7 +1205,13 @@ describe("a match worked out again because something changed between two tries",
    * The endpoints, with `between` run once inside the match's first try: after its review read the stored items, before
    * the store writes (the review reads the import's suggestions last). `asked` counts the tries' reads.
    */
-  const interrupted = Effect.fn("interrupted")(function* (between: Effect.Effect<unknown>) {
+  const interrupted = Effect.fn("interrupted")(function* (
+    between: Effect.Effect<unknown>
+  ): Effect.fn.Return<
+    { readonly imports: Effect.Success<typeof importsEndpoints>; readonly asked: MutableRef.MutableRef<number> },
+    never,
+    Effect.Services<typeof importsEndpoints>
+  > {
     const inner = yield* SuggestionStore
     const asked = MutableRef.make(0)
     const stepped = SuggestionStore.of({
@@ -1171,7 +1224,7 @@ describe("a match worked out again because something changed between two tries",
         ) => {
           const perform = Effect.fn("stepped.list")(function* (
             ...args: Parameters<SuggestionStore["Service"]["list"]>
-          ) {
+          ): Effect.fn.Return<ReadonlyArray<Suggestion>> {
             const suggestions = yield* inner.list(...args)
             if (MutableRef.updateAndGet(asked, (n) => n + 1) === 1) yield* between
             return suggestions
@@ -1408,7 +1461,7 @@ describe("a save worked out again because something it read changed, and a colum
             ) => {
               const perform = Effect.fn("stepped.decide")(function* (
                 ...args: Parameters<ImportStore["Service"]["decide"]>
-              ) {
+              ): Effect.fn.Return<Decided> {
                 if (MutableRef.updateAndGet(tries, (n) => n + 1) > 1) return yield* inner.decide(...args)
                 yield* Effect.orDie(match("Net cost"))
                 return decisionsItemsChanged

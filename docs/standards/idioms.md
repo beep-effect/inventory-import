@@ -1,7 +1,7 @@
 ---
 type: Standard
-title: Emptiness tests and module headers
-description: Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, and every module opens with a JSDoc header, never a // comment; each held by a law that refuses every place outside a named exception.
+title: Emptiness tests, module headers and list methods
+description: Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, every module opens with a JSDoc header, never a // comment, and every list method the type-check misses is an effect/Array call; each held by a law that refuses every place outside a named exception.
 tags: [effect, engineering]
 status: draft
 ---
@@ -73,18 +73,47 @@ first declaration. A test is a file under a `test/`, `tests/` or `__tests__/` fo
 `packages/ui/src/components/` and `packages/ui/src/hooks/`, Stage D of the type-check (`docs/laws.md`). Everything
 else is a source module.
 
+## ID-3. A list method the type-check does not flag is still an `effect/Array` call
+
+My rule, 2026-11-29 ("native array and string methods" in `explorations/ideal-architecture/DECISIONS.md`). The
+type-check's `preferEffectArray`, `preferEffectString` and `preferEffectRecord` already refuse `.map`, `.filter`,
+`.find`, `.join`, every string method and `Object.keys` everywhere, the screens included. They leave these list
+methods alone, so this rule names them:
+
+| Instead of | Write |
+| --- | --- |
+| `xs.includes(x)` | `A.contains(xs, x)` |
+| `xs.slice(n)`, `xs.slice(0, n)`, `xs.slice(-n)`, `xs.slice(0, -n)` | `A.drop(xs, n)`, `A.take(xs, n)`, `A.takeRight(xs, n)`, `A.dropRight(xs, n)` |
+| `xs.at(i)`, `xs.at(-1)` | `A.get(xs, i)`, `A.last(xs)` (each an `Option`) |
+| `xs.indexOf(x)`, `xs.lastIndexOf(x)` | `A.findFirstIndex(xs, (y) => y === x)`, `A.findLastIndex(…)` (each an `Option`) |
+| `xs.sort(compare)` | `A.sort(xs, order)`, with an `Order`: a copy, so use its result |
+| `xs.reverse()` | `A.reverse(xs)` |
+| `xs.concat(ys)` | `A.appendAll(xs, ys)` |
+| `Array.from(it)`, `Array.from({ length: n }, f)`, `Array.of(a, b)` | `A.fromIterable(it)`, `A.makeBy(n, f)`, `A.make(a, b)` |
+
+Mutation (`push`, `splice`, `pop`, `shift`), `.length` and indexing are outside the rule: they have no twin that
+keeps the code's cost and meaning. A `Uint8Array` of a file's bytes keeps its own methods, which `effect/Array` does
+not cover; the three files that scan bytes are the law's named exceptions, and a fourth is my decision.
+
+Check: `bun run beep laws native-arrays` (`native-arrays:check`, in `bun run check`) refuses a call of one of those
+eight methods on any value, and `Array.from(…)` or `Array.of(…)`, through an optional chain too. It reads syntax only:
+the string methods of the same names never reach it, since the type-check refuses them first. It does not read a call
+on a namespace import (`A.sort(…)`, `Str.slice(…)`), on a tagged union's guards (`ViewChange.guards.sort(change)`,
+whose keys are case names) or on a computed member, nor a plain `.mjs` script, nor the vendored ui components.
+
 ## The laws' lists
 
 Each law reads every code file git would commit but `.agents/`, `.codex/`, `scratchpad/`, `vendor/` and the files
-beep-effect's kit holds by their hashes, and reads the vendored ui components as well. Neither has a ledger: the
-sweep of goals/idiom-rules emptied both and deleted them, so every place is refused. The one list left is
-`empty-checks:check`'s named exceptions in its source (`emptyChecksSpec` in
-`packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts`), each a file with its number of places and its
-reason: today two, each a `.length` on a value that is neither a list nor a text (an item's measured length in
-`CellReading.rules.ts`, a `MutableList`'s count in csv's `internal/machine.ts`). A file holds exactly its number, so
-one place fixed is a lower number to write. Adding one is Benjamin's decision ("idiom rules, round three" in
-`explorations/ideal-architecture/DECISIONS.md`).
+beep-effect's kit holds by their hashes. The first two read the vendored ui components as well; ID-3 leaves them out.
+No law has a ledger: the sweep of goals/idiom-rules emptied the first two and deleted them, and `native-arrays:check`
+came in with none, so every place is refused. The lists left are the named exceptions in each law's source
+(`emptyChecksSpec` and `nativeArraysSpec` in `packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts`), each
+a file with its number of places and its reason. `empty-checks:check` names two, each a `.length` on a value that is
+neither a list nor a text (an item's measured length in `CellReading.rules.ts`, a `MutableList`'s count in csv's
+`internal/machine.ts`); `native-arrays:check` names three, the files that scan a `Uint8Array` of a file's bytes. A file
+holds exactly its number, so one place fixed is a lower number to write. Adding one is Benjamin's decision ("idiom
+rules, round three" and "native array and string methods, round two" in `explorations/ideal-architecture/DECISIONS.md`).
 
-Given files (`bun run beep laws empty-checks <file>…`, `laws module-headers <file>…`), each law reads only those. That
-is how the Claude Code edit hook (`.claude/hooks/idioms.sh`) answers an edit at once, with the line and what to
-write.
+Given files (`bun run beep laws empty-checks <file>…`, `laws module-headers <file>…`, `laws native-arrays <file>…`),
+each law reads only those. That is how the Claude Code edit hook (`.claude/hooks/idioms.sh`) answers an edit at once,
+with the line and what to write.
