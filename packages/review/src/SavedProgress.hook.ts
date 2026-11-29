@@ -77,7 +77,7 @@ export const loadFile = Effect.fn("savedProgress.loadFile")(function* (
   scope: ProgressScope
 ): Effect.fn.Return<O.Option<File>, FileNotKept> {
   const found = yield* inFiles<unknown>("readonly", (store) => store.get(progressKey(scope)))
-  return found instanceof File ? O.some(found) : O.none<File>()
+  return S.decodeUnknownOption(S.File)(found)
 })
 
 /** Forgets the file kept for one scope. */
@@ -121,7 +121,7 @@ export const progressWith = (input: {
 }): O.Option<SavedProgress> => {
   const now = DateTime.nowUnsafe()
   return O.match(input.before, {
-    onNone: () => O.some(SavedProgress.make({ ...SavedProgress.first(now), ...input.change, savedAt: now })),
+    onNone: () => O.some(SavedProgress.make({ ...input.change, savedAt: now })),
     onSome: (before) => O.some(SavedProgress.make({ ...before, ...input.change, savedAt: now }))
   })
 }

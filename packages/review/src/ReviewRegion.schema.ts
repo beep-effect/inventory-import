@@ -25,8 +25,10 @@
  */
 
 import * as Effect from "effect/Effect"
-import type * as HashMap from "effect/HashMap"
-import type * as O from "effect/Option"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -514,11 +516,12 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
-    fix: S.OptionFromOptionalKey(Fix).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
+    fix: S.suspend(() => Fix).pipe(
       S.annotateKey({
         description: "What would settle it. Without one the person edits the value or leaves the row out."
-      })
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     rivals: S.Array(RowKey).pipe(
       S.annotateKey({
@@ -584,9 +587,10 @@ export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symb
       S.withDecodingDefaultTypeKey(Effect.succeed([])),
       S.withConstructorDefault(Effect.succeed([]))
     ),
-    problem: S.OptionFromOptionalKey(Problem).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Why this row needs the person. A row without one is ready." })
+    problem: S.suspend(() => Problem).pipe(
+      S.annotateKey({ description: "Why this row needs the person. A row without one is ready." }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     stored: S.Boolean.pipe(
       S.annotateKey({
@@ -666,13 +670,17 @@ export declare namespace UndoStep {
 /** Everything the person has decided so far, with the history that takes it back and puts it in force again. */
 export const ReviewState = S.Struct({
   decisions: S.HashMap(RowKey, ReviewDecision).pipe(S.annotateKey({ description: "Each decided row's decision" })),
-  undo: S.Array(UndoStep).pipe(S.annotateKey({ description: "The steps an undo takes back, the latest last" })),
+  undo: S.Array(UndoStep).pipe(
+    S.annotateKey({ description: "The steps an undo takes back, the latest last" }),
+    S.withConstructorDefault(Effect.succeed([]))
+  ),
   redo: S.Array(UndoStep).pipe(
     S.annotateKey({
       description:
         "Steps taken back, the latest last: a redo puts the last one in force again. Any new decision empties it. " +
         "Each is shaped like an undo step: `before` holds the decisions its rows had when it was undone."
-    })
+    }),
+    S.withConstructorDefault(Effect.succeed([]))
   )
 }).pipe($I.annoteSchema("ReviewState", { description: "The person's decisions and the history behind them" }))
 
@@ -985,6 +993,17 @@ export const RowView = S.Struct({
 
 /** The decoded value of `RowView`. */
 export type RowView = typeof RowView.Type
+/** The proposed mark for the column the caller is showing, if it has one. */
+export const proposedMark: {
+  (column: O.Option<ColumnKey>): (view: RowView) => O.Option<CellMark.Proposed>
+  (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed>
+} = dual(2, (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed> =>
+  O.filter(
+    O.flatMap(column, (key) => R.get(view.marks, key)),
+    CellMark.guards.proposed
+  )
+)
+
 /** `RowView` as it is encoded. */
 export declare namespace RowView {
   export interface Encoded {
@@ -1025,8 +1044,8 @@ export const FixGroup = S.Struct({
   column: ColumnKey.pipe(S.annotateKey({ description: "The column its fixes change" })),
   to: S.String.pipe(S.annotateKey({ description: "The value its fixes put there" })),
   label: S.String.pipe(
-    S.OptionFromOptionalKey,
-    S.annotateKey({ description: "The fix's `label`, when its rows end in different values." })
+    S.annotateKey({ description: "The fix's `label`, when its rows end in different values." }),
+    S.OptionFromOptionalKey
   ),
   mixed: S.Boolean.pipe(
     S.annotateKey({
@@ -1199,7 +1218,25 @@ export const Counts = S.Struct({
     })
   ),
   applied: Count.pipe(S.annotateKey({ description: "Rule fixes in force." }))
-}).pipe($I.annoteSchema("Counts", { description: "How many rows stand where; the statuses add up to the total" }))
+})
+  .check(
+    S.makeFilter(({ needs, cannot, ready, out, stored, total }) => needs + cannot + ready + out + stored === total, {
+      identifier: "CountsTotal",
+      title: "Review outcome total",
+      description: "The five outcome counts add up to the file's total"
+    }),
+    S.makeFilter(({ blocked, cannot }) => blocked <= cannot, {
+      identifier: "CountsBlocked",
+      title: "Fixable blockers",
+      description: "Rows with a fixable blocker are a subset of rows that cannot import"
+    }),
+    S.makeFilter(({ kinds, needs }) => HashMap.reduce(kinds, 0, (sum, count) => sum + count) === needs, {
+      identifier: "CountsKinds",
+      title: "Review problem-kind subtotal",
+      description: "The kind counts add up to the rows that need a decision"
+    })
+  )
+  .pipe($I.annoteSchema("Counts", { description: "How many rows stand where; the statuses add up to the total" }))
 
 /** The decoded value of `Counts`. */
 export type Counts = typeof Counts.Type

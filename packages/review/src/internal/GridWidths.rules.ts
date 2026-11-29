@@ -9,7 +9,6 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { textWidth } from "@inventory/ui/TextWidth"
@@ -18,7 +17,7 @@ import { TotalCells } from "../ReviewDraft.rules.ts"
 import { askFor, choiceText, choicesOf, rowName, shownWith, spellingOf, valueWords } from "../ReviewDraft.rules.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
 import type { ProblemKind, ReviewWords, RowView } from "../ReviewRegion.schema.ts"
-import { CellMark, Entry } from "../ReviewRegion.schema.ts"
+import { CellMark, Entry, proposedMark } from "../ReviewRegion.schema.ts"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
 import { longValue } from "./parts.tsx"
@@ -39,9 +38,7 @@ const actionsMost = 360
 export const cellText: {
   (column: string): (cells: TotalCells) => string
   (cells: TotalCells, column: string): string
-} = dual(2, (cells: TotalCells, column: string): string =>
-  O.match(TotalCells.text(cells, column), { onNone: () => "", onSome: (text) => text })
-)
+} = dual(2, TotalCells.textOrEmpty)
 
 // A cell's own padding and rule (`p-2` and one hairline), and a few pixels for a face that has not loaded yet.
 const cellChrome = 16 + 1 + 6
@@ -226,8 +223,7 @@ export const actionsFit = (input: {
     if (O.isNone(pending)) continue
     const problem = pending.value
     const subject = problem.column
-    const proposed = O.flatMap(subject, (column) => R.get(entry.view.marks, column))
-    const fix = O.map(O.filter(proposed, isCellMarkProposed), (mark) => mark.fix)
+    const fix = O.map(proposedMark(entry.view, subject), (mark) => mark.fix)
     const choices = O.flatMap(fix, choicesOf)
     const label = O.match(subject, {
       onNone: () => "",

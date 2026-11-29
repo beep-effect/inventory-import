@@ -45,13 +45,14 @@ import {
   ImportChange,
   ImportResult,
   Patch,
-  ReadyRow
+  ReadyRow,
+  proposedMark
 } from "./ReviewRegion.schema.ts"
 import { ReviewText } from "./internal/ReviewText.rules.ts"
 import type { Gathered } from "./internal/draft/groups.ts"
-import { gathered, mixedOf, variantsOf, waitingGroups } from "./internal/draft/groups.ts"
+import { fixGroupOf, gathered, waitingGroups } from "./internal/draft/groups.ts"
 import type { Fixable, Recheck } from "./internal/draft/standing.ts"
-import { decidedByPerson, leaveOut, rowName, viewRows } from "./internal/draft/standing.ts"
+import { leaveOut, rowName, viewRows } from "./internal/draft/standing.ts"
 import { columnFor, kindsOf, reasonOf } from "./internal/draft/words.ts"
 import { $ReviewId } from "./internal/identity.ts"
 
@@ -83,20 +84,6 @@ export {
 } from "./internal/draft/words.ts"
 
 const $I = $ReviewId.create("ReviewDraft")
-
-// Each enum's own guard, made once: these run for every row and every cell.
-let isCellMarkApplied = (mark: CellMark): mark is CellMark.Applied => {
-  isCellMarkApplied = CellMark.guards.applied
-  return isCellMarkApplied(mark)
-}
-let isCellMarkProposed = (mark: CellMark): mark is CellMark.Proposed => {
-  isCellMarkProposed = CellMark.guards.proposed
-  return isCellMarkProposed(mark)
-}
-let isColumnMatchUnmatched = (column: ColumnMatch): column is ColumnMatch.Unmatched => {
-  isColumnMatchUnmatched = ColumnMatch.guards.unmatched
-  return isColumnMatchUnmatched(column)
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Counts, filters, groups
@@ -131,7 +118,7 @@ export function count(views: ReadonlyArray<RowView>): Counts {
       if (
         O.exists(
           O.fromUndefinedOr(view.marks[fix.column]),
-          (mark) => isCellMarkApplied(mark) && mark.by !== "you" && !mark.accepted
+          (mark) => CellMark.guards.applied(mark) && mark.by !== "you" && !mark.accepted
         )
       )
         applied += 1
@@ -155,7 +142,10 @@ export function appliedGroups(views: ReadonlyArray<RowView>): ReadonlyArray<FixG
   const found = MutableHashMap.empty<string, Gathered>()
   for (const view of views) {
     for (const fix of view.row.applied) {
-      const applied = O.filter(R.get(view.marks, fix.column), (mark) => isCellMarkApplied(mark) && mark.by !== "you")
+      const applied = O.filter(
+        R.get(view.marks, fix.column),
+        (mark) => CellMark.guards.applied(mark) && mark.by !== "you"
+      )
       if (O.isNone(applied)) continue
       const mark = applied.value
       const id = O.match(fix.group, { onNone: () => `${fix.column}:${fix.to}`, onSome: (group) => group })
@@ -164,19 +154,7 @@ export function appliedGroups(views: ReadonlyArray<RowView>): ReadonlyArray<FixG
       else MutableHashMap.set(found, id, gathered({ fix, rowId: view.row.id, from: mark.from }))
     }
   }
-  return A.map(A.fromIterable(found), ([id, group]) => ({
-    id,
-    kind: group.fix.kind,
-    column: group.fix.column,
-    to: group.fix.to,
-    label: group.fix.label,
-    ...mixedOf(group),
-    by: group.fix.by,
-    confidence: group.fix.confidence,
-    variants: variantsOf(group.froms),
-    rowIds: group.rowIds,
-    why: group.fix.why
-  }))
+  return A.map(A.fromIterable(found), fixGroupOf)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -184,9 +162,11 @@ export function appliedGroups(views: ReadonlyArray<RowView>): ReadonlyArray<FixG
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Whether a fix taken out of force was one made for the person (`undo`) or a proposal they turned down (`reject`). */
-export const RevertHow = LiteralKit(["undo", "reject"]).annotate({
-  description: "How a fix left force: undone after it was made, or rejected while it was proposed."
-})
+export const RevertHow = LiteralKit(["undo", "reject"]).pipe(
+  $I.annoteSchema("RevertHow", {
+    description: "How a fix left force: undone after it was made, or rejected while it was proposed."
+  })
+)
 export type RevertHow = typeof RevertHow.Type
 /** `RevertHow` as it is encoded. */
 export declare namespace RevertHow {
@@ -246,7 +226,7 @@ export const Action = ActionType.toTaggedUnion("type")({
   putBack: { rowId: S.String },
   edit: { rowId: S.String, column: S.String, value: S.String },
   revertGroup: { groupId: S.String },
-  revert: { rowId: S.String, column: S.String, how: S.Literals(["undo", "reject"]) },
+  revert: { rowId: S.String, column: S.String, how: RevertHow },
   undo: {},
   redo: {}
 }).pipe($I.annoteSchema("Action", { description: "One thing the person did on the review" }))
@@ -347,7 +327,7 @@ export declare namespace Action {
       readonly type: "revert"
       readonly rowId: string
       readonly column: string
-      readonly how: "undo" | "reject"
+      readonly how: RevertHow.Encoded
     }
   }
   export namespace Undo {
@@ -439,7 +419,7 @@ const rivalsLeftOut = (rivals: ReadonlyArray<string>, d: Pick<Deciding, "decisio
   A.filter(
     rivals,
     (rival) =>
-      !decidedByPerson(d.decisionOf(rival)) &&
+      !ReviewDecision.protectsRival(d.decisionOf(rival)) &&
       O.exists(d.viewOf(rival), (view) => view.status !== "out" && view.status !== "stored")
   ).length
 
@@ -485,14 +465,12 @@ const decide: {
   })
   const byId = MutableHashMap.fromIterable(A.map(views, (view) => [view.row.id, view] as const))
   const decisionOf = (rowId: string): O.Option<RowDecision> => HashMap.get(state.decisions, rowId)
-  const next = MutableHashMap.empty<string, RowDecision>()
   // What the press did to each row it wrote, and the rows in the order it first wrote them.
-  const patches = MutableHashMap.empty<string, Patch>()
+  const next = MutableHashMap.empty<string, Outcome["written"][number]>()
   const order: Array<string> = []
   const set = (rowId: string, decision: RowDecision, patch: Patch): void => {
     if (!MutableHashMap.has(next, rowId)) order.push(rowId)
-    MutableHashMap.set(next, rowId, decision)
-    MutableHashMap.set(patches, rowId, patch)
+    MutableHashMap.set(next, rowId, { row: rowId, decision, patch })
   }
   const accept = (view: RowView): void => {
     const proposed = O.flatMap(view.problem, (problem) => problem.fix)
@@ -527,7 +505,10 @@ const decide: {
   })
   if (MutableHashMap.isEmpty(next)) return unchanged(state)
   const changes = [...next]
-  const decisions = HashMap.setMany(state.decisions, changes)
+  const decisions = HashMap.setMany(
+    state.decisions,
+    A.map(changes, ([rowId, change]) => [rowId, change.decision] as const)
+  )
   const before = HashMap.fromIterable(A.map(changes, ([rowId]) => [rowId, decisionOf(rowId)] as const))
   const step: UndoStep = { label, before, focus: O.orElse(focus, () => O.fromUndefinedOr(changes[0]?.[0])) }
   // A new decision starts a new future: what was taken back can no longer be redone.
@@ -536,11 +517,7 @@ const decide: {
     label,
     changed: A.map(changes, ([rowId]) => rowId),
     focus: O.none(),
-    written: A.getSomes(
-      A.map(order, (row) =>
-        O.all({ row: O.some(row), patch: MutableHashMap.get(patches, row), decision: MutableHashMap.get(next, row) })
-      )
-    )
+    written: A.getSomes(A.map(order, (row) => MutableHashMap.get(next, row)))
   }
 })
 
@@ -556,8 +533,6 @@ const reverting = (decision: O.Option<RowDecision>, column: string): RowDecision
       })
   })
 
-// Made when a press needs them, not when this module loads: `ReviewTypes` reads this module while it is loading, so
-// `Patch` is not there yet at the top of this file.
 const leaving = (): Patch => Patch.cases.leaveOut.make({ kind: "leaveOut" })
 const keeping = (): Patch => Patch.cases.keep.make({ kind: "keep" })
 
@@ -830,7 +805,7 @@ export function primary(input: {
 }): Primary {
   const words = input.words
   return O.match(
-    A.findFirst(input.columns, (column) => O.exists(column.match, isColumnMatchUnmatched)),
+    A.findFirst(input.columns, (column) => O.exists(column.match, ColumnMatch.guards.unmatched)),
     {
       onSome: (unmatched) => Primary.Blocked({ label: `Match ${unmatched.label} to import`, columnId: unmatched.id }),
       onNone: () => {
@@ -899,7 +874,7 @@ export function result(input: {
     if (view.status === "ready") {
       const changes: Array<ImportChange> = []
       for (const [column, mark] of R.toEntries(view.marks)) {
-        if (!isCellMarkApplied(mark) || mark.from === mark.to) continue
+        if (!CellMark.guards.applied(mark) || mark.from === mark.to) continue
         const person = mark.by === "you"
         changes.push(
           ImportChange.make({
@@ -966,9 +941,7 @@ export function otherAnswers(input: {
   const { view, extra } = input
   const problem = view.status === "needs" ? view.problem : O.none()
   if (O.isNone(problem) || O.isNone(extra)) return O.none()
-  const subject = problem.value.column
-  const proposed = O.flatMap(subject, (column) => R.get(view.marks, column))
-  const typing = O.isNone(problem.value.choices) && O.exists(proposed, isCellMarkProposed)
+  const typing = O.isNone(problem.value.choices) && O.isSome(proposedMark(view, problem.value.column))
   return O.some([
     ...(typing ? [OtherAnswer.Type()] : []),
     OtherAnswer.LeaveOut({ label: `Leave row ${rowName(view.row)} out` }),

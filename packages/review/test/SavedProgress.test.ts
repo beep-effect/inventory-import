@@ -6,27 +6,30 @@
  * @packageDocumentation
  */
 
-import { it } from "@effect/vitest"
-import { assertDefined } from "@effect/vitest/utils"
+import { describe, expect, it } from "@effect/vitest"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { describe, expect, vi } from "vitest"
+import { vi } from "vitest"
 
 import { throwInTest } from "@beep/test-throw"
 
 import { ReviewDecision } from "@inventory/review/ReviewDecision"
 import { fixableBy } from "@inventory/review/ReviewDraft"
-import { act, emptyState } from "@inventory/review/ReviewDraft"
+import { Action, act, emptyState } from "@inventory/review/ReviewDraft"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
 import { Problem, ReviewRow } from "@inventory/review/ReviewTypes"
+import type { ProgressScope } from "@inventory/review/SavedProgress"
 import {
   SavedProgress,
   StoredFile,
@@ -35,10 +38,18 @@ import {
   restoredReview,
   storedReview
 } from "@inventory/review/SavedProgress"
-import { progressOf } from "@inventory/review/SavedProgressHook"
+import {
+  FileNotKept,
+  dropFile,
+  loadFile,
+  progressOf,
+  progressWith,
+  saveFile
+} from "@inventory/review/SavedProgressHook"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { density } from "../src/Density.atoms.ts"
+import { localStore, storedJson } from "../src/internal/browser.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []
@@ -46,16 +57,21 @@ const reviewColumns: ReadonlyArray<ReviewColumn> = []
 // The browser's storage, which outlives a refresh. `refuse` makes it a full disk: every write throws.
 const browser = vi.hoisted(() => {
   const items: Record<string, string> = {}
-  const state = { items, refuse: false }
+  const state = { items, refuse: false, calls: 0 }
   Object.assign(globalThis, {
     window: {
       localStorage: {
-        getItem: (key: string) => StorageTwin.getItem(state.items, key),
+        getItem: (key: string) => {
+          state.calls += 1
+          return StorageTwin.getItem(state.items, key)
+        },
         setItem: (key: string, value: string) => {
+          state.calls += 1
           if (state.refuse) throwInTest(new Error("QuotaExceededError"))
           state.items[key] = value
         },
         removeItem: (key: string) => {
+          state.calls += 1
           delete state.items[key]
         }
       }
@@ -65,11 +81,27 @@ const browser = vi.hoisted(() => {
 })
 
 /** A page: its own registry on the same storage. A refresh is the next page. */
-const page = () => AtomRegistry.make()
-const settle = Effect.sleep("10 millis")
+const tasks: Array<() => void> = []
+const page = () =>
+  AtomRegistry.make({
+    defaultIdleTTL: 400,
+    scheduleTask: (task) => {
+      tasks.push(task)
+      return () => {
+        O.map(
+          A.findFirstIndex(tasks, (queued) => queued === task),
+          (at) => tasks.splice(at, 1)
+        )
+      }
+    }
+  })
+const settle = Effect.sync(() => {
+  while (A.isReadonlyArrayNonEmpty(tasks)) for (const task of tasks.splice(0)) task()
+})
 const fresh = Effect.sync(() => {
   browser.items = {}
   browser.refuse = false
+  browser.calls = 0
 })
 
 const progress = (step: string): SavedProgress =>
@@ -106,7 +138,7 @@ describe("saved progress", () => {
     }
   )
 
-  it.live(
+  it.effect(
     "never reads one member's progress for another member or another organization, and a clear leaves nothing",
     () =>
       Effect.gen(function* () {
@@ -130,23 +162,73 @@ describe("saved progress", () => {
       })
   )
 
-  it.live("reads the progress this browser kept before the atom kept it: the same text under the same key", () =>
+  it.prop("escapes separators and literal percent escapes in scope keys", { scope: Scope }, ({ scope }) => {
+    const left = { ...scope, organizationId: `${scope.organizationId}:`, memberId: scope.memberId }
+    const right = { ...scope, memberId: `:${scope.memberId}` }
+    expect(progressKey(left)).not.toBe(progressKey(right))
+    expect(progressKey(left)).not.toBe(progressKey({ ...left, organizationId: `${scope.organizationId}%3A` }))
+  })
+
+  it.effect("reads a version-one draft with undo saved before redo existed", () =>
     Effect.gen(function* () {
       yield* fresh
       const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
-      const text = yield* S.encodeEffect(S.fromJsonString(SavedProgress))(progress("review"))
-      browser.items[progressKey(scope)] = text
-      const read = page().get(progressOf(O.some(scope)))
-      expect(O.map(read, (kept) => [kept.step, kept.decided, kept.needed])).toEqual(O.some(["review", 1, 4]))
-      // And what the atom writes is that text: an older page of the app still reads it.
-      delete browser.items[progressKey(scope)]
-      page().set(progressOf(O.some(scope)), read)
+      browser.items["progress:v1:org_prairie:mem_dana:import"] =
+        '{"version":1,"step":"review","file":null,"review":{"decisions":{"row-148":{"accepted":["sku"]}},"undo":[{"label":"1 fix accepted","before":[["row-148",null]],"focus":"row-148"}]},"decided":1,"needed":0,"savedAt":"2026-11-19T02:14:56.999Z"}'
+      const here = page()
+      const read = here.get(progressOf(O.some(scope)))
       yield* settle
-      expect(browser.items[progressKey(scope)]).toBe(text)
+      assertTrue(O.isSome(read), "Expected progress at the literal version-one key")
+      const review = read.value.review
+      assertTrue(O.isSome(review), "Expected a restored draft")
+      const state = restoredReview(review.value)
+      expect(O.map(HashMap.get(state.decisions, "row-148"), (decision) => decision.accepted)).toEqual(O.some(["sku"]))
+      expect(A.map(state.undo, (step) => [step.label, step.focus])).toEqual([["1 fix accepted", O.some("row-148")]])
+      expect(state.redo).toEqual([])
+      here.dispose()
     })
   )
 
-  it.live("does not offer a stored draft that no longer decodes, and the next write replaces it", () =>
+  it.effect("writes nothing until a scope is present", () =>
+    Effect.gen(function* () {
+      yield* fresh
+      const here = page()
+      const unresolved = progressOf(O.none())
+      here.set(unresolved, O.some(progress("review")))
+      yield* settle
+      expect(here.get(unresolved)).toEqual(O.none())
+      yield* settle
+      expect(browser.calls).toBe(0)
+      here.dispose()
+    })
+  )
+
+  it.effect("keeps the file and the draft through successive partial saves", () =>
+    Effect.gen(function* () {
+      yield* fresh
+      const here = page()
+      const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
+      const at = progressOf(O.some(scope))
+      const { file, review } = progress("review")
+      here.update(at, (before) => progressWith({ before, change: { file, review, step: "review" } }))
+      here.update(at, (before) => progressWith({ before, change: { decided: 2 } }))
+      here.update(at, (before) => progressWith({ before, change: { needed: 4 } }))
+      yield* settle
+      const text = browser.items[progressKey(scope)]
+      assertDefined(text)
+      const saved = yield* S.decodeEffect(S.fromJsonString(SavedProgress))(text)
+      expect([saved.step, saved.file, saved.review, saved.decided, saved.needed]).toEqual([
+        "review",
+        file,
+        review,
+        2,
+        4
+      ])
+      here.dispose()
+    })
+  )
+
+  it.effect("does not offer a stored draft that no longer decodes, and the next write replaces it", () =>
     Effect.gen(function* () {
       yield* fresh
       const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
@@ -159,7 +241,7 @@ describe("saved progress", () => {
     })
   )
 
-  it.live("holds the progress for the visit where the browser keeps nothing, and says nothing", () =>
+  it.effect("holds the progress for the visit where the browser keeps nothing, and says nothing", () =>
     Effect.gen(function* () {
       yield* fresh
       browser.refuse = true
@@ -174,7 +256,7 @@ describe("saved progress", () => {
     })
   )
 
-  it.live("keeps the row height, and reads the bare word an older page of the app kept", () =>
+  it.effect("keeps the row height, and reads the bare word an older page of the app kept", () =>
     Effect.gen(function* () {
       yield* fresh
       browser.items["review-density"] = "comfortable"
@@ -186,6 +268,27 @@ describe("saved progress", () => {
       // With nothing kept it is compact, and reading it keeps that.
       yield* fresh
       expect(page().get(density)).toBe("compact")
+    })
+  )
+
+  it.effect("normalizes only bare legacy words when reading stored text", () =>
+    Effect.gen(function* () {
+      yield* fresh
+      const storage = localStore()
+      assertTrue(O.isSome(storage), "Expected the browser's test storage")
+      browser.items = {
+        bare: "comfortable",
+        quoted: '"compact"',
+        nil: "null",
+        yes: "true",
+        no: "false",
+        malformed: "not json"
+      }
+      const read = (key: string) => storedJson(key)(storage.value)
+      const normalized = yield* Effect.forEach(["bare", "quoted", "nil", "yes", "no", "malformed", "missing"], read, {
+        concurrency: 1
+      })
+      expect(normalized).toEqual(['"comfortable"', '"compact"', "null", "true", "false", "not json", undefined])
     })
   )
 
@@ -221,8 +324,8 @@ describe("saved progress", () => {
           const row = rows[step.row]
           assertDefined(row)
           const action = step.leaveOut
-            ? { type: "leaveOut" as const, rowIds: [row.id] }
-            : { type: "edit" as const, rowId: row.id, column: "qty", value: step.value }
+            ? Action.cases.leaveOut.make({ rowIds: [row.id] })
+            : Action.cases.edit.make({ rowId: row.id, column: "qty", value: step.value })
           state = act({
             columns: reviewColumns,
             recheck: O.none(),
@@ -241,7 +344,7 @@ describe("saved progress", () => {
             rejects: false,
             rows,
             state,
-            action: { type: "undo" as const }
+            action: Action.cases.undo.make({})
           }).state
         // And one redo, so the redo history makes the trip too.
         if (undos > 1)
@@ -252,7 +355,7 @@ describe("saved progress", () => {
             rejects: false,
             rows,
             state,
-            action: { type: "redo" as const }
+            action: Action.cases.redo.make({})
           }).state
         // What a refresh does: the decisions handed out, kept as JSON text, decoded and handed back.
         const text = yield* S.encodeEffect(asText)(storedReview(state))
@@ -277,7 +380,7 @@ describe("saved progress", () => {
                 rejects: false,
                 rows,
                 state: back,
-                action: { type: "undo" as const }
+                action: Action.cases.undo.make({})
               }).state.decisions
             )
           ).toEqual(
@@ -289,11 +392,129 @@ describe("saved progress", () => {
                 rejects: false,
                 rows,
                 state,
-                action: { type: "undo" as const }
+                action: Action.cases.undo.make({})
               }).state.decisions
             )
           )
         }
       })
+  )
+})
+
+// A request can finish before the transaction commits. Writes become readable only on commit.
+const indexedFiles = () => {
+  const records: Record<string, unknown> = {}
+  const opening: Array<() => void> = []
+  const transactions: Array<{ readonly commit: () => void; readonly abort: () => void }> = []
+  const db = {
+    close: () => undefined,
+    transaction: () => {
+      let write = () => {}
+      const tx = {
+        oncomplete: () => undefined,
+        onabort: () => undefined,
+        objectStore: () => ({
+          get: (key: string) => ({ result: records[key] }),
+          put: (value: unknown, key: string) => {
+            write = () => {
+              records[key] = value
+            }
+            return { result: key }
+          },
+          delete: (key: string) => {
+            write = () => {
+              delete records[key]
+            }
+            return { result: undefined }
+          }
+        })
+      }
+      transactions.push({
+        commit: () => {
+          write()
+          tx.oncomplete()
+        },
+        abort: () => {
+          tx.onabort()
+        }
+      })
+      return tx
+    }
+  }
+  const factory = {
+    open: () => {
+      const request = { result: db, onsuccess: () => undefined }
+      opening.push(() => {
+        request.onsuccess()
+      })
+      return request
+    }
+  }
+  const transact = Effect.fnUntraced(function* <A>(input: {
+    readonly work: Effect.Effect<A, FileNotKept>
+    readonly end: "commit" | "abort"
+  }): Effect.fn.Return<A, FileNotKept> {
+    const fiber = yield* Effect.forkChild(input.work, { startImmediately: true })
+    const open = opening.shift()
+    assertDefined(open)
+    open()
+    const transaction = transactions.shift()
+    assertDefined(transaction)
+    expect(fiber.pollUnsafe()).toBeUndefined()
+    transaction[input.end]()
+    return yield* Fiber.join(fiber)
+  })
+  return { factory, records, transact }
+}
+
+describe("the spreadsheet kept in IndexedDB", () => {
+  const scope: ProgressScope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
+
+  it.effect("saves, replaces and drops a file in one scope at transaction completion", () =>
+    Effect.gen(function* () {
+      const db = indexedFiles()
+      vi.stubGlobal("indexedDB", db.factory)
+      const first = new File(["first"], "first.csv")
+      const updated = new File(["second"], "second.csv")
+      yield* db.transact({ work: saveFile(scope, first), end: "commit" })
+      const loaded = yield* db.transact({ work: loadFile(scope), end: "commit" })
+      expect(loaded).toEqual(O.some(first))
+      const isolated = yield* db.transact({
+        work: loadFile({ ...scope, memberId: "mem_marcus" }),
+        end: "commit"
+      })
+      expect(isolated).toEqual(O.none())
+      yield* db.transact({ work: saveFile(scope, updated), end: "commit" })
+      const replaced = yield* db.transact({ work: loadFile(scope), end: "commit" })
+      expect(replaced).toEqual(O.some(updated))
+      db.records[progressKey(scope)] = { name: "not a file" }
+      const nonFile = yield* db.transact({ work: loadFile(scope), end: "commit" })
+      expect(nonFile).toEqual(O.none())
+      yield* db.transact({ work: saveFile(scope, updated), end: "commit" })
+      yield* db.transact({ work: dropFile(scope), end: "commit" })
+      const dropped = yield* db.transact({ work: loadFile(scope), end: "commit" })
+      expect(dropped).toEqual(O.none())
+    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
+  )
+
+  it.effect("fails with FileNotKept when storage is absent or a transaction aborts", () =>
+    Effect.gen(function* () {
+      vi.stubGlobal("indexedDB", undefined)
+      const absent = yield* Effect.flip(loadFile(scope))
+      expect(absent).toEqual(FileNotKept.make())
+      const db = indexedFiles()
+      vi.stubGlobal("indexedDB", db.factory)
+      const readAborted = yield* Effect.flip(db.transact({ work: loadFile(scope), end: "abort" }))
+      expect(readAborted).toEqual(FileNotKept.make())
+      const writeAborted = yield* Effect.flip(
+        db.transact({
+          work: saveFile(scope, new File(["held"], "items.csv")),
+          end: "abort"
+        })
+      )
+      expect(writeAborted).toEqual(FileNotKept.make())
+      const afterAbort = yield* db.transact({ work: loadFile(scope), end: "commit" })
+      expect(afterAbort).toEqual(O.none())
+    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
   )
 })

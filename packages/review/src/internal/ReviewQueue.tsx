@@ -63,14 +63,13 @@ import type {
   ReviewRegionProps,
   RowView
 } from "../ReviewRegion.schema.ts"
-import { CellMark, Entry } from "../ReviewRegion.schema.ts"
+import { Entry, proposedMark } from "../ReviewRegion.schema.ts"
 import { defaultReviewWords } from "../ReviewWords.data.ts"
 import type { GroupActions, RowActions } from "./ReviewGrid.tsx"
 import { $ReviewId } from "./identity.ts"
 import { CellValue, ColumnText, DecisionTag, EditForm, GroupChange, Overlay, Reason, ReasonTag } from "./parts.tsx"
 
 // Each enum's own guard, made once: these run for every row and every cell.
-const isCellMarkProposed = CellMark.guards.proposed
 
 const page = 30
 
@@ -165,8 +164,8 @@ export const decided = (progress: {
 }
 
 // Decide how an absent cell is drawn only where the screen needs text.
-const cellText = (cells: TotalCells, column: string): string =>
-  O.match(TotalCells.text(cells, column), { onNone: () => "", onSome: (text) => text })
+
+const cellText = (cells: TotalCells, column: string): string => TotalCells.textOrEmpty(cells, column)
 
 const nameOf = (view: RowView, first: O.Option<ReviewColumn>): string => {
   const name = O.match(first, { onNone: () => "", onSome: (column) => cellText(view.cells, column.id) })
@@ -376,7 +375,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
     }
   )
   const mark = O.flatMap(subject, (column) => R.get(view.marks, column))
-  const fix = O.map(O.filter(mark, isCellMarkProposed), (mark) => mark.fix)
+  const fix = O.map(proposedMark(view, subject), (mark) => mark.fix)
   const choices = O.flatMap(fix, choicesOf)
   const rival = O.flatMap(
     O.flatMap(

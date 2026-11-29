@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -21,19 +22,27 @@ import {
   RowKey,
   RowPlace
 } from "@inventory/review/ReviewDecision"
+import { Action } from "@inventory/review/ReviewDraft"
 import {
+  Act,
+  ActPart,
   Activity,
   ActivityStep,
   CellMark,
   Choice,
+  ColumnCandidate,
   ColumnMatch,
   Counts,
   DraftStep,
   Entry,
+  Fact,
   Fix,
   FixGroup,
+  GroupPatches,
+  GroupRows,
   ImportChange,
   ImportResult,
+  Patch,
   Problem,
   ProblemKind,
   QueueEntry,
@@ -63,10 +72,12 @@ const schemas: Record<string, S.Top> = {
   SavedProgress,
   // The region's own shapes. `ReviewColumn` is not here: its `display` is a function, which nothing generates.
   ProblemKind,
+  ColumnCandidate,
   ColumnMatch,
   Why,
   Fix,
   Choice,
+  Patch,
   Problem,
   ReviewRow,
   UndoStep,
@@ -76,7 +87,12 @@ const schemas: Record<string, S.Top> = {
   FixGroup,
   Entry,
   QueueEntry,
-  Counts,
+  Action,
+  Act,
+  ActPart,
+  Fact,
+  GroupPatches,
+  GroupRows,
   ActivityStep,
   Activity,
   ImportChange,
@@ -98,6 +114,63 @@ describe("every exported schema generates only valid values", () => {
       runs
     )
   }
+})
+
+it("documents optional review fields on the encoded keys", () => {
+  const fields = [
+    {
+      schema: Problem,
+      name: "Problem",
+      key: "fix",
+      description: "What would settle it. Without one the person edits the value or leaves the row out."
+    },
+    {
+      schema: ReviewRow,
+      name: "ReviewRow",
+      key: "problem",
+      description: "Why this row needs the person. A row without one is ready."
+    },
+    {
+      schema: FixGroup,
+      name: "FixGroup",
+      key: "label",
+      description: "The fix's `label`, when its rows end in different values."
+    }
+  ]
+  for (const { schema, name, key, description } of fields) {
+    const document = S.toJsonSchemaDocument(schema)
+    expect(document.definitions[`@beep/inventory/review/ReviewRegion/${name}`]).toMatchObject({
+      properties: { [key]: { allOf: expect.arrayContaining([{ description }]) } }
+    })
+  }
+})
+
+describe("review counts", () => {
+  const n = S.Natural.check(S.isLessThanOrEqualTo(1000))
+  it.prop(
+    "accepts coherent counts and refuses each contradictory tally",
+    { ready: n, out: n, stored: n, blocked: n, hard: n, first: n, second: n, applied: n },
+    ({ ready, out, stored, blocked, hard, first, second, applied }) => {
+      const kinds = HashMap.make(["first", first], ["second", second])
+      const needs = first + second
+      const cannot = blocked + hard
+      const counts = {
+        kinds,
+        needs,
+        cannot,
+        blocked,
+        ready,
+        out,
+        stored,
+        applied,
+        total: needs + cannot + ready + out + stored
+      }
+      expect(S.is(Counts)(counts)).toBe(true)
+      expect(S.is(Counts)({ ...counts, total: counts.total + 1 })).toBe(false)
+      expect(S.is(Counts)({ ...counts, blocked: cannot + 1 })).toBe(false)
+      expect(S.is(Counts)({ ...counts, kinds: HashMap.set(kinds, "first", first + 1) })).toBe(false)
+    }
+  )
 })
 
 describe("stored forms round-trip", () => {

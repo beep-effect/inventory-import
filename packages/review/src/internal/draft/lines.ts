@@ -14,8 +14,9 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { Counts, Entry, FixGroup, ProblemKind, QueueEntry, RowView } from "../../ReviewRegion.schema.ts"
-import { Fix } from "../../ReviewRegion.schema.ts"
+import type { Counts, Entry, FixGroup, QueueEntry, RowView } from "../../ReviewRegion.schema.ts"
+import { Fix, ProblemKind } from "../../ReviewRegion.schema.ts"
+import { $ReviewId } from "../identity.ts"
 import { kindCount, waitingGroups } from "./groups.ts"
 
 /**
@@ -62,10 +63,9 @@ export function sections(input: {
   readonly problemKinds: ReadonlyArray<ProblemKind>
   readonly collapsed: (kind: ProblemKind, hasGroups: boolean) => boolean
 }): ReadonlyArray<Entry> {
-  const out: Array<Entry> = []
-  for (const kind of input.problemKinds) {
+  return A.flatMap(input.problemKinds, (kind): ReadonlyArray<Entry> => {
     const rows = A.filter(input.list, (view) => O.exists(view.problem, (problem) => problem.kind === kind.id))
-    if (A.isReadonlyArrayEmpty(rows)) continue
+    if (A.isReadonlyArrayEmpty(rows)) return []
     const groups = A.filter(input.groups, (group) => group.kind === kind.id)
     const collapsed = input.collapsed(kind, A.isReadonlyArrayNonEmpty(groups))
     const safe = A.map(
@@ -77,17 +77,16 @@ export function sections(input: {
       ),
       (view) => view.row.id
     )
-    out.push({ type: "kind" as const, kind, rowIds: A.map(rows, (view) => view.row.id), safe, collapsed })
-    if (collapsed) continue
+    const heading: Entry = { type: "kind", kind, rowIds: A.map(rows, (view) => view.row.id), safe, collapsed }
+    if (collapsed) return [heading]
     const lines = entries({ applied: false, list: rows, groups })
     // The rows of no group come last. Straight after a group's rows they read as part of it ("1 row" over six),
     // so a line of their own says where the group ends.
     const grouped = MutableHashSet.fromIterable(A.flatMap(groups, (group) => group.rowIds))
     const loose = A.length(A.filter(rows, (view) => !MutableHashSet.has(grouped, view.row.id)))
-    if (A.isReadonlyArrayEmpty(groups) || loose === 0) out.push(...lines)
-    else out.push(...A.dropRight(lines, loose), { type: "rest" as const, count: loose }, ...A.takeRight(lines, loose))
-  }
-  return out
+    if (A.isReadonlyArrayEmpty(groups) || loose === 0) return [heading, ...lines]
+    return [heading, ...A.dropRight(lines, loose), { type: "rest", count: loose }, ...A.takeRight(lines, loose)]
+  })
 }
 
 /**
@@ -147,7 +146,12 @@ export function nextProblem(input: {
 }
 
 /** One line of the work list: a problem kind, how many of its rows still need the person, and whether it is done. */
-export type WorkItem = { readonly kind: ProblemKind; readonly left: number; readonly done: boolean }
+class WorkItem extends S.Opaque<WorkItem, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: ProblemKind, left: S.Natural, done: S.Boolean }).pipe(
+    $ReviewId.create("workList").annoteSchema("WorkItem", { description: "One problem kind and its work remaining" })
+  )
+) {}
+export type { WorkItem }
 
 /**
  * The work list beside the table: every problem kind that has rows waiting, or had some since the review opened
@@ -161,7 +165,7 @@ export function workList(input: {
 }): ReadonlyArray<WorkItem> {
   return A.flatMap(input.problemKinds, (kind) => {
     const left = kindCount(input.counts, kind.id)
-    return left > 0 || HashSet.has(input.seen, kind.id) ? [{ kind, left, done: left === 0 }] : []
+    return left > 0 || HashSet.has(input.seen, kind.id) ? [WorkItem.make({ kind, left, done: left === 0 })] : []
   })
 }
 

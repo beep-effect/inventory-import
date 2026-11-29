@@ -290,7 +290,7 @@ export const makeRegionTable: {
               label: "Undo",
               onClick: () => {
                 const undo = registry.get(region.input.decisions).undo
-                if (undo[undo.length - 1] === step) run({ type: "undo" as const }, O.none())
+                if (undo[undo.length - 1] === step) run(Action.cases.undo.make({}), O.none())
               }
             }
           })
@@ -399,23 +399,23 @@ export const makeRegionTable: {
 
     const excluded = () => [...registry.get(region.ui).excluded]
     const actions: RowActions = {
-      accept: (rowId) => run({ type: "accept" as const, rowIds: [rowId] }, O.some(rowId)),
-      keep: (rowId) => run({ type: "keep" as const, rowId }, O.some(rowId)),
-      leaveOut: (rowId) => run({ type: "leaveOut" as const, rowIds: [rowId] }, O.some(rowId)),
-      putBack: (rowId) => run({ type: "putBack" as const, rowId }, O.some(rowId)),
-      edit: (rowId, column, value) => run({ type: "edit" as const, rowId, column, value }, O.some(rowId)),
-      undoFix: (rowId, column) => run({ type: "revert" as const, rowId, column, how: "undo" }, O.some(rowId)),
+      accept: (rowId) => run(Action.cases.accept.make({ rowIds: [rowId] }), O.some(rowId)),
+      keep: (rowId) => run(Action.cases.keep.make({ rowId }), O.some(rowId)),
+      leaveOut: (rowId) => run(Action.cases.leaveOut.make({ rowIds: [rowId] }), O.some(rowId)),
+      putBack: (rowId) => run(Action.cases.putBack.make({ rowId }), O.some(rowId)),
+      edit: (rowId, column, value) => run(Action.cases.edit.make({ rowId, column, value }), O.some(rowId)),
+      undoFix: (rowId, column) => run(Action.cases.revert.make({ rowId, column, how: "undo" }), O.some(rowId)),
       reject: O.some((rowId: string, column: string) =>
-        run({ type: "revert" as const, rowId, column, how: "reject" }, O.some(rowId))
+        run(Action.cases.revert.make({ rowId, column, how: "reject" }), O.some(rowId))
       ),
       peek: (rowId) => A.findFirst(registry.get(region.views), (view) => view.row.id === rowId)
     }
     const groupActions: GroupActions = {
-      accept: (groupId) => run({ type: "acceptGroup" as const, groupId, except: excluded() }, O.none()),
-      choose: (groupId, value) => run({ type: "chooseGroup" as const, groupId, value, except: excluded() }, O.none()),
-      leaveOut: (rowIds) => run({ type: "leaveOut" as const, rowIds }, O.none()),
-      revert: (groupId) => run({ type: "revertGroup" as const, groupId }, O.none()),
-      acceptRows: (rowIds) => run({ type: "accept" as const, rowIds }, O.none()),
+      accept: (groupId) => run(Action.cases.acceptGroup.make({ groupId, except: excluded() }), O.none()),
+      choose: (groupId, value) => run(Action.cases.chooseGroup.make({ groupId, value, except: excluded() }), O.none()),
+      leaveOut: (rowIds) => run(Action.cases.leaveOut.make({ rowIds }), O.none()),
+      revert: (groupId) => run(Action.cases.revertGroup.make({ groupId }), O.none()),
+      acceptRows: (rowIds) => run(Action.cases.accept.make({ rowIds }), O.none()),
       toggle: (rowId) => {
         if (onPage()) region.change((before) => ({ excluded: flip(before.excluded, rowId) }))
       },
@@ -434,12 +434,12 @@ export const makeRegionTable: {
           const key = ReviewText.word(event.key)
           if ((event.ctrlKey || event.metaKey) && !event.altKey && key === "z") {
             event.preventDefault()
-            run(event.shiftKey ? { type: "redo" as const } : { type: "undo" as const }, O.none())
+            run(event.shiftKey ? Action.cases.redo.make({}) : Action.cases.undo.make({}), O.none())
             return
           }
           if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && key === "y") {
             event.preventDefault()
-            run({ type: "redo" as const }, O.none())
+            run(Action.cases.redo.make({}), O.none())
             return
           }
           if (event.ctrlKey || event.metaKey || event.altKey || registry.get(regionLayout) === "narrow") return

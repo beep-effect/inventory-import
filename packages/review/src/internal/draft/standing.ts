@@ -71,10 +71,6 @@ export const fixableBy = (kinds: ReadonlyArray<ProblemKind>): Fixable => {
   return A.isReadonlyArrayEmpty(not) ? allFixable : (kind) => !A.contains(not, kind)
 }
 
-/** Whether the person has said anything about this row. Proposals and group actions leave such rows alone. */
-export const decidedByPerson = (decision: O.Option<RowDecision>): boolean =>
-  O.exists(decision, (d) => isLeftOut(d.place) || keptFlag(d) || A.isReadonlyArrayNonEmpty(R.keys(d.edits)))
-
 // ---------------------------------------------------------------------------------------------------------------
 // How a row stands
 // ---------------------------------------------------------------------------------------------------------------
@@ -225,7 +221,7 @@ function build(
   let keeper: O.Option<string> = O.none()
   // What such a row still offers: the problem it shared with the kept row, that row its one rival.
   let rival: O.Option<Problem> = O.none()
-  const own = decidedByPerson(decision)
+  const own = ReviewDecision.protectsRival(decision)
   for (const candidate of open) {
     const column = candidate.column
     if (O.exists(column, (column) => R.has(edits, column))) continue
@@ -411,7 +407,7 @@ export function viewRows(input: {
     if (O.isNone(decision)) return "undecided"
     if (isLeftOut(decision.value.place)) return "gone"
     if (O.exists(column, (column) => R.has(decision.value.edits, column))) return "gone"
-    return isKept(decision.value.place) ? "kept" : decidedByPerson(decision) ? "decided" : "undecided"
+    return isKept(decision.value.place) ? "kept" : ReviewDecision.protectsRival(decision) ? "decided" : "undecided"
   }
   const keptOver = MutableHashMap.empty<string, string>()
   // The kept rows a row is left out for now: by this rule, or by the caller's (it names the kept row first).

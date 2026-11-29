@@ -7,7 +7,7 @@
  */
 
 import * as A from "effect/Array"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -103,9 +103,7 @@ export function heldCsv(input: {
     lines.push([
       rowName(view.row),
       reason,
-      ...A.map(input.columns, (column) =>
-        O.match(TotalCells.text(view.original, column.id), { onNone: () => "", onSome: identity })
-      )
+      ...A.map(input.columns, (column) => TotalCells.textOrEmpty(view.original, column.id))
     ])
   }
   return A.join(

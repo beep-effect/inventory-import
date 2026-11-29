@@ -46,7 +46,7 @@ import type {
   ReviewWords,
   RowView
 } from "../ReviewRegion.schema.ts"
-import { CellMark } from "../ReviewRegion.schema.ts"
+import { CellMark, proposedMark } from "../ReviewRegion.schema.ts"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { DefaultValue } from "./GridBands.tsx"
 import { cellText } from "./GridWidths.rules.ts"
@@ -55,7 +55,6 @@ import { CellValue, CutText, DecisionTag, EditForm, Overlay, ReasonTag, WhyBody,
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
-const isCellMarkProposed = CellMark.guards.proposed
 
 const nameOf = (view: RowView, first: O.Option<ReviewColumn>): string => {
   const name = O.match(first, { onNone: () => "", onSome: (column) => cellText(view.cells, column.id) })
@@ -147,8 +146,7 @@ export const Row = React.memo(function Row(props: {
   const kind = O.flatMap(shownProblem, (problem) => HashMap.get(props.kinds, problem.kind))
   const out = view.status === "out"
   const subject = O.flatMap(shownProblem, (problem) => problem.column)
-  const proposed = O.flatMap(subject, (column) => R.get(view.marks, column))
-  const fix = O.map(O.filter(proposed, isCellMarkProposed), (mark) => mark.fix)
+  const fix = O.map(proposedMark(view, subject), (mark) => mark.fix)
   const choices = O.flatMap(fix, choicesOf)
   // One status mark per row: the tag. Only a required cell with nothing in it is also tinted, because an empty cell
   // has no ink to point at; a bad value is red text, a proposal is its own mark.

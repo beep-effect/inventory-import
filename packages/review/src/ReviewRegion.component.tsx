@@ -9,6 +9,7 @@ import { useAtomMount, useAtomSet, useAtomSubscribe, useAtomValue } from "@effec
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
@@ -59,8 +60,8 @@ import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-gr
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
-import { Primary, confirmLine, heldLine, importSummary, primary, result } from "./ReviewDraft.rules.ts"
-import type { Region, RegionInput, RegionTable, RegionUi } from "./ReviewRegion.atoms.ts"
+import { Action, Primary, confirmLine, heldLine, importSummary, primary, result } from "./ReviewDraft.rules.ts"
+import type { Region, RegionInput, RegionTable } from "./ReviewRegion.atoms.ts"
 import { Density, RegionScope, TableScope, density as keptDensity } from "./ReviewRegion.atoms.ts"
 import type { ReviewRegionProps, RowView } from "./ReviewRegion.schema.ts"
 import { ColumnMatch } from "./ReviewRegion.schema.ts"
@@ -216,8 +217,9 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const setSearch = (next: string) => change(() => ({ search: next }))
   const setSplit = (update: (before: HashSet.HashSet<string>) => HashSet.HashSet<string>) =>
     change((before) => ({ split: update(before.split) }))
-  const setFacetPicked = (update: (before: RegionUi["facetPicked"]) => RegionUi["facetPicked"]) =>
-    change((before) => ({ facetPicked: update(before.facetPicked) }))
+  const setFacetPicked = (
+    update: (before: Atom.Type<Region["ui"]>["facetPicked"]) => Atom.Type<Region["ui"]>["facetPicked"]
+  ) => change((before) => ({ facetPicked: update(before.facetPicked) }))
 
   const problemKinds = useAtomValue(region.input.problemKinds)
   const rows = useAtomValue(region.input.rows)
@@ -361,7 +363,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         })}
         narrow={narrow}
         disabled={O.isNone(lastStep)}
-        onClick={() => run({ type: "undo" as const }, O.none())}
+        onClick={() => run(Action.cases.undo.make({}), O.none())}
       >
         <Undo2Icon aria-hidden />
       </ToolButton>
@@ -373,7 +375,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         })}
         narrow={narrow}
         disabled={O.isNone(nextRedo)}
-        onClick={() => run({ type: "redo" as const }, O.none())}
+        onClick={() => run(Action.cases.redo.make({}), O.none())}
       >
         <Redo2Icon aria-hidden />
       </ToolButton>
@@ -457,9 +459,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                 pick: (next: unknown) =>
                   setFacetPicked((before) => ({
                     ...before,
-                    [facet.column.id]: A.isArray(next)
-                      ? A.filter(next, (value): value is string => typeof value === "string")
-                      : []
+                    [facet.column.id]: A.isArray(next) ? A.filter(next, P.isString) : []
                   }))
               })}
               title={facet.column.label}

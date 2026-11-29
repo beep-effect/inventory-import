@@ -9,6 +9,7 @@
 
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual, identity, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -17,6 +18,7 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -46,7 +48,6 @@ import {
 import type { Act, Entry } from "./ReviewRegion.schema.ts"
 import type {
   Counts,
-  FilterId,
   FixGroup,
   Problem,
   ProblemKind,
@@ -57,7 +58,7 @@ import type {
   RowView
 } from "./ReviewRegion.schema.ts"
 import type { RowAction } from "./ReviewRegion.schema.ts"
-import { CellMark } from "./ReviewRegion.schema.ts"
+import { CellMark, FilterId } from "./ReviewRegion.schema.ts"
 import { reviewWords } from "./ReviewWords.data.ts"
 import { CountStart, FacetStart } from "./internal/CountStart.schema.ts"
 import { ReviewText } from "./internal/ReviewText.rules.ts"
@@ -65,6 +66,7 @@ import { AtomContext } from "./internal/atomContext.adapter.ts"
 import type { Stop, Wanted } from "./internal/atoms/moves.ts"
 import { makeRegionTable } from "./internal/atoms/regionTable.ts"
 import { refCallback } from "./internal/browser.ts"
+import { $ReviewId } from "./internal/identity.ts"
 import type { Layout } from "./internal/parts.tsx"
 import { regionLayout } from "./internal/parts.tsx"
 
@@ -111,24 +113,28 @@ export interface RegionInput {
 /** Where focus goes once the next draw is on screen: made in `internal/atoms/moves.ts`, handed on from here. */
 export { Wanted } from "./internal/atoms/moves.ts"
 
+const $I = $ReviewId.create("ReviewRegionAtoms")
+
 /** What the region owns and draws besides the decisions: where the person is in the review. */
-export type RegionUi = {
-  readonly picked: O.Option<FilterId>
-  readonly kind: O.Option<string>
-  readonly activityOpen: boolean
-  readonly whyOpen: boolean
-  readonly confirmOpen: boolean
-  readonly search: string
-  /** Rows the person took out of their group's one action, and kinds whose rows they folded or unfolded. */
-  readonly excluded: HashSet.HashSet<string>
-  readonly folded: HashSet.HashSet<string>
-  /** The last thing that happened, for a screen reader. */
-  readonly said: string
-  /** Groups the person chose to go through row by row on a phone: each of their rows is then a decision of its own. */
-  readonly split: HashSet.HashSet<string>
-  readonly facetPicked: Readonly<Record<string, ReadonlyArray<string>>>
-  /** The row height: the browser's remembered choice, read once when the region is made, then what the person picks. */
-}
+class RegionUi extends S.Opaque<RegionUi, { readonly brand: unique symbol }>()(
+  S.Struct({
+    picked: S.Option(FilterId).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    kind: S.Option(S.String).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    activityOpen: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false))),
+    whyOpen: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false))),
+    confirmOpen: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false))),
+    search: S.String.pipe(S.withConstructorDefault(Effect.succeed(""))),
+    excluded: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(() => HashSet.empty()))),
+    folded: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(() => HashSet.empty()))),
+    said: S.String.pipe(S.withConstructorDefault(Effect.succeed(""))),
+    split: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(() => HashSet.empty()))),
+    facetPicked: S.Record(S.String, S.Array(S.String)).pipe(S.withConstructorDefault(Effect.sync(() => ({}))))
+  }).pipe(
+    $I.annoteSchema("RegionUi", {
+      description: "The tab, panels, search and other controls owned by one review region"
+    })
+  )
+) {}
 
 /** One facet column's choices: spellings that read the same are one choice, with the rows it has in the view on screen. */
 export interface Facet {
@@ -161,7 +167,7 @@ const col = createColumnHelper<DataTableFeatures, RowView>()
 const defsOf = (columns: ReadonlyArray<ReviewColumn>) =>
   col.columns(
     A.map(columns, (column, index) =>
-      col.accessor((view) => O.match(TotalCells.text(view.cells, column.id), { onNone: () => "", onSome: identity }), {
+      col.accessor((view) => TotalCells.textOrEmpty(view.cells, column.id), {
         id: column.id,
         header: column.label,
         enableHiding: index !== 0,
@@ -318,19 +324,7 @@ const makeRegion: {
   const words = Atom.map(input.words, reviewWords)
   const id = input.id
 
-  const ui = Atom.make<RegionUi>({
-    picked: O.none(),
-    kind: O.none(),
-    activityOpen: false,
-    whyOpen: false,
-    confirmOpen: false,
-    search: "",
-    excluded: HashSet.empty(),
-    folded: HashSet.empty(),
-    said: "",
-    split: HashSet.empty(),
-    facetPicked: {}
-  })
+  const ui = Atom.make(RegionUi.make({}))
   // One part of what the region owns each, so what is worked out from one is not worked out again for another.
   const picked = Atom.map(ui, (now) => now.picked)
   const kind = Atom.map(ui, (now) => now.kind)
@@ -516,9 +510,10 @@ const makeRegion: {
     change: (update) =>
       registry.update(ui, (before) => {
         const patch = update(before)
-        const now: Readonly<Record<string, unknown>> = before
-        const same = A.every(R.toEntries<string, unknown>(patch), ([key, value]) => Object.is(now[key], value))
-        return same ? before : { ...before, ...patch }
+        const now = { ...before }
+        const fields: Readonly<Record<string, unknown>> = now
+        const same = A.every(R.toEntries<string, unknown>(patch), ([key, value]) => Object.is(fields[key], value))
+        return same ? before : { ...now, ...patch }
       }),
     notImported: () =>
       heldCsv({

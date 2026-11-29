@@ -1,8 +1,10 @@
+import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -22,18 +24,18 @@ import { constructTable, functionalUpdate } from "@tanstack/react-table"
 import { batch, createAtom, shallow } from "@tanstack/store"
 import { createRenderPhaseSource, renderPhaseReactivity } from "@tanstack/table-core/reactivity"
 import { table_publishExternalState, table_setOptions } from "@tanstack/table-core/static-functions"
-import { describe, expect, it, vi } from "vitest"
+import { vi } from "vitest"
 
 import { unsafeAssert } from "@beep/unsafe-assert"
 
-import { choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
+import { Action, choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
 import type { ProblemKind, ReviewRow, ReviewState, RowView } from "@inventory/review/ReviewTypes"
 import { Act, ActPart, Entry, Step } from "@inventory/review/ReviewTypes"
+import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 import { Wanted, regionAtom, regionTableAtom } from "../src/ReviewRegion.atoms.ts"
 import { gridAtom, reasonColumn } from "../src/internal/ReviewGrid.tsx"
-import { columns, makeRows, problemKinds, recheck } from "./fixtures/fabrication.ts"
 
 /** A key as the page hears it. */
 type Key = {
@@ -205,7 +207,7 @@ const world = (given: {
     },
     onGlobalFilterChange: (updater: Updater<unknown>) => {
       const next: unknown = functionalUpdate(updater, state.globalFilter)
-      state.globalFilter = typeof next === "string" ? next : ""
+      state.globalFilter = P.isString(next) ? next : ""
     }
   })
   const core = constructTable<typeof dataTableFeatures, RowView>(options())
@@ -293,24 +295,24 @@ describe("the review region's atoms", () => {
     const group = firstGroup(at)
     const start = saved(at.registry.get(at.region.input.decisions))
 
-    at.regionTable.run({ type: "acceptGroup" as const, groupId: group.id, except: [] }, O.none())
+    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
     expect(at.needs()).toBe(before - group.rowIds.length)
     expect(at.told).toHaveLength(1)
     expect(at.registry.get(at.region.input.decisions)).toBe(at.told[0])
 
-    at.regionTable.run({ type: "undo" as const }, O.none())
+    at.regionTable.run(Action.cases.undo.make({}), O.none())
     expect(at.needs()).toBe(before)
     expect(at.told).toHaveLength(2)
     const told = at.told[1]
     assertDefined(told)
     expect(saved(told)).toEqual(start)
 
-    at.regionTable.run({ type: "redo" as const }, O.none())
+    at.regionTable.run(Action.cases.redo.make({}), O.none())
     expect(at.needs()).toBe(before - group.rowIds.length)
     expect(at.told).toHaveLength(3)
 
     // With nothing to bring back, the caller is told nothing.
-    at.regionTable.run({ type: "redo" as const }, O.none())
+    at.regionTable.run(Action.cases.redo.make({}), O.none())
     expect(at.told).toHaveLength(3)
   })
 
@@ -321,7 +323,7 @@ describe("the review region's atoms", () => {
     const stopKeys = at.registry.mount(at.regionTable.keys)
     expect(page.keys).toHaveLength(heard + 1)
 
-    at.regionTable.run({ type: "acceptGroup" as const, groupId: group.id, except: [] }, O.none())
+    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
     expect(at.told).toHaveLength(1)
     // On the page, Ctrl+Z is the region's: it takes the key and undoes the step.
     expect(press("z", { ...noModifiers, ctrl: true })).toBe(true)
@@ -344,7 +346,7 @@ describe("the review region's atoms", () => {
     expect(press("z", { ...noModifiers, ctrl: true })).toBe(false)
     expect(press("y", { ...noModifiers, ctrl: true })).toBe(false)
     expect(press("j", noModifiers)).toBe(false)
-    at.regionTable.run({ type: "undo" as const }, O.none())
+    at.regionTable.run(Action.cases.undo.make({}), O.none())
     const rowId = group.rowIds[0]
     assertDefined(rowId)
     at.regionTable.actions.leaveOut(rowId)
@@ -364,7 +366,7 @@ describe("the review region's atoms", () => {
 
   it("does nothing before its section is on the page either", () => {
     const at = world(startWorld)
-    at.regionTable.run({ type: "acceptGroup" as const, groupId: firstGroup(at).id, except: [] }, O.none())
+    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: firstGroup(at).id, except: [] }), O.none())
     const rowId = firstGroup(at).rowIds[0]
     assertDefined(rowId)
     at.regionTable.groupActions.toggle(rowId)
@@ -385,7 +387,7 @@ describe("the review region's atoms", () => {
     expect(at.registry.get(at.region.views)).toBe(first)
     expect(worked).toBe(0)
 
-    at.regionTable.run({ type: "acceptGroup" as const, groupId: firstGroup(at).id, except: [] }, O.none())
+    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: firstGroup(at).id, except: [] }), O.none())
     expect(worked).toBe(1)
   })
 
@@ -397,7 +399,7 @@ describe("the review region's atoms", () => {
     const group = firstGroup(at)
     const before = at.registry.get(at.region.views)
     const decided = at.registry.get(at.region.input.decisions).decisions
-    at.regionTable.run({ type: "acceptGroup" as const, groupId: group.id, except: [] }, O.none())
+    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
     const after = at.registry.get(at.region.views)
     // The rows nobody has decided anything on, not even to hold a rule's fix back as a proposal; a row that shares
     // its SKU with another is read again with every decision, since the other's may settle it.
@@ -578,7 +580,7 @@ describe("a press handed on as one act", () => {
     const group = eachGroup(at)
     expect(group.rowIds).toHaveLength(9)
 
-    at.regionTable.run({ type: "acceptGroup" as const, groupId: group.id, except: [] }, O.none())
+    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
 
     expect(at.acts).toHaveLength(1)
     const act = at.acts[0]
@@ -603,7 +605,7 @@ describe("a press handed on as one act", () => {
     const row = eachGroup(at).rowIds[0]
     assertDefined(row)
 
-    at.regionTable.run({ type: "edit" as const, rowId: row, column: "unit", value: "pcs" }, O.some(row))
+    at.regionTable.run(Action.cases.edit.make({ rowId: row, column: "unit", value: "pcs" }), O.some(row))
 
     expect(at.acts).toHaveLength(1)
     const act = at.acts[0]
@@ -622,14 +624,14 @@ describe("a press handed on as one act", () => {
     assertDefined(first)
     assertDefined(second)
 
-    at.regionTable.run({ type: "accept" as const, rowIds: [first] }, O.some(first))
-    at.regionTable.run({ type: "accept" as const, rowIds: [second] }, O.some(second))
+    at.regionTable.run(Action.cases.accept.make({ rowIds: [first] }), O.some(first))
+    at.regionTable.run(Action.cases.accept.make({ rowIds: [second] }), O.some(second))
     expect(A.map(at.acts, (act) => act.type)).toEqual(["row", "row"])
     expect(A.dedupe(A.map(at.acts, (act) => act.step))).toHaveLength(2)
 
-    at.regionTable.run({ type: "undo" as const }, O.none())
-    at.regionTable.run({ type: "redo" as const }, O.none())
-    at.regionTable.run({ type: "putBack" as const, rowId: first }, O.some(first))
+    at.regionTable.run(Action.cases.undo.make({}), O.none())
+    at.regionTable.run(Action.cases.redo.make({}), O.none())
+    at.regionTable.run(Action.cases.putBack.make({ rowId: first }), O.some(first))
     expect(at.acts).toHaveLength(2)
     // The state still went to whoever keeps it: the two accepts, the undo and the redo.
     expect(at.told).toHaveLength(4)
@@ -689,7 +691,7 @@ describe("the review grid's atoms", () => {
     expect(at.told).toHaveLength(1)
     expect(at.registry.get(at.grid.parts)).toBe(parts)
     expect(at.registry.get(at.grid.plan)).toBe(plan)
-    at.regionTable.run({ type: "undo" as const }, O.none())
+    at.regionTable.run(Action.cases.undo.make({}), O.none())
     expect(at.registry.get(at.grid.parts)).toBe(parts)
     // A new width is a new plan: the table's room changed.
     at.region.change(() => ({ picked: O.some("all") }))

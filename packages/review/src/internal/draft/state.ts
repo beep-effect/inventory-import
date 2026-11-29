@@ -8,36 +8,33 @@
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 
 import { ReviewDecision } from "../../ReviewDecision.schema.ts"
-import type { ReviewRow, ReviewState, RowDecision, SavedDecisions, UndoStep } from "../../ReviewRegion.schema.ts"
-import { DraftStep, ReviewDraft } from "../../ReviewRegion.schema.ts"
+import type { ReviewRow, SavedDecisions, UndoStep } from "../../ReviewRegion.schema.ts"
+import { DraftStep, ReviewDraft, ReviewState } from "../../ReviewRegion.schema.ts"
 
-export const emptyState: ReviewState = { decisions: HashMap.empty(), undo: [], redo: [] }
+export const emptyState: ReviewState = ReviewState.make({ decisions: HashMap.empty() })
 
 /**
  * Where a review starts when the rules' own fixes must be asked first (the default): every `row.applied` fix is
  * held back as a proposal, so nothing from the file is changed until the person takes it.
  */
 export function proposing(rows: ReadonlyArray<ReviewRow>): ReviewState {
-  const decisions: Array<readonly [string, RowDecision]> = []
-  for (const row of rows) {
-    if (A.isReadonlyArrayNonEmpty(row.applied)) {
-      decisions.push([row.id, ReviewDecision.make({ reverted: A.map(row.applied, (fix) => fix.column) })])
-    }
-  }
-  return { decisions: HashMap.fromIterable(decisions), undo: [], redo: [] }
+  const decisions = A.filterMap(rows, (row) =>
+    A.isReadonlyArrayNonEmpty(row.applied)
+      ? Result.succeed([row.id, ReviewDecision.make({ reverted: A.map(row.applied, (fix) => fix.column) })] as const)
+      : Result.failVoid
+  )
+  return ReviewState.make({ decisions: HashMap.fromIterable(decisions) })
 }
 
 /** The decisions as plain data, for whoever keeps them: the state's decisions and nothing of its undo history. */
 export const saved = (state: ReviewState): SavedDecisions => R.fromEntries(state.decisions)
 
 /** A review started from decisions kept as plain data: the same decisions, and a new undo history. */
-export const restored = (decisions: SavedDecisions): ReviewState => ({
-  decisions: HashMap.fromIterable(R.toEntries(decisions)),
-  undo: [],
-  redo: []
-})
+export const restored = (decisions: SavedDecisions): ReviewState =>
+  ReviewState.make({ decisions: HashMap.fromIterable(R.toEntries(decisions)) })
 
 const toDraftStep = (step: UndoStep): DraftStep =>
   DraftStep.make({
