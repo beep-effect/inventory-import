@@ -23,7 +23,7 @@ const resolve = (exports: Readonly<Record<string, string>>, subpath: string): O.
           Str.startsWith(before ?? "")(subpath) &&
           Str.endsWith(after)(subpath) &&
           subpath.length > (before ?? "").length + after.length
-          ? [Str.replace("*", subpath.slice((before ?? "").length, subpath.length - after.length))(target)]
+          ? [Str.replace("*", Str.slice((before ?? "").length, subpath.length - after.length)(subpath))(target)]
           : []
       })
     )
@@ -78,11 +78,10 @@ layer(NodeServices.layer)("the catalog's model and contract", (it) => {
       const path = yield* Path.Path
       const root = yield* path.fromFileUrl(new URL("../../../", import.meta.url))
       const { plans, readings } = yield* readPlans(root)
-      const before = yield* Effect.forEach(plans, (one) =>
-        Effect.succeed(
-          A.flatMap(
-            A.filter(readings, (reading) => reading.name === one.name),
-            (reading: Reading) =>
+      const before = A.map(plans, (one) =>
+        A.flatMap(
+          A.filter(readings, (reading) => reading.name === one.name),
+          (reading: Reading) =>
               // A string shaped like an import that names no export key is a service's key
               // ("@inventory/catalog-model/Actor/CurrentActor"): the plan leaves it as it is.
               O.match(R.get(one.renames, `${one.name}/${Str.slice(2)(reading.key)}`), {
@@ -93,7 +92,6 @@ layer(NodeServices.layer)("the catalog's model and contract", (it) => {
                     : [`${reading.file}: ${reading.key}`]
               })
           )
-        )
       )
       // An import that would not resolve is one of a closed kind from inside the package's own `src`, by its name.
       expect(A.flatten(before)).toEqual([])

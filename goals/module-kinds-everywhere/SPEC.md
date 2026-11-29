@@ -120,8 +120,10 @@ what it did before.
       models, names none.
 - [ ] No file of `Import/`, `Row/` or `Group/` of the catalog's model imports from `Review/`
       (`rg "Review/" packages/catalog/model/src/{Import,Row,Group}` prints nothing).
-- [ ] The experiment's report says, for each of the six tools, whether it resolves a pattern key, with the command
-      run and what it printed.
+- [x] The experiment's report says, for each of the six tools, whether it resolves a pattern key, with the command
+      run and what it printed
+      ([research 03](../../explorations/module-taxonomy/research/03-a-pattern-export-key-in-six-tools.md), step 17:
+      all six do; `laws boundaries`, outside the six, does not read one).
 - [ ] The `exports` of the three models and the three contracts hold one pattern key for each kind another package
       reads and no key written for one file, and a law refuses a key that names a file, with a test.
 - [ ] No value of a contract that a second file reads is declared outside a `.value.ts` or `.id.ts`: research 01's

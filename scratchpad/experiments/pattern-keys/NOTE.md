@@ -12,7 +12,7 @@ Does each tool of the repository resolve an export key written as a pattern, one
 
 Asked by decision 25b of [explorations/module-taxonomy](../../../explorations/module-taxonomy/DECISIONS.md); it is
 step 17 of [module-kinds-everywhere](../../../goals/module-kinds-everywhere/PLAN.md). What it found is
-[research 02](../../../explorations/module-taxonomy/research/02-a-pattern-export-key-in-six-tools.md).
+[research 03](../../../explorations/module-taxonomy/research/03-a-pattern-export-key-in-six-tools.md).
 
 ## What is here
 
