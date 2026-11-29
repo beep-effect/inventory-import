@@ -18,9 +18,9 @@ from: explorations/ideal-architecture
 | 2 | Pull request 1, the checks, no ledger (round four): `laws effect-imports` becomes `laws imports` and adds IM-4, IM-5, IM-7 and IM-8 with tests and a `--write`; `laws boundaries` refuses a relative path out of a package (IM-6); the `sort-imports` `.oxlintrc` (IM-3). IM-2's rule in `laws module-headers` waits for step 4, where the tree is made to meet it | agent | done |
 | 3 | Pull request 1, the rewrites, once #130 is on `main` (round six), in the same commits as their checks: tests by name, own-name imports, React and react-dom whole, the app's `@/`, `@inventory/review`'s `"./fixtures/*"` export and the gallery's imports | agent | done |
 | 4 | Pull request 2, once #130 and #139 are merged: the 55 `//` lead comments made JSDoc headers, the blank line after every header and IM-2's rule in `laws module-headers`, oxfmt pinned exactly in the catalog, `sortImports` in `.oxfmtrc.json` (`vendor/**` ignored), `bun run format`, the names sorted with `--fix`, oxfmt in the Edit/Write hook | agent | doing |
-| 5 | After step 4 is on `main` (formatter options decision): `sortTailwindcss` in `.oxfmtrc.json` with the theme stylesheet and `cn` and `cva`, the nine copied registry components ignored; none of our own files is rewritten | agent | doing |
-| 6 | After step 5: an override setting `experimentalOperatorPosition: "start"` for `packages/**/domain/src/**/*.rules.ts` and `*.transition.ts`, and `bun run format` (16 files in the trial) | agent | doing |
-| 7 | After step 6, when the fewest open pull requests touch a `package.json`: `sortPackageJson.sortScripts` and `bun run format` (5 files in the trial) | agent | todo |
+| 5 | After step 4 is on `main` (formatter options decision): `sortTailwindcss` in `.oxfmtrc.json` with the theme stylesheet and `cn` and `cva`, the nine copied registry components ignored; none of our own files is rewritten | agent | done |
+| 6 | After step 5: an override setting `experimentalOperatorPosition: "start"` for `packages/**/domain/src/**/*.rules.ts` and `*.transition.ts`, and `bun run format` (16 files in the trial) | agent | done |
+| 7 | After step 6, when the fewest open pull requests touch a `package.json`: `sortPackageJson.sortScripts` and `bun run format` (5 files in the trial) | agent | doing |
 | 8 | Close: `bun run check:full`, `/gallery/review` and the messy sample seen on screen, the standard's status `accepted`, the closing note | agent | todo |
 
 Not steps, and Benjamin's throughout: merging each pull request.
@@ -78,6 +78,13 @@ rewrote 16 of them: 15 in the catalog's domain and `Allowance.transition.ts` in 
 `+` now starts its line. Each file is the same with its spaces and line ends taken out, and no mutant in either
 package's `mutants.json` names one of the 16. The option is experimental: a pull request that moves oxfmt's pin runs
 `bun run format:check` and reads what changed in these files.
+
+## Step 7, where it stands
+
+Steps 5 and 6 merged on 2026-11-29 (#217, #221). `sortPackageJson.sortScripts` is in `.oxfmtrc.json`, and
+`bun run format` put the scripts of six manifests in order by name: the root's, the app's, the kit (`packages/foundation/ui-system/ui`), the
+catalog's domain and web, and usage's domain. Each manifest parses to the same keys and values as before. A branch
+that adds a script takes main's order with `bun run format -- <its package.json>`.
 
 ## The trial configuration
 
