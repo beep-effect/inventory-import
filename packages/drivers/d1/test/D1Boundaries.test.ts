@@ -13,6 +13,7 @@ import { assert, expect, it, layer } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import { vi } from "vitest"
 import * as A from "effect/Array"
+import * as Arbitrary from "effect/Arbitrary"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -56,6 +57,10 @@ class PendingFailure extends S.TaggedError<PendingFailure, { readonly brand: uni
   {},
   $I.annoteError<PendingFailure>("PendingFailure", { description: "A failure from a caller's pending query" })
 ) {}
+
+it.prop("PendingFailure generates only valid values", [Arbitrary.schema(PendingFailure)], ([failure]) => {
+  expect(S.is(PendingFailure)(failure)).toBe(true)
+})
 
 interface ResultLabelShape {
   readonly label: string
@@ -121,9 +126,15 @@ layer(D1.layer({ db: preflightBinding }))((it) => {
         }),
         $I.annoteSchema("LabeledResult", { description: "A row value labeled by the decoding service" })
       )
+      const result = S.Array(
+        labeled.pipe(S.annotateKey({ description: "One SQL result value prefixed with the captured label" }))
+      )
+      expect(S.resolveAnnotationsKey(result.value)?.description).toBe(
+        "One SQL result value prefixed with the captured label"
+      )
       const statement = D1.statement({
         Request: S.Void,
-        Result: S.Array(labeled),
+        Result: result,
         execute: () => sql`SELECT 'row'`
       })
       const built = yield* statement(undefined).pipe(Effect.provideService(ResultLabel, { label: "captured" }))

@@ -9,7 +9,7 @@ import { $D1Id } from "../../src/internal/identity.ts"
 const $I = $D1Id.create("D1TestFixtures")
 
 /** The nonempty identifier of a fixture note. */
-export const NoteId = S.String.check(S.isMinLength(1)).pipe(
+export const NoteId = S.NonEmptyString.pipe(
   S.brand("NoteId"),
   $I.annoteSchema("NoteId", { description: "The nonempty identifier of a fixture note" })
 )
@@ -43,7 +43,7 @@ export declare namespace NoteInput {
 /** The notes a batch statement writes from JSON. */
 export class JsonBatchRequest extends S.Opaque<JsonBatchRequest, { readonly brand: unique symbol }>()(
   S.Struct({
-    notes: NoteInput.pipe(
+    notes: S.suspend(() => NoteInput).pipe(
       S.annotateKey({ description: "One note to write from the JSON input" }),
       S.Array,
       S.fromJsonString,

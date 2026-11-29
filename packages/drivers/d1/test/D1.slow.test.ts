@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { expect, layer } from "@effect/vitest"
+import { expect, expectTypeOf, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Context from "effect/Context"
@@ -17,15 +17,17 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
+import * as SqlError from "effect/sql/SqlError"
 import * as Str from "effect/String"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import { D1, D1Binding, NoRows } from "@beep/d1/D1"
+import type { Pending } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 
 import { $D1Id } from "../src/internal/identity.ts"
+import { Note, NoteKey } from "./fixtures/Note.ts"
 import { JsonBatchRequest, NoteId, NoteInput } from "./fixtures/NoteInput.ts"
 
 const $I = $D1Id.create("D1TestFixtures")
@@ -41,20 +43,6 @@ const Database = D1Test.layer(
     ]
   })
 )
-
-class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: NoteInput.fields.id,
-    body: S.NonEmptyString.pipe(S.annotateKey({ description: "The stored note text" })),
-    tag: S.String.pipe(S.annotateKey({ description: "The tag used to select a group of notes" }))
-  }).pipe($I.annoteSchema("Note", { description: "A note read from the test database" }))
-) {}
-
-class NoteKey extends S.Opaque<NoteKey, { readonly brand: unique symbol }>()(
-  S.Struct({ id: Note.fields.id }).pipe(
-    $I.annoteSchema("NoteKey", { description: "The identifier of one fixture note" })
-  )
-) {}
 
 /**
  * What a statement of a drawn batch does: a write that answers nothing, a write that answers the id it wrote, or a read
@@ -124,13 +112,6 @@ layer(Database, { buildPerTest: true })("D1 migrations and seeds", (it) => {
 })
 
 layer(Database)("D1 run and batch", (it) => {
-  it.effect("rejects a stored note with an empty body", () =>
-    Effect.gen(function* () {
-      const error = yield* S.decodeEffect(Note)({ id: "empty", body: "", tag: "none" }).pipe(Effect.flip)
-      expect(error.message).toContain("body")
-    })
-  )
-
   it.effect("writes one note and answers with no rows", () =>
     Effect.gen(function* () {
       const d1 = yield* D1
@@ -208,10 +189,12 @@ layer(Database)("D1 run and batch", (it) => {
         ),
         execute: () => client`SELECT '42' AS value`
       })
-      const [written, numbers] = yield* d1.batch([
+      const answers = yield* d1.batch([
         make({ id: NoteId.make("numeric-batch"), body: "First" }),
         readNumber(undefined)
       ])
+      expectTypeOf(answers).toEqualTypeOf<readonly [NoRows, ReadonlyArray<{ readonly value: number }>]>()
+      const [written, numbers] = answers
       expect(written).toEqual([])
       expect(numbers).toEqual([{ value: 42 }])
     })
@@ -272,6 +255,8 @@ layer(Database)("D1 run and batch", (it) => {
       const error = yield* Effect.flip(d1.run(make({ id: NoteId.make("two"), body: "Second" })))
       expect(S.is(D1Error)(error)).toBe(true)
       expect(error).toMatchObject({ stage: "decode", statement: 0 })
+      const rows = yield* (yield* all)(undefined)
+      expect(rows).toContainEqual({ id: "two", body: "Second", tag: "none" })
     })
   )
 
@@ -279,15 +264,20 @@ layer(Database)("D1 run and batch", (it) => {
     Effect.gen(function* () {
       const d1 = yield* D1
       const make = yield* insert
-      const before = (yield* (yield* all)(undefined)).length
+      const read = yield* all
+      const before = yield* read(undefined)
       const error = yield* Effect.flip(
         d1.batch([make({ id: NoteId.make("three"), body: "Third" }), make({ id: NoteId.make("four"), body: "" })])
       )
       expect(S.is(D1Error)(error)).toBe(true)
       expect(error).toMatchObject({ stage: "execute", statement: 0 })
-      const after = yield* (yield* all)(undefined)
-      expect(after.length).toBe(before)
-      expect(A.some(after, (row) => row.id === "three")).toBe(false)
+      expect(SqlError.isSqlError(error.cause)).toBe(true)
+      expect(error.cause).toHaveProperty(
+        "reason.cause.message",
+        expect.stringContaining("CHECK constraint failed: length(body) > 0")
+      )
+      const after = yield* read(undefined)
+      expect(after).toEqual(before)
     })
   )
 
@@ -315,9 +305,12 @@ layer(Database)("D1 run and batch", (it) => {
       })
       const returning = D1.statement({
         Request: NoteKey,
-        Result: S.Array(NoteKey.pipe(S.annotateKey({ description: "The ID row returned by the insert" }))),
+        Result: S.Array(
+          S.suspend(() => NoteKey).pipe(S.annotateKey({ description: "The ID row returned by the insert" }))
+        ),
         execute: (r) => client`INSERT INTO note (id, body, tag) VALUES (${r.id}, 'Batched', ${batched}) RETURNING id`
       })
+      expectTypeOf(returning).returns.toEqualTypeOf<Pending<ReadonlyArray<NoteKey>>>()
       const count = D1.statement({
         Request: S.Void,
         Result: S.Array(
@@ -358,9 +351,7 @@ layer(Database)("D1 run and batch", (it) => {
         expect(A.map(stored, ({ id }) => id)).toEqual(expectedIds)
       }).pipe(Effect.ensuring(Effect.orDie(reset)))
     }),
-    // Each run is a real batch on a local D1: 30 of them cover the orders of three kinds of statement, and the
-    // timeout leaves room for a machine running every package's tests at once.
-    { timeout: 120_000, arbitrary: { runs: 30 } }
+    { arbitrary: { runs: 30 } }
   )
 
   it.effect("refuses a request its Schema refuses before any SQL runs, naming its place in the batch", () =>
