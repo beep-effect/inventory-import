@@ -1,0 +1,10 @@
+{
+  // The app's own CLI (src/bin.main.ts, run by bun) and its tests, under the repository's full profile with no
+  // override. The app's `check` type-checks it: ../tsconfig.json references it.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../node_modules/.tmp/tsconfig.cli.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["src", "test"]
+}

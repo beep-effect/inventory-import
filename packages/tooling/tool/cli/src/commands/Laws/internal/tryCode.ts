@@ -12,7 +12,7 @@
  */
 
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -35,6 +35,20 @@ export type Node = Readonly<Record<string, unknown>> & {
 /** Whether a value is a node of the syntax tree. */
 export const isNode = (value: unknown): value is Node =>
   P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
+/** The nodes of a field that holds a list; none for anything else. */
+export const nodes = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
+/** The node under one key, if it holds one. */
+export const child: {
+  (key: string): (node: Node) => O.Option<Node>
+  (node: Node, key: string): O.Option<Node>
+} = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
+/** The `name` of a node (an identifier's), or "" when it has none. */
+export const nameOf = (node: Node): string => O.getOrElse(O.liftPredicate(node["name"], P.isString), () => "")
+/** Whether a node is of one of these types. */
+export const typeIs: {
+  (types: ReadonlyArray<string>): (node: Node) => boolean
+  (node: Node, types: ReadonlyArray<string>): boolean
+} = dual(2, (node: Node, types: ReadonlyArray<string>): boolean => A.contains(types, node.type))
 /** A node's children, each node of its fields, its parent left out. */
 export const children = (node: Node): ReadonlyArray<Node> =>
   A.flatMap(R.toEntries(node), ([key, value]) =>

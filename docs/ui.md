@@ -21,6 +21,9 @@ only where it means something.
   must work. Colour carries meaning only: status, errors, negatives. The filled button, the mark and the focus ring
   are the brand's forest green; ticks, links and progress are ink. Nothing decorative: no glow, gradient or
   decorative colour.
+- Class names are in Tailwind's order, read from the theme (`sortTailwindcss` in `.oxfmtrc.json`, also inside `cn(...)`
+  and `cva(...)`). `bun run format:check` refuses a class string out of order and `bun run format -- <files>` repairs
+  it; the copied components in `packages/ui/src/components` keep the order they came with.
 - **Type** is IBM Plex Sans for text, names, quantities and money. Codes are set in a monospace face (JetBrains Mono)
   whose 0 and O, and 1, l and I, cannot be confused, and numbers keep plain figures that line up.
 - **Red text is `text-destructive`.** `bg-danger text-danger-foreground` is the tinted pair for chips and cells;

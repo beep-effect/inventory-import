@@ -24,7 +24,7 @@ import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
-import { causeString, causeStringSentence, squash, squashSentence } from "./Failures.check.ts"
+import { causeString, causeStringSentence, squash, squashSentence, swallow, swallowSentence } from "./Failures.check.ts"
 import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { formatHookMain } from "./FormatHook.task.ts"
@@ -47,6 +47,8 @@ import { scripts, scriptsExceptions, scriptsHookMain, scriptsSentence } from "./
 import {
   dualGenerators,
   dualGeneratorsSentence,
+  dualPlain,
+  dualPlainSentence,
   fnReturnSentence,
   fnReturns,
   opaqueStructs,
@@ -212,8 +214,14 @@ export const diagnosticsCommand = Command.make("diagnostics", {}, () =>
 
 /** `laws dual`: every helper declared with two values or more takes the one it acts on first and is dual. */
 export const dualCommand = Command.make("dual", {}, () =>
-  Effect.flatMap(Effect.all([dualHelpers, dualGenerators], { concurrency: 1 }), ([helpers, generators]) =>
-    emit((line: Line) => line)([...A.map(helpers, dualSentence), ...A.map(generators, dualGeneratorsSentence)])
+  Effect.flatMap(
+    Effect.all([dualHelpers, dualGenerators, dualPlain], { concurrency: 1 }),
+    ([helpers, generators, plain]) =>
+      emit((line: Line) => line)([
+        ...A.map(helpers, dualSentence),
+        ...A.map(generators, dualGeneratorsSentence),
+        ...A.map(plain, dualPlainSentence)
+      ])
   )
 ).pipe(
   Command.withDescription(
@@ -315,6 +323,18 @@ export const squashCommand = Command.make("squash", { files }, (flags) =>
 export const causeStringCommand = Command.make("cause-string", { files }, (flags) =>
   Effect.flatMap(causeString(flags.files), emit(causeStringSentence))
 ).pipe(Command.withDescription("No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format"))
+
+/**
+ * `laws swallow [file...]`: a failure dropped on purpose names its log level (goals/failures-said). Given files it
+ * reads only those.
+ */
+export const swallowCommand = Command.make("swallow", { files }, (flags) =>
+  Effect.flatMap(swallow(flags.files), emit(swallowSentence))
+).pipe(
+  Command.withDescription(
+    "No bare Effect.ignore, Effect.ignoreCause or .catch(() => {}) outside a test: each names a log level"
+  )
+)
 
 /**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
@@ -420,6 +440,7 @@ export const lawsCommand = Command.make("laws").pipe(
     nativeArraysCommand,
     squashCommand,
     causeStringCommand,
+    swallowCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,
