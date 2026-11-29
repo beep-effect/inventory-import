@@ -70,7 +70,7 @@ export const patchesBuild = Effect.fn("PatchesBuild.patchesBuild")(function* () 
     { concurrency: 1 }
   )
   const built = A.flatten(written)
-  return built.length > 0
+  return A.isReadonlyArrayNonEmpty(built)
     ? built
     : A.of<PatchesBuildFinding>(PatchesBuildFinding.cases.Unchanged.make({ files: sets.length }))
 })

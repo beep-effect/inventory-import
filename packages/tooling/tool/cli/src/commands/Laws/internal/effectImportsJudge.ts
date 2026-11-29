@@ -72,7 +72,7 @@ export const shapeOf =
     const files = R.get(installed.dist, packageOf(source))
     if (O.isNone(files)) return "leaf" // not installed where this rule can see it: not this rule's business
     const subpath = subpathOf(source)
-    if (subpath === "") return "barrel"
+    if (Str.isEmpty(subpath)) return "barrel"
     if (HashSet.has(files.value, `${subpath}/index.js`)) return "barrel"
     return HashSet.has(files.value, `${subpath}.js`) ? "leaf" : "missing"
   }
@@ -110,7 +110,7 @@ export const judge =
     if (shape === "barrel") {
       if (A.contains(namedRoots, source)) return []
       const kind = source === "effect" ? "root-barrel" : "nested-barrel"
-      if (specifiers.length === 0) return [ImportFault.cases.BarrelBare.make({ kind, source })]
+      if (A.isReadonlyArrayEmpty(specifiers)) return [ImportFault.cases.BarrelBare.make({ kind, source })]
       return A.map(specifiers, (specifier): ImportFault => {
         if (specifier.kind !== "named") return ImportFault.cases.BarrelWhole.make({ kind, source })
         const imported = specifier.imported
@@ -162,7 +162,7 @@ const readClause = (clause: string, declaredType: boolean): ReadonlyArray<Specif
         const part = Str.trim(Str.replace(/[\s*]+/g, " ")(raw))
         const match = /^(type )?(\w+)(?: as (\w+))?$/.exec(part)
         const imported = match?.[2]
-        if (part === "" || match === null || imported === undefined) return A.empty<Specifier>()
+        if (Str.isEmpty(part) || match === null || imported === undefined) return A.empty<Specifier>()
         return A.of<Specifier>({
           kind: "named",
           imported,
@@ -211,7 +211,7 @@ export const repairText =
     const pieces = A.reduce(statementsIn(text), { done: "", at: 0 }, (so, found) => {
       const end = found.offset + found.whole.length
       const keep = { done: so.done + Str.slice(so.at, end)(text), at: end }
-      if (judge(installed)(found.source, found.specifiers, () => false).length === 0) return keep
+      if (A.isReadonlyArrayEmpty(judge(installed)(found.source, found.specifiers, () => false))) return keep
       const lineStart = O.getOrElse(Str.lastIndexOf("\n")(Str.slice(0, found.offset)(text)), () => -1) + 1
       const lead = Str.slice(lineStart, found.offset)(text)
       const lines = A.map(found.specifiers, (specifier): O.Option<string> => {

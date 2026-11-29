@@ -39,6 +39,8 @@
  *
  * Left alone: the vendored kit and components, `.agents`, the scratchpad and `packages/tooling` (this package reads
  * arguments and files, not the business's data).
+ *
+ * @packageDocumentation
  */
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"

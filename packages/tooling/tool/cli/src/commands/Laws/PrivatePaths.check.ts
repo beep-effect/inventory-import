@@ -80,9 +80,8 @@ export const privatePaths = Effect.fn("PrivatePaths.privatePaths")(function* () 
       message: `git could not search ${scratchpadFolder}/: ${Str.trim(answer.stderr)}`
     })
   }
-  const found = A.map(
-    A.filter(Str.split("\n")(answer.stdout), (line) => line !== ""),
-    (line) => A.join(A.take(Str.split(":")(line), 2), ":")
+  const found = A.map(A.filter(Str.split("\n")(answer.stdout), Str.isNonEmpty), (line) =>
+    A.join(A.take(Str.split(":")(line), 2), ":")
   )
   return A.isArrayNonEmpty(found)
     ? A.prepend<PrivatePathsFinding, PrivatePathsFinding>(

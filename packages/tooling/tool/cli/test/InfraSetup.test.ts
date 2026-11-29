@@ -275,7 +275,10 @@ const standIn = (w: MutableRef.MutableRef<World>): Workstation["Service"] => {
               A.join(
                 [
                   `Profiles (${R.size(w.current.profiles)})`,
-                  ...A.map(R.toEntries(w.current.profiles), ([name, to]) => `- ${name}${to === "" ? "" : `: ${to}`}`)
+                  ...A.map(
+                    R.toEntries(w.current.profiles),
+                    ([name, to]) => `- ${name}${Str.isEmpty(to) ? "" : `: ${to}`}`
+                  )
                 ],
                 "\n"
               )
@@ -355,7 +358,10 @@ const standIn = (w: MutableRef.MutableRef<World>): Workstation["Service"] => {
             const before = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
             w.current = {
               ...w.current,
-              profiles: { ...w.current.profiles, [name]: A.join([...(before === "" ? [] : [before]), ...added], ", ") }
+              profiles: {
+                ...w.current.profiles,
+                [name]: A.join([...(Str.isEmpty(before) ? [] : [before]), ...added], ", ")
+              }
             }
           }
           return 0

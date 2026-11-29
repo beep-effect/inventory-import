@@ -1,10 +1,1 @@
-{
-  "packages/tooling/tool/cli/src/Repo.service.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Check/Check.command.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Check/CheckChanged.command.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Check/CheckChanged.schema.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Check/CheckRunner.task.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Check/CheckSummary.task.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Infra/Workstation.service.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Laws/Defaults.check.ts": 1
-}
+{}

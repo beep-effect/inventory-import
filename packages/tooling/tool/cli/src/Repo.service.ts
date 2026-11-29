@@ -1,5 +1,3 @@
-import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
 /**
  * The repository as the rules see it: where its root is, where the command was started, its workspaces, and the few
  * ways a rule reads it (a file's text, a JSON file through a schema, the files under a folder, a tool's answer).
@@ -9,6 +7,8 @@ import * as P from "effect/Predicate"
  *
  * @packageDocumentation
  */
+import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
