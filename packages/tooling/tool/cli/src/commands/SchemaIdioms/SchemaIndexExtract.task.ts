@@ -11,7 +11,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { flow, pipe } from "effect/Function"
+import { dual, flow, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -21,7 +21,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { Node, Project, ts } from "ts-morph"
 import { RepoError } from "../../Cli.errors.ts"
-import { mapFileError } from "./SchemaIdioms.errors.ts"
+import { mapFileError } from "../IdiomIndex/IdiomIndex.errors.ts"
+import { readPackageManifest } from "../IdiomIndex/IdiomIndex.task.ts"
 import {
   SchemaGetterEntry,
   SchemaGetterModule,
@@ -30,18 +31,19 @@ import {
   SchemaIndexCodec,
   SchemaIndexCombinator
 } from "./SchemaIdioms.schema.ts"
+import type * as SemVer from "effect/SemVer"
 import type { SourceFile, Type } from "ts-morph"
 import type { SchemaIndexEntry } from "./SchemaIdioms.schema.ts"
 
 const $I = $RepoCliId.create("commands/SchemaIdioms/SchemaIdioms.extract")
 
-const EffectPackageManifest = S.Struct({ version: S.SemVerFromString }).pipe(
-  $I.annoteSchema("EffectPackageManifest", {
-    description: "The installed effect package.json fields the schema index records."
-  })
-)
-
-const decodeEffectPackageManifest = S.decodeUnknownEffect(S.fromJsonString(EffectPackageManifest))
+class EffectPackageManifest extends S.Opaque<EffectPackageManifest, { readonly brand: unique symbol }>()(
+  S.Struct({ version: S.SemVerFromString }).pipe(
+    $I.annoteSchema("EffectPackageManifest", {
+      description: "The installed effect package.json fields the schema index records."
+    })
+  )
+) {}
 
 const PROBE_FILE_NAME = "__beep_schema_idioms_probe__.ts"
 
@@ -174,15 +176,15 @@ export const jsDocSummary = (description: string): O.Option<string> =>
     )
   )
 
-const SchemaDoc = S.Struct({ summary: S.Option(S.String), category: S.Option(S.String) }).pipe(
-  $I.annoteSchema("SchemaDoc", {
-    description: "The JSDoc summary sentence and @category read for one exported declaration."
-  })
-)
+class SchemaDoc extends S.Opaque<SchemaDoc, { readonly brand: unique symbol }>()(
+  S.Struct({ summary: S.Option(S.String), category: S.Option(S.String) }).pipe(
+    $I.annoteSchema("SchemaDoc", {
+      description: "The JSDoc summary sentence and @category read for one exported declaration."
+    })
+  )
+) {}
 
-type SchemaDoc = typeof SchemaDoc.Type
-
-const noDoc: SchemaDoc = { summary: O.none(), category: O.none() }
+const noDoc = SchemaDoc.make({ summary: O.none(), category: O.none() })
 
 const statementExportNames = (statement: Node): ReadonlyArray<string> => {
   if (Node.isVariableStatement(statement) && statement.isExported()) {
@@ -197,15 +199,20 @@ const statementExportNames = (statement: Node): ReadonlyArray<string> => {
 const statementDoc = (statement: Node): O.Option<SchemaDoc> =>
   pipe(
     Node.isJSDocable(statement) ? A.last(statement.getJsDocs()) : O.none(),
-    O.map((doc) => ({
-      summary: jsDocSummary(doc.getDescription()),
-      category: pipe(
-        A.findFirst(doc.getTags(), (tag) => tag.getTagName() === "category"),
-        O.flatMap((tag) => O.fromNullishOr(tag.getCommentText())),
-        O.map(trimText),
-        O.filter(Str.isNonEmpty)
+    O.map((doc) =>
+      SchemaDoc.make(
+        {
+          summary: jsDocSummary(doc.getDescription()),
+          category: pipe(
+            A.findFirst(doc.getTags(), (tag) => tag.getTagName() === "category"),
+            O.flatMap((tag) => O.fromNullishOr(tag.getCommentText())),
+            O.map(trimText),
+            O.filter(Str.isNonEmpty)
+          )
+        },
+        { disableChecks: true }
       )
-    }))
+    )
   )
 
 const docsOf = (file: SourceFile): HashMap.HashMap<string, SchemaDoc> =>
@@ -267,26 +274,39 @@ const entryOf = (probe: SourceFile, name: string, doc: SchemaDoc): SchemaIndexEn
   )
 }
 
-const readEffectVersion = Effect.fn("SchemaIdioms.readEffectVersion")(function* (effectRoot: string) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const manifest = yield* fs
-    .readFileString(path.join(effectRoot, "package.json"))
-    .pipe(Effect.flatMap(decodeEffectPackageManifest), mapFileError("could not read the effect version"))
+const readEffectVersion = Effect.fn("SchemaIdioms.readEffectVersion")(function* (
+  effectRoot: string
+): Effect.fn.Return<SemVer.SemVer, RepoError, FileSystem.FileSystem | Path.Path> {
+  const manifest = yield* readPackageManifest(effectRoot, EffectPackageManifest, "could not read the effect version")
   return manifest.version
 })
 
-const readSourceDocs = Effect.fn("SchemaIdioms.readSourceDocs")(function* (
-  project: Project,
-  effectRoot: string,
-  module: string
-) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const file = path.join(effectRoot, "src", `${module}.ts`)
-  const text = yield* fs.readFileString(file).pipe(mapFileError(`could not read effect/src/${module}.ts`))
-  return docsOf(project.createSourceFile(file, text, { overwrite: true }))
-})
+const readSourceDocs: {
+  (
+    effectRoot: string,
+    module: string
+  ): (
+    project: Project
+  ) => Effect.Effect<HashMap.HashMap<string, SchemaDoc>, RepoError, FileSystem.FileSystem | Path.Path>
+  (
+    project: Project,
+    effectRoot: string,
+    module: string
+  ): Effect.Effect<HashMap.HashMap<string, SchemaDoc>, RepoError, FileSystem.FileSystem | Path.Path>
+} = dual(
+  3,
+  Effect.fn("SchemaIdioms.readSourceDocs")(function* (
+    project: Project,
+    effectRoot: string,
+    module: string
+  ): Effect.fn.Return<HashMap.HashMap<string, SchemaDoc>, RepoError, FileSystem.FileSystem | Path.Path> {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const file = path.join(effectRoot, "src", `${module}.ts`)
+    const text = yield* fs.readFileString(file).pipe(mapFileError(`could not read effect/src/${module}.ts`))
+    return docsOf(project.createSourceFile(file, text, { overwrite: true }))
+  })
+)
 
 /**
  * Build the schema index from the effect package installed at the repository
@@ -305,7 +325,9 @@ const readSourceDocs = Effect.fn("SchemaIdioms.readSourceDocs")(function* (
  * @returns The sorted index and the installed effect version.
  * @category use-cases
  */
-export const extractSchemaIndex = Effect.fn("SchemaIdioms.extractSchemaIndex")(function* (repoRoot: string) {
+export const extractSchemaIndex = Effect.fn("SchemaIdioms.extractSchemaIndex")(function* (
+  repoRoot: string
+): Effect.fn.Return<SchemaIndex, RepoError, FileSystem.FileSystem | Path.Path> {
   const path = yield* Path.Path
   const effectRoot = path.join(repoRoot, "node_modules", "effect")
   const effectVersion = yield* readEffectVersion(effectRoot)
@@ -327,7 +349,11 @@ export const extractSchemaIndex = Effect.fn("SchemaIdioms.extractSchemaIndex")(f
   const entries = A.map(schemaNames, (name) => entryOf(probe, name, docOf(schemaDocs, name)))
   const getters = yield* Effect.forEach(
     getterFiles,
-    Effect.fnUntraced(function* ([module, file]) {
+    Effect.fnUntraced(function* ([module, file]): Effect.fn.Return<
+      ReadonlyArray<SchemaGetterEntry>,
+      RepoError,
+      FileSystem.FileSystem | Path.Path
+    > {
       const docs = yield* readSourceDocs(project, effectRoot, module)
       const names = valueExportNames(file)
       return A.map(names, (name) => SchemaGetterEntry.make({ module, name, ...docOf(docs, name) }))

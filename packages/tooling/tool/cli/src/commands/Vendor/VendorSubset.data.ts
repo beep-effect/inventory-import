@@ -96,7 +96,7 @@ export const testRewrites: ReadonlyArray<{
 ]
 
 // The patches hold import statements as text. The keyword is kept apart so that the rules which read this
-// repository's own imports (laws boundaries, laws effect-imports) do not take the text for an import of this file.
+// repository's own imports (laws boundaries, laws imports) do not take the text for an import of this file.
 const statement = "import"
 // And `try` statements, which this repository bans: kept apart for the same reason, so the text is not taken for one.
 const keyword = "try"

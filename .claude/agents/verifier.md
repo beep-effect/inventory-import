@@ -38,5 +38,6 @@ Check, in this order:
 
 Report as a list, most harmful first. For each defect: one sentence on what is wrong, the exact command or steps
 that show it, what you expected, what happened. End with what you did not check. No praise, no summary of what works
-beyond the requirements table. Then one last line the main agent passes on unchanged: "Needs the person: <a product
-call only Benjamin can make>" or "Needs the person: nothing".
+beyond the requirements table. Then, for a product call only Benjamin can make, a **Needs Benjamin** block (each
+question with 2 to 4 options, the recommended one first with its reason, for the main agent to ask him with its ask
+tool), or the line "Nothing needs Benjamin."

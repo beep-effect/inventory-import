@@ -11,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { slowLimits } from "../../../../../vitest.shared.ts"
 import { inTree } from "./support/tree.ts"
@@ -49,7 +50,7 @@ const run = (test: string) =>
       const repo = yield* Repo
       yield* Effect.forEach(
         ["vitest.shared.ts", "vitest.retries.ts"],
-        Effect.fnUntraced(function* (file) {
+        Effect.fnUntraced(function* (file): Effect.fn.Return<void, RepoError> {
           const text = yield* repo.text(repo.join(here, file))
           yield* repo.write(repo.join(repo.root, file), text)
         }),

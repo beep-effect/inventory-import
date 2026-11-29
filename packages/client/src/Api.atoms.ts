@@ -28,8 +28,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Reactivity from "effect/reactivity/Reactivity"
-import { memberKey } from "@inventory/client/MemberAtoms"
-import { isTransient } from "@inventory/client/SayError"
+import { memberKey } from "./Member.atoms.ts"
+import { isTransient } from "./SayError.rules.ts"
 
 /**
  * How long an answer nobody is looking at is kept. A screen opened again within it shows that answer at once, marked

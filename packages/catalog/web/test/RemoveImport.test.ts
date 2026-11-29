@@ -17,7 +17,7 @@ import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { draftOf } from "../src/Draft.atoms.ts"
 import { Side, emptyDraft, startAgain } from "../src/Draft.state.ts"
 import type { Draft } from "../src/Draft.state.ts"
-import { importTable, openImports, openWorkbook, removeImport } from "../src/Imports.atoms.ts"
+import { importTable, openImports, openWorkbook, removeImport } from "@inventory/catalog-web/Imports"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { importNo, registryWith, viewAt } from "./support/catalog.ts"
 

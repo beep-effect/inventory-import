@@ -6,6 +6,10 @@ description: Alchemy domain decisions. The open questions, one decision each, in
 
 # Decisions
 
+> Frozen on 2026-11-29: this log takes no further entry. A new decision is its own file in the folder `decisions/` beside
+> this file, named `<date>-<slug>.md`; `bun run beep decisions move` moves an entry a branch added here. The reason is in
+> `explorations/merge-conflicts/decisions/2026-11-29-old-logs-frozen.md`.
+
 Open questions are listed first, with the numbers [the brief](BRIEF.md) gives them, in the order they must be asked.
 Each is put to Benjamin with its options, the recommended one first; nothing below is decided until he answers, and
 no recommendation here is his. Answered decisions move under "Answered" with the date, the answer and how to reverse
@@ -1168,3 +1172,17 @@ I chose; the agent recommended the same. Each command's text field is typed by c
 sends one, so no sentence changes. Built after catalog-09 as its own pull request, with one relock. Until then
 `DraftRows` keeps reading an unreadable text as an act not made. Rejected: an event that holds a text nobody can read;
 a model that a test or a tool can still feed one. Reverse: a new decision by him.
+
+### 2026-11-29 — Move 3: how the stream of an import's acts knows its organization (catalog-10)
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| `ImportActs` refuses a member of another organization on every read, but of its entries only `GroupDecided` names an organization, and an import with no entry yet has none. How does its check learn the import's organization? | A port the stream's Layer asks by key, answered from the import's row `DraftRows` keeps; each entry carries `organizationId` | "A port, by key" |
+| `SuggestionRecorded` has no change number. Is it an entry of `ImportActs`? | Not an entry, suggestions read with the review (`ImportReview`, catalog-12); an entry, shown live | "Not an entry" |
+
+I chose; the agent recommended the same, both. The stream's `validate` reads the import's organization through a port
+by its key, so no stored event changes and an import with no entry yet is judged too; in layer 2 the port reads
+`importDraft` in D1. The stream holds only acts with a change number, so a screen knows by the numbers when it missed
+one; a colleague's open screen sees a new suggestion when it reads the review again. Rejected: `organizationId` on
+nine events (the lock and every stored event change, and the empty key still needs the port); entries without a
+change number. Reverse: a new decision by him.

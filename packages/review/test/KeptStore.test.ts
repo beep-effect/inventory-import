@@ -9,7 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as S from "effect/Schema"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { vi } from "vitest"
-import { kept } from "../src/Kept.atoms.ts"
+import { kept } from "@inventory/review/Kept"
 import { throwInTest } from "@beep/test-throw"
 
 describe("a browser that refuses its storage", () => {

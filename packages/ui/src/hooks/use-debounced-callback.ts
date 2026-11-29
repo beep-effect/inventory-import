@@ -7,12 +7,12 @@
  * @packageDocumentation
  */
 import { useAtomValue } from "@effect/atom-react"
-import { useId } from "react"
+import * as React from "react"
 
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 
 export function useDebouncedCallback<T extends (...args: never[]) => unknown>(callback: T, delay: number) {
-  const timer = useAtomValue(oneTimer(useId()))
+  const timer = useAtomValue(oneTimer(React.useId()))
 
   function debounced(...args: Parameters<T>) {
     timer.start(() => callback(...args), delay)

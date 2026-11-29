@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import { takeBackCounts } from "../Import/TakeBackHistory.rules.ts"
 import { dual } from "effect/Function"
 import type { ImportListQuery } from "../Import/ImportStore.port.ts"
 import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
@@ -106,9 +107,7 @@ export const memoryConfirms = ({
                     batchId: row.id,
                     by: taken.byName,
                     at: taken.at,
-                    removed: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.removed),
-                    restored: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.restored),
-                    kept: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.kept)
+                    ...takeBackCounts(sameTakeBack(row))
                   })
                 ]
               : []
