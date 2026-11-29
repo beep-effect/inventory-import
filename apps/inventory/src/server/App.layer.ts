@@ -1,3 +1,10 @@
+/**
+ * The app as layers, without the Cloudflare runtime: worker.main.ts gives it the D1 binding and the environment, and the
+ * tests give it a test database and their own settings. One Layer is built for the life of the isolate:
+ * routes <- handlers <- services <- database, sign-in, model clients and settings.
+ *
+ * @packageDocumentation
+ */
 import type { D1 } from "@beep/d1/D1"
 import * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
@@ -29,10 +36,6 @@ import { ModelAllowanceOverUsage, type Models } from "./Models.service.ts"
 import { ModelRoute } from "./Model.route.ts"
 import { unsecuredAnswer, withSecurityHeaders } from "./Security.rules.ts"
 import { HttpTracing, OtlpProxyRoute, RequestMetrics } from "./Telemetry.layer.ts"
-
-// The app as layers, without the Cloudflare runtime: worker.main.ts gives it the D1 binding and the environment, and the
-// tests give it a test database and their own settings. One Layer is built for the life of the isolate:
-// routes <- handlers <- services <- database, sign-in, model clients and settings.
 
 /**
  * How the reference page is set up. Every option is one Scalar reads; none loads anything from another origin.

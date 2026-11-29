@@ -1,3 +1,17 @@
+/**
+ * The sign-in page is drawn with the first paint for a browser that was not signed in last time, without waiting for
+ * the session answer: Lighthouse on a phone measured mobile Performance at 76 for a sign-in page drawn only once that
+ * answer (or its own chunk) had arrived, and at 97 drawn at once. Better Auth's browser client is what stays out of
+ * the first page (`import()` in the session controller and the page, @inventory/access-web).
+ *
+ * IN DEVELOPMENT the app opens signed in: when the dev server's session answer offers test accounts (TEST_ACCOUNTS,
+ * on in development, off in production) and nobody is signed in, the first test account signs in on its own, with
+ * its password, through Better Auth's own sign-in: a real session, the same one the button on the sign-in page makes.
+ * The other test accounts are in the person's menu. After a sign-out in this tab it does not happen again, so the
+ * sign-in page can be seen. A production build has no such branch (`import.meta.env.DEV` is a constant false there).
+ *
+ * @packageDocumentation
+ */
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as Effect from "effect/Effect"
 import * as A from "effect/Array"
@@ -14,17 +28,6 @@ import { memberKey } from "@inventory/client/MemberAtoms"
 import { sayError } from "@inventory/client/SayError"
 import { CreateOrganization, SignIn } from "@inventory/access-web/SignIn"
 import { AppShell } from "./AppShell.component.tsx"
-
-// The sign-in page is drawn with the first paint for a browser that was not signed in last time, without waiting for
-// the session answer: Lighthouse on a phone measured mobile Performance at 76 for a sign-in page drawn only once that
-// answer (or its own chunk) had arrived, and at 97 drawn at once. Better Auth's browser client is what stays out of
-// the first page (`import()` in the session controller and the page, @inventory/access-web).
-//
-// IN DEVELOPMENT the app opens signed in: when the dev server's session answer offers test accounts (TEST_ACCOUNTS,
-// on in development, off in production) and nobody is signed in, the first test account signs in on its own, with
-// its password, through Better Auth's own sign-in: a real session, the same one the button on the sign-in page makes.
-// The other test accounts are in the person's menu. After a sign-out in this tab it does not happen again, so the
-// sign-in page can be seen. A production build has no such branch (`import.meta.env.DEV` is a constant false there).
 
 /** The sign-in card's place, in grey, while the session answer is on its way to a browser that was signed in. */
 const Waiting = () => <Skeleton className="mx-auto h-80 w-full max-w-sm" aria-label="Loading who you are" />

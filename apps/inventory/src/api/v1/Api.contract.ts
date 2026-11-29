@@ -1,3 +1,10 @@
+/**
+ * The API contract, version 1. The server implements it (src/server) and the browser calls it through a client
+ * derived from this same definition (src/web/lib/Api.runtime.ts), so a renamed field is a compile error on both sides.
+ * Sign-in routes are never versioned: Better Auth answers /api/auth/*, beside this (@inventory/access-host/SignIn).
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
@@ -15,10 +22,6 @@ import { Identity } from "@inventory/kernel/Identity"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
 import { apiPrefix } from "./Version.data.ts"
 import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
-
-// The API contract, version 1. The server implements it (src/server) and the browser calls it through a client
-// derived from this same definition (src/web/lib/Api.runtime.ts), so a renamed field is a compile error on both sides.
-// Sign-in routes are never versioned: Better Auth answers /api/auth/*, beside this (@inventory/access-host/SignIn).
 
 export { apiPrefix } from "./Version.data.ts"
 

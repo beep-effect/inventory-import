@@ -1,4 +1,8 @@
-// Explicit snapshot recording uses the current reader; review its diff against the historical reader's snapshots.
+/**
+ * Explicit snapshot recording uses the current reader; review its diff against the historical reader's snapshots.
+ *
+ * @packageDocumentation
+ */
 import { readFileSync, writeFileSync } from "node:fs"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"

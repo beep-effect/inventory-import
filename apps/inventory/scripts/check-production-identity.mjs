@@ -1,8 +1,12 @@
-// Fails the build when the production Worker bundle could still let a header choose who the actor is, or carries a
-// driver's test layer or a model's test session. What it looks for is in production-identity-markers.mjs, which a
-// test holds (test/server/ProductionIdentity.test.ts).
-// The test identity (`HeaderIdentity` in @inventory/access-host/AccessTest) reads `x-acting-as`; the Worker uses the
-// session identity (@inventory/access-host/SessionIdentity). Run by `bun run build` after `vite build`.
+/**
+ * Fails the build when the production Worker bundle could still let a header choose who the actor is, or carries a
+ * driver's test layer or a model's test session. What it looks for is in production-identity-markers.mjs, which a
+ * test holds (test/server/ProductionIdentity.test.ts).
+ * The test identity (`HeaderIdentity` in @inventory/access-host/AccessTest) reads `x-acting-as`; the Worker uses the
+ * session identity (@inventory/access-host/SessionIdentity). Run by `bun run build` after `vite build`.
+ *
+ * @packageDocumentation
+ */
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { markersIn } from "./production-identity-markers.mjs"
 
