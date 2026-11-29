@@ -58,7 +58,7 @@ export const effectImports: {
   ): Effect.fn.Return<ReadonlyArray<EffectImportsFinding>, RepoError, Repo> {
     const repo = yield* Repo
     const named = A.map(only, (file) => repo.relative(repo.resolve(file), repo.root))
-    const lines = (text: string) => A.filter(Str.split("\n")(text), (line) => line !== "")
+    const lines = (text: string) => A.filter(Str.split("\n")(text), Str.isNonEmpty)
     const tracked = Effect.fn("EffectImports.tracked")(function* (
       patterns: ReadonlyArray<string>
     ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
@@ -136,7 +136,7 @@ export const effectImports: {
       A.flatMap(codeRoots, (root) => A.map(extensions, (extension) => `${root}/**/*.${extension}`))
     )
     const inScripts = yield* tracked(["scripts/*.mjs", "scripts/*.ts"])
-    const wanted = (file: string) => named.length === 0 || A.contains(named, file)
+    const wanted = (file: string) => A.isReadonlyArrayEmpty(named) || A.contains(named, file)
     const codeFiles = A.filter(A.dedupe(A.appendAll(inRoots, inScripts)), (file) => !isVendored(file) && wanted(file))
     // The standing documents: what an agent or a person reads as current guidance. Evidence (docs/session, docs/qa),
     // research and vendored skills are other people's words or a record, and are not rewritten.

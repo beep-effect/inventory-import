@@ -129,7 +129,7 @@ const resolve = (from: string, target: string): string => {
   if (Str.startsWith("/")(target)) return Str.slice(1)(target)
   const parts: Array<string> = []
   for (const piece of Str.split("/")(`${folderOf(from)}${target}`)) {
-    if (piece === "" || piece === ".") continue
+    if (Str.isEmpty(piece) || piece === ".") continue
     if (piece === "..") parts.pop()
     else parts.push(piece)
   }

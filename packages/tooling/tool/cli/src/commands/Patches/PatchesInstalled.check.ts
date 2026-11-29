@@ -149,7 +149,7 @@ export const patchesInstalled = Effect.fn("PatchesInstalled.patchesInstalled")(f
   const problems = A.flatten(perPackage)
   return A.append<PatchesInstalledFinding, PatchesInstalledFinding>(
     problems,
-    problems.length > 0
+    A.isReadonlyArrayNonEmpty(problems)
       ? cases.Failed.make({ problems: problems.length })
       : cases.Held.make({ packages: registered.length })
   )

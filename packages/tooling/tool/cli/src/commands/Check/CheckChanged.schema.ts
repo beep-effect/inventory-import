@@ -1,4 +1,8 @@
-/** A commit checks dependents' types and lint, but only changed packages' own tests (Benjamin, 2026-11-26). */
+/**
+ * A commit checks dependents' types and lint, but only changed packages' own tests (Benjamin, 2026-11-26).
+ *
+ * @packageDocumentation
+ */
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
@@ -86,7 +90,7 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
   const shortBase = Str.slice(0, 8)(input.base)
   const scope = input.globalChange
     ? `shared root configuration changed since ${shortBase}; every package's own tests and proofs, type-check and lint (${changed.length} packages), and all root laws.`
-    : changed.length === 0
+    : A.isReadonlyArrayEmpty(changed)
       ? `no package changed since ${shortBase}; root laws only.`
       : `${changed.length} package${changed.length === 1 ? "" : "s"} changed since ${shortBase} (${A.join(
           A.map(changed, (pkg) => pkg.name),
@@ -96,10 +100,10 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
     words: [
       "turbo",
       "run",
-      ...(changed.length === 0 ? [] : ["check", "lint"]),
+      ...(A.isReadonlyArrayEmpty(changed) ? [] : ["check", "lint"]),
       ...input.rootTasks,
       ...tests,
-      ...(input.globalChange || changed.length === 0 ? [] : [`--filter=...[${input.base}]`])
+      ...(input.globalChange || A.isReadonlyArrayEmpty(changed) ? [] : [`--filter=...[${input.base}]`])
     ],
     sentence: `check:changed: ${scope}`
   })

@@ -340,7 +340,7 @@ export const patchesCheckSentence: (finding: PatchesCheckFinding) => Line = Patc
   NotInstalledVersion: ({ folder, name, appliesTo, holds }) =>
     err(
       `${folder}: its patches apply to ${name}@${appliesTo}, and bun.lock holds ${
-        holds.length === 0 ? "no such package" : A.join(holds, ", ")
+        A.isReadonlyArrayEmpty(holds) ? "no such package" : A.join(holds, ", ")
       }: a patch for a version that is no longer installed. Re-make each patch for what is installed, or drop it`
     ),
   DoesNotApply: ({ patch: file, to, said }) =>
@@ -377,7 +377,7 @@ const ofItself = Effect.fn("PatchesCheck.ofItself")(function* (
     file.read.hasHeader
       ? A.map(file.read.missing, (field) => cases.MissingField.make({ patch: file.file, field }))
       : one(cases.NoHeader.make({ patch: file.file })),
-    file.read.touched.length === 0 ? one(cases.NoDiff.make({ patch: file.file })) : none,
+    A.isReadonlyArrayEmpty(file.read.touched) ? one(cases.NoDiff.make({ patch: file.file })) : none,
     O.match(file.read.header, {
       onNone: () => none,
       onSome: (header) =>
@@ -501,7 +501,7 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
     const folder = `${patchesFolder}/${set.name}`
     const perPatch = yield* Effect.forEach(set.patches, ofItself, { concurrency: 1 })
     const themselves = A.flatten(perPatch)
-    if (themselves.length > 0) return themselves
+    if (A.isReadonlyArrayNonEmpty(themselves)) return themselves
     const shared = headerOf(set)
     if (O.isNone(shared)) return one(cases.Mixed.make({ folder }))
     const header = shared.value
@@ -518,7 +518,7 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
         ? none
         : one(cases.NotInstalledVersion.make({ folder, name: header.package, appliesTo: header.appliesTo, holds }))
     ])
-    if (wired.length > 0) return wired
+    if (A.isReadonlyArrayNonEmpty(wired)) return wired
     const kept = isKeptFile(header.appliesTo) && (yield* repo.exists(repo.join(repo.root, header.appliesTo)))
     const refused = kept
       ? yield* inTempFolder(

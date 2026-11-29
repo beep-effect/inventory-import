@@ -65,7 +65,6 @@
       // Components and hooks copied from a registry (shadcn, tablecn, Dice UI; packages/ui/components.json names them)
       // and changed here since: held to the ban like everyone else's, in a list of their own.
       "files": [
-        "packages/ui/src/components/action-bar.tsx",
         "packages/ui/src/components/chart.tsx",
         "packages/ui/src/components/data-grid/data-grid-cell.tsx",
         "packages/ui/src/components/data-grid/data-grid-column-header.tsx",
@@ -95,7 +94,6 @@
         "packages/ui/src/components/stepper.tsx",
         "packages/ui/src/components/sticky-table.tsx",
         "packages/ui/src/components/toggle-group.tsx",
-        "packages/ui/src/components/tour.tsx",
         "packages/ui/src/hooks/use-data-table.ts"
       ],
       "rules": { "typescript/consistent-type-assertions": "off" }

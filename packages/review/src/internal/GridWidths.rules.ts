@@ -7,6 +7,7 @@
 import { ReviewText } from "./ReviewText.rules.ts"
 import { TotalCells } from "@inventory/review/ReviewDraft"
 import { dual } from "effect/Function"
+import * as Str from "effect/String"
 import { CellMark, Entry } from "@inventory/review/ReviewTypes"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
 import * as HashMap from "effect/HashMap"
@@ -158,7 +159,7 @@ export const measureNeeds = (input: {
     let widest = 0
     for (const value of longest(
       views.map((view) =>
-        cellText(view.cells, column.id) === "" && O.isSome(column.byDefault)
+        Str.isEmpty(cellText(view.cells, column.id)) && O.isSome(column.byDefault)
           ? `${shownWith(column, column.byDefault.value, view.cells)}, default`
           : shownWith(column, cellText(view.cells, column.id), view.cells)
       ),

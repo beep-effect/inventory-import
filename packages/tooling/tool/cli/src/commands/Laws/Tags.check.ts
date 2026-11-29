@@ -211,15 +211,15 @@ export const tags = Effect.fn("Tags.tags")(function* (): Effect.fn.Return<Readon
     )
   }
   // A package the kit is copied into keeps beep-effect's code as it is: its folder, from the root, with a slash.
-  const kit = A.map(
-    A.filter(Str.split("\n")(vendored.stdout), (file) => file !== ""),
-    (file) => Str.slice(0, file.length - "vendor.json".length)(file)
+  const kit = A.map(A.filter(Str.split("\n")(vendored.stdout), Str.isNonEmpty), (file) =>
+    Str.slice(0, file.length - "vendor.json".length)(file)
   )
   const files = yield* Effect.filter(
     A.dedupe(
       A.filter(
         Str.split("\n")(listed.stdout),
-        (file) => file !== "" && !Str.endsWith(".d.ts")(file) && !A.some(kit, (folder) => Str.startsWith(folder)(file))
+        (file) =>
+          Str.isNonEmpty(file) && !Str.endsWith(".d.ts")(file) && !A.some(kit, (folder) => Str.startsWith(folder)(file))
       )
     ),
     (file) => repo.exists(repo.join(repo.root, file)),

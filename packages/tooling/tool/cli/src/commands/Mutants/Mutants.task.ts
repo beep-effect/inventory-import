@@ -500,7 +500,8 @@ const whyProof = (messages: ReadonlyArray<string>) => {
   const close = (walk: Walk): ReadonlyArray<string> =>
     O.match(walk.current, {
       onNone: () => walk.found,
-      onSome: (rule) => A.append(walk.found, walk.under.length > 0 ? `${rule} (${A.join(walk.under, ", ")})` : rule)
+      onSome: (rule) =>
+        A.append(walk.found, A.isReadonlyArrayNonEmpty(walk.under) ? `${rule} (${A.join(walk.under, ", ")})` : rule)
     })
   const walked = A.reduce(
     lines(text),
@@ -527,7 +528,7 @@ const whyProof = (messages: ReadonlyArray<string>) => {
   const isRule = (r: string) => O.isSome(ruleName(r)) && broken.test(r)
   const rules = A.filter(found, isRule)
   const other = A.filter(found, (r) => !isRule(r))
-  if (found.length === 0) {
+  if (A.isReadonlyArrayEmpty(found)) {
     const named = A.fromIterable(Str.matchAll(ruleLine)(text))
     const items = A.dedupe(A.map(named, (m) => ({ standing: `${m[1]}`, item: `${m[1]} ${Str.trim(`${m[2]}`)}` })))
     const violated = A.dedupe(
@@ -542,9 +543,9 @@ const whyProof = (messages: ReadonlyArray<string>) => {
         (i) => i.item
       )
     )
-    if (violated.length > 0 || rest.length > 0) return { rules: violated, other: rest }
+    if (A.isReadonlyArrayNonEmpty(violated) || A.isReadonlyArrayNonEmpty(rest)) return { rules: violated, other: rest }
   }
-  if (rules.length > 0 || other.length > 0) return { rules, other }
+  if (A.isReadonlyArrayNonEmpty(rules) || A.isReadonlyArrayNonEmpty(other)) return { rules, other }
   return O.match(Str.match(expected)(text), {
     onSome: (m) => ({
       rules: A.empty<string>(),
@@ -601,7 +602,7 @@ const readReport = (
     const label = Str.replace(".story", "")(fileOf(result.name))
     const title = (test: (typeof failed)[number]) =>
       `${label}: ${Str.isNonEmpty(test.title) ? test.title : test.fullName}`
-    if (FileStatus.is.failed(result.status) && failed.length === 0) {
+    if (FileStatus.is.failed(result.status) && A.isReadonlyArrayEmpty(failed)) {
       return {
         unloaded: [`${label}: did not load: ${short(result.message, 80)}`],
         timeouts: [],
@@ -614,7 +615,7 @@ const readReport = (
     const late = A.filter(failed, (test) => Str.includes(timedOut)(A.join(said(test), " ")))
     const real = A.filter(failed, (test) => !A.contains(late, test))
     const isProof = normalize(result.name) === proof.path
-    const why = isProof && real.length > 0 ? whyProof(A.flatMap(real, said)) : { rules: [], other: [] }
+    const why = isProof && A.isReadonlyArrayNonEmpty(real) ? whyProof(A.flatMap(real, said)) : { rules: [], other: [] }
     return {
       unloaded: A.empty<string>(),
       timeouts: A.map(late, title),
@@ -653,28 +654,28 @@ const readReport = (
  */
 const trialOf = (name: string, took: Duration.Duration, read: Read, notes: ReadonlyArray<string>): Trial => {
   const t = Trial.cases
-  if (read.missing.length > 0) {
+  if (A.isReadonlyArrayNonEmpty(read.missing)) {
     return t.NoResult.make({
       key: name,
       took,
       notes: [...notes, `files that did not run: ${A.join(read.missing, ", ")}`]
     })
   }
-  if (read.unloaded.length > 0)
+  if (A.isReadonlyArrayNonEmpty(read.unloaded))
     return t.NoResult.make({ key: name, took, notes: [...notes, A.join(read.unloaded, "; ")] })
-  const noted =
-    read.timeouts.length > 0
-      ? [...notes, `ran out of time, and counted as nothing: ${A.join(read.timeouts, " | ")}`]
-      : notes
+  const noted = A.isReadonlyArrayNonEmpty(read.timeouts)
+    ? [...notes, `ran out of time, and counted as nothing: ${A.join(read.timeouts, " | ")}`]
+    : notes
   const why = [...read.rules, ...read.other]
-  if (read.rules.length > 0) {
+  if (A.isReadonlyArrayNonEmpty(read.rules)) {
     const names = A.sort(A.dedupe(A.getSomes(A.map(read.rules, ruleName))), Order.String)
     return t.Rule.make({ key: name, took, why, rules: names, stories: read.stories, notes: noted })
   }
-  if (read.other.length > 0) return t.Proof.make({ key: name, took, why, stories: read.stories, notes: noted })
+  if (A.isReadonlyArrayNonEmpty(read.other))
+    return t.Proof.make({ key: name, took, why, stories: read.stories, notes: noted })
   if (A.isReadonlyArrayNonEmpty(read.stories))
     return t.Story.make({ key: name, took, stories: read.stories, notes: noted })
-  if (read.timeouts.length > 0) return t.TimedOut.make({ key: name, took, notes: noted })
+  if (A.isReadonlyArrayNonEmpty(read.timeouts)) return t.TimedOut.make({ key: name, took, notes: noted })
   return t.Neither.make({ key: name, took, notes: noted })
 }
 
@@ -767,7 +768,11 @@ export const verdictOf: {
     Neither: (): Verdict => "neither",
     TimedOut: (): Verdict => "timeout",
     Rule: (): Verdict =>
-      mutant.expect === "rule" ? (weakerRules(mutant, trial).length === 0 ? "same" : "weaker") : "improvement",
+      mutant.expect === "rule"
+        ? A.isReadonlyArrayEmpty(weakerRules(mutant, trial))
+          ? "same"
+          : "weaker"
+        : "improvement",
     // The first run had a story only: a story must still fail. The proof's own numbers moving is not the story
     // noticing.
     Proof: (r): Verdict =>
@@ -893,7 +898,7 @@ export const mutants: {
     }
     const allKeys = A.map(file.mutants, (m) => m.key)
     const twice = A.dedupe(A.filter(allKeys, (k, i) => A.contains(A.take(allKeys, i), k)))
-    if (twice.length > 0) return alone(cases.Duplicated.make({ keys: twice, file: fileName }))
+    if (A.isReadonlyArrayNonEmpty(twice)) return alone(cases.Duplicated.make({ keys: twice, file: fileName }))
     const byKey = HashMap.fromIterable(A.map(file.mutants, (m) => [m.key, m] as const))
 
     const wanted =
@@ -903,18 +908,19 @@ export const mutants: {
           ? A.map(file.sample, (s) => s.key)
           : keysOf(O.getOrElse(flags.only, () => ""))
     const unknown = A.filter(wanted, (k) => !HashMap.has(byKey, k))
-    if (unknown.length > 0) return alone(cases.Unknown.make({ what: "keys", keys: unknown }))
+    if (A.isReadonlyArrayNonEmpty(unknown)) return alone(cases.Unknown.make({ what: "keys", keys: unknown }))
     const leftOut = keysOf(flags.except)
     const unknownLeft = A.filter(leftOut, (k) => !HashMap.has(byKey, k))
-    if (unknownLeft.length > 0) return alone(cases.Unknown.make({ what: "keys to leave out", keys: unknownLeft }))
+    if (A.isReadonlyArrayNonEmpty(unknownLeft))
+      return alone(cases.Unknown.make({ what: "keys to leave out", keys: unknownLeft }))
     const chosen = A.getSomes(
       A.map(
         A.filter(wanted, (k) => !A.contains(leftOut, k)),
         (k) => HashMap.get(byKey, k)
       )
     )
-    if (leftOut.length > 0) yield* say(cases.LeftOut.make({ keys: leftOut }))
-    if (chosen.length === 0) return alone(cases.NothingLeft.make({}))
+    if (A.isReadonlyArrayNonEmpty(leftOut)) yield* say(cases.LeftOut.make({ keys: leftOut }))
+    if (A.isReadonlyArrayEmpty(chosen)) return alone(cases.NothingLeft.make({}))
     if (flags.list) {
       return A.map(chosen, (m): MutantsFinding =>
         cases.Listed.make({ key: m.key, target: m.target, kind: m.kind, expect: m.expect, file: m.file })
@@ -937,7 +943,7 @@ export const mutants: {
           m.trialRules,
           (t) => standing.test(t) && !Str.startsWith("violated ")(Str.toLowerCase(t))
         )
-        return m.expect === "rule" && gaveUp.length > 0
+        return m.expect === "rule" && A.isReadonlyArrayNonEmpty(gaveUp)
           ? O.some({
               mutant: m,
               reason: `kept as held by a rule on a standing that is not a rule violated: ${A.join(gaveUp, "; ")}`
@@ -1028,7 +1034,9 @@ export const mutants: {
               // of skipped tests fails nothing and proves nothing, and an error thrown outside every test is in the code
               // vitest ends with, not in its report.
               const unproven = [
-                ...(read.nonePassed.length > 0 ? [`no test passed in ${A.join(read.nonePassed, ", ")}`] : []),
+                ...(A.isReadonlyArrayNonEmpty(read.nonePassed)
+                  ? [`no test passed in ${A.join(read.nonePassed, ", ")}`]
+                  : []),
                 ...(O.contains(answer.exit, 0)
                   ? []
                   : [
@@ -1038,7 +1046,7 @@ export const mutants: {
                       })
                     ])
               ]
-              return unproven.length === 0
+              return A.isReadonlyArrayEmpty(unproven)
                 ? trial
                 : Trial.cases.NoResult.make({ key: name, took: ran, notes: [...notes, ...unproven] })
             }
@@ -1196,7 +1204,7 @@ export const mutants: {
       cases.Counted.make({ label: "trial", counts: trialCounts }),
       ...perTarget,
       cases.Wall.make({ took: Duration.millis(finished - started), before: loadBefore, after: loadAfter }),
-      ...(improved.length > 0 ? [cases.Improved.make({ keys: improved })] : []),
+      ...(A.isReadonlyArrayNonEmpty(improved) ? [cases.Improved.make({ keys: improved })] : []),
       ...failed
     ] satisfies ReadonlyArray<MutantsFinding>
   })

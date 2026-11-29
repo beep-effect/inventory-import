@@ -11,6 +11,7 @@ import type { ReactNode } from "react"
 import type { GroupActions } from "../ReviewRegion.atoms.ts"
 import { cn } from "cn"
 import * as HashMap from "effect/HashMap"
+import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -92,7 +93,7 @@ export function KindRow(props: {
         <span className="min-w-0 flex-1 truncate text-muted-foreground">
           {O.match(kind.help, { onNone: () => null, onSome: (help) => help })}
         </span>
-        {props.readOnly || safe.length === 0 ? null : (
+        {props.readOnly || A.isReadonlyArrayEmpty(safe) ? null : (
           <Button variant="secondary" size="xs" onClick={() => props.actions.acceptRows(safe)}>
             Accept {safe.length} safe {safe.length === 1 ? "fix" : "fixes"}
           </Button>

@@ -9,6 +9,7 @@
 
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 type FontFamilies = { readonly sans: string; readonly mono: string }
 
@@ -32,20 +33,14 @@ const fontFamilies = (): FontFamilies =>
     onNone: () => {
       const style = getComputedStyle(document.documentElement)
       const read = {
-        sans: O.match(
-          O.liftPredicate(style.getPropertyValue("--font-sans"), (value) => value.length > 0),
-          {
-            onNone: () => "sans-serif",
-            onSome: (value) => value
-          }
-        ),
-        mono: O.match(
-          O.liftPredicate(style.getPropertyValue("--font-mono"), (value) => value.length > 0),
-          {
-            onNone: () => "monospace",
-            onSome: (value) => value
-          }
-        )
+        sans: O.match(O.liftPredicate(style.getPropertyValue("--font-sans"), Str.isNonEmpty), {
+          onNone: () => "sans-serif",
+          onSome: (value) => value
+        }),
+        mono: O.match(O.liftPredicate(style.getPropertyValue("--font-mono"), Str.isNonEmpty), {
+          onNone: () => "monospace",
+          onSome: (value) => value
+        })
       }
       families = O.some(read)
       return read

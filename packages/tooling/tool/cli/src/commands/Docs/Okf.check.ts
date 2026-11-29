@@ -191,7 +191,7 @@ export const okfSentence: (finding: OkfFinding) => Line = OkfFinding.match({
     ),
   ScannedWrong: ({ bundle, scanned, expected }) =>
     fail(
-      `the validator scanned ${scanned === "" ? "no" : scanned} files of the ${expected} in ${bundle}/, so it did not run properly.`
+      `the validator scanned ${Str.isEmpty(scanned) ? "no" : scanned} files of the ${expected} in ${bundle}/, so it did not run properly.`
     ),
   StatusesUnnamed: ({ bundle }) =>
     fail(

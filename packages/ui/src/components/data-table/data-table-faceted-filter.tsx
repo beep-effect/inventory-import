@@ -1,7 +1,6 @@
 "use client"
 
-import type * as React from "react"
-
+import * as A from "effect/Array"
 import { Subscribe } from "@tanstack/react-table"
 import type { Column, RowData } from "@tanstack/react-table"
 
@@ -68,11 +67,11 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
   const selectedValues = Array.isArray(columnFilterValue)
     ? columnFilterValue.filter((value): value is string => typeof value === "string")
     : []
-  const hasSelection = selectedValues.length > 0
+  const hasSelection = A.isReadonlyArrayNonEmpty(selectedValues)
 
   function onValueChange(value: string | string[] | undefined) {
     const values = Array.isArray(value) ? value : value ? [value] : []
-    column?.setFilterValue(values.length > 0 ? values : undefined)
+    column?.setFilterValue(A.isReadonlyArrayNonEmpty(values) ? values : undefined)
   }
 
   function onReset(event: React.MouseEvent) {

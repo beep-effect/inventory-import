@@ -278,7 +278,7 @@ const leftByMatches: {
     // made before moves were kept), so a match is recorded exactly when it is after it.
     const unknown =
       unsure ||
-      (changed.length === 0 &&
+      (A.isReadonlyArrayEmpty(changed) &&
         (A.some(moved, (field) => A.some(matchesAfter(field), (at) => at <= input.takenBackFrom)) ||
           A.some(record.partial, (entry) => entry.revision > made && A.contains(moved, entry.field))))
     if (unknown) return O.none()

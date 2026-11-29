@@ -532,7 +532,7 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
   let total = 0
   for (const file of files) {
     const calls = unsafeCalls({ file, source: yield* repo.text(repo.join(repo.root, file)) })
-    if (calls.length === 0) continue
+    if (A.isReadonlyArrayEmpty(calls)) continue
     let counts: Record<string, number> = {}
     for (const call of calls) {
       total += 1

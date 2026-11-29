@@ -62,7 +62,7 @@ const manifest = (effect: string, vitest: string, extra: ReadonlyArray<string> =
     '  "name": "@x/kernel",',
     '  "dependencies": {',
     '    "@x/schema": "workspace:*",',
-    `    "effect": "${effect}"${extra.length === 0 ? "" : ","}`,
+    `    "effect": "${effect}"${A.isReadonlyArrayEmpty(extra) ? "" : ","}`,
     ...extra,
     "  },",
     '  "devDependencies": {',

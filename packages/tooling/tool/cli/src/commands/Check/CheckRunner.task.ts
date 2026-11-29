@@ -1,4 +1,8 @@
-/** The check runner leaves turbo's output live and appends diagnostics only when it fails. */
+/**
+ * The check runner leaves turbo's output live and appends diagnostics only when it fails.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Str from "effect/String"

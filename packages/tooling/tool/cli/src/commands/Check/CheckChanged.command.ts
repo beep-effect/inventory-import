@@ -1,4 +1,8 @@
-/** Reads git and manifests once, then gives the pure plan to the same runner as the full check. */
+/**
+ * Reads git and manifests once, then gives the pure plan to the same runner as the full check.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"

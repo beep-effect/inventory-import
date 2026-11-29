@@ -23,6 +23,7 @@ import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
  * **Example** (Say who acted)
  *
  * ```ts
+ * import * as O from "effect/Option"
  * import * as ActCounted from "./ActCounted.event.ts"
  * import { ImportEvent } from "./ImportEvent.union.ts"
  * import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
@@ -42,7 +43,7 @@ import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
  * })
  *
  * whoActed(undo) // => "member-2"
- * whoActed(SuggestionRecorded.Event.make({ by: "member-1" })) // => "member-1"
+ * whoActed(SuggestionRecorded.Event.make({ by: "member-1", agent: O.none() })) // => "member-1"
  * ```
  *
  * @category models

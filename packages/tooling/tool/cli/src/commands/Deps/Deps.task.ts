@@ -447,7 +447,7 @@ export const depsPlan = (input: DepsInput): DepsPlan => {
       O.map(versionOf(text), (version) => ({ text, version }))
     )
     const comparable = A.filter(uses, (use) => O.isSome(writtenAs(use.spec.value)))
-    if (comparable.length === 0) {
+    if (A.isReadonlyArrayEmpty(comparable)) {
       return {
         name,
         uses,
@@ -524,9 +524,10 @@ export const depsPlan = (input: DepsInput): DepsPlan => {
     )
   )
   // Patches that do not say what they are for could be for anything that moves.
-  const unread =
-    moving.length > 0 ? A.map(input.unread ?? [], (folder) => DepsFinding.cases.PatchesUnread.make({ folder })) : []
-  const stopped = stops.length > 0 || unread.length > 0
+  const unread = A.isReadonlyArrayNonEmpty(moving)
+    ? A.map(input.unread ?? [], (folder) => DepsFinding.cases.PatchesUnread.make({ folder }))
+    : []
+  const stopped = A.isReadonlyArrayNonEmpty(stops) || A.isReadonlyArrayNonEmpty(unread)
   const written = input.written && !stopped
 
   const moves = A.map(
@@ -742,7 +743,7 @@ export const depsUpdate: {
       { concurrency: 8 }
     )
     const known = A.getSomes(answers)
-    if (names.length > 0 && known.length === 0) {
+    if (A.isReadonlyArrayNonEmpty(names) && A.isReadonlyArrayEmpty(known)) {
       return yield* RepoError.make({
         path: "bun info",
         message: `deps:update could not learn the newest version of any of the ${names.length} dependencies it asked about: \`bun info <name> version\` answered for none. Is the registry reachable? Nothing was written`
@@ -760,7 +761,7 @@ export const depsUpdate: {
     )
     const unread = A.flatMap(patches.sets, (set) => (O.isNone(headerOf(set)) ? [`${patchesFolder}/${set.name}`] : []))
     const plan = depsPlan({ asks, holds, patched, unread, latest: R.fromEntries(known), written: mode === "write" })
-    if (mode !== "write" || plan.drifts.length === 0) return plan.findings
+    if (mode !== "write" || A.isReadonlyArrayEmpty(plan.drifts)) return plan.findings
 
     // Every file is written before the one install, so the lockfile is made from what the files finally say: the
     // moves, then what version-sync brings along (the scratchpad, the documents, the pins in code). What each held

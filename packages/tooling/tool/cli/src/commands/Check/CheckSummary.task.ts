@@ -1,4 +1,8 @@
-/** Reads turbo's record and logs after a run. A failed task always has something to read, even with an unfamiliar log. */
+/**
+ * Reads turbo's record and logs after a run. A failed task always has something to read, even with an unfamiliar log.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Num from "effect/Number"
@@ -77,12 +81,12 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
         onNone: () => Effect.succeed(A.join(printed, "\n")),
         onSome: () => repo.text(repo.join(repo.root, log)).pipe(Effect.orElseSucceed(() => "Log could not be read"))
       })
-      const all = A.filter(A.map(Str.split(/\r?\n/)(text), clean), (line) => line !== "" && !noise(line))
+      const all = A.filter(A.map(Str.split(/\r?\n/)(text), clean), (line) => Str.isNonEmpty(line) && !noise(line))
       // Vitest prints a failure twice (where it happened and again at the end), so a line is kept once. Sorting is
       // stable: within a rank, the log's order stands.
       const matches = A.sort(A.dedupe(A.filter(all, diagnostic)), rank)
-      const selectedLines = matches.length === 0 ? A.takeRight(all, 8) : A.take(matches, 10)
-      const lines = A.map(selectedLines.length === 0 ? ["Log is empty"] : selectedLines, (text) => {
+      const selectedLines = A.isReadonlyArrayEmpty(matches) ? A.takeRight(all, 8) : A.take(matches, 10)
+      const lines = A.map(A.isReadonlyArrayEmpty(selectedLines) ? ["Log is empty"] : selectedLines, (text) => {
         const location =
           /(?:^|\s)([^\s():]+\.(?:tsx?|jsx?|mjs|cjs|py|jsonc?|mdx?|css|s[ac]ss|ya?ml|toml|sql|sh|html|graphql|ttl))(?:\((\d+),\d+\)|:(\d+)(?::\d+)?|(?=\s|$))/.exec(
             text
@@ -96,7 +100,7 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
             repo.normalize(
               Str.startsWith("/")(file)
                 ? repo.relative(file, repo.root)
-                : task.directory === "" ||
+                : Str.isEmpty(task.directory) ||
                     Str.startsWith(`${task.directory}/`)(file) ||
                     Str.startsWith("packages/")(file) ||
                     Str.startsWith("apps/")(file)

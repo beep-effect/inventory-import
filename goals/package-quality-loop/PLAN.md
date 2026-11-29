@@ -1,0 +1,116 @@
+---
+type: Plan
+title: "Package quality loop, plan"
+description: The order the packages go through the loop, bottom-up by dependency, what one round of review and fix is, how a package's pull request closes, and what is Benjamin's.
+from: goals/quality
+---
+
+# Plan
+
+[SPEC](SPEC.md) holds the objective, acceptance and the decisions of 2026-11-29. Status is one of `todo`, `waiting`,
+`doing`, `done`.
+
+**Current blocker:** Benjamin's merges of pull requests 139 (the idiom sweep) and 133 (atoms batch 4). The loop starts
+from `main` after both, by his answer 1.
+
+## Step 0: where `main` stands
+
+Once 139 and 133 are in `main`: `bun run check:full` on `main`, its commit written here as the step-0 sha, and each
+ledger's count under `packages/tooling/tool/cli/ledgers/` written here, so the acceptance has numbers to compare.
+
+## The packages
+
+The waves follow `package.json` dependencies inside the workspace: a package goes in a wave after every package it
+depends on. Packages in one wave run at once, at most four at a time. The vendored kit opens no pull request (answer
+13), so it blocks nothing.
+
+| Wave | Package | Pull request | Round | Status |
+| --- | --- | --- | --- | --- |
+| kit | `@beep/types`, `@beep/identity`, `@beep/utils`, `@beep/schema`: review only, a list for beep-effect | none | | todo |
+| A | `@beep/unsafe-assert`, `@inventory/patches`, `@beep/vocabulary` (one pull request) | | | todo |
+| A | `@beep/better-auth` | | | todo |
+| A | `@beep/d1` | | | todo |
+| A | `@beep/openrouter` | | | todo |
+| A | `@beep/csv` | | | todo |
+| A | `@beep/xlsx` | | | todo |
+| A | `@inventory/ui` (not `src/components/`, answer 14) | | | todo |
+| A | `@beep/repo-cli` (`packages/tooling/tool/cli`) | | | todo |
+| B | `@inventory/kernel` | | | todo |
+| B | `@inventory/review` | | | todo |
+| C | `@inventory/access-contract` | | | todo |
+| C | `@inventory/catalog-contract` | | | todo |
+| C | `@inventory/usage-contract` | | | todo |
+| C | `@inventory/client` | | | todo |
+| D | `@inventory/access-domain` | | | todo |
+| D | `@inventory/catalog-domain` | | | todo |
+| D | `@inventory/usage-domain` | | | todo |
+| D | `@inventory/access-web` | | | todo |
+| D | `@inventory/ontology` | | | todo |
+| E | `@inventory/access-host` | | | todo |
+| E | `@inventory/catalog-host` | | | todo |
+| E | `@inventory/catalog-web` | | | todo |
+| F | `@inventory/model-app` (`apps/model`) | | | todo |
+| G | `@beep/infra` | | | todo |
+| H | `@inventory/app` (`apps/inventory`, its `scripts/` included) | | | todo |
+| I | The root's scripts and configs: `alchemy.run.ts`, `vitest.shared.ts`, `vitest.retries.ts`, `turbo.json`, the `tsconfig` files | | | todo |
+
+The screen packages, walked in the browser before their pull request is opened (answer 10): `@inventory/ui`,
+`@inventory/review`, `@inventory/access-web`, `@inventory/catalog-web`, `@inventory/app`.
+
+## One round
+
+A package's branch is `quality-loop/<package>` from `main`, in `.claude/worktrees/ql-<package>`. A round is:
+
+1. **Review.** Four Codex `gpt-6.2-sol` medium sessions, each new, each read-only, one a lens:
+   - effect-first: `.claude/skills/effect-first-development/SKILL.md` and `docs/standards/effect-imports.md`;
+   - schema-first: `.claude/skills/schema-first-development/SKILL.md` and `docs/standards/schema-first.md` (SF-1 to
+     SF-10);
+   - crispen: `.claude/skills/crispen/SKILL.md`; its lens gives way to the other two where they disagree;
+   - tests: the package's `test/` against `docs/building.md`, "Tests", and the rules of its `src/`. It looks for
+     `@effect/vitest`, fixtures built from the schemas, test code held to the same three lenses, a rule with no case,
+     and a test that passes on a field the screen or the server does not read.
+
+   Each reads the package's README, `CLAUDE.md` and the standards its lens names. It writes its findings to
+   `.scratch/ql/<package>/round-<n>/<lens>.md`, each with the file and line, the rule it rests on, the fix, and how to
+   check it. It returns `0 findings` when it has none.
+2. **Sort.** The orchestrator merges the four files into one list and sorts each finding into one of six kinds:
+   - fix;
+   - a question for Benjamin, when it would change what a person sees (answer 2);
+   - a lock-held body (answer 8);
+   - beep-effect, a finding in the vendored kit (answer 13);
+   - a law candidate (answer 11);
+   - rejected, when it has no evidence or no fix.
+3. **Fix.** One Codex `gpt-6.2-sol` medium session edits the package, and the docs that name what it changed, for the
+   "fix" kind only. It runs `bun run check:changed` and commits the round as `refactor(<package>): quality loop round
+   <n>` (or `test:` when only tests changed).
+4. **Again.** The next round's reviewers are new sessions on the new commit. The package stops at the first round whose
+   review has no finding of the "fix" kind, or after round 4. What is left at round 4 is written in this plan under the
+   package.
+
+Then the package closes: `bun run check`, the browser walk for a screen package, push, `bun run beep pr open` with a
+body that says what each round fixed, what was checked and what was not, then `gh pr merge <n> --merge --auto
+--match-head-commit <sha>` (answer 9). The row above gets its pull request and the round it stopped at.
+
+## His to decide
+
+Filled as the loop runs. Each holds the package, the file and line, the finding, and the change proposed.
+
+### Questions (would change what a person sees)
+
+None yet.
+
+### Rule bodies the lock holds
+
+None yet.
+
+### For beep-effect (the vendored kit)
+
+None yet. Each becomes an issue or a pull request in beep-effect on his say-so.
+
+### Law candidates (seen in three packages or more)
+
+None yet.
+
+## Choices made along the way
+
+None yet.

@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import * as Str from "effect/String"
 import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
@@ -21,7 +22,10 @@ const installed = (path) => {
 }
 
 const wrangler = installed("wrangler/bin/wrangler.js")
-const result = spawnSync(process.execPath, [wrangler, "d1", "migrations", "apply", "DB", "--local"], {
+// `INVENTORY_LOCAL_STATE` names another folder for the local database than `.wrangler/state` (vite.config.ts reads it
+// too): `bun run two-reviewers` gives each run an empty one.
+const persist = process.env.INVENTORY_LOCAL_STATE ? ["--persist-to", process.env.INVENTORY_LOCAL_STATE] : []
+const result = spawnSync(process.execPath, [wrangler, "d1", "migrations", "apply", "DB", "--local", ...persist], {
   stdio: ["ignore", "pipe", "pipe"],
   env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
   encoding: "utf8"
@@ -47,7 +51,7 @@ console.log(applied > 0 ? `Local database: applied ${applied} migration(s).` : "
 // (seeds/; scripts/dev-accounts.mjs writes the second). Local only: a deployed stage gets the seeds its plan names
 // (packages/infra), and production gets none. Both are safe to apply on every start.
 for (const file of ["seeds/organizations.sql", "seeds/accounts.sql"]) {
-  const seed = spawnSync(process.execPath, [wrangler, "d1", "execute", "DB", "--local", "--file", file], {
+  const seed = spawnSync(process.execPath, [wrangler, "d1", "execute", "DB", "--local", ...persist, "--file", file], {
     stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
     encoding: "utf8"
@@ -72,7 +76,7 @@ if (!/^\s*BETTER_AUTH_SECRET\s*=\s*\S/m.test(current)) {
   const blank = /^\s*BETTER_AUTH_SECRET\s*=\s*$/m
   const next = blank.test(current)
     ? current.replace(blank, line)
-    : `${current}${current === "" || current.endsWith("\n") ? "" : "\n"}# Written by \`bun run dev\` for local sign-in.\n${line}\n`
+    : `${current}${Str.isEmpty(current) || current.endsWith("\n") ? "" : "\n"}# Written by \`bun run dev\` for local sign-in.\n${line}\n`
   writeFileSync(devVars, next, { mode: 0o600 })
   console.log("Sign-in: wrote a development BETTER_AUTH_SECRET into .dev.vars (git-ignored).")
 }

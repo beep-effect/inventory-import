@@ -1,9 +1,10 @@
 "use client"
 
+import * as A from "effect/Array"
+import { memo } from "react"
 import { FlexRender, Subscribe } from "@tanstack/react-table"
 import type { Cell, ColumnPinningPosition, Header, ReactTable, Row, RowData, TableState } from "@tanstack/react-table"
 import { cn } from "cn"
-import * as React from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
@@ -51,7 +52,7 @@ export function DataTable<TData extends RowData>({
     }
 
     const selectedRowIds = getVisibleSelectedRows(table).map((row) => row.id)
-    if (selectedRowIds.length === 0) return
+    if (A.isReadonlyArrayEmpty(selectedRowIds)) return
 
     onEscapeKeyDown?.(nativeEvent)
     if (nativeEvent.defaultPrevented) return
@@ -183,14 +184,14 @@ interface DataTableBodyProps<TData extends RowData> {
 function DataTableBody<TData extends RowData>({ table, empty }: DataTableBodyProps<TData>) {
   const rows = table.getRowModel().rows
 
-  if (!rows.length) {
+  if (A.isReadonlyArrayEmpty(rows)) {
     return (
       <Subscribe source={table.atoms.columnVisibility}>
         {() => (
           <TableBody>
             <TableRow>
               <TableCell
-                colSpan={table.getVisibleLeafColumns().length || 1}
+                colSpan={Math.max(table.getVisibleLeafColumns().length, 1)}
                 className="h-24 text-center whitespace-normal"
               >
                 {empty}
@@ -218,7 +219,7 @@ interface DataTableActionBarProps<TData extends RowData> {
 
 function DataTableActionBar<TData extends RowData>({ table, actionBar }: DataTableActionBarProps<TData>) {
   return (
-    <table.Subscribe selector={() => getVisibleSelectedRows(table).length > 0}>
+    <table.Subscribe selector={() => A.isReadonlyArrayNonEmpty(getVisibleSelectedRows(table))}>
       {(hasVisibleSelectedRows) => (hasVisibleSelectedRows ? actionBar : null)}
     </table.Subscribe>
   )
@@ -228,7 +229,7 @@ interface DataTableRowProps<TData extends RowData> {
   row: Row<DataTableFeatures, TData>
 }
 
-const DataTableRow = React.memo(DataTableRowImpl) as typeof DataTableRowImpl
+const DataTableRow = memo(DataTableRowImpl) as typeof DataTableRowImpl
 
 function DataTableRowImpl<TData extends RowData>({ row }: DataTableRowProps<TData>) {
   return (
@@ -257,7 +258,7 @@ interface DataTableCellProps<TData extends RowData> {
   pinned: ColumnPinningPosition
 }
 
-const DataTableCell = React.memo(DataTableCellImpl) as typeof DataTableCellImpl
+const DataTableCell = memo(DataTableCellImpl) as typeof DataTableCellImpl
 
 function DataTableCellImpl<TData extends RowData>({ cell, pinned }: DataTableCellProps<TData>) {
   return (

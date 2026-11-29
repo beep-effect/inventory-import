@@ -177,7 +177,7 @@ const blockDrift = (
     : one({ drifts: [drift(at, span, words)] })
 const nothing = Plan.make({ checked: 0, drifts: [], problems: [] })
 const quoted = (value: string) => `"${value}"`
-const listed = (values: ReadonlyArray<string>) => (values.length === 0 ? "nothing" : A.join(values, ", "))
+const listed = (values: ReadonlyArray<string>) => (A.isReadonlyArrayEmpty(values) ? "nothing" : A.join(values, ", "))
 const inside = (block: FoundBlock) => (found: Found) => found.start > block.start && found.end < block.end
 const projectName = /^tsconfig\.[\w-]+\.json$/
 const base = "tsconfig.base.json"
@@ -444,7 +444,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     return O.some({ at: at.value, config })
   })
   const isSolution = (config: TsconfigFile) =>
-    config.references !== undefined && config.files !== undefined && config.files.length === 0
+    config.references !== undefined && config.files !== undefined && A.isReadonlyArrayEmpty(config.files)
   const projectsOf = Effect.fn("ConfigSync.projectsOf")(function* (
     dir: string
   ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
@@ -568,7 +568,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       const tested = yield* has("vitest.config.ts")
       const lintFolders = yield* Effect.filter(["src", "test"], has, { concurrency: 1 })
       const wantedScripts: ReadonlyArray<readonly [string, string]> = A.flatten([
-        steps.length === 0 ? [] : [["check", A.join(steps, " && ")] as const],
+        A.isReadonlyArrayEmpty(steps) ? [] : [["check", A.join(steps, " && ")] as const],
         linted ? [["lint", `oxlint --quiet ${A.join(lintFolders, " ")}`] as const] : [],
         tested ? [["test", "vitest run"] as const] : []
       ])
@@ -579,34 +579,32 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
         return Plan.make({
           checked: wantedScripts.length,
           drifts: [],
-          problems:
-            missing.length === 0
-              ? []
-              : [
-                  Problem.make({
-                    file: at.file,
-                    message: `has no "scripts", and turbo runs ${listed(A.map(missing, ([name]) => name))} in a package like it: add "scripts": {} and run \`bun run config-sync\``
-                  })
-                ]
+          problems: A.isReadonlyArrayEmpty(missing)
+            ? []
+            : [
+                Problem.make({
+                  file: at.file,
+                  message: `has no "scripts", and turbo runs ${listed(A.map(missing, ([name]) => name))} in a package like it: add "scripts": {} and run \`bun run config-sync\``
+                })
+              ]
         })
       }
-      const empty = R.keys(own).length === 0
+      const empty = A.isReadonlyArrayEmpty(R.keys(own))
       const added = A.map(missing, ([name, command]) => `${block.value.indent}  ${quoted(name)}: ${quoted(command)}`)
-      const adding =
-        missing.length === 0
-          ? A.empty<Drift>()
-          : A.of(
-              drift(
-                at,
-                { start: block.value.start + 1, end: block.value.start + 1 },
-                {
-                  what: "`scripts`, from what the package holds",
-                  found: `no ${listed(A.map(missing, ([name]) => name))}`,
-                  expected: listed(A.map(missing, ([name, command]) => `${name}: ${command}`)),
-                  text: empty ? `\n${A.join(added, ",\n")}\n${block.value.indent}` : `\n${A.join(added, ",\n")},`
-                }
-              )
+      const adding = A.isReadonlyArrayEmpty(missing)
+        ? A.empty<Drift>()
+        : A.of(
+            drift(
+              at,
+              { start: block.value.start + 1, end: block.value.start + 1 },
+              {
+                what: "`scripts`, from what the package holds",
+                found: `no ${listed(A.map(missing, ([name]) => name))}`,
+                expected: listed(A.map(missing, ([name, command]) => `${name}: ${command}`)),
+                text: empty ? `\n${A.join(added, ",\n")}\n${block.value.indent}` : `\n${A.join(added, ",\n")},`
+              }
             )
+          )
       const written = A.findFirst(stringValues("check")(at.text), inside(block.value))
       const absent = O.match(written, {
         onNone: () => A.empty<string>(),
@@ -615,7 +613,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       const completing = O.match(written, {
         onNone: () => A.empty<Drift>(),
         onSome: (check) =>
-          absent.length === 0
+          A.isReadonlyArrayEmpty(absent)
             ? A.empty<Drift>()
             : A.of(
                 drift(
@@ -678,11 +676,11 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
           Str.startsWith("bun packages/tooling/tool/cli/src/bin.main.ts check run -- turbo run ")(runner.found.value)
       ),
       ({ script, found }) => {
-        const words = A.filter(Str.split(" ")(found.value), (word) => word !== "")
+        const words = A.filter(Str.split(" ")(found.value), Str.isNonEmpty)
         const named = A.flatMap(words, (word) => (Str.startsWith("//#")(word) ? [Str.slice(3)(word)] : []))
         const missing = A.filter(rootTasks, (name) => !A.contains(named, name))
         const stale = A.filter(named, (name) => !A.contains(rootTasks, name))
-        if (missing.length === 0 && stale.length === 0) return A.empty<Drift>()
+        if (A.isReadonlyArrayEmpty(missing) && A.isReadonlyArrayEmpty(stale)) return A.empty<Drift>()
         const expected = A.join(
           A.appendAll(
             A.filter(
@@ -702,8 +700,10 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
             what: `the \`${script}\` script, from the root tasks of turbo.json`,
             found: A.join(
               A.appendAll(
-                missing.length === 0 ? [] : [`without ${listed(A.map(missing, (name) => `//#${name}`))}`],
-                stale.length === 0 ? [] : [`with ${listed(A.map(stale, (name) => `//#${name}`))}, which is no task`]
+                A.isReadonlyArrayEmpty(missing) ? [] : [`without ${listed(A.map(missing, (name) => `//#${name}`))}`],
+                A.isReadonlyArrayEmpty(stale)
+                  ? []
+                  : [`with ${listed(A.map(stale, (name) => `//#${name}`))}, which is no task`]
               ),
               ", "
             ),
@@ -736,7 +736,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       (workspace) => `${folderOf(workspace)}/**`
     )
     const stale = A.filter(written, (pattern) => A.contains(ownCode, pattern))
-    if (missing.length === 0 && stale.length === 0) {
+    if (A.isReadonlyArrayEmpty(missing) && A.isReadonlyArrayEmpty(stale)) {
       return Plan.make({ checked: wanted.length, drifts: [], problems: [] })
     }
     return O.match(block, {
@@ -756,8 +756,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
           what: "`ignorePatterns`, from the packages with a vendor.json",
           found: A.join(
             A.appendAll(
-              missing.length === 0 ? [] : [`without ${listed(missing)}`],
-              stale.length === 0 ? [] : [`with ${listed(stale)}, which is no vendored package`]
+              A.isReadonlyArrayEmpty(missing) ? [] : [`without ${listed(missing)}`],
+              A.isReadonlyArrayEmpty(stale) ? [] : [`with ${listed(stale)}, which is no vendored package`]
             ),
             ", "
           ),

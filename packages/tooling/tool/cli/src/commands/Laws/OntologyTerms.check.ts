@@ -290,7 +290,7 @@ const folderOf = (file: string): string =>
   O.match(Str.lastIndexOf("/")(file), { onNone: () => "", onSome: (slash) => Str.slice(0, slash)(file) })
 
 /** Whether `folder`, from the root (`""` is the root), holds `file`. */
-const holds = (folder: string, file: string): boolean => folder === "" || Str.startsWith(`${folder}/`)(file)
+const holds = (folder: string, file: string): boolean => Str.isEmpty(folder) || Str.startsWith(`${folder}/`)(file)
 
 /**
  * Reads every code file git would commit, from the repository's root.
@@ -319,18 +319,13 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
     )
   }
   const present = yield* Effect.filter(
-    A.filter(Str.split("\0")(listed.stdout), (file) => file !== "" && !Str.includes("node_modules/")(file)),
+    A.filter(Str.split("\0")(listed.stdout), (file) => Str.isNonEmpty(file) && !Str.includes("node_modules/")(file)),
     (file) => repo.exists(repo.join(repo.root, file)),
     { concurrency: 1 }
   )
   const text = (file: string) => repo.text(repo.join(repo.root, file))
   const fromRoot = (...segments: ReadonlyArray<string>): string =>
-    repo.normalize(
-      A.join(
-        A.filter(segments, (part) => part !== ""),
-        "/"
-      )
-    )
+    repo.normalize(A.join(A.filter(segments, Str.isNonEmpty), "/"))
 
   // Where a specifier leads: every package by name with its `exports`, every `imports` map and every `paths` map by
   // the folder it holds for. A file that does not decode leads nowhere; the type-check is what says so.

@@ -1,3 +1,9 @@
+/**
+ * This picker shows which workbook sheet was read and why it was chosen. Choosing another sheet must
+ * re-read the workbook using that sheet.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { useId } from "react"
 import { Field, FieldDescription, FieldLabel } from "@inventory/ui/components/field"

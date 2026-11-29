@@ -23,6 +23,7 @@ import { Unread, unreadable, unreadSentence } from "./budget.ts"
 import type { Stopped } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
 import { ledgerAgainst, readLedger, Standing, standingOf, standingWords } from "./ledger.ts"
+import type { Ledger } from "./ledger.ts"
 import { linesOf } from "./lines.ts"
 import { parsedAs } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
@@ -64,8 +65,11 @@ export interface ListedSpec {
   readonly rule: string
   /** What a place breaks and what to write instead, as the line for it says. */
   readonly instead: string
-  /** The ledger's file, from the root (`ledger.ts`). */
-  readonly ledger: string
+  /**
+   * The ledger's file, from the root (`ledger.ts`), or none once the sweep emptied and deleted it: then every place
+   * outside an exception is refused, and nothing is compared with main.
+   */
+  readonly ledger: O.Option<string>
   /** The paths not read, from the root, a folder with its closing slash. */
   readonly leftOut: ReadonlyArray<string>
   /** Whether the files beep-effect's kit holds by their hashes are not read either (`kit.ts`). */
@@ -232,7 +236,7 @@ export const readListed: {
  * @category rendering
  */
 export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => Line) => {
-  const notRead = `${A.join(spec.leftOut, ", ")}${spec.leavesHashedKit ? " and the kit's hashed files" : ""} are not read; the files in ${spec.ledger} are listed`
+  const notRead = `${A.join(spec.leftOut, ", ")}${spec.leavesHashedKit ? " and the kit's hashed files" : ""} are not read${O.match(spec.ledger, { onNone: () => "", onSome: (ledger) => `; the files in ${ledger} are listed` })}`
   return ListedFinding.match({
     Clean: () => out(`${spec.check} OK  ${spec.rule} (${notRead})`),
     Refused: ({ broken }) =>
@@ -294,7 +298,7 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
         )
       })
     )
-  const ledger = yield* readLedger(spec.ledger)
+  const ledger = O.isSome(spec.ledger) ? yield* readLedger(spec.ledger.value) : Result.succeed<Ledger>({})
   if (Result.isFailure(ledger)) return refused([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
   const listed = yield* listedFiles(spec)
   if (Result.isFailure(listed)) return refused([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
@@ -330,16 +334,23 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
           onSome: (standing) =>
             named && !Standing.$is("Grew")(standing)
               ? []
-              : O.match(standingWords(standing, spec.ledger), {
-                  onNone: () => [],
-                  onSome: (words) =>
-                    A.of(ListedFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) }))
-                })
+              : O.match(
+                  standingWords(
+                    standing,
+                    O.getOrElse(spec.ledger, () => spec.check)
+                  ),
+                  {
+                    onNone: () => [],
+                    onSome: (words) =>
+                      A.of(ListedFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) }))
+                  }
+                )
         })
       }),
     { concurrency: 1 }
   )
-  const against = named ? [] : yield* ledgerAgainst({ path: spec.ledger, now: ledger.success, files })
+  const against =
+    named || O.isNone(spec.ledger) ? [] : yield* ledgerAgainst({ path: spec.ledger.value, now: ledger.success, files })
   const problems = A.appendAll(
     A.map(against, (said) => ListedFinding.cases.Ledger.make({ said })),
     A.flatten(found)

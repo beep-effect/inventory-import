@@ -5,7 +5,6 @@
   "apps/inventory/src/server/Models.service.ts": 1,
   "apps/inventory/src/server/Security.rules.ts": 1,
   "apps/inventory/src/server/Settings.config.ts": 1,
-  "apps/model/src/Telemetry.layer.ts": 1,
   "packages/catalog/domain/src/Actor/Actor.context.ts": 1,
   "packages/catalog/domain/src/Answer/ModelAllowance.port.ts": 1,
   "packages/catalog/domain/src/Answer/values/CatalogModelPurpose.value.ts": 1,

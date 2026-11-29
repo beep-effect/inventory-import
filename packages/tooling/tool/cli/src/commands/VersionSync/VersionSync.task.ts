@@ -626,7 +626,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
       concurrency: 1
     })
     const configs = A.flatten(perWorkspace)
-    const stating = A.filter(configs, (at) => stringValues("compatibility_date")(at.text).length > 0)
+    const stating = A.filter(configs, (at) => A.isReadonlyArrayNonEmpty(stringValues("compatibility_date")(at.text)))
     const source = O.orElse(
       A.findFirst(stating, (at) => Str.startsWith("apps/")(at.file) && Str.endsWith("/wrangler.jsonc")(at.file)),
       () => A.head(stating)
