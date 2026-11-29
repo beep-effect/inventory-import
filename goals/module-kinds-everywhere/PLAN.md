@@ -27,7 +27,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 11 | The models' `.rules.ts` files renamed by their group's rule, each model's lock unchanged | 17 of catalog's model, 5 of access's, 1 of usage's, 1 of catalog's contract | step 4 | done |
 | 12 | The other `.rules.ts` files renamed by their group's rule | 41 of the CLI, 9 elsewhere | step 4; step 8 for the CLI | done |
 | 13 | `.value.ts` as a kind of a model and a contract, always in a `values/` folder (decision 25a), a module's or the model's own; `.id.ts` held to one id; the models' `turbo.json` inputs read the ending | `Kinds.schema.ts` (its `schema` row says "value schemas" today), `BlockFiles.check.ts` (`foldered` knows two folders), `packages/*/model/turbo.json` | [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md) | done |
-| 14 | The models' values and ids in files of their kind: each value a second file reads, one to a file; a single-reader value and a record of fields stay (decision 23) | the 66 values of `packages/catalog/model`, `packages/access/model` and `packages/usage/model` in research 01; `Review/Change.schema.ts` first, until no file of `Import/`, `Row/` or `Group/` imports `Review/` (decision 25d) | step 13; step 11 for a value that sits in a `.rules.ts` file | done, but for decision 25d's check: two files of `Import/` still import `Review/`'s functions |
+| 14 | The models' values and ids in files of their kind: each value a second file reads, one to a file; a single-reader value and a record of fields stay (decision 23) | the 66 values of `packages/catalog/model`, `packages/access/model` and `packages/usage/model` in research 01; `Review/Change.schema.ts` first, until no file of `Import/`, `Row/` or `Group/` imports `Review/` (decision 25d) | step 13; step 11 for a value that sits in a `.rules.ts` file | done |
 | 15 | The registry names no file by its path; `docs/architecture.md`, `docs/laws.md` and `docs/kit.md` say the layout as it is | the docs' "Layout" and "What the type-check enforces" | steps 6 to 14, 16 to 20 and 22 | todo |
 | 16 | A kind's folder whatever the count (decision 25a): `block-files`' count replaced by the folder; `Review/`'s four commands, `Row/`'s and `Group/`'s events with their unions and usage's `Allowance` moved, each model's lock unchanged | `BlockFiles.check.ts` (`foldered`); module-kinds' step 5 | step 2 for `Allowance` | done |
 | 17 | The experiment: a pattern export key per kind on a copy of the catalog's model and contract, read by the type-check, Vite, the Worker's build, Verify, the docs check and the app's two `.mjs` scripts; a NET-NEW report in `explorations/module-taxonomy/research/` | `scratchpad/experiments/kind-registry` (its resolving of an import through `exports`) | nothing | done |
@@ -399,12 +399,13 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   and three to access's for the values another package reads. Step 18 replaces them with a pattern.
 - **The Defaults law's exemption** names `Reading/values/Cell.value.ts`; the verify and mutants globs read `value`
   and `id`. No lock changed, and `mutants.json` is unchanged. The mutants were not run.
-- **Decision 25d's check does not hold yet.** No file of `Row/` or `Group/` imports `Review/`, and no file of
+- **Decision 25d's check, read as he answered it, holds.** No file of `Row/` or `Group/` imports `Review/`, and no file of
   `Import/` imports a value from it. Two files of `Import/` still import `Review/`'s functions and one reference:
   `Import/Rematch.rules.ts` (`matchColumns` of `Review/Mapping.rules.ts`; `carryDecisions`, `readsAsItem`, `review`,
   `ruleFixes` of `Review/Review.rules.ts`) and `Import/Imports.handler.ts` (`ItemsOfRow` of
   `Review/ItemsOfRow.reference.ts`; `review`, `carryDecisions`, `ruleFixes`, `firstDecisions`, `noHistory`).
-  Whether 25d asks those to move too is put to Benjamin; nothing was built either way.
+  Benjamin answered on 2026-11-29: "Values only". 25d's check is about values, and it holds; no code moves
+  ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md), "decision 25d after step 14").
 - **Merged with main before the pull request**: main's new `test/CatalogApis.api.test.ts` read `noLevel` from
   `Row/Level.schema.ts`; it reads `values/Level.value.ts`.
 - **Seen on screen**, on a fresh database: "Use items_messy.csv" read Needs a decision 24, Cannot import 21, Ready
@@ -422,7 +423,7 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   ahead", with the law taught to read a pattern key in the same change that writes the first one
   ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md), "decision 25b after its experiment").
 - Sending the upstream notes of step 21 to the library's authors.
-- Whether decision 25d asks `Import/`'s imports of `Review/`'s functions to leave too (step 14 found two files).
+- Decision 25d after step 14 was answered on 2026-11-29: "Values only".
 - Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
 
 ## What research 01 found for steps 13 and 14
