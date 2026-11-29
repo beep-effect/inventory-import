@@ -171,7 +171,7 @@ const linesOf = Effect.fnUntraced(function* (
 })
 
 /**
- * `laws places <path>`: every place under `path` that breaks one of the swept laws, its own file listed or not.
+ * `laws places <path>`: every place under `path` that breaks one of the swept laws, its own file excepted or not.
  *
  * @category rules
  */
