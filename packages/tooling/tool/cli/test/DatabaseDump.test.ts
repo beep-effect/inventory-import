@@ -20,6 +20,8 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Path from "effect/Path"
+import type { PlatformError } from "effect/PlatformError"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 import {
@@ -136,19 +138,42 @@ const options = {
 }
 
 /** Runs a dump in a home folder of its own; what stopped it, and the files left in the dumps' folder. */
-const run = Effect.fn("run")(function* (w: MutableRef.MutableRef<World>, over: Partial<typeof options>) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
-  const stopped = yield* databaseDump({ ...options, ...over, home }).pipe(
-    Effect.provideService(Workstation, standIn(w, fs)),
-    Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
-  )
-  const folder = path.join(home, "inventory-dumps")
-  const there = yield* fs.exists(folder)
-  const files = there ? yield* fs.readDirectory(folder) : []
-  return { stopped, home, folder, files, there }
-}, Effect.scoped)
+/** What a dump left: what stopped it, its home folder, the dumps' folder, the files in it and whether it is there. */
+interface Dumped {
+  readonly stopped: O.Option<string>
+  readonly home: string
+  readonly folder: string
+  readonly files: ReadonlyArray<string>
+  readonly there: boolean
+}
+
+const run: {
+  (
+    over: Partial<typeof options>
+  ): (self: MutableRef.MutableRef<World>) => Effect.Effect<Dumped, PlatformError, FileSystem.FileSystem | Path.Path>
+  (
+    self: MutableRef.MutableRef<World>,
+    over: Partial<typeof options>
+  ): Effect.Effect<Dumped, PlatformError, FileSystem.FileSystem | Path.Path>
+} = dual(
+  2,
+  Effect.fn("run")(function* (
+    w: MutableRef.MutableRef<World>,
+    over: Partial<typeof options>
+  ): Effect.fn.Return<Dumped, PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
+    const stopped = yield* databaseDump({ ...options, ...over, home }).pipe(
+      Effect.provideService(Workstation, standIn(w, fs)),
+      Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
+    )
+    const folder = path.join(home, "inventory-dumps")
+    const there = yield* fs.exists(folder)
+    const files = there ? yield* fs.readDirectory(folder) : []
+    return { stopped, home, folder, files, there }
+  }, Effect.scoped)
+)
 
 const started = (w: MutableRef.MutableRef<World>) =>
   A.filter(w.current.log, (entry) => Str.startsWith("ask: ")(entry) || Str.startsWith("hand: ")(entry))

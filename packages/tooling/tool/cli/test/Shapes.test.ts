@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import { helpersNotDual, mutableProperties } from "../src/commands/Laws/internal/shapesCode.ts"
@@ -18,6 +19,7 @@ import {
   readonlySentence,
   readonlySpec
 } from "../src/commands/Laws/Shapes.check.ts"
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -52,15 +54,24 @@ declare module "some-library" { interface Options { set: boolean } }
 
 // The law, in a repository whose main holds what `inTree` wrote, with an empty ledger for each law unless the tree has
 // its own.
-const inRepository = Effect.fn("inRepository")(function* (law: typeof dualHelpers, sentence: typeof dualSentence) {
-  const repo = yield* Repo
-  for (const ledger of [dualSpec.ledger, readonlySpec.ledger]) {
-    if (!(yield* repo.exists(repo.join(repo.root, ledger)))) yield* repo.write(repo.join(repo.root, ledger), json({}))
-  }
-  yield* onMain()
-  const found = yield* law
-  return printed(render(sentence)(found))
-})
+const inRepository: {
+  (sentence: typeof dualSentence): (self: typeof dualHelpers) => Effect.Effect<ReadonlyArray<string>, RepoError, Repo>
+  (self: typeof dualHelpers, sentence: typeof dualSentence): Effect.Effect<ReadonlyArray<string>, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("inRepository")(function* (
+    law: typeof dualHelpers,
+    sentence: typeof dualSentence
+  ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+    const repo = yield* Repo
+    for (const ledger of [dualSpec.ledger, readonlySpec.ledger]) {
+      if (!(yield* repo.exists(repo.join(repo.root, ledger)))) yield* repo.write(repo.join(repo.root, ledger), json({}))
+    }
+    yield* onMain()
+    const found = yield* law
+    return printed(render(sentence)(found))
+  })
+)
 
 describe("laws dual and readonly", () => {
   it("reads a declared helper that takes its subject last, and nothing else", () => {

@@ -11,10 +11,12 @@ import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "./Cli.errors.ts"
 import { Repo } from "./Repo.service.ts"
 import { err, out } from "./Report.schema.ts"
 import type { Line } from "./Report.schema.ts"
@@ -424,66 +426,81 @@ export const repaired =
  *
  * @category rules
  */
-export const settle = Effect.fn("Sync.settle")(function* (
-  options: { readonly command: string; readonly repair: string; readonly mode: Mode },
-  plan: Plan
-) {
-  const repo = yield* Repo
-  const drifts = A.sort(plan.drifts, byPlace)
-  const files = R.toEntries(A.groupBy(drifts, (drift) => drift.file))
-  const unrepaired = A.map(plan.problems, (problem): SyncFinding =>
-    SyncFinding.cases.Unrepaired.make({ file: problem.file, message: problem.message })
-  )
-  const refusal = SyncFinding.cases.Refused.make({
-    command: options.command,
-    places: options.mode === "check" ? drifts.length : 0,
-    problems: unrepaired.length,
-    repair: options.repair
-  })
-  const at = (drift: Drift) => ({
-    file: drift.file,
-    line: drift.line,
-    what: drift.what,
-    found: drift.found,
-    expected: drift.expected
-  })
+export const settle: {
+  (
+    plan: Plan
+  ): (self: {
+    readonly command: string
+    readonly repair: string
+    readonly mode: Mode
+  }) => Effect.Effect<ReadonlyArray<SyncFinding>, RepoError, Repo>
+  (
+    self: { readonly command: string; readonly repair: string; readonly mode: Mode },
+    plan: Plan
+  ): Effect.Effect<ReadonlyArray<SyncFinding>, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("Sync.settle")(function* (
+    options: { readonly command: string; readonly repair: string; readonly mode: Mode },
+    plan: Plan
+  ): Effect.fn.Return<ReadonlyArray<SyncFinding>, RepoError, Repo> {
+    const repo = yield* Repo
+    const drifts = A.sort(plan.drifts, byPlace)
+    const files = R.toEntries(A.groupBy(drifts, (drift) => drift.file))
+    const unrepaired = A.map(plan.problems, (problem): SyncFinding =>
+      SyncFinding.cases.Unrepaired.make({ file: problem.file, message: problem.message })
+    )
+    const refusal = SyncFinding.cases.Refused.make({
+      command: options.command,
+      places: options.mode === "check" ? drifts.length : 0,
+      problems: unrepaired.length,
+      repair: options.repair
+    })
+    const at = (drift: Drift) => ({
+      file: drift.file,
+      line: drift.line,
+      what: drift.what,
+      found: drift.found,
+      expected: drift.expected
+    })
 
-  if (options.mode === "check") {
-    if (drifts.length === 0 && unrepaired.length === 0) {
-      return A.of<SyncFinding>(SyncFinding.cases.Agrees.make({ command: options.command, checked: plan.checked }))
+    if (options.mode === "check") {
+      if (drifts.length === 0 && unrepaired.length === 0) {
+        return A.of<SyncFinding>(SyncFinding.cases.Agrees.make({ command: options.command, checked: plan.checked }))
+      }
+      return A.flatten<ReadonlyArray<ReadonlyArray<SyncFinding>>>([
+        [refusal],
+        A.map(drifts, (drift) => SyncFinding.cases.Differs.make(at(drift))),
+        unrepaired
+      ])
     }
+
+    if (options.mode === "write") {
+      yield* Effect.forEach(
+        files,
+        Effect.fnUntraced(function* ([file, own]) {
+          const absolute = repo.join(repo.root, file)
+          const text = yield* repo.text(absolute)
+          yield* repo.write(absolute, repaired(own)(text))
+        }),
+        { concurrency: 1, discard: true }
+      )
+    }
+    const summary =
+      options.mode === "write"
+        ? SyncFinding.cases.Wrote.make({ command: options.command, places: drifts.length, files: files.length })
+        : SyncFinding.cases.WouldWrite.make({ command: options.command, places: drifts.length, files: files.length })
     return A.flatten<ReadonlyArray<ReadonlyArray<SyncFinding>>>([
-      [refusal],
-      A.map(drifts, (drift) => SyncFinding.cases.Differs.make(at(drift))),
+      drifts.length === 0 && unrepaired.length === 0
+        ? [SyncFinding.cases.Agrees.make({ command: options.command, checked: plan.checked })]
+        : drifts.length === 0
+          ? []
+          : [summary],
+      A.map(drifts, (drift) =>
+        options.mode === "write" ? SyncFinding.cases.Written.make(at(drift)) : SyncFinding.cases.Pending.make(at(drift))
+      ),
+      unrepaired.length === 0 ? [] : [refusal],
       unrepaired
     ])
-  }
-
-  if (options.mode === "write") {
-    yield* Effect.forEach(
-      files,
-      Effect.fnUntraced(function* ([file, own]) {
-        const absolute = repo.join(repo.root, file)
-        const text = yield* repo.text(absolute)
-        yield* repo.write(absolute, repaired(own)(text))
-      }),
-      { concurrency: 1, discard: true }
-    )
-  }
-  const summary =
-    options.mode === "write"
-      ? SyncFinding.cases.Wrote.make({ command: options.command, places: drifts.length, files: files.length })
-      : SyncFinding.cases.WouldWrite.make({ command: options.command, places: drifts.length, files: files.length })
-  return A.flatten<ReadonlyArray<ReadonlyArray<SyncFinding>>>([
-    drifts.length === 0 && unrepaired.length === 0
-      ? [SyncFinding.cases.Agrees.make({ command: options.command, checked: plan.checked })]
-      : drifts.length === 0
-        ? []
-        : [summary],
-    A.map(drifts, (drift) =>
-      options.mode === "write" ? SyncFinding.cases.Written.make(at(drift)) : SyncFinding.cases.Pending.make(at(drift))
-    ),
-    unrepaired.length === 0 ? [] : [refusal],
-    unrepaired
-  ])
-})
+  })
+)

@@ -43,13 +43,14 @@
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -739,175 +740,190 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
  * @param exempt The files that keep places on purpose: the command passes `exemptions`. It has no default, so a test
  *   in a made-up tree says which it means and is not failed for a file of this repository that its tree lacks.
  */
-export const defaults = Effect.fn("Defaults.defaults")(function* (
-  write: boolean,
-  only: ReadonlyArray<string>,
-  exempt: ReadonlyArray<DefaultsExemption>
-) {
-  const repo = yield* Repo
-  const git = (pathspec: ReadonlyArray<string>) =>
-    repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", ...pathspec], { cwd: repo.root })
-  const listed = yield* git(["--", ...ownCode])
-  const vendored = yield* git(["--", ":(glob)packages/**/vendor.json"])
-  // A list git could not give is not an empty list: nothing was checked, and the law says so.
-  if (listed.code !== 0 || vendored.code !== 0) {
-    return A.make<[DefaultsFinding, DefaultsFinding]>(
-      DefaultsFinding.cases.Refused.make({ broken: false }),
-      DefaultsFinding.cases.Unlisted.make({ why: Str.trim(listed.code !== 0 ? listed.stderr : vendored.stderr) })
-    )
-  }
-  if (write && A.isReadonlyArrayNonEmpty(only)) return A.of<DefaultsFinding>(DefaultsFinding.cases.NoWrite.make({}))
-  const inScope = scopeOf(Str.split("\0")(listed.stdout), Str.split("\0")(vendored.stdout))
-  // A named file is read as the caller wrote it: from the root, from the folder the command runs in, or in full.
-  const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
-  const present = yield* Effect.filter(inScope, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })
-  const files = A.isReadonlyArrayNonEmpty(asked) ? A.filter(present, (file) => A.contains(asked, file)) : present
-  const baselinePath = repo.join(repo.root, baselineFile)
-  const kept = yield* repo.exists(baselinePath)
-  const stored = kept ? yield* Effect.asSome(repo.json(DefaultsBaseline)(baselinePath)) : O.none()
-  const baseline = O.match(stored, { onNone: () => ({}), onSome: (one) => one.files })
-  // A baseline written before the reader counted more holds numbers of fewer things: every file would be over it for
-  // code nobody touched. `--write` records the tree anew, as it does with no baseline, and until then the run says so.
-  const stale = O.exists(stored, (one) => !readsAsNow(one.reads))
-  // The base is read once: the whole tree's run holds the baseline against it, and every run follows a file renamed
-  // since, so a file moved with `git mv` keeps its line's allowance and `--write` moves the line.
-  const base: AtBase = kept
-    ? yield* atBase(baselineFile, present)
-    : { problem: O.none(), text: O.none(), renamed: {}, retaken: {}, commit: O.none() }
-  // Given files, the law leaves the baseline to the run over the whole tree.
-  const against: ReadonlyArray<DefaultsFinding.Ledger> =
-    !kept || A.isReadonlyArrayNonEmpty(only)
-      ? []
-      : !stale
-        ? yield* againstMain({ now: baseline, write, base, inScope, present })
-        : write
-          ? []
-          : [
-              Said.make({
-                said: `${baselineFile} was written before the law counted what it counts now (${A.join(whatIsCounted, ", ")}): bun run beep laws defaults --write records the tree anew`,
-                grew: false
-              })
-            ]
-  const isExempt = (file: string, kind: DefaultsKind): boolean =>
-    A.some(exempt, (one) => one.file === file && A.contains(one.kinds, kind))
-  // An exemption outlives its file only by mistake, and a new file at that path would inherit it.
-  // Held against the files that are there, not git's list: a file deleted and not yet staged is still in the index.
-  const orphaned = A.isReadonlyArrayNonEmpty(only)
-    ? []
-    : A.map(
-        A.filter(exempt, (one) => !A.contains(files, one.file)),
-        (one) =>
-          `${one.file}  is named in the law's exemptions but is not a file the law reads: take it off the list (Defaults.check.ts)`
+export const defaults: {
+  (
+    only: ReadonlyArray<string>,
+    exempt: ReadonlyArray<DefaultsExemption>
+  ): (self: boolean) => Effect.Effect<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo>
+  (
+    self: boolean,
+    only: ReadonlyArray<string>,
+    exempt: ReadonlyArray<DefaultsExemption>
+  ): Effect.Effect<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo>
+} = dual(
+  3,
+  Effect.fn("Defaults.defaults")(function* (
+    write: boolean,
+    only: ReadonlyArray<string>,
+    exempt: ReadonlyArray<DefaultsExemption>
+  ): Effect.fn.Return<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo> {
+    const repo = yield* Repo
+    const git = (pathspec: ReadonlyArray<string>) =>
+      repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", ...pathspec], { cwd: repo.root })
+    const listed = yield* git(["--", ...ownCode])
+    const vendored = yield* git(["--", ":(glob)packages/**/vendor.json"])
+    // A list git could not give is not an empty list: nothing was checked, and the law says so.
+    if (listed.code !== 0 || vendored.code !== 0) {
+      return A.make<[DefaultsFinding, DefaultsFinding]>(
+        DefaultsFinding.cases.Refused.make({ broken: false }),
+        DefaultsFinding.cases.Unlisted.make({ why: Str.trim(listed.code !== 0 ? listed.stderr : vendored.stderr) })
       )
-  const read = yield* Effect.forEach(
-    files,
-    (file) =>
-      Effect.map(repo.text(repo.join(repo.root, file)), (source) => {
-        const one = readDefaults({ file, source })
-        return { file, unread: one.unread, found: A.filter(one.found, (place) => !isExempt(file, place.kind)) }
-      }),
-    { concurrency: 1 }
-  )
-  const unread = A.flatMap(read, (one) =>
-    O.match(one.unread, {
-      onNone: () => [],
-      onSome: (why) => [DefaultsFinding.cases.Unread.make({ file: one.file, why })]
-    })
-  )
-  const counted = A.map(read, (one) => ({
-    ...one,
-    count: countOf(one.found),
-    // A file the baseline names holds to its line; a renamed one to its old name's (atBase keeps only a move whose old
-    // name the law lists no file at); any other may hold none.
-    may: O.match(
-      O.orElse(R.get(baseline, one.file), () =>
-        O.flatMap(R.get(base.renamed, one.file), (was) => R.get(baseline, was))
-      ),
-      { onNone: () => none, onSome: identity }
-    )
-  }))
-  // The first `--write`, with no baseline file yet, records the tree as it stands: nothing can be over nothing kept.
-  const starting = write && (!kept || stale)
-  const over = starting ? [] : A.filter(counted, (one) => A.some(A.zip(one.count, one.may), ([now, may]) => now > may))
-  const problems = yield* Effect.forEach(
-    over,
-    Effect.fnUntraced(function* (one) {
-      // What the file held when it was last committed says which places are new; a file never committed has none.
-      const committed = yield* repo.run("git", ["show", `HEAD:${one.file}`], { cwd: repo.root })
-      const before = committed.code === 0 ? readDefaults({ file: one.file, source: committed.stdout }).found : []
-      const overs = A.flatMap(A.zip(kinds, A.zip(one.count, one.may)), ([kind, [now, may]]) => {
-        if (now <= may) return []
-        const ofKind = A.filter(one.found, (place) => place.kind === kind)
-        const fresh = added(
-          ofKind,
-          A.filter(before, (place) => place.kind === kind)
+    }
+    if (write && A.isReadonlyArrayNonEmpty(only)) return A.of<DefaultsFinding>(DefaultsFinding.cases.NoWrite.make({}))
+    const inScope = scopeOf(Str.split("\0")(listed.stdout), Str.split("\0")(vendored.stdout))
+    // A named file is read as the caller wrote it: from the root, from the folder the command runs in, or in full.
+    const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
+    const present = yield* Effect.filter(inScope, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })
+    const files = A.isReadonlyArrayNonEmpty(asked) ? A.filter(present, (file) => A.contains(asked, file)) : present
+    const baselinePath = repo.join(repo.root, baselineFile)
+    const kept = yield* repo.exists(baselinePath)
+    const stored = kept ? yield* Effect.asSome(repo.json(DefaultsBaseline)(baselinePath)) : O.none()
+    const baseline = O.match(stored, { onNone: () => ({}), onSome: (one) => one.files })
+    // A baseline written before the reader counted more holds numbers of fewer things: every file would be over it for
+    // code nobody touched. `--write` records the tree anew, as it does with no baseline, and until then the run says so.
+    const stale = O.exists(stored, (one) => !readsAsNow(one.reads))
+    // The base is read once: the whole tree's run holds the baseline against it, and every run follows a file renamed
+    // since, so a file moved with `git mv` keeps its line's allowance and `--write` moves the line.
+    const base: AtBase = kept
+      ? yield* atBase(baselineFile, present)
+      : { problem: O.none(), text: O.none(), renamed: {}, retaken: {}, commit: O.none() }
+    // Given files, the law leaves the baseline to the run over the whole tree.
+    const against: ReadonlyArray<DefaultsFinding.Ledger> =
+      !kept || A.isReadonlyArrayNonEmpty(only)
+        ? []
+        : !stale
+          ? yield* againstMain({ now: baseline, write, base, inScope, present })
+          : write
+            ? []
+            : [
+                Said.make({
+                  said: `${baselineFile} was written before the law counted what it counts now (${A.join(whatIsCounted, ", ")}): bun run beep laws defaults --write records the tree anew`,
+                  grew: false
+                })
+              ]
+    const isExempt = (file: string, kind: DefaultsKind): boolean =>
+      A.some(exempt, (one) => one.file === file && A.contains(one.kinds, kind))
+    // An exemption outlives its file only by mistake, and a new file at that path would inherit it.
+    // Held against the files that are there, not git's list: a file deleted and not yet staged is still in the index.
+    const orphaned = A.isReadonlyArrayNonEmpty(only)
+      ? []
+      : A.map(
+          A.filter(exempt, (one) => !A.contains(files, one.file)),
+          (one) =>
+            `${one.file}  is named in the law's exemptions but is not a file the law reads: take it off the list (Defaults.check.ts)`
         )
-        const said: ReadonlyArray<DefaultsPlace> = A.isReadonlyArrayNonEmpty(fresh) ? fresh : ofKind
-        return A.prepend<DefaultsFinding, DefaultsFinding>(
-          A.map(said, (place) =>
-            DefaultsFinding.cases.At.make({ place: `${one.file}:${place.line}`, code: place.code })
-          ),
-          DefaultsFinding.cases.Over.make({ file: one.file, kind, now, may, test: isTest(one.file) })
-        )
-      })
-      // A move whose old name the law lists a file at again lends it nothing, and the reader is told why while git sees
-      // the move (once the file at the old name is staged it sees no move but a new file, and lends nothing
-      // either). A moved file with a line of its own is held to that line, and the move is not what it is over.
-      const retaken = O.filter(R.get(base.retaken, one.file), () => !R.has(baseline, one.file))
-      return O.match(retaken, {
-        onNone: () => overs,
-        onSome: (old) =>
-          A.prepend<DefaultsFinding, DefaultsFinding>(
-            overs,
-            Said.make({
-              said: `${one.file}  was moved from ${old}, and a file is at ${old} again, which keeps that name's line, so this one may hold none`,
-              grew: false
-            })
-          )
-      })
-    }),
-    { concurrency: 1 }
-  )
-  const places = A.flatten(problems)
-  const failures = A.flatten<ReadonlyArray<ReadonlyArray<DefaultsFinding>>>([
-    against,
-    A.map(orphaned, (said) => Said.make({ said, grew: false })),
-    unread,
-    places
-  ])
-  if (A.isReadonlyArrayNonEmpty(failures)) {
-    return A.prepend<DefaultsFinding, DefaultsFinding>(
-      failures,
-      DefaultsFinding.cases.Refused.make({
-        broken: A.isReadonlyArrayNonEmpty(places) || A.some(against, (one) => one.grew)
-      })
-    )
-  }
-  const holding = A.filter(counted, (one) => A.some(one.count, (count) => count > 0))
-  if (write) {
-    const lines = yield* Effect.forEach(
-      A.sortWith(
-        holding,
-        (one) => one.file,
-        (a, b) => (a < b ? -1 : a > b ? 1 : 0)
-      ),
-      (one) => Effect.map(encodeKey(one.file), (key) => `    ${key}: [${A.join(A.map(one.count, String), ", ")}]`),
+    const read = yield* Effect.forEach(
+      files,
+      (file) =>
+        Effect.map(repo.text(repo.join(repo.root, file)), (source) => {
+          const one = readDefaults({ file, source })
+          return { file, unread: one.unread, found: A.filter(one.found, (place) => !isExempt(file, place.kind)) }
+        }),
       { concurrency: 1 }
     )
-    const reads = yield* Effect.forEach(whatIsCounted, (one) => encodeKey(one), { concurrency: 1 })
-    const body = A.isArrayNonEmpty(lines) ? `{\n${A.join(lines, ",\n")}\n  }` : "{}"
-    yield* repo.write(
-      baselinePath,
-      `{\n  "counts": ["fallback", "absence", "unwrap", "normalise"],\n  "reads": [\n    ${A.join(reads, ",\n    ")}\n  ],\n  "files": ${body}\n}\n`
+    const unread = A.flatMap(read, (one) =>
+      O.match(one.unread, {
+        onNone: () => [],
+        onSome: (why) => [DefaultsFinding.cases.Unread.make({ file: one.file, why })]
+      })
     )
-    return A.of<DefaultsFinding>(DefaultsFinding.cases.Wrote.make({ files: holding.length }))
-  }
-  const below = A.filter(counted, (one) => A.some(A.zip(one.count, one.may), ([now, may]) => now < may)).length
-  const clean = DefaultsFinding.cases.Clean.make({
-    files: files.length,
-    held: A.reduce(counted, none, (total, one) => sum(total, one.count))
+    const counted = A.map(read, (one) => ({
+      ...one,
+      count: countOf(one.found),
+      // A file the baseline names holds to its line; a renamed one to its old name's (atBase keeps only a move whose old
+      // name the law lists no file at); any other may hold none.
+      may: O.match(
+        O.orElse(R.get(baseline, one.file), () =>
+          O.flatMap(R.get(base.renamed, one.file), (was) => R.get(baseline, was))
+        ),
+        { onNone: () => none, onSome: identity }
+      )
+    }))
+    // The first `--write`, with no baseline file yet, records the tree as it stands: nothing can be over nothing kept.
+    const starting = write && (!kept || stale)
+    const over = starting
+      ? []
+      : A.filter(counted, (one) => A.some(A.zip(one.count, one.may), ([now, may]) => now > may))
+    const problems = yield* Effect.forEach(
+      over,
+      Effect.fnUntraced(function* (one) {
+        // What the file held when it was last committed says which places are new; a file never committed has none.
+        const committed = yield* repo.run("git", ["show", `HEAD:${one.file}`], { cwd: repo.root })
+        const before = committed.code === 0 ? readDefaults({ file: one.file, source: committed.stdout }).found : []
+        const overs = A.flatMap(A.zip(kinds, A.zip(one.count, one.may)), ([kind, [now, may]]) => {
+          if (now <= may) return []
+          const ofKind = A.filter(one.found, (place) => place.kind === kind)
+          const fresh = added(
+            ofKind,
+            A.filter(before, (place) => place.kind === kind)
+          )
+          const said: ReadonlyArray<DefaultsPlace> = A.isReadonlyArrayNonEmpty(fresh) ? fresh : ofKind
+          return A.prepend<DefaultsFinding, DefaultsFinding>(
+            A.map(said, (place) =>
+              DefaultsFinding.cases.At.make({ place: `${one.file}:${place.line}`, code: place.code })
+            ),
+            DefaultsFinding.cases.Over.make({ file: one.file, kind, now, may, test: isTest(one.file) })
+          )
+        })
+        // A move whose old name the law lists a file at again lends it nothing, and the reader is told why while git sees
+        // the move (once the file at the old name is staged it sees no move but a new file, and lends nothing
+        // either). A moved file with a line of its own is held to that line, and the move is not what it is over.
+        const retaken = O.filter(R.get(base.retaken, one.file), () => !R.has(baseline, one.file))
+        return O.match(retaken, {
+          onNone: () => overs,
+          onSome: (old) =>
+            A.prepend<DefaultsFinding, DefaultsFinding>(
+              overs,
+              Said.make({
+                said: `${one.file}  was moved from ${old}, and a file is at ${old} again, which keeps that name's line, so this one may hold none`,
+                grew: false
+              })
+            )
+        })
+      }),
+      { concurrency: 1 }
+    )
+    const places = A.flatten(problems)
+    const failures = A.flatten<ReadonlyArray<ReadonlyArray<DefaultsFinding>>>([
+      against,
+      A.map(orphaned, (said) => Said.make({ said, grew: false })),
+      unread,
+      places
+    ])
+    if (A.isReadonlyArrayNonEmpty(failures)) {
+      return A.prepend<DefaultsFinding, DefaultsFinding>(
+        failures,
+        DefaultsFinding.cases.Refused.make({
+          broken: A.isReadonlyArrayNonEmpty(places) || A.some(against, (one) => one.grew)
+        })
+      )
+    }
+    const holding = A.filter(counted, (one) => A.some(one.count, (count) => count > 0))
+    if (write) {
+      const lines = yield* Effect.forEach(
+        A.sortWith(
+          holding,
+          (one) => one.file,
+          (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+        ),
+        (one) => Effect.map(encodeKey(one.file), (key) => `    ${key}: [${A.join(A.map(one.count, String), ", ")}]`),
+        { concurrency: 1 }
+      )
+      const reads = yield* Effect.forEach(whatIsCounted, (one) => encodeKey(one), { concurrency: 1 })
+      const body = A.isArrayNonEmpty(lines) ? `{\n${A.join(lines, ",\n")}\n  }` : "{}"
+      yield* repo.write(
+        baselinePath,
+        `{\n  "counts": ["fallback", "absence", "unwrap", "normalise"],\n  "reads": [\n    ${A.join(reads, ",\n    ")}\n  ],\n  "files": ${body}\n}\n`
+      )
+      return A.of<DefaultsFinding>(DefaultsFinding.cases.Wrote.make({ files: holding.length }))
+    }
+    const below = A.filter(counted, (one) => A.some(A.zip(one.count, one.may), ([now, may]) => now < may)).length
+    const clean = DefaultsFinding.cases.Clean.make({
+      files: files.length,
+      held: A.reduce(counted, none, (total, one) => sum(total, one.count))
+    })
+    return below > 0
+      ? A.make<[DefaultsFinding, DefaultsFinding]>(clean, DefaultsFinding.cases.Below.make({ files: below }))
+      : A.of<DefaultsFinding>(clean)
   })
-  return below > 0
-    ? A.make<[DefaultsFinding, DefaultsFinding]>(clean, DefaultsFinding.cases.Below.make({ files: below }))
-    : A.of<DefaultsFinding>(clean)
-})
+)

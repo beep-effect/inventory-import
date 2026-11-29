@@ -37,7 +37,7 @@
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
@@ -445,13 +445,19 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* () {
     return A.some(siblings, (entry) => entry.path === path && !entry.directory)
   })
   // The file a relative import names, or none.
-  const target = Effect.fnUntraced(function* (from: string, specifier: string) {
-    const base = repo.resolve(repo.dirname(from), pathOf(specifier))
-    for (const candidate of candidatesOf(base)) {
-      if (yield* isFile(candidate)) return O.some(candidate)
-    }
-    return O.none<string>()
-  })
+  const target: {
+    (specifier: string): (self: string) => Effect.Effect<O.Option<string>, RepoError>
+    (self: string, specifier: string): Effect.Effect<O.Option<string>, RepoError>
+  } = dual(
+    2,
+    Effect.fnUntraced(function* (from: string, specifier: string): Effect.fn.Return<O.Option<string>, RepoError> {
+      const base = repo.resolve(repo.dirname(from), pathOf(specifier))
+      for (const candidate of candidatesOf(base)) {
+        if (yield* isFile(candidate)) return O.some(candidate)
+      }
+      return O.none<string>()
+    })
+  )
   // The files one file imports, and the relative imports that name no file.
   const importsOf = Effect.fnUntraced(function* (file: string) {
     const nothing: Imported = { found: [], unresolved: [] }
