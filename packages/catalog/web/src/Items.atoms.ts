@@ -80,7 +80,7 @@ const correctAddress = (asked: ItemsQuestion["query"], pageCount: O.Option<numbe
   if (window.location.pathname !== "/items") return
   const next = new URLSearchParams(window.location.search)
   const before = next.toString()
-  if (!itemPageSizes.some((size) => size === asked.perPage)) next.delete("perPage")
+  if (!A.some(itemPageSizes, (size) => size === asked.perPage)) next.delete("perPage")
   O.map(
     O.filter(pageCount, (pageCount) => asked.page > Math.max(1, pageCount)),
     (pageCount) => {

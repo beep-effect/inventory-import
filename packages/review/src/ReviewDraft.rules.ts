@@ -46,7 +46,7 @@ import * as S from "effect/Schema"
 import * as R from "effect/Record"
 import { $ReviewId } from "./internal/identity.ts"
 
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import { gathered, mixedOf, variantsOf, waitingGroups } from "./internal/draft/groups.ts"
 import type { Gathered } from "./internal/draft/groups.ts"
 import { decidedByPerson, leaveOut, rowName, viewRows } from "./internal/draft/standing.ts"
@@ -162,7 +162,7 @@ export function appliedGroups(views: ReadonlyArray<RowView>): ReadonlyArray<FixG
       else MutableHashMap.set(found, id, gathered({ fix, rowId: view.row.id, from: mark.from }))
     }
   }
-  return [...found].map(([id, group]) => ({
+  return A.map(A.fromIterable(found), ([id, group]) => ({
     id,
     kind: group.fix.kind,
     column: group.fix.column,
@@ -413,8 +413,8 @@ const travel = (state: ReviewState, way: "undo" | "redo"): Outcome => {
       return {
         state:
           way === "undo"
-            ? { decisions, undo: state.undo.slice(0, -1), redo: [...state.redo, mirror] }
-            : { decisions, undo: [...state.undo, mirror], redo: state.redo.slice(0, -1) },
+            ? { decisions, undo: A.dropRight(state.undo, 1), redo: [...state.redo, mirror] }
+            : { decisions, undo: [...state.undo, mirror], redo: A.dropRight(state.redo, 1) },
         label: `${way === "undo" ? "Undone" : "Redone"}: ${step.label}`,
         changed: [...HashMap.keys(step.before)],
         focus: step.focus,
@@ -427,7 +427,7 @@ const travel = (state: ReviewState, way: "undo" | "redo"): Outcome => {
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 const without = (list: ReadonlyArray<string>, item: string): ReadonlyArray<string> =>
-  list.filter((entry) => entry !== item)
+  A.filter(list, (entry) => entry !== item)
 
 /**
  * How many of a row's rivals its keep leaves out: the ones on screen that are not left out already and that nobody
@@ -481,7 +481,7 @@ const decide: {
     fixable: input.fixable,
     rejects: input.rejects
   })
-  const byId = MutableHashMap.fromIterable(views.map((view) => [view.row.id, view] as const))
+  const byId = MutableHashMap.fromIterable(A.map(views, (view) => [view.row.id, view] as const))
   const decisionOf = (rowId: string): O.Option<RowDecision> => HashMap.get(state.decisions, rowId)
   const next = MutableHashMap.empty<string, RowDecision>()
   // What the press did to each row it wrote, and the rows in the order it first wrote them.
@@ -497,7 +497,7 @@ const decide: {
     if (view.status !== "needs" || O.isNone(proposed)) return
     const fix = proposed.value
     const decision = decisionOf(view.row.id)
-    const wasApplied = view.row.applied.some((applied) => applied.column === fix.column)
+    const wasApplied = A.some(view.row.applied, (applied) => applied.column === fix.column)
     set(
       view.row.id,
       O.match(decision, {
@@ -526,13 +526,13 @@ const decide: {
   if (MutableHashMap.isEmpty(next)) return unchanged(state)
   const changes = [...next]
   const decisions = HashMap.setMany(state.decisions, changes)
-  const before = HashMap.fromIterable(changes.map(([rowId]) => [rowId, decisionOf(rowId)] as const))
+  const before = HashMap.fromIterable(A.map(changes, ([rowId]) => [rowId, decisionOf(rowId)] as const))
   const step: UndoStep = { label, before, focus: O.orElse(focus, () => O.fromUndefinedOr(changes[0]?.[0])) }
   // A new decision starts a new future: what was taken back can no longer be redone.
   return {
     state: { decisions, undo: [...state.undo, step], redo: [] },
     label,
-    changed: changes.map(([rowId]) => rowId),
+    changed: A.map(changes, ([rowId]) => rowId),
     focus: O.none(),
     written: A.getSomes(
       A.map(order, (row) =>
@@ -580,7 +580,7 @@ export function act(input: ActInput): Outcome {
         )
         if (O.isNone(group)) return ""
         for (const rowId of group.value.rowIds) {
-          if (except.includes(rowId)) continue
+          if (A.contains(except, rowId)) continue
           O.map(d.viewOf(rowId), d.accept)
         }
         return `${plural(d.written(), "fix", "fixes")} accepted`
@@ -613,7 +613,7 @@ export function act(input: ActInput): Outcome {
         if (O.isNone(foundGroup)) return ""
         const group = foundGroup.value
         for (const rowId of group.rowIds) {
-          if (except.includes(rowId)) continue
+          if (A.contains(except, rowId)) continue
           const foundView = d.viewOf(rowId)
           if (O.isNone(foundView)) continue
           const view = foundView.value
@@ -849,24 +849,29 @@ export function primary(input: {
 
 /** "Needs you 6, Left out 2": the counts that are not zero, each under the word its tab says. */
 const tabTally = (counts: Counts, words: ReviewWords): string =>
-  [
-    [words.needs, counts.needs],
-    [words.cannot, counts.cannot],
-    [words.out, counts.out],
-    [words.stored, counts.stored]
-  ]
-    .filter(([, n]) => n !== 0)
-    .map(([word, n]) => `${word} ${n}`)
-    .join(", ")
+  pipe(
+    [
+      [words.needs, counts.needs],
+      [words.cannot, counts.cannot],
+      [words.out, counts.out],
+      [words.stored, counts.stored]
+    ],
+    A.filter(([, n]) => n !== 0),
+    A.map(([word, n]) => `${word} ${n}`),
+    A.join(", ")
+  )
 
 /** The status line beside the button: what will not be imported, or that everything will. */
-export function heldLine(counts: Counts, words: ReviewWords): string {
+export const heldLine = dual<
+  (words: ReviewWords) => (counts: Counts) => string,
+  (counts: Counts, words: ReviewWords) => string
+>(2, (counts, words) => {
   if (counts.total === 0) return ""
   const held = counts.needs + counts.cannot + counts.out
   if (held === 0) return counts.stored === 0 ? `All ${counts.total} ${ReviewText.word(words.ready)}` : ""
   // Every row that is not imported is in the number, the ones already there too: it is the download's count.
   return `${held + counts.stored} won't be imported: ${tabTally(counts, words)}`
-}
+})
 
 /** The sentence in the confirm step: what will not be written, and why. 25 words at most. */
 export function confirmLine(input: {
@@ -891,7 +896,7 @@ export function result(input: {
   for (const view of input.views) {
     if (view.status === "ready") {
       const changes: Array<ImportChange> = []
-      for (const [column, mark] of Object.entries(view.marks)) {
+      for (const [column, mark] of R.toEntries(view.marks)) {
         if (!isCellMarkApplied(mark) || mark.from === mark.to) continue
         const person = mark.by === "you"
         changes.push(

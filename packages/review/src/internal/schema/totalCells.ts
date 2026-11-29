@@ -73,7 +73,7 @@ const completeSource = (
 ): Completed => {
   const cells = Completed.make(source)
   Object.setPrototypeOf(cells, null)
-  for (const column of columns) if (!Object.hasOwn(cells, column.id)) Object.assign(cells, { [column.id]: "" })
+  for (const column of columns) if (!R.has<string, string>(cells, column.id)) Object.assign(cells, { [column.id]: "" })
   completed.add(cells)
   completedSources.set(source, { columns, cells })
   return cells
