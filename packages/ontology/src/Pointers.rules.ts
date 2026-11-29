@@ -264,7 +264,7 @@ const literalsOf = (ast: SchemaAST.AST): O.Option<ReadonlyArray<string>> => {
       SchemaAST.isLiteral(member) && P.isString(member.literal) ? O.some(member.literal) : O.none()
     )
   )
-  return literals.length === ast.types.length && literals.length > 0 ? O.some(literals) : O.none()
+  return literals.length === ast.types.length && A.isReadonlyArrayNonEmpty(literals) ? O.some(literals) : O.none()
 }
 
 const fieldMarks = (ast: SchemaAST.AST): ReadonlyArray<FieldMark> =>
@@ -461,7 +461,7 @@ const recordFindings = (context: Context, entry: string, schema: S.Top): Readonl
   }
   const record = own.value
   const nodes = fieldNodes(schema.ast)
-  if (nodes.length === 0) {
+  if (A.isReadonlyArrayEmpty(nodes)) {
     return [finding("P2", entry, none, "the record has no fields: it is no struct and no class over one")]
   }
   // The subject's id field names the same class as the record's annotation, so a retired class is one finding.
@@ -720,7 +720,7 @@ const collectionFindings = (context: Context, entry: CollectionEntry, schema: S.
   const ast = schema.ast
   const holds =
     SchemaAST.isArrays(ast) &&
-    ast.elements.length === 0 &&
+    A.isReadonlyArrayEmpty(ast.elements) &&
     ast.rest.length === 1 &&
     O.match(A.head(ast.rest), { onNone: () => false, onSome: (rest) => rest === element.value.ast })
   return holds ? [] : [finding("P12", key, O.none(), `the collection is not an array of ${entry.of} itself`)]

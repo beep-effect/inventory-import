@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 import * as N3 from "n3"
 import { Iri, IriNode, LiteralNode, TextNode, Triple } from "./Graph.schema.ts"
@@ -70,7 +71,7 @@ const nodeOf = (term: N3.Quad["subject"] | N3.Quad["object"]): O.Option<typeof P
   }
   if (term.termType === "Literal") {
     return O.some(
-      term.language === ""
+      Str.isEmpty(term.language)
         ? { kind: "literal", value: term.value, datatype: term.datatype.value }
         : { kind: "text", value: term.value, language: term.language }
     )

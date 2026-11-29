@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -208,7 +209,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
         dropUpload(scope)
       ]).pipe(Effect.orDie)
       // The last statement returns the upload's id only when this batch was the one that finished it.
-      return dropped.length > 0
+      return A.isReadonlyArrayNonEmpty(dropped)
     })
   )
 
@@ -217,7 +218,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
     Effect.fn("Imports.discardUpload")(function* (id: string, actor: Member): Effect.fn.Return<boolean> {
       const scope = { org: actor.organizationId, actor: actor.id, id }
       const [, dropped] = yield* batch([dropUploadChunks(scope), dropUpload(scope)]).pipe(Effect.orDie)
-      return dropped.length > 0
+      return A.isReadonlyArrayNonEmpty(dropped)
     })
   )
 

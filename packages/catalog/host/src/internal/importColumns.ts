@@ -204,7 +204,7 @@ export const columnsOf = (
             dropLists({ org, write: activity })
           ])
           // Only the draft's own update answers a row, and only when this batch was the match.
-          if (A.flatten(answers).length > 0) return "saved" as const
+          if (A.isReadonlyArrayNonEmpty(A.flatten(answers))) return "saved" as const
           if (triesLeft <= 1) return "busy" as const
           return yield* attempt(triesLeft - 1)
         }).pipe(Effect.orDie)

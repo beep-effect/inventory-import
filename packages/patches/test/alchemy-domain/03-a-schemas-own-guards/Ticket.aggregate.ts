@@ -9,6 +9,7 @@
 import * as Domain from "@alchemy.run/domain"
 import { constFalse, constTrue } from "effect/Function"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 /** A ticket was opened under this title. */
 export class Opened extends Domain.Event("Opened", { title: S.String }) {}
@@ -92,7 +93,7 @@ export class Ticket extends Domain.Aggregate("Ticket", {
     // Broken on purpose, by a close: `isAnyOf` of every case, said of a closed ticket.
     ATicketIsNeverClosed: (ticket) => !TicketState.isAnyOf(["Closed"])(ticket),
     // `matchOrElse`, data-last, with `constFalse` as the answer for the one case it names.
-    ATicketIsNeverClosedByNobody: TicketState.matchOrElse({ Closed: (closed) => closed.by !== "" }, constTrue),
+    ATicketIsNeverClosedByNobody: TicketState.matchOrElse({ Closed: (closed) => Str.isNonEmpty(closed.by) }, constTrue),
     // Broken on purpose, by a close: `constFalse` read as anything but no would keep it.
     AnOpenTicketIsTheOnlyKind: TicketState.matchOrElse({ Closed: constFalse }, constTrue)
   },

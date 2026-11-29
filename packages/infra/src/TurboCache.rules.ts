@@ -118,7 +118,7 @@ export const cacheSettingsOf = <Token>(given: {
   ]
   const missing = A.filterMap(absent, ([variable, isAbsent]) => (isAbsent ? Result.succeed(variable) : Result.failVoid))
   if (missing.length === 3) return Result.succeed(O.none())
-  return missing.length === 0
+  return A.isReadonlyArrayEmpty(missing)
     ? Result.succeed(O.all({ api: given.api, read: given.read, write: given.write }))
     : Result.fail(IncompleteCacheSettings.make({ missing }))
 }
