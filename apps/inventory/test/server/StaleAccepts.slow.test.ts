@@ -15,8 +15,9 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
-import { ConfirmRequest, SaveRequest, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"

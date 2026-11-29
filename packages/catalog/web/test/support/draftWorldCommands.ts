@@ -13,8 +13,8 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 import type { Draft, Waiting } from "../../src/Draft.state.ts"
 import { DraftEvent, Side, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"

@@ -18,7 +18,8 @@
     "./MemberAtoms": "./src/Member.atoms.ts",
     "./ConnectionAtoms": "./src/Connection.atoms.ts",
     "./TabAtoms": "./src/Tab.atoms.ts",
-    "./Storage": "./src/Storage.browser.ts"
+    "./Storage": "./src/Storage.browser.ts",
+    "./Locks": "./src/Locks.browser.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

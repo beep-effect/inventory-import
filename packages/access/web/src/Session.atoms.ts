@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -53,7 +54,10 @@ import { $AccessWebId } from "./internal/identity.ts"
 
 const $I = $AccessWebId.create("Session")
 
-const decoder = import("./internal/Session.decode.ts")
+/** The session's reader, asked for as this module loads, beside the first session request. */
+const decoder = Effect.runFork(
+  Effect.tryPromise({ try: () => import("./internal/Session.decode.ts"), catch: (cause) => sessionFailure(cause) })
+)
 
 /** What the app tells the session once, before anything is drawn. */
 type SessionSetup = {
@@ -195,11 +199,9 @@ const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.tryPromis
     (response) => response.ok,
     () => SessionUnreadable.make({})
   ),
-  Effect.flatMap((response) =>
-    Effect.tryPromise({
-      try: () => response.json().then((body: unknown) => decoder.then(({ decodeSession }) => decodeSession(body))),
-      catch: sessionFailure
-    })
+  Effect.flatMap((response) => Effect.tryPromise({ try: () => response.json(), catch: sessionFailure })),
+  Effect.flatMap((body: unknown) =>
+    Effect.flatMap(Fiber.join(decoder), ({ decodeSession }) => Effect.mapError(decodeSession(body), sessionFailure))
   ),
   Effect.tap((answer) => Effect.sync(() => rememberSignedIn(answer.status !== "signed-out")))
 )
