@@ -6,6 +6,10 @@ description: Module taxonomy decisions. No question is open. The answered ones, 
 
 # Decisions
 
+> Frozen on 2026-11-29: this log takes no further entry. A new decision is its own file in the folder `decisions/` beside
+> this file, named `<date>-<slug>.md`; `bun run beep decisions move` moves an entry a branch added here. The reason is in
+> `explorations/merge-conflicts/decisions/2026-11-29-old-logs-frozen.md`.
+
 Open questions are listed first. Each is put to Benjamin with its options, the recommended one first; nothing below
 is decided until he answers, and no recommendation here is his. Answered decisions move under "Answered" with the
 date, the answer and how to reverse it. Where an entry there says the agent placed or decided it, the call is the
