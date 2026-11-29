@@ -34,43 +34,59 @@ export const archive = (parts: ReadonlyArray<Part>): Effect.Effect<Uint8Array> =
   )
 
 /** Workbook fixture inputs with absent XML parts represented as Options after decoding. */
-export const Recipe = S.Struct({
-  sheets: S.Array(
-    S.Struct({
-      name: S.String.annotateKey({ description: "The name recorded for the sheet" }),
-      xml: S.String.annotateKey({ description: "The worksheet XML part as written" }),
-      state: S.Literals(["hidden", "veryHidden"])
-        .annotateKey({ description: "Hidden sheet state; left out for a visible sheet" })
-        .pipe(S.OptionFromOptionalKey)
-    }).annotateKey({ description: "One sheet and its worksheet XML" })
-  ).annotateKey({ description: "Sheets in archive and workbook order" }),
-  sharedStrings: S.String.annotateKey({ description: "Shared text XML part; left out when the archive has none" }).pipe(
-    S.OptionFromOptionalKey
-  ),
-  styles: S.String.annotateKey({ description: "Styles XML part; left out when the archive has none" }).pipe(
-    S.OptionFromOptionalKey
-  ),
-  workbookPr: S.String.annotateKey({
-    description: "Workbook properties XML, including the explicit empty starting text"
-  }),
-  stringsFirst: S.Boolean.annotateKey({ description: "Whether the shared text part precedes worksheet parts" }),
-  namespace: S.String.annotateKey({ description: "The workbook XML namespace" }),
-  extra: S.Array(
-    S.Tuple([
-      S.String.annotateKey({ description: "The extra part path in the archive" }),
-      S.Union([
-        S.String.annotate({ description: "An extra text part" }),
-        S.Uint8Array.annotate({ description: "An extra binary part" })
-      ]).annotateKey({ description: "The exact text or bytes of the extra part" })
-    ]).annotateKey({ description: "One extra archive part" })
-  ).annotateKey({ description: "Additional parts in the requested order" })
-}).annotate({ description: "Hand-built workbook XML parts and explicit archive ordering" })
+export class Recipe extends S.Opaque<Recipe, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sheets: S.Array(
+      S.Struct({
+        name: S.String.annotateKey({ description: "The name recorded for the sheet" }),
+        xml: S.String.annotateKey({ description: "The worksheet XML part as written" }),
+        state: S.Literals(["hidden", "veryHidden"])
+          .annotateKey({ description: "Hidden sheet state; left out for a visible sheet" })
+          .pipe(S.OptionFromOptionalKey)
+      }).annotateKey({ description: "One sheet and its worksheet XML" })
+    ).annotateKey({ description: "Sheets in archive and workbook order" }),
+    sharedStrings: S.String.annotateKey({
+      description: "Shared text XML part; left out when the archive has none"
+    }).pipe(S.OptionFromOptionalKey),
+    styles: S.String.annotateKey({ description: "Styles XML part; left out when the archive has none" }).pipe(
+      S.OptionFromOptionalKey
+    ),
+    workbookPr: S.String.annotateKey({
+      description: "Workbook properties XML, including the explicit empty starting text"
+    }),
+    stringsFirst: S.Boolean.annotateKey({ description: "Whether the shared text part precedes worksheet parts" }),
+    namespace: S.String.annotateKey({ description: "The workbook XML namespace" }),
+    extra: S.Array(
+      S.Tuple([
+        S.String.annotateKey({ description: "The extra part path in the archive" }),
+        S.Union([
+          S.String.annotate({ description: "An extra text part" }),
+          S.Uint8Array.annotate({ description: "An extra binary part" })
+        ]).annotateKey({ description: "The exact text or bytes of the extra part" })
+      ]).annotateKey({ description: "One extra archive part" })
+    ).annotateKey({ description: "Additional parts in the requested order" })
+  }).annotate({ description: "Hand-built workbook XML parts and explicit archive ordering" })
+) {}
 
-/** A fixture recipe after its optional XML parts are decoded. */
-export type Recipe = typeof Recipe.Type
+/** `Recipe` on the wire: the explicit fixture inputs before decoding. */
+export declare namespace Recipe {
+  export interface Encoded {
+    readonly sheets: ReadonlyArray<{
+      readonly name: string
+      readonly xml: string
+      readonly state?: "hidden" | "veryHidden"
+    }>
+    readonly sharedStrings?: string
+    readonly styles?: string
+    readonly workbookPr: string
+    readonly stringsFirst: boolean
+    readonly namespace: string
+    readonly extra: ReadonlyArray<readonly [string, string | Uint8Array]>
+  }
+}
 
 /** The explicit fixture inputs before decoding at the builder boundary. */
-export type RecipeInput = typeof Recipe.Encoded
+export type RecipeInput = Recipe.Encoded
 
 /** Starting arguments for a workbook recipe; each caller spreads these before its chosen parts. */
 export const recipeStart = {
