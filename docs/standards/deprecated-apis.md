@@ -18,7 +18,7 @@ uncalled (`words.map(ask)`) is refused whichever overload fits: call it in a fun
 
 `bun run deprecated:check` (`bun run beep laws deprecated-apis`), part of `bun run check`. It is beep-effect's rule as
 it stands there: oxlint's `typescript/no-deprecated`, an error, with every other category off
-(`.oxlintrc.deprecated-apis.json`), on the same engine, `tsrs-lint`. It reads every code file git would commit,
+(`.oxlintrc.deprecated-apis.jsonc`), on the same engine, `tsrs-lint`. It reads every code file git would commit,
 wherever it is: sources, tests, scripts and configuration files, a file in a new folder too. Built files are
 git-ignored.
 
