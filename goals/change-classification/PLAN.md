@@ -148,7 +148,8 @@ that each job's check name is a job's name in a workflow.
 
 ## Step 4
 
-Built on the branch `goal/change-classification-ci`, on top of the replay branch (#188), which is on top of #171.
+On main since 2026-11-29: pull requests #171 (steps 1 and 2), #188 (step 3) and #194 (this step). The pull request
+that added this sentence changes this file only, so its own run is the first to show the skip.
 
 - **`bun run beep check laws`** runs the `//#` words of the root's `check` script and nothing else, through the
   same runner as `bun run check`. `check changed` reads the same words from the same place.
