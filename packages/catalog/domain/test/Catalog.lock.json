@@ -304,11 +304,11 @@
       },
       "UndoRowStep.NothingIsBelowWhatWasTheLastKept": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n        !RowState.guards.Decided(before.row) ||\n        !RowState.guards.Decided(after.row) ||\n        (before.row.below !== \"\" && before.row.below !== CUT) ||\n        after.row.below === \"\""
+        "source": "({ before, after }) =>\n  !RowState.guards.Decided(before.row) ||\n  !RowState.guards.Decided(after.row) ||\n  (Str.isNonEmpty(before.row.below) && before.row.below !== CUT) ||\n  Str.isEmpty(after.row.below)"
       },
       "UndoRowStep.WhatLiesUnderIsWhatWasRecorded": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n        !RowState.guards.Decided(before.row) ||\n        before.row.under.change === 0 ||\n        !RowState.guards.Decided(after.row) ||\n        (before.row.below === \"\"\n          ? after.row.under.change === 0\n          : before.row.below === CUT\n            ? after.row.under.change === -1\n            : seal({ level: after.row.under, below: after.row.below }) === before.row.below)"
+        "source": "({ before, after }) =>\n  !RowState.guards.Decided(before.row) ||\n  before.row.under.change === 0 ||\n  !RowState.guards.Decided(after.row) ||\n  (Str.isEmpty(before.row.below)\n    ? after.row.under.change === 0\n    : before.row.below === CUT\n      ? after.row.under.change === -1\n      : seal({ level: after.row.under, below: after.row.below }) === before.row.below)"
       },
       "UndoRowStep.TheImportsEventSaysWhichDecisionTheRowHolds": {
         "kind": "transition",
@@ -680,7 +680,7 @@
       },
       "Item.OnlyACreateRecordsOnAnItemNotStored": {
         "kind": "transition",
-        "source": "({ before, command, events }) =>\n  ItemState.guards.Stored(before) || ItemCommand.guards.CreateItem(command) || events.length === 0"
+        "source": "({ before, command, events }) =>\n  ItemState.guards.Stored(before) || ItemCommand.guards.CreateItem(command) || A.isReadonlyArrayEmpty(events)"
       },
       "Import.AnAgentAsksNoHigherThanItsRole": {
         "kind": "transition",

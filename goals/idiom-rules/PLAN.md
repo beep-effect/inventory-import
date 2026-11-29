@@ -15,7 +15,7 @@ branch. Steps 2 and 3 are on `idiom-rules/standards-and-laws`, cut from `main` a
 Step 4 is on `idiom-rules/worked-example`, built on that branch; each later step is built on the one before it, so
 none waits for a merge. Step 5 is on `idiom-rules/headers`. Step 7 is on `idiom-rules/agents-hooks`, built on step 5 while step 6's lanes ran,
 since neither needs the other. Step 6 is on `idiom-rules/sweep`, built on step 7, with each lane's commit merged in
-from its own branch (`idiom-rules/lane-<lane>`).
+from its own branch (`idiom-rules/lane-<lane>`). Step 8 is on `idiom-rules/close`, built on step 6.
 
 ## Order
 
@@ -29,7 +29,7 @@ from its own branch (`idiom-rules/lane-<lane>`).
 | 5 | Header script: every `//` header becomes JSDoc, one package for each commit, then the script is deleted | agent | done |
 | 6 | Lanes, one package each, for I2 read against I1 and for the 101 missing headers: catalog model, contract, host and web; review; ui (its own pieces, then the vendored components); foundation outside the hashed kit; ontology; client; usage; drivers; kernel; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | done |
 | 7 | Agents and hooks: `backend.md`, `frontend.md` and `domain.md` told the rules; the edit hook names a new break | agent | done |
-| 8 | Close: ledgers empty and deleted, `bun run check:full`, the messy sample seen on screen, the closing note | agent | todo |
+| 8 | Close: ledgers empty and deleted, `bun run check:full`, the messy sample seen on screen, the closing note | agent | done |
 | — | An I1 move that changes what a person sees, or a model's lock file | Benjamin | — |
 | — | Merging each pull request | Benjamin | — |
 
@@ -38,8 +38,7 @@ writing a missing header does not also convert one: after step 5, every header t
 
 ## Current blocker
 
-Step 8 waits on Benjamin for the six places step 6 left ("Where step 6 stands"): four are in rule bodies the catalog
-model's lock holds, and two are a `.length` on a value that is not a list, which needs an exception in the law.
+None. Every step is done. What is left is Benjamin's: merging #139 (step 6) and #142 (step 8).
 
 ## Where steps 2 and 3 stand
 
@@ -178,6 +177,65 @@ machine's load on the lanes' own runs and passed when rerun one at a time), the 
 main -- '*.lock.json'` is empty, and both laws pass on the merged branch. Not checked on screen: step 8 loads the
 messy sample.
 
+## Where step 8 stands
+
+On `idiom-rules/close`. Benjamin answered the six places step 6 left ("idiom rules, round three" in the decision log),
+each as the agent recommended:
+
+- **The four lock-held places are predicates.** `Item.transition.ts:105` is `A.isReadonlyArrayEmpty(events)`, and
+  `Undoing.transition.ts`'s three comparisons of `row.below` with `""` are `Str.isEmpty` and `Str.isNonEmpty`.
+  `Catalog.lock.json` was written again by Verify (`UPDATE_VERIFY_LOCK=1 bun run verify` in the catalog model). Its
+  diff is those three rules' `source` only. Each is stored as written now, so its indentation changed too, since the
+  old text was stored indented.
+- **The two non-list places are named exceptions** in `emptyChecksSpec`, each with one place and its reason:
+  `CellReading.rules.ts` (an item's measured length) and csv's `internal/machine.ts` (a `MutableList`'s count).
+- **Both ledgers are deleted.** No law could run without its ledger, so `ListedSpec.ledger` is an `Option` now
+  (`internal/listed.ts`). With none, a law reads no list, refuses every place outside its exceptions, and compares
+  nothing with main. The shape-rules and shapes laws give theirs as `O.some(…)`, and `laws lower` skips a law with
+  none. `IdiomRules.test.ts` has a case for no ledger and one for an exception at its number and one past it. The
+  files case now uses a spec with a ledger of its own. `docs/laws.md`, `docs/standards/idioms.md` and the edit
+  hook's comment say there is no ledger.
+
+Since #130, the catalog's model package is `packages/catalog/domain` (`@inventory/catalog-domain`). The paths this
+plan gives under `packages/catalog/model` from steps 4 to 6 are there now, `Catalog.lock.json` and the exception for
+`CellReading.rules.ts` among them.
+
+Seen on screen, from this branch's dev server on port 5174 with a fresh local database:
+
+- On Upload, "Use items_messy.csv" went straight to Review. It read "200 rows read · 20 values fixed for you",
+  Needs a decision 24, Cannot import 21, Ready 155, All 200, and the button "Import 155, skip 45".
+- The confirm dialog read "Import 155 items?" and "45 items won't be imported (Needs a decision 24, Cannot import
+  21)". "Import 155 items" led to Result, which read Imported 155, Not imported 45, Already there 0, All 200, each
+  left-out row with its reason (row 7 "Name is empty.", row 19 'Quantity on hand "12.5" is not a whole number.').
+- Items read "155 items".
+- The stored rows agree, read from that database: 155 rows in `item`, and in `importOutcome` 155 `created` and 45
+  `notImported`.
+- The screenshots are in `.scratch/shots/idiom-close-*.png`.
+
+## Closing note
+
+The goal is met, on `idiom-rules/close` (step 8), built on #139 (step 6); steps 2 to 5 and 7 are in main.
+
+- **Done.**
+  - The standards state I1 to I3, each with its check.
+  - Two laws in `bun run check` hold I2 and I3 over every code file. Neither has a ledger now. The one list left is
+    `empty-checks:check`'s two named exceptions, each Benjamin's.
+  - Every emptiness test was read against I1 first. 617 places became predicates, one moved into a schema (the
+    I1 moves list), and four lock-held places are predicates under a lock change Benjamin approved.
+  - Every module opens with a JSDoc header.
+  - The agents are told the rules, and the edit hook names a new break as the file is written.
+- **Checked.**
+  - `bun run check:full` passed on `idiom-rules/close` after #139's head was merged in (138 of 138 tasks).
+    `bun run check:changed` passed before each commit.
+  - `git diff main -- '*.lock.json'` names `Catalog.lock.json` only, the three rule sources Benjamin approved.
+  - The messy sample stored 155 items through Confirm, seen on screen and read back from the database ("Where
+    step 8 stands").
+- **Not checked.**
+  - The edit hook firing from a live Claude Code edit. It was run by hand in step 7.
+  - A person reading every hand-written header. Each lane wrote its headers from the module, and the agent read
+    the diffs, not every lead.
+- **Benjamin's.** Merging #139 and #142.
+
 ## What the laws read
 
 - **Files.** Every code file git would commit, except what the shapes laws leave out (`shapesLeftOut`: `.agents/`,
@@ -240,5 +298,8 @@ screen handles today.
   header in the wrong place, not a new one.
 - The volume pool (Junie, JetBrains AI Pro) needs a fresh sign-in (`bun run beep accounts`, 2026-11-29: "JetBrains
   rotated the refresh token"), so step 6's lanes go to Codex `gpt-6.2-sol` medium, the next route.
+- No law had deleted its ledger before. A missing ledger file was refused as a broken ledger, so the law states
+  that it has none (`ledger: O.none()`) instead of treating a missing file as empty, which would hide a ledger lost
+  by mistake.
 - The counts in SPEC.md came from a throwaway `oxc-parser` reader run from the scratchpad, never committed. Step 3's
   laws count again and their ledgers are the record.

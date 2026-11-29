@@ -147,21 +147,21 @@ Round one, 2026-11-29 ("idiom rules, round one" in the decision log). He chose t
 
 ## Acceptance
 
-- [ ] `docs/standards/` states I1 to I3, each with its check. `docs/building.md` is amended for I3. `docs/laws.md`
+- [x] `docs/standards/` states I1 to I3, each with its check. `docs/building.md` is amended for I3. `docs/laws.md`
       and `docs/commands.md` name each law. `bun run docs:check` passes.
-- [ ] `bun run beep laws` lists `empty-checks:check` (I2) and `module-headers:check` (I3), each in `bun run check`.
+- [x] `bun run beep laws` lists `empty-checks:check` (I2) and `module-headers:check` (I3), each in `bun run check`.
       Each has a test in `packages/tooling/tool/cli/test/` that refuses a broken case and passes a good one.
       Covered: a `.length` compared with zero, negated and used as a condition, `A.length`, `""`, a `//` header, a
       missing header in `src`, and a header after `"use client"`.
-- [ ] Every ledger for these laws is empty and deleted. `bun run check` passes with none of them.
-- [ ] PLAN.md lists each place that moved into a schema under I1, with its schema.
-- [ ] `bun run check:full` passes. `git diff main -- '**/*.lock.json'` is empty, or names only a lock change
+- [x] Every ledger for these laws is empty and deleted. `bun run check` passes with none of them.
+- [x] PLAN.md lists each place that moved into a schema under I1, with its schema.
+- [x] `bun run check:full` passes. `git diff main -- '**/*.lock.json'` is empty, or names only a lock change
       Benjamin approved.
-- [ ] The messy sample stores 155 items through Confirm, and the result screen, the Items table and the stored rows
+- [x] The messy sample stores 155 items through Confirm, and the result screen, the Items table and the stored rows
       agree, seen on screen. Nothing a person sees changed.
-- [ ] `.claude/agents/backend.md`, `frontend.md` and `domain.md` state the rules and name the
+- [x] `.claude/agents/backend.md`, `frontend.md` and `domain.md` state the rules and name the
       laws. The edit hook refuses a new break and gives the line to write instead.
-- [ ] PLAN.md says what was done, what was checked and what was not.
+- [x] PLAN.md says what was done, what was checked and what was not.
 
 ## Decisions
 

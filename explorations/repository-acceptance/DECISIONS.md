@@ -69,3 +69,15 @@ No open decision blocks the goal.
 **Rationale.** No other session imports into a new organization, so a concurrent import cannot disturb the before-and-after comparison, and no existing organization's data is touched. The two test organizations were ready at once, but previews, QA and other sessions import there, which would force a repeat.
 
 **Reverse.** Revisit if the account process cannot create the organization, or if an existing organization is set aside for acceptance alone.
+
+## 2026-11-29 — How the dedicated organization is made
+
+**Question.** How is the new staging organization made? Staging's sign-up is gated by the `staging` environment's `SIGN_UP` secret (emails separated by commas, no email verification). The secret was set on 2026-11-25 and cannot be read back. The 1Password item "Sean Inventory Login" was saved 21 seconds later, so the secret most likely holds that one address. Staging's database persists across deploys, so an organization made once stays.
+
+**Answer.** “Sign up, keep Sean (Recommended)”: set `SIGN_UP` to Sean's address, read from that item, plus one dedicated `.test` address, sign up in the browser and create "Acceptance (test)". The admin's password goes in “a new 1Password item (Recommended)” in BEEP_SECRETS, with a generated password, apart from the previews' shared password. Benjamin chose both recommendations.
+
+**Follow-up, the same day.** The agents' service account can read BEEP_SECRETS but not write to it ("You do not have permission to perform this action"). Benjamin: “create a script using op-human I can run in a one liner.” He runs it, it makes the Login item "Inventory staging acceptance admin" (username `acceptance@inventory-acceptance.test`, the staging address, a generated 32-character password) and prints only its title and id, and the agent reads the password through the service account without printing it.
+
+**Rationale.** No code change, nothing on previews or in local development, and no other organization's data touched. A seeded third organization needed a merge and would have appeared everywhere. Setting the secret himself was exact but waited on him. A separate password leaves either credential free to rotate.
+
+**Reverse.** If the secret held more than Sean's address, Benjamin adds the others back. Revisit if staging's database stops persisting across deploys.
