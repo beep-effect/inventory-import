@@ -176,9 +176,9 @@ export const fnReturnExceptions: ReadonlyArray<ListedException> = [
 /** What the service-shape law is (R1). */
 export const serviceShapeSpec: ListedSpec = {
   check: "service-shape:check",
-  rule: "every service's shape is a named XShape interface and its layers name each member",
+  rule: "every service's shape is a named XShape interface, and its layers, its member-building helpers and every endpoint group name each member",
   instead:
-    'a service whose shape is not a named interface, or a layer that does not name its members: declare export interface XShape { … } beside the service and write Context.Service<X, XShape>(); in the layer write each member as const member: XShape["member"] = …, then return X.of({ member, … }) with shorthand only (Layer.sync(X, () => { … }) for a layer of plain values)',
+    'a service whose shape is not a named interface, or a layer that does not name its members: declare export interface XShape { … } beside the service and write Context.Service<X, XShape>(); in the layer write each member as const member: XShape["member"] = …, then return X.of({ member, … }) with shorthand only (Layer.sync(X, () => { … }) for a layer of plain values). A helper returning XShape or a Pick of it names its members the same way and ends return { member, … }; an endpoint group (const xEndpoints = Effect.gen(…), or the object handed to handleAll) writes each endpoint as const name = Effect.fn("group.name")(…) and returns { name, … } in shorthand',
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,

@@ -190,9 +190,12 @@ const standIn = (
   repo: Repo["Service"],
   seen: MutableRef.MutableRef<Seen>,
   answer: Answer = asVitestDoes
-): VitestShape => ({
-  missing: Effect.succeedNone,
-  run: Effect.fn("standIn.run")(function* (request): Effect.fn.Return<VitestAnswer, RepoError> {
+): VitestShape => {
+  const missing: VitestShape["missing"] = Effect.succeedNone
+  const run: VitestShape["run"] = Effect.fn("standIn.run")(function* (request): Effect.fn.Return<
+    VitestAnswer,
+    RepoError
+  > {
     const proofText = yield* repo.text(repo.join(request.copy, proofFile))
     MutableRef.update(seen, (s) => ({
       copies: [...s.copies, repo.relative(request.copy, repo.root)],
@@ -210,7 +213,8 @@ const standIn = (
       labelChanged: Str.includes('label: "sale"')(source)
     })
   })
-})
+  return { missing, run }
+}
 
 /** A line with its times written as #, since a copy takes what it takes. */
 const timeless = (line: string) => Str.replace(/[0-9]+\.[0-9]/g, "#")(line)

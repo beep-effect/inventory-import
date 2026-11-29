@@ -167,12 +167,13 @@ const answer = (stdout: string, code = 0): Answer => ({ stdout, stderr: code ===
 /** The stand-in workstation: tools that read and change `w`, and a log of everything in order. */
 const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
   const line = (command: string, args: ReadonlyArray<string>) => A.join([command, ...args], " ")
-  return {
-    say: (text) =>
-      Effect.sync(() => {
-        w.current = { ...w.current, log: [...w.current.log, `say: ${Str.trim(text)}`] }
-      }),
-    ask: dual(2, (self: Parameters<WorkstationShape["ask"]>[0], args: Parameters<WorkstationShape["ask"]>[1]) =>
+  const say: WorkstationShape["say"] = (text) =>
+    Effect.sync(() => {
+      w.current = { ...w.current, log: [...w.current.log, `say: ${Str.trim(text)}`] }
+    })
+  const ask: WorkstationShape["ask"] = dual(
+    2,
+    (self: Parameters<WorkstationShape["ask"]>[0], args: Parameters<WorkstationShape["ask"]>[1]) =>
       Effect.sync(() => {
         const asked = line(self, args)
         w.current = { ...w.current, log: [...w.current.log, `ask: ${asked}`] }
@@ -300,8 +301,10 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
         }
         return answer("", 1)
       })
-    ),
-    quiet: dual(2, (self: Parameters<WorkstationShape["quiet"]>[0], args: Parameters<WorkstationShape["quiet"]>[1]) =>
+  )
+  const quiet: WorkstationShape["quiet"] = dual(
+    2,
+    (self: Parameters<WorkstationShape["quiet"]>[0], args: Parameters<WorkstationShape["quiet"]>[1]) =>
       Effect.sync(() => {
         w.current = { ...w.current, log: [...w.current.log, `quiet: ${line(self, args)}`] }
         if (O.isSome(w.current.createFails)) return { stderr: w.current.createFails.value, code: 1 }
@@ -318,68 +321,68 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
         }
         return { stderr: "", code: 0 }
       })
-    ),
-    hand: dual(
-      (args) => P.isString(args[0]),
-      (
-        self: Parameters<WorkstationShape["hand"]>[0],
-        args: Parameters<WorkstationShape["hand"]>[1],
-        given: Parameters<WorkstationShape["hand"]>[2] = {}
-      ) =>
-        Effect.sync(() => {
-          const handed = line(self, args)
-          if (self === "sh") return w.current.terminal ? 0 : 1
-          const names = A.map(R.toEntries(given), ([name, value]) => `${name}=${value}`)
+  )
+  const hand: WorkstationShape["hand"] = dual(
+    (args) => P.isString(args[0]),
+    (
+      self: Parameters<WorkstationShape["hand"]>[0],
+      args: Parameters<WorkstationShape["hand"]>[1],
+      given: Parameters<WorkstationShape["hand"]>[2] = {}
+    ) =>
+      Effect.sync(() => {
+        const handed = line(self, args)
+        if (self === "sh") return w.current.terminal ? 0 : 1
+        const names = A.map(R.toEntries(given), ([name, value]) => `${name}=${value}`)
+        w.current = {
+          ...w.current,
+          log: [
+            ...w.current.log,
+            `hand: ${handed}${A.isReadonlyArrayNonEmpty(names) ? ` | given ${A.join(names, " ")}` : ""}`
+          ]
+        }
+        const code = w.current.exits(handed)
+        if (code !== 0) return code
+        if (handed === "cf auth login") w.current = { ...w.current, cloudflare: true }
+        if (handed === "gh auth login") w.current = { ...w.current, github: O.some("octo-owner") }
+        const edited = Str.match(/bunx alchemy profile edit --profile (\S+) (.*)$/)(handed)
+        if (O.isSome(edited)) {
+          const name = `${edited.value[1]}`
+          const added = A.map(
+            A.filter(
+              Str.split(" ")(`${edited.value[2]}`),
+              (word) => word === "Cloudflare" || word === "GitHub" || word === "1Password"
+            ),
+            (provider) =>
+              `${provider} (${provider === "GitHub" ? "gh-cli" : provider === "1Password" ? "desktop" : Str.includes("--method stored")(handed) ? "stored" : "oauth"})`
+          )
+          const before = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
           w.current = {
             ...w.current,
-            log: [
-              ...w.current.log,
-              `hand: ${handed}${A.isReadonlyArrayNonEmpty(names) ? ` | given ${A.join(names, " ")}` : ""}`
-            ]
-          }
-          const code = w.current.exits(handed)
-          if (code !== 0) return code
-          if (handed === "cf auth login") w.current = { ...w.current, cloudflare: true }
-          if (handed === "gh auth login") w.current = { ...w.current, github: O.some("octo-owner") }
-          const edited = Str.match(/bunx alchemy profile edit --profile (\S+) (.*)$/)(handed)
-          if (O.isSome(edited)) {
-            const name = `${edited.value[1]}`
-            const added = A.map(
-              A.filter(
-                Str.split(" ")(`${edited.value[2]}`),
-                (word) => word === "Cloudflare" || word === "GitHub" || word === "1Password"
-              ),
-              (provider) =>
-                `${provider} (${provider === "GitHub" ? "gh-cli" : provider === "1Password" ? "desktop" : Str.includes("--method stored")(handed) ? "stored" : "oauth"})`
-            )
-            const before = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
-            w.current = {
-              ...w.current,
-              profiles: {
-                ...w.current.profiles,
-                [name]: A.join([...(Str.isEmpty(before) ? [] : [before]), ...added], ", ")
-              }
+            profiles: {
+              ...w.current.profiles,
+              [name]: A.join([...(Str.isEmpty(before) ? [] : [before]), ...added], ", ")
             }
           }
-          return 0
-        })
-    ),
-    confirm: (question) =>
+        }
+        return 0
+      })
+  )
+  const confirm: WorkstationShape["confirm"] = (question) =>
+    Effect.sync(() => {
+      const yes = w.current.yes(question)
+      w.current = { ...w.current, log: [...w.current.log, `confirm: ${question} -> ${yes ? "yes" : "no"}`] }
+      return yes
+    })
+  const choose: WorkstationShape["choose"] = dual(
+    2,
+    (self: Parameters<WorkstationShape["choose"]>[0], choices: Parameters<WorkstationShape["choose"]>[1]) =>
       Effect.sync(() => {
-        const yes = w.current.yes(question)
-        w.current = { ...w.current, log: [...w.current.log, `confirm: ${question} -> ${yes ? "yes" : "no"}`] }
-        return yes
-      }),
-    choose: dual(
-      2,
-      (self: Parameters<WorkstationShape["choose"]>[0], choices: Parameters<WorkstationShape["choose"]>[1]) =>
-        Effect.sync(() => {
-          w.current = { ...w.current, log: [...w.current.log, `choose: ${self}`] }
-          // He picks the last one listed for production and the first for anything else.
-          return Str.includes("production")(self) ? A.lastNonEmpty(choices).value : choices[0].value
-        })
-    )
-  }
+        w.current = { ...w.current, log: [...w.current.log, `choose: ${self}`] }
+        // He picks the last one listed for production and the first for anything else.
+        return Str.includes("production")(self) ? A.lastNonEmpty(choices).value : choices[0].value
+      })
+  )
+  return { say, ask, quiet, hand, confirm, choose }
 }
 
 const options = (over: Partial<SetupOptions> = {}): SetupOptions => ({

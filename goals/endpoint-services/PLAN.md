@@ -14,15 +14,22 @@ from: explorations/ideal-architecture
 | # | Step | Owner | Status |
 | --- | --- | --- | --- |
 | 0 | Round eight answered and recorded; SH-1 amended; this packet | Benjamin, agent | done |
-| 1 | Access: `IdentityEndpoints`, `PeopleEndpoints`, `ActivityEndpoints`, `ActivityCounter` | agent | todo |
-| 2 | Catalog: `ItemsEndpoints`, `ImportsEndpoints`, `AssistantEndpoints`, and the tests that yield them | agent | todo |
-| 3 | App: `SystemEndpoints`; `App.handlers.ts` and `App.layer.ts` yield and provide the services | agent | todo |
-| 4 | The three `ImportStoreMemory` helpers name their members | agent | todo |
-| 5 | `service-shape:check` reads member-building helpers, with a test | agent | todo |
-| 6 | `bun run check`, seen on screen, the pull request | agent | todo |
+| 1 | Access: the identity, people and activity groups name their endpoints | agent | done |
+| 2 | Catalog: the items, imports and assistant groups name their endpoints; the assistant's handler becomes `answerView`, so the group's `view` is shorthand | agent | done |
+| 3 | App: `systemEndpoints`, handed to `handleAll` as the others are | agent | done |
+| 4 | Helpers name their members: the three `ImportStoreMemory` helpers (their actor-first inner helpers renamed `…By`, `…In`), `offService`, and the `InfraSetup` and `Mutants` stand-ins | agent | done |
+| 5 | `service-shape:check` reads member-building helpers and endpoint groups, with tests | agent | done |
+| 6 | `bun run check`, seen on screen, the pull request | agent | doing |
 
 Not a step, and Benjamin's: merging the pull request.
 
 ## Current blocker
 
 None.
+
+## Choices made along the way
+
+- Round eight's services were built and failed `lazyEffect` and `leakingRequirements` in `bun run check`; Benjamin
+  chose round nine, and the services were taken out again before any commit.
+- A helper's return type ending in `Shape` that its file declares as a `type` alias (`ItemFacetsShape`, a data type)
+  is not read: SH-1 shapes are interfaces.

@@ -42,6 +42,7 @@
  */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -898,9 +899,84 @@ const declaratorBefore = (all: ReadonlyArray<Node>, name: string, at: number): O
     )
   )
 
+/** The shape a function's return type names: `XShape`, or `Pick<XShape, …>`. */
+const shapeReturned = (fn: Node): O.Option<string> => {
+  const annotation = fn["returnType"]
+  if (!isNode(annotation) || !isNode(annotation["typeAnnotation"])) return O.none()
+  const type = annotation["typeAnnotation"]
+  if (type.type !== "TSTypeReference") return O.none()
+  const named = O.filter(nameOf(type["typeName"]), Str.endsWith("Shape"))
+  if (O.isSome(named)) return named
+  if (!O.contains(nameOf(type["typeName"]), "Pick")) return O.none()
+  const args = type["typeArguments"]
+  const first = isNode(args) ? A.head(nodesIn(args["params"])) : O.none()
+  return O.flatMap(first, (picked) =>
+    picked.type === "TSTypeReference" ? O.filter(nameOf(picked["typeName"]), Str.endsWith("Shape")) : O.none()
+  )
+}
+
+/**
+ * Where a helper that builds some of a service's members (its return type `XShape` or a `Pick` of it) does not end
+ * `return { m, … }` with shorthand properties only, each a `const m: XShape["m"]` (rounds eight and nine).
+ */
+const helpersUnnamed = (all: ReadonlyArray<Node>): ReadonlyArray<number> =>
+  A.flatMap(all, (fn) => {
+    if (!isFunction(fn)) return []
+    // A service's shape is an interface (SH-1): a `type X…Shape = …` of the file is a data type, not one.
+    const shape = O.filter(
+      shapeReturned(fn),
+      (name) => !A.some(all, (node) => node.type === "TSTypeAliasDeclaration" && O.contains(nameOf(node["id"]), name))
+    )
+    if (O.isNone(shape)) return []
+    return A.flatMap(ownReturns(fn), (returned) => {
+      const object = unwrapped(returned)
+      if (!isNode(object) || object.type !== "ObjectExpression") return [returned.start]
+      return A.flatMap(nodesIn(object["properties"]), (property) => {
+        const shorthand = property.type === "Property" && property["shorthand"] === true
+        const typed = O.exists(nameOf(property["key"]), (member) =>
+          O.exists(declaratorBefore(all, member, property.start), (declarator) =>
+            typedAsMember(declarator, shape.value, member)
+          )
+        )
+        return shorthand && typed ? [] : [property.start]
+      })
+    })
+  })
+
+/**
+ * Where an endpoint group writes an endpoint inline: an `Effect.fn` or `Effect.fnUntraced` as a property's value in
+ * the object a `const …Endpoints = Effect.gen(…)` returns, or in the one handed to `handleAll` (round nine). Each is a
+ * `const` of its own, named in a shorthand property.
+ */
+const endpointsInline = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
+  const objects = A.flatMap(all, (node): ReadonlyArray<unknown> => {
+    if (node.type === "VariableDeclarator" && O.exists(nameOf(node["id"]), Str.endsWith("Endpoints"))) {
+      const init = unwrapped(node["init"])
+      if (!isNode(init) || init.type !== "CallExpression" || !effectMember(init, ["gen"])) return []
+      const body = A.findFirst(nodesIn(init["arguments"]), isFunction)
+      return O.match(body, { onNone: () => [], onSome: ownReturns })
+    }
+    return node.type === "CallExpression" && O.contains(calleeName(node), "handleAll") ? nodesIn(node["arguments"]) : []
+  })
+  return A.flatMap(objects, (value) => {
+    const object = unwrapped(value)
+    if (!isNode(object) || object.type !== "ObjectExpression") return []
+    return A.flatMap(nodesIn(object["properties"]), (property) => {
+      const inner = unwrapped(property["value"])
+      return property.type === "Property" &&
+        isNode(inner) &&
+        inner.type === "CallExpression" &&
+        O.isSome(effectFnBody(inner))
+        ? [property.start]
+        : []
+    })
+  })
+}
+
 /**
  * R1: where a service's shape is not a named `XShape` interface of its file, and where a layer does not build its
- * service from `X.of({ member, … })` with each member a `const member: XShape["member"]` of its own.
+ * service from `X.of({ member, … })` with each member a `const member: XShape["member"]` of its own; and, the same rule
+ * for objects that are not a layer's, where a member-building helper or an endpoint group writes a member inline.
  *
  * @example servicesUnshaped(program of "class X extends Context.Service<X, { readonly a: 1 }>()(\"X\") {}") // [its offset]
  */
@@ -959,7 +1035,7 @@ export const servicesUnshaped = (program: Node): ReadonlyArray<number> => {
       }
     }
   }
-  return A.dedupe(found)
+  return A.dedupe([...found, ...helpersUnnamed(all), ...endpointsInline(all)])
 }
 
 /**

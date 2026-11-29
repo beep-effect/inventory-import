@@ -23,13 +23,12 @@ arguments. Every layer that builds `X` (`Layer.effect`, `Layer.succeed`, `Layer.
 and ends `return X.of({ member, … })`, with shorthand properties only and no logic inside `X.of(…)`. A layer of plain
 values that needs no Effect is `Layer.sync(X, () => { … })`, so its members are named inside it.
 
-An API group's endpoints are a service of the same form: `class PeopleEndpoints extends Context.Service<PeopleEndpoints,
-PeopleEndpointsShape>()("…")`, its shape written by hand with each endpoint's request and answer, its layer naming
-each endpoint `const add: PeopleEndpointsShape["add"] = Effect.fn("people.add")(…)` and ending
-`return PeopleEndpoints.of({ list, add, … })`. The app yields it and hands it to `handlers.handleAll(…)`, whose
-type-check holds the shape to the contract. A helper that builds some of a service's members (its return type is
-`XShape` or a `Pick` of it) follows the same rule: each member a `const m: XShape["m"]`, ending `return { m, … }` with
-shorthand properties only. (Round eight, 2026-11-29.)
+An API group's endpoints, the object the app hands to `handlers.handleAll(…)`, are named the same way, with no
+service and no shape of their own: the group is an `Effect.gen` value, named `…Endpoints`, that names each endpoint
+`const list = Effect.fn("items.list")(…)` and ends `return { list, page, … }` with shorthand properties only. Its
+contract is the group's HttpApi contract, which `handleAll` holds it to. A helper that builds some of a service's
+members (its return type is `XShape` or a `Pick` of it) follows the layer's rule: each member a `const m: XShape["m"]`,
+ending `return { m, … }` with shorthand properties only. (Rounds eight and nine, 2026-11-29.)
 
 ```ts
 export interface AnswererShape {
@@ -66,9 +65,9 @@ export const AnswererOpenRouter = Layer.effect(
 Check: `bun run beep laws service-shape` (`service-shape:check`, in `bun run check`) refuses a service whose second type
 argument is not the interface `XShape` of its own file, a layer whose service is not built by `X.of({ … })`, and a
 member of it that is not shorthand for a `const` typed `XShape["member"]`. A layer it cannot follow (a service made
-by a helper, `Layer.effect(X, Effect.map(…))`) is not read. It does not read a member-building helper or an endpoint
-group yet: goals/endpoint-services moves the six groups, the system endpoints, `activityCount` and the three
-`ImportStoreMemory` helpers to this form and widens the law.
+by a helper, `Layer.effect(X, Effect.map(…))`) is not read. It also refuses a function whose return type is `XShape` or a `Pick` of it
+that does not end `return { m, … }` in shorthand, and an `Effect.fn` or `Effect.fnUntraced` written inline in the
+object a `const …Endpoints = Effect.gen(…)` returns or in the one handed to `handleAll`.
 
 ## SH-2. Every generator states its return type
 

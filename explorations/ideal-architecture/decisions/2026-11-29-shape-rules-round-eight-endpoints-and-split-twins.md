@@ -48,3 +48,7 @@ Answer: I chose each; the agent recommended the same each time.
   in the layer; leaving the helpers as they are.
 
 Reverse: see `reversal` above. Code already written as a service keeps working as a value handed to `handleAll`.
+
+Superseded in part, the same day: [round nine](2026-11-29-shape-rules-round-nine-endpoint-groups-name-their-members.md)
+replaces the first three answers, because the services failed the Effect profile's `lazyEffect` and
+`leakingRequirements` diagnostics. The fourth answer, the member-building helpers, stands.

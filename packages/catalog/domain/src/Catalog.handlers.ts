@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { assistantEndpoints, view } from "./Assistant/Assistant.handler.ts"
+import { answerView, assistantEndpoints } from "./Assistant/Assistant.handler.ts"
 import { handlersOf } from "./Catalog.ports.ts"
 import { importsEndpoints } from "./Import/Imports.handler.ts"
 import { itemsEndpoints } from "./Item/Items.handler.ts"
@@ -16,7 +16,7 @@ export const catalogHandlers = handlersOf({
   importsEndpoints,
   itemsEndpoints,
   assistantEndpoints,
-  view,
+  answerView,
   propose,
   suggest
 })

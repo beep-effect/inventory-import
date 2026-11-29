@@ -67,7 +67,7 @@ export const memoryConfirms = ({
       Order.mapInput(Order.String, (item: StoredItem) => item.sku)
     )
 
-  const history: {
+  const historyIn: {
     (importId: string): (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<ImportEvent>>
     (organizationId: OrganizationId, importId: string): Effect.Effect<ReadonlyArray<ImportEvent>>
   } = dual(
@@ -120,7 +120,7 @@ export const memoryConfirms = ({
     })
   )
 
-  const takeBackState: {
+  const takeBackStateIn: {
     (importId: string): (organizationId: OrganizationId) => Effect.Effect<TakeBackState>
     (organizationId: OrganizationId, importId: string): Effect.Effect<TakeBackState>
   } = dual(
@@ -196,134 +196,133 @@ export const memoryConfirms = ({
     })
   )
 
-  return {
-    listPast: Effect.fn("ImportStore.listPast")(function* ({
-      organizationId,
-      limit
-    }: ImportListQuery): Effect.fn.Return<{ readonly imports: ReadonlyArray<PastImport>; readonly total: number }> {
-      const state = yield* Ref.get(ref)
-      const past = A.getSomes(
-        A.map(
-          A.filter(state.drafts, (entry) => entry.organizationId === organizationId),
-          (entry) =>
-            O.map(
-              A.last(
-                A.sort(
-                  A.filter(
-                    state.confirms,
-                    (confirm) => confirm.organizationId === organizationId && confirm.importId === entry.draft.id
-                  ),
-                  byMoment
-                )
-              ),
-              (last) => ({ entry, last })
-            )
-        )
-      )
-      const newest = A.reverse(
-        A.sort(
-          past,
-          Order.mapInput(DateTime.Order, (row: { readonly last: MemConfirm }) => row.last.at)
-        )
-      )
-      const imports = A.map(A.take(newest, limit), ({ entry, last }): PastImport =>
-        PastImport.make(
-          {
-            id: entry.draft.id,
-            fileName: entry.draft.fileName,
-            rowCount: entry.draft.rowCount,
-            status: entry.draft.status,
-            confirmedByName: last.byName,
-            confirmedAt: last.at,
-            items: A.filter(
-              state.items,
-              (item) => item.organizationId === organizationId && item.importId === entry.draft.id
-            ).length,
-            notImported: last.notImported
-          },
-          { disableChecks: true }
-        )
-      )
-      return { imports, total: past.length }
-    }),
-    createdRows: dual(2, (self: string, organizationId: OrganizationId) => {
-      const perform: {
-        (
-          importId: string
-        ): (
-          organizationId: OrganizationId
-        ) => Effect.Effect<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>>
-        (
-          organizationId: OrganizationId,
-          importId: string
-        ): Effect.Effect<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>>
-      } = dual(
-        2,
-        Effect.fnUntraced(function* (
-          organizationId: OrganizationId,
-          importId: string
-        ): Effect.fn.Return<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>> {
-          const state = yield* Ref.get(ref)
-          return A.map(
-            A.filter(
-              state.outcomes,
-              (row) =>
-                row.organizationId === organizationId &&
-                row.importId === importId &&
-                OutcomeKind.is.created(row.outcome)
+  const listPast: ImportStoreShape["listPast"] = Effect.fn("ImportStore.listPast")(function* ({
+    organizationId,
+    limit
+  }: ImportListQuery): Effect.fn.Return<{ readonly imports: ReadonlyArray<PastImport>; readonly total: number }> {
+    const state = yield* Ref.get(ref)
+    const past = A.getSomes(
+      A.map(
+        A.filter(state.drafts, (entry) => entry.organizationId === organizationId),
+        (entry) =>
+          O.map(
+            A.last(
+              A.sort(
+                A.filter(
+                  state.confirms,
+                  (confirm) => confirm.organizationId === organizationId && confirm.importId === entry.draft.id
+                ),
+                byMoment
+              )
             ),
-            (row) => ({ rowNumber: row.rowNumber, part: row.part })
+            (last) => ({ entry, last })
           )
-        })
       )
-      return perform(organizationId, self)
-    }),
-    changes: Effect.fnUntraced(function* (
-      organizationId: OrganizationId
-    ): Effect.fn.Return<ReadonlyArray<ChangeRecord>> {
-      const state = yield* Ref.get(ref)
-      const mine = A.filter(state.changes, (entry) => entry.organizationId === organizationId)
-      return A.getSomes(
-        A.map(A.reverse(mine), (entry): O.Option<ChangeRecord> =>
-          O.map(A.findFirst(state.drafts, sameDraft(organizationId, entry.importId)), (draft) =>
-            ChangeRecord.make(
-              {
-                importId: entry.importId,
-                fileName: draft.draft.fileName,
-                rowNumber: entry.rowNumber,
-                part: entry.part === 0 ? O.none() : O.some(entry.part),
-                sku: entry.sku,
-                change: entry.change,
-                decidedByName: entry.decidedByName,
-                createdAt: entry.createdAt,
-                // Taken back when its confirm was and the item it went into is gone, or was put back as it was.
-                takenBack:
-                  A.some(state.confirms, (confirm) => confirm.id === entry.confirm && !inForce(confirm)) &&
-                  !A.some(
-                    state.items,
-                    (item) =>
-                      item.organizationId === organizationId &&
-                      item.confirm === entry.confirm &&
-                      item.rowNumber === entry.rowNumber &&
-                      item.part === entry.part
-                  ) &&
-                  !A.some(
-                    state.replaced,
-                    (copy) =>
-                      copy.organizationId === organizationId &&
-                      copy.confirm === entry.confirm &&
-                      copy.rowNumber === entry.rowNumber &&
-                      copy.part === entry.part &&
-                      !copy.restored
-                  )
-              },
-              { disableChecks: true }
-            )
+    )
+    const newest = A.reverse(
+      A.sort(
+        past,
+        Order.mapInput(DateTime.Order, (row: { readonly last: MemConfirm }) => row.last.at)
+      )
+    )
+    const imports = A.map(A.take(newest, limit), ({ entry, last }): PastImport =>
+      PastImport.make(
+        {
+          id: entry.draft.id,
+          fileName: entry.draft.fileName,
+          rowCount: entry.draft.rowCount,
+          status: entry.draft.status,
+          confirmedByName: last.byName,
+          confirmedAt: last.at,
+          items: A.filter(
+            state.items,
+            (item) => item.organizationId === organizationId && item.importId === entry.draft.id
+          ).length,
+          notImported: last.notImported
+        },
+        { disableChecks: true }
+      )
+    )
+    return { imports, total: past.length }
+  })
+  const createdRows: ImportStoreShape["createdRows"] = dual(2, (self: string, organizationId: OrganizationId) => {
+    const perform: {
+      (
+        importId: string
+      ): (
+        organizationId: OrganizationId
+      ) => Effect.Effect<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>>
+      (
+        organizationId: OrganizationId,
+        importId: string
+      ): Effect.Effect<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>>
+    } = dual(
+      2,
+      Effect.fnUntraced(function* (
+        organizationId: OrganizationId,
+        importId: string
+      ): Effect.fn.Return<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>> {
+        const state = yield* Ref.get(ref)
+        return A.map(
+          A.filter(
+            state.outcomes,
+            (row) =>
+              row.organizationId === organizationId && row.importId === importId && OutcomeKind.is.created(row.outcome)
+          ),
+          (row) => ({ rowNumber: row.rowNumber, part: row.part })
+        )
+      })
+    )
+    return perform(organizationId, self)
+  })
+  const changes: ImportStoreShape["changes"] = Effect.fnUntraced(function* (
+    organizationId: OrganizationId
+  ): Effect.fn.Return<ReadonlyArray<ChangeRecord>> {
+    const state = yield* Ref.get(ref)
+    const mine = A.filter(state.changes, (entry) => entry.organizationId === organizationId)
+    return A.getSomes(
+      A.map(A.reverse(mine), (entry): O.Option<ChangeRecord> =>
+        O.map(A.findFirst(state.drafts, sameDraft(organizationId, entry.importId)), (draft) =>
+          ChangeRecord.make(
+            {
+              importId: entry.importId,
+              fileName: draft.draft.fileName,
+              rowNumber: entry.rowNumber,
+              part: entry.part === 0 ? O.none() : O.some(entry.part),
+              sku: entry.sku,
+              change: entry.change,
+              decidedByName: entry.decidedByName,
+              createdAt: entry.createdAt,
+              // Taken back when its confirm was and the item it went into is gone, or was put back as it was.
+              takenBack:
+                A.some(state.confirms, (confirm) => confirm.id === entry.confirm && !inForce(confirm)) &&
+                !A.some(
+                  state.items,
+                  (item) =>
+                    item.organizationId === organizationId &&
+                    item.confirm === entry.confirm &&
+                    item.rowNumber === entry.rowNumber &&
+                    item.part === entry.part
+                ) &&
+                !A.some(
+                  state.replaced,
+                  (copy) =>
+                    copy.organizationId === organizationId &&
+                    copy.confirm === entry.confirm &&
+                    copy.rowNumber === entry.rowNumber &&
+                    copy.part === entry.part &&
+                    !copy.restored
+                )
+            },
+            { disableChecks: true }
           )
         )
       )
-    }),
-    storedAmong: dual(2, (self: ReadonlyArray<string>, organizationId: OrganizationId) => {
+    )
+  })
+  const storedAmong: ImportStoreShape["storedAmong"] = dual(
+    2,
+    (self: ReadonlyArray<string>, organizationId: OrganizationId) => {
       const perform: {
         (keys: ReadonlyArray<string>): (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<StoredItem>>
         (organizationId: OrganizationId, keys: ReadonlyArray<string>): Effect.Effect<ReadonlyArray<StoredItem>>
@@ -338,98 +337,120 @@ export const memoryConfirms = ({
         })
       )
       return perform(organizationId, self)
-    }),
-    fixed: dual(2, (self: string, organizationId: OrganizationId) => {
-      const perform: {
-        (
-          importId: string
-        ): (organizationId: OrganizationId) => Effect.Effect<{ readonly rows: number; readonly cells: number }>
-        (
-          organizationId: OrganizationId,
-          importId: string
-        ): Effect.Effect<{ readonly rows: number; readonly cells: number }>
-      } = dual(
-        2,
-        Effect.fnUntraced(function* (
-          organizationId: OrganizationId,
-          importId: string
-        ): Effect.fn.Return<{ readonly rows: number; readonly cells: number }> {
-          const state = yield* Ref.get(ref)
-          const written = A.filter(
-            state.changes,
-            (entry) =>
-              entry.organizationId === organizationId &&
-              entry.importId === importId &&
-              changeDecidedBy(entry.change) === "rule" &&
-              Change.guards.appliedByRule(entry.change) &&
-              A.some(
-                state.outcomes,
-                (row) =>
-                  row.organizationId === organizationId &&
-                  row.importId === importId &&
-                  row.rowNumber === entry.rowNumber &&
-                  row.part === entry.part &&
-                  (OutcomeKind.is.created(row.outcome) || OutcomeKind.is.updated(row.outcome))
-              )
-          )
-          return {
-            rows: A.dedupe(A.map(written, (entry) => `${entry.rowNumber}.${entry.part}`)).length,
-            cells: written.length
-          }
-        })
-      )
-      return perform(organizationId, self)
-    }),
-    commit: Effect.fnUntraced(function* (write: ConfirmWrite): Effect.fn.Return<Confirmed, S.SchemaError> {
-      const unsaved = yield* Effect.forEach(
-        R.toEntries(write.unsaved.set),
-        ([rowId, decision]) =>
-          Effect.map(S.encodeEffect(DecisionJson)(decision), (json) => ({ rowId, json, decision })),
-        { concurrency: 1 }
-      )
-      return yield* Ref.modify(ref, (state) => commitStep(state, write, unsaved))
-    }, Effect.orDie),
-    takeBack: Effect.fnUntraced(function* (write: TakeBackWrite): Effect.fn.Return<TookBack> {
-      return yield* Ref.modify(ref, (state) => takeBackStep(state, write))
-    }),
-    history: dual(2, (self: string, organizationId: OrganizationId) => history(organizationId, self)),
-    takeBackState: dual(2, (self: string, organizationId: OrganizationId) => takeBackState(organizationId, self)),
-    outcomes: dual(2, (self: string, organizationId: OrganizationId) => {
-      const perform: {
-        (importId: string): (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<RowOutcome>>
-        (organizationId: OrganizationId, importId: string): Effect.Effect<ReadonlyArray<RowOutcome>>
-      } = dual(
-        2,
-        Effect.fnUntraced(function* (
-          organizationId: OrganizationId,
-          importId: string
-        ): Effect.fn.Return<ReadonlyArray<RowOutcome>> {
-          const state = yield* Ref.get(ref)
-          const rows = A.sort(
-            A.filter(state.outcomes, (row) => row.organizationId === organizationId && row.importId === importId),
-            Order.combine(
-              Order.mapInput(Order.Number, (row: MemOutcome) => row.rowNumber),
-              Order.mapInput(Order.Number, (row: MemOutcome) => row.part)
+    }
+  )
+  const fixed: ImportStoreShape["fixed"] = dual(2, (self: string, organizationId: OrganizationId) => {
+    const perform: {
+      (
+        importId: string
+      ): (organizationId: OrganizationId) => Effect.Effect<{ readonly rows: number; readonly cells: number }>
+      (
+        organizationId: OrganizationId,
+        importId: string
+      ): Effect.Effect<{ readonly rows: number; readonly cells: number }>
+    } = dual(
+      2,
+      Effect.fnUntraced(function* (
+        organizationId: OrganizationId,
+        importId: string
+      ): Effect.fn.Return<{ readonly rows: number; readonly cells: number }> {
+        const state = yield* Ref.get(ref)
+        const written = A.filter(
+          state.changes,
+          (entry) =>
+            entry.organizationId === organizationId &&
+            entry.importId === importId &&
+            changeDecidedBy(entry.change) === "rule" &&
+            Change.guards.appliedByRule(entry.change) &&
+            A.some(
+              state.outcomes,
+              (row) =>
+                row.organizationId === organizationId &&
+                row.importId === importId &&
+                row.rowNumber === entry.rowNumber &&
+                row.part === entry.part &&
+                (OutcomeKind.is.created(row.outcome) || OutcomeKind.is.updated(row.outcome))
             )
+        )
+        return {
+          rows: A.dedupe(A.map(written, (entry) => `${entry.rowNumber}.${entry.part}`)).length,
+          cells: written.length
+        }
+      })
+    )
+    return perform(organizationId, self)
+  })
+  const commit: ImportStoreShape["commit"] = Effect.fnUntraced(function* (
+    write: ConfirmWrite
+  ): Effect.fn.Return<Confirmed, S.SchemaError> {
+    const unsaved = yield* Effect.forEach(
+      R.toEntries(write.unsaved.set),
+      ([rowId, decision]) => Effect.map(S.encodeEffect(DecisionJson)(decision), (json) => ({ rowId, json, decision })),
+      { concurrency: 1 }
+    )
+    return yield* Ref.modify(ref, (state) => commitStep(state, write, unsaved))
+  }, Effect.orDie)
+  const takeBack: ImportStoreShape["takeBack"] = Effect.fnUntraced(function* (
+    write: TakeBackWrite
+  ): Effect.fn.Return<TookBack> {
+    return yield* Ref.modify(ref, (state) => takeBackStep(state, write))
+  })
+  const history: ImportStoreShape["history"] = dual(2, (self: string, organizationId: OrganizationId) =>
+    historyIn(organizationId, self)
+  )
+  const takeBackState: ImportStoreShape["takeBackState"] = dual(2, (self: string, organizationId: OrganizationId) =>
+    takeBackStateIn(organizationId, self)
+  )
+  const outcomes: ImportStoreShape["outcomes"] = dual(2, (self: string, organizationId: OrganizationId) => {
+    const perform: {
+      (importId: string): (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<RowOutcome>>
+      (organizationId: OrganizationId, importId: string): Effect.Effect<ReadonlyArray<RowOutcome>>
+    } = dual(
+      2,
+      Effect.fnUntraced(function* (
+        organizationId: OrganizationId,
+        importId: string
+      ): Effect.fn.Return<ReadonlyArray<RowOutcome>> {
+        const state = yield* Ref.get(ref)
+        const rows = A.sort(
+          A.filter(state.outcomes, (row) => row.organizationId === organizationId && row.importId === importId),
+          Order.combine(
+            Order.mapInput(Order.Number, (row: MemOutcome) => row.rowNumber),
+            Order.mapInput(Order.Number, (row: MemOutcome) => row.part)
           )
-          return A.map(rows, (row): RowOutcome =>
-            outcomeOf({
-              rowNumber: row.rowNumber,
-              part: row.part === 0 ? O.none() : O.some(row.part),
-              sku: row.sku,
-              name: row.name,
-              outcome: row.outcome,
-              reason: row.reason,
-              decidedBy: row.decidedBy
-            })
-          )
-        })
-      )
-      return perform(organizationId, self)
-    }),
-    items: Effect.fnUntraced(function* (organizationId: OrganizationId): Effect.fn.Return<ReadonlyArray<StoredItem>> {
-      const state = yield* Ref.get(ref)
-      return itemsOfOrg(state, organizationId)
-    })
+        )
+        return A.map(rows, (row): RowOutcome =>
+          outcomeOf({
+            rowNumber: row.rowNumber,
+            part: row.part === 0 ? O.none() : O.some(row.part),
+            sku: row.sku,
+            name: row.name,
+            outcome: row.outcome,
+            reason: row.reason,
+            decidedBy: row.decidedBy
+          })
+        )
+      })
+    )
+    return perform(organizationId, self)
+  })
+  const items: ImportStoreShape["items"] = Effect.fnUntraced(function* (
+    organizationId: OrganizationId
+  ): Effect.fn.Return<ReadonlyArray<StoredItem>> {
+    const state = yield* Ref.get(ref)
+    return itemsOfOrg(state, organizationId)
+  })
+  return {
+    listPast,
+    createdRows,
+    changes,
+    storedAmong,
+    fixed,
+    commit,
+    takeBack,
+    history,
+    takeBackState,
+    outcomes,
+    items
   }
 }

@@ -87,7 +87,8 @@ profile, its copied tests included, with no override.
   so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)).
 - **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
-  then `return X.of({ member, … })` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
+  then `return X.of({ member, … })`, a helper returning `XShape` or a `Pick` of it ends `return { member, … }` the
+  same way, and an endpoint group names each endpoint as a `const` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
   states `Effect.fn.Return<A, E, R>` (`fn-return:check`); every named generator of two values or more is `dual`, its
   subject first (`dual:check`, beside its older rule on helpers that name their subject); every exported schema
   exports its type and a written-out `Encoded` under its own name, and no code writes `typeof X.Type` or
