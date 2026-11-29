@@ -5,7 +5,7 @@ description: What inventory-import becomes as a model-first Turborepo of deep pa
 status: active
 stage: shape
 next: step 8, `@beep/xlsx`; goals ui-packages and contexts are built
-goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, alchemy-uptake, ci-speed]
+goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, alchemy-uptake, ci-speed, shape-rules]
 ---
 
 # Ideal architecture
@@ -90,6 +90,9 @@ Each step ends with the full check and an import of the messy sample in a browse
 
 ## Trail
 
+- 2026-11-29: [goals/shape-rules](../../goals/shape-rules/SPEC.md) written from Benjamin's six rules on services,
+  `Effect.fn` generators, `dual`, Opaque structs and schema types (decision "shape rules"); five questions open
+  before its laws.
 - 2026-11-26: [goals/ci-speed](../../goals/ci-speed/SPEC.md) written from an audit of `turbo.json`, the workflows, the
   tests and the checks ([AUDIT](../../goals/ci-speed/AUDIT.md)): a run is about 11 minutes, replays nothing in its
   check job and carries everything on two slots. Nothing built; its decisions answered the same day in three

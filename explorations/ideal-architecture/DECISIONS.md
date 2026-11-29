@@ -2412,3 +2412,26 @@ banned). May they stay? Answer: "Yes, keep them". I chose; the agent recommended
 atoms lint by one `oxlint-disable-next-line` on its import with the reason. Rejected: moving them to atoms, which
 changes every caller of those components to hand atoms instead of values. Reverse: make the callers hand atoms, and
 drop the six disable comments.
+
+### 2026-11-29 — shape rules: services, generators, dual and schema types
+
+Question: how are services, `Effect.fn` generators and schemas written across the repository? Answer: Benjamin set
+six rules, with `Answerer` as the example; the goal [shape-rules](../../goals/shape-rules/SPEC.md) states them as R1
+to R6. His words:
+
+- "I would rather these be defined inside of the Layer.effect's effect & the type definition of Answerer be defined
+  outside of the Context.Service with `AnswererShape`" (R1).
+- "I want the `Effect.fn.Return` type used on every Effect.fn & Effect.fnUntraced function throughout the repo" (R2).
+- "For pipeability Effect.fn & Effect.fnUntraced definitions that have 2 or more parameters should always be wrapped
+  with dual" (R3).
+- "All schemas in the repo should follow this structure": the schema, `export type X = typeof X.Type`, and
+  `export declare namespace X { export type Encoded = … }` (R4); "for schemas which use S.Opaque or are class
+  schema's then only" the namespace with its `Encoded` interface (R5).
+- "Also all Struct schemas should use the S.Opaque standard" (R6).
+
+Rationale: the agent recommended the same. It added a check against a hand-written `Encoded` drifting from its
+schema, which is open question 1 of the goal. Rejected: nothing was put to him as an alternative. Open: the goal's
+questions 1 to 5 (how `Encoded` is written, static twins under R1, R3's exceptions, a tagged union's cases,
+R6's reach).
+Reverse: delete a law and its ledger, and take its rule out of the standards. Code already written to a rule stays
+valid.
