@@ -193,7 +193,7 @@ export const dualCommand = Command.make("dual", {}, () =>
   )
 ).pipe(
   Command.withDescription(
-    "Every helper takes the value it acts on first and is dual, and so is every named generator of two values or more, but in the files listed"
+    "Every helper takes the value it acts on first and is dual, and so is every named generator of two values or more, but where an exception is named"
   )
 )
 
@@ -222,18 +222,20 @@ const files = Argument.String("file").pipe(
   Argument.variadic()
 )
 
-/** `laws places <path>`: every place under a path that breaks the dual or a shape-rules law, listed files included. */
+/** `laws places <path>`: every place under a path that breaks the dual or a shape-rules law, excepted files included. */
 export const placesCommand = Command.make(
   "places",
   {
     path: Argument.String("path").pipe(Argument.withDescription("A path from the root: a package's folder or a file"))
   },
   (flags) => Effect.flatMap(sweepPlaces(flags.path), emit(sweepSentence))
-).pipe(Command.withDescription("Every place under a path that breaks the dual or a shape-rules law, listed or not"))
+).pipe(Command.withDescription("Every place under a path that breaks the dual or a shape-rules law, excepted or not"))
 
-/** `laws lower`: each shape-rules ledger lowered to what the tree holds, never raised. */
+/** `laws lower`: each swept ledger lowered to what the tree holds, never raised; the sweep deleted them all (goals/shape-rules, step 7). */
 export const lowerCommand = Command.make("lower", {}, () => Effect.flatMap(sweepLower(), emit(sweepSentence))).pipe(
-  Command.withDescription("Lower each dual and shape-rules ledger to what the tree holds; a file that rose is named")
+  Command.withDescription(
+    "Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none"
+  )
 )
 
 /**
@@ -345,10 +347,10 @@ export const defaultsCommand = Command.make(
   Command.withDescription("Absence, starting values and clean-ups are a schema's: no file holds more than its baseline")
 )
 
-/** `laws shapes <file…>`: each file above its number in a dual or shape-rules ledger, as an edit is answered. */
+/** `laws shapes <file…>`: each file above what a dual or shape-rules law's exceptions allow, as an edit is answered. */
 export const shapesCommand = Command.make("shapes", { files }, (flags) =>
   Effect.flatMap(sweepFiles(flags.files), emit(sweepSentence))
-).pipe(Command.withDescription("Each file that now breaks a dual or shape-rules law more often than its ledger allows"))
+).pipe(Command.withDescription("Each file that breaks a dual or shape-rules law more often than its exceptions allow"))
 
 /** The `laws` group. */
 export const lawsCommand = Command.make("laws").pipe(
