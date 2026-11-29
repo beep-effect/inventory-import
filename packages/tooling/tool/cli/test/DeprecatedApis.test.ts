@@ -15,6 +15,7 @@ import * as Str from "effect/String"
 import { vi } from "vitest"
 import { deprecatedApis, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import { Repo } from "../src/Repo.service.ts"
+import type { RepoShape } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
@@ -78,7 +79,7 @@ const packages: Tree = {
 }
 
 /** This repository's root, from this file's folder: its profile and what it has installed are what the law is run with. */
-const real = (repo: Repo["Service"], path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)
+const real = (repo: RepoShape, path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)
 
 const inRepository = Effect.fn("inRepository")(function* (untracked: Tree) {
   const repo = yield* Repo

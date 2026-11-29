@@ -10,6 +10,7 @@ import { baselineFile, defaults, defaultsSentence, exemptions } from "../src/com
 import type { DefaultsExemption } from "../src/commands/Laws/Defaults.check.ts"
 import { readDefaults, whatIsCounted } from "../src/commands/Laws/internal/defaultsCode.ts"
 import { Repo } from "../src/Repo.service.ts"
+import type { RepoShape } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
@@ -992,14 +993,14 @@ describe("main's baseline written for a reader that counted less", () => {
             run: dual(
               (args) => P.isString(args[0]),
               (
-                self: Parameters<Repo["Service"]["run"]>[0],
-                args: Parameters<Repo["Service"]["run"]>[1],
-                options?: Parameters<Repo["Service"]["run"]>[2]
+                self: Parameters<RepoShape["run"]>[0],
+                args: Parameters<RepoShape["run"]>[1],
+                options?: Parameters<RepoShape["run"]>[2]
               ) => {
                 const perform = Effect.fn("failingGrep")(function* (
-                  command: Parameters<Repo["Service"]["run"]>[0],
-                  args: Parameters<Repo["Service"]["run"]>[1],
-                  options: Parameters<Repo["Service"]["run"]>[2]
+                  command: Parameters<RepoShape["run"]>[0],
+                  args: Parameters<RepoShape["run"]>[1],
+                  options: Parameters<RepoShape["run"]>[2]
                 ) {
                   if (A.contains(args, "--no-renames"))
                     return { bytes: new Uint8Array(), stdout: "", stderr: "diff broke\n", code: 2 }
@@ -1194,14 +1195,14 @@ describe("what git says of a move, and when it cannot say", () => {
             run: dual(
               (args) => P.isString(args[0]),
               (
-                self: Parameters<Repo["Service"]["run"]>[0],
-                args: Parameters<Repo["Service"]["run"]>[1],
-                options?: Parameters<Repo["Service"]["run"]>[2]
+                self: Parameters<RepoShape["run"]>[0],
+                args: Parameters<RepoShape["run"]>[1],
+                options?: Parameters<RepoShape["run"]>[2]
               ) => {
                 const perform = Effect.fn("failingHash")(function* (
-                  command: Parameters<Repo["Service"]["run"]>[0],
-                  args: Parameters<Repo["Service"]["run"]>[1],
-                  options: Parameters<Repo["Service"]["run"]>[2]
+                  command: Parameters<RepoShape["run"]>[0],
+                  args: Parameters<RepoShape["run"]>[1],
+                  options: Parameters<RepoShape["run"]>[2]
                 ) {
                   if (A.contains(args, "hash-object"))
                     return { bytes: new Uint8Array(), stdout: "", stderr: "hash broke\n", code: 128 }
@@ -1239,14 +1240,14 @@ describe("when git cannot list today's files", () => {
             run: dual(
               (args) => P.isString(args[0]),
               (
-                self: Parameters<Repo["Service"]["run"]>[0],
-                args: Parameters<Repo["Service"]["run"]>[1],
-                options?: Parameters<Repo["Service"]["run"]>[2]
+                self: Parameters<RepoShape["run"]>[0],
+                args: Parameters<RepoShape["run"]>[1],
+                options?: Parameters<RepoShape["run"]>[2]
               ) => {
                 const perform = Effect.fn("failingList")(function* (
-                  command: Parameters<Repo["Service"]["run"]>[0],
-                  args: Parameters<Repo["Service"]["run"]>[1],
-                  options: Parameters<Repo["Service"]["run"]>[2]
+                  command: Parameters<RepoShape["run"]>[0],
+                  args: Parameters<RepoShape["run"]>[1],
+                  options: Parameters<RepoShape["run"]>[2]
                 ) {
                   if (A.contains(args, "ls-files"))
                     return { bytes: new Uint8Array(), stdout: "", stderr: "ls broke\n", code: 128 }
