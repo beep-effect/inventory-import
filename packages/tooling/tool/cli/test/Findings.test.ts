@@ -208,6 +208,16 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
   ImportedAgainstRow: [
     BoundariesFinding.cases.ImportedAgainstRow.make({ where: "packages/kernel/src/a.ts", imported: "@inventory/ui" }),
     "err:   packages/kernel/src/a.ts imports @inventory/ui, which its layer may not use"
+  ],
+  ClosedKind: [
+    BoundariesFinding.cases.ClosedKind.make({
+      where: "packages/catalog/web/src/Items.screen.tsx",
+      specifier: "@inventory/catalog-model/ItemStore",
+      ending: "port",
+      from: "web",
+      importedBy: ["model", "host", "app"]
+    }),
+    "err:   packages/catalog/web/src/Items.screen.tsx imports @inventory/catalog-model/ItemStore, a .port.ts file: a web package never loads one (model, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
   ]
 })
 

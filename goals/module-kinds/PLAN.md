@@ -10,14 +10,14 @@ from: explorations/module-taxonomy
 [SPEC](SPEC.md) holds the objective and acceptance. A step is one part of
 [the brief's](../../explorations/module-taxonomy/BRIEF.md) Map. Status is one of `todo`, `doing`, `done`, `closed`
 (tried, did not hold up, with the reason). The packet was written on 2026-11-27; steps 1 to 3 were built the same
-day, and steps 5 to 9 after them. Step 4 is the one left.
+day, steps 5 to 9 after them, and step 4 on 2026-11-29. Every step is done; the closing note is the last section.
 
 | # | Step | Built on | Needs first | Status |
 | --- | --- | --- | --- | --- |
 | 1 | The registry as a schema and a table | NET-NEW in `packages/tooling/tool/cli/src/commands/Laws/`; the cut in `scratchpad/experiments/kind-registry/Kinds.registry.ts` | nothing | done |
 | 2 | `block-files` reads the registry | `BlockFiles.rules.ts` and `test/BlockFiles.test.ts` | step 1 | done |
 | 3 | Nine ports renamed to `.port.ts`, with their export entries and imports | the eight `.store.ts` files of the two models and `ModelAllowance.gateway.ts` | step 2 | done |
-| 4 | `boundaries` asks the registry the kind of each import | `Boundaries.rules.ts`; `scratchpad/experiments/kind-registry/KindRegistry.test.ts` | steps 1 to 3 merged | todo |
+| 4 | `boundaries` asks the registry the kind of each import | `Boundaries.rules.ts`; `scratchpad/experiments/kind-registry/KindRegistry.test.ts` | steps 1 to 3 merged | done |
 | 5 | `.event.ts`, `.state.ts`, `.transition.ts` and `.union.ts` as kinds; decision 2's three checks; decision 8's count | `Kinds.registry.ts`, `BlockFiles.rules.ts` | step 2 | done |
 | 6 | The kinds of decisions 6, 7 and 9 to 11 in the registry (`.config.ts`, `.route.ts`, `.sealed.ts`, `.host.ts`, `.cron.ts`, `.singleton.ts`, a surface's four); `.handler.ts` and `.live.ts` retired; a model's merged Live in `<Model>.model.ts` | `Kinds.registry.ts`; the brief's placement table | step 2; before `alchemy-domain-uptake` builds the first of them | done |
 | 7 | `Host.ts` to `<Model>.host.ts` in both hosts, `Config.ts` to `Auth.config.ts`, `Adapters.ts` into the host file; `.reference.ts` kept as a kind | `packages/access/host/src`, `packages/catalog/host/src` | step 6 | done |
@@ -41,9 +41,10 @@ three endings used once. Step 3 cleared nine and steps 6 and 7 the rest.
   stays in the law until step 5 gives an event one.
 - **A command's and an external system's row is held by a contract too**, as decision 32 of `alchemy-domain` keeps
   both endings there. The experiment's table had them in the model only.
-- **Who imports a kind is data nobody reads yet.** Step 4 reads it. A policy, a saga, a projection, a rewrite, a
-  compaction and an external system are closed to a screen there; a view, a query and a stream are open. The agent's
-  call, his to overturn before step 4.
+- **Who imports a kind was data nobody read** until step 4. A policy, a saga, a projection, a rewrite, a compaction
+  and an external system are closed to a screen there; a view, a query and a stream are open. The agent's call in
+  this slice; he confirmed it on 2026-11-29, before step 4 was built ("Keep the six closed", decision 24 of the
+  exploration).
 - **Seven files wait, listed by path in the registry** with the step that clears each: `Host.ts` in both hosts,
   access's `Adapters.ts`, `Config.ts` and `SignIn.route.ts`, `ItemEditor.state.ts`, `ItemsOfRow.reference.ts`.
 - **Two refusals are new to the old fixtures**: a contract's `.view.ts` and a model's `.test-layer.ts` are each a
@@ -122,6 +123,24 @@ three endings used once. Step 3 cleared nine and steps 6 and 7 the rest.
   declares an event and a command in its aggregate's file, and that context is not in this goal's SPEC. It comes out
   when that file is split.
 
+## Choices made in step 4
+
+- **`boundaries` asks the registry after its own row has allowed the package.** Each import of a context's package,
+  from the `src` of another context package or of an app, is resolved through that package's `exports` to a file
+  (decision 5), and the file's ending names its kind. The importer is its layer, or `app`; a workspace that is
+  neither (the ontology package, a web kit) has no row in `importedBy` and is not asked.
+- **`import type` is not asked**, as the experiment's reading had it: it loads nothing. An import that marks each
+  name `type` inside the braces still loads the module, and is asked.
+- **A test is not asked.** A screen's test may stand a port's in-memory twin up. No test of a web package does
+  today.
+- **An entry whose file has no ending the registry knows is not refused here.** `block-files` refuses that file
+  where it sits. A file under an older ending (`.store.ts`) is asked as the kind it was renamed to.
+- **Nothing in the tree is refused**: `check-boundaries OK  31 workspaces`. Seen to bite on the real tree by adding
+  `import "@inventory/catalog-model/ImportStore"` to `packages/catalog/web/src/Draft.atoms.ts`, which was refused
+  as a `.port.ts` file a web package never loads, and taken out again.
+- **The reader of imports says whether each is type-only** (`readWrittenImports` in `internal/importsCode.ts`);
+  `readImports`, which the other laws call, is that list's specifiers.
+
 ## Benjamin's
 
 - Answered on 2026-11-28: `packages/usage/model` is split by
@@ -132,6 +151,40 @@ three endings used once. Step 3 cleared nine and steps 6 and 7 the rest.
 On 2026-11-27 he answered the order for steps 8 and 9: "module-kinds first". The catalog
 model's blocks move now; `alchemy-domain-uptake` writes its later briefs against the new homes, and a branch of it
 open on those files is rebased over the move.
+
+## Closing note
+
+Done on 2026-11-29.
+
+What changed: a file of a context's four layers has an ending the registry of kinds knows (51 kinds), and two laws
+read that one table. `block-files` refuses a file whose ending names no kind, or a kind its layer does not hold, and
+holds an event's and a command's file to its tag, its export names and its folder. `boundaries` refuses an import by
+the kind of the file it loads, so a screen that loads a port, a handler, an in-memory twin, a policy or a saga fails
+`bun run check`. The nine ports are `.port.ts`, both hosts are `<Model>.host.ts`, and every event, command, state,
+transition and union of the catalog model is in a file of its kind, read as a namespace. The export keys did not
+change.
+
+What was learned: resolving an import through `exports` was enough to leave 150 keys and 312 imports alone
+(decision 5). The doors cost nothing to close because no import crossed one; the law is for the first that would.
+The experiment's files were the pattern but not the source: main had moved under it twice (the role and not-found
+refusals), and each move was put back by hand.
+
+Not as the SPEC asked, and said here so the status does not hide it:
+
+- **The lock was written again once.** Verify, which runs in `check:full` only, was not run on steps 8 and 9; its
+  first run after them, in the re-pin of the Alchemy packages (pull request 66), wrote eight rules in the text main
+  now declares them in, having proved each says the same as the one locked. The constraint asked for byte for byte.
+- **Not run**: the 92 mutants of the two row decisions and 73 of the import's after the move; `check:full` on steps
+  1 to 9 as each merged. It ran in pull request 66, and on step 4: 130 tasks of 130, the lock untouched.
+- **Left for [module-kinds-everywhere](../module-kinds-everywhere/PLAN.md)**: `block-files`' allowance for an event
+  or a command in its decider's file (its step 2), and the packages outside a context.
+
+Seen on screen on 2026-11-29, after the closing note was first written, on a second dev server over a fresh
+database (the worktree's own, from `.dev.vars.example`, no AI key), signed in as Dana Whitfield, Admin of Example
+Works (test): pressed "Use items_messy.csv" and Review read "200 rows read", Ready 155, Needs a decision 24, Cannot
+import 21, All 200; pressed "Import 155, skip 45" and the dialog read "Import 155 items?"; pressed "Import 155
+items" and Result read "Imported 155", "Not imported 45", "Already there 0", "All 200"; the Items page read
+"155 items".
 
 ## What the experiment left unchecked
 
