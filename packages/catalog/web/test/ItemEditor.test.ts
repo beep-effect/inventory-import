@@ -26,7 +26,7 @@ import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import { editItem, itemEditor, saveOut } from "../src/ItemEditor.screen.tsx"
+import { editItem, itemEditor, saveOut } from "@inventory/catalog-web/ItemEditor"
 import { itemsPage } from "../src/Items.atoms.ts"
 import { registryFor, registryStart } from "./support/catalog.ts"
 

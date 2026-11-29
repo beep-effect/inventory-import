@@ -16,13 +16,13 @@ closes the step with what was seen; it does not get worked around.
 | # | Step | Needs first | Status |
 | --- | --- | --- | --- |
 | 1 | CLI inspection: `docs/operations.md` with plan, drift, logs and state for a stage; the plan and its guard before each deploy in `deploy.yml` | nothing | done |
-| 2 | Limits and placement: measure a sign-in and a confirm of a large file, then declare them | a deployed stage to measure on: his | waits for his measurement ("What Benjamin does by hand"); nothing declared |
-| 3 | D1 export: `beep infra export --dry-run` and the procedure in `docs/operations.md` | answered 2026-11-26: his workstation, by hand | built; the dump and the restore seen on a local database, never on a deployed one. A real run is his |
-| 4 | Stack tests: the harness in `scratchpad/` first (does it deploy this stack locally, where does its state go), then one test in `check:full` | npm's `@alchemy.run/test` 2.0.0-beta.87 (the registry never builds it) | done: `apps/inventory/test/stack/Stack.slow.test.ts` in `check:full` and in CI's slow job |
-| 5 | `alchemy dev` trial: `bun run dev:alchemy` beside `bun run dev`, compared and written up here | nothing | done: it runs; my recommendation was that the no-go stands ("The `alchemy dev` trial", below). Answered 2026-11-29 the other way: from move 3 `bun run dev` is `alchemy dev` with an encrypted state file (alchemy-domain `DECISIONS.md`, "`bun run dev` keeps its state in an encrypted file") |
-| 6 | Rate limiter: the binding in the stack and locally, the check in front of sign-in and the model | answered 2026-11-26: by address, 30 a minute, a failed binding lets the request on | done locally; not seen on a deployed stage |
-| 7 | Access on previews: the policy in `planFor` for `pr-<number>` | answered 2026-11-26: the emails in the preview environment's secret `PREVIEW_ACCESS` | built; waits for his three steps under "What Benjamin does by hand" |
-| 8 | Telemetry export: a destination per stage that names a collector | answered 2026-11-26: staging and prod read a collector from their environment; none is named yet | built; sends nothing until he names a collector ("What Benjamin does by hand"). Not seen against an account |
+| 2 | Limits and placement: measure a sign-in and a confirm of a large file, then declare them | a deployed stage to measure on: his | todo [notes](history/2026-11-29-status-notes.md) |
+| 3 | D1 export: `beep infra export --dry-run` and the procedure in `docs/operations.md` | answered 2026-11-26: his workstation, by hand | doing [notes](history/2026-11-29-status-notes.md) |
+| 4 | Stack tests: the harness in `scratchpad/` first (does it deploy this stack locally, where does its state go), then one test in `check:full` | npm's `@alchemy.run/test` 2.0.0-beta.87 (the registry never builds it) | done [notes](history/2026-11-29-status-notes.md) |
+| 5 | `alchemy dev` trial: `bun run dev:alchemy` beside `bun run dev`, compared and written up here | nothing | done [notes](history/2026-11-29-status-notes.md) |
+| 6 | Rate limiter: the binding in the stack and locally, the check in front of sign-in and the model | answered 2026-11-26: by address, 30 a minute, a failed binding lets the request on | done [notes](history/2026-11-29-status-notes.md) |
+| 7 | Access on previews: the policy in `planFor` for `pr-<number>` | answered 2026-11-26: the emails in the preview environment's secret `PREVIEW_ACCESS` | doing [notes](history/2026-11-29-status-notes.md) |
+| 8 | Telemetry export: a destination per stage that names a collector | answered 2026-11-26: staging and prod read a collector from their environment; none is named yet | doing [notes](history/2026-11-29-status-notes.md) |
 
 The order is smallest and least blocked first: 1 and 5 need nothing from him; 4 needs one command of his; 2, 3, 6,
 7 and 8 each wait for one answer or one measurement.

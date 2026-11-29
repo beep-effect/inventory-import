@@ -12,7 +12,7 @@ import type * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 import { CsvWarning } from "./CsvDiagnostic.schema.ts"
-import { CsvDelimiter } from "./CsvOptions.schema.ts"
+import { CsvDelimiter, CsvEncodingName } from "./CsvOptions.schema.ts"
 import { CsvByteOffset } from "./CsvPosition.schema.ts"
 import { CsvTable } from "./CsvTable.schema.ts"
 import { $CsvId } from "./internal/identity.ts"
@@ -112,7 +112,7 @@ export declare namespace CsvDelimiterFound {
 export class CsvEncodingFromBom extends S.Opaque<CsvEncodingFromBom, { readonly brand: unique symbol }>()(
   S.Struct({
     how: S.tag("bom"),
-    encoding: S.Literals(["utf-8", "utf-16le", "utf-16be"]).pipe(
+    encoding: CsvEncodingName.omit(["windows-1252"]).pipe(
       S.annotateKey({ description: "The encoding the byte-order mark names" })
     )
   }).pipe($I.annoteSchema("CsvEncodingFromBom", { description: "A byte-order mark named the encoding" }))
@@ -167,9 +167,7 @@ export declare namespace CsvEncodingFallback {
 export class CsvEncodingGiven extends S.Opaque<CsvEncodingGiven, { readonly brand: unique symbol }>()(
   S.Struct({
     how: S.tag("given"),
-    encoding: S.Literals(["utf-8", "utf-16le", "utf-16be", "windows-1252"]).pipe(
-      S.annotateKey({ description: "The encoding the options fixed" })
-    ),
+    encoding: CsvEncodingName.pipe(S.annotateKey({ description: "The encoding the options fixed" })),
     bom: S.Boolean.pipe(S.annotateKey({ description: "Whether a byte-order mark was stripped" }))
   }).pipe($I.annoteSchema("CsvEncodingGiven", { description: "The options fixed the encoding" }))
 ) {}
@@ -178,7 +176,7 @@ export class CsvEncodingGiven extends S.Opaque<CsvEncodingGiven, { readonly bran
 export declare namespace CsvEncodingGiven {
   export interface Encoded {
     readonly how: "given"
-    readonly encoding: "utf-8" | "utf-16le" | "utf-16be" | "windows-1252"
+    readonly encoding: CsvEncodingName.Encoded
     readonly bom: boolean
   }
 }

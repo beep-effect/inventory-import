@@ -125,6 +125,8 @@
     "complexity-file-lines": "warn",
     "introduced-clone-group": "warn"
   },
-  "duplicates": { "ignore": ["packages/ui/src/components/**"] },
+  // The patch tests' prover fixtures repeat on purpose: each aggregate under packages/patches/test/ stands alone as
+  // one case the patch must be shown to handle (docs/patches.md), so two cases alike in part are not a clone to share.
+  "duplicates": { "ignore": ["packages/ui/src/components/**", "packages/patches/test/**"] },
   "health": { "ignore": ["packages/ui/src/components/**"] }
 }

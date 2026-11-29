@@ -170,6 +170,14 @@ push. With only root files or docs changed it runs root laws only; a change to `
 `package.json` or `tsconfig.base.json` runs every package's own tests too. Extra arguments after `--` reach turbo.
 If `origin/main` is missing, run `git fetch origin main` first. Both commands use the same runner and failure summary.
 
+On a pull request, each job on CI asks `bun run beep check profile <job> <base>` after its install and skips its own
+work when the answer ends `run=false`: the change is documents only, or reaches nothing the job runs. `rest` always
+runs; on documents only it runs the root laws alone (`bun run beep check laws`). The job still ends green, so the
+two required checks are as before. A push asks nothing: main and a release branch run everything. The always-run
+list (the install's files, a workflow, the check commands' own rules) and the documents table are written once, in
+`packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts`, and `check changed`, `check affects` and
+`check profile` all read them; each job's subjects are in that file's `jobs` table.
+
 
 `bun run check`, `check:full` and `check:ci` run `bun run beep check run -- turbo run <tasks>`. The runner
 passes the task list and flags to turbo, adds `--continue --summarize` and a structured `--log-file`, and

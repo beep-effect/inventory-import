@@ -94,12 +94,12 @@ export const exceptedIn =
     )
 
 /**
- * What a law of this shape finds.
+ * The fields of the cases every law with a ledger answers with, whatever it reads: that it refused, that git could
+ * not list the files, and what the ledger says. A law's own finding spreads them beside its own cases.
  *
  * @category schemas
  */
-export const ListedFinding = S.TaggedUnion({
-  Clean: {},
+export const ledgerLawCases = {
   Refused: {
     broken: S.Boolean.pipe(
       S.annotateKey({ description: "Whether a place breaks the rule, or only the ledger or what it reads fails" })
@@ -108,6 +108,30 @@ export const ListedFinding = S.TaggedUnion({
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
   },
+  Ledger: {
+    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
+  }
+}
+
+/** The fields that say how a file's standing moved and what to do. */
+export const standingFindingFields = () => ({
+  words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+})
+
+/** The location and reason a law stopped reading a file. */
+export const unreadFindingCase = () => ({
+  place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
+  why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
+})
+
+/**
+ * What a law of this shape finds.
+ *
+ * @category schemas
+ */
+export const ListedFinding = S.TaggedUnion({
+  Clean: {},
+  ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
   },
@@ -116,15 +140,9 @@ export const ListedFinding = S.TaggedUnion({
     grew: S.Boolean.pipe(
       S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
     ),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+    ...standingFindingFields()
   },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  },
-  Unread: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
-    why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
-  }
+  Unread: unreadFindingCase()
 }).pipe($I.annoteSchema("ListedFinding", { description: "What a law with a list of today's files finds" }))
 
 /**
@@ -133,6 +151,69 @@ export const ListedFinding = S.TaggedUnion({
  * @category models
  */
 export type ListedFinding = typeof ListedFinding.Type
+
+/** The encoded value of `ListedFinding`, written out, and each of its cases. */
+export declare namespace ListedFinding {
+  export type Clean = Extract<ListedFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<ListedFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly broken: boolean
+    }
+  }
+  export type Unlisted = Extract<ListedFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type At = Extract<ListedFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+    }
+  }
+  export type Standing = Extract<ListedFinding, { readonly _tag: "Standing" }>
+  export namespace Standing {
+    export interface Encoded {
+      readonly _tag: "Standing"
+      readonly file: string
+      readonly grew: boolean
+      readonly words: string
+    }
+  }
+  export type Ledger = Extract<ListedFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly said: string
+    }
+  }
+  export type Unread = Extract<ListedFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly place: string
+      readonly why: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Refused.Encoded
+    | Unlisted.Encoded
+    | At.Encoded
+    | Standing.Encoded
+    | Ledger.Encoded
+    | Unread.Encoded
+}
 
 const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 
@@ -196,18 +277,43 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
  *
  * @category rules
  */
-export const committedFiles = Effect.fn("listed.committedFiles")(function* (
+export const committedFiles = (
   keep: (file: string) => boolean
-): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
+): Effect.Effect<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> =>
+  listPresentFiles({ keep, concurrency: 1 })
+
+/** List the paths git would commit, filtering for present files with the caller's concurrency. */
+export const listPresentFiles = Effect.fn("listed.committedFiles")(function* (options: {
+  readonly keep: (file: string) => boolean
+  readonly concurrency: number
+}): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
   const repo = yield* Repo
   const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
   if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
   const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(git.stdout), keep),
+    A.filter(Str.split("\0")(git.stdout), options.keep),
     (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
+    { concurrency: options.concurrency }
   )
   return Result.succeed(files)
+})
+
+/** List a law's code paths and vendor manifests, preserving its chosen Git listing format and working directory. */
+export const listedWithVendor = Effect.fn("listed.listedWithVendor")(function* (options: {
+  readonly code: ReadonlyArray<string>
+  readonly zeroTerminated: boolean
+}): Effect.fn.Return<Result.Result<{ readonly code: string; readonly vendor: string }, string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const git = (pathspec: ReadonlyArray<string>) =>
+    options.zeroTerminated
+      ? repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", ...pathspec], {
+          cwd: repo.root
+        })
+      : repo.run("git", ["ls-files", "--cached", "--others", "--exclude-standard", ...pathspec])
+  const code = yield* git(["--", ...options.code])
+  const vendor = yield* git(["--", ":(glob)packages/**/vendor.json"])
+  if (code.code !== 0 || vendor.code !== 0) return Result.fail(Str.trim(code.code !== 0 ? code.stderr : vendor.stderr))
+  return Result.succeed({ code: code.stdout, vendor: vendor.stdout })
 })
 
 /**
@@ -246,7 +352,7 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
 export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
   readonly spec: ListedSpec
   readonly only: ReadonlyArray<string>
-}) {
+}): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
   const { spec, only } = law
   const repo = yield* Repo
   const refused = (problems: ReadonlyArray<ListedFinding>) =>

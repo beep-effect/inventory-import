@@ -6,7 +6,7 @@
  */
 import type * as O from "effect/Option"
 import type * as Atom from "effect/reactivity/Atom"
-import type { ReactNode } from "react"
+import type * as React from "react"
 import type {
   Act,
   ImportResult,
@@ -89,12 +89,12 @@ export type ReviewRegionProps = {
    * out or not fixable here): it then stands where the import button was, after the words that say so ("Choose another
    * file").
    */
-  readonly emptyAction?: ReactNode
+  readonly emptyAction?: React.ReactNode
   /**
    * The caller's own quiet actions beside the grey line under the title ("Suggest fixes"): outline buttons and a
    * line of what they did. Never the filled button.
    */
-  readonly summaryAction?: ReactNode
+  readonly summaryAction?: React.ReactNode
   /**
    * What happens to the rules' own lossless fixes (`row.applied`). "propose" (the default) asks first: they are
    * proposals the person takes in one click, counted under Needs you until then. "apply" puts them in force on
@@ -140,7 +140,7 @@ export type ReviewRegionProps = {
    * search and the filters narrow it to), each row named with every reason it has. Shown in a side panel from the
    * toolbar. Left out, there is no such button.
    */
-  readonly explain?: (rows: ReadonlyArray<ReviewRow>) => ReactNode
+  readonly explain?: (rows: ReadonlyArray<ReviewRow>) => React.ReactNode
   /**
    * The caller's own form for a value the person has to give, where one box of text would not do (a cell that holds
    * several values). It stands where the region's one field would, behind the same button, and what it saves is the
@@ -159,7 +159,7 @@ export type CellEditor = {
   readonly label: string
   readonly title: string
   /** `save` takes the cell's new text ("" for none) and closes the panel. */
-  readonly render: (save: (value: string) => void) => ReactNode
+  readonly render: (save: (value: string) => void) => React.ReactNode
 }
 
 /** The caller's own answer on one row (`rowAction`): its words in full, and what it does. */

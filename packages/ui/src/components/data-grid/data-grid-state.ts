@@ -17,7 +17,7 @@ import type { RowData, Table } from "@tanstack/react-table"
 import * as A from "effect/Array"
 import type * as Duration from "effect/Duration"
 import * as Atom from "effect/reactivity/Atom"
-import type { RefCallback, RefObject } from "react"
+import type * as React from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 
@@ -80,7 +80,7 @@ export function afterCommitOf<TData extends RowData>(
  * is replaced or taken back: where upstream's mount effects added listeners to the element, and their cleanups. It
  * runs in the commit that attaches the element, so nothing depends on when a store's subscribers are told.
  */
-export function onScreenRef<T>(start: (node: T) => () => void): RefObject<T | null> {
+export function onScreenRef<T>(start: (node: T) => () => void): React.RefObject<T | null> {
   let node: T | null = null
   let stop: (() => void) | null = null
   return {
@@ -106,12 +106,12 @@ export function onScreenRef<T>(start: (node: T) => () => void): RefObject<T | nu
  * draw that attached it saw, and what that returned runs when the node goes.
  */
 export interface DrawnRef<T> {
-  readonly ref: RefCallback<T>
-  readonly draw: (attach: RefCallback<T>) => void
+  readonly ref: React.RefCallback<T>
+  readonly draw: (attach: React.RefCallback<T>) => void
 }
 
 function drawnRef<T>(): DrawnRef<T> {
-  let attach: RefCallback<T> = () => undefined
+  let attach: React.RefCallback<T> = () => undefined
   return {
     ref: (node) => attach(node),
     draw: (next) => {

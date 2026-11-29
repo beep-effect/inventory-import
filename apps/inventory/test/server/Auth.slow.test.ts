@@ -39,16 +39,15 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
   it.effect("signs up a new person, who then creates an organization and is its admin", () =>
     Effect.gen(function* () {
       const ada = browser("10.0.0.1")
-      const signUp = yield* ada.send(
-        "POST",
-        "/api/auth/sign-up/email",
-        O.some({
+      const signUp = yield* ada.send("/api/auth/sign-up/email", {
+        method: "POST",
+        body: O.some({
           name: "Ada Park",
           email: "ada@example.test",
           password: "a long enough password"
         }),
-        {}
-      )
+        extra: {}
+      })
       expect(signUp.status).toBe(200)
       const signUpCookieOption = signUp.setCookie
       assertTrue(O.isSome(signUpCookieOption), "expected signUpCookie to be present")
@@ -56,26 +55,27 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(signUpCookie).toContain("HttpOnly")
       expect(signUpCookie).toContain("SameSite=Lax")
 
-      const before = yield* ada.send("GET", "/api/v1/identity/me", O.none(), {})
+      const before = yield* ada.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })
       expect(before.status).toBe(401)
       expect(before.json.reason).toBe("You are signed in but not part of an organization yet.")
-      expect((yield* ada.send("GET", "/api/v1/identity/session", O.none(), {})).json).toMatchObject({
+      expect(
+        (yield* ada.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
+      ).toMatchObject({
         status: "no-organization",
         email: "ada@example.test",
         organizations: []
       })
 
-      const created = yield* ada.send(
-        "POST",
-        "/api/auth/organization/create",
-        O.some({ name: "Ada Works", slug: "ada-works" }),
-        {}
-      )
+      const created = yield* ada.send("/api/auth/organization/create", {
+        method: "POST",
+        body: O.some({ name: "Ada Works", slug: "ada-works" }),
+        extra: {}
+      })
       expect(created.status).toBe(200)
-      const me = yield* ada.send("GET", "/api/v1/identity/me", O.none(), {})
+      const me = yield* ada.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })
       expect(me.json).toMatchObject({ name: "Ada Park", role: "admin", organizationName: "Ada Works" })
       // The membership Better Auth wrote reads back as a person: its `createdAt` decodes as an instant.
-      const people = yield* ada.send("GET", "/api/v1/people", O.none(), {})
+      const people = yield* ada.send("/api/v1/people", { method: "GET", body: O.none(), extra: {} })
       expect(people.status).toBe(200)
       expect(people.json).toMatchObject([{ name: "Ada Park", email: "ada@example.test", role: "admin" }])
       expect(Number.isNaN(Date.parse(people.json[0].joinedAt))).toBe(false)
@@ -85,27 +85,25 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
   it.effect("refuses a short password and a second account for the same email", () =>
     Effect.gen(function* () {
       const someone = browser("10.0.0.2")
-      const short = yield* someone.send(
-        "POST",
-        "/api/auth/sign-up/email",
-        O.some({
+      const short = yield* someone.send("/api/auth/sign-up/email", {
+        method: "POST",
+        body: O.some({
           name: "Short",
           email: "short@example.test",
           password: "too-short"
         }),
-        {}
-      )
+        extra: {}
+      })
       expect(short.status).toBe(400)
-      const taken = yield* someone.send(
-        "POST",
-        "/api/auth/sign-up/email",
-        O.some({
+      const taken = yield* someone.send("/api/auth/sign-up/email", {
+        method: "POST",
+        body: O.some({
           name: "Again",
           email: "priya@example-works.test",
           password: "a long enough password"
         }),
-        {}
-      )
+        extra: {}
+      })
       expect(taken.status).toBe(422)
     })
   )
@@ -113,7 +111,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
   it.effect("answers the session once for the page: nobody, with the test accounts offered", () =>
     Effect.gen(function* () {
       const stranger = browser("10.0.0.20")
-      const state = yield* stranger.send("GET", "/api/v1/identity/session", O.none(), {})
+      const state = yield* stranger.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })
       expect(state.status).toBe(200)
       expect(state.json).toMatchObject({ status: "signed-out", features: { pwnedPasswordCheck: false } })
       // Nobody is signed in: the answer has no email, actor or organizations to be null or empty.
@@ -156,20 +154,19 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
   it.effect("signs in a seeded person, whose session resolves to their member, organization and role", () =>
     Effect.gen(function* () {
       const priya = browser("10.0.0.3")
-      const wrong = yield* priya.send(
-        "POST",
-        "/api/auth/sign-in/email",
-        O.some({
+      const wrong = yield* priya.send("/api/auth/sign-in/email", {
+        method: "POST",
+        body: O.some({
           email: "priya@example-works.test",
           password: "not the password"
         }),
-        {}
-      )
+        extra: {}
+      })
       expect(wrong.status).toBe(401)
       expect(priya.cookie()).toBe("")
 
       expect((yield* priya.signIn("priya@example-works.test")).status).toBe(200)
-      const me = yield* priya.send("GET", "/api/v1/identity/me", O.none(), {})
+      const me = yield* priya.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })
       expect(me.json).toEqual({
         id: "mem_priya",
         name: "Priya Raman",
@@ -177,7 +174,9 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         organizationId: "org_prairie",
         organizationName: "Example Works (test)"
       })
-      expect((yield* priya.send("GET", "/api/v1/identity/session", O.none(), {})).json).toMatchObject({
+      expect(
+        (yield* priya.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
+      ).toMatchObject({
         status: "ready",
         email: "priya@example-works.test",
         actor: { id: "mem_priya" },
@@ -190,33 +189,48 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     Effect.gen(function* () {
       const priya = browser("10.0.0.4")
       yield* priya.signIn("priya@example-works.test")
-      const write = yield* priya.send("POST", "/api/v1/imports/uploads", O.some(begin("priya.csv")), {})
+      const write = yield* priya.send("/api/v1/imports/uploads", {
+        method: "POST",
+        body: O.some(begin("priya.csv")),
+        extra: {}
+      })
       expect(write.status).toBe(403)
       const writeRefused = yield* S.decodeUnknownEffect(Forbidden)(write.json)
       expect(writeRefused.required).toBe("editor")
       // The model check spends the key: the same rule as a write.
-      const spend = yield* priya.send("POST", "/api/v1/system/ai-check", O.none(), {})
+      const spend = yield* priya.send("/api/v1/system/ai-check", { method: "POST", body: O.none(), extra: {} })
       expect(spend.status).toBe(403)
       const spendRefused = yield* S.decodeUnknownEffect(Forbidden)(spend.json)
       expect(spendRefused.required).toBe("editor")
-      const role = yield* priya.send("POST", "/api/v1/people/mem_priya/role", O.some({ role: "admin" }), {})
+      const role = yield* priya.send("/api/v1/people/mem_priya/role", {
+        method: "POST",
+        body: O.some({ role: "admin" }),
+        extra: {}
+      })
       expect(role.status).toBe(403)
 
       // An editor may write, but may not make themselves an admin: the organization plugin refuses it.
       const marcus = browser("10.0.0.5")
       yield* marcus.signIn("marcus@example-works.test")
-      expect((yield* marcus.send("POST", "/api/v1/imports/uploads", O.some(begin("marcus.csv")), {})).status).toBe(200)
-      const promote = yield* marcus.send(
-        "POST",
-        "/api/auth/organization/update-member-role",
-        O.some({
+      expect(
+        (yield* marcus.send("/api/v1/imports/uploads", {
+          method: "POST",
+          body: O.some(begin("marcus.csv")),
+          extra: {}
+        })).status
+      ).toBe(200)
+      const promote = yield* marcus.send("/api/auth/organization/update-member-role", {
+        method: "POST",
+        body: O.some({
           memberId: "mem_marcus",
           role: "admin"
         }),
-        {}
-      )
+        extra: {}
+      })
       expect(promote.status).toBe(403)
-      expect((yield* marcus.send("GET", "/api/v1/identity/me", O.none(), {})).json.role).toBe("editor")
+      expect((yield* marcus.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })).json.role).toBe(
+        "editor"
+      )
     })
   )
 
@@ -224,19 +238,24 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     Effect.gen(function* () {
       const dana = browser("10.0.0.6")
       yield* dana.signIn("dana@example-works.test")
-      const begun = yield* dana.send("POST", "/api/v1/imports/uploads", O.some(begin("example-works-only.csv")), {})
+      const begun = yield* dana.send("/api/v1/imports/uploads", {
+        method: "POST",
+        body: O.some(begin("example-works-only.csv")),
+        extra: {}
+      })
       const id = begun.json.success.id
-      yield* dana.send(
-        "PUT",
-        `/api/v1/imports/uploads/${id}/chunks`,
-        O.some({
+      yield* dana.send(`/api/v1/imports/uploads/${id}/chunks`, {
+        method: "PUT",
+        body: O.some({
           seq: 0,
           rows: [{ rowNumber: 2, cells: [{ text: "X-1" }] }]
         }),
-        {}
-      )
-      expect((yield* dana.send("POST", `/api/v1/imports/uploads/${id}/finish`, O.none(), {})).status).toBe(200)
-      expect((yield* dana.send("GET", "/api/v1/activity", O.none(), {})).json).toContainEqual(
+        extra: {}
+      })
+      expect(
+        (yield* dana.send(`/api/v1/imports/uploads/${id}/finish`, { method: "POST", body: O.none(), extra: {} })).status
+      ).toBe(200)
+      expect((yield* dana.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json).toContainEqual(
         expect.objectContaining({
           action: "Uploaded a file",
           detail: expect.stringContaining("example-works-only.csv")
@@ -245,11 +264,13 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
 
       const tom = browser("10.0.0.7")
       yield* tom.signIn("tom@sample-supply.test")
-      const recent = yield* tom.send("GET", "/api/v1/activity", O.none(), {})
+      const recent = yield* tom.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })
       expect(recent.json).not.toContainEqual(expect.objectContaining({ action: "Uploaded a file" }))
-      expect((yield* tom.send("GET", "/api/v1/imports/open", O.none(), {})).json).toMatchObject({ views: [], older: 0 })
-      expect((yield* tom.send("GET", `/api/v1/imports/${id}`, O.none(), {})).status).toBe(404)
-      const people = yield* tom.send("GET", "/api/v1/identity/members", O.none(), {})
+      expect(
+        (yield* tom.send("/api/v1/imports/open", { method: "GET", body: O.none(), extra: {} })).json
+      ).toMatchObject({ views: [], older: 0 })
+      expect((yield* tom.send(`/api/v1/imports/${id}`, { method: "GET", body: O.none(), extra: {} })).status).toBe(404)
+      const people = yield* tom.send("/api/v1/identity/members", { method: "GET", body: O.none(), extra: {} })
       expect(people.json).toMatchObject([
         { organizationId: "org_northline" },
         { organizationId: "org_northline" },
@@ -258,20 +279,25 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
 
       // Choosing another organization is checked on the server: Tom is not a member of Example Works. (Better Auth also
       // clears his active organization; he then acts in his earliest one, still Sample Supply.)
-      const switched = yield* tom.send(
-        "POST",
-        "/api/auth/organization/set-active",
-        O.some({ organizationId: "org_prairie" }),
-        {}
-      )
+      const switched = yield* tom.send("/api/auth/organization/set-active", {
+        method: "POST",
+        body: O.some({ organizationId: "org_prairie" }),
+        extra: {}
+      })
       expect(switched.status).toBe(403)
-      expect((yield* tom.send("GET", "/api/v1/identity/me", O.none(), {})).json.organizationId).toBe("org_northline")
-      expect((yield* tom.send("GET", "/api/v1/activity", O.none(), {})).json).not.toContainEqual(
-        expect.objectContaining({ action: "Uploaded a file" })
-      )
+      expect(
+        (yield* tom.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })).json.organizationId
+      ).toBe("org_northline")
+      expect(
+        (yield* tom.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json
+      ).not.toContainEqual(expect.objectContaining({ action: "Uploaded a file" }))
 
       // A header naming another member changes nothing: only the session decides who acts.
-      const spoof = yield* tom.send("GET", "/api/v1/identity/me", O.none(), { "x-acting-as": "mem_dana" })
+      const spoof = yield* tom.send("/api/v1/identity/me", {
+        method: "GET",
+        body: O.none(),
+        extra: { "x-acting-as": "mem_dana" }
+      })
       expect(spoof.json.id).toBe("mem_tom")
     })
   )
@@ -280,15 +306,22 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     Effect.gen(function* () {
       const dana = browser("10.0.0.8")
       yield* dana.signIn("dana@example-works.test")
-      expect((yield* dana.send("GET", "/api/v1/identity/me", O.none(), {})).json).toMatchObject({
+      expect(
+        (yield* dana.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })).json
+      ).toMatchObject({
         role: "admin",
         organizationId: "org_prairie"
       })
       expect(
-        (yield* dana.send("POST", "/api/auth/organization/set-active", O.some({ organizationId: "org_northline" }), {}))
-          .status
+        (yield* dana.send("/api/auth/organization/set-active", {
+          method: "POST",
+          body: O.some({ organizationId: "org_northline" }),
+          extra: {}
+        })).status
       ).toBe(200)
-      expect((yield* dana.send("GET", "/api/v1/identity/session", O.none(), {})).json).toMatchObject({
+      expect(
+        (yield* dana.send("/api/v1/identity/session", { method: "GET", body: O.none(), extra: {} })).json
+      ).toMatchObject({
         status: "ready",
         actor: { role: "viewer", organizationId: "org_northline" },
         organizations: [
@@ -297,7 +330,11 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         ]
       })
       expect(
-        (yield* dana.send("POST", "/api/v1/imports/uploads", O.some(begin("dana-sample-supply.csv")), {})).status
+        (yield* dana.send("/api/v1/imports/uploads", {
+          method: "POST",
+          body: O.some(begin("dana-sample-supply.csv")),
+          extra: {}
+        })).status
       ).toBe(403)
     })
   )
@@ -307,25 +344,39 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       const tabs = browser("10.0.0.22")
       yield* tabs.signIn("dana@example-works.test")
       const dana = { "x-page-member": "mem_dana/org_prairie" }
-      expect((yield* tabs.send("GET", "/api/v1/identity/me", O.none(), dana)).json.id).toBe("mem_dana")
+      expect((yield* tabs.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: dana })).json.id).toBe(
+        "mem_dana"
+      )
       // Marcus signs in in another tab: the browser's one cookie is his now.
       yield* tabs.signIn("marcus@example-works.test")
-      const write = yield* tabs.send("POST", "/api/v1/imports/uploads", O.some(begin("pressed-by-dana.csv")), dana)
-      const read = yield* tabs.send("GET", "/api/v1/imports/open", O.none(), dana)
+      const write = yield* tabs.send("/api/v1/imports/uploads", {
+        method: "POST",
+        body: O.some(begin("pressed-by-dana.csv")),
+        extra: dana
+      })
+      const read = yield* tabs.send("/api/v1/imports/open", { method: "GET", body: O.none(), extra: dana })
       expect([write.status, read.status]).toEqual([401, 401])
       const refused = yield* S.decodeUnknownEffect(NotSignedIn)(write.json)
       expect(refused.reason).toBe("This page was opened for somebody else than is signed in now. Load the page again.")
       // Nothing of hers was made as him, and his own page is served as before.
       const his = { "x-page-member": "mem_marcus/org_prairie" }
-      expect((yield* tabs.send("GET", "/api/v1/activity", O.none(), his)).json).not.toContainEqual(
-        expect.objectContaining({ detail: expect.stringContaining("pressed-by-dana.csv") })
+      expect(
+        (yield* tabs.send("/api/v1/activity", { method: "GET", body: O.none(), extra: his })).json
+      ).not.toContainEqual(expect.objectContaining({ detail: expect.stringContaining("pressed-by-dana.csv") }))
+      expect((yield* tabs.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })).json.id).toBe(
+        "mem_marcus"
       )
-      expect((yield* tabs.send("GET", "/api/v1/identity/me", O.none(), {})).json.id).toBe("mem_marcus")
       // Dana's own switch of organization: her page for the organization she left is refused there too.
       const again = browser("10.0.0.23")
       yield* again.signIn("dana@example-works.test")
-      yield* again.send("POST", "/api/auth/organization/set-active", O.some({ organizationId: "org_northline" }), {})
-      expect((yield* again.send("GET", "/api/v1/imports/open", O.none(), dana)).status).toBe(401)
+      yield* again.send("/api/auth/organization/set-active", {
+        method: "POST",
+        body: O.some({ organizationId: "org_northline" }),
+        extra: {}
+      })
+      expect((yield* again.send("/api/v1/imports/open", { method: "GET", body: O.none(), extra: dana })).status).toBe(
+        401
+      )
     })
   )
 
@@ -333,9 +384,17 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     Effect.gen(function* () {
       const dana = browser("10.0.0.21")
       yield* dana.signIn("dana@example-works.test")
-      const before = yield* dana.send("GET", "/api/v1/identity/me", O.none(), {})
-      expect((yield* dana.send("POST", "/api/auth/update-user", O.some({ name: "Someone Else" }), {})).status).toBe(404)
-      expect((yield* dana.send("GET", "/api/v1/identity/me", O.none(), {})).json).toEqual(before.json)
+      const before = yield* dana.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })
+      expect(
+        (yield* dana.send("/api/auth/update-user", {
+          method: "POST",
+          body: O.some({ name: "Someone Else" }),
+          extra: {}
+        })).status
+      ).toBe(404)
+      expect((yield* dana.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} })).json).toEqual(
+        before.json
+      )
     })
   )
 
@@ -344,10 +403,12 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       const elena = browser("10.0.0.9")
       yield* elena.signIn("elena@sample-supply.test")
       const cookie = elena.cookie()
-      expect((yield* elena.send("POST", "/api/auth/sign-out", O.some({}), {})).status).toBe(200)
+      expect((yield* elena.send("/api/auth/sign-out", { method: "POST", body: O.some({}), extra: {} })).status).toBe(
+        200
+      )
       // Another tab still holds the old cookie: its next request is refused (no cookie cache keeps it alive).
       const otherTab = browser("10.0.0.9")
-      const replay = yield* otherTab.send("GET", "/api/v1/identity/me", O.none(), { cookie })
+      const replay = yield* otherTab.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: { cookie } })
       expect(replay.status).toBe(401)
     })
   )
@@ -355,16 +416,26 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
   it.effect("answers a request with no session with the typed 401, whatever header it sends", () =>
     Effect.gen(function* () {
       const stranger = browser("10.0.0.10")
-      const me = yield* stranger.send("GET", "/api/v1/identity/me", O.none(), { "x-acting-as": "mem_dana" })
+      const me = yield* stranger.send("/api/v1/identity/me", {
+        method: "GET",
+        body: O.none(),
+        extra: { "x-acting-as": "mem_dana" }
+      })
       expect(me.status).toBe(401)
       const notSignedIn = yield* S.encodeEffect(S.toCodecJson(NotSignedIn))(
         NotSignedIn.make({ reason: "Sign in to continue." })
       )
       expect(me.json).toEqual(notSignedIn)
-      expect((yield* stranger.send("GET", "/api/v1/identity/members", O.none(), {})).status).toBe(401)
-      expect((yield* stranger.send("POST", "/api/v1/imports/uploads", O.some(begin("stranger.csv")), {})).status).toBe(
-        401
-      )
+      expect(
+        (yield* stranger.send("/api/v1/identity/members", { method: "GET", body: O.none(), extra: {} })).status
+      ).toBe(401)
+      expect(
+        (yield* stranger.send("/api/v1/imports/uploads", {
+          method: "POST",
+          body: O.some(begin("stranger.csv")),
+          extra: {}
+        })).status
+      ).toBe(401)
     })
   )
 
@@ -372,11 +443,10 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     Effect.gen(function* () {
       const priya = browser("10.0.0.14")
       yield* priya.signIn("priya@example-works.test")
-      const before = (yield* priya.send("GET", "/api/v1/activity", O.none(), {})).json.length
-      const view = yield* priya.send(
-        "POST",
-        "/api/v1/assistant/view",
-        O.some({
+      const before = (yield* priya.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json.length
+      const view = yield* priya.send("/api/v1/assistant/view", {
+        method: "POST",
+        body: O.some({
           prompt: "sort by name",
           table: "Items",
           columns: [
@@ -384,15 +454,17 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
           ],
           searchable: false
         }),
-        {}
-      )
+        extra: {}
+      })
       expect(view.status).toBe(200)
       const answer = yield* S.decodeUnknownEffect(S.toCodecJson(ViewOutcome))(view.json).pipe(
         Effect.flatMap(Effect.fromResult)
       )
       expect(AnsweredBy.guards.Rules(answer.answeredBy)).toBe(true)
       expect(answer.changes).toMatchObject([{ kind: "sort", column: "name", direction: "asc" }])
-      expect((yield* priya.send("GET", "/api/v1/activity", O.none(), {})).json.length).toBe(before)
+      expect((yield* priya.send("/api/v1/activity", { method: "GET", body: O.none(), extra: {} })).json.length).toBe(
+        before
+      )
     })
   )
 
@@ -400,37 +472,43 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
     Effect.gen(function* () {
       // Our check, before Better Auth's: a sign-in the browser says came from another site.
       const elsewhere = browser("10.0.0.15")
-      const crossSite = yield* elsewhere.send(
-        "POST",
-        "/api/auth/sign-in/email",
-        O.some({ email: "dana@example-works.test", password }),
-        { origin: "https://elsewhere.example", "sec-fetch-site": "cross-site" }
-      )
+      const crossSite = yield* elsewhere.send("/api/auth/sign-in/email", {
+        method: "POST",
+        body: O.some({ email: "dana@example-works.test", password }),
+        extra: { origin: "https://elsewhere.example", "sec-fetch-site": "cross-site" }
+      })
       expect(crossSite.status).toBe(403)
       // The answer is the typed refusal: it decodes as one, or the test stops here.
       yield* S.decodeUnknownEffect(CrossSiteRequest)(crossSite.json)
       expect(elsewhere.cookie()).toBe("")
       // Better Auth's own checks, on under test: a callback to another origin is refused...
-      const callback = yield* browser("10.0.0.16").send(
-        "POST",
-        "/api/auth/sign-in/email",
-        O.some({
+      const callback = yield* browser("10.0.0.16").send("/api/auth/sign-in/email", {
+        method: "POST",
+        body: O.some({
           email: "dana@example-works.test",
           password,
           callbackURL: "https://elsewhere.example/after"
         }),
-        {}
-      )
+        extra: {}
+      })
       expect([callback.status, callback.json.code]).toEqual([403, "INVALID_CALLBACK_URL"])
       // ...and a request carrying the session cookie with no origin at all (a script, not our page) is refused too.
       const dana = browser("10.0.0.17")
       yield* dana.signIn("dana@example-works.test")
-      const bare = yield* dana.send("POST", "/api/auth/sign-out", O.some({}), { origin: "", "sec-fetch-site": "" })
+      const bare = yield* dana.send("/api/auth/sign-out", {
+        method: "POST",
+        body: O.some({}),
+        extra: { origin: "", "sec-fetch-site": "" }
+      })
       expect([bare.status, bare.json.code]).toEqual([403, "MISSING_OR_NULL_ORIGIN"])
       // A write to the app's own API carrying a valid cookie, from another site: refused before identity.
-      const write = yield* dana.send("POST", "/api/v1/imports/uploads", O.some(begin("forged.csv")), {
-        origin: "https://elsewhere.example",
-        "sec-fetch-site": "cross-site"
+      const write = yield* dana.send("/api/v1/imports/uploads", {
+        method: "POST",
+        body: O.some(begin("forged.csv")),
+        extra: {
+          origin: "https://elsewhere.example",
+          "sec-fetch-site": "cross-site"
+        }
       })
       expect(write.status).toBe(403)
       yield* S.decodeUnknownEffect(CrossSiteRequest)(write.json)
@@ -442,15 +520,14 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       const guesser = browser("10.0.0.11")
       const statuses: Array<number> = []
       for (let attempt = 0; attempt < 11; attempt++) {
-        const answer = yield* guesser.send(
-          "POST",
-          "/api/auth/sign-in/email",
-          O.some({
+        const answer = yield* guesser.send("/api/auth/sign-in/email", {
+          method: "POST",
+          body: O.some({
             email: "dana@example-works.test",
             password: `guess number ${attempt}`
           }),
-          {}
-        )
+          extra: {}
+        })
         statuses.push(answer.status)
       }
       expect(A.every(A.take(statuses, 10), (status) => status === 401)).toBe(true)
@@ -474,7 +551,11 @@ layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" }
       expect(signInCookie).toContain("Secure")
       expect(signInCookie).toContain("HttpOnly")
       expect(signInCookie).toContain("SameSite=Lax")
-      const state = yield* browser("10.1.0.2").send("GET", "/api/v1/identity/session", O.none(), {})
+      const state = yield* browser("10.1.0.2").send("/api/v1/identity/session", {
+        method: "GET",
+        body: O.none(),
+        extra: {}
+      })
       expect(state.json.features).toEqual({ testAccounts: null, pwnedPasswordCheck: false, signUp: "closed" })
     })
   )
@@ -506,28 +587,28 @@ layer(signInApp({ ...signInStart, settings: { BETTER_AUTH_URL: "https://app.exam
     Effect.gen(function* () {
       const there = { origin: "https://app.example.test" }
       const dana = browser("10.2.0.1")
-      const signIn = yield* dana.send(
-        "POST",
-        "/api/auth/sign-in/email",
-        O.some({ email: "dana@example-works.test", password, callbackURL: "https://app.example.test/after" }),
-        there
-      )
+      const signIn = yield* dana.send("/api/auth/sign-in/email", {
+        method: "POST",
+        body: O.some({ email: "dana@example-works.test", password, callbackURL: "https://app.example.test/after" }),
+        extra: there
+      })
       expect(signIn.status).toBe(200)
       const signInCookieOption = signIn.setCookie
       assertTrue(O.isSome(signInCookieOption), "expected signInCookie to be present")
       const signInCookie = signInCookieOption.value
       expect(signInCookie).toMatch(/^__Secure-inventory\.session_token=.*; Secure/)
       // A callback to anywhere else, and a sign-out from the address the request reached (not the configured one).
-      const elsewhere = yield* browser("10.2.0.2").send(
-        "POST",
-        "/api/auth/sign-in/email",
-        O.some({ email: "dana@example-works.test", password, callbackURL: "https://elsewhere.example/after" }),
-        there
-      )
+      const elsewhere = yield* browser("10.2.0.2").send("/api/auth/sign-in/email", {
+        method: "POST",
+        body: O.some({ email: "dana@example-works.test", password, callbackURL: "https://elsewhere.example/after" }),
+        extra: there
+      })
       expect([elsewhere.status, elsewhere.json.code]).toEqual([403, "INVALID_CALLBACK_URL"])
-      const fromHere = yield* dana.send("POST", "/api/auth/sign-out", O.some({}), {})
+      const fromHere = yield* dana.send("/api/auth/sign-out", { method: "POST", body: O.some({}), extra: {} })
       expect([fromHere.status, fromHere.json.code]).toEqual([403, "INVALID_ORIGIN"])
-      expect((yield* dana.send("POST", "/api/auth/sign-out", O.some({}), there)).status).toBe(200)
+      expect((yield* dana.send("/api/auth/sign-out", { method: "POST", body: O.some({}), extra: there })).status).toBe(
+        200
+      )
     })
   )
 })

@@ -6,8 +6,10 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
+import { expectTypeOf } from "vitest"
 import type { Curie } from "@beep/identity/Vocab"
-import { ClassTerm, Ratification, Vocabulary } from "@beep/vocabulary/Model"
+import { ClassTerm, PropertyKey, Ratification, Vocabulary } from "@beep/vocabulary/Model"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 import type { RdfCurie, XsdTerm } from "@beep/vocabulary/Rdf"
 import * as Effect from "effect/Effect"
@@ -59,15 +61,30 @@ describe("Vocabulary", () => {
       expect(R.keys(vocabulary.classes)).toEqual(["Book"])
       expect(R.keys(vocabulary.datatypeProperties)).toEqual(["publishedAt"])
       const decodedBook = R.get(vocabulary.classes, "Book")
-      expect(O.map(decodedBook, (term) => term.ratification.decision)).toEqual(O.some(3))
-      expect(O.map(decodedBook, (term) => term.altLabels)).toEqual(O.some([]))
+      assertSome(
+        O.map(decodedBook, (term) => term.ratification.decision),
+        3
+      )
+      assertSome(
+        O.map(decodedBook, (term) => term.altLabels),
+        []
+      )
       const publishedAt = R.get(vocabulary.datatypeProperties, "publishedAt")
-      expect(O.flatMap(publishedAt, (term) => term.domain)).toEqual(O.some("Book"))
-      expect(O.flatMap(publishedAt, (term) => term.evidence)).toEqual(O.none())
-      expect(O.flatMap(publishedAt, (term) => term.subPropertyOf)).toEqual(O.none())
-      expect(O.map(decodedBook, (term) => term.categoryParents)).toEqual(O.some([]))
-      expect(O.flatMap(decodedBook, (term) => term.deprecation)).toEqual(O.none())
-      expect(O.map(decodedBook, (term) => O.isSome(term.identity))).toEqual(O.some(true))
+      assertSome(
+        O.flatMap(publishedAt, (term) => term.domain),
+        "Book"
+      )
+      assertNone(O.flatMap(publishedAt, (term) => term.evidence))
+      assertNone(O.flatMap(publishedAt, (term) => term.subPropertyOf))
+      assertSome(
+        O.map(decodedBook, (term) => term.categoryParents),
+        []
+      )
+      assertNone(O.flatMap(decodedBook, (term) => term.deprecation))
+      assertSome(
+        O.map(decodedBook, (term) => O.isSome(term.identity)),
+        true
+      )
       expect(vocabulary.gist.properties).toEqual({})
     })
   )
@@ -82,9 +99,74 @@ describe("Vocabulary", () => {
         ratification: { decision: 3 }
       } as const
       const vocabulary = yield* decodeStrict({ ...twoTerms, datatypeProperties: { isLent: flag } })
-      expect(O.map(R.get(vocabulary.datatypeProperties, "isLent"), (term) => term.datatype)).toEqual(
-        O.some("xsd:boolean")
+      assertSome(
+        O.map(R.get(vocabulary.datatypeProperties, "isLent"), (term) => term.datatype),
+        "xsd:boolean"
       )
+    })
+  )
+
+  it.effect("defaults storesId on an omitted key and preserves an explicit false", () =>
+    Effect.gen(function* () {
+      const vocabulary = yield* decodeStrict({
+        ...twoTerms,
+        classes: { Book: book, Periodical: { ...book, storesId: false } }
+      })
+      assertSome(
+        O.map(R.get(vocabulary.classes, "Book"), (term) => term.storesId),
+        true
+      )
+      assertSome(
+        O.map(R.get(vocabulary.classes, "Periodical"), (term) => term.storesId),
+        false
+      )
+    })
+  )
+
+  it.effect("refuses an RDF keyword as a property table key", () =>
+    Effect.gen(function* () {
+      const { publishedAt } = twoTerms.datatypeProperties
+      const vocabulary = yield* decodeStrict(twoTerms)
+      assertSome(
+        O.map(R.get(vocabulary.datatypeProperties, "publishedAt"), (term) => term.datatype),
+        "xsd:dateTime"
+      )
+      const refusal = yield* Effect.flip(decodeStrict({ ...twoTerms, datatypeProperties: { range: publishedAt } }))
+      expect(refusal.message).toContain('["datatypeProperties"]["range"]')
+    })
+  )
+
+  it.effect("refuses an unregistered XSD datatype", () =>
+    Effect.gen(function* () {
+      const publishedAt = { ...twoTerms.datatypeProperties.publishedAt, datatype: "xsd:integer" }
+      const refusal = yield* Effect.flip(decodeStrict({ ...twoTerms, datatypeProperties: { publishedAt } }))
+      expect(refusal.message).toContain('["datatypeProperties"]["publishedAt"]["datatype"]')
+    })
+  )
+
+  it.effect("keeps the reserved-key diagnostic for all six RDF keywords", () =>
+    Effect.gen(function* () {
+      const decode = S.decodeUnknownEffect(PropertyKey)
+      const ordinary = yield* decode("publishedAt")
+      expect(ordinary).toBe("publishedAt")
+      for (const key of ["domain", "range", "label", "type", "comment", "subClassOf"]) {
+        const refusal = yield* Effect.flip(decode(key))
+        expect(refusal.message).toBe("Expected a key that is not an RDF keyword")
+      }
+      expect(PropertyKey.ast.checks).toMatchObject([
+        {
+          checks: [
+            {},
+            {
+              annotations: {
+                identifier: "@beep/vocabulary/Model/PropertyKeyNotRdfKeyword",
+                title: "Local property key",
+                description: "Keeps reserved RDF keywords out of local property names"
+              }
+            }
+          ]
+        }
+      ])
     })
   )
 
@@ -140,6 +222,68 @@ describe("Vocabulary", () => {
       expect(refusal.message).toContain("decision")
     })
   )
+
+  it.effect("requires a ratification decision of at least one", () =>
+    Effect.gen(function* () {
+      const zero = { ...twoTerms, classes: { Book: { ...book, ratification: { decision: 0 } } } }
+      const refusal = yield* Effect.flip(decodeStrict(zero))
+      expect(refusal.message).toContain('["classes"]["Book"]["ratification"]["decision"]')
+
+      const one = { ...twoTerms, classes: { Book: { ...book, ratification: { decision: 1 } } } }
+      const vocabulary = yield* decodeStrict(one)
+      assertSome(
+        O.map(R.get(vocabulary.classes, "Book"), (term) => term.ratification.decision),
+        1
+      )
+    })
+  )
+
+  it.effect("refuses a short definition", () =>
+    Effect.gen(function* () {
+      const short = { ...twoTerms, classes: { Book: { ...book, definition: "A book" } } }
+      const refusal = yield* Effect.flip(decodeStrict(short))
+      expect(refusal.message).toContain('["classes"]["Book"]["definition"]')
+    })
+  )
+
+  it.effect("refuses a padded definition", () =>
+    Effect.gen(function* () {
+      const padded = { ...twoTerms, classes: { Book: { ...book, definition: ` ${book.definition}` } } }
+      const refusal = yield* Effect.flip(decodeStrict(padded))
+      expect(refusal.message).toContain('["classes"]["Book"]["definition"]')
+    })
+  )
+
+  it.effect("requires a final slash on the namespace IRI", () =>
+    Effect.gen(function* () {
+      const refusal = yield* Effect.flip(
+        decodeStrict({ ...twoTerms, namespace: "https://example.org/library/ontology" })
+      )
+      expect(refusal.message).toContain('["namespace"]')
+    })
+  )
+
+  it.effect("refuses a final slash on the base IRI", () =>
+    Effect.gen(function* () {
+      const refusal = yield* Effect.flip(decodeStrict({ ...twoTerms, base: `${twoTerms.base}/` }))
+      expect(refusal.message).toContain('["base"]')
+    })
+  )
+
+  it.effect("requires an HTTPS gist release IRI and preserves it after decoding", () =>
+    Effect.gen(function* () {
+      const vocabulary = yield* decodeStrict(twoTerms)
+      expect(vocabulary.gist.versionIri).toBe(twoTerms.gist.versionIri)
+
+      const refusal = yield* Effect.flip(
+        decodeStrict({
+          ...twoTerms,
+          gist: { ...twoTerms.gist, versionIri: "http://w3id.org/semanticarts/ontology/gistCore14.1.0" }
+        })
+      )
+      expect(refusal.message).toContain('["gist"]["versionIri"]')
+    })
+  )
 })
 
 describe("the types a vocabulary module leans on", () => {
@@ -158,20 +302,15 @@ describe("the types a vocabulary module leans on", () => {
   )
 
   it("keeps the merged registry's literal terms, rdf:type included", () => {
-    const written: ReadonlyArray<RdfCurie> = [
-      "rdf:type",
-      "owl:disjointWith",
-      "owl:versionIRI",
-      "xsd:dateTime",
-      "xsd:boolean"
-    ]
+    expectTypeOf<
+      "rdf:type" | "owl:disjointWith" | "owl:versionIRI" | "xsd:dateTime" | "xsd:boolean"
+    >().toExtend<RdfCurie>()
+    expectTypeOf<"xsd:integer">().not.toExtend<Curie<typeof RdfVocab>>()
     const leaf: XsdTerm = "string"
-    // @ts-expect-error a datatype the registry lacks is not a CURIE of it
-    const missing: Curie<typeof RdfVocab> = "xsd:integer"
-    expect(written).toHaveLength(5)
-    expect(RdfVocab.xsd.terms).toContain(leaf)
+    expect(RdfVocab.xsd.iri).toBe("http://www.w3.org/2001/XMLSchema#")
+    expect(RdfVocab.xsd.terms).toEqual([leaf, "dateTime", "boolean"])
     expect(RdfVocab.owl.terms).toContain("disjointWith")
+    expect(RdfVocab.owl.terms).toContain("versionIRI")
     expect(RdfVocab.rdf.terms).toContain("type")
-    expect(missing).toBe("xsd:integer")
   })
 })

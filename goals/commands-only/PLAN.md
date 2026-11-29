@@ -26,8 +26,8 @@ Step 1 is on branch `goal/commands-only`, cut from `main` at `3ce824d9`. Each la
 | 6 | The workflows' places over the limit as `beep ci <step>` | agent | todo |
 | 7 | Python: the patches' mutants runner, then `repin.py` (a local registry, tarballs and hashes: the largest port, proved against the present pin with `--check` and with a repin to the same commit) | agent | todo |
 | 8 | Close: ledger empty and deleted, the documents name commands, `bun run check:full`, the closing note | agent | todo |
-| — | An exception to the law | Benjamin | — |
-| — | Merging each pull request | Benjamin | — |
+
+Not steps, and Benjamin's throughout: an exception to the law; merging each pull request.
 
 Step 1 comes before any port, so no count can rise while the ports run. Steps 2 to 7 do not depend on one another
 except 3 on 2 (the app's CLI must exist); Python is last because it is the largest and the least often run.

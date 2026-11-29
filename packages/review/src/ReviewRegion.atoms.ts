@@ -9,10 +9,10 @@
 import { CountStart, FacetStart } from "./internal/CountStart.schema.ts"
 import { ReviewText } from "./internal/ReviewText.rules.ts"
 import { AtomContext } from "./internal/atomContext.adapter.ts"
-import { TotalCells } from "@inventory/review/ReviewDraft"
+import { TotalCells } from "./ReviewDraft.rules.ts"
 import { refCallback } from "./internal/browser.ts"
-import { CellMark } from "@inventory/review/ReviewTypes"
-import type { Act, Entry } from "@inventory/review/ReviewTypes"
+import { CellMark } from "./ReviewRegion.schema.ts"
+import type { Act, Entry } from "./ReviewRegion.schema.ts"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import { createColumnHelper } from "@tanstack/react-table"
 import type { Table } from "@tanstack/react-table"
@@ -42,7 +42,7 @@ import {
   visible,
   waitingGroups,
   workList
-} from "@inventory/review/ReviewDraft"
+} from "./ReviewDraft.rules.ts"
 import type {
   Counts,
   FilterId,
@@ -54,10 +54,10 @@ import type {
   ReviewState,
   ReviewWords,
   RowView
-} from "@inventory/review/ReviewTypes"
-import type { RowAction } from "@inventory/review/ReviewTypes"
-import type { Action } from "@inventory/review/ReviewDraft"
-import { reviewWords } from "@inventory/review/ReviewWords"
+} from "./ReviewRegion.schema.ts"
+import type { RowAction } from "./ReviewRegion.schema.ts"
+import type { Action } from "./ReviewDraft.rules.ts"
+import { reviewWords } from "./ReviewWords.data.ts"
 import { Density, density } from "./Density.atoms.ts"
 import { regionLayout } from "./internal/parts.tsx"
 import type { Layout } from "./internal/parts.tsx"

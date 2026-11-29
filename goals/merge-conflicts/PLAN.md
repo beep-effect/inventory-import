@@ -8,13 +8,13 @@ from: explorations/merge-conflicts
 # Plan
 
 [SPEC](SPEC.md) holds the objective and acceptance; the
-[brief](../../explorations/merge-conflicts/BRIEF.md) holds the sketch. Status is `todo`, `doing` or `done`, and
-nothing else is written in that cell: a lane's notes go in `history/<date>-<lane>.md`.
+[brief](../../explorations/merge-conflicts/BRIEF.md) holds the sketch. Status is `todo`, `doing`, `done` or
+`dropped`, and nothing else is written in that cell but a link: a lane's notes go in `history/<date>-<lane>.md`.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | Decision and verdict folders; the freeze law; `beep decisions list` and `move`; `CLAUDE.md`, the two READMEs and the skills brought in line | nothing | todo |
-| 2 | The plan status law; `history/` named in `goals/README.md`; existing cells shortened | 1 | todo |
+| 1 | Decision and verdict folders; the freeze law; `beep decisions list` and `move`; `CLAUDE.md`, the two READMEs and the skills brought in line | nothing | done |
+| 2 | The plan status law; `history/` named in `goals/README.md`; existing cells shortened | 1 | done [notes](history/2026-11-29-step-2-plan-status.md) |
 | 3 | `Encoded.types.test.ts` ignored and written by a turbo task before the type-check | nothing | todo |
 | 4 | Ledgers moved to `<package>/ledgers/<law>.json` | nothing | todo |
 | 5 | Tiers in the CLI; scripts and turbo tasks in name order, by a law | the `commands-only` step that changes `package.json` scripts | todo |

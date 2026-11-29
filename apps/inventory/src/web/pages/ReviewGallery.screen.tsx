@@ -35,7 +35,7 @@ import {
   makeRows,
   problemKinds,
   recheck
-} from "../../../../../packages/review/test/fixtures/fabrication.ts"
+} from "@inventory/review/fixtures/fabrication"
 import { JobsReview } from "./gallery/JobsReview.screen.tsx"
 
 const states = [

@@ -16,7 +16,8 @@
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "lint": "oxlint --quiet src test",
-    "test": "vitest run"
+    "test": "vitest run --project fast",
+    "test:slow": "vitest run --project slow"
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
@@ -26,6 +27,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@beep/test-throw": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",

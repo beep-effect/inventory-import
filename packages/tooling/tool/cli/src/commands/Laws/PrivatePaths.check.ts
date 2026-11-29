@@ -51,6 +51,30 @@ export const PrivatePathsFinding = S.TaggedUnion({
  */
 export type PrivatePathsFinding = typeof PrivatePathsFinding.Type
 
+/** The encoded value of `PrivatePathsFinding`, written out, and each of its cases. */
+export declare namespace PrivatePathsFinding {
+  export type Clean = Extract<PrivatePathsFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<PrivatePathsFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type At = Extract<PrivatePathsFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+    }
+  }
+  export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
+}
+
 /**
  * The line each finding prints.
  *
@@ -70,7 +94,11 @@ export const privatePathsSentence: (finding: PrivatePathsFinding) => Line = Priv
  *
  * @category rules
  */
-export const privatePaths = Effect.fn("PrivatePaths.privatePaths")(function* () {
+export const privatePaths = Effect.fn("PrivatePaths.privatePaths")(function* (): Effect.fn.Return<
+  ReadonlyArray<PrivatePathsFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["grep", "--untracked", "-I", "-n", "-E", privatePath, "--", scratchpadFolder])
   // git grep answers 1 when nothing matched; anything above is git failing, which is no answer.

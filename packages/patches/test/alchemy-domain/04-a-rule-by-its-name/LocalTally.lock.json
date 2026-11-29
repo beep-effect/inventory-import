@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "rules": {
+    "LocalTally": {
+      "CountNeverFalls": {
+        "kind": "transition",
+        "source": "({ before, after }) => after.count >= before.count"
+      }
+    }
+  }
+}

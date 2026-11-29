@@ -7,11 +7,12 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 /** A UTC day, in milliseconds. */
-const dayMs = 86_400_000
+const dayMs = Duration.toMillis(Duration.days(1))
 
 /** An entry was written on this UTC day, as days since 1970-01-01. */
 export class EntryWritten extends Domain.Event("EntryWritten", { day: S.Int }) {}

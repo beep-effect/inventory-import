@@ -234,6 +234,7 @@
       "dependencies": {
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
         "@beep/schema": "workspace:*",
+        "@beep/xlsx": "workspace:*",
         "@inventory/catalog-contract": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "alchemy": "2.0.0-beta.87-449ba5c",
@@ -351,6 +352,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/test-throw": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
@@ -556,6 +558,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/schema": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
