@@ -126,7 +126,6 @@
   "packages/tooling/tool/cli/src/commands/Laws/RefCallbacks.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/Screens.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/Tags.check.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Laws/Try.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts": 10,
   "packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts": 1,

@@ -2,7 +2,6 @@
   "apps/inventory/scripts/check-production-identity.mjs": 1,
   "apps/inventory/scripts/grid-keys.mjs": 2,
   "apps/inventory/scripts/migrate-local.mjs": 1,
-  "apps/inventory/scripts/reachable-sources.mjs": 1,
   "apps/inventory/src/api/v1/Document.rules.ts": 1,
   "apps/inventory/src/server/Settings.config.ts": 2,
   "apps/inventory/src/web/components/app/AppSidebar.component.tsx": 1,

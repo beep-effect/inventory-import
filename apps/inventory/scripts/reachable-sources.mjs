@@ -32,6 +32,59 @@ const exported = (specifier, packages) => {
   return { file: undefined, problem: undefined }
 }
 
+const assets = /\.(css|svg|png|woff2?)$/
+
+/** The first of `paths` that is a file, or undefined. */
+const firstFile = (paths) => paths.find((path) => existsSync(path) && statSync(path).isFile())
+
+/**
+ * The path an import names before its extension (`local`): under `alias` for `@/`, beside `file` for a relative one,
+ * or the file a workspace package's export names, with why it names none (`problem`).
+ */
+const namedBy = (specifier, file, walk) => {
+  if (specifier.startsWith("@/")) return { local: join(walk.alias, specifier.slice(2)), problem: undefined }
+  if (specifier.startsWith(".")) return { local: resolve(dirname(file), specifier), problem: undefined }
+  const named = exported(specifier, walk.packages)
+  return { local: named.file, problem: named.problem }
+}
+
+/**
+ * The file one import of `file` leads to (`next`, undefined for an asset or a package left to its own stylesheet), or
+ * why it leads nowhere (`problem`).
+ */
+const followed = (specifier, file, walk) => {
+  const { local, problem } = namedBy(specifier, file, walk)
+  if (local === undefined || assets.test(local)) return { next: undefined, problem }
+  const found = firstFile(extensions.map((ext) => `${local}${ext}`))
+  return found === undefined
+    ? { next: undefined, problem: `${relative(walk.root, file)} imports "${specifier}", which was not found` }
+    : { next: found, problem: undefined }
+}
+
+/** The files `file`'s imports lead to that the walk follows (`next`), and the first import that leads nowhere (`problem`). */
+const importsOf = (file, walk) => {
+  const steps = [...readFileSync(file, "utf8").matchAll(specifiers)].map((match) =>
+    followed(match.slice(1).find((part) => part !== undefined) ?? "", file, walk)
+  )
+  return {
+    next: steps.flatMap((step) => (step.next !== undefined && walk.follows(step.next) ? [step.next] : [])),
+    problem: steps.find((step) => step.problem !== undefined)?.problem
+  }
+}
+
+/**
+ * What the walk needs of its input: `root`, `alias`, each package's folder resolved, and whether it follows a file:
+ * one under `root` or a package's folder, and not one of `except`.
+ */
+const walkOf = (input) => {
+  const { root, alias } = input
+  // Pages only a development build shows: their imports are not followed, so their classes stay out of the stylesheet.
+  const except = new Set((input.except ?? []).map((file) => resolve(file)))
+  const packages = Object.fromEntries(Object.entries(input.packages ?? {}).map(([name, dir]) => [name, resolve(dir)]))
+  const inside = (path) => path.startsWith(root) || Object.values(packages).some((dir) => path.startsWith(`${dir}/`))
+  return { root, alias, packages, follows: (path) => inside(path) && !except.has(path) }
+}
+
 /**
  * Every file under `root`, or inside one of the workspace `packages` (name to folder), reachable from `entry` by
  * static or dynamic imports, `@/` meaning `alias` and a package's specifier meaning the file its exact export names.
@@ -40,36 +93,15 @@ const exported = (specifier, packages) => {
  * The answer is the files, sorted (`files`), or the first import that could not be followed (`problem`), with no files.
  */
 export function reachableSources(input) {
-  const { entry, root, alias } = input
-  // Pages only a development build shows: their imports are not followed, so their classes stay out of the stylesheet.
-  const except = new Set((input.except ?? []).map((file) => resolve(file)))
-  const packages = Object.fromEntries(Object.entries(input.packages ?? {}).map(([name, dir]) => [name, resolve(dir)]))
-  const inside = (path) => path.startsWith(root) || Object.values(packages).some((dir) => path.startsWith(`${dir}/`))
+  const walk = walkOf(input)
   const seen = new Set()
-  const pending = [resolve(entry)]
-  while (pending.length > 0) {
-    const file = pending.pop()
-    if (file === undefined || seen.has(file)) continue
+  const pending = [resolve(input.entry)]
+  for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
+    if (seen.has(file)) continue
     seen.add(file)
-    const text = readFileSync(file, "utf8")
-    for (const match of text.matchAll(specifiers)) {
-      const specifier = match[1] ?? match[2] ?? match[3] ?? ""
-      const named = specifier.startsWith("@/") || specifier.startsWith(".") ? undefined : exported(specifier, packages)
-      if (named?.problem !== undefined) return { files: [], problem: named.problem }
-      const local = specifier.startsWith("@/")
-        ? join(alias, specifier.slice(2))
-        : specifier.startsWith(".")
-          ? resolve(dirname(file), specifier)
-          : named?.file
-      if (local === undefined || /\.(css|svg|png|woff2?)$/.test(local)) continue
-      const found = extensions
-        .map((ext) => `${local}${ext}`)
-        .find((path) => existsSync(path) && statSync(path).isFile())
-      if (found === undefined) {
-        return { files: [], problem: `${relative(root, file)} imports "${specifier}", which was not found` }
-      }
-      if (inside(found) && !except.has(found)) pending.push(found)
-    }
+    const { next, problem } = importsOf(file, walk)
+    if (problem !== undefined) return { files: [], problem }
+    pending.push(...next)
   }
   return { files: [...seen].sort(), problem: undefined }
 }

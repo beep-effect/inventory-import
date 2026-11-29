@@ -27,24 +27,19 @@
  */
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import type { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
-import { unreadSentence } from "./internal/budget.ts"
-import { silencings } from "./internal/directives.ts"
+import { silencedBy } from "./internal/directives.ts"
+import { notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
 import { readThrow, throwHelper } from "./internal/throwCode.ts"
+import type { ThrowForm } from "./internal/throwCode.ts"
 import { packages as kitPackages } from "../Vendor/VendorSubset.data.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Throw.rules")
-
-/** A code file, by its name: TypeScript or JavaScript, wherever it is. */
-const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 
 /** The file that holds the one allowed `throw`: the function a test double calls to fail as the platform does. */
 export const throwHelperFile = "packages/foundation/testing/test-throw/src/throwInTest.ts"
@@ -62,10 +57,6 @@ export const throwLeftOut: ReadonlyArray<string> = [
   throwHelperFile
 ]
 
-/** Whether `file`, from the root, is one of what is not read. */
-const isLeftOut = (file: string): boolean =>
-  A.some(throwLeftOut, (path) => (Str.endsWith("/")(path) ? Str.startsWith(path)(file) : file === path))
-
 /** Whether `file` is a test's: under a `test` folder, or named `*.test.*`. */
 const isTestFile = (file: string): boolean =>
   Str.startsWith("test/")(file) ||
@@ -73,17 +64,13 @@ const isTestFile = (file: string): boolean =>
   Str.match(/\.test\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 
 /** The paths not read, as the output names them each time. */
-const notRead = `${A.join(A.dropRight(throwLeftOut, 1), ", ")} and ${A.join(A.takeRight(throwLeftOut, 1), "")} are not read`
+const notRead = notReadOf(throwLeftOut)
 
 /**
  * Whether a directive turns a rule against `throw` off: one that names such a rule under any plugin's spelling
  * (`no-throw-literal`, `only-throw-error`, `no-restricted-syntax`, a rule named `no-throw…`), or names none.
  */
-const silences = (rules: ReadonlyArray<string>) =>
-  A.isReadonlyArrayEmpty(rules) ||
-  A.some(rules, (name) =>
-    Str.match(/(?:^|\/)(?:no-restricted-syntax|no-throw[\w-]*|only-throw-error)$/)(name).pipe(O.isSome)
-  )
+const silences = silencedBy(/(?:^|\/)(?:no-restricted-syntax|no-throw[\w-]*|only-throw-error)$/)
 
 /**
  * What `laws throw` finds: nothing, or a refusal and each `throw` statement; and what keeps it from being sure.
@@ -91,11 +78,7 @@ const silences = (rules: ReadonlyArray<string>) =>
  * @category schemas
  */
 export const ThrowFinding = S.TaggedUnion({
-  Clean: {},
-  Refused: {},
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  ...statementFindings,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     inExample: S.Boolean.pipe(
@@ -104,14 +87,6 @@ export const ThrowFinding = S.TaggedUnion({
   },
   Helper: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line that names the helper, as file:line" }))
-  },
-  Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-  },
-  Unread: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
-    why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
   }
 }).pipe(
   $I.annoteSchema("ThrowFinding", {
@@ -172,60 +147,23 @@ export const throwSentence: (finding: ThrowFinding) => Line = ThrowFinding.match
  *
  * @category rules
  */
-export const throwStatements = Effect.fn("Throw.throwStatements")(function* (): Effect.fn.Return<
-  ReadonlyArray<ThrowFinding>,
-  RepoError,
-  Repo
-> {
-  const repo = yield* Repo
-  // As `laws try` lists them: every file, each ended by a zero byte, once each, with no pathspec.
-  const listed = yield* repo.run("git", [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--deduplicate"
-  ])
-  // A list git could not give is not an empty list: nothing was checked, and the law says so.
-  if (listed.code !== 0) {
-    return A.make<[ThrowFinding, ThrowFinding]>(
-      ThrowFinding.cases.Refused.make({}),
-      ThrowFinding.cases.Unlisted.make({ why: Str.trim(listed.stderr) })
-    )
+export const throwStatements = statementLawOf<ThrowFinding, ThrowForm>({
+  name: "Throw.throwStatements",
+  leftOut: throwLeftOut,
+  silences,
+  read: readThrow,
+  // The helper is a test double's: a test names it, and any other file is refused.
+  found: ({ file, statement: { form, inExample, line } }): ReadonlyArray<ThrowFinding> =>
+    form === "throw"
+      ? A.of(ThrowFinding.cases.At.make({ place: `${file}:${line}`, inExample }))
+      : isTestFile(file)
+        ? A.empty()
+        : A.of(ThrowFinding.cases.Helper.make({ place: `${file}:${line}` })),
+  make: {
+    clean: () => ThrowFinding.cases.Clean.make({}),
+    refused: () => ThrowFinding.cases.Refused.make({}),
+    unlisted: (why) => ThrowFinding.cases.Unlisted.make({ why }),
+    silenced: (input) => ThrowFinding.cases.Silenced.make(input),
+    unread: (input) => ThrowFinding.cases.Unread.make(input)
   }
-  const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(listed.stdout), (file) => isCode(file) && !isLeftOut(file)),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
-  const found = yield* Effect.forEach(
-    files,
-    (file) =>
-      Effect.map(repo.text(repo.join(repo.root, file)), (source): ReadonlyArray<ThrowFinding> => {
-        const comments = A.map(silencings({ text: source, silences }), ({ directive, line }): ThrowFinding =>
-          ThrowFinding.cases.Silenced.make({ place: `${file}:${line}`, directive })
-        )
-        const read = readThrow({ file, source })
-        // A file the law did not read is refused once, where it stopped, in words that say why.
-        const statements = O.match(read.unread, {
-          onNone: (): ReadonlyArray<ThrowFinding> =>
-            A.flatMap(read.found, ({ form, inExample, line }): ReadonlyArray<ThrowFinding> =>
-              form === "throw"
-                ? A.of(ThrowFinding.cases.At.make({ place: `${file}:${line}`, inExample }))
-                : isTestFile(file)
-                  ? A.empty()
-                  : A.of(ThrowFinding.cases.Helper.make({ place: `${file}:${line}` }))
-            ),
-          onSome: ({ line, unread }): ReadonlyArray<ThrowFinding> =>
-            A.of(ThrowFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
-        })
-        return A.appendAll(comments, statements)
-      }),
-    { concurrency: 1 }
-  )
-  const problems = A.flatten(found)
-  return A.isArrayNonEmpty(problems)
-    ? A.prepend<ThrowFinding, ThrowFinding>(problems, ThrowFinding.cases.Refused.make({}))
-    : A.of<ThrowFinding>(ThrowFinding.cases.Clean.make({}))
 })
