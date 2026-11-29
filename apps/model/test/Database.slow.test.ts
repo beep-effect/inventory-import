@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import { modelD1 } from "../src/Database.layer.ts"
 
@@ -56,7 +57,11 @@ describe("the model Worker's D1 client", () => {
   layer(OnBinding)("on a test database", (it) => {
     it.effect(
       "writes a statement through its Schema and reads it back decoded",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        D1Error | S.SchemaError | SqlError.SqlError,
+        D1 | SqlClient.SqlClient
+      > {
         const d1 = yield* D1
         const { insert, all } = yield* statements
         yield* d1.run(insert(Note.make({ id: NoteId.make("one"), body: "First" })))
@@ -67,7 +72,11 @@ describe("the model Worker's D1 client", () => {
 
     it.effect(
       "writes neither row of a batch whose second statement fails",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        S.SchemaError | SqlError.SqlError | readonly [readonly [], readonly []],
+        D1 | SqlClient.SqlClient
+      > {
         const d1 = yield* D1
         const { insert, all } = yield* statements
         const before = yield* all(undefined)

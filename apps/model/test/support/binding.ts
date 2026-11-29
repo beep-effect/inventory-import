@@ -53,24 +53,28 @@ export const SessionTest = Layer.succeed(Session, (effect, { headers }) =>
  * them in that organization. It reads no session, since `SessionTest` names who acts.
  */
 export const PeopleStillIn = Layer.sync(SessionLookup, () => {
-  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* () {
-    return yield* NotSignedIn.make({ reason: "The test reads no session." })
-  })
-  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (asked) {
-    return yield* Effect.succeed(
-      O.filter(HashMap.get(people, asked.id), (actor) => actor.organizationId === asked.organizationId).pipe(
-        O.map((actor) =>
-          Member.make({
-            id: MemberId.make(actor.memberId),
-            name: `Member ${actor.memberId}`,
-            role: actor.role,
-            organizationId: OrganizationId.make(actor.organizationId),
-            organizationName: `Organization ${actor.organizationId}`
-          })
+  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
+    function* (): Effect.fn.Return<never, NotSignedIn> {
+      return yield* NotSignedIn.make({ reason: "The test reads no session." })
+    }
+  )
+  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
+    function* (asked): Effect.fn.Return<O.Option<Member>> {
+      return yield* Effect.succeed(
+        O.filter(HashMap.get(people, asked.id), (actor) => actor.organizationId === asked.organizationId).pipe(
+          O.map((actor) =>
+            Member.make({
+              id: MemberId.make(actor.memberId),
+              name: `Member ${actor.memberId}`,
+              role: actor.role,
+              organizationId: OrganizationId.make(actor.organizationId),
+              organizationName: `Organization ${actor.organizationId}`
+            })
+          )
         )
       )
-    )
-  })
+    }
+  )
   return SessionLookup.of({ verdictOf, memberNow })
 })
 
