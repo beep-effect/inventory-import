@@ -1,6 +1,10 @@
-// The finite sets of words the review's shapes are tagged by: a problem's tone, how a column was matched and sized,
-// who prepared a fix and how sure they are, what a press does, where a row stands and what made it ready.
-// The review package's own: `ReviewRegion.schema.ts` hands each on under its own path.
+/**
+ * The finite sets of words the review's shapes are tagged by: a problem's tone, how a column was matched and sized,
+ * who prepared a fix and how sure they are, what a press does, where a row stands and what made it ready.
+ * The review package's own: `ReviewRegion.schema.ts` hands each on under its own path.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $ReviewId } from "../identity.ts"
 

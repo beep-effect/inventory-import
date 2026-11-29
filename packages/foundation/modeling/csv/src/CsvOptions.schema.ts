@@ -10,6 +10,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 import { CsvDiagnostic, RaggedRecord, StrayQuote, TextAfterClosingQuote } from "./CsvDiagnostic.schema.ts"
@@ -34,6 +35,11 @@ export const CsvDelimiter = LiteralKit([",", ";", "\t", "|"]).pipe(
  * @category models
  */
 export type CsvDelimiter = typeof CsvDelimiter.Type
+
+/** `CsvDelimiter` on the wire. */
+export declare namespace CsvDelimiter {
+  export type Encoded = "," | ";" | "\t" | "|"
+}
 
 /**
  * The plural a person reads for each delimiter ("Columns are separated by semicolons").
@@ -65,6 +71,14 @@ export class CsvDetectDelimiter extends S.Opaque<CsvDetectDelimiter, { readonly 
   }).pipe($I.annoteSchema("CsvDetectDelimiter", { description: "Find the delimiter from the first records" }))
 ) {}
 
+/** `CsvDetectDelimiter` on the wire. */
+export declare namespace CsvDetectDelimiter {
+  export interface Encoded {
+    readonly kind: "detect"
+    readonly candidates?: A.NonEmptyReadonlyArray<CsvDelimiter.Encoded>
+  }
+}
+
 /**
  * Use one delimiter.
  *
@@ -76,6 +90,14 @@ export class CsvFixedDelimiter extends S.Opaque<CsvFixedDelimiter, { readonly br
     delimiter: CsvDelimiter.pipe(S.annotateKey({ description: "The delimiter to use" }))
   }).pipe($I.annoteSchema("CsvFixedDelimiter", { description: "Use one delimiter" }))
 ) {}
+
+/** `CsvFixedDelimiter` on the wire. */
+export declare namespace CsvFixedDelimiter {
+  export interface Encoded {
+    readonly kind: "fixed"
+    readonly delimiter: CsvDelimiter.Encoded
+  }
+}
 
 /**
  * How the delimiter is chosen.
@@ -93,6 +115,11 @@ export const CsvDelimiterChoice = LiteralKit(["detect", "fixed"])
  */
 export type CsvDelimiterChoice = typeof CsvDelimiterChoice.Type
 
+/** `CsvDelimiterChoice` on the wire. */
+export declare namespace CsvDelimiterChoice {
+  export type Encoded = CsvDetectDelimiter.Encoded | CsvFixedDelimiter.Encoded
+}
+
 /**
  * The text encodings the reader knows. `effect/Schema` has no text-encoding schema, so they are named here.
  *
@@ -108,6 +135,11 @@ export const CsvEncodingName = LiteralKit(["utf-8", "utf-16le", "utf-16be", "win
  * @category models
  */
 export type CsvEncodingName = typeof CsvEncodingName.Type
+
+/** `CsvEncodingName` on the wire. */
+export declare namespace CsvEncodingName {
+  export type Encoded = "utf-8" | "utf-16le" | "utf-16be" | "windows-1252"
+}
 
 /**
  * Decide the encoding from a byte-order mark, then from whether the first `window` bytes are valid UTF-8.
@@ -125,6 +157,14 @@ export class CsvDetectEncoding extends S.Opaque<CsvDetectEncoding, { readonly br
   }).pipe($I.annoteSchema("CsvDetectEncoding", { description: "Decide the encoding from the bytes" }))
 ) {}
 
+/** `CsvDetectEncoding` on the wire. */
+export declare namespace CsvDetectEncoding {
+  export interface Encoded {
+    readonly kind: "detect"
+    readonly window?: ByteSize.ByteSize
+  }
+}
+
 /**
  * Read the bytes in one encoding.
  *
@@ -136,6 +176,14 @@ export class CsvFixedEncoding extends S.Opaque<CsvFixedEncoding, { readonly bran
     encoding: CsvEncodingName.pipe(S.annotateKey({ description: "The encoding to use" }))
   }).pipe($I.annoteSchema("CsvFixedEncoding", { description: "Read the bytes in one encoding" }))
 ) {}
+
+/** `CsvFixedEncoding` on the wire. */
+export declare namespace CsvFixedEncoding {
+  export interface Encoded {
+    readonly kind: "fixed"
+    readonly encoding: CsvEncodingName.Encoded
+  }
+}
 
 /**
  * How the encoding of bytes is chosen.
@@ -153,6 +201,11 @@ export const CsvEncodingChoice = LiteralKit(["detect", "fixed"])
  */
 export type CsvEncodingChoice = typeof CsvEncodingChoice.Type
 
+/** `CsvEncodingChoice` on the wire. */
+export declare namespace CsvEncodingChoice {
+  export type Encoded = CsvDetectEncoding.Encoded | CsvFixedEncoding.Encoded
+}
+
 /**
  * Whether a misplaced quote is read past (`lenient`, the default) or stops the read (`strict`, RFC 4180 as Effect's
  * `Csv` reads it).
@@ -169,6 +222,11 @@ export const CsvQuoteRule = LiteralKit(["lenient", "strict"]).pipe(
  * @category models
  */
 export type CsvQuoteRule = typeof CsvQuoteRule.Type
+
+/** `CsvQuoteRule` on the wire. */
+export declare namespace CsvQuoteRule {
+  export type Encoded = "lenient" | "strict"
+}
 
 /**
  * How serious a quoting finding is under a rule: a warning when lenient, fatal when strict.
@@ -202,6 +260,11 @@ export const CsvRaggedRule = LiteralKit(["keep", "pad", "reject"]).pipe(
  */
 export type CsvRaggedRule = typeof CsvRaggedRule.Type
 
+/** `CsvRaggedRule` on the wire. */
+export declare namespace CsvRaggedRule {
+  export type Encoded = "keep" | "pad" | "reject"
+}
+
 /**
  * How serious a ragged record is under a rule.
  *
@@ -234,6 +297,11 @@ export const CsvBlankLineRule = LiteralKit(["keep", "skip"]).pipe(
  */
 export type CsvBlankLineRule = typeof CsvBlankLineRule.Type
 
+/** `CsvBlankLineRule` on the wire. */
+export declare namespace CsvBlankLineRule {
+  export type Encoded = "keep" | "skip"
+}
+
 /**
  * Which cells lose surrounding spaces: none, only unquoted ones, or all.
  *
@@ -249,6 +317,11 @@ export const CsvTrimRule = LiteralKit(["none", "unquoted", "all"]).pipe(
  * @category models
  */
 export type CsvTrimRule = typeof CsvTrimRule.Type
+
+/** `CsvTrimRule` on the wire. */
+export declare namespace CsvTrimRule {
+  export type Encoded = "none" | "unquoted" | "all"
+}
 
 /**
  * A cell after the trim rule, given whether it was quoted.
@@ -291,6 +364,17 @@ export class CsvLimits extends S.Opaque<CsvLimits, { readonly brand: unique symb
     )
   }).pipe($I.annoteSchema("CsvLimits", { description: "Caps that keep a hostile file in the typed channel" }))
 ) {}
+
+/** `CsvLimits` on the wire. */
+export declare namespace CsvLimits {
+  export interface Encoded {
+    readonly maxRecords?: number
+    readonly maxFieldsPerRecord?: number
+    readonly maxFieldLength?: number
+    readonly maxRecordLength?: number
+    readonly maxInputBytes?: ByteSize.ByteSize
+  }
+}
 
 /**
  * How a CSV is read. `CsvReadOptions.default` (every default) reads leniently and detects the delimiter and the
@@ -355,6 +439,20 @@ export class CsvReadOptions extends S.Opaque<CsvReadOptions, { readonly brand: u
   static readonly default: CsvReadOptions = CsvReadOptions.make({})
 }
 
+/** `CsvReadOptions` on the wire. */
+export declare namespace CsvReadOptions {
+  export interface Encoded {
+    readonly delimiter?: CsvDelimiterChoice.Encoded
+    readonly encoding?: CsvEncodingChoice.Encoded
+    readonly quotes?: CsvQuoteRule.Encoded
+    readonly ragged?: CsvRaggedRule.Encoded
+    readonly blankLines?: CsvBlankLineRule.Encoded
+    readonly trim?: CsvTrimRule.Encoded
+    readonly excelSepHint?: boolean
+    readonly limits?: CsvLimits.Encoded
+  }
+}
+
 /**
  * The line break written after each record.
  *
@@ -370,6 +468,11 @@ export const CsvTerminator = LiteralKit(["CRLF", "LF"]).pipe(
  * @category models
  */
 export type CsvTerminator = typeof CsvTerminator.Type
+
+/** `CsvTerminator` on the wire. */
+export declare namespace CsvTerminator {
+  export type Encoded = "CRLF" | "LF"
+}
 
 /**
  * Which cells are quoted when written: only those that need it, or all.
@@ -387,6 +490,11 @@ export const CsvQuoteStyle = LiteralKit(["minimal", "always"]).pipe(
  */
 export type CsvQuoteStyle = typeof CsvQuoteStyle.Type
 
+/** `CsvQuoteStyle` on the wire. */
+export declare namespace CsvQuoteStyle {
+  export type Encoded = "minimal" | "always"
+}
+
 /**
  * Whether a written cell that a spreadsheet would run as a formula is defused with a leading apostrophe.
  *
@@ -402,6 +510,11 @@ export const CsvFormulaGuard = LiteralKit(["none", "apostrophe"]).pipe(
  * @category models
  */
 export type CsvFormulaGuard = typeof CsvFormulaGuard.Type
+
+/** `CsvFormulaGuard` on the wire. */
+export declare namespace CsvFormulaGuard {
+  export type Encoded = "none" | "apostrophe"
+}
 
 const formulaStart = /^[=+\-@\t\r]/
 
@@ -465,6 +578,18 @@ export class CsvWriteOptions extends S.Opaque<CsvWriteOptions, { readonly brand:
   static readonly default: CsvWriteOptions = CsvWriteOptions.make({})
 }
 
+/** `CsvWriteOptions` on the wire. */
+export declare namespace CsvWriteOptions {
+  export interface Encoded {
+    readonly delimiter?: CsvDelimiter.Encoded
+    readonly terminator?: CsvTerminator.Encoded
+    readonly finalTerminator?: boolean
+    readonly quoteStyle?: CsvQuoteStyle.Encoded
+    readonly bom?: boolean
+    readonly formulaGuard?: CsvFormulaGuard.Encoded
+  }
+}
+
 /**
  * The options of a CSV codec: how it reads and how it writes.
  *
@@ -486,4 +611,12 @@ export class CsvCodecOptions extends S.Opaque<CsvCodecOptions, { readonly brand:
 ) {
   /** Every default. */
   static readonly default: CsvCodecOptions = CsvCodecOptions.make({})
+}
+
+/** `CsvCodecOptions` on the wire. */
+export declare namespace CsvCodecOptions {
+  export interface Encoded {
+    readonly read?: CsvReadOptions.Encoded
+    readonly write?: CsvWriteOptions.Encoded
+  }
 }

@@ -1,6 +1,10 @@
-// The words the review says about a row, a fix and a choice: the reason a row is where it is, the rows left out as
-// CSV, what a button says for a value, and the column a pick writes.
-// The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
+/**
+ * The words the review says about a row, a fix and a choice: the reason a row is where it is, the rows left out as
+ * CSV, what a button says for a value, and the column a pick writes.
+ * The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
+ *
+ * @packageDocumentation
+ */
 import { ReviewText } from "../ReviewText.rules.ts"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"

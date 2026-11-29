@@ -1,5 +1,9 @@
-// The rows a filter shows, a kind's count, and the groups of identical fixes: what one accept may touch.
-// The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
+/**
+ * The rows a filter shows, a kind's count, and the groups of identical fixes: what one accept may touch.
+ * The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
+ *
+ * @packageDocumentation
+ */
 import { CountStart } from "../CountStart.schema.ts"
 import { ReviewText } from "../ReviewText.rules.ts"
 import * as HashMap from "effect/HashMap"

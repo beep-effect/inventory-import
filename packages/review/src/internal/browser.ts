@@ -1,4 +1,8 @@
-// Review is independent of the API client. These are its actual nullable platform reads.
+/**
+ * Review is independent of the API client. These are its actual nullable platform reads.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import * as Effect from "effect/Effect"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"

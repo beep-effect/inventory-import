@@ -1,4 +1,8 @@
-// Both forms of a repository operation keep the same file and process scope.
+/**
+ * Both forms of a repository operation keep the same file and process scope.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"

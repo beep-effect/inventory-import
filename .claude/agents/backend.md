@@ -69,13 +69,27 @@ Write these correctly the first time. Each one costs a fix cycle.
 6. **Untyped failures.** No `throw`, no `try/catch` in a generator, no `async` function, no bare `fetch` or
    `JSON.parse`. Errors a caller can act on are `Schema.TaggedError`s in the contract; everything else is a defect.
 7. **Numbers in Schemas** are `Schema.Finite` or `Schema.Int`, never `Schema.Number`.
+8. **Shapes** (`docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`, R1 to R6 of
+   `goals/shape-rules`). A service's shape is `export interface XShape { … }` beside
+   `class X extends Context.Service<X, XShape>()(…)`; every layer names each member, `const ask: XShape["ask"] = …`,
+   and ends `return X.of({ status, ask })` (a layer of plain values is `Layer.sync(X, () => { … })`). Every
+   `Effect.fn` and `Effect.fnUntraced` generator states `function* (…): Effect.fn.Return<A, E, R>`. A named
+   generator of two values or more is `dual(2, …)` with its two signatures on the const, the value it acts on first.
+   A named struct is `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({ … }))`, built
+   with `X.make({ … })` (`{ disableChecks: true }` where the data is not validated yet). An exported schema has
+   `export type X = typeof X.Type` (not for a class) and `export declare namespace X { export type Encoded = … }`
+   written out, or `export interface Encoded { … }` for a class; code writes `X`, `X.Encoded`, `X.Model`, never
+   `typeof X.Type`. The worked example is `Answerer` (`packages/catalog/model/src/Answer/Answerer.port.ts`,
+   `packages/catalog/host/src/Answerer.adapter.ts`). `service-shape:check`, `fn-return:check`, `dual:check`,
+   `schema-types:check` and `opaque-structs:check` refuse a new break, and the edit hook says so at once with the
+   lines; after a schema's `Encoded` is written, `bun run beep laws encoded --write` writes the drift test.
 
 Before using an Effect API you have not seen in this repository, read it in `node_modules/effect/src/`. Models write
 Effect 3 from memory; this is Effect 4.
 
 **Style the check enforces** (beep-effect's full profile; the back end has no exception). The Effect modules for strings, arrays and records (`A`, `R` and `Str`, each imported whole from its own path under that name, as
 `docs/standards/effect-imports.md` says: `import * as A from "effect/Array"`, never from `"effect"`: `Str.includes("x")(name)`, `A.map(xs, f)`, `A.findFirst(xs, p)` and
-`R.get(table, key)`, both Options); `Effect.fn("Service.method")(function* (...) { ... })` for Effect-returning
+`R.get(table, key)`, both Options); `Effect.fn("Service.method")(function* (...): Effect.fn.Return<A, E, R> { ... })` for Effect-returning
 functions; `const now = yield* DateTime.now` before `DateTime.formatIso(now)` rather than `yield*` inside a call;
 `Effect.succeedNone` and `Effect.orElseSucceed` over hand-written equivalents; `{ concurrency: 1 }` (or the
 concurrency you mean) on every `Effect.forEach` and `Effect.all`. `bun run check` fails on any of these.

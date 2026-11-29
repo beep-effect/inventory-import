@@ -1,7 +1,11 @@
-// What a search of the items looks for: the words of the text typed, how each is matched (as typed, as its start, or
-// one letter off), and in what order the items that hold them come. Nothing here is SQL: the host turns the plan
-// into statements.
-// Commas and semicolons around a word are how people list words ("nut, bolt"), not part of what they look for.
+/**
+ * What a search of the items looks for: the words of the text typed, how each is matched (as typed, as its start, or
+ * one letter off), and in what order the items that hold them come. Nothing here is SQL: the host turns the plan
+ * into statements.
+ * Commas and semicolons around a word are how people list words ("nut, bolt"), not part of what they look for.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Str from "effect/String"

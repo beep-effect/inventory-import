@@ -1,7 +1,11 @@
-// .xlsx bytes -> the grid of one sheet, with @beep/xlsx. The upload screen runs this inside its own module worker.
-// Every sheet is counted (the chooser lists each one's rows, and the sheet with the most data is read), and only
-// the chosen sheet's rows are built. The package keeps each cell as the file holds it; here a cell becomes the
-// app's `Cell`: its type, its text without coercion and the text Excel would display.
+/**
+ * .xlsx bytes -> the grid of one sheet, with @beep/xlsx. The upload screen runs this inside its own module worker.
+ * Every sheet is counted (the chooser lists each one's rows, and the sheet with the most data is read), and only
+ * the chosen sheet's rows are built. The package keeps each cell as the file holds it; here a cell becomes the
+ * app's `Cell`: its type, its text without coercion and the text Excel would display.
+ *
+ * @packageDocumentation
+ */
 import { Xlsx } from "@beep/xlsx/Xlsx"
 import { dual } from "effect/Function"
 import { columnLetters } from "@beep/xlsx/XlsxAddress"

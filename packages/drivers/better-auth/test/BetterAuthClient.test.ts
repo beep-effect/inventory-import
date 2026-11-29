@@ -1,5 +1,9 @@
-// The browser's five calls against a real Better Auth (in memory, its handler in place of the network): what it did is
-// an Effect that ends, and what it refused is a `BetterAuthRefused` carrying its status and its own sentence.
+/**
+ * The browser's five calls against a real Better Auth (in memory, its handler in place of the network): what it did is
+ * an Effect that ends, and what it refused is a `BetterAuthRefused` carrying its status and its own sentence.
+ *
+ * @packageDocumentation
+ */
 import { describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import { makeBetterAuthClient } from "@beep/better-auth/Client"

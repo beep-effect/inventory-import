@@ -1,16 +1,20 @@
-// Which decisions a re-match of a column takes back (Benjamin, 2026-11-20: "Server refuses, says so" for an accept, an
-// undone fix, and for a SKU re-match a Replace, a Keep-stored and a keep-one-of-two; "Refuse if it changes the row" for
-// a Replace or a Keep-stored across a re-match of another column; 2026-11-29, "Out of force, named", for the parts of
-// a group in force). The model's reader is `outOfForce`: from the columns at each matching (`columnsAtOf`, folded from
-// the import's events) and every decision with the matching it was made on, the parts each match put out of force and
-// what each row then reads as. The screen and the projection that writes the decisions both call it; it asks `review`
-// whether a comparison changed, and judges no row itself.
-//
-// The rest reads the draft's revisions and stored moves, for the D1 store's one optimistic write and the in-memory
-// twin's copy of it (the match, the save and the confirm judge every decision by these functions, so a decision a
-// match dropped is never applied by a save or a confirm that was on its way, and the two stores agree), and the tries
-// that write is worked out again across. The handler, both stores and the app's slow tests read them; they go with
-// that write. The two readers share `judgeRow` and one judgement of a comparison (`changedComparisons`).
+/**
+ * Which decisions a re-match of a column takes back (Benjamin, 2026-11-20: "Server refuses, says so" for an accept, an
+ * undone fix, and for a SKU re-match a Replace, a Keep-stored and a keep-one-of-two; "Refuse if it changes the row" for
+ * a Replace or a Keep-stored across a re-match of another column; 2026-11-29, "Out of force, named", for the parts of
+ * a group in force). The model's reader is `outOfForce`: from the columns at each matching (`columnsAtOf`, folded from
+ * the import's events) and every decision with the matching it was made on, the parts each match put out of force and
+ * what each row then reads as. The screen and the projection that writes the decisions both call it; it asks `review`
+ * whether a comparison changed, and judges no row itself.
+ *
+ * The rest reads the draft's revisions and stored moves, for the D1 store's one optimistic write and the in-memory
+ * twin's copy of it (the match, the save and the confirm judge every decision by these functions, so a decision a
+ * match dropped is never applied by a save or a confirm that was on its way, and the two stores agree), and the tries
+ * that write is worked out again across. The handler, both stores and the app's slow tests read them; they go with
+ * that write. The two readers share `judgeRow` and one judgement of a comparison (`changedComparisons`).
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"

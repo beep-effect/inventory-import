@@ -1,5 +1,9 @@
-// Who answered a result a model may have helped with, in words for the screen. The sentences are the contract's
-// (`packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts`), so the server words its `AiUnavailable` with the same ones.
+/**
+ * Who answered a result a model may have helped with, in words for the screen. The sentences are the contract's
+ * (`packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts`), so the server words its `AiUnavailable` with the same ones.
+ *
+ * @packageDocumentation
+ */
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { modelSentences } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import type { ModelTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"

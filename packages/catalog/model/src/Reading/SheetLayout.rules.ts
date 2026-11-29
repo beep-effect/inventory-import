@@ -1,6 +1,10 @@
-// How a grid of cells (from a CSV or one sheet of a workbook) becomes a table: which row holds the column names,
-// which rows are data, and a Note for everything set aside or worth a look. Pure, so the same rules hold in the
-// browser, in a Worker and in tests. Do not break: a row is never dropped or a value changed without a Note.
+/**
+ * How a grid of cells (from a CSV or one sheet of a workbook) becomes a table: which row holds the column names,
+ * which rows are data, and a Note for everything set aside or worth a look. Pure, so the same rules hold in the
+ * browser, in a Worker and in tests. Do not break: a row is never dropped or a value changed without a Note.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"

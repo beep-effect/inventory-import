@@ -1,3 +1,9 @@
+/**
+ * Handlers read the actor with `yield* CurrentActor` (from the identity middleware, never from the request) and call
+ * one service each. Every write starts with `requireRole`; the cross-site check has already run (SameOrigin.layer.ts).
+ *
+ * @packageDocumentation
+ */
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -11,9 +17,6 @@ import { askModel, modelIsOn } from "@inventory/catalog-host/Model"
 import { assistantEndpoints, importsEndpoints, itemsEndpoints } from "@inventory/catalog-host/Http"
 import { aiStatusOf } from "./Model.layer.ts"
 import { requireRole } from "@inventory/kernel/Actor"
-
-// Handlers read the actor with `yield* CurrentActor` (from the identity middleware, never from the request) and call
-// one service each. Every write starts with `requireRole`; the cross-site check has already run (SameOrigin.layer.ts).
 
 const SystemHandlers = HttpApiBuilder.group(
   Api,

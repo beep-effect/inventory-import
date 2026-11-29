@@ -1,6 +1,10 @@
-// One import's waiting rows as this browser keeps them: the stored form of the draft's `Waiting`. The one thing not to
-// break: what a reload reads back is what the draft kept, every side of every line and what each may be written over
-// included; and what an older page of the app kept still reads, so nothing it kept is lost.
+/**
+ * One import's waiting rows as this browser keeps them: the stored form of the draft's `Waiting`. The one thing not to
+ * break: what a reload reads back is what the draft kept, every side of every line and what each may be written over
+ * included; and what an older page of the app kept still reads, so nothing it kept is lost.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"

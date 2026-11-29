@@ -1,8 +1,12 @@
-// Compile-only (report 14 sections 3.5 and 6.6): the marks `Model.fieldEvolve` puts on `Activity`'s three `Field`s
-// change no type. For each variant each field has, the decoded type, the encoded type and the constructor's input of
-// `Activity`'s variant field equal the unmarked field's, each way round; the insert variant of `id` is among them, so
-// `Activity.insert.make` still takes a value with no `id`. Not a `*.test.ts` file, so Vitest never collects it;
-// `tsconfig.test.json` compiles it, and a type that drifted makes an alias below fail to compile.
+/**
+ * Compile-only (report 14 sections 3.5 and 6.6): the marks `Model.fieldEvolve` puts on `Activity`'s three `Field`s
+ * change no type. For each variant each field has, the decoded type, the encoded type and the constructor's input of
+ * `Activity`'s variant field equal the unmarked field's, each way round; the insert variant of `id` is among them, so
+ * `Activity.insert.make` still takes a value with no `id`. Not a `*.test.ts` file, so Vitest never collects it;
+ * `tsconfig.test.json` compiles it, and a type that drifted makes an alias below fail to compile.
+ *
+ * @packageDocumentation
+ */
 import type * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
 import { Activity } from "@inventory/kernel/Activity"

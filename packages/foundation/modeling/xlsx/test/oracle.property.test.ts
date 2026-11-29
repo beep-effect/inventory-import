@@ -1,7 +1,11 @@
-// Against SheetJS, the reader this package replaced, and the only file here that imports it. A round-trip law run by
-// one reader and one writer proves only that the two agree with each other; this is the outside check. SheetJS reads
-// what the package writes, the package reads what SheetJS writes, and the text the package displays for a number or
-// a date is the text SheetJS displayed, except where the comments below say the old text was wrong.
+/**
+ * Against SheetJS, the reader this package replaced, and the only file here that imports it. A round-trip law run by
+ * one reader and one writer proves only that the two agree with each other; this is the outside check. SheetJS reads
+ * what the package writes, the package reads what SheetJS writes, and the text the package displays for a number or
+ * a date is the text SheetJS displayed, except where the comments below say the old text was wrong.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -46,19 +50,21 @@ const Value = S.Union([
 const Table = S.Array(S.Array(Value).check(S.isMaxLength(8))).check(S.isMaxLength(12))
 // Each name gets its place in the workbook after it, so no two are the same.
 const SheetNames = S.NonEmptyArray(S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9 ]{0,20}$/))).check(S.isMaxLength(3))
-const Book = S.Struct({
-  dateSystem: XlsxDateSystem,
-  names: SheetNames,
-  state: XlsxSheetState,
-  table: Table
-})
+class Book extends S.Opaque<Book, { readonly brand: unique symbol }>()(
+  S.Struct({
+    dateSystem: XlsxDateSystem,
+    names: SheetNames,
+    state: XlsxSheetState,
+    table: Table
+  })
+) {}
 
-const named = (book: typeof Book.Type) => A.map(book.names, (name, index) => `${name}${index}`)
+const named = (book: Book) => A.map(book.names, (name, index) => `${name}${index}`)
 
 const dateFormat = XlsxNumberFormat.make({ id: 164, code: "yyyy-mm-dd" })
 
 /** A generated table as a workbook of this package. */
-const ours = (book: typeof Book.Type): XlsxWorkbook =>
+const ours = (book: Book): XlsxWorkbook =>
   XlsxWorkbook.canonical(
     XlsxWorkbook.make({
       dateSystem: book.dateSystem,

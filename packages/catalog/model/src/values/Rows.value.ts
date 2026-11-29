@@ -1,4 +1,8 @@
-// The rows one act on a group names, as the group's state, its event and the command that decides it hold them.
+/**
+ * The rows one act on a group names, as the group's state, its event and the command that decides it hold them.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**

@@ -1,4 +1,8 @@
-// What a model answers a request for suggestions with, before the guard rates it.
+/**
+ * What a model answers a request for suggestions with, before the guard rates it.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** What a model answers with: a value per row it was shown, and a heading per field. No rating: the guard rates. */

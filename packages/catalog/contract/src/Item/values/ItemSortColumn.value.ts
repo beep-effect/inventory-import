@@ -1,4 +1,8 @@
-// A column the Items table can be sorted by, by the id the table gives it.
+/**
+ * A column the Items table can be sorted by, by the id the table gives it.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** The columns the Items table can be sorted by, by the id the table gives each. */

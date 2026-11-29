@@ -1,5 +1,9 @@
-// What the catalog keeps about items, as its handlers ask for it: a page of them sorted and filtered where they are
-// stored, the facets, and the one edit a person makes by hand. The D1 adapter is in `catalog-host`.
+/**
+ * What the catalog keeps about items, as its handlers ask for it: a page of them sorted and filtered where they are
+ * stored, the facets, and the one edit a person makes by hand. The D1 adapter is in `catalog-host`.
+ *
+ * @packageDocumentation
+ */
 import { StoredItem, ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"

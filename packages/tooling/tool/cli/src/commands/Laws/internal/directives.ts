@@ -1,6 +1,10 @@
-// The comments that turn a linter's rules off, as a law that allows none of them reads them: `oxlint-disable` or
-// `eslint-disable`, for a line, the next one or the file. Read as text, not parsed, so the same words in a string are
-// refused too: that errs on the side of the rule.
+/**
+ * The comments that turn a linter's rules off, as a law that allows none of them reads them: `oxlint-disable` or
+ * `eslint-disable`, for a line, the next one or the file. Read as text, not parsed, so the same words in a string are
+ * refused too: that errs on the side of the rule.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Str from "effect/String"
 import { linesOf } from "./lines.ts"

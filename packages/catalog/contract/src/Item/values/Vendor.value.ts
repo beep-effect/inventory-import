@@ -1,4 +1,8 @@
-// One vendor an item can be bought from.
+/**
+ * One vendor an item can be bought from.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { nullAsNone } from "@inventory/kernel/Wire"
 import { Count } from "./Count.value.ts"

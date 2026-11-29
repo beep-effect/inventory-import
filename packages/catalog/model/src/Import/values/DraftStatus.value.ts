@@ -1,4 +1,8 @@
-// Where a stored import stands, in the stored column's words.
+/**
+ * Where a stored import stands, in the stored column's words.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**

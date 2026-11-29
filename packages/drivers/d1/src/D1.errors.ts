@@ -27,6 +27,15 @@ export const D1Stage = LiteralKit(["encode", "execute", "decode"]).pipe(
 export type D1Stage = typeof D1Stage.Type
 
 /**
+ * `D1Stage` on the wire.
+ *
+ * @category models
+ */
+export declare namespace D1Stage {
+  export type Encoded = "encode" | "execute" | "decode"
+}
+
+/**
  * One statement could not be encoded, run or decoded. `statement` is its position in its batch (0 for a statement
  * run alone); `cause` keeps the `SqlError` or `SchemaError` underneath for the log. A service maps it to its own error
  * or dies; it never reaches a person as itself.
@@ -51,5 +60,19 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
       execute: () => "failed in SQL",
       decode: () => "answered rows its result Schema refuses"
     })}`
+  }
+}
+
+/**
+ * `D1Error` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace D1Error {
+  export interface Encoded {
+    readonly _tag: "D1Error"
+    readonly stage: D1Stage.Encoded
+    readonly statement: number
+    readonly cause: S.Json
   }
 }

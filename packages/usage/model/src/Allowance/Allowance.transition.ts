@@ -1,7 +1,11 @@
-// The rules of every step of an allowance: what its one command may make of the state before it. Each is written as
-// it was in the aggregate's file, with its type on its name: the lock keeps a rule's text, and this is that text.
-//
-// The one thing not to break: every rule is one comparison the prover reads.
+/**
+ * The rules of every step of an allowance: what its one command may make of the state before it. Each is written as
+ * it was in the aggregate's file, with its type on its name: the lock keeps a rule's text, and this is that text.
+ *
+ * The one thing not to break: every rule is one comparison the prover reads.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { CurrentActor } from "../Actor/Actor.context.ts"

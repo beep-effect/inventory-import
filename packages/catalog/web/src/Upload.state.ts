@@ -1,6 +1,10 @@
-// Where one upload stands, as the screen shows it: the states between choosing a file and its review, and how far
-// along each is. The one thing a reader must not break: an upload is not an import. Its rows are kept apart until
-// every piece has arrived and been checked, and only then become an import, whole, in one step.
+/**
+ * Where one upload stands, as the screen shows it: the states between choosing a file and its review, and how far
+ * along each is. The one thing a reader must not break: an upload is not an import. Its rows are kept apart until
+ * every piece has arrived and been checked, and only then become an import, whole, in one step.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"

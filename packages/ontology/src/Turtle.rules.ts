@@ -12,6 +12,7 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
@@ -32,6 +33,13 @@ export class TurtleRefused extends S.TaggedError<TurtleRefused, { readonly brand
   { reason: S.String.pipe(S.annotateKey({ description: "What the text holds that cannot be read, in one sentence" })) },
   $I.annoteError<TurtleRefused>("TurtleRefused", { description: "A Turtle text that cannot be read." })
 ) {}
+/** `TurtleRefused` on the wire. */
+export declare namespace TurtleRefused {
+  export interface Encoded {
+    readonly _tag: "TurtleRefused"
+    readonly reason: string
+  }
+}
 
 const ParsedKind = LiteralKit(["iri", "literal", "text", "blank"])
 
@@ -42,6 +50,13 @@ export class BlankNode extends S.Opaque<BlankNode, { readonly brand: unique symb
     id: S.String.pipe(S.annotateKey({ description: "The parser's label for it, meaningful within one text only" }))
   }).pipe($I.annoteSchema("BlankNode", { description: "A node with no name of its own" }))
 ) {}
+/** `BlankNode` on the wire. */
+export declare namespace BlankNode {
+  export interface Encoded {
+    readonly kind: "blank"
+    readonly id: string
+  }
+}
 
 /** A subject or an object as a Turtle text states it: one of a graph's three, or a blank node. */
 export const ParsedNode = ParsedKind.mapMembers(() => Tuple.make(IriNode, LiteralNode, TextNode, BlankNode)).pipe(
@@ -50,6 +65,10 @@ export const ParsedNode = ParsedKind.mapMembers(() => Tuple.make(IriNode, Litera
 )
 /** Runtime type of {@link ParsedNode}. */
 export type ParsedNode = typeof ParsedNode.Type
+/** `ParsedNode` on the wire. */
+export declare namespace ParsedNode {
+  export type Encoded = IriNode.Encoded | LiteralNode.Encoded | TextNode.Encoded | BlankNode.Encoded
+}
 
 /** One statement of a Turtle text, before anything is refused. */
 export class ParsedTriple extends S.Opaque<ParsedTriple, { readonly brand: unique symbol }>()(
@@ -59,9 +78,17 @@ export class ParsedTriple extends S.Opaque<ParsedTriple, { readonly brand: uniqu
     object: ParsedNode.pipe(S.annotateKey({ description: "The thing, value, words or blank node it states" }))
   }).pipe($I.annoteSchema("ParsedTriple", { description: "One statement of a Turtle text" }))
 ) {}
+/** `ParsedTriple` on the wire. */
+export declare namespace ParsedTriple {
+  export interface Encoded {
+    readonly subject: ParsedNode.Encoded
+    readonly predicate: Iri.Encoded
+    readonly object: ParsedNode.Encoded
+  }
+}
 
 /** A term as the parser gives it, in the shape `ParsedNode` decodes: the decode lowers a language tag and checks it. */
-const nodeOf = (term: N3.Quad["subject"] | N3.Quad["object"]): O.Option<typeof ParsedNode.Encoded> => {
+const nodeOf = (term: N3.Quad["subject"] | N3.Quad["object"]): O.Option<ParsedNode.Encoded> => {
   if (term.termType === "NamedNode") {
     return O.some({ kind: "iri", iri: term.value })
   }
@@ -87,26 +114,35 @@ const decodeParsed = S.decodeUnknownEffect(ParsedTriple)
  *
  * @example parseTurtle(vocabulary.base, text) // the statements, blank nodes among them
  */
-export const parseTurtle = Effect.fnUntraced(function* (base: string, text: string) {
-  const quads = yield* Effect.try({
-    try: () => new N3.Parser({ baseIRI: `${base}/`, format: "text/turtle" }).parse(text),
-    catch: (cause) => TurtleRefused.make({ reason: `the text does not parse: ${String(cause)}` })
-  })
-  const parsed: Array<ParsedTriple> = []
-  for (const quad of quads) {
-    const subject = nodeOf(quad.subject)
-    const object = nodeOf(quad.object)
-    if (O.isNone(subject) || O.isNone(object) || quad.predicate.termType !== "NamedNode") {
-      return yield* TurtleRefused.make({ reason: "the text states a quoted triple or a variable" })
+export const parseTurtle: {
+  (text: string): (base: string) => Effect.Effect<ReadonlyArray<ParsedTriple>, TurtleRefused>
+  (base: string, text: string): Effect.Effect<ReadonlyArray<ParsedTriple>, TurtleRefused>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    base: string,
+    text: string
+  ): Effect.fn.Return<ReadonlyArray<ParsedTriple>, TurtleRefused> {
+    const quads = yield* Effect.try({
+      try: () => new N3.Parser({ baseIRI: `${base}/`, format: "text/turtle" }).parse(text),
+      catch: (cause) => TurtleRefused.make({ reason: `the text does not parse: ${String(cause)}` })
+    })
+    const parsed: Array<ParsedTriple> = []
+    for (const quad of quads) {
+      const subject = nodeOf(quad.subject)
+      const object = nodeOf(quad.object)
+      if (O.isNone(subject) || O.isNone(object) || quad.predicate.termType !== "NamedNode") {
+        return yield* TurtleRefused.make({ reason: "the text states a quoted triple or a variable" })
+      }
+      const triple = yield* Effect.mapError(
+        decodeParsed({ subject: subject.value, predicate: quad.predicate.value, object: object.value }),
+        (cause) => TurtleRefused.make({ reason: `the text states something no graph here holds: ${String(cause)}` })
+      )
+      parsed.push(triple)
     }
-    const triple = yield* Effect.mapError(
-      decodeParsed({ subject: subject.value, predicate: quad.predicate.value, object: object.value }),
-      (cause) => TurtleRefused.make({ reason: `the text states something no graph here holds: ${String(cause)}` })
-    )
-    parsed.push(triple)
-  }
-  return A.fromIterable(parsed)
-})
+    return A.fromIterable(parsed)
+  })
+)
 
 /**
  * The statements as a graph, when none of them holds a blank node.
@@ -127,11 +163,17 @@ export const asGraph = (parsed: ReadonlyArray<ParsedTriple>): O.Option<ReadonlyA
  *
  * @example readTurtle(vocabulary.base, fixtureText) // the five hand-written triples of CQ-P06
  */
-export const readTurtle = Effect.fnUntraced(function* (base: string, text: string) {
-  const parsed = yield* parseTurtle(base, text)
-  const graph = asGraph(parsed)
-  if (O.isNone(graph)) {
-    return yield* TurtleRefused.make({ reason: "the text holds a blank node, which a graph here never has" })
-  }
-  return graph.value
-})
+export const readTurtle: {
+  (text: string): (base: string) => Effect.Effect<ReadonlyArray<Triple>, TurtleRefused>
+  (base: string, text: string): Effect.Effect<ReadonlyArray<Triple>, TurtleRefused>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (base: string, text: string): Effect.fn.Return<ReadonlyArray<Triple>, TurtleRefused> {
+    const parsed = yield* parseTurtle(base, text)
+    const graph = asGraph(parsed)
+    if (O.isNone(graph)) {
+      return yield* TurtleRefused.make({ reason: "the text holds a blank node, which a graph here never has" })
+    }
+    return graph.value
+  })
+)

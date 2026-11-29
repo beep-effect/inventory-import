@@ -1,8 +1,12 @@
-// `beep mutants` on a small model package written to a temporary repository, with vitest stood in for: the stand-in
-// reads the copy it is given, as the proofs would, and says a rule broke when the check is gone, a story failed when
-// the label changed, and nothing at all for a change nobody looks at. So every step but vitest itself is the real one:
-// the package is copied, the change made in the copy, the report read, the class and the verdict given, the copy
-// removed. The one thing not to break: a mutant nobody notices fails the run, by name.
+/**
+ * `beep mutants` on a small model package written to a temporary repository, with vitest stood in for: the stand-in
+ * reads the copy it is given, as the proofs would, and says a rule broke when the check is gone, a story failed when
+ * the label changed, and nothing at all for a change nobody looks at. So every step but vitest itself is the real one:
+ * the package is copied, the change made in the copy, the report read, the class and the verdict given, the copy
+ * removed. The one thing not to break: a mutant nobody notices fails the run, by name.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

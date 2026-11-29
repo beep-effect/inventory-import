@@ -1,5 +1,9 @@
-// The region's own part: an icon button of the table's toolbar.
-// `ReviewRegion.component.tsx` draws it; nothing here is exported from the package.
+/**
+ * The region's own part: an icon button of the table's toolbar.
+ * `ReviewRegion.component.tsx` draws it; nothing here is exported from the package.
+ *
+ * @packageDocumentation
+ */
 
 import { Button } from "@inventory/ui/components/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"

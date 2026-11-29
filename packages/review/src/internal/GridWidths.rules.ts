@@ -1,5 +1,9 @@
-// The widths the grid works out from the rows it is given, measured on a canvas, never on an element: each
-// column's need, the Status column's and the actions column's. Moved whole from `ReviewGrid.tsx`.
+/**
+ * The widths the grid works out from the rows it is given, measured on a canvas, never on an element: each
+ * column's need, the Status column's and the actions column's. Moved whole from `ReviewGrid.tsx`.
+ *
+ * @packageDocumentation
+ */
 import { ReviewText } from "./ReviewText.rules.ts"
 import { TotalCells } from "@inventory/review/ReviewDraft"
 import { dual } from "effect/Function"

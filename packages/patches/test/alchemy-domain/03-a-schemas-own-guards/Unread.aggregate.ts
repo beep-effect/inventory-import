@@ -1,23 +1,59 @@
-// Five guards the prover cannot answer exactly, each asked by its own command. It has to say so of each: a rule that
-// rests on the answer is "not supported", never proved. Each was once read wrongly, and a false rule proved by it.
+/**
+ * Five guards the prover cannot answer exactly, each asked by its own command. It has to say so of each: a rule that
+ * rests on the answer is "not supported", never proved. Each was once read wrongly, and a false rule proved by it.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { constFalse, constTrue } from "effect/Function"
 import * as S from "effect/Schema"
 
 /** A whole number, said as a check on a union: a check the prover applies to a number only, not to a union. */
 export const WholeOrOne = S.Union([S.Finite, S.Literal(1)]).check(S.isInt())
+/** A whole number, as code holds it. */
+export type WholeOrOne = typeof WholeOrOne.Type
+/** `WholeOrOne` on the wire. */
+export declare namespace WholeOrOne {
+  export type Encoded = number
+}
 
 /** A union told by a number. The library finds a case by the text the number turns into; the prover reads text only. */
 export const Sized = S.Union([
   S.Struct({ size: S.Literal(1), held: S.Int }),
   S.Struct({ size: S.Literal(2), held: S.Int })
 ]).pipe(S.toTaggedUnion("size"))
+/** A union told by a number, as code holds it. */
+export type Sized = typeof Sized.Type
+/** Each case of `Sized`, and `Sized` on the wire. */
+export declare namespace Sized {
+  export type One = Extract<Sized, { readonly size: 1 }>
+  export type Two = Extract<Sized, { readonly size: 2 }>
+  export type Encoded = One.Encoded | Two.Encoded
+  export namespace One {
+    export type Encoded = { readonly size: 1; readonly held: number }
+  }
+  export namespace Two {
+    export type Encoded = { readonly size: 2; readonly held: number }
+  }
+}
 
 /** The largest number below one. A division JavaScript rounds can be it where the exact quotient is not. */
 export const JustBelowOne = S.Literal(0.9999999999999999)
+/** The largest number below one, as code holds it. */
+export type JustBelowOne = typeof JustBelowOne.Type
+/** `JustBelowOne` on the wire. */
+export declare namespace JustBelowOne {
+  export type Encoded = 0.9999999999999999
+}
 
 /** A struct with no key: it allows a list, as it allows everything but `null` and `undefined`. */
 export const Anything = S.Struct({})
+/** Anything but `null` and `undefined`, as code holds it. */
+export type Anything = typeof Anything.Type
+/** `Anything` on the wire. */
+export declare namespace Anything {
+  export type Encoded = {}
+}
 
 /** A command's guard said yes or no: which command. */
 export class Marked extends Domain.Event("Marked", { which: S.String }) {}

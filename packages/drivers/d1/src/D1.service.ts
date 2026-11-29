@@ -15,6 +15,7 @@ import * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import type * as SqlClient from "effect/sql/SqlClient"
@@ -33,6 +34,22 @@ const $I = $D1Id.create("D1")
 export const NoRows = S.Tuple([]).pipe(
   $I.annoteSchema("NoRows", { description: "No rows: what a write without RETURNING answers" })
 )
+
+/**
+ * The decoded value of `NoRows`: an empty list.
+ *
+ * @category models
+ */
+export type NoRows = typeof NoRows.Type
+
+/**
+ * `NoRows` on the wire.
+ *
+ * @category models
+ */
+export declare namespace NoRows {
+  export type Encoded = readonly []
+}
 
 /**
  * One statement, its bound values already encoded by its request Schema, and how its answer is decoded.
@@ -64,26 +81,45 @@ type ErrorOf<Q> = Q extends Pending<unknown, infer E, unknown> ? E : never
 type ServicesOf<Q> = Q extends Pending<unknown, unknown, infer R> ? R : never
 
 /**
+ * What `D1Binding` holds: the Worker's D1 binding, every member of `D1Database` as it is.
+ *
+ * @category services
+ */
+export interface D1BindingShape extends D1Database {}
+
+/**
  * The Worker's D1 binding itself, for the one library that takes it directly (Better Auth builds its own dialect on
  * it). Everything else goes through `D1`.
  *
  * @category services
  */
-export class D1Binding extends Context.Service<D1Binding, D1Database>()($I`D1Binding`) {}
+export class D1Binding extends Context.Service<D1Binding, D1BindingShape>()($I`D1Binding`) {}
 
 const failed = (stage: D1Error["stage"], statement: number) => (cause: unknown) =>
   D1Error.make({ stage, statement, cause })
 
-const decodeEach = Effect.fnUntraced(function* (
-  built: ReadonlyArray<D1Query<unknown>>,
-  results: ReadonlyArray<ReadonlyArray<unknown>>
-) {
-  return yield* Effect.forEach(
-    A.zip(built, results),
-    ([query, rows], index) => query.decode(rows).pipe(Effect.mapError(failed("decode", index))),
-    { concurrency: 1 }
-  )
-})
+/** Decodes each statement's rows by that statement's own Result, in order. */
+const decodeEach: {
+  (
+    results: ReadonlyArray<ReadonlyArray<unknown>>
+  ): (self: ReadonlyArray<D1Query<unknown>>) => Effect.Effect<ReadonlyArray<unknown>, D1Error>
+  (
+    self: ReadonlyArray<D1Query<unknown>>,
+    results: ReadonlyArray<ReadonlyArray<unknown>>
+  ): Effect.Effect<ReadonlyArray<unknown>, D1Error>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    self: ReadonlyArray<D1Query<unknown>>,
+    results: ReadonlyArray<ReadonlyArray<unknown>>
+  ): Effect.fn.Return<ReadonlyArray<unknown>, D1Error> {
+    return yield* Effect.forEach(
+      A.zip(self, results),
+      ([query, rows], index) => query.decode(rows).pipe(Effect.mapError(failed("decode", index))),
+      { concurrency: 1 }
+    )
+  })
+)
 
 /**
  * Runs statements as one atomic batch on `client`, then decodes each statement's rows by that statement's own Result,
@@ -118,6 +154,23 @@ function batchOn<E, R>(
 }
 
 /**
+ * What `D1` does: run one statement on its own, or several as one atomic batch.
+ *
+ * @category services
+ */
+export interface D1Shape {
+  /** Runs one statement on its own and decodes its answer. */
+  readonly run: <A, E, R>(query: Pending<A, E, R>) => Effect.Effect<A, E | D1Error, R>
+  /**
+   * Runs statements as one atomic D1 batch: all of them land or none does. A statement that checks a condition
+   * (`WHERE EXISTS (...)`) sees the writes of the statements before it in the same batch.
+   */
+  readonly batch: <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
+    queries: Queries
+  ) => Effect.Effect<Answers<Queries>, ErrorOf<Queries[number]> | D1Error, ServicesOf<Queries[number]>>
+}
+
+/**
  * D1 through Effect SQL: one statement on its own (`run`), or several as one atomic batch (`batch`), each encoded and
  * decoded by its own Schemas.
  *
@@ -132,20 +185,7 @@ function batchOn<E, R>(
  *
  * @category services
  */
-export class D1 extends Context.Service<
-  D1,
-  {
-    /** Runs one statement on its own and decodes its answer. */
-    readonly run: <A, E, R>(query: Pending<A, E, R>) => Effect.Effect<A, E | D1Error, R>
-    /**
-     * Runs statements as one atomic D1 batch: all of them land or none does. A statement that checks a condition
-     * (`WHERE EXISTS (...)`) sees the writes of the statements before it in the same batch.
-     */
-    readonly batch: <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
-      queries: Queries
-    ) => Effect.Effect<Answers<Queries>, ErrorOf<Queries[number]> | D1Error, ServicesOf<Queries[number]>>
-  }
->()($I`D1`) {
+export class D1 extends Context.Service<D1, D1Shape>()($I`D1`) {
   /**
    * A statement with a request Schema and a result Schema. `Request` encodes what the caller passes before `execute`
    * builds the SQL from the encoded value, so a branded id is bound as text and a list of rows as the JSON of its
@@ -173,15 +213,16 @@ export class D1 extends Context.Service<
     D1,
     Effect.gen(function* () {
       const client = yield* D1Client.D1Client
-      const run = <A, E, R>(query: Pending<A, E, R>): Effect.Effect<A, E | D1Error, R> =>
+      const run: D1Shape["run"] = <A, E, R>(query: Pending<A, E, R>): Effect.Effect<A, E | D1Error, R> =>
         Effect.flatMap(query, (built) =>
           built.statement.pipe(
             Effect.mapError(failed("execute", 0)),
             Effect.flatMap((rows) => built.decode(rows).pipe(Effect.mapError(failed("decode", 0))))
           )
         ).pipe(Effect.withSpan("D1.run"))
-      const batch = <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(queries: Queries) =>
-        batchOn(client, queries)
+      const batch: D1Shape["batch"] = <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
+        queries: Queries
+      ) => batchOn(client, queries)
       return D1.of({ run, batch })
     })
   )

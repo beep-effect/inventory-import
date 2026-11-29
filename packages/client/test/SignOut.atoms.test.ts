@@ -19,10 +19,13 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { forgetReads, heldReadMembers, makeApiAtoms, provideApi } from "@inventory/client/Api"
 import { provideMember } from "@inventory/client/MemberAtoms"
 
-interface Rows {
+interface RowServerShape {
+  /** The rows, as the server answers them. */
   readonly rows: Effect.Effect<string>
 }
-class RowServer extends Context.Service<RowServer, Rows>()("@inventory/client/test/SignOut.atoms.test/RowServer") {}
+class RowServer extends Context.Service<RowServer, RowServerShape>()(
+  "@inventory/client/test/SignOut.atoms.test/RowServer"
+) {}
 
 const someone = (id: string, organization: string) =>
   O.some(
@@ -40,8 +43,11 @@ const world = () => {
   // Who the server's session says is asking, as the cookie tells it; set when someone signs in.
   let session = "mem_dana in org_prairie"
   // The rows of whoever asks, after a moment, as a server answers.
-  const layer = Layer.succeed(RowServer, {
-    rows: Effect.sleep("20 millis").pipe(Effect.andThen(Effect.sync(() => `rows of ${session}`)))
+  const layer = Layer.sync(RowServer, () => {
+    const rows: RowServerShape["rows"] = Effect.sleep("20 millis").pipe(
+      Effect.andThen(Effect.sync(() => `rows of ${session}`))
+    )
+    return RowServer.of({ rows })
   })
   const rows = makeApiAtoms(RowServer).query((server) => server.rows, { keep: "unwatched", reactivityKeys: O.none() })
   const registry = AtomRegistry.make({

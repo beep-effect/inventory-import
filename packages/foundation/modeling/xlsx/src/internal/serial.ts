@@ -1,7 +1,11 @@
-// The arithmetic between a date serial and the calendar a sheet shows for it (ECMA-376 part 1, 18.17.4.1).
-// The 1900 system counts 1 as 1 January 1900 and keeps 29 February 1900, a day that never was, as serial 60, so
-// every later serial is one more than the true day count. The 1904 system counts 0 as 1 January 1904 and has no
-// such day. Serial 0 in the 1900 system is shown as "January 0, 1900". Nothing here has a time zone.
+/**
+ * The arithmetic between a date serial and the calendar a sheet shows for it (ECMA-376 part 1, 18.17.4.1).
+ * The 1900 system counts 1 as 1 January 1900 and keeps 29 February 1900, a day that never was, as serial 60, so
+ * every later serial is one more than the true day count. The 1904 system counts 0 as 1 January 1904 and has no
+ * such day. Serial 0 in the 1900 system is shown as "January 0, 1900". Nothing here has a time zone.
+ *
+ * @packageDocumentation
+ */
 import * as Str from "effect/String"
 
 /** What a serial means on the sheet's calendar, with what rendering needs beside the six calendar fields. */

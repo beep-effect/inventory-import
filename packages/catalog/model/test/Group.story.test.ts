@@ -1,8 +1,12 @@
-// Acts on groups of rows, as stories on the model in memory: a group is one act and one change whatever its number of
-// rows (Benjamin, 2026-11-22: "One unit per group"), what it refuses, what a row's act and a confirm have to have seen
-// of it, and how groups are taken back, last first. `DecideGroup` and `UndoGroup` are taken here with every event they
-// record stated, as the table in `Review.story.test.ts` lists. The one thing not to break: a story fails on a rejection
-// no `rejected` names and on an event no `then` names, so a refused act is shown to record nothing.
+/**
+ * Acts on groups of rows, as stories on the model in memory: a group is one act and one change whatever its number of
+ * rows (Benjamin, 2026-11-22: "One unit per group"), what it refuses, what a row's act and a confirm have to have seen
+ * of it, and how groups are taken back, last first. `DecideGroup` and `UndoGroup` are taken here with every event they
+ * record stated, as the table in `Review.story.test.ts` lists. The one thing not to break: a story fails on a rejection
+ * no `rejected` names and on an event no `then` names, so a refused act is shown to record nothing.
+ *
+ * @packageDocumentation
+ */
 import { Story } from "@alchemy.run/domain/Story"
 import { it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"

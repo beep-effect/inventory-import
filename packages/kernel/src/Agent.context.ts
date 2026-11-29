@@ -13,11 +13,18 @@ import { $KernelId } from "./internal/identity.ts"
 const $I = $KernelId.create("Agent")
 
 /**
+ * What `CurrentAgent` holds: the agent run, every field of `AgentRun` as it is.
+ *
+ * @category services
+ */
+export interface CurrentAgentShape extends AgentRun {}
+
+/**
  * The agent acting in this request, when one is. Read with `Effect.serviceOption(CurrentAgent)`.
  *
  * @category services
  */
-export class CurrentAgent extends Context.Service<CurrentAgent, AgentRun>()($I`CurrentAgent`) {}
+export class CurrentAgent extends Context.Service<CurrentAgent, CurrentAgentShape>()($I`CurrentAgent`) {}
 
 /**
  * Runs `effect` as the agent in `run`, for the current actor, with its own span.

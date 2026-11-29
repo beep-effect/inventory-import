@@ -26,6 +26,18 @@ export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: un
 ) {}
 
 /**
+ * `NotSignedIn` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace NotSignedIn {
+  export interface Encoded {
+    readonly _tag: "NotSignedIn"
+    readonly reason: Sentence.Encoded
+  }
+}
+
+/**
  * The member is known but their role is too low for this action. `required` is the role that would be allowed.
  *
  * @category errors
@@ -45,6 +57,19 @@ export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique
 ) {}
 
 /**
+ * `Forbidden` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace Forbidden {
+  export interface Encoded {
+    readonly _tag: "Forbidden"
+    readonly reason: Sentence.Encoded
+    readonly required: Role.Encoded
+  }
+}
+
+/**
  * A write that a page on another site asked the browser to send. Refused before identity is read, so it never acts
  * as anyone. The reason says what to do instead.
  *
@@ -60,6 +85,18 @@ export class CrossSiteRequest extends S.TaggedError<CrossSiteRequest, { readonly
     httpApiStatus: 403
   })
 ) {}
+
+/**
+ * `CrossSiteRequest` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace CrossSiteRequest {
+  export interface Encoded {
+    readonly _tag: "CrossSiteRequest"
+    readonly reason: Sentence.Encoded
+  }
+}
 
 /**
  * One address sent more sign-ins, sign-ups and model requests in a minute than the coarse limit lets through.
@@ -82,3 +119,15 @@ export class TooManyRequests extends S.TaggedError<TooManyRequests, { readonly b
     httpApiStatus: 429
   })
 ) {}
+
+/**
+ * `TooManyRequests` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace TooManyRequests {
+  export interface Encoded {
+    readonly _tag: "TooManyRequests"
+    readonly reason: Sentence.Encoded
+  }
+}

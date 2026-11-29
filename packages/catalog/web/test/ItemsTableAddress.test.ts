@@ -1,7 +1,11 @@
-// What the Items table writes into the address when the person sorts, filters or changes page: the same text as when
-// the table's state was React state (goals/atoms, "The kit on atoms"). A sort, a search or a filter goes back to page
-// one; a typed filter waits for a pause of 300 ms before it is written, and a change of page writes a waiting filter
-// first. The table here is the kit's own store, driven as the table drives it, on the Items page's config.
+/**
+ * What the Items table writes into the address when the person sorts, filters or changes page: the same text as when
+ * the table's state was React state (goals/atoms, "The kit on atoms"). A sort, a search or a filter goes back to page
+ * one; a typed filter waits for a pause of 300 ms before it is written, and a change of page writes a waiting filter
+ * first. The table here is the kit's own store, driven as the table drives it, on the Items page's config.
+ *
+ * @packageDocumentation
+ */
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"

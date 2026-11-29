@@ -1,5 +1,9 @@
-// The import store's reads, each one statement through a Schema: a part of `ImportStore.adapter.ts`, which builds it
-// once and hands its statements to the parts that ask.
+/**
+ * The import store's reads, each one statement through a Schema: a part of `ImportStore.adapter.ts`, which builds it
+ * once and hands its statements to the parts that ask.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"

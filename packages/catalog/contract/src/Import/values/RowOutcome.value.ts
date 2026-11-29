@@ -1,5 +1,9 @@
-// What the confirms did with one row of the file: the five outcomes by `outcome`, the most a reason may have, and
-// the readers of a stored outcome row.
+/**
+ * What the confirms did with one row of the file: the five outcomes by `outcome`, the most a reason may have, and
+ * the readers of a stored outcome row.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"

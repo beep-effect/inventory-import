@@ -1,3 +1,19 @@
+/**
+ * TRACES, METRICS AND LOGS TO A COLLECTOR (the telemetry module), when OTEL_EXPORTER_OTLP_ENDPOINT names one
+ * (`bun run telemetry` starts Grafana's LGTM stack locally; `bun run dev` never does). Off, nothing here runs: no
+ * exporter is built, no request waits, the browser sends nothing.
+ *
+ * The Worker's exporters are built per request (RequestTelemetry.service.ts says why), and closing their scope after the
+ * answer, under `waitUntil`, is the flush. Measured: an OTLP exporter built once for the isolate made requests fail
+ * with a 500 against a local collector; built per request, every request's traces, logs and metrics arrived. Metrics
+ * are the isolate's (Effect's registry is shared), so each request sends the running totals.
+ *
+ * The browser sends its own telemetry to /api/otlp on this origin, and `OtlpProxyRoute` forwards it with Alchemy's
+ * relay to the same collector, so the page needs no CORS, no second origin in its policy and no collector address.
+ * Like /api/auth, it is not versioned: OTLP's own paths carry their version (`/v1/traces`).
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Clock from "effect/Clock"
@@ -33,19 +49,6 @@ import { Collector } from "./RequestTelemetry.service.ts"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 import { relay } from "alchemy/TelemetryRelay"
 import { logSettings, telemetrySettings } from "./Settings.config.ts"
-
-// TRACES, METRICS AND LOGS TO A COLLECTOR (the telemetry module), when OTEL_EXPORTER_OTLP_ENDPOINT names one
-// (`bun run telemetry` starts Grafana's LGTM stack locally; `bun run dev` never does). Off, nothing here runs: no
-// exporter is built, no request waits, the browser sends nothing.
-//
-// The Worker's exporters are built per request (RequestTelemetry.service.ts says why), and closing their scope after the
-// answer, under `waitUntil`, is the flush. Measured: an OTLP exporter built once for the isolate made requests fail
-// with a 500 against a local collector; built per request, every request's traces, logs and metrics arrived. Metrics
-// are the isolate's (Effect's registry is shared), so each request sends the running totals.
-//
-// The browser sends its own telemetry to /api/otlp on this origin, and `OtlpProxyRoute` forwards it with Alchemy's
-// relay to the same collector, so the page needs no CORS, no second origin in its policy and no collector address.
-// Like /api/auth, it is not versioned: OTLP's own paths carry their version (`/v1/traces`).
 
 /** Where the browser posts its telemetry: `${otlpPrefix}/v1/traces`, `/v1/logs`, `/v1/metrics`. */
 export const otlpPrefix = "/api/otlp"

@@ -1,5 +1,9 @@
-// What the table assistant is sent: the person's request in words and the table's columns, which every answer is
-// checked against.
+/**
+ * What the table assistant is sent: the person's request in words and the table's columns, which every answer is
+ * checked against.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { maxPrompt } from "./View.read.ts"
 import { ColumnCatalog } from "./values/ColumnCatalog.value.ts"

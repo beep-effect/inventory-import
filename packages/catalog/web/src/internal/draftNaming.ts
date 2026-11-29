@@ -1,5 +1,9 @@
-// The decisions a draft names to the person: those it could not keep, and those somebody decided since.
-// Its package's own: `Draft.state.ts` and the files beside this one name decisions through it.
+/**
+ * The decisions a draft names to the person: those it could not keep, and those somebody decided since.
+ * Its package's own: `Draft.state.ts` and the files beside this one name decisions through it.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"

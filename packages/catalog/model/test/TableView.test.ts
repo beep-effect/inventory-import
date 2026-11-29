@@ -1,5 +1,9 @@
-// The table assistant's command: what decodes, what the catalog refuses, and what the fixed rules read. The claim
-// that would hurt most if wrong is that an answer naming anything the table does not have is refused whole.
+/**
+ * The table assistant's command: what decodes, what the catalog refuses, and what the fixed rules read. The claim
+ * that would hurt most if wrong is that an answer naming anything the table does not have is refused whole.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

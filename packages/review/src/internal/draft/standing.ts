@@ -1,6 +1,10 @@
-// How a row stands after the person's decisions: its cells, its marks, the problem still open, and where its rivals
-// leave it. The one thing a reader must not break: a proposal never replaces a decision the person already made.
-// The review package's own: `ReviewDraft.rules.ts` hands `viewRows` and the words of a left-out row on.
+/**
+ * How a row stands after the person's decisions: its cells, its marks, the problem still open, and where its rivals
+ * leave it. The one thing a reader must not break: a proposal never replaces a decision the person already made.
+ * The review package's own: `ReviewDraft.rules.ts` hands `viewRows` and the words of a left-out row on.
+ *
+ * @packageDocumentation
+ */
 import { isKept, isLeftOut, leftOut, ReviewDecision, RowPlace } from "@inventory/review/ReviewDecision"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"

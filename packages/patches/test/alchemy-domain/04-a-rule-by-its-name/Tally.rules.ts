@@ -1,4 +1,8 @@
-// The rules of a tally, each in a file of its own and named: the aggregates beside this one list them by name.
+/**
+ * The rules of a tally, each in a file of its own and named: the aggregates beside this one list them by name.
+ *
+ * @packageDocumentation
+ */
 /** A tally: how many were counted. */
 type Counted = { readonly count: number }
 /** One step of a tally: the states around a command. */

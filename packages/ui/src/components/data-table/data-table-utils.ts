@@ -55,6 +55,8 @@ export const FilterOperators = LiteralKit([
 ])
 /** The four operators that put a cell before or after a value. */
 export const OrderingOperators = FilterOperators.pick(["lt", "lte", "gt", "gte"])
+/** One of the four operators that put a cell before or after a value. */
+export type OrderingOperators = typeof OrderingOperators.Type
 
 export const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 30, 40, 50] as const
 

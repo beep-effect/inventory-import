@@ -1,4 +1,8 @@
-// A row of the file as Excel numbers it: from 1, and no higher than a row id can carry.
+/**
+ * A row of the file as Excel numbers it: from 1, and no higher than a row id can carry.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**

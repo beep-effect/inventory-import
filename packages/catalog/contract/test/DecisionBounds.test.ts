@@ -1,7 +1,11 @@
-// What a save and a confirm may say of the revisions their decisions were made on (`madeOn`) is bounded as the rows it
-// speaks of are. A key that is no row id names no row and is not read; a row that names no revision counts as made on
-// revision 0. More than 50,000 rows is refused as the request it is. Data is generated from the schemas, except the
-// 50,000 row ids of the bound, which the contract's own `rowId` spells.
+/**
+ * What a save and a confirm may say of the revisions their decisions were made on (`madeOn`) is bounded as the rows it
+ * speaks of are. A key that is no row id names no row and is not read; a row that names no revision counts as made on
+ * revision 0. More than 50,000 rows is refused as the request it is. Data is generated from the schemas, except the
+ * 50,000 row ids of the bound, which the contract's own `rowId` spells.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { ConfirmRequest, rowId, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { RowId, rowIdPattern } from "@inventory/catalog-contract/values/RowId.id"

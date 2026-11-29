@@ -1,4 +1,8 @@
-// The rows a confirm did not include, as the result names them: the row as the person knows it, what they decided.
+/**
+ * The rows a confirm did not include, as the result names them: the row as the person knows it, what they decided.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"

@@ -1,4 +1,8 @@
-// A tally whose rules are in a file of their own: one listed by name, one read through the file as a namespace.
+/**
+ * A tally whose rules are in a file of their own: one listed by name, one read through the file as a namespace.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
 import * as TallyRules from "./Tally.rules.ts"

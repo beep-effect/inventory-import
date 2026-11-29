@@ -1,5 +1,9 @@
-// A meter whose marks start from a default that is a list. The prover reads a default that is a number, a text, a
-// truth or `null`, and has to say so of any other: a rule that rests on it is not proved.
+/**
+ * A meter whose marks start from a default that is a list. The prover reads a default that is a number, a text, a
+ * truth or `null`, and has to say so of any other: a rule that rests on it is not proved.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
@@ -9,6 +13,12 @@ export const Marks = S.Struct({
   marks: S.Array(S.Int).pipe(S.withConstructorDefault(Effect.succeed([]))),
   steps: S.Int
 })
+/** The marks a meter holds, as code holds them. */
+export type Marks = typeof Marks.Type
+/** `Marks` on the wire. */
+export declare namespace Marks {
+  export type Encoded = { readonly marks: ReadonlyArray<number>; readonly steps: number }
+}
 
 /** A listed meter was started. */
 export class Listed extends Domain.Event("Listed", { steps: S.Int }) {}

@@ -1,4 +1,8 @@
-// Held to the atoms rule (goals/atoms, "The kit on atoms", batch 3): React's values imported by name, the context kept.
+/**
+ * Held to the atoms rule (goals/atoms, "The kit on atoms", batch 3): React's values imported by name, the context kept.
+ *
+ * @packageDocumentation
+ */
 import {
   createContext,
   // The cells read where their table was drawn (`framed` on the frame), as faceted.tsx and sortable.tsx do; an atom

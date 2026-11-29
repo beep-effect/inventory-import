@@ -1,13 +1,17 @@
-// The app's models as the screens reach them (web-02): each model's member Api over a WebSocket on the app's own
-// origin (`/api/model/member`, the site Worker's forwarding route), beside the HTTP client that stays for everything
-// else. The usage model's is the first; no screen reads it at move 2 (Benjamin, 2026-11-26: "No screen yet").
-//
-// The one thing not to break: what a page sends is its own member's (web-03). Every call names the member the page is
-// for in the page's member header, as `ofThisPage` names every HTTP request, and a call refused `NotSignedIn` does what
-// a 401 does there (the kit's model atoms, `@inventory/client/Model`): who is signed in is asked once, the same member
-// sends it once more, a read for the organization the person left waits until they are back, and a command is said
-// as not sent. A live read carries no header: its
-// address names the member instead (`makeModelAtoms`'s `liveClient`), and the site's Worker checks that.
+/**
+ * The app's models as the screens reach them (web-02): each model's member Api over a WebSocket on the app's own
+ * origin (`/api/model/member`, the site Worker's forwarding route), beside the HTTP client that stays for everything
+ * else. The usage model's is the first; no screen reads it at move 2 (Benjamin, 2026-11-26: "No screen yet").
+ *
+ * The one thing not to break: what a page sends is its own member's (web-03). Every call names the member the page is
+ * for in the page's member header, as `ofThisPage` names every HTTP request, and a call refused `NotSignedIn` does what
+ * a 401 does there (the kit's model atoms, `@inventory/client/Model`): who is signed in is asked once, the same member
+ * sends it once more, a read for the organization the person left waits until they are back, and a command is said
+ * as not sent. A live read carries no header: its
+ * address names the member instead (`makeModelAtoms`'s `liveClient`), and the site's Worker checks that.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { serverAnswered } from "@inventory/client/ConnectionAtoms"

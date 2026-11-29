@@ -1,6 +1,10 @@
-// One page is one member's. While who is signed in is asked again the page keeps the member it had, and a write waits
-// for the answer; a write pressed for one member never goes as another; and what is typed, chosen or open is gone for
-// another member or another organization, and stays for the same one.
+/**
+ * One page is one member's. While who is signed in is asked again the page keeps the member it had, and a write waits
+ * for the answer; a write pressed for one member never goes as another; and what is typed, chosen or open is gone for
+ * another member or another organization, and stays for the same one.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
@@ -46,10 +50,11 @@ const marcus = someone("mem_marcus", "org_prairie")
 
 const settle = Effect.sleep("10 millis")
 
-interface Server {
+interface SaveServerShape {
+  /** One save, sent as the person who pressed it. */
   readonly save: (what: string) => Effect.Effect<string>
 }
-class SaveServer extends Context.Service<SaveServer, Server>()(
+class SaveServer extends Context.Service<SaveServer, SaveServerShape>()(
   "@inventory/client/test/SignedIn.atoms.test/SaveServer"
 ) {}
 
@@ -58,8 +63,8 @@ const world = () => {
   const who = Atom.make(dana).pipe(Atom.keepAlive)
   const asked = Atom.make(false).pipe(Atom.keepAlive)
   const got: Array<string> = []
-  const layer = Layer.succeed(SaveServer, {
-    save: Effect.fn("SaveServer.save")(
+  const layer = Layer.sync(SaveServer, () => {
+    const save: SaveServerShape["save"] = Effect.fn("SaveServer.save")(
       (what: string) =>
         Effect.sync(() => {
           got.push(what)
@@ -67,6 +72,7 @@ const world = () => {
         }),
       (send) => asPressed(send)
     )
+    return SaveServer.of({ save })
   })
   const save = makeApiAtoms(SaveServer).write<string>()({
     reactivityKeys: O.none()

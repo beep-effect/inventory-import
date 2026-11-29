@@ -1,8 +1,12 @@
-// Who is asking, as the catalog's model reads it: the organization, the member and the role, carried with every
-// command to wherever its aggregate runs. The model declares its own (the prover reads a request context only through
-// a relative path); the kernel's `CurrentActor` stays for `/api/v1`, and one session lookup will fill both. The
-// middleware that provides it is `Session` (`Session.middleware.ts`). The one thing not to break: a decide reads who
-// acts from here and never from a command, so no sender can say who they are.
+/**
+ * Who is asking, as the catalog's model reads it: the organization, the member and the role, carried with every
+ * command to wherever its aggregate runs. The model declares its own (the prover reads a request context only through
+ * a relative path); the kernel's `CurrentActor` stays for `/api/v1`, and one session lookup will fill both. The
+ * middleware that provides it is `Session` (`Session.middleware.ts`). The one thing not to break: a decide reads who
+ * acts from here and never from a command, so no sender can say who they are.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { Role } from "@inventory/kernel/Role"
 import * as S from "effect/Schema"

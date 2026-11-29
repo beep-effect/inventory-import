@@ -1,4 +1,8 @@
-// A value this browser keeps between visits, as an atom: for a screen's own small records beside the saved progress.
+/**
+ * A value this browser keeps between visits, as an atom: for a screen's own small records beside the saved progress.
+ *
+ * @packageDocumentation
+ */
 import type * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 import { keptRuntime } from "./internal/keptStore.ts"

@@ -1,6 +1,10 @@
-// Every row schema of the import's store generates only rows it accepts (docs/standards/schema-first.md, SF-7): what a
-// property draws from one of them is a row the store could be handed. The staged file's head is kept as the
-// contract's `StagedHeadJson` writes it, and the text it writes reads back as the same head.
+/**
+ * Every row schema of the import's store generates only rows it accepts (docs/standards/schema-first.md, SF-7): what a
+ * property draws from one of them is a row the store could be handed. The staged file's head is kept as the
+ * contract's `StagedHeadJson` writes it, and the text it writes reads back as the same head.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import {
   AbandonedBefore,

@@ -18,10 +18,13 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { makeApiAtoms, provideApi } from "@inventory/client/Api"
 
-interface Rows {
+interface RowServerShape {
+  /** The rows, as the server answers them. */
   readonly rows: Effect.Effect<string>
 }
-class RowServer extends Context.Service<RowServer, Rows>()("@inventory/client/test/Seed.atoms.test/RowServer") {}
+class RowServer extends Context.Service<RowServer, RowServerShape>()(
+  "@inventory/client/test/Seed.atoms.test/RowServer"
+) {}
 
 const worldStart: { readonly takes: Duration.Input | Effect.Effect<void>; readonly idle: number } = {
   takes: "10 millis",
@@ -31,13 +34,14 @@ const world = (overrides: Partial<typeof worldStart>) => {
   const { takes, idle } = { ...worldStart, ...overrides }
   let reads = 0
   let starts = 0
-  const layer = Layer.succeed(RowServer, {
-    rows: Effect.sync(() => {
+  const layer = Layer.sync(RowServer, () => {
+    const rows: RowServerShape["rows"] = Effect.sync(() => {
       starts += 1
     }).pipe(
       Effect.andThen(Effect.isEffect(takes) ? takes : Effect.sleep(takes)),
       Effect.andThen(Effect.sync(() => `server's rows ${++reads}`))
     )
+    return RowServer.of({ rows })
   })
   const api = makeApiAtoms(RowServer)
   const rows = api.query((server) => server.rows, { keep: "unwatched", reactivityKeys: O.none() })
@@ -212,7 +216,11 @@ describe("a read let go while a screen still shows it", () => {
 
 /** The server refused: the import is gone, or the person may no longer read it. */
 class Gone extends S.TaggedError<Gone, { readonly brand: unique symbol }>()("Gone", {}) {}
-class GoneServer extends Context.Service<GoneServer, { readonly rows: Effect.Effect<string, Gone> }>()(
+interface GoneServerShape {
+  /** The rows, or the refusal of an import that is gone. */
+  readonly rows: Effect.Effect<string, Gone>
+}
+class GoneServer extends Context.Service<GoneServer, GoneServerShape>()(
   "@inventory/client/test/Seed.atoms.test/GoneServer"
 ) {}
 
@@ -220,11 +228,14 @@ describe("what a read shows besides the answer a screen gave", () => {
   it.live("a request that fails after an answer was given shows the failure, not the given answer", () =>
     Effect.gen(function* () {
       let asked = 0
+      const layer = Layer.sync(GoneServer, () => {
+        const rows: GoneServerShape["rows"] = Effect.suspend(() =>
+          ++asked === 1 ? Effect.succeed("server's rows 1") : Effect.fail(Gone.make({}))
+        )
+        return GoneServer.of({ rows })
+      })
       const api = makeApiAtoms(GoneServer)
       const rows = api.query((server) => server.rows, { keep: "unwatched", reactivityKeys: O.none() })
-      const layer = Layer.succeed(GoneServer, {
-        rows: Effect.suspend(() => (++asked === 1 ? Effect.succeed("server's rows 1") : Effect.fail(Gone.make({}))))
-      })
       const registry = AtomRegistry.make({ initialValues: [provideApi(layer)], defaultIdleTTL: 50 })
       registry.mount(rows)
       yield* Effect.sleep("30 millis")

@@ -46,6 +46,11 @@ export const CsvIndex = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_TEXT_
  */
 export type CsvIndex = typeof CsvIndex.Type
 
+/** `CsvIndex` on the wire. */
+export declare namespace CsvIndex {
+  export type Encoded = number
+}
+
 /**
  * A 0-based offset into the input bytes, for findings about the encoding.
  *
@@ -61,6 +66,11 @@ export const CsvByteOffset = S.Int.check(S.isBetween({ minimum: 0, maximum: Numb
  * @category models
  */
 export type CsvByteOffset = typeof CsvByteOffset.Type
+
+/** `CsvByteOffset` on the wire. */
+export declare namespace CsvByteOffset {
+  export type Encoded = number
+}
 
 /**
  * A stretch of the decoded text: where it starts, how long it is, and the 0-based line and character of its start.
@@ -96,6 +106,16 @@ export class CsvTextSpan extends S.Opaque<CsvTextSpan, { readonly brand: unique 
     `${span.line + 1}:${span.character + 1}`
 }
 
+/** `CsvTextSpan` on the wire. */
+export declare namespace CsvTextSpan {
+  export interface Encoded {
+    readonly offset: CsvIndex.Encoded
+    readonly length: CsvIndex.Encoded
+    readonly line: CsvIndex.Encoded
+    readonly character: CsvIndex.Encoded
+  }
+}
+
 /**
  * How a record ended in the source: a line feed, a carriage return and line feed, a lone carriage return, or the end
  * of the input with no line break after it.
@@ -112,6 +132,11 @@ export const CsvRecordEnd = LiteralKit(["LF", "CRLF", "CR", "EndOfInput"]).pipe(
  * @category models
  */
 export type CsvRecordEnd = typeof CsvRecordEnd.Type
+
+/** `CsvRecordEnd` on the wire. */
+export declare namespace CsvRecordEnd {
+  export type Encoded = "LF" | "CRLF" | "CR" | "EndOfInput"
+}
 
 /**
  * The characters each record end stands for.

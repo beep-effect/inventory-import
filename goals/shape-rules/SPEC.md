@@ -75,8 +75,10 @@ export declare namespace SomeStruct {
 
 **R6. Every struct schema is an `S.Opaque` class**, in R5's form. A named `const X = S.Struct({…})` or
 `S.TaggedStruct(…)` becomes `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({…}).pipe(…)) {}`,
-and gets R5's namespace. The brand is a type, not a runtime change, so what is decoded and encoded stays the same.
-But an object literal no longer type-checks as `X`, so every place that builds one writes `X.make({…})`.
+and gets R5's namespace. The brand is a type, so what is decoded and encoded stays the same.
+But an object literal no longer type-checks as `X`, so every place that builds one writes `X.make({…})`. `make` is
+not free: it copies the object, drops a key the schema does not know and throws when a check fails, so it is
+`X.make({…}, { disableChecks: true })` where the data is not validated yet ("round four").
 A schema SF-9 makes an `S.Class` or `S.TaggedClass` (instance members, an `.extend` chain, a stored entity) stays
 one.
 
@@ -139,7 +141,8 @@ on every class. It does not ask for the namespace, and nothing counts it.
 
 ## Answered, Benjamin's
 
-Answered on 2026-11-29 ("shape rules, round one" and "round two" in the decision log). He chose the recommendation each time.
+Answered on 2026-11-29 ("shape rules, round one" to "round four" in the decision log). He chose the
+recommendation each time.
 
 - **R6 covers named structs only**: the 307 `const X = S.Struct(…)` and `S.TaggedStruct(…)`. A nested struct
   becomes a named Opaque only where code outside its schema names its type.
@@ -150,6 +153,12 @@ Answered on 2026-11-29 ("shape rules, round one" and "round two" in the decision
   so `dual(2, …)` stays exact.
 - **R3, a callback**: a function handed to a call as an argument is outside R3. Only a function declared with a name
   (a const or a service member) must be `dual`.
+- **R6, building a value**: `X.make({…}, { disableChecks: true })` where the data is not validated yet, plain
+  `X.make` on decoded or constant data. A struct whose identity a screen relies on stays plain, a named exception
+  (review's 12 per-press structs).
+- **Exceptions**: a place that cannot follow a rule without changing what the code does is named in its law's source,
+  with its file, its number of places and its reason. Adding one is Benjamin's. The ledgers are still emptied.
+- **The drift test** reads each package's `src/` only.
 - **R4, a tagged union's cases**: the union's namespace exports a type per case (`AnsweredBy.Model`) and each case's
   encoded type. Code writes `AnsweredBy.Model`, never `typeof AnsweredBy.cases.Model.Type`.
 

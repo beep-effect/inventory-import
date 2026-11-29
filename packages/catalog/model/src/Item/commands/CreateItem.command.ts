@@ -1,5 +1,9 @@
-// One command of the item: what the item decides of it, and what it answers. Only the server sends it, for a row of a
-// confirmed import; no Api a browser reaches lists it.
+/**
+ * One command of the item: what the item decides of it, and what it answers. Only the server sends it, for a row of a
+ * confirmed import; no Api a browser reaches lists it.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"

@@ -1,5 +1,9 @@
-// A form says every problem at once. The rule this file protects: pressing Save on a form with three mistakes lists
-// all three, beside their fields, not one per attempt. Each field's check runs whatever the others found.
+/**
+ * A form says every problem at once. The rule this file protects: pressing Save on a form with three mistakes lists
+ * all three, beside their fields, not one per attempt. Each field's check runs whatever the others found.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"

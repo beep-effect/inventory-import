@@ -58,22 +58,28 @@ const ephemeralSecret = Effect.gen(function* () {
 const failedAt = (operation: "handle" | "session") => (cause: unknown) => BetterAuthError.make({ operation, cause })
 
 /**
+ * What Better Auth does for one isolate: its HTTP handler, a session lookup, and the public origin.
+ *
+ * @category services
+ */
+export interface BetterAuthShape {
+  /** Answers one /api/auth request with Better Auth's handler. */
+  readonly handle: (request: Request) => Effect.Effect<Response, BetterAuthError>
+  /** The session these headers carry, or none for nobody. */
+  readonly session: (headers: Headers) => Effect.Effect<O.Option<AuthSession>, BetterAuthError>
+  /**
+   * The origin of the address people open the app at, when one is configured. Behind a proxy the Worker sees its
+   * own address, not that one, so a cross-site check is told it.
+   */
+  readonly publicOrigin: O.Option<string>
+}
+
+/**
  * Better Auth for one isolate: its HTTP handler and a session lookup.
  *
  * @category services
  */
-export class BetterAuth extends Context.Service<
-  BetterAuth,
-  {
-    readonly handle: (request: Request) => Effect.Effect<Response, BetterAuthError>
-    readonly session: (headers: Headers) => Effect.Effect<O.Option<AuthSession>, BetterAuthError>
-    /**
-     * The origin of the address people open the app at, when one is configured. Behind a proxy the Worker sees its
-     * own address, not that one, so a cross-site check is told it.
-     */
-    readonly publicOrigin: O.Option<string>
-  }
->()($I`BetterAuth`) {
+export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($I`BetterAuth`) {
   /**
    * Better Auth from the settings and the host's options. In production a missing or short secret fails with
    * `BetterAuthConfigError`; in development a random one is made and a warning logged.
@@ -90,7 +96,7 @@ export class BetterAuth extends Context.Service<
           configured: ({ secret }) => Effect.sync(() => Redacted.value(secret)),
           ephemeral: () => ephemeralSecret
         })
-        const publicOrigin = O.map(settings.publicUrl, (url) => url.origin)
+        const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
         const auth = betterAuth(
           options({
             secret,
@@ -103,27 +109,29 @@ export class BetterAuth extends Context.Service<
         )
         const { basePath } = yield* S.decodeEffect(AuthDriverOptions)(auth.options).pipe(Effect.orDie)
 
-        return BetterAuth.of({
-          publicOrigin,
-          handle: Effect.fn("BetterAuth.handle")(function* (request: Request) {
-            yield* Effect.annotateCurrentSpan({
-              "auth.endpoint": authEndpointOf({ url: request.url, basePath }),
-              "http.method": request.method
-            })
-            const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("handle") })
-            yield* Effect.annotateCurrentSpan("http.status", response.status)
-            return response
-          }),
-          session: Effect.fn("BetterAuth.session")(function* (headers: Headers) {
-            const answer = yield* Effect.tryPromise({
-              try: () => auth.api.getSession({ headers }),
-              catch: failedAt("session")
-            })
-            const session = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("session")))
-            yield* Effect.annotateCurrentSpan("auth.signedIn", O.isSome(session))
-            return session
+        const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (
+          request: Request
+        ): Effect.fn.Return<Response, BetterAuthError> {
+          yield* Effect.annotateCurrentSpan({
+            "auth.endpoint": authEndpointOf({ url: request.url, basePath }),
+            "http.method": request.method
           })
+          const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("handle") })
+          yield* Effect.annotateCurrentSpan("http.status", response.status)
+          return response
         })
+        const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (
+          headers: Headers
+        ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
+          const answer = yield* Effect.tryPromise({
+            try: () => auth.api.getSession({ headers }),
+            catch: failedAt("session")
+          })
+          const found = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("session")))
+          yield* Effect.annotateCurrentSpan("auth.signedIn", O.isSome(found))
+          return found
+        })
+        return BetterAuth.of({ publicOrigin, handle, session })
       })
     ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
@@ -139,12 +147,14 @@ export class BetterAuth extends Context.Service<
     ) => Effect.Effect<O.Option<HttpServerResponse.HttpServerResponse>>
   }): Layer.Layer<never, never, HttpRouter.HttpRouter | BetterAuth> =>
     HttpRouter.use(
-      Effect.fn(function* (router) {
+      Effect.fn(function* (router): Effect.fn.Return<void, never, BetterAuth> {
         const auth = yield* BetterAuth
         yield* router.add(
           "*",
           `${options.basePath}/*`,
-          Effect.fn("BetterAuth.route")(function* (request: HttpServerRequest.HttpServerRequest) {
+          Effect.fn("BetterAuth.route")(function* (
+            request: HttpServerRequest.HttpServerRequest
+          ): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
             const refused = yield* options.guard(request, auth.publicOrigin)
             if (O.isSome(refused)) return refused.value
             const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)

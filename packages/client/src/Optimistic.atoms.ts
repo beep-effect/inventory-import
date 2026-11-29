@@ -1,17 +1,21 @@
-// Optimistic writes as atoms, one way for all of them. The rules this file protects: the screen changes the moment the
-// person acts; the request goes once per press (retried only for a failure that may pass, with the press's own key, so
-// a repeat is the same write); a second press never interrupts the first; a refused change is taken back the moment
-// it is refused, beside the sentence that says why, while any other change still on its way keeps showing; when the
-// last write in flight has answered, what they changed is read again once, so the screen ends at the server's word;
-// and a write that answers for somebody who is no longer the one signed in (another account, another organization)
-// only takes its change off: nothing on the screen that is there now is read again, let go or told for it.
-// A write whose outcome only the server knows (lines it checks one by one, a take-back, a model's answer) is not
-// written here: it shows its progress instead.
-//
-// Not `Atom.optimistic`: measured with two writes in flight (goals/atoms/PLAN.md), it keeps a refused change on screen
-// until the last write has answered, and Benjamin chose "Take it back at once" (explorations/ideal-architecture/
-// DECISIONS.md, "atoms, a refused edit beside another in flight"). Here the screen shows the read's own value with each
-// change still on its way applied on top, in the order they were made; a refused one leaves that list at once.
+/**
+ * Optimistic writes as atoms, one way for all of them. The rules this file protects: the screen changes the moment the
+ * person acts; the request goes once per press (retried only for a failure that may pass, with the press's own key, so
+ * a repeat is the same write); a second press never interrupts the first; a refused change is taken back the moment
+ * it is refused, beside the sentence that says why, while any other change still on its way keeps showing; when the
+ * last write in flight has answered, what they changed is read again once, so the screen ends at the server's word;
+ * and a write that answers for somebody who is no longer the one signed in (another account, another organization)
+ * only takes its change off: nothing on the screen that is there now is read again, let go or told for it.
+ * A write whose outcome only the server knows (lines it checks one by one, a take-back, a model's answer) is not
+ * written here: it shows its progress instead.
+ *
+ * Not `Atom.optimistic`: measured with two writes in flight (goals/atoms/PLAN.md), it keeps a refused change on screen
+ * until the last write has answered, and Benjamin chose "Take it back at once" (explorations/ideal-architecture/
+ * DECISIONS.md, "atoms, a refused edit beside another in flight"). Here the screen shows the read's own value with each
+ * change still on its way applied on top, in the order they were made; a refused one leaves that list at once.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -156,7 +160,7 @@ export const optimisticWrite = <Input, A, E, R>(
   const saved = Atom.make<ReadonlyArray<{ readonly press: number; readonly member: string }>>([]).pipe(Atom.keepAlive)
   const refusals = Atom.make(0).pipe(Atom.keepAlive)
   return apiRuntime.fn<Input>()(
-    Effect.fnUntraced(function* (input: Input) {
+    Effect.fnUntraced(function* (input: Input): Effect.fn.Return<A, E, AtomRegistry.AtomRegistry | R> {
       const registry = yield* AtomRegistry.AtomRegistry
       registry.update(pressCount, (n) => n + 1)
       const press = registry.get(pressCount)

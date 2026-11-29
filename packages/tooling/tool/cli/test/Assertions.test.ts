@@ -1,6 +1,10 @@
-// The type-assertion ban's lists: the configuration is the one profile, each listed file is held at its number of
-// assertions in a ledger that only falls against main's, the lists and the ledger name the same files, and no comment
-// turns the rule off.
+/**
+ * The type-assertion ban's lists: the configuration is the one profile, each listed file is held at its number of
+ * assertions in a ledger that only falls against main's, the lists and the ledger name the same files, and no comment
+ * turns the rule off.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

@@ -1,6 +1,10 @@
-// What the production identity check (check-production-identity.mjs) looks for in the Worker's bundle, apart from the
-// script so a test can hold it without a build. Each marker is a string a test-only Layer carries when it runs, so it
-// is still there after minifying.
+/**
+ * What the production identity check (check-production-identity.mjs) looks for in the Worker's bundle, apart from the
+ * script so a test can hold it without a build. Each marker is a string a test-only Layer carries when it runs, so it
+ * is still there after minifying.
+ *
+ * @packageDocumentation
+ */
 
 // The test identity's own refusal sentence, and the header it reads; the drivers' test layers (@beep/d1/D1Test starts
 // wrangler's platform proxy, @beep/openrouter/OpenRouterTest plays scripted replies); and the models' test sessions:

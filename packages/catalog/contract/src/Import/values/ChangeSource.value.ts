@@ -1,4 +1,8 @@
-// Where a value an import wrote came from: a rule, a model's suggestion, or the person.
+/**
+ * Where a value an import wrote came from: a rule, a model's suggestion, or the person.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Where a written value came from: a rule, a model's suggestion, or the person. */

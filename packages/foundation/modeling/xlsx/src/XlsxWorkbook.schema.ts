@@ -39,6 +39,11 @@ export const XlsxSheetState = LiteralKit(["visible", "hidden", "veryHidden"]).pi
  */
 export type XlsxSheetState = typeof XlsxSheetState.Type
 
+/** `XlsxSheetState` on the wire. */
+export declare namespace XlsxSheetState {
+  export type Encoded = "visible" | "hidden" | "veryHidden"
+}
+
 const uniqueBy = <T>(key: (value: T) => unknown, expected: string) =>
   S.makeFilter<ReadonlyArray<T>>(
     (values) => A.dedupeWith(values, (a, b) => Eq.equals(key(a), key(b))).length === values.length,
@@ -79,6 +84,15 @@ export class XlsxRow extends S.Opaque<XlsxRow, { readonly brand: unique symbol }
     A.findFirst(row.cells, (cell) => cell.column === column)
 }
 
+/** `XlsxRow` on the wire. */
+export declare namespace XlsxRow {
+  export interface Encoded {
+    readonly number: XlsxRowNumber.Encoded
+    readonly hidden?: boolean
+    readonly cells: ReadonlyArray<XlsxCell.Encoded>
+  }
+}
+
 /**
  * A sheet's name. Excel allows 1 to 31 characters and none of `: \ / ? * [ ]`; other programs write longer names and
  * a file's sheet is still read, so the schema asks only for a name XML can carry. `fitsExcel` says whether Excel
@@ -105,6 +119,11 @@ export const XlsxSheetNameKey = S.String.pipe(
 /** The decoded comparison key. @category models */
 export type XlsxSheetNameKey = typeof XlsxSheetNameKey.Type
 
+/** `XlsxSheetNameKey` on the wire. */
+export declare namespace XlsxSheetNameKey {
+  export type Encoded = string
+}
+
 const forbiddenInName = /[:\\/?*[\]]/
 
 /**
@@ -120,6 +139,11 @@ export const fitsExcel = (name: XlsxSheetName): boolean => name.length <= 31 && 
  * @category models
  */
 export type XlsxSheetName = typeof XlsxSheetName.Type
+
+/** `XlsxSheetName` on the wire. */
+export declare namespace XlsxSheetName {
+  export type Encoded = string
+}
 
 /**
  * What the workbook part alone says of a sheet. `declared` is the extent the file claims for it, kept as a claim and
@@ -143,6 +167,15 @@ export class XlsxSheetInfo extends S.Opaque<XlsxSheetInfo, { readonly brand: uni
   }).pipe($I.annoteSchema("XlsxSheetInfo", { description: "A sheet's name, state and declared extent" }))
 ) {}
 
+/** `XlsxSheetInfo` on the wire. */
+export declare namespace XlsxSheetInfo {
+  export interface Encoded {
+    readonly name: XlsxSheetName.Encoded
+    readonly state?: XlsxSheetState.Encoded
+    readonly declared?: O.Option<XlsxRange.Encoded>
+  }
+}
+
 const count = (maximum: number, description: string) =>
   S.Int.check(S.isBetween({ minimum: 0, maximum })).pipe(S.annotateKey({ description }))
 
@@ -163,6 +196,17 @@ export class XlsxSheetCount extends S.Opaque<XlsxSheetCount, { readonly brand: u
     )
   }).pipe($I.annoteSchema("XlsxSheetCount", { description: "How much a sheet holds" }))
 ) {}
+
+/** `XlsxSheetCount` on the wire. */
+export declare namespace XlsxSheetCount {
+  export interface Encoded {
+    readonly info: XlsxSheetInfo.Encoded
+    readonly rows: number
+    readonly rowsWithValues: number
+    readonly cellsWithValues: number
+    readonly lastRow: O.Option<XlsxRowNumber.Encoded>
+  }
+}
 
 /**
  * The first id a workbook's own number formats take; lower ids are Excel's.
@@ -280,6 +324,16 @@ export class XlsxWorksheet extends S.Opaque<XlsxWorksheet, { readonly brand: uni
   }
 }
 
+/** `XlsxWorksheet` on the wire. */
+export declare namespace XlsxWorksheet {
+  export interface Encoded {
+    readonly info: XlsxSheetInfo.Encoded
+    readonly rows?: ReadonlyArray<XlsxRow.Encoded>
+    readonly merges?: ReadonlyArray<XlsxRange.Encoded>
+    readonly hiddenColumns?: ReadonlyArray<XlsxColumn.Encoded>
+  }
+}
+
 /**
  * What kind of part a workbook held that this package does not model.
  *
@@ -306,6 +360,22 @@ export const XlsxDroppedKind = LiteralKit([
  */
 export type XlsxDroppedKind = typeof XlsxDroppedKind.Type
 
+/** `XlsxDroppedKind` on the wire. */
+export declare namespace XlsxDroppedKind {
+  export type Encoded =
+    | "theme"
+    | "styles"
+    | "drawing"
+    | "chart"
+    | "comments"
+    | "table"
+    | "pivot"
+    | "macros"
+    | "externalLink"
+    | "properties"
+    | "other"
+}
+
 /**
  * A part the workbook held that this package does not model, and so does not write back.
  *
@@ -317,6 +387,14 @@ export class XlsxDroppedPart extends S.Opaque<XlsxDroppedPart, { readonly brand:
     kind: XlsxDroppedKind.pipe(S.annotateKey({ description: "What kind of part it is" }))
   }).pipe($I.annoteSchema("XlsxDroppedPart", { description: "A part that was read past and is not written back" }))
 ) {}
+
+/** `XlsxDroppedPart` on the wire. */
+export declare namespace XlsxDroppedPart {
+  export interface Encoded {
+    readonly path: string
+    readonly kind: XlsxDroppedKind.Encoded
+  }
+}
 
 /**
  * A workbook: the decoded side of every codec of this package. Sheet names are unique without regard to case.
@@ -411,4 +489,13 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
   /** The sheets a person sees in Excel's tabs. */
   static readonly visible = (workbook: Pick<XlsxWorkbook, "sheets">): ReadonlyArray<XlsxWorkbook["sheets"][number]> =>
     A.filter(workbook.sheets, (sheet) => sheet.info.state === "visible")
+}
+
+/** `XlsxWorkbook` on the wire. */
+export declare namespace XlsxWorkbook {
+  export interface Encoded {
+    readonly dateSystem?: XlsxDateSystem.Encoded
+    readonly sheets: A.NonEmptyReadonlyArray<XlsxWorksheet.Encoded>
+    readonly dropped?: ReadonlyArray<XlsxDroppedPart.Encoded>
+  }
 }

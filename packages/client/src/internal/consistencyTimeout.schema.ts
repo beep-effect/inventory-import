@@ -7,9 +7,21 @@ import * as S from "effect/Schema"
  * events are stored, at `version` of `stream`, and only the view is behind. `test/Connection.atoms.test.ts` and
  * `test/SayError.test.ts` hold it to the library's own class.
  */
-export const ConsistencyTimeout = S.TaggedStruct("ConsistencyTimeout", {
-  view: S.String.annotateKey({ description: "The view, stream or projection that had not caught up" }),
-  key: S.String.annotateKey({ description: "The key of the view that was read or waited for" }),
-  stream: S.String.annotateKey({ description: "The stream whose write the view had not handled yet" }),
-  version: S.Finite.annotateKey({ description: "The stream's version the view had to reach" })
-}).annotate({ description: "A read or a command that waited longer than its timeout for a view to catch up" })
+export class ConsistencyTimeout extends S.Opaque<ConsistencyTimeout, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("ConsistencyTimeout", {
+    view: S.String.annotateKey({ description: "The view, stream or projection that had not caught up" }),
+    key: S.String.annotateKey({ description: "The key of the view that was read or waited for" }),
+    stream: S.String.annotateKey({ description: "The stream whose write the view had not handled yet" }),
+    version: S.Finite.annotateKey({ description: "The stream's version the view had to reach" })
+  }).annotate({ description: "A read or a command that waited longer than its timeout for a view to catch up" })
+) {}
+/** `ConsistencyTimeout` on the wire, as the library's class encodes it. */
+export declare namespace ConsistencyTimeout {
+  export interface Encoded {
+    readonly _tag: "ConsistencyTimeout"
+    readonly view: string
+    readonly key: string
+    readonly stream: string
+    readonly version: number
+  }
+}

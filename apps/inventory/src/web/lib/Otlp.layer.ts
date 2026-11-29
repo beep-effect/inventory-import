@@ -1,3 +1,10 @@
+/**
+ * The browser's OTLP exporters, a chunk fetched only when the server says telemetry is on (./Telemetry.layer.ts). They post
+ * to /api/otlp on this origin, which the Worker forwards to the collector. A browser keeps a page alive, so unlike the
+ * Worker's these live as long as the page and send on a timer; what is waiting is sent when the page is hidden.
+ *
+ * @packageDocumentation
+ */
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -13,10 +20,6 @@ import * as OtlpMetrics from "effect/observability/OtlpMetrics"
 import * as OtlpSerialization from "effect/observability/OtlpSerialization"
 import * as OtlpTracer from "effect/observability/OtlpTracer"
 import { plugIn } from "./Telemetry.layer.ts"
-
-// The browser's OTLP exporters, a chunk fetched only when the server says telemetry is on (./Telemetry.layer.ts). They post
-// to /api/otlp on this origin, which the Worker forwards to the collector. A browser keeps a page alive, so unlike the
-// Worker's these live as long as the page and send on a timer; what is waiting is sent when the page is hidden.
 
 const baseUrl = "/api/otlp"
 // Each page load is its own instance: its counters start at zero, so without an id of its own every page's
