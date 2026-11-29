@@ -7,9 +7,14 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import {
   ModelAccess,
+  modelAccessOf,
+  modelStatusOf,
   ModelAnswered,
   ModelId,
   ModelName,
@@ -40,6 +45,7 @@ describe("every schema generates only valid values", () => {
   generatesOnlyValid("ModelName", ModelName)
   generatesOnlyValid("OffReason", OffReason)
   generatesOnlyValid("ModelAccess", ModelAccess)
+  generatesOnlyValid("ModelUnavailable", ModelUnavailable)
   generatesOnlyValid("ModelStatus", ModelStatus)
   generatesOnlyValid("ModelTrouble", ModelTrouble)
   generatesOnlyValid("ModelPrompt", ModelPrompt)
@@ -74,4 +80,20 @@ describe("provider token totals", () => {
       ])
     })
   )
+})
+
+it("projects access to status with the same models and off reasons", () => {
+  const model = ModelId.make("test/primary")
+  const fallbackModels = [ModelId.make("test/fallback")]
+  const apiKey = O.some(Redacted.make("test-key"))
+
+  const on = modelStatusOf(modelAccessOf(OpenRouterSettings.make({ model, fallbackModels, apiKey })))
+  expect(on).toEqual({ kind: "on", model, fallbackModels })
+  expect(on).not.toHaveProperty("apiKey")
+
+  const noKey = modelStatusOf(modelAccessOf(OpenRouterSettings.make({ model })))
+  expect(noKey).toEqual({ kind: "off", model, why: "noKey" })
+
+  const disabled = modelStatusOf(modelAccessOf(OpenRouterSettings.make({ model, apiKey, enabled: false })))
+  expect(disabled).toEqual({ kind: "off", model, why: "disabled" })
 })

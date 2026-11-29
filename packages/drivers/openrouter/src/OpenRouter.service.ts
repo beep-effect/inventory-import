@@ -17,15 +17,18 @@ import * as OpenRouterLanguageModel from "@effect/ai-openrouter/OpenRouterLangua
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 import type { ModelPolicy, OpenRouterSettings } from "./OpenRouter.config.ts"
-import { ModelUnavailable } from "./OpenRouter.errors.ts"
+import type { ModelUnavailable } from "./OpenRouter.errors.ts"
 import { ModelAccess, modelAccessOf, modelStatusOf } from "./OpenRouter.schema.ts"
 import type { ModelPrompt, ModelStatus } from "./OpenRouter.schema.ts"
 import { $OpenrouterId } from "./internal/identity.ts"
+import { offService } from "./internal/offService.ts"
 import { ask } from "./internal/plan.ts"
 import type { AnswerSchema, ModelAnswer } from "./internal/plan.ts"
 
@@ -75,19 +78,15 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
       OpenRouter,
       Effect.gen(function* () {
         const access = modelAccessOf(settings)
-        const status: OpenRouterShape["status"] = modelStatusOf(access)
         if (ModelAccess.guards.off(access)) {
-          const generateObject: OpenRouterShape["generateObject"] = dual<
-            OpenRouterShape["generateObject"],
-            (self: ModelPrompt, schema: AnswerSchema) => Effect.Effect<never, ModelUnavailable>
-          >(
-            2,
-            Effect.fn("OpenRouter.generateObject")(function* (): Effect.fn.Return<never, ModelUnavailable> {
-              return yield* ModelUnavailable.make({ trouble: "noKey", retryable: false })
-            })
-          )
+          const off = offService(access)
+          const status: OpenRouterShape["status"] = off.status
+          const generateObject: OpenRouterShape["generateObject"] = off.generateObject
           return OpenRouter.of({ status, generateObject })
         }
+        const status: OpenRouterShape["status"] = modelStatusOf(access)
+        const key = Redacted.value(access.apiKey)
+        const sanitizeDetail = Str.isNonEmpty(key) ? Str.replaceAll(key, "[REDACTED]") : identity
         const models = yield* Layer.build(
           OpenRouterLanguageModel.model(access.model, {
             models: [access.model, ...access.fallbackModels],
@@ -110,7 +109,8 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
               policy,
               prompt: self,
               schema,
-              withConfig: withMaxTokens
+              withConfig: withMaxTokens,
+              sanitizeDetail
             })
           })
         )

@@ -19,11 +19,12 @@ import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import type { ModelPolicy, OpenRouterSettings } from "./OpenRouter.config.ts"
-import { ModelUnavailable } from "./OpenRouter.errors.ts"
+import type { ModelUnavailable } from "./OpenRouter.errors.ts"
 import { ModelStatus as Status } from "./OpenRouter.schema.ts"
 import type { ModelId, OffReason } from "./OpenRouter.schema.ts"
 import { OpenRouter } from "./OpenRouter.service.ts"
 import type { OpenRouterShape } from "./OpenRouter.service.ts"
+import { offService } from "./internal/offService.ts"
 import { ask } from "./internal/plan.ts"
 import type { AnswerSchema, ModelAnswer } from "./internal/plan.ts"
 
@@ -52,19 +53,9 @@ export class OpenRouterTest {
   /** AI off: the status says why, and every call fails with `noKey` without a request. */
   static readonly off = (why: OffReason, model: ModelId): Layer.Layer<OpenRouter> =>
     Layer.sync(OpenRouter, () => {
-      const status: OpenRouterShape["status"] = Status.cases.off.make({ kind: "off", why, model })
-      const generateObject: OpenRouterShape["generateObject"] = dual<
-        OpenRouterShape["generateObject"],
-        (
-          self: Parameters<OpenRouterShape["generateObject"]>[0],
-          schema: AnswerSchema
-        ) => Effect.Effect<never, ModelUnavailable>
-      >(
-        2,
-        Effect.fn("OpenRouter.generateObject")(function* (): Effect.fn.Return<never, ModelUnavailable> {
-          return yield* ModelUnavailable.make({ trouble: "noKey", retryable: false })
-        })
-      )
+      const off = offService({ why, model })
+      const status: OpenRouterShape["status"] = off.status
+      const generateObject: OpenRouterShape["generateObject"] = off.generateObject
       return OpenRouter.of({ status, generateObject })
     })
 
@@ -84,6 +75,7 @@ export class OpenRouterTest {
     const layer = Layer.effect(
       OpenRouter,
       Effect.gen(function* () {
+        const cursor = MutableRef.make(0)
         const { fallbackModels, policy } = options
         const status: OpenRouterShape["status"] = Status.cases.on.make({
           kind: "on",
@@ -92,7 +84,8 @@ export class OpenRouterTest {
         })
         /** One attempt: the next reply of the script, played through the real call path. */
         const generateText = Effect.fnUntraced(function* (): Effect.fn.Return<ReplyParts, AiError.AiError> {
-          const index = MutableRef.getAndIncrement(count)
+          MutableRef.increment(count)
+          const index = MutableRef.getAndIncrement(cursor)
           // Past the end of the script, the last reply plays again: a test that asks many times scripts it once.
           const reply = A.get(replies, Math.min(index, replies.length - 1))
           if (O.isNone(reply)) return yield* Effect.die("The script has no replies")
@@ -126,7 +119,8 @@ export class OpenRouterTest {
               policy,
               prompt: self,
               schema,
-              withConfig: (effect) => effect
+              withConfig: identity,
+              sanitizeDetail: identity
             })
           })
         )

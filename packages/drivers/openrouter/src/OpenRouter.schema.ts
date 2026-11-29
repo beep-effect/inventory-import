@@ -94,6 +94,10 @@ export declare namespace OffReason {
   export type Encoded = "noKey" | "disabled"
 }
 
+const AccessKind = LiteralKit(["on", "off"]).pipe(
+  $I.annoteSchema("AccessKind", { description: "Whether the driver can call a model" })
+)
+
 class AccessOn extends S.Opaque<AccessOn, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("on"),
@@ -116,12 +120,10 @@ class AccessOff extends S.Opaque<AccessOff, { readonly brand: unique symbol }>()
  *
  * @category schemas
  */
-export const ModelAccess = LiteralKit(["on", "off"])
-  .mapMembers(() => Tuple.make(AccessOn, AccessOff))
-  .pipe(
-    S.toTaggedUnion("kind"),
-    $I.annoteSchema("ModelAccess", { description: "Whether a model can be called, and with what" })
-  )
+export const ModelAccess = AccessKind.mapMembers(() => Tuple.make(AccessOn, AccessOff)).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("ModelAccess", { description: "Whether a model can be called, and with what" })
+)
 
 /**
  * The decoded value of `ModelAccess`.
@@ -193,9 +195,10 @@ class StatusOff extends S.Opaque<StatusOff, { readonly brand: unique symbol }>()
  *
  * @category schemas
  */
-export const ModelStatus = LiteralKit(["on", "off"])
-  .mapMembers(() => Tuple.make(StatusOn, StatusOff))
-  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("ModelStatus", { description: "What will answer a model call" }))
+export const ModelStatus = AccessKind.mapMembers(() => Tuple.make(StatusOn, StatusOff)).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("ModelStatus", { description: "What will answer a model call" })
+)
 
 /**
  * The decoded value of `ModelStatus`.
@@ -268,35 +271,36 @@ export declare namespace ModelTrouble {
   export type Encoded = "noKey" | "refused" | "busy" | "badAnswer" | "down"
 }
 
+const troubleForReason = Match.type<AiError.AiError["reason"]>().pipe(
+  Match.tag("AuthenticationError", "QuotaExhaustedError", (): Trouble => ({ trouble: "refused", retryable: false })),
+  Match.tag("RateLimitError", (): Trouble => ({ trouble: "busy", retryable: true })),
+  Match.tag(
+    "StructuredOutputError",
+    "InvalidOutputError",
+    "InvalidResponseError",
+    "UnsupportedSchemaError",
+    (): Trouble => ({ trouble: "badAnswer", retryable: false })
+  ),
+  Match.tag("UnknownError", (reason): Trouble =>
+    reason.http?.response?.status === 402
+      ? { trouble: "refused", retryable: false }
+      : { trouble: "down", retryable: false }
+  ),
+  Match.tag("InternalProviderError", (): Trouble => ({ trouble: "down", retryable: true })),
+  Match.tag("NetworkError", (reason): Trouble => ({
+    trouble: "down",
+    retryable: reason.reason === "TransportError"
+  })),
+  Match.orElse((): Trouble => ({ trouble: "down", retryable: false }))
+)
+
 /**
  * What one failed call means: which trouble it is, and whether trying again later may help. OpenRouter answers an
  * empty credit with HTTP 402, which reaches here as an `UnknownError` carrying that status.
  *
  * @category behaviour
  */
-export const troubleOf = (error: AiError.AiError): Trouble =>
-  Match.value(error.reason).pipe(
-    Match.tag("AuthenticationError", "QuotaExhaustedError", (): Trouble => ({ trouble: "refused", retryable: false })),
-    Match.tag("RateLimitError", (): Trouble => ({ trouble: "busy", retryable: true })),
-    Match.tag(
-      "StructuredOutputError",
-      "InvalidOutputError",
-      "InvalidResponseError",
-      "UnsupportedSchemaError",
-      (): Trouble => ({ trouble: "badAnswer", retryable: false })
-    ),
-    Match.tag("UnknownError", (reason): Trouble =>
-      reason.http?.response?.status === 402
-        ? { trouble: "refused", retryable: false }
-        : { trouble: "down", retryable: false }
-    ),
-    Match.tag("InternalProviderError", (): Trouble => ({ trouble: "down", retryable: true })),
-    Match.tag("NetworkError", (reason): Trouble => ({
-      trouble: "down",
-      retryable: reason.reason === "TransportError"
-    })),
-    Match.orElse((): Trouble => ({ trouble: "down", retryable: false }))
-  )
+export const troubleOf = (error: AiError.AiError): Trouble => troubleForReason(error.reason)
 
 /**
  * A failure transient enough to try again: a rate limit, a provider error, or a broken connection. A bad answer is
@@ -403,6 +407,10 @@ export declare namespace ReportedTokenTotals {
   }
 }
 
+const ProviderCostUsd = S.Finite.check(S.isGreaterThanOrEqualTo(0), S.isLessThan(1_000_000)).pipe(
+  $I.annoteSchema("ProviderCostUsd", { description: "Reported cost in dollars, before rounding to millionths" })
+)
+
 /**
  * What a call used: tokens in and out, and what it cost in millionths of a dollar when the provider said.
  *
@@ -417,7 +425,11 @@ export class ModelUsage extends S.Opaque<ModelUsage, { readonly brand: unique sy
       S.OptionFromOptionalKey
     )
   }).pipe($I.annoteSchema("ModelUsage", { description: "What a model call used" }))
-) {}
+) {
+  /** Rounds a usable provider cost in dollars to millionths of a dollar. */
+  static readonly providerCostMicroUsd = (cost: unknown): O.Option<number> =>
+    S.decodeUnknownOption(ProviderCostUsd)(cost).pipe(O.map((dollars) => Math.round(dollars * 1_000_000)))
+}
 
 /**
  * `ModelUsage` on the wire.
