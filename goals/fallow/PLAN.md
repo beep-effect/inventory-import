@@ -20,7 +20,7 @@ Status is `todo`, `doing` or `done`. Pull request 1 is built on the branch `expl
 | 6 | Badge job and `badges` branch; README link | 1 | 2 | built; the branch is written by the first push to main after the merge |
 | 7 | Delete the confirmed-unused files and dependencies | 2 | PR 1 merged | todo |
 | 8 | Break the value cycles; allow `Otlp` ↔ `Telemetry` with its reason | 2 | PR 1 merged | todo |
-| 9 | Type-aware coverage: all 26 projects; `type-aware-require` in the Action | 2 | PR 1 merged | todo |
+| 9 | Type-aware coverage: all 26 projects; `type-aware-require` in the Action | 2 | PR 1 merged | doing: every project is checked with no blocking diagnostic; `type-aware-require` is not added, since fallow's own abstentions leave the run partial ("Type-aware coverage" below) |
 | 10 | Gate on new dead code, dependency and cycle findings | 2 | 7 to 9 | todo |
 
 Benjamin's: running `fallow similar-code setup --local` once on DankStation (decision 6). The `workflow_dispatch`
@@ -65,3 +65,68 @@ disk, and fallow's copy does not hold them where the test looks. Until fallow's 
 mutation score for this package rests on a suite with five tests missing. The nightly job runs each package for at
 most 55 minutes and keeps fallow's result cache between nights, so each night goes on to mutants not yet answered;
 its report says the same.
+
+### Type-aware coverage
+
+`fallow dead-code --type-aware --format json --quiet` with `fallow-type-aware` 3.51.0 (TypeScript 7.0.2) and
+`.fallowrc.jsonc` as committed, on `19d56dd9` with this step's commits (2026-11-29). A project is complete when
+`_meta.type_aware.projects[].status` says so; `type-aware-require complete` asks more: every query complete, which
+`_meta.type_aware.identity.completeness` sums up.
+
+| Run | Projects | Complete | Blocking diagnostics | Queries complete / partial / unavailable |
+| --- | --- | --- | --- | --- |
+| Before: each file's project found by TypeScript | 9 | 3 | 3 | 2 / 8 / 7 |
+| Every tsconfig named, before the patch | 64 | 52 | 10 | 2 / 9 / 6 |
+| After: the patch, and every tsconfig named | 64 | 56 | 0 | 7 / 8 / 2 |
+
+The 8 of 26 in research 01 was a run without the repository's config and with `private-type-leaks` on, which queries
+every project; it is not the same measure. The run takes 14 to 20 s and 490 MB on the workstation. The same run with
+the companion and TypeScript installed from npm, as the Action installs them (no `@effect/tsgo` patch on the
+compiler), gives the same numbers, so the patched compiler is not a cause.
+
+What stopped a project, and what was done:
+
+1. **No project for most tests.** With no list, fallow asks TypeScript for the project of each file with a
+   candidate. For the tests of most packages TypeScript gave an inferred project, since the nearest tsconfig.json
+   holds only `src` and the test projects the root's tsconfig.json references were not found; an inferred project
+   has a configuration error of its own (TS5096, `allowImportingTsExtensions` without `noEmit`), which is blocking.
+   Which projects were checked also changed with the files asked about. Fixed in `.fallowrc.jsonc`:
+   `typeAware.projects` names the 64 tsconfig files that compile files (all but the root's and the app's, which only
+   reference others). A new tsconfig is added there; a candidate in no listed project reports `no-project`.
+2. **A type the Cloudflare SDK declares twice.** cloudflare 5.2.0, which wrangler pins, declares
+   `FileFromPathOptions` twice in `_shims/index.d.ts` (TS2300, twice). `skipLibCheck` hides it from the type-check,
+   but fallow counts every binding diagnostic, so it blocked the five projects that reach wrangler's types:
+   `apps/inventory/tsconfig.node.json` and `tsconfig.test.json`, `apps/model/tsconfig.test.json`, and both projects of
+   `packages/drivers/d1`. Fixed by a patch (`packages/patches/cloudflare`, docs/patches.md) with its own test; the
+   SDK's 7.0.0 has no `_shims`.
+3. **Owners not covered.** `incomplete-project-coverage` on the app's and the worker's projects and on
+   `packages/catalog/contract` came from a candidate whose other owning project was blocked by 2. It went with it.
+
+The 8 projects still not complete, and the 10 partial or unavailable queries, are fallow's checker abstaining on
+single candidates, by its rules: an abstained candidate marks every project that owns it unavailable, and any
+query that is not complete leaves the run partial.
+
+| Candidate | What fallow says | Where it shows |
+| --- | --- | --- |
+| `SheetReader.warnings`, `.push`, `.finish` (`xlsx/src/internal/sheet.ts`) | used, so the finding goes; but `attached-comment` and `dynamic-member-access` | 3 queries |
+| `AiSettings` (`apps/inventory/src/server/Settings.config.ts:83`) | `attached-comment` | the app's test and worker projects |
+| `wasSignedIn` (`apps/inventory/src/web/lib/Actor.atoms.ts:21`) | `dynamic-behavior` | the app's and its web tests' projects |
+| `Grid`, `Density` (`review/src/internal/ReviewGrid.tsx:40`, `export type { } from`) | `unknown-symbol`, `attached-comment` | both review projects |
+| `instant` (`catalog/contract/src/internal/Described.ts:17`) | `unknown-symbol` | both catalog-contract projects |
+| `cases`, `isAnyOf` (`usage/model/src/Allowance/Allowance.state.ts:108`, `export const { ... } = State`) | `unknown-symbol`, no owning project | 2 queries unavailable |
+
+`attached-comment` is any comment in front of a declaration (the sidecar's `hasAttachedComment`). A doc comment on
+an exported `const` belongs to the statement, not the declaration, so documented constants are checked completely
+(`textFile` and `Status` here); a documented type, interface, function, class or class member always abstains.
+Types and class members here are documented as a rule, so one documented unused type, or one used class member the
+syntactic pass flags as `SheetReader`'s, leaves the run partial whatever else is fixed. Taking the comments off would
+hide the question, not answer it. `unknown-symbol` on a destructured export and on a type re-export is a gap in the
+sidecar's lookup of the declaration.
+
+So `type-aware-require` is not in the Action, and neither is `type-aware`: with the requirement, an audit whose
+changed files hold one such candidate (a change to `sheet.ts` is enough) fails with nothing wrong in the change.
+What step 9 needs is a change in fallow (these abstentions not counted against completeness, or a policy that
+requires complete projects only), or another answer to decision 9 from Benjamin, such as `type-aware` without the
+requirement: the refinement takes 4 false positives out of `dead-code` here (61 findings to 57: the three
+`SheetReader` members and `TestApp`), and no project falls back silently any more, which was decision 9's reason
+against turning it on alone.
