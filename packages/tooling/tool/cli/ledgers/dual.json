@@ -130,7 +130,7 @@
   "packages/drivers/d1/test/D1Schemas.property.test.ts": 1,
   "packages/drivers/openrouter/src/OpenRouter.service.ts": 1,
   "packages/drivers/openrouter/test/OpenRouterSchemas.property.test.ts": 1,
-  "packages/foundation/modeling/csv/src/Csv.ts": 11,
+  "packages/foundation/modeling/csv/src/Csv.ts": 5,
   "packages/foundation/modeling/csv/src/CsvOptions.schema.ts": 1,
   "packages/foundation/modeling/csv/src/internal/sniff.ts": 1,
   "packages/foundation/modeling/csv/src/internal/writer.ts": 1,
