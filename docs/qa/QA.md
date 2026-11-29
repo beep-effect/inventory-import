@@ -375,3 +375,70 @@ rows in code; dark theme, 390 wide, keyboard only and the step 6 measurements (a
 
 Screenshots (`.scratch/shots/` of this worktree): `32b89f82-01-gallery-kept-1440.png` (Same SKU group after Keep row
 5), `32b89f82-02-gallery-left-out-1440.png` (the Left out view with both reasons; worth keeping).
+
+## 2026-11-29: a kept row reads Kept only while a row is left out for it (commit a2885948, the change is c81c65d8)
+
+Worktree `alchemy-domain-uptake` at a2885948, with another agent's uncommitted edits to `packages/catalog/model` in
+the tree (`ReviewFold.rules.ts` and two new files); the server compiled at the first try. Its own dev server on port
+5184 (stopped afterwards), on a fresh local database (the one found there was set aside as
+`apps/inventory/.wrangler/state.before-qa-a2885948`), the qa browser at 1440 × 900. Nothing was confirmed, so nothing
+was stored as items. The view All was read after each press.
+
+**The review gallery** (`/gallery/review`, 178 fixed rows). Opening: "Needs a decision 59, Ready 119, All 178",
+"Import 119, skip 59".
+
+| Press | Message | Kept row | Rival | Counts, button |
+| --- | --- | --- | --- | --- |
+| Row 5, "row 56", "Keep row 5" | "Row kept, 1 other row left out" | 5: "Kept", "Leave out" | 56: "Left out", "Row 5 was kept, so this row is left out.", "see row 5", "Type a new SKU" | 57 / 120 / Left out 1 / 178, "Import 120, skip 58" |
+| Row 56, "Type a new SKU": the field held "WW-ER70S-08" with the caret after it; Ctrl+A, typed "CD-125-25", Enter | "Value changed" | 5: "Ready", no "Kept", "Leave out" | 56: "Edited", SKU "was WW-ER70S-08 now CD-125-25", "Leave out" | 57 / 121 / none / 178, "Import 121, skip 57" |
+| Undo ("Undo: Value changed") | | 5: "Kept" | 56: "Left out", the same sentence | 57 / 120 / 1 / 178, "Import 120, skip 58" |
+| Redo, then Undo again | | 5: "Ready", then "Kept" | 56: "Edited", then "Left out" | 57 / 121 / none, then 57 / 120 / 1 |
+| Row 6, "row 133", "Keep row 6" | "Row kept, 1 other row left out" | 6: "Kept" | 133: "Left out", "Row 6 was kept, so this row is left out.", "see row 6", "Type a new SKU"; no "Leave out", in the view All, in the view Left out and in the "see row 6" dialog | 55 / 121 / 2 / 178, "Import 121, skip 57" |
+| Row 6, "Leave out" | "1 row left out" | 6: "Left out", "You left this row out.", "Put back" | 133: "Ready", "Leave out" | 55 / 121 / 2 / 178 |
+| Row 133, "Leave out" | "1 row left out" | 6: as before | 133: "Left out", "You left this row out.", "Put back" | 55 / 120 / 3 / 178, "Import 120, skip 58" |
+| Row 6, "Put back" | "Row put back" | 6: "Ready", no "Kept" | 133: "Left out", "You left this row out." | 55 / 121 / 2 / 178, "Import 121, skip 57" |
+| Row 133, "Put back" | "Row put back" | 6: "Kept" | 133: still "Left out", now "Row 6 was kept, so this row is left out." | 55 / 121 / 2 / 178 |
+
+"Leave out" cannot be pressed on a rival while the keep holds it out, so the person's own leave-out of row 133 was
+reached by leaving row 6 out first, then 133, then putting row 6 back. Every set of counts adds up to 178.
+
+**The import's Review step.** Dana Whitfield (admin, Example Works (test)), "Use items_messy.csv". Opening: "200 rows
+read"; "Needs a decision 24, Cannot import 21, Ready 155, All 200"; "Import 155, skip 45"; foot "45 won't be imported:
+Needs a decision 24, Cannot import 21 · 155 to import: Stock value $40,259,038.27, EA 135,602, ...".
+
+| Press | Message | Row 4 | Row 10 | Counts (Needs / Cannot / Ready / Left out), button |
+| --- | --- | --- | --- | --- |
+| none | | "SKU clash", "SKU YDR-8742 is also on row 10 with different values. Keep one row, or leave one out." | "SKU clash", the same naming row 4 | 24 / 21 / 155 / none, "Import 155, skip 45" |
+| Row 4, "row 10", "Keep row 4" | "Row kept, 1 other row left out" | "Kept", "Leave out" | "Left out", "SKU YDR-8742 is also on row 4 with different values. Row 4 was kept, so this row is left out.", "see row 4", "Type another SKU" | 22 / 21 / 156 / 1, "Import 156, skip 44"; foot "44 won't be imported: Needs a decision 22, Cannot import 21, Left out 1" |
+| Row 10, "Type another SKU": the field held "YDR-8742" with the caret after it; Ctrl+A, typed "NLR-0010", Enter | "Value changed" | "Ready", no "Kept", "Leave out" | "Edited", SKU "YDR-8742" struck through, "NLR-0010", "Leave out" | 22 / 21 / 157 / none, "Import 157, skip 43"; stock value $40,284,362.17, EA 138,325 (row 10's 2,723 at 9.30 added) |
+| Reload | none | "Ready", no "Kept" | "Edited", "was YDR-8742 now NLR-0010" | 22 / 21 / 157 / none, "Import 157, skip 43"; "Undo: Value changed" still offered |
+| Undo | "Undone: Value changed" | "Kept" | "Left out", the sentence naming row 4 | 22 / 21 / 156 / 1, "Import 156, skip 44" |
+| Redo | "Redone: Value changed" | "Ready" | "Edited" | 22 / 21 / 157 / none |
+
+Every set adds up to 200. The dialog of "Import 157, skip 43", read and closed with Escape: "Import 157 items?", "43
+items won't be imported (Needs a decision 22, Cannot import 21)", "With a value you typed or chose 1, Fixed by a rule
+17, Unchanged from the file 139" (157); no "Kept over a row with the same key" line, which agrees with row 4.
+
+Console: no error, no warning (4 messages in the gallery, 12 in the import). Server log: no unhandled error this time.
+
+| # | Harm | Steps | Expected | Happened |
+| --- | --- | --- | --- | --- |
+| 1 | "Put back" does not put the row back | Gallery: keep row 6, leave row 6 out, leave row 133 out, put row 6 back, then "Put back" on row 133 | Row 133 back in the import, or the message saying it stays out because row 6 is kept | "Row put back"; row 133 still "Left out", its reason changed from "You left this row out." to "Row 6 was kept, so this row is left out."; row 6 turned from "Ready" to "Kept"; counts unchanged at 55 / 121 / 2 |
+| 2 | The person cannot leave a rival out themselves while a keep holds it | Keep row 6, look at row 133 | The person's call: a "Leave out" on the rival, or none | No "Leave out" on row 133 in any view; the case is reached only through leaving the kept row out first |
+| 3 | A typed SKU is added to the old one | "Type a new SKU" (gallery) or "Type another SKU" (import), type without selecting | The old value selected, so typing replaces it | The field holds the old SKU with the caret after it. As finding 2 of the pass on 32b89f82 |
+
+No defect was seen in the change itself: in both places the kept row read "Kept" while its rival was left out for it,
+and "Ready" with no "Kept" once the rival had its own SKU or the person had left the rival out; undo and reload agreed.
+
+Noticed, not chased: in the 1440 screenshot of the import a dark floating pill sits over the foot's totals line and
+covers part of "157 to import" (it looks like a development tool, not the app's).
+
+Not tested: Confirm, the Result, what is stored and the three numbers (nothing was confirmed); the other pairs
+(31/82, 107/158; 15/89, 43/148, 56/151, 152/193, 171/195); a typed SKU that clashes with a third row; a second
+organization, a viewer, a wrong file, the same file twice; dark theme, 390 wide, keyboard only and the step 6
+measurements (a check of one change, not a pass); the production build.
+
+Screenshots (in the primary clone's `.scratch/shots/`, where the qa browser writes):
+`a2885948-06-import-row4-after-sku-1440.png` (row 4 "Ready", row 10 "Edited"; worth keeping),
+`a2885948-05-import-kept-row4-1440.png`, `a2885948-02-gallery-row5-after-sku-1440.png`,
+`a2885948-04-gallery-row6-rival-left-out-1440.png`, `a2885948-07-import-after-reload-1440.png`.
