@@ -1,5 +1,6 @@
 /**
- * The rejections several commands of the import return, and the four decisions with them.
+ * The rejections several commands of the import return, the four decisions with them, and how a command on an open
+ * import opens (`openImport`, `openSeenImport`).
  *
  * @packageDocumentation
  */
@@ -12,6 +13,7 @@ import * as Domain from "@alchemy.run/domain"
 import { Role } from "@inventory/kernel/Role"
 
 import type { Actor } from "../Actor/Actor.context.ts"
+import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Change } from "../values/Change.value.ts"
 import * as ImportState from "./Import.state.ts"
 
@@ -132,4 +134,26 @@ export const requireOpenImport = Effect.fn("Import.requireOpenImport")(function*
   const state = yield* requireOwnedImport(access)
   if (!ImportState.guards.Open(state)) return yield* NotOpen.make({})
   return state
+})
+
+/** The sender, read from `CurrentActor`, and the open import a command of the import requires of them. */
+export const openImport = Effect.fn("Import.openImport")(function* (
+  state: ImportState.State
+): Effect.fn.Return<{ readonly actor: Actor; readonly state: ImportState.Open }, OpenImportRefusal, CurrentActor> {
+  const actor = yield* CurrentActor
+  return { actor, state: yield* requireOpenImport({ state, actor }) }
+})
+
+/** `openImport`, then `ReviewMovedOn` unless the sender's screen has received the import's last change, `seen`. */
+export const openSeenImport = Effect.fn("Import.openSeenImport")(function* (
+  state: ImportState.State,
+  cmd: { readonly seen: number }
+): Effect.fn.Return<
+  { readonly actor: Actor; readonly state: ImportState.Open },
+  OpenImportRefusal | ReviewMovedOn,
+  CurrentActor
+> {
+  const opened = yield* openImport(state)
+  if (cmd.seen !== opened.state.changes) return yield* ReviewMovedOn.make({ last: opened.state.changes })
+  return opened
 })
