@@ -4,7 +4,7 @@ title: Fallow
 description: How fallow (dead code, dependencies, duplication, health, cycles, changed-code audit, and its agent skill, MCP server and GitHub Action) is adopted here without duplicating the repository's own gates.
 status: graduated
 stage: graduated
-next: the goal `fallow` builds pull request 1, fallow as advisory
+next: the goal `fallow` builds pull request 2 (sweep, cycles, type-aware, gate)
 goals: [fallow]
 ---
 
@@ -20,3 +20,5 @@ Benjamin's request is in [CAPTURE.md](CAPTURE.md). The survey and the read-only 
   issues, 6.95 % duplication, health 63.6 C, 30 cycles; 21 findings checked by hand, 7 real, 5 intentional, 9 false
   positives). A first reading that the draft config's two package ignores hid real code was re-measured and withdrawn.
 - 2026-11-29: decisions 1 to 13 answered in three rounds; the brief signed and graduated to the goal `fallow`.
+- 2026-11-29: pull request 1 merged as #138 (`7076e995`). `fallow.yml` has run on pull requests since, and a push to
+  `main` wrote `health.svg` to the orphan `badges` branch (`cbbea70d`, for `80f5e05`).

@@ -95,6 +95,7 @@
     "@alchemy.run/cloudflare": "2.0.0-beta.87-449ba5c",
     "@alchemy.run/test": "2.0.0-beta.87",
     "@beep/infra": "workspace:*",
+    "@beep/test-throw": "workspace:*",
     "@cloudflare/vite-plugin": "^1.70.2",
     "@cloudflare/workers-types": "catalog:",
     "@effect/platform-node": "catalog:",

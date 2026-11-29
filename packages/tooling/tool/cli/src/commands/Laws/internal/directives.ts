@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 import { linesOf } from "./lines.ts"
 
@@ -29,6 +30,17 @@ const directive =
  */
 export const namedRules = (rest: string): ReadonlyArray<string> =>
   A.filter(Str.split(/[\s,]+/)(`${Str.split("--")(rest)[0]}`), Str.isNonEmpty)
+
+/**
+ * Whether a directive that names `rules` turns off a rule `rule` matches, under any plugin's spelling: it names one, or
+ * names none, which turns every rule off.
+ *
+ * @example silencedBy(/(?:^|\/)no-deprecated$/)(["typescript/no-deprecated"]) // true
+ */
+export const silencedBy =
+  (rule: RegExp) =>
+  (rules: ReadonlyArray<string>): boolean =>
+    A.isReadonlyArrayEmpty(rules) || A.some(rules, (name) => Str.match(rule)(name).pipe(O.isSome))
 
 /** One comment that turns a rule off: its line, from 1, and its directive as written. */
 export interface Silencing {

@@ -13,6 +13,7 @@ import { memoryAdapter } from "better-auth/adapters/memory"
 import { organization } from "better-auth/plugins/organization"
 import * as Effect from "effect/Effect"
 import { makeBrowserClient } from "../src/internal/browserClient.ts"
+import { throwInTest } from "@beep/test-throw"
 
 const origin = "http://localhost"
 
@@ -77,9 +78,7 @@ describe("Better Auth's browser client as Effects", () => {
           makeBrowserClient({
             baseURL: origin,
             fetchOptions: {
-              customFetchImpl: () => {
-                throw new TypeError("Failed to fetch")
-              }
+              customFetchImpl: () => throwInTest(new TypeError("Failed to fetch"))
             }
           })
         )

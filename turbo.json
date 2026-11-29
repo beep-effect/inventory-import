@@ -390,6 +390,29 @@
       ],
       "outputs": []
     },
+    // No `throw` statement is written (`beep laws throw`), read as `try:check` reads: every code file git would
+    // commit is an input, with `.gitignore`, `bun.lock` (the parser's version) and the law's own source, which names
+    // the vendored kit's folders. Left out by name: what the law does not read (`.agents`, the scratchpad, the kit's
+    // components and hooks, beep-effect's four packages and the helper's file), what is installed or built, and
+    // `.claude/worktrees`.
+    "//#throw:check": {
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "!packages/ui/src/{components,hooks}/**",
+        "!packages/foundation/primitive/types/**",
+        "!packages/foundation/modeling/{identity,schema,utils}/**",
+        "!packages/foundation/testing/test-throw/src/throwInTest.ts",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // No Promise is written (`beep laws promises`), but in the files its lists name: every code file git would commit
     // is an input, as for the try law, with the law's own source, and what its typed half reads besides: its profile,
     // every tsconfig and every package.json, so a cached answer is never replayed over a changed one.

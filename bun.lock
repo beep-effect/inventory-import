@@ -83,6 +83,7 @@
         "@alchemy.run/cloudflare": "2.0.0-beta.87-449ba5c",
         "@alchemy.run/test": "2.0.0-beta.87",
         "@beep/infra": "workspace:*",
+        "@beep/test-throw": "workspace:*",
         "@cloudflare/vite-plugin": "^1.70.2",
         "@cloudflare/workers-types": "catalog:",
         "@effect/platform-node": "catalog:",
@@ -286,6 +287,7 @@
       },
       "devDependencies": {
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+        "@beep/test-throw": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "@types/react": "catalog:",
@@ -311,6 +313,7 @@
       },
       "devDependencies": {
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+        "@beep/test-throw": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
@@ -332,6 +335,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@beep/test-throw": "workspace:*",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -479,6 +483,10 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/testing/test-throw": {
+      "name": "@beep/test-throw",
+      "version": "0.0.0",
+    },
     "packages/foundation/typing/unsafe-assert": {
       "name": "@beep/unsafe-assert",
       "version": "0.0.0",
@@ -573,6 +581,7 @@
         "sonner": "catalog:",
       },
       "devDependencies": {
+        "@beep/test-throw": "workspace:*",
         "@effect/vitest": "catalog:",
         "@tanstack/store": "0.11.3",
         "@tanstack/table-core": "9.3.1",
@@ -822,6 +831,8 @@
     "@beep/repo-cli": ["@beep/repo-cli@workspace:packages/tooling/tool/cli"],
 
     "@beep/schema": ["@beep/schema@workspace:packages/foundation/modeling/schema"],
+
+    "@beep/test-throw": ["@beep/test-throw@workspace:packages/foundation/testing/test-throw"],
 
     "@beep/types": ["@beep/types@workspace:packages/foundation/primitive/types"],
 

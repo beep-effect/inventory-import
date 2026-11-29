@@ -52,6 +52,7 @@ import {
 import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
+import { throwStatements, throwSentence } from "./Throw.check.ts"
 import { tryStatements, trySentence } from "./Try.check.ts"
 
 /** `laws exports`: the package in the current folder has exact exports, one per component and hook. */
@@ -123,6 +124,15 @@ export const tagsCommand = Command.make("tags", {}, () => Effect.flatMap(tags(),
 export const tryCommand = Command.make("try", {}, () => Effect.flatMap(tryStatements(), emit(trySentence))).pipe(
   Command.withDescription(
     "No try statement is written, in any code file git would commit or its doc comments' examples"
+  )
+)
+
+/** `laws throw`: no `throw` statement in any code file git would commit, its doc comments' examples included. */
+export const throwCommand = Command.make("throw", {}, () =>
+  Effect.flatMap(throwStatements(), emit(throwSentence))
+).pipe(
+  Command.withDescription(
+    "No throw statement is written, in any code file git would commit or its doc comments' examples"
   )
 )
 
@@ -328,6 +338,7 @@ export const lawsCommand = Command.make("laws").pipe(
     screensCommand,
     serviceShapeCommand,
     tagsCommand,
+    throwCommand,
     tryCommand
   ])
 )
