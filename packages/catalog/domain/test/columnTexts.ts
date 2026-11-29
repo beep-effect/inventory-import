@@ -10,8 +10,12 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
-import { matchedByHeading, matchedByPerson, notMatched } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import {
+  matchedByHeading,
+  matchedByPerson,
+  notMatched
+} from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"

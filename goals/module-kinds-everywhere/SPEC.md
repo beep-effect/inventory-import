@@ -2,7 +2,7 @@
 type: Goal
 title: "Module kinds, everywhere"
 description: "The structure module-kinds gave the catalog model and the four context layers, taken to every package: the registry of kinds holds every file of the workspace, the usage model's blocks sit in files of their kind, each .rules.ts file says what it is, a kind's files sit in its folder, a model and a contract export by a pattern for each kind, and the alchemy-domain-uptake goal builds into the registry's homes, with no change to what the code does and no model's lock changed."
-status: active
+status: done
 from: explorations/module-taxonomy
 ---
 
@@ -115,13 +115,14 @@ what it did before.
       one id, and either to a `values/` folder, each with a test.
 - [x] `laws block-files` refuses a command of a model outside a `commands/` folder and an event outside an
       `events/` folder, whatever the count, with a test; no model's lock changed by the move.
-- [ ] No value of a model that a second file reads is declared outside a `.value.ts` or `.id.ts`: the list of
+- [x] No value of a model that a second file reads is declared outside a `.value.ts` or `.id.ts`: the list of
       [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md), re-run on the three
       models, names none. Step 14 moved the list's values. Re-run by a second reader on 2026-11-29
       ([research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md)): every row of
       the list holds, and the method, run over the whole tree, finds 17 schemas a port takes or answers with that the
-      list never named, of the sort step 14 moved three of. He answered that they move (decision 35a); open until
-      step 23 has moved them.
+      list never named, of the sort step 14 moved three of. He answered that they move (decision 35a), and step 23
+      moved them, with twelve more of the same sort that pull request 152 and the draft store brought after the list
+      was read.
 - [x] No file of `Import/`, `Row/` or `Group/` of the catalog's model imports a value from `Review/`. Benjamin read
       decision 25d so on 2026-11-29 ("Values only"): `rg "Review/" packages/catalog/model/src/{Import,Row,Group}`
       prints four lines, each a function or a reference of `Review/` read by `Import/Rematch.rules.ts` or
@@ -132,11 +133,11 @@ what it did before.
       all six do; `laws boundaries`, outside the six, does not read one).
 - [x] The `exports` of the three models and the three contracts hold one pattern key for each kind another package
       reads and no key written for one file, and a law refuses a key that names a file, with a test.
-- [ ] No value of a contract that a second file reads is declared outside a `.value.ts` or `.id.ts`: research 01's
+- [x] No value of a contract that a second file reads is declared outside a `.value.ts` or `.id.ts`: research 01's
       list, re-run on the three contracts, names none. Step 19 moved the list's values and seven of the eight
       its checker added. Re-run by a second reader on 2026-11-29 (research 04): every row of the list holds, and the
       method finds 31 parts of a contract's read or payload the list never named, of the sort of the eight. He
-      answered that they move (decision 35a); open until step 23 has moved them.
+      answered that they move (decision 35a), and step 23 moved them.
 - [x] The census lists each kind outside a model with what its files must declare and whether a law can check it.
 - [x] `laws block-files` reads the tests of a model and refuses one that picks `Event`, `Command`, `decide` or
       `evolve` by name, with a test.

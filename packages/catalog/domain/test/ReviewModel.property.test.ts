@@ -16,7 +16,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
-import { DraftWrite } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { Columns } from "@inventory/catalog-domain/Import/values/Columns.value"

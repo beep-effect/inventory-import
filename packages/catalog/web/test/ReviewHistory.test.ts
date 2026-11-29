@@ -19,9 +19,10 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { vi } from "vitest"
 
-import type { SaveRequest, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"

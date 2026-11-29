@@ -13,7 +13,7 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
+import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { storageText } from "@inventory/client/Storage"
 import { browserStorage } from "@inventory/client/Storage"
