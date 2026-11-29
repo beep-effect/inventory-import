@@ -9,10 +9,12 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
-import * as DateTime from "effect/DateTime"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -39,9 +41,13 @@ const Database = D1Test.layer(
   })
 )
 
-const NoteId = S.String.check(S.isMinLength(1)).pipe(S.brand("NoteId"))
-// A note's text as a statement binds it: at most 200 characters, so a request can be refused before any SQL runs.
-const Body = S.String.check(S.isMaxLength(200))
+const NoteId = S.String.check(S.isMinLength(1)).pipe(
+  S.brand("NoteId"),
+  $I.annoteSchema("NoteId", { description: "The nonempty identifier of a fixture note" })
+)
+const Body = S.String.check(S.isMaxLength(200)).pipe(
+  $I.annoteSchema("Body", { description: "The note text bound to a statement, limited to 200 characters" })
+)
 class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
   S.Struct({
     id: NoteId.pipe(S.annotateKey({ description: "The note identifier" })),
@@ -132,7 +138,11 @@ layer(Database)("D1 run and batch", (it) => {
       const momentField = D1Instant.pipe(S.annotateKey({ description: "The note timestamp as a UTC instant" }))
       const store = D1.statement({
         Request: S.Struct({ moment: momentField }),
-        Result: S.Array(S.Struct({ moment: momentField })),
+        Result: S.Array(
+          S.Struct({ moment: momentField }).pipe(
+            S.annotateKey({ description: "The row returned by the instant insert" })
+          )
+        ),
         execute: ({ moment }) =>
           client`INSERT INTO note (id, body) VALUES ('instant', ${moment}) RETURNING body AS moment`
       })
@@ -183,7 +193,7 @@ layer(Database)("D1 run and batch", (it) => {
         Result: S.Array(
           S.Struct({
             value: S.FiniteFromString.pipe(S.annotateKey({ description: "A number returned by SQL as text" }))
-          })
+          }).pipe(S.annotateKey({ description: "The row returned by the numeric SELECT" }))
         ),
         execute: () => client`SELECT '42' AS value`
       })
@@ -193,6 +203,51 @@ layer(Database)("D1 run and batch", (it) => {
       ])
       expect(written).toEqual([])
       expect(numbers).toEqual([{ value: 42 }])
+    })
+  )
+
+  it.effect("stores the note rows encoded as JSON by a batch request", () =>
+    Effect.gen(function* () {
+      const d1 = yield* D1
+      const client = yield* sql
+      class NoteInput extends S.Opaque<NoteInput, { readonly brand: unique symbol }>()(
+        S.Struct({
+          id: Note.fields.id,
+          body: Body.pipe(S.annotateKey({ description: "The note text to bind, limited to 200 characters" }))
+        }).pipe($I.annoteSchema("NoteInput", { description: "A note to insert from the JSON input" }))
+      ) {}
+      class JsonBatchRequest extends S.Opaque<JsonBatchRequest, { readonly brand: unique symbol }>()(
+        S.Struct({
+          notes: NoteInput.pipe(
+            S.annotateKey({ description: "One note to write from the JSON input" }),
+            S.Array,
+            S.fromJsonString,
+            S.annotateKey({ description: "The notes bound as JSON" })
+          )
+        }).pipe($I.annoteSchema("JsonBatchRequest", { description: "The notes a batch statement writes from JSON" }))
+      ) {}
+      const write = D1.statement({
+        Request: JsonBatchRequest,
+        Result: NoRows,
+        execute: ({ notes }) => client`
+          INSERT INTO note (id, body, tag)
+          SELECT value ->> '$.id', value ->> '$.body', 'json-batch' FROM json_each(${notes})
+        `
+      })
+      const request = JsonBatchRequest.make({
+        notes: [
+          NoteInput.make({ id: NoteId.make("json-first"), body: 'A note with "quotes"' }),
+          NoteInput.make({ id: NoteId.make("json-second"), body: "A note with\na line break" })
+        ]
+      })
+      yield* d1.batch([write(request)])
+      const read = SqlSchema.findAll({
+        Request: S.Void,
+        Result: S.Struct({ id: Note.fields.id, body: Note.fields.body }),
+        execute: () => client`SELECT id, body FROM note WHERE tag = 'json-batch' ORDER BY id`
+      })
+      const stored = yield* read(undefined)
+      expect(stored).toEqual(request.notes)
     })
   )
 
@@ -243,7 +298,7 @@ layer(Database)("D1 run and batch", (it) => {
     [Arbitrary.array(Arbitrary.schema(Step), { minLength: 1, maxLength: 6 })],
     Effect.fnUntraced(function* ([steps]: readonly [ReadonlyArray<Step>]): Effect.fn.Return<
       void,
-      D1Error | SqlError.SqlError,
+      D1Error | S.SchemaError | SqlError.SqlError,
       D1 | SqlClient.SqlClient
     > {
       const d1 = yield* D1
@@ -256,13 +311,17 @@ layer(Database)("D1 run and batch", (it) => {
       })
       const returning = D1.statement({
         Request: S.Struct({ id: Note.fields.id }),
-        Result: S.Array(S.Struct({ id: Note.fields.id })),
+        Result: S.Array(
+          S.Struct({ id: Note.fields.id }).pipe(S.annotateKey({ description: "The ID row returned by the insert" }))
+        ),
         execute: (r) => client`INSERT INTO note (id, body, tag) VALUES (${r.id}, 'Batched', ${batched}) RETURNING id`
       })
       const count = D1.statement({
         Request: S.Void,
         Result: S.Array(
-          S.Struct({ notes: S.Int.pipe(S.annotateKey({ description: "The number of matching notes" })) })
+          S.Struct({ notes: S.Natural.pipe(S.annotateKey({ description: "The number of matching notes" })) }).pipe(
+            S.annotateKey({ description: "The aggregate row returned by COUNT(*)" })
+          )
         ),
         execute: () => client`SELECT count(*) AS notes FROM note WHERE tag = ${batched}`
       })
@@ -280,10 +339,20 @@ layer(Database)("D1 run and batch", (it) => {
         Step.match(step, {
           write: () => [],
           returning: () => [{ id: idOf(index) }],
-          count: () => [{ notes: A.filter(A.take(steps, index), (before) => before !== "count").length }]
+          count: () => [{ notes: A.countBy(A.take(steps, index), P.not(Step.is.count)) }]
         })
       )
       expect(answers).toEqual(expected)
+      const read = SqlSchema.findAll({
+        Request: S.Void,
+        Result: S.Struct({ id: Note.fields.id }),
+        execute: () => client`SELECT id FROM note WHERE tag = ${batched} ORDER BY id`
+      })
+      const stored = yield* read(undefined)
+      const expectedIds = A.filterMap(steps, (step, index) =>
+        Step.is.count(step) ? Result.failVoid : Result.succeed(idOf(index))
+      )
+      expect(A.map(stored, ({ id }) => id)).toEqual(expectedIds)
       yield* client`DELETE FROM note WHERE tag = ${batched}`
     }),
     // Each run is a real batch on a local D1: 30 of them cover the orders of three kinds of statement, and the

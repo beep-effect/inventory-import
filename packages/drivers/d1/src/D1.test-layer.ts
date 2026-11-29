@@ -26,6 +26,8 @@ import { $D1Id } from "./internal/identity.ts"
 
 const $I = $D1Id.create("D1Test")
 
+const emptySeeds = Effect.sync(A.empty<URL>)
+
 /**
  * What a test database is built from: a folder of migrations, applied in file-name order, and seed files applied after
  * them, each in order.
@@ -37,8 +39,8 @@ export class D1TestOptions extends S.Opaque<D1TestOptions, { readonly brand: uni
     migrations: S.URL.pipe(S.annotateKey({ description: "A folder of .sql files, applied in file-name order" })),
     seeds: S.Array(S.URL.pipe(S.annotateKey({ description: "One .sql file applied after the migrations" }))).pipe(
       S.annotateKey({ description: "Seed files, applied in order after the migrations" }),
-      S.withConstructorDefault(Effect.succeed([])),
-      S.withDecodingDefaultTypeKey(Effect.succeed([]))
+      S.withConstructorDefault(emptySeeds),
+      S.withDecodingDefaultTypeKey(emptySeeds)
     )
   }).pipe($I.annoteSchema("D1TestOptions", { description: "The migrations and seeds a test database is built from" }))
 ) {}

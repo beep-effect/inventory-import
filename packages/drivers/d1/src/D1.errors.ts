@@ -62,6 +62,12 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
     (cause: unknown): D1Error =>
       D1Error.make({ stage, statement, cause })
 
+  /** Assigns a batch position while preserving the stage and underlying error. */
+  static readonly atStatement =
+    (statement: number) =>
+    (error: D1Error): D1Error =>
+      D1Error.at(error.stage, statement)(error.cause)
+
   /** A short sentence for the log: the stage and the statement's position. */
   override get message(): string {
     return `D1 statement ${this.statement} ${D1Stage.match(this.stage, {

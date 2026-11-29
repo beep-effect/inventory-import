@@ -7,21 +7,48 @@ import { D1, D1Binding, NoRows } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types"
+import type * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import { expect, it, layer } from "@effect/vitest"
 import { vi } from "vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import { constant } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
+import * as Str from "effect/String"
 import { getPlatformProxy } from "wrangler"
+import { $D1Id } from "../src/internal/identity.ts"
 
 vi.mock("wrangler", { spy: true })
+vi.mock("@effect/platform-node/NodeFileSystem", () => ({
+  get layer() {
+    return nodeFileSystemLayer()
+  }
+}))
+
+const originalFileSystem = Layer.unwrap(
+  Effect.map(
+    Effect.promise(() => vi.importActual<typeof NodeFileSystem>("@effect/platform-node/NodeFileSystem")),
+    ({ layer }) => layer
+  )
+)
+const nodeFileSystemLayer = vi.fn(() => originalFileSystem)
 
 const fixtures = new URL("./fixtures/", import.meta.url)
 const migrations = new URL("note migrations", fixtures)
+const $I = $D1Id.create("D1Boundaries")
+
+class PendingFailure extends S.TaggedError<PendingFailure, { readonly brand: unique symbol }>($I`PendingFailure`)(
+  "PendingFailure",
+  {},
+  $I.annoteError<PendingFailure>("PendingFailure", { description: "A failure from a caller's pending query" })
+) {}
+
 const prepared: D1PreparedStatement = {
   bind: vi.fn(),
   first: vi.fn(),
@@ -57,14 +84,41 @@ layer(D1.layer({ db: preflightBinding }))((it) => {
         expect(span.attributes.get("db.batch.size")).toBe(10_001)
         return yield* valid
       })
-      const error = yield* d1.batch([first, ...A.replicate(valid, 9_999), statement("")]).pipe(Effect.flip)
+      const onError = vi.fn<(error: D1Error) => void>()
+      const invalid = statement("").pipe(Effect.tapError((error) => Effect.sync(() => onError(error))))
+      const error = yield* d1.batch([first, ...A.replicate(valid, 9_999), invalid]).pipe(Effect.flip)
       expect(S.is(D1Error)(error)).toBe(true)
       expect(error).toMatchObject({ stage: "encode", statement: 10_000 })
+      expect(error.cause).toBe(onError.mock.lastCall?.[0].cause)
+      expect(preflightBinding.prepare).not.toHaveBeenCalled()
+      expect(preflightBinding.batch).not.toHaveBeenCalled()
+    })
+  )
+
+  it.effect("passes through a caller's pending failure before running SQL", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const d1 = yield* D1
+      const statement = D1.statement({ Request: S.Void, Result: NoRows, execute: () => sql`SELECT 1` })
+      const failure = PendingFailure.make()
+      const error = yield* d1.batch([statement(undefined), Effect.fail(failure)]).pipe(Effect.flip)
+      expect(error).toBe(failure)
       expect(preflightBinding.prepare).not.toHaveBeenCalled()
       expect(preflightBinding.batch).not.toHaveBeenCalled()
     })
   )
 })
+
+it.effect("defaults omitted seeds during construction and decoding and preserves the supplied order", () =>
+  Effect.gen(function* () {
+    const seeds = [new URL("seeds/notes.sql", fixtures), new URL("seeds/after notes.sql", fixtures)]
+    const decode = S.decodeUnknownEffect(D1TestOptions)
+    expect(D1TestOptions.make({ migrations }).seeds).toEqual([])
+    expect((yield* decode({ migrations })).seeds).toEqual([])
+    expect(D1TestOptions.make({ migrations, seeds }).seeds).toEqual(seeds)
+    expect((yield* decode({ migrations, seeds })).seeds).toEqual(seeds)
+  })
+)
 
 it.effect("keeps the cause stack and the D1 error message", () =>
   Effect.gen(function* () {
@@ -94,6 +148,64 @@ it.effect("returns a typed seed error when prepare throws", () =>
     expect(S.is(D1Error)(error)).toBe(true)
     expect(error).toMatchObject({ stage: "execute", statement: 0, cause })
     expect(db.batch).not.toHaveBeenCalled()
+  })
+)
+
+it.effect("sorts a reversed migration listing and skips non-SQL entries", () =>
+  Effect.gen(function* () {
+    const db = binding()
+    const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockResolvedValue(undefined)
+    vi.mocked(getPlatformProxy, { partial: true }).mockResolvedValueOnce({ env: { DB: db }, dispose })
+    const fileSystem = Layer.effect(
+      FileSystem.FileSystem,
+      Effect.map(FileSystem.FileSystem, (fs) =>
+        FileSystem.FileSystem.of({
+          ...fs,
+          readDirectory: constant(Effect.succeed(["0002_note_tag.sql", "README.txt", "0001_note.sql"])),
+          readFileString: Effect.fnUntraced(function* (
+            path: string,
+            encoding?: string
+          ): Effect.fn.Return<string, PlatformError.PlatformError> {
+            return yield* Str.endsWith("README.txt")(path)
+              ? Effect.succeed("SELECT 'ignored';")
+              : fs.readFileString(path, encoding)
+          })
+        })
+      )
+    ).pipe(Layer.provide(originalFileSystem))
+    nodeFileSystemLayer.mockReturnValueOnce(fileSystem)
+    yield* Layer.build(D1Test.layer(D1TestOptions.make({ migrations }))).pipe(Effect.scoped)
+    expect(db.prepare.mock.calls).toEqual([
+      [expect.stringContaining("CREATE TABLE note")],
+      [expect.stringContaining("ALTER TABLE note")]
+    ])
+  })
+)
+
+it.effect("reports a missing seed as a filesystem failure and disposes the proxy", () =>
+  Effect.gen(function* () {
+    const db = binding()
+    const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockResolvedValue(undefined)
+    vi.mocked(getPlatformProxy, { partial: true }).mockResolvedValueOnce({ env: { DB: db }, dispose })
+    const missing = new URL("seeds/missing.sql", fixtures)
+    const layer = D1Test.layer(
+      D1TestOptions.make({ migrations, seeds: [missing, new URL("seeds/notes.sql", fixtures)] })
+    )
+    const error = yield* Layer.build(layer).pipe(Effect.scoped, Effect.flip)
+    expect(S.is(D1Error)(error)).toBe(true)
+    expect(error).toMatchObject({
+      stage: "execute",
+      statement: 0,
+      cause: { reason: { module: "FileSystem", method: "readFile", pathOrDescriptor: missing.pathname } }
+    })
+    expect(PlatformError.isPlatformError(error.cause)).toBe(true)
+    expect(error.cause).toHaveProperty("cause.code", "ENOENT")
+    expect(db.prepare.mock.calls).toEqual([
+      [expect.stringContaining("CREATE TABLE note")],
+      [expect.stringContaining("ALTER TABLE note")]
+    ])
+    expect(db.batch).toHaveBeenCalledTimes(2)
+    expect(dispose).toHaveBeenCalledTimes(1)
   })
 )
 
