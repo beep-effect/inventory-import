@@ -213,6 +213,11 @@ const noRecheck: RegionInput["recheck"] = Atom.make(O.none())
 const noRowAction: RegionInput["rowAction"] = Atom.make(O.none())
 /** The person may decide. */
 const deciding: RegionInput["readOnly"] = Atom.make(false)
+/** Nobody takes the acts: a caller that keeps the decisions itself needs only the state. */
+const noActs: RegionInput["onAct"] = Atom.writable(
+  () => undefined,
+  () => undefined
+)
 /** The rules' fixes are proposals. */
 const proposes: RegionInput["ruleFixes"] = Atom.make<"propose" | "apply">("propose")
 /** The region's own words. */
@@ -226,7 +231,8 @@ const heldFileName = "not-imported.csv"
  * and what each button would do about it, and one button that says what it will import. A table on a desk, a
  * shorter table on a tablet, one decision at a time on a phone. It decides nothing about the data: rows, columns,
  * problem words, proposals and the re-check all come from the caller, as atoms, and the decisions are the caller's
- * atom too: the region writes it with every action, and whoever keeps the decisions reads it there.
+ * atom too: the region reads it and writes nothing there. Every press is handed on, as the decisions after it
+ * (`onState`) and as one act with its step and its rows (`onAct`), and whoever keeps the decisions takes it from there.
  */
 export function ReviewRegion(props: ReviewRegionProps) {
   const {
@@ -234,7 +240,8 @@ export function ReviewRegion(props: ReviewRegionProps) {
     ruleFixes = proposes,
     words = ownWords,
     rowAction = noRowAction,
-    readOnly = deciding
+    readOnly = deciding,
+    onAct = noActs
   } = props
   const id = useId()
   return (
@@ -244,6 +251,8 @@ export function ReviewRegion(props: ReviewRegionProps) {
         columns: props.columns,
         recheck,
         decisions: props.decisions,
+        onState: props.onState,
+        onAct,
         problemKinds: props.problemKinds,
         ruleFixes,
         words,

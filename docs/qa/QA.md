@@ -118,3 +118,124 @@ Step 6 values (1440, review open, after the model's message): page does not scro
 | 8 | Low-confidence model category is one press | Row 40 | A weak suggestion not offered as the row's main button | "Use finished-goods" on "Model · Low ... 1 of 12 other rows" |
 
 Not tested: a fresh copy (README counts Ready 155, the auto-fixed list and "Undo this fix" on a rule-fixed cell); the console; keyboard only; viewer role and the second organization; a wrong file; group accept and date readings; the downloads; Suggest fixes without a key; the review's filter and column menus; Items filters Active and Lot tracked; the take-back toast on a phone. Screenshots were saved, not opened. Left on the copy: one new open import of items_messy.csv (row 91's height typed), the first one taken back.
+
+## 2026-11-29: typed values in field order in the left-over line (commit 763ba8b5, asked for ff3b0012)
+
+Own browser (`playwright-qa`), 1440 x 900, dev server on port 5174, a database with nothing in it at the start. Asked
+to test ff3b0012; a merge of `origin/main` landed in the worktree while the page was open (the server answered 500 and
+the page went blank until the server was restarted), so everything below was read on 763ba8b5. `git diff ff3b0012
+763ba8b5 -- packages/catalog` is empty. A scoped pass: one change, not the whole job.
+
+What was done and read:
+
+- "Use items_messy.csv": "200 rows read · 20 values fixed for you", Needs a decision 24, Cannot import 21, Ready 155,
+  All 200. Row 25 (Oak Crate), "Type the unit cost", typed 2.44: Cannot import 20, Ready 156. The row then offers only
+  "Leave out": no row of the sample has two values to type, and no line with "typed" is shown.
+- A row with an empty name and a cost below zero (own four-row file, a real import) offers "Type the name" first and
+  the unit cost only after it. Unit cost before Name cannot be typed on screen: a row's problems come up in field
+  order, and a SKU shared with another row comes after them. So the reversed order was typed as Unit cost, then SKU.
+- File `two_problems_d.csv` (4 rows: row 2 Hinge X cost -4.58 and SKU QAW-0001, row 3 Hinge Y the same SKU, row 4
+  clean, row 5 no name and cost -4.58): Needs a decision 1, Cannot import 2, Ready 1, All 4.
+- Marcus (editor, a second browser context), offline, row 2: "Type the unit cost" 9.99 first, then "Type another SKU"
+  QAW-0007. Dana, row 2: "Type the unit cost" 4.58 first, then "Type another SKU" QAW-0009 (saved; the request sent
+  `{"sku":"QAW-0009","unitCost":"4.58"}`). Marcus online again, "Save again".
+- Review step, Marcus, before a reload: "1 row waits for you. 1 row was decided since by someone else or another tab:
+  pick whose decision stands. Row 2: decided since by someone else or another tab: typed SKU: QAW-0009; typed Unit
+  cost: 4.58. Yours: typed SKU: QAW-0007; typed Unit cost: 9.99." with "Use mine" and "Keep theirs". After a reload:
+  the same line, word for word. SKU before Unit cost both times, for the stored decision and the unsent one.
+- Dana confirmed ("Import 3 items"). Three numbers: file 4 rows; result "Not imported 1, Imported 3, Already there 0,
+  All 4"; Items "3 items" (Hinge X QAW-0009 $4.58). They agree.
+- Result step, Marcus, after "Use mine": "1 decision of yours was not part of this import. The import was confirmed
+  before it was saved, so the rows were imported as the review stood without it: Row 2: you typed SKU: QAW-0007; typed
+  Unit cost: 9.99". After a reload: the same line.
+- Console: no error but the ones the test caused (requests while offline, one 409 on the decision after the confirm,
+  the 500s during the merge).
+
+Step 6 values: not measured in this pass.
+
+| # | Harm | Steps | Expected | Happened |
+| --- | --- | --- | --- | --- |
+| 1 | A decision saved in one tab is replaced from another tab of the same person without a word | Dana, two tabs on one review (`two_problems_c.csv`). Tab A, row 2: unit cost 4.58, then SKU QAV-0009 (revision 2). Tab B, opened before and not reloaded, row 2: unit cost 9.99 | A line above the review asking which stands, as for another person | The server answered `"changed":true,"decidedSince":[]` to `madeOn {"row-2":0}`; no line in either tab; after a reload tab A's row 2 is back to "SKU clash", the typed SKU gone. Tab A went on showing "was QAV-0001 now QAV-0009" until reloaded |
+| 2 | A message promises a place that is not there | Marcus presses "Use mine" on an import Dana confirmed meanwhile | Words that fit a finished import | "Your last decision was not saved. two_problems_d.csv was already imported. Nothing was written a second time. It is listed above the review until you decide that row again or dismiss it; the review shows what was saved." on the Result step, where there is no review |
+| 3 | An open review does not learn the import was confirmed | Marcus's review open while Dana confirms | The review says it was imported | It kept "Import 3, skip 1" and the line until a button was pressed |
+| 4 | The same notice twice | Offline, two decisions on one row | One notice | "Not saved yet. Your last decision is kept in this browser, and the server did not take it..." with "Save again", shown twice |
+| 5 | The second reason of a row cannot be read | Any row whose reason ends "And 1 more." (rows 152, 193 of the sample) | The other reason on the row or behind a press | Only the first sentence; the opened row lists values, not reasons |
+| 6 | Development only: a tool's pill covers the totals | Review at 1440 | The footer readable | The react-grab pill sits on "Stock value $..." in the footer line |
+
+Not tested: ff3b0012 itself (the checkout moved to 763ba8b5); Unit cost typed before Name (the screen does not offer
+it); a closed tab's decision ("Your closed tab: ...") and a refused one; the notice of an import that was removed;
+step 6 measurements, dark theme, narrow window, keyboard only, viewer role, the second organization, a wrong file, the
+same file twice; whether finding 1 is meant (the same person, last decision wins).
+
+Screenshots: `.scratch/shots/763ba8b5-04-review-line-after-reload-1440.png`,
+`.scratch/shots/763ba8b5-05-result-left-over-1440.png` (both in the primary clone's `.scratch/shots/`, where the
+browser server writes).
+
+## 2026-11-29: the review region hands a press on as an act (508649ce), a regression look
+
+Commit tested: 508649ce (worktree `alchemy-domain-uptake`), own dev server on port 5184, an empty local database (the
+one that was there, 3 items from the pass above, was set aside as `apps/inventory/.wrangler/state.before-qa-508649ce`),
+own headless browser (`playwright-qa`), 1440 × 900. The tree was clean until 02:34 local time, when three uncommitted
+files appeared (`Import.state.ts`, `ImportStatus.view.ts`, a test): the Review step, the confirm of 161 and the first
+gallery presses were on 508649ce alone; the last gallery presses and the 155 run may have been served with those edits.
+
+What was done, as Dana (admin, Example Works), "Use items_messy.csv". Counts read as Needs a decision / Cannot import /
+Ready (/ Left out) = All, and the confirm button's label.
+
+| # | Pressed | Row or group read | Counts | Confirm button |
+| --- | --- | --- | --- | --- |
+| 0 | Review just opened | "200 rows read · 20 values fixed for you" | 24 / 21 / 155 = 200 | "Import 155, skip 45" |
+| 1 | Category, "Use finished-goods for the 2 ticked" (rows 135, 172) | Category chip 3 left to 1 left; "2 fixes accepted" | 22 / 21 / 157 = 200 | "Import 157, skip 43" |
+| 2 | Undo | "Undone: 2 fixes accepted"; rows 135, 172 back with "was Finished Good, proposed finished-goods"; Redo reads "Redo: 2 fixes accepted" | 24 / 21 / 155 | "Import 155, skip 45" |
+| 3 | Redo | "Redone: 2 fixes accepted"; Undo reads "Undo: 2 fixes accepted" | 22 / 21 / 157 | "Import 157, skip 43" |
+| 4 | Cost: unticked row 191, "Accept for the 1 ticked" (row 55, 35,82 to $35.82) | "1 fix accepted"; Cost chip 2 left to 1 left | 21 / 21 / 158 | "Import 158, skip 42" |
+| 5 | True or false: "Leave out" on row 175 (Brass Label Roll, "maybe") | "1 row left out"; chip "True or false: done"; a view "Left out 1" appears | 20 / 21 / 158 / 1 = 200 | "Import 158, skip 42" |
+| 6 | Reload | same counts, same footer line, Undo still "Undo: 1 row left out"; the "True or false: done" chip is gone | 20 / 21 / 158 / 1 | "Import 158, skip 42" |
+| 7 | SKU clash: "Type another SKU" on row 4, typed YDR-8743, Enter | row 4 "was YDR-8742 now YDR-8743, Edited"; row 10 (the other half of the clash) "Ready"; chip 7 left to 5 left; "Value changed" | 18 / 21 / 160 / 1 = 200 | "Import 160, skip 40" |
+| 8 | Date: "Use 2024-06-04 (day first)" for row 44 | row 44 "Edited"; chip 3 left to 2 left | 17 / 21 / 161 / 1 = 200 | "Import 161, skip 39" |
+| 9 | Undo | "Undone: Value changed"; Date chip 3 left | 18 / 21 / 160 / 1 | "Import 160, skip 40" |
+| 10 | Redo | "Redone: Value changed" | 17 / 21 / 161 / 1 | "Import 161, skip 39" |
+
+Footer after press 10: "39 won't be imported: Needs a decision 17, Cannot import 21, Left out 1 · 161 to import: Stock
+value $42,260,464.26, EA 147,161, BX 87,424, KG 32,687, M 33,705, L 8,804". Every count added up to 200 after every
+press.
+
+Three numbers, with the decisions: the dialog said "Import 161 items? 39 items won't be imported (Needs a decision 17,
+Cannot import 21, Left out 1)" with "With a fix you accepted 3, With a value you typed or chose 2, Fixed by a rule 17,
+Unchanged from the file 139" (161); Result said "Not imported 39, Imported 161, Already there 0, All 200"; Items said
+"161 items" and `GET /api/v1/items` returned 161. They agree. Stored rows read back: YDR-8743 Oak Cutting Oil (typed),
+YDR-8742 Nylon Label Roll (row 10), BGP-3307 first received 2024-06-04 (the day-first answer), CWB-5404 cost 35.82,
+XEF-3241 and FJK-4550 finished-goods; EGK-4656 (left out), ETU-6105 (unticked, not accepted) and NFV-5604 (never
+accepted) are absent.
+
+Three numbers, nothing decided (Elena, admin of Sample Supply Co., whose Items read "0 items" first, so Dana's 161 were
+not there): file 200 rows; button "Import 155, skip 45"; dialog "Fixed by a rule 17, Unchanged from the file 138";
+Result "Not imported 45, Imported 155, Already there 0, All 200"; Items "155 items", API 155.
+
+Gallery, `/gallery/review`: "Use pcs for the 9 ticked" took Needs a decision 59 / Ready 119 to 50 / 128 and the button
+from "Import 119, skip 59" to "Import 128, skip 50"; Undo put back 59 / 119. `/gallery/review?state=parent` (the jobs
+review): Questions, Decimal comma, "Use a decimal point for all 3" took Questions 9 to 6, Answered 0 to 3, "16 jobs
+ready, 8 won't be imported · 123 of 132 lines" to "19 jobs ready, 5 won't be imported · 126 of 132 lines"; Undo put all
+of it back.
+
+Console: no error and no warning in the whole session (57 messages). Server log: no error but two "NotSignedIn" for the
+status request made before a session.
+
+Step 6 values, review just opened at 1440 × 900: page does not scroll true; filled buttons ["Accept for the 2
+ticked"]; words 88, sentences 0; data rows in view 2 (the opening group holds 2 rows); table does not scroll sideways
+true. 390 × 844 not measured.
+
+| # | Harm | Steps | Expected | Happened |
+| --- | --- | --- | --- | --- |
+| 1 | A button that names nothing | Cost group, untick row 191, "Accept for the 1 ticked" | The remaining proposal ready for its one row | The group that is left reads "Use 30.46 for the 0 ticked" and "Leave out 0", both disabled, row 191 still unticked, until it is ticked again or the page reloaded (after a reload: "Use 30.46 for the 1 ticked"). Not compared with the commit before, so not known to be new |
+| 2 | A notice offers an Undo that is already done (gallery only) | `/gallery/review`: accept a group, press the toolbar's Undo | The notice goes, or says "Undone" as the import's status line does | "9 fixes accepted · Undo" stays for some seconds beside counts that are already back; pressed then, it closes and changes nothing. Pressed first, it undoes as it should. Not known to be new |
+| 3 | A settled group's chip differs across a reload | Press 5, then reload | The same chips | "True or false: done" before the reload, no chip after it |
+| 4 | More words than the standard allows | Review just opened, 1440 | At most 40 words outside the table | 88 |
+
+Not tested: the same presses on the commit before (d09ff250), so nothing above is shown to be caused by 508649ce;
+"reject" beyond Leave out ("Other ..." answers, "More answers", "Put back"); Ctrl+Z and Ctrl+Y; "20 auto-fixed" and
+its undo; "Suggest fixes"; a press while offline or from a second tab; the months and the other gallery states; take
+back; the same file twice; a viewer; 390 wide, dark theme, keyboard only.
+
+Screenshots (in this worktree's `.scratch/shots/`): `508649ce-01-review-after-presses-1440.png`,
+`508649ce-02-result-1440.png`.

@@ -64,6 +64,7 @@
     "./DecidingGroup": "./src/Review/DecidingGroup.decision.ts",
     "./UndoingGroup": "./src/Review/UndoingGroup.decision.ts",
     "./ReviewChange": "./src/values/Change.value.ts",
+    "./ReviewFold": "./src/Review/ReviewFold.rules.ts",
     "./Model": "./src/Catalog.model.ts",
     "./Api": "./src/Catalog.api.ts",
     "./SpreadsheetTable": "./src/values/SpreadsheetTable.value.ts",

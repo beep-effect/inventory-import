@@ -262,6 +262,60 @@ export const Status = S.Literals(["Unstaged", "Open", "Imported", "TakenBack", "
 export type Status = typeof Status.Type
 
 /**
+ * Whether a confirm of the import stands: one was made and not taken back since.
+ *
+ * **Details**
+ *
+ * `confirmedAt` is the number of the last confirm that stands, and 0 says none does: a change is numbered from 1
+ * (Benjamin, 2026-11-25: the 0 stays, and is read by name). A reopened import still has its confirm standing; an
+ * import no file was staged for, and a removed one, have none. `ImportStatus` gives it to a screen as one of its
+ * `computed` readers, so no screen compares the number with 0.
+ *
+ * **Example** (A confirm stands until it is taken back)
+ *
+ * ```ts
+ * import * as ImportState from "./Import.state.ts"
+ *
+ * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
+ *
+ * ImportState.confirmStands(open) // => false
+ * ImportState.confirmStands(ImportState.Open.make({ ...open, changes: 2, confirmedAt: 2 })) // => true
+ * ImportState.confirmStands(ImportState.Unstaged.make({})) // => false
+ * ```
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const confirmStands = (s: State): boolean =>
+  !State.guards.Unstaged(s) && !State.guards.Removed(s) && s.confirmedAt !== 0
+
+/**
+ * Whether an act on a group of rows of the import is still in force: one was decided and not taken back since.
+ *
+ * **Details**
+ *
+ * `topGroup` is the change of the last group still in force, and 0 says there is none. An import no file was staged
+ * for, and a removed one, have none. It says nothing of which group that is, nor whether its sender may take it
+ * back: an undo is still decided by `UndoGroup`.
+ *
+ * **Example** (A group is in force once one is counted)
+ *
+ * ```ts
+ * import * as ImportState from "./Import.state.ts"
+ *
+ * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
+ *
+ * ImportState.hasGroupInForce(open) // => false
+ * ImportState.hasGroupInForce(ImportState.Open.make({ ...open, changes: 1, lastGroup: 1, topGroup: 1 })) // => true
+ * ```
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const hasGroupInForce = (s: State): boolean =>
+  !State.guards.Unstaged(s) && !State.guards.Removed(s) && s.topGroup !== 0
+
+/**
  * A confirmed import's four outcomes add up to the rows in its file, as its command stated them: created, updated,
  * already as the file says, and not imported.
  *
