@@ -1992,8 +1992,8 @@ interface SearchResult {
 // Local change: the columns one row matches, in the grid's order (`columnIds`, which the matches follow) and as a set
 // (`set`, which a row is handed), where upstream's `Set` was both: Effect's `HashSet` keeps no order.
 interface SearchColumnSet {
-  columnIds: ReadonlyArray<string>
-  set: HashSet.HashSet<string>
+  readonly columnIds: ReadonlyArray<string>
+  readonly set: HashSet.HashSet<string>
 }
 
 interface SearchTextCache {
@@ -2007,8 +2007,8 @@ interface SearchTextCache {
 // it: a primitive in a `MutableHashMap` (which keys a primitive by its value) and an object in a `WeakMap`, for
 // Effect's maps compare an unmarked object by its fields.
 interface LowerTexts {
-  primitives: MutableHashMap.MutableHashMap<unknown, string>
-  objects: WeakMap<object, string>
+  readonly primitives: MutableHashMap.MutableHashMap<unknown, string>
+  readonly objects: WeakMap<object, string>
 }
 
 function makeLowerTexts(): LowerTexts {
