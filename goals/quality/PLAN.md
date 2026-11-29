@@ -171,10 +171,10 @@ confirm before move 2 opens.
 **Found, 2026-11-29.** The graduation is done. The goal [alchemy-domain-uptake](../alchemy-domain-uptake/SPEC.md) was
 written on 2026-11-26 with the brief's moves as its steps, and he signed the brief that day ("I've approved", the
 exploration's DECISIONS, "The brief is signed"). Its move 1 and move 2 are `done`, move 3 is `doing`, moves 4 to 10
-are `todo`. The atoms goal is not closed: [its plan](../atoms/PLAN.md) has step 11, the kit's batch 4, at `todo`,
-waiting on his answer about pieces no screen uses. Move 2 was built before it closed, so the brief's "and the atoms
-goal is merged" was not held to; nothing recorded says whether he waived it. This step is closed when that goal's
-SPEC says `done`, and nothing in it is built from this goal.
+are `todo`. The atoms goal is closed: [its plan](../atoms/PLAN.md) has step 11, the kit's batch 4, at `done`, and
+its SPEC says `done` (pull request 133, merged 2026-11-29). Move 2 was built before it closed, so the brief's "and the
+atoms goal is merged" was not held to for move 2; nothing recorded says whether he waived it, and it holds now. This
+step is closed when that goal's SPEC says `done`, and nothing in it is built from this goal.
 
 ## His to decide
 
@@ -193,7 +193,7 @@ openings as written; the agent recommended the same.
 | 4 | If the patch is larger than the third, is it still wanted? | Ask then, with the hour's finding |
 | 5 | The prover reads a helper and the lock does not: do the transitions move into helpers? (asked when found) | Leave them inline: one helper outside the lock would hold part of seven rules |
 | 6 | Is 1,000 lines the line, and does a test file count? | 1,000, tests not counted: a story file is long because the stories are many |
-| 7 | Is the brief signed, and is the atoms goal closed? | His alone. Signed: his words of 2026-11-26 (step 7, "Found, 2026-11-29"). The atoms goal: not closed, step 11 open |
+| 7 | Is the brief signed, and is the atoms goal closed? | His alone. Signed: his words of 2026-11-26 (step 7, "Found, 2026-11-29"). The atoms goal: closed by pull request 133 on 2026-11-29 |
 
 **Answered, step 6 (2026-11-29).** "1,000, tests not counted": a source file past 1,000 lines is split and a test
 file is left; the agent recommended the same. And of `packages/catalog/web/test/support/draftWorld.ts`, which is
