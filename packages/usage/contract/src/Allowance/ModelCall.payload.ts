@@ -10,3 +10,8 @@
  */
 /** How many model calls one organization may take in one UTC day (decision 25: they come back at 00:00 UTC). */
 export const dailyModelCalls = 40
+
+import { $UsageContractId } from "../internal/identity.ts"
+
+/** Probe: closes an import cycle with the identity module. */
+export const probeId = $UsageContractId

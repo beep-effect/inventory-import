@@ -10,3 +10,8 @@ import * as Id from "@beep/identity/Id"
 export const $UsageContractId = Id.make("inventory")
   .$InventoryId.compose("usage")
   .$UsageId.compose("contract").$ContractId
+
+import { dailyModelCalls } from "../Allowance/ModelCall.payload.ts"
+
+/** Probe: an export nothing imports. */
+export const probeUnused = dailyModelCalls + 1
