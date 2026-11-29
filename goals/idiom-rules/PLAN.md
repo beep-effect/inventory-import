@@ -14,7 +14,8 @@ This packet was on branch `docs/idiom-rules-goal`, cut from `main` at `62379396`
 branch. Steps 2 and 3 are on `idiom-rules/standards-and-laws`, cut from `main` at `0845825a` (pull request #120).
 Step 4 is on `idiom-rules/worked-example`, built on that branch; each later step is built on the one before it, so
 none waits for a merge. Step 5 is on `idiom-rules/headers`. Step 7 is on `idiom-rules/agents-hooks`, built on step 5 while step 6's lanes ran,
-since neither needs the other.
+since neither needs the other. Step 6 is on `idiom-rules/sweep`, built on step 7, with each lane's commit merged in
+from its own branch (`idiom-rules/lane-<lane>`).
 
 ## Order
 
@@ -26,7 +27,7 @@ since neither needs the other.
 | 3 | Laws, each with today's ledger and tests: `empty-checks:check` (I2, `.length` and `""`) and `module-headers:check` (I3), both `listedLaw`s over `oxc-parser`'s tree, as the shape-rules laws are | agent | done |
 | 4 | Worked example by hand: Benjamin's three files (`PeopleStore.adapter.ts`, `data-table-state.ts`, `Imports.handler.ts`), then the rest of `packages/access` | agent | done |
 | 5 | Header script: every `//` header becomes JSDoc, one package for each commit, then the script is deleted | agent | done |
-| 6 | Lanes, one package each, for I2 read against I1 and for the 101 missing headers: catalog model, contract, host and web; review; ui (its own pieces, then the vendored components); foundation outside the hashed kit; ontology; client; usage; drivers; kernel; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | todo |
+| 6 | Lanes, one package each, for I2 read against I1 and for the 101 missing headers: catalog model, contract, host and web; review; ui (its own pieces, then the vendored components); foundation outside the hashed kit; ontology; client; usage; drivers; kernel; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | done |
 | 7 | Agents and hooks: `backend.md`, `frontend.md` and `domain.md` told the rules; the edit hook names a new break | agent | done |
 | 8 | Close: ledgers empty and deleted, `bun run check:full`, the messy sample seen on screen, the closing note | agent | todo |
 | — | An I1 move that changes what a person sees, or a model's lock file | Benjamin | — |
@@ -37,7 +38,8 @@ writing a missing header does not also convert one: after step 5, every header t
 
 ## Current blocker
 
-None. Step 6 is next.
+Step 8 waits on Benjamin for the six places step 6 left ("Where step 6 stands"): four are in rule bodies the catalog
+model's lock holds, and two are a `.length` on a value that is not a list, which needs an exception in the law.
 
 ## Where steps 2 and 3 stand
 
@@ -136,6 +138,46 @@ in `packages/kernel/src` with `xs.length === 0` and no header: it printed both l
 the predicate and a header it exited 0. Not checked: the hook firing from a live Claude Code edit, which needs this
 branch's `.claude/settings.json` in the project the session opened.
 
+## Where step 6 stands
+
+On `idiom-rules/sweep`. Seven lanes ran on Codex `gpt-6.2-sol` medium, one worktree and branch each, from one brief:
+catalog model; catalog web; review; ui; `apps/inventory` (no place was in `apps/model`); the small packages together
+(catalog contract and host, client, drivers, foundation, infra, kernel, ontology, patches, usage); tooling last. Each
+lane read every place against I1 before it chose I2, wrote the missing headers by hand, and wrote a report. The
+agent read each report and diff, recounted the ledgers with the laws' own functions, ran `bun run check:changed` on
+each lane and committed it, then merged the lanes and main.
+
+`empty-checks:check` fell from 617 places in 201 files to 6 in 4. `module-headers:check` fell from 87 files to none.
+
+The six places left, each for step 8 to put to Benjamin:
+
+- **In a rule's body that `packages/catalog/model/test/Catalog.lock.json` holds**, so changing them changes the
+  lock. There are four, not the three step 4 counted: `Undoing.transition.ts` has three comparisons with `""` (242,
+  243 and 255) where step 4 saw two.
+  - `src/Item/Item.transition.ts:105`: `events.length === 0` in `OnlyACreateRecordsOnAnItemNotStored`.
+  - `src/Review/Undoing.transition.ts:242`, `:243` and `:255`: the blank undo-history marker.
+- **A `.length` on something that is not a list or a text.** The law reads syntax, so it cannot tell these apart.
+  - `packages/catalog/model/src/Review/CellReading.rules.ts:260`: `sizes.length <= 0`, where `length` is an item's
+    measured length beside its width and height.
+  - `packages/foundation/modeling/csv/src/internal/machine.ts:360`: `this.cells.length` on a `MutableList`, which
+    has no emptiness predicate. Copying it into an array to test it would allocate on every record the parser reads.
+
+Every other place became I2, including the ones on data that comes in where a non-empty schema would refuse what the
+code handles today: a blank cell, an empty sheet, a blank search, an empty response body. Each lane's report names
+those, and the commit of each lane says what moved. Two kinds of rewrite were not one-for-one with the brief's table:
+
+- A union of the blank and something else is tested as `P.isString(x) && Str.isEmpty(x)` or `P.isString(url)`
+  (`data-table-config.ts`, `sortable.tsx`, `Auth.config.ts`, `Settings.config.ts`). The ui lane had decoded the two
+  ui ids with `S.NonEmptyString` inside the function that throws, which is a decode where no data comes in; the agent
+  put the predicate back.
+- `tour.tsx`'s `steps.length || 0` became `steps.length`, and `data-table.tsx`'s `length || 1` became
+  `Math.max(length, 1)`: the same value for a count, with no `.length` as a condition.
+
+Checked: `bun run check:changed` passed on each lane before its commit (the repo-cli tests timed out at 30 s under the
+machine's load on the lanes' own runs and passed when rerun one at a time), the recount printed no rise, `git diff
+main -- '*.lock.json'` is empty, and both laws pass on the merged branch. Not checked on screen: step 8 loads the
+messy sample.
+
 ## What the laws read
 
 - **Files.** Every code file git would commit, except what the shapes laws leave out (`shapesLeftOut`: `.agents/`,
@@ -173,7 +215,12 @@ Each I1 move is listed below with its schema as the sweep makes it.
 
 ## I1 moves
 
-None yet.
+- `packages/foundation/modeling/xlsx/src/XlsxAddress.schema.ts`: `ColumnLetters` is `S.NonEmptyString` before it is
+  uppercased, and `columnFromLetters` no longer tests `letters.length === 0`. A blank column reference still reads as
+  `None`, since the decode is `S.decodeOption`. Step 6, small-packages lane.
+
+No other place was a rule on data that comes in whose schema could say it without refusing what the code or the
+screen handles today.
 
 ## Choices made along the way
 
@@ -186,8 +233,8 @@ None yet.
 - The laws' `offsets` reader is given the file's path, text and comments beside its tree (`ListedSource` in
   `internal/listed.ts`), since I3 needs the comments and the path. The laws already there ignore them.
 - `A.length` and `Str.length` are read by those names only, the ones `imports:check` fixes.
-- Three places are in the source of a model's rules, which `packages/catalog/model/test/Catalog.lock.json` holds
-  (two comparisons with `""` on `row.below`, and `events.length === 0`). Changing them changes the lock, which is
+- Four places are in the source of a model's rules, which `packages/catalog/model/test/Catalog.lock.json` holds
+  (three comparisons with `""` in `Undoing.transition.ts`, and `events.length === 0`; step 4 counted three). Changing them changes the lock, which is
   Benjamin's (SPEC, Non-goals), so the sweep leaves them in the ledger and step 8 puts them to him.
 - A `//` header written below the imports is moved up and turned into JSDoc in the same words: it is the module's
   header in the wrong place, not a new one.
