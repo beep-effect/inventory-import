@@ -31,6 +31,11 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, type Line, out } from "../../Report.schema.ts"
+import { branchOf, releaseLineOf, type Version, versionInFile, versionOf, written } from "./internal/versions.ts"
+import { notesOf, pickedTitle } from "./internal/notes.ts"
+export type { Version } from "./internal/versions.ts"
+export { branchOf, releaseLineOf, versionOf, written } from "./internal/versions.ts"
+export { notesOf, pickedTitle } from "./internal/notes.ts"
 
 const $I = $RepoCliId.create("commands/Release/Release.rules")
 
@@ -67,36 +72,6 @@ export const ReleaseKind = LiteralKit(["major", "minor", "patch"]).pipe(
  */
 export type ReleaseKind = typeof ReleaseKind.Type
 
-/**
- * A version, `<major>.<minor>.<patch>`.
- *
- * @category models
- */
-export interface Version {
-  readonly major: number
-  readonly minor: number
-  readonly patch: number
-}
-
-/**
- * A version from its text, with or without the tag's `v`.
- *
- * @example versionOf("v0.7.1") // O.some({ major: 0, minor: 7, patch: 1 })
- * @example versionOf("0.7") // O.none()
- */
-export const versionOf = (text: string): O.Option<Version> =>
-  O.map(Str.match(/^v?(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/)(Str.trim(text)), (found) => ({
-    major: Number(found[1]),
-    minor: Number(found[2]),
-    patch: Number(found[3])
-  }))
-
-/** A version as it is written, without the `v`. */
-export const written = (version: Version) => `${version.major}.${version.minor}.${version.patch}`
-
-/** The branch a version is released from. */
-export const branchOf = (version: Version) => `release/${version.major}.${version.minor}`
-
 /** The order of versions, lowest first. */
 const byVersion: Order.Order<Version> = Order.combineAll([
   Order.mapInput(Order.Number, (version: Version) => version.major),
@@ -116,85 +91,6 @@ export const next = (input: { readonly kind: ReleaseKind; readonly from: Version
     minor: () => ({ major: input.from.major, minor: input.from.minor + 1, patch: 0 }),
     patch: () => ({ major: input.from.major, minor: input.from.minor, patch: input.from.patch + 1 })
   })
-
-/**
- * The major and minor a release branch is for, when the branch is one.
- *
- * @example releaseLineOf("release/0.7") // O.some({ major: 0, minor: 7 })
- * @example releaseLineOf("main") // O.none()
- */
-export const releaseLineOf = (branch: string): O.Option<{ readonly major: number; readonly minor: number }> =>
-  O.map(Str.match(/^release\/(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/)(branch), (found) => ({
-    major: Number(found[1]),
-    minor: Number(found[2])
-  }))
-
-/**
- * The heading over the commits a patch carries that differ from main's (Benjamin's decision of 2026-11-22, "Accept,
- * and name it"): in the notes, the tag's message and what the command and the deploy guard print.
- */
-export const pickedTitle = "Picked with changes"
-
-/** The commit kinds the notes name, in the order they are listed. */
-const sections: ReadonlyArray<readonly [string, string]> = [
-  ["feat", "Added"],
-  ["fix", "Fixed"],
-  ["perf", "Faster"],
-  ["refactor", "Changed underneath"],
-  ["docs", "Documents"],
-  ["test", "Tests"],
-  ["chore", "Upkeep"]
-]
-
-/**
- * The release notes from the subjects of the commits since the last release, grouped by their conventional type. A
- * subject that has none is listed under "Other"; a merge's subject is left out (its commits are listed).
- *
- * @example notesOf({ tag: "v0.7.0", date: "2026-11-22", subjects: ["feat: a staging stage", "fix(ui): the key"] })
- * // "## v0.7.0 — 2026-11-22\n\nAdded\n\n- a staging stage\n\nFixed\n\n- the key\n"
- */
-export const notesOf = (input: {
-  readonly tag: string
-  readonly date: string
-  readonly subjects: ReadonlyArray<string>
-  /** Each commit that was picked from main with changes, as the release names it. */
-  readonly changed?: ReadonlyArray<string>
-}): string => {
-  const kept = A.filter(input.subjects, (subject) => !Str.startsWith("Merge ")(subject))
-  const typed = A.map(kept, (subject) =>
-    O.match(Str.match(/^([a-z]+)(?:\([^)]*\))?!?: (.+)$/)(subject), {
-      onNone: () => ({ type: "other", text: subject }),
-      onSome: (found) => ({ type: `${found[1]}`, text: `${found[2]}` })
-    })
-  )
-  const known = A.map(sections, ([type]) => type)
-  const groups = A.append(
-    A.map(sections, ([type, title]) => [title, A.filter(typed, (one) => one.type === type)] as const),
-    ["Other", A.filter(typed, (one) => !A.contains(known, one.type))] as const
-  )
-  const listed = A.filter(groups, ([, commits]) => A.isReadonlyArrayNonEmpty(commits))
-  const body = A.isReadonlyArrayNonEmpty(listed)
-    ? A.join(
-        A.map(
-          listed,
-          ([title, commits]) =>
-            `${title}\n\n${A.join(
-              A.map(commits, (one) => `- ${one.text}`),
-              "\n"
-            )}\n`
-        ),
-        "\n"
-      )
-    : "Nothing but the version.\n"
-  const changed = input.changed ?? []
-  const picked = A.isReadonlyArrayNonEmpty(changed)
-    ? `\n${pickedTitle}\n\n${A.join(
-        A.map(changed, (one) => `- ${one}`),
-        "\n"
-      )}\n`
-    : ""
-  return `## ${input.tag} — ${input.date}\n\n${body}${picked}`
-}
 
 /**
  * What `release` finds: the release it made, or why it made none.
@@ -429,10 +325,6 @@ const highest = (versions: ReadonlyArray<Version>): O.Option<Version> =>
 /** The app's version file with another version, every other byte as it was. */
 const withVersion = (text: string, version: Version) =>
   Str.replace(/("version"\s*:\s*")[^"]*(")/, `$1${written(version)}$2`)(text)
-
-/** The version the app's file says, if it says one. */
-const versionInFile = (text: string): O.Option<Version> =>
-  O.flatMap(Str.match(/"version"\s*:\s*"([^"]*)"/)(text), (found) => versionOf(`${found[1]}`))
 
 /** The lockfile with the app's version moved, every other byte as it was. */
 const lockWithVersion = (text: string, version: Version) =>
