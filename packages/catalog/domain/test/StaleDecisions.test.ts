@@ -24,8 +24,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type { RowDecisionFlags, SavedDecisions, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ConfirmRequest, SaveRequest, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AlreadyImported,
@@ -37,14 +36,18 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
-import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-import type { Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { ImportStore, decisionsItemsChanged } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import {
   columnAt,
@@ -55,6 +58,8 @@ import {
   movesOfMatch,
   withoutStaleDecisions
 } from "@inventory/catalog-domain/Import/Rematch.rules"
+import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { decisionsItemsChanged } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { Forbidden } from "@inventory/kernel/AccessError"

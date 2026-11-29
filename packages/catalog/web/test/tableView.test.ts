@@ -9,7 +9,9 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 
-import type { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import type { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import {
   ClearChange,
   FilterChange,
@@ -17,9 +19,7 @@ import {
   SearchChange,
   ShowChange,
   SortChange
-} from "@inventory/catalog-contract/Assistant/View.read"
-import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
-import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+} from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import type { ViewState } from "@inventory/catalog-web/TableViewState"
 import {
   ViewFilter,

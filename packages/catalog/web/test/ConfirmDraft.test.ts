@@ -20,12 +20,14 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { vi } from "vitest"
 
-import type { ConfirmRequest, DecidedSince, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { StaleAccept, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { ImportResult } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack, AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
+import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 

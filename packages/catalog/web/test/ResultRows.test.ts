@@ -14,8 +14,8 @@ import * as O from "effect/Option"
 
 import { vi } from "vitest"
 
-import { ImportResult } from "@inventory/catalog-contract/Import/Import.read"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { importView } from "@inventory/catalog-web/Imports"
 import { shownRows } from "@inventory/catalog-web/ResultStep"

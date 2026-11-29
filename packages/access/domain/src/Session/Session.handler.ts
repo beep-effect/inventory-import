@@ -13,9 +13,9 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { Member } from "@inventory/kernel/Member"
 
-import type { SignedInUser } from "./MemberDirectory.port.ts"
 import { MemberDirectory } from "./MemberDirectory.port.ts"
 import { noActorSentence, sessionStateOf, signInSentence } from "./Session.rules.ts"
+import type { SignedInUser } from "./values/SignedInUser.value.ts"
 
 /**
  * The member a request acts as, or `NotSignedIn` with what to do: sign in, or join an organization. The identity

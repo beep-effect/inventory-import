@@ -7,8 +7,8 @@
 
 import * as S from "effect/Schema"
 
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
 import { TakenBack } from "./TakenBack.value.ts"
 
