@@ -1,0 +1,22 @@
+// The id of one item of a file: its row's number, and its part when the row holds several. Branded, so no other id
+// can stand in for it, and checked against its form, so a request cannot send an id no row could have.
+import * as S from "effect/Schema"
+
+/** A row id's form: `row-` and the row's number, then `.` and the part when the row holds several items. */
+export const rowIdPattern = /^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?$/
+
+/**
+ * One item of a file, as the review, the saved decisions and the confirm name it: its row's number, and its part
+ * when the row holds several items ("row-56", "row-8.2").
+ */
+export const RowId = S.String.check(S.isPattern(rowIdPattern))
+  .annotate({ examples: ["row-7"] })
+  .pipe(
+    S.brand("RowId"),
+    S.annotate({
+      identifier: "RowId",
+      description: "One item of a file: its row's number, and its part when the row holds several"
+    })
+  )
+/** The decoded value of `RowId`. */
+export type RowId = typeof RowId.Type

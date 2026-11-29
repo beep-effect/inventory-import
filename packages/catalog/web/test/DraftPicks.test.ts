@@ -1,4 +1,4 @@
-import { RowId } from "@inventory/catalog-contract/Catalog.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { assertTrue } from "@effect/vitest/utils"
 // What a line offers and what a pick does: nothing a pick could be undone by this tab's own save on its way, and the
 // line then follows what the server holds; a closed tab's refused decision lets the confirm go once the row is decided

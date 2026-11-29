@@ -25,7 +25,7 @@ import {
   acceptedProposal,
   appliedByRule
 } from "@inventory/catalog-contract/Import/Change.read"
-import { RowId } from "@inventory/catalog-contract/Catalog.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import {
   ItemFields,
   skuPattern,

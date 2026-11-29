@@ -9,7 +9,9 @@ import * as OpenApi from "effect/http-api/OpenApi"
 import { ConfirmRequest, DecidedSince, SaveRequest, StaleAccept } from "./Import/Decision.payload.ts"
 import { reasonForPerson } from "./internal/Described.ts"
 import { StagingOutcome } from "./Staging/FileProblem.read.ts"
-import { ConfirmId, ImportId, ItemId } from "./Catalog.id.ts"
+import { ConfirmId } from "./values/ConfirmId.id.ts"
+import { ImportId } from "./values/ImportId.id.ts"
+import { ItemId } from "./values/ItemId.id.ts"
 import { ChangeRecord, ImportView, OpenImports, PastImports, SuggestOutcome } from "./Import/Import.read.ts"
 import {
   AlreadyImported,

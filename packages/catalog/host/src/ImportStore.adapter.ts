@@ -28,7 +28,10 @@ import {
   changeToStored,
   changeFromStored
 } from "@inventory/catalog-contract/Import/Change.read"
-import { ImportId, ConfirmId, ItemId, UploadKey } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { Instant } from "@inventory/kernel/Text"
 import {
   PastImport,
@@ -58,7 +61,7 @@ import {
   decisionsMoved,
   decisionsItemsChanged
 } from "@inventory/catalog-model/Import/ImportStore.port"
-import { type ChoicesSaved } from "@inventory/catalog-model/Import/values/ChoicesSaved.value"
+import type { ChoicesSaved } from "@inventory/catalog-model/Import/values/ChoicesSaved.value"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import type * as Statement from "effect/sql/Statement"

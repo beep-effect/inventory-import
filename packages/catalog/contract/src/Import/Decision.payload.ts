@@ -10,7 +10,7 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import { RowId, rowIdPattern } from "../Catalog.id.ts"
+import { RowId, rowIdPattern } from "../values/RowId.id.ts"
 import { fields } from "../Staging/Staged.read.ts"
 import { emptyWhenLeftOut, nullAsNone } from "@inventory/kernel/Wire"
 

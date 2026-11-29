@@ -5,7 +5,7 @@
 import { forgetDraft, removedHere } from "./Draft.atoms.ts"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
 import { apiRuntime, invalidate, perKey } from "@inventory/client/Api"
-import type { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { toast } from "sonner"
 import { navigate } from "@inventory/ui/Route"

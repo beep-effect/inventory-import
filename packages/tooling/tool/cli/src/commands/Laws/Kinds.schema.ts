@@ -207,7 +207,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "one value object, the file named for it, with what is worked out of it",
     heldBy: words,
     importedBy: everyone,
-    exportedBy: ["model"],
+    exportedBy: words,
     folder: O.some("values")
   }),
   schema: Kind.make({
@@ -547,9 +547,7 @@ export const isVendored = (source: string): boolean => Str.startsWith("// Vendor
  *
  * @category constants
  */
-export const waiting: Readonly<Record<string, string>> = {
-  "packages/catalog/contract/src/Catalog.id.ts": "step 19"
-}
+export const waiting: Readonly<Record<string, string>> = {}
 
 /**
  * What the registry says of one file a layer holds.

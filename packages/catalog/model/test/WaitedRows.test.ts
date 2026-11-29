@@ -10,7 +10,7 @@ import {
   decisionFromFlags,
   RowDecisionFlags
 } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import {
   AlreadyImported,
   DraftBusy,

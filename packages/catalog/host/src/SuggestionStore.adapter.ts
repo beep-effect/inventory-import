@@ -5,7 +5,9 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import { identity } from "effect/Function"
-import { SuggestionId, RowId, ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import {
   SuggestionKind,
   SuggestionByKind,

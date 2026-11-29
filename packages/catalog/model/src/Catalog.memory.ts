@@ -11,7 +11,10 @@ import { StoredDecisions } from "./Import/values/StoredDecisions.value.ts"
 import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
 import { RowDecision, type DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
-import { type ConfirmId, ImportId, type ItemId, type UploadKey } from "@inventory/catalog-contract/Catalog.id"
+import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import {
   ChangedItem,
   type ChangeRecord,
@@ -79,7 +82,7 @@ import { AssistantLog } from "./Assistant/AssistantLog.port.ts"
 import type { CatalogPorts } from "./Catalog.ports.ts"
 import { plannedItems } from "./Confirm/Confirm.rules.ts"
 import { PlannedRow } from "./values/PlannedRow.value.ts"
-import { type ChoicesSaved } from "./Import/values/ChoicesSaved.value.ts"
+import type { ChoicesSaved } from "./Import/values/ChoicesSaved.value.ts"
 import {
   confirmClosed,
   type Confirmed,
@@ -115,7 +118,7 @@ import {
   withTakeBacks,
   sameColumn
 } from "./Import/Rematch.rules.ts"
-import { type ItemsAsRead } from "./Import/values/ItemsAsRead.value.ts"
+import type { ItemsAsRead } from "./Import/values/ItemsAsRead.value.ts"
 import { type StoreSuggestions, SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import { searchWords } from "./Item/ItemSearch.rules.ts"
 import { plural } from "./Words.rules.ts"

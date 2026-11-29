@@ -1,5 +1,5 @@
 import { emptyFacets } from "./support/catalog.ts"
-import { ItemId } from "@inventory/catalog-contract/Catalog.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 // One item's save, after the row that pressed it has left the screen. A save runs to its end whatever happens to its
 // row, so two things must outlive the row: that a save of the item is out (or the row that comes back offers Edit on
 // the revision the first save is about to move, and the second save is refused as "changed by someone else": their

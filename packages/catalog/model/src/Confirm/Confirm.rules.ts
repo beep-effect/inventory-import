@@ -2,7 +2,7 @@
 // thing not to break: the plan is the review's verdict and nothing else. A row is planned as ready only where the
 // review made an item for it, so the store can never be handed an item the screen refused.
 import { changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
-import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { decidedByNobody, decidedByPerson, maxReason } from "@inventory/catalog-contract/Import/Import.read"
 import { DisplayName } from "@inventory/kernel/Text"
 import * as A from "effect/Array"

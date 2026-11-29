@@ -2,7 +2,7 @@
 // rows are done than there are ("Saving 51,000 of 50,000 rows"), whatever the estimate did and however often a piece
 // was sent again.
 import { describe, expect, it } from "@effect/vitest"
-import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowsAbout, savedRows } from "@inventory/catalog-model/Staging/Upload.rules"
 import { progressOf, rowsOf, UploadState } from "@inventory/catalog-web/UploadMachine"
 import * as A from "effect/Array"

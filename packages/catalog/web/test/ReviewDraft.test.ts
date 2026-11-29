@@ -1,6 +1,7 @@
 import type { SaveAnswer } from "./support/catalog.ts"
 import { Suggestion, suggestedByRule } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { RowId, SuggestionId } from "@inventory/catalog-contract/Catalog.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { ItemFields, active } from "@inventory/catalog-contract/Item/Item.read"
 import * as BigDecimal from "effect/BigDecimal"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
@@ -27,7 +28,7 @@ import {
   decisionFromFlags,
   type SavedDecisions
 } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported } from "@inventory/catalog-contract/Import/Import.rejection"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"

@@ -3,7 +3,10 @@
 // The one thing not to break: nothing here says how it is stored. The D1 adapter is in `catalog-host`.
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
-import { ImportId, ConfirmId, ItemId, type UploadKey } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { Instant } from "@inventory/kernel/Text"
 import { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"

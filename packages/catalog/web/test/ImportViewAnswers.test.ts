@@ -1,6 +1,7 @@
 import type { SuggestAnswer } from "./support/catalog.ts"
 import { Suggestion, suggestedByRule } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { SuggestionId, RowId } from "@inventory/catalog-contract/Catalog.id"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { AnsweredBy } from "@inventory/catalog-contract/Answer/AnsweredBy.read"
 import * as A from "effect/Array"
 import { assertTrue } from "@effect/vitest/utils"

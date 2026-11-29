@@ -2,7 +2,8 @@
 // the plan has one row per item of the file, in the review's order, and its statuses add up to the review's.
 import { describe, expect, it } from "@effect/vitest"
 import { decisionFromFlags, rowId, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId, ItemId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { DecidedBy, maxReason } from "@inventory/catalog-contract/Import/Import.read"
 import { ConfirmPlan } from "@inventory/catalog-model/values/ConfirmPlan.value"
 import { confirmPlan } from "@inventory/catalog-model/Confirm/Confirm.rules"

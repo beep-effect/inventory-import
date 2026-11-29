@@ -10,7 +10,12 @@ import {
   RowDecisionFlags,
   SavedDecisions
 } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ConfirmId, ImportId, ItemId, RowId, SuggestionId, UploadKey } from "@inventory/catalog-contract/Catalog.id"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { DecidedBy, RowOutcome, TakeBackState } from "@inventory/catalog-contract/Import/Import.read"
 import { Category, Dimensions, Stocking, UnitCost, Uom } from "@inventory/catalog-contract/Item/Item.read"
 import { ColumnMatch, MappingChoice, UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"

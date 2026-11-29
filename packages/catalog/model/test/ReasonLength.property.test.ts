@@ -2,7 +2,7 @@
 // store can write. Cells are drawn from the staged cell's own schema, in every band of length up to its bound.
 import { describe, expect, it } from "@effect/vitest"
 import { StagedCell, type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { maxSaid, said } from "@inventory/catalog-model/Review/CellReading.rules"
 import { maxReason } from "@inventory/catalog-contract/Import/Import.read"
 import { ConfirmPlan } from "@inventory/catalog-model/values/ConfirmPlan.value"

@@ -13,7 +13,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import { personName } from "../internal/Described.ts"
-import { ItemId } from "../Catalog.id.ts"
+import { ItemId } from "../values/ItemId.id.ts"
 import { Instant } from "@inventory/kernel/Text"
 import { nullAsNone } from "@inventory/kernel/Wire"
 
