@@ -298,7 +298,7 @@ export const scripts = Effect.fn("Scripts.scripts")(function* (
     )
   }
   // Every file, code or not; one git still lists but the change deleted holds no place.
-  const listed = yield* committedFiles(() => true)
+  const listed = yield* committedFiles(Str.isNonEmpty)
   if (Result.isFailure(listed)) {
     return A.make(
       ScriptsFinding.cases.Refused.make({ broken: false }),

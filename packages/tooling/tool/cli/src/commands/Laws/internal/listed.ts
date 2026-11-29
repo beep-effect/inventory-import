@@ -199,9 +199,10 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
 }
 
 /**
- * The files git would commit that `keep` answers for, code or not, from the root, or what git said when it could not
- * list them. Every file, each ended by a zero byte, once each, and a tracked file gone from the folder passed over:
- * `codeFiles` says why.
+ * The files git would commit that `keep` answers for, from the root, or what git said when it could not list them.
+ * Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a quoted
+ * name is no file. Once each, though a merge holds a file at three stages. No pathspec either: a file in a folder
+ * nobody thought of is still listed. A tracked file gone from the folder is passed over.
  *
  * @category rules
  */
@@ -212,7 +213,7 @@ export const committedFiles = Effect.fn("listed.committedFiles")(function* (
   const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
   if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
   const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(git.stdout), (file) => Str.isNonEmpty(file) && keep(file)),
+    A.filter(Str.split("\0")(git.stdout), keep),
     (file) => repo.exists(repo.join(repo.root, file)),
     { concurrency: 1 }
   )
@@ -221,9 +222,7 @@ export const committedFiles = Effect.fn("listed.committedFiles")(function* (
 
 /**
  * The code files git would commit that `keep` answers for, from the root, or what git said when it could not list
- * them. Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
- * quoted name is no file. Once each, though a merge holds a file at three stages. No pathspec either: a code file in a
- * folder nobody thought of is still listed. A tracked file gone from the folder is passed over.
+ * them (`committedFiles`, kept to code).
  *
  * @category rules
  */
