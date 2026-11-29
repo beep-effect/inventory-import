@@ -15,6 +15,8 @@ import * as Str from "effect/String"
 import { describeCsv, describeRows } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import type { GridRow } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import { rowsAbout } from "@inventory/catalog-domain/Staging/Upload.rules"
@@ -36,7 +38,7 @@ export const readCsv = Effect.fn("readCsv")(function* (input: {
   readonly onProgress: (progress: ReadProgress) => void
   /** Characters per piece; tests vary it to prove pieces never change the result. */
   readonly pieceChars: number
-}) {
+}): Effect.fn.Return<SpreadsheetTable, FileProblem> {
   const report = input.onProgress
   const result = Csv.parseBytesInPiecesResult(input.bytes, {
     options: CsvReadOptions.default,

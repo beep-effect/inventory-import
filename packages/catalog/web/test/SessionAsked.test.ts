@@ -232,7 +232,7 @@ const page = (id: ImportId, who: typeof dana) => {
 }
 
 /** A page whose save of row 2 was refused for nobody signed in, so who is signed in is being asked again. */
-const askedAgain = Effect.fnUntraced(function* (id: ImportId) {
+const askedAgain = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<ReturnType<typeof page>, never> {
   const t = page(id, dana)
   // The review is drawn once its read has landed; a decision made before that is not the case here.
   yield* until("the review drawn", t.onScreen, 1_000)
@@ -367,7 +367,7 @@ describe("an import not found while it is open", () => {
     (t: ReturnType<typeof page>, times: number): Effect.Effect<void>
   } = dual(
     2,
-    Effect.fnUntraced(function* (t: ReturnType<typeof page>, times: number) {
+    Effect.fnUntraced(function* (t: ReturnType<typeof page>, times: number): Effect.fn.Return<void, never> {
       for (const _ of A.range(1, times)) {
         const before = t.session.times()
         yield* passes(60)

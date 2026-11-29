@@ -118,7 +118,10 @@ const opened = Effect.gen(function* () {
     for (const effect of stepped.effects) if (DraftEffect.$is("Send")(effect)) sends.push(effect)
   }
   /** The last save the draft asked for reaches the server; its answer reaches the draft when `arrives` is run. */
-  const taken = Effect.fnUntraced(function* () {
+  const taken = Effect.fnUntraced(function* (): Effect.fn.Return<
+    { readonly answer: SaveAnswer; readonly arrives: (lost: boolean) => void },
+    SaveRefusal
+  > {
     const expectedSome1 = A.last(sends)
     assertTrue(O.isSome(expectedSome1), "expected A.last(sends)")
     const send = expectedSome1.value
@@ -139,7 +142,7 @@ const opened = Effect.gen(function* () {
     }
   })
   /** The last save the draft asked for reaches the server; `lost`: its answer never comes back. */
-  const save = Effect.fnUntraced(function* (lost: boolean) {
+  const save = Effect.fnUntraced(function* (lost: boolean): Effect.fn.Return<SaveAnswer, SaveRefusal> {
     const { answer, arrives } = yield* taken()
     arrives(lost)
     return answer
@@ -154,7 +157,10 @@ const opened = Effect.gen(function* () {
     (row: string, decision: SavedDecisions[string]): Effect.Effect<SaveAnswer, SaveRefusal>
   } = dual(
     2,
-    Effect.fnUntraced(function* (row: string, decision: SavedDecisions[string]) {
+    Effect.fnUntraced(function* (
+      row: string,
+      decision: SavedDecisions[string]
+    ): Effect.fn.Return<SaveAnswer, SaveRefusal> {
       const now = yield* read
       return yield* imports
         .decide({

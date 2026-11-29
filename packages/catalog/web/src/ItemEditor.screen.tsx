@@ -45,6 +45,7 @@ import { invalidate } from "@inventory/client/Api"
 import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
 import { catalogApi } from "./Catalog.runtime.ts"
+import type { CatalogClient, Client } from "./Catalog.runtime.ts"
 import { itemsPage } from "./ItemsPage.screen.tsx"
 import { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
@@ -230,7 +231,13 @@ const editAgain = (input: {
 
 /** The request that saves one item, counted as out from when it is sent until it has answered or failed. */
 const sendEdit = (id: StoredItem["id"]) =>
-  Effect.fnUntraced(function* (save: ItemSave) {
+  Effect.fnUntraced(function* (
+    save: ItemSave
+  ): Effect.fn.Return<
+    StoredItem,
+    Effect.Error<ReturnType<Client["items"]["edit"]>>,
+    AtomRegistry.AtomRegistry | CatalogClient
+  > {
     const registry = yield* AtomRegistry.AtomRegistry
     const count = (by: number) =>
       registry.update(savesOut, (out) => {

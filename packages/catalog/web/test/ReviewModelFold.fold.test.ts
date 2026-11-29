@@ -318,12 +318,16 @@ const life = Import.ref(importId)
  * that holds nobody and answers no session: nothing here asks it.
  */
 const NobodyAsked = Layer.sync(SessionLookup, () => {
-  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* () {
-    return yield* NotSignedIn.make({ reason: "The fold reads no session." })
-  })
-  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* () {
-    return yield* Effect.succeedNone
-  })
+  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
+    function* (): Effect.fn.Return<never, NotSignedIn> {
+      return yield* NotSignedIn.make({ reason: "The fold reads no session." })
+    }
+  )
+  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
+    function* (): Effect.fn.Return<O.Option<never>, never> {
+      return yield* Effect.succeedNone
+    }
+  )
   return SessionLookup.of({ verdictOf, memberNow })
 })
 const story = Story.make(Catalog, {
@@ -627,7 +631,10 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     (row: string, options: RowActOptions): Effect.Effect<Extract<Sent, { readonly _tag: "Nothing" | "RowAct" }>>
   } = dual(
     2,
-    Effect.fnUntraced(function* (row: string, { actor, step, decision, screen }: RowActOptions) {
+    Effect.fnUntraced(function* (
+      row: string,
+      { actor, step, decision, screen }: RowActOptions
+    ): Effect.fn.Return<Extract<Sent, { readonly _tag: "Nothing" | "RowAct" }>, never> {
       as(actor)
       const texts = yield* regionTexts({ [row]: decision })
       const flags = texts[row]
@@ -877,7 +884,10 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     (parts: ReadonlyArray<Part>, options: GroupActOptions): Effect.Effect<Extract<Sent, { readonly _tag: "GroupAct" }>>
   } = dual(
     2,
-    Effect.fnUntraced(function* (parts: ReadonlyArray<Part>, { actor, step, screen }: GroupActOptions) {
+    Effect.fnUntraced(function* (
+      parts: ReadonlyArray<Part>,
+      { actor, step, screen }: GroupActOptions
+    ): Effect.fn.Return<Extract<Sent, { readonly _tag: "GroupAct" }>, S.SchemaError> {
       as(actor)
       const patch = yield* S.encodeEffect(GroupPatches)(A.map(parts, (part) => part.patch))
       const rows = yield* S.encodeEffect(GroupRows)(A.map(parts, (part) => part.rows))
@@ -1098,10 +1108,10 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
 type ModelSide = ReturnType<typeof modelSide>
 
 /** The instances of one reading, decoded: a row's flags as the region's decision, a group's texts as its parts. */
-const decoded = Effect.fnUntraced(function* (reading: Reading) {
+const decoded = Effect.fnUntraced(function* (reading: Reading): Effect.fn.Return<Instances, never> {
   const own = yield* Effect.forEach(
     R.toEntries(reading.rows),
-    Effect.fnUntraced(function* ([row, state]) {
+    Effect.fnUntraced(function* ([row, state]): Effect.fn.Return<O.Option<readonly [string, Own]>, never> {
       if (!RowState.guards.Decided(state)) return O.none<readonly [string, Own]>()
       const decision = yield* Effect.orDie(S.decodeEffect(Flags)(state.flags))
       return O.map(
@@ -1113,7 +1123,7 @@ const decoded = Effect.fnUntraced(function* (reading: Reading) {
   )
   const groups = yield* Effect.forEach(
     R.values(reading.groups),
-    Effect.fnUntraced(function* (state) {
+    Effect.fnUntraced(function* (state): Effect.fn.Return<O.Option<GroupUnit>, S.SchemaError> {
       if (!GroupState.guards.Decided(state)) return O.none<GroupUnit>()
       const patches = yield* S.decodeEffect(GroupPatches)(state.patch)
       const rows = yield* S.decodeEffect(GroupRows)(state.rows)
@@ -1132,7 +1142,10 @@ const apartFrom: {
   (reading: Reading, expected: Readonly<Record<string, string>>): Effect.Effect<ReadonlyArray<string>>
 } = dual(
   2,
-  Effect.fnUntraced(function* (reading: Reading, expected: Readonly<Record<string, string>>) {
+  Effect.fnUntraced(function* (
+    reading: Reading,
+    expected: Readonly<Record<string, string>>
+  ): Effect.fn.Return<ReadonlyArray<string>, never> {
     const instances = yield* decoded(reading)
     const folded = yield* regionTexts(fold(instances))
     const comparisons = A.map(A.dedupe([...R.keys(folded), ...R.keys(expected)]), (row) =>
@@ -1318,7 +1331,7 @@ const liveReview = (input: {
     (unit: Unit, options: SendOptions): Effect.Effect<Sent>
   } = dual(
     2,
-    Effect.fnUntraced(function* (unit: Unit, { actor, step, action, how }: SendOptions) {
+    Effect.fnUntraced(function* (unit: Unit, { actor, step, action, how }: SendOptions): Effect.fn.Return<Sent, never> {
       const after = (written: Written) => applyPatch(HashMap.get(decisions, written.row), written.patch)
       const sending =
         how.rows === "written"
@@ -1361,7 +1374,7 @@ const liveReview = (input: {
     (actor: Actor, options: PressOptions): Effect.Effect<Pressed>
   } = dual(
     2,
-    Effect.fnUntraced(function* (actor: Actor, { action, how }: PressOptions) {
+    Effect.fnUntraced(function* (actor: Actor, { action, how }: PressOptions): Effect.fn.Return<Pressed, never> {
       const shown = look()
       const person = personOf(actor)
       const step = `press-${presses}`
@@ -1412,7 +1425,7 @@ const liveReview = (input: {
       } else if (action.type === "redo") {
         yield* O.match(O.all([A.last(person.redo), A.last(person.steps.redo)]), {
           onNone: () => Effect.void,
-          onSome: Effect.fnUntraced(function* ([back, mirror]) {
+          onSome: Effect.fnUntraced(function* ([back, mirror]): Effect.fn.Return<void, never> {
             const answer = stands(rowsOf(mirror), back.expect)
             const out = actOn({ undo: [], redo: [mirror] }, action)
             // A redo is a new act. "same": the undone unit's own rows and patches, on the decisions as they are now.
@@ -1503,7 +1516,10 @@ const verdict: {
   ): Effect.Effect<ReadonlyArray<string>, StoryFailure>
 } = dual(
   2,
-  Effect.fnUntraced(function* (side: ModelSide, expected: ReadonlyArray<O.Option<Readonly<Record<string, string>>>>) {
+  Effect.fnUntraced(function* (
+    side: ModelSide,
+    expected: ReadonlyArray<O.Option<Readonly<Record<string, string>>>>
+  ): Effect.fn.Return<ReadonlyArray<string>, StoryFailure> {
     yield* story(...side.steps)
     expect(side.readings.length).toBe(expected.length)
     const apart = yield* Effect.forEach(
@@ -1852,7 +1868,10 @@ const walk: {
   (table: StagedTable, options: WalkOptions): Effect.Effect<Walked, StoryFailure>
 } = dual(
   2,
-  Effect.fnUntraced(function* (table: StagedTable, { picks, people, touching }: WalkOptions) {
+  Effect.fnUntraced(function* (
+    table: StagedTable,
+    { picks, people, touching }: WalkOptions
+  ): Effect.fn.Return<Walked, StoryFailure> {
     const screen = messy(table)
     // With rule fixes in force a review starts with no decision, as every row of the model does.
     expect(screen.first).toEqual({})
@@ -1883,7 +1902,7 @@ const walk: {
       const press = pressFor(pick, live.history(actor), live.look().views, following ? last.rows : [])
       yield* O.match(press, {
         onNone: () => Effect.void,
-        onSome: Effect.fnUntraced(function* (selected) {
+        onSome: Effect.fnUntraced(function* (selected): Effect.fn.Return<void, never> {
           const { kind, sent, answer, undid, rows } = yield* live.press(actor, {
             action: selected,
             how: howFor(pick, people)
@@ -2208,7 +2227,10 @@ const twoOn: {
   (rows: ReadonlyArray<ReviewRow>, options: TwoScreenOptions): Effect.Effect<TwoScreenResult, StoryFailure>
 } = dual(
   2,
-  Effect.fnUntraced(function* (rows: ReadonlyArray<ReviewRow>, { presses, how, touching }: TwoScreenOptions) {
+  Effect.fnUntraced(function* (
+    rows: ReadonlyArray<ReviewRow>,
+    { presses, how, touching }: TwoScreenOptions
+  ): Effect.fn.Return<TwoScreenResult, StoryFailure> {
     const side = modelSide({ rows: rows.length, rowIds: A.map(rows, (row) => row.id), first: dana })
     const live = liveReview({ side, rows: () => rows, recheck: O.none(), touching })
     for (const [actor, action] of presses) yield* live.press(actor, { action, how })

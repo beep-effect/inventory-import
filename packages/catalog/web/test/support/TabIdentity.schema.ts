@@ -9,6 +9,6 @@ export class TabIdentity extends S.Opaque<TabIdentity, { readonly brand: unique 
 ) {}
 export declare namespace TabIdentity {
   export interface Encoded {
-    readonly value: string
+    readonly value?: string
   }
 }

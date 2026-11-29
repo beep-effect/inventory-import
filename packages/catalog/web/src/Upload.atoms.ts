@@ -235,7 +235,10 @@ const program: {
   (request: ReadRequest, options: UploadProgramOptions): Effect.Effect<Finished, UploadError>
 } = dual(
   2,
-  Effect.fn("upload.program")(function* (request: ReadRequest, { registry, client, startedAs }: UploadProgramOptions) {
+  Effect.fn("upload.program")(function* (
+    request: ReadRequest,
+    { registry, client, startedAs }: UploadProgramOptions
+  ): Effect.fn.Return<Finished, UploadError> {
     const fileName = request.file.name
     const mine = asStarter({ registry, startedAs })
     const begun = yield* Deferred.make<{
@@ -251,11 +254,14 @@ const program: {
     // here: the observer in `start` turns whatever ended it into a sentence.
     const handle = (message: ReadMessage): Effect.Effect<void, UploadError> =>
       ReadMessage.$match(message, {
-        Progress: Effect.fn("Upload.progress")(function* (progress) {
+        Progress: Effect.fn("Upload.progress")(function* (progress): Effect.fn.Return<void, never> {
           const read = yield* S.decodeEffect(ReaderProgress)(progress).pipe(Effect.orDie)
           set(registry, UploadState.cases.Reading.make({ fileName, rowsRead: read.rowsRead, rows: rowsOf(read) }))
         }),
-        Head: Effect.fn("Upload.head")(function* (message) {
+        Head: Effect.fn("Upload.head")(function* (message): Effect.fn.Return<
+          void,
+          FileProblem | LeftBehind | Refused<"beginUpload">
+        > {
           // The head crossed in its schema's encoded form; decode once after structured clone, as for chunks.
           const read = yield* decodeHead(message.head).pipe(Effect.orDie)
           const workbook = yield* S.decodeEffect(ReaderWorkbook)(message.workbook).pipe(Effect.orDie)
@@ -283,7 +289,10 @@ const program: {
           set(registry, UploadState.cases.Saving.make({ fileName, uploadId: id, rowsSaved: 0, rows }))
           yield* Deferred.succeed(begun, { id, sizes: message.chunkSizes, head: read, workbook })
         }),
-        Chunk: Effect.fn("Upload.chunk")(function* (message) {
+        Chunk: Effect.fn("Upload.chunk")(function* (message): Effect.fn.Return<
+          void,
+          FileProblem | LeftBehind | Refused<"putChunk">
+        > {
           // The rows crossed the threads in the wire's form (protocol.ts): decoded once here. Our own reader made
           // them, so rows that do not decode are a defect, not the file's problem.
           const decoded = yield* decodeChunk(message.rows).pipe(Effect.orDie)
