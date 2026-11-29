@@ -83,7 +83,8 @@ passed (137 of 137 tasks). Not checked: anything on screen, since nothing a pers
   `__tests__/` folder or named `*.test.*` or `*.spec.*`; a **configuration file** is one named `*.config.*`; the
   **vendored ui components** are `packages/ui/src/components/` and `packages/ui/src/hooks/`. Everything else is a
   source module, `vitest.shared.ts`, the `.d.ts` files and the scripts among them. The directives that may come
-  before a header are `// @ts-…`, `// oxlint-…`, `// eslint-…` and `/// <reference …>`.
+  before a header are `// @ts-…`, `// oxlint-…`, `// eslint-…` and `/// <reference …>`. Benjamin confirmed this scope, and I1 as SF-10
+  after SF-5, on 2026-11-29 ("idiom rules, round two" in the decision log).
 
 ## How the sweep reads a place
 
