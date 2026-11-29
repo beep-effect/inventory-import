@@ -55,7 +55,8 @@
     },
     // The search of the whole model: the same blocks and the model that joins them, every other block it can come to
     // import, named by its ending (views, queries, projections, streams, policies, sagas, external systems, Apis,
-    // middleware, request contexts, rewrites, compactions and the schemas they share), its own test, and the lock file
+    // middleware, request contexts, rewrites, compactions and the schemas they share), the port a projection's Layer
+    // writes through and its in-memory twin (`Item/ItemRowStore`), its own test, and the lock file
     // that keeps the rules as written. `bun run beep laws model-inputs` walks the relative imports of the model and
     // its Api, and of every code file of the package these inputs read (its own test), and fails on a file no input
     // here reads, so this list cannot fall behind the model.
@@ -75,6 +76,7 @@
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.model.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
+        "src/Item/ItemRowStore.{port,memory}.ts",
         "src/Actor/**",
         "test/**/*.verify.test.ts",
         "test/session.ts",
@@ -111,6 +113,7 @@
         "src/**/*.decision.ts",
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
+        "src/Item/ItemRowStore.{port,memory}.ts",
         "src/Actor/**",
         "test/proving.ts",
         "$TURBO_ROOT$/packages/kernel/package.json",
@@ -147,6 +150,7 @@
         "src/**/*.decision.ts",
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
+        "src/Item/ItemRowStore.{port,memory}.ts",
         "src/Actor/**",
         "test/proving.ts",
         "$TURBO_ROOT$/packages/kernel/package.json",
