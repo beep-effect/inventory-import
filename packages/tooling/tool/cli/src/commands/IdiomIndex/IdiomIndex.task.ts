@@ -23,12 +23,22 @@ import type { IdiomIndexDirectory, IdiomIndexFile } from "./IdiomIndex.schema.ts
 
 const byFile: Order.Order<IdiomIndexDrift> = Order.mapInput(Order.String, (drift: IdiomIndexDrift) => drift.file)
 
+const openIndexFolder = Effect.fn("IdiomIndex.openIndexFolder")(function* (
+  self: IdiomIndexDirectory
+): Effect.fn.Return<
+  { readonly fs: FileSystem.FileSystem; readonly path: Path.Path; readonly absolute: string },
+  never,
+  FileSystem.FileSystem | Path.Path
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  return { fs, path, absolute: path.join(self.repoRoot, self.directory) }
+})
+
 const committedMarkdown = Effect.fn("IdiomIndex.committedMarkdown")(function* (
   self: IdiomIndexDirectory
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, FileSystem.FileSystem | Path.Path> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const absolute = path.join(self.repoRoot, self.directory)
+  const { fs, absolute } = yield* openIndexFolder(self)
   const exists = yield* fs.exists(absolute).pipe(mapFileError(`could not stat ${self.directory}`))
   if (!exists) {
     return A.empty<string>()
@@ -67,9 +77,7 @@ export const diffIdiomIndexDirectory: {
     self: IdiomIndexDirectory,
     files: ReadonlyArray<IdiomIndexFile>
   ): Effect.fn.Return<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path> {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const absolute = path.join(self.repoRoot, self.directory)
+    const { fs, path, absolute } = yield* openIndexFolder(self)
     const committed = yield* committedMarkdown(self)
     const generatedNames = HashSet.fromIterable(A.map(files, (file) => file.file))
     const generatedDrift = yield* Effect.forEach(
@@ -124,9 +132,7 @@ export const writeIdiomIndexDirectory: {
     self: IdiomIndexDirectory,
     files: ReadonlyArray<IdiomIndexFile>
   ): Effect.fn.Return<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path> {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const absolute = path.join(self.repoRoot, self.directory)
+    const { fs, path, absolute } = yield* openIndexFolder(self)
     const drift = yield* diffIdiomIndexDirectory(self, files)
     yield* fs.makeDirectory(absolute, { recursive: true }).pipe(mapFileError(`could not create ${self.directory}`))
     const extra = A.filter(drift, (entry) => entry.change === "extra")
