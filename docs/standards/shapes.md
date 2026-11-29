@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Service and generator shapes
-description: A service's shape is a named interface and its layers name each member; every Effect.fn generator states its return type; every named generator of two values or more is dual; each held by a law whose ledger only falls.
+description: A service's shape is a named interface and its layers name each member; every Effect.fn generator states its return type; every named generator, and every plain function named at module scope, of two values or more is dual; each held by a law whose ledger only falls.
 tags: [effect, engineering]
 status: draft
 ---
@@ -22,6 +22,13 @@ arguments. Every layer that builds `X` (`Layer.effect`, `Layer.succeed`, `Layer.
 `Answerer.off`, a memory layer, a test's layer) writes each member as its own `const member: XShape["member"] = …`
 and ends `return X.of({ member, … })`, with shorthand properties only and no logic inside `X.of(…)`. A layer of plain
 values that needs no Effect is `Layer.sync(X, () => { … })`, so its members are named inside it.
+
+An API group's endpoints, the object the app hands to `handlers.handleAll(…)`, are named the same way, with no
+service and no shape of their own: the group is an `Effect.gen` value, named `…Endpoints`, that names each endpoint
+`const list = Effect.fn("items.list")(…)` and ends `return { list, page, … }` with shorthand properties only. Its
+contract is the group's HttpApi contract, which `handleAll` holds it to. A helper that builds some of a service's
+members (its return type is `XShape` or a `Pick` of it) follows the layer's rule: each member a `const m: XShape["m"]`,
+ending `return { m, … }` with shorthand properties only. (Rounds eight and nine, 2026-11-29.)
 
 ```ts
 export interface AnswererShape {
@@ -58,7 +65,9 @@ export const AnswererOpenRouter = Layer.effect(
 Check: `bun run beep laws service-shape` (`service-shape:check`, in `bun run check`) refuses a service whose second type
 argument is not the interface `XShape` of its own file, a layer whose service is not built by `X.of({ … })`, and a
 member of it that is not shorthand for a `const` typed `XShape["member"]`. A layer it cannot follow (a service made
-by a helper, `Layer.effect(X, Effect.map(…))`) is not read.
+by a helper, `Layer.effect(X, Effect.map(…))`) is not read. It also refuses a function whose return type is `XShape` or a `Pick` of it
+that does not end `return { m, … }` in shorthand, and an `Effect.fn` or `Effect.fnUntraced` written inline in the
+object a `const …Endpoints = Effect.gen(…)` returns or in the one handed to `handleAll`.
 
 ## SH-2. Every generator states its return type
 
@@ -78,7 +87,7 @@ export const pageOf = Effect.fn("Items.pageOf")(function* (
 Check: `bun run beep laws fn-return` (`fn-return:check`) refuses a generator handed to `Effect.fn` or
 `Effect.fnUntraced` whose return type is not `Effect.fn.Return<…>`. A function that is not a generator is not read.
 
-## SH-3. Every named generator of two values or more is dual
+## SH-3. Every named generator, and every named function at module scope, of two values or more is dual
 
 A generator given a name (a `const`, or a service member through SH-1's `const`) that takes two values or more is
 `dual`, whatever its values are called, so it can be piped. The first value is the one it acts on (`self` in a
@@ -98,8 +107,25 @@ export const markRow: {
 )
 ```
 
-Check: `bun run beep laws dual` (`dual:check`) holds this with the older rule on helpers that name their subject
-`self`, `cause`, `error` or `input`. Both keep no ledger: goals/shape-rules emptied and deleted them.
+The same holds for a plain function given a name at module scope (`function f(a, b)`, `const f = (a, b) => …`,
+`const f = function (a, b) {…}`), exported or not, in tests too, whatever its values are called (2026-11-29, [dual,
+widened](../../explorations/ideal-architecture/decisions/2026-11-29-dual-every-named-helper.md)): `servedIn(edge,
+answer, dispose)` passed the law before, because none of its values had a subject's name. Three values are
+`dual(3, …)`, the subject first. Left out: a React hook (`use` and a capital), whose data-last form would call it from
+the function it returns; a function declared inside another function's body; and a `const` with a type of its own,
+which that type orders.
+
+```ts
+const servedIn: {
+  <R>(answer: Answer<R>, dispose: Effect.Effect<void>): <ER>(edge: Edge<R, ER>) => Served
+  <R, ER>(edge: Edge<R, ER>, answer: Answer<R>, dispose: Effect.Effect<void>): Served
+} = dual(3, <R, ER>(edge: Edge<R, ER>, answer: Answer<R>, dispose: Effect.Effect<void>): Served => …)
+```
+
+Check: `bun run beep laws dual` (`dual:check`) holds this with three readers: the older rule on helpers that name
+their subject `self`, `cause`, `error` or `input`, R3's named generators, and the widened rule's plain functions. The
+first two keep no ledger: goals/shape-rules emptied and deleted them. The widened rule's ledger
+(`packages/tooling/tool/cli/ledgers/dual.json`) only falls until goals/dual-everywhere deletes it.
 
 ## The laws' lists
 
