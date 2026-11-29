@@ -7,8 +7,8 @@
  * (`focusGroup`, for the group's `useId`): its roving tab stop, whether Shift+Tab is leaving it and how many items can
  * take the focus are atoms of that group, and each item is a part of it made for the item's `useId` (`itemOf`), whose
  * ref callback files the item with its group while its element is on screen, where upstream had a layout effect. Every
- * ref callback is kept for the caller's ref (`keepOne`): the same function while a draw hands the same ref, a new one
- * when it hands another, so React moves the element to it in the commit. What else a ref needs from the latest draw
+ * ref callback is held by an atom for the part and the caller's ref (`drawnRefs`, `refKey`): the same function while a
+ * draw hands the same ref, a new one when it hands another, so React moves the element to it in the commit. What else a ref needs from the latest draw
  * (the Escape handlers, the item's `disabled`) is in the part's box, which the draw writes; a draw that changes an
  * item's `disabled` asks for a microtask that re-counts the group. This stands in place of Radix's internal
  * `useComposedRefs`.
@@ -49,7 +49,7 @@ import type {
 import { createPortal } from "react-dom"
 
 import { Button } from "@inventory/ui/components/button"
-import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+import { drawnRefs, keepOne, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 
 const ROOT_NAME = "ActionBar"
@@ -165,17 +165,13 @@ interface EscapeHandlers {
 interface Bar {
   /** Writes the box the document's listener reads. */
   readonly draw: (drawn: EscapeHandlers) => void
-  /**
-   * The root's ref callback for the caller's ref: the same function while the caller hands the same ref, a new one
-   * when it hands another, so React moves the element to it in the commit, as with upstream's composed ref.
-   */
+  /** What the root's ref does with its element, given to the caller's ref (held by `rootRefs`). */
   readonly onScreen: (userRef: Ref<RootElement> | undefined) => RefCallback<RootElement>
   readonly keepContext: Keep<ActionBarContextValue>
 }
 
 function makeBar(): Bar {
   const drawn = MutableRef.make<EscapeHandlers>({ onEscapeKeyDown: undefined, onOpenChange: undefined })
-  const keepOnScreen = keepOne<RefCallback<RootElement>>()
   const onScreenFor =
     (userRef: Ref<RootElement> | undefined): RefCallback<RootElement> =>
     (node) => {
@@ -202,7 +198,7 @@ function makeBar(): Bar {
     }
   return {
     draw: (next) => MutableRef.set(drawn, next),
-    onScreen: (userRef) => keepOnScreen([userRef], () => onScreenFor(userRef)),
+    onScreen: onScreenFor,
     keepContext: keepOne()
   }
 }
@@ -214,6 +210,14 @@ function makeBar(): Bar {
 const actionBarInstance = Atom.family((_instance: string) =>
   Atom.readable((): Bar => makeBar()).pipe(Atom.setIdleTTL("1 second"))
 )
+
+/**
+ * The ref callbacks of the bars' roots and of the items, held by atoms for the part (its `useId`) and the caller's ref
+ * (`refKey`): the same function while the caller hands the same ref, a new one when it hands another, so React moves
+ * the element to it in the commit, as with upstream's composed ref.
+ */
+const rootRefs = drawnRefs<RootElement>("1 second")
+const itemRefs = drawnRefs<ItemElement>("1 second")
 
 /** Which item of one group takes the focus when the group is tabbed into (its `useId`): none until one is focused. */
 const groupTabStop = Atom.family((_group: string) => Atom.make<string | null>(null).pipe(Atom.setIdleTTL("1 second")))
@@ -233,10 +237,7 @@ interface ItemDrawn {
 interface ItemPart {
   /** Writes the box, and asks for the group's settle when the item changed. Nothing else is written during the draw. */
   readonly draw: (drawn: ItemDrawn) => void
-  /**
-   * Files the item with its group while its element is on screen, and gives the element to the caller's ref: the same
-   * function while the caller hands the same ref, a new one when it hands another (as `Bar.onScreen`).
-   */
+  /** Files the item with its group while its element is on screen, and gives it to the caller's ref (`itemRefs`). */
   readonly refFor: (userRef: Ref<ItemElement> | undefined) => RefCallback<ItemElement>
 }
 
@@ -281,7 +282,6 @@ function makeGroup(id: string, registry: AtomRegistry.AtomRegistry): FocusGroup 
 
   const makeItem = (itemId: string): ItemPart => {
     const drawn = MutableRef.make<ItemDrawn>({ disabled: false })
-    const keepRef = keepOne<RefCallback<ItemElement>>()
     const refWith =
       (userRef: Ref<ItemElement> | undefined): RefCallback<ItemElement> =>
       (node) => {
@@ -305,7 +305,7 @@ function makeGroup(id: string, registry: AtomRegistry.AtomRegistry): FocusGroup 
         MutableRef.set(drawn, next)
         if (before.disabled !== next.disabled) settle()
       },
-      refFor: (userRef) => keepRef([userRef], () => refWith(userRef))
+      refFor: refWith
     }
   }
 
@@ -380,8 +380,11 @@ function ActionBar(props: ActionBarProps) {
     ...rootProps
   } = props
 
-  const bar = useAtomValue(actionBarInstance(useId()))
+  const instance = useId()
+  const bar = useAtomValue(actionBarInstance(instance))
   bar.draw({ onEscapeKeyDown, onOpenChange })
+  const rootRef = useAtomValue(rootRefs(refKey([instance, ref])))
+  rootRef.draw(bar.onScreen(ref))
 
   const dir = DirectionPrimitive.useDirection(dirProp)
 
@@ -413,7 +416,7 @@ function ActionBar(props: ActionBarProps) {
           data-orientation={orientation}
           dir={dir}
           {...rootProps}
-          ref={bar.onScreen(ref)}
+          ref={rootRef.ref}
           className={cn(
             // Local patch: this project's radius, and on a phone the bar wraps inside the screen instead of running off it.
             "fixed z-50 max-w-[calc(100vw-1rem)] animate-in rounded-lg border bg-card duration-250 fade-in-0 outline-none zoom-in-95 [animation-timing-function:cubic-bezier(0.16,1,0.3,1)] data-[side=bottom]:slide-in-from-bottom-4 data-[side=top]:slide-in-from-top-4 motion-reduce:animate-none motion-reduce:transition-none",
@@ -560,6 +563,8 @@ function ActionBarItem(props: ActionBarItemProps) {
   const itemId = useId()
   const isTabStop = tabStopId === itemId
   const part = useAtomValue(group.itemOf(itemId))
+  const itemRef = useAtomValue(itemRefs(refKey([itemId, ref])))
+  itemRef.draw(part.refFor(ref))
   part.draw({ disabled: disabled === true })
 
   const onClick = (event: ReactMouseEvent<ItemElement>) => {
@@ -665,7 +670,7 @@ function ActionBarItem(props: ActionBarItemProps) {
       tabIndex={isTabStop ? 0 : -1}
       {...itemProps}
       className={cn(orientation === "vertical" && "w-full", className)}
-      ref={part.refFor(ref)}
+      ref={itemRef.ref}
       onClick={onClick}
       onFocus={onFocus}
       onKeyDown={onKeyDown}

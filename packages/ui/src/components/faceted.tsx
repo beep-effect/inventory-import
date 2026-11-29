@@ -32,7 +32,7 @@ import {
   CommandList,
   CommandSeparator
 } from "@inventory/ui/components/command"
-import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { ChevronDown, SearchIcon, Check } from "lucide-react"
 
@@ -351,28 +351,16 @@ function followActiveItem(input: HTMLInputElement | null) {
 }
 
 /**
- * One input on screen, and its ref callback, made again only when the caller hands another ref, as React's own
- * composition did: the same function in every draw that hands the same ref, which hands the node to that ref and
- * follows the active item.
+ * One input's ref callback, held by an atom for the input (its `useId`) and the caller's ref (`refKey`): the same
+ * function while the caller hands the same ref, a new one when it hands another, as React's own composition did. It
+ * hands the node to that ref and follows the active item.
  */
-interface InputKept {
-  readonly refFor: (theirs: Ref<HTMLInputElement> | undefined) => RefCallback<HTMLInputElement>
-}
-
-/** An input's `InputKept`, made for each instance (its `useId`) and let go when the input goes. */
-const facetedInput = Atom.family((_instance: string) =>
-  Atom.readable((): InputKept => {
-    const keep = keepOne<RefCallback<HTMLInputElement>>()
-    return {
-      refFor: (theirs) =>
-        keep([theirs], () => (theirs === undefined ? followActiveItem : composeRefs(theirs, followActiveItem)))
-    }
-  }).pipe(Atom.setIdleTTL(0))
-)
+const inputRefs = drawnRefs<HTMLInputElement>(0)
 
 function FacetedInput({ variant = "default", className, ref, ...props }: FacetedInputProps) {
   const instance = useId()
-  const inputRef = useAtomValue(facetedInput(instance)).refFor(ref)
+  const input = useAtomValue(inputRefs(refKey([instance, ref])))
+  input.draw(ref === undefined ? followActiveItem : composeRefs(ref, followActiveItem))
 
   if (variant === "line") {
     return (
@@ -383,7 +371,7 @@ function FacetedInput({ variant = "default", className, ref, ...props }: Faceted
       >
         <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
         <CommandPrimitive.Input
-          ref={inputRef}
+          ref={input.ref}
           data-slot="faceted-input"
           className={cn(
             "h-full w-full bg-transparent text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
@@ -395,7 +383,7 @@ function FacetedInput({ variant = "default", className, ref, ...props }: Faceted
     )
   }
 
-  return <CommandInput ref={inputRef} data-slot="faceted-input" className={className} {...props} />
+  return <CommandInput ref={input.ref} data-slot="faceted-input" className={className} {...props} />
 }
 
 function FacetedList({ ...props }: ComponentProps<typeof CommandList>) {
