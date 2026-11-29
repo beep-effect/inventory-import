@@ -78,7 +78,7 @@ export declare namespace SomeStruct {
 and gets R5's namespace. The brand is a type, so what is decoded and encoded stays the same.
 But an object literal no longer type-checks as `X`, so every place that builds one writes `X.make({…})`. `make` is
 not free: it copies the object, drops a key the schema does not know and throws when a check fails, so it is
-`X.make({…}, { disableChecks: true })` where the data is not validated yet ("round three").
+`X.make({…}, { disableChecks: true })` where the data is not validated yet ("round four").
 A schema SF-9 makes an `S.Class` or `S.TaggedClass` (instance members, an `.extend` chain, a stored entity) stays
 one.
 
@@ -141,7 +141,7 @@ on every class. It does not ask for the namespace, and nothing counts it.
 
 ## Answered, Benjamin's
 
-Answered on 2026-11-29 ("shape rules, round one", "round two" and "round three" in the decision log). He chose the
+Answered on 2026-11-29 ("shape rules, round one" to "round four" in the decision log). He chose the
 recommendation each time.
 
 - **R6 covers named structs only**: the 307 `const X = S.Struct(…)` and `S.TaggedStruct(…)`. A nested struct

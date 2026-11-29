@@ -52,10 +52,10 @@
   "packages/catalog/web/test/UploadOwner.test.ts": 1,
   "packages/catalog/web/test/support/catalog.ts": 1,
   "packages/infra/src/InfraStage.service.ts": 1,
-  "packages/ontology/src/Reason.service.ts": 1,
   "packages/tooling/tool/cli/src/Repo.service.ts": 2,
   "packages/tooling/tool/cli/src/commands/Infra/Workstation.service.ts": 2,
   "packages/tooling/tool/cli/src/commands/Mutants/Vitest.service.ts": 2,
+  "packages/usage/contract/src/Allowance/ModelAllowance.port.ts": 1,
   "packages/usage/model/test/inProcess.ts": 1,
   "packages/usage/model/test/session.ts": 8
 }

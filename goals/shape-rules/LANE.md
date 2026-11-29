@@ -26,7 +26,7 @@ subject), `schema-types:check` (R4, R5), `opaque-structs:check` (R6). The lane i
    annotation it had; `.annotate({ identifier, description })` stays as written) with R5's namespace. Its
    `export type X = typeof X.Type` line goes. Every object literal that was an `X` becomes `X.make({…})`: the
    type-check finds them, in other packages too. `make` copies its input, drops a key the schema does not know and
-   throws when a check fails, so (Benjamin, "round three") write `X.make({…}, { disableChecks: true })` wherever the
+   throws when a check fails, so (Benjamin, "round four") write `X.make({…}, { disableChecks: true })` wherever the
    data is not validated yet (staging, a file's cells, typed text, a request checked on encode), and plain `X.make`
    only on decoded or constant data. A struct whose identity a screen relies on (one compared with `===`, or a React
    prop redrawn only when it is a new object) is not converted: list it in the hand-back.

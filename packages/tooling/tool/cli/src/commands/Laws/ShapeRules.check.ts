@@ -29,7 +29,7 @@ import { shapesLeftOut } from "./Shapes.check.ts"
 
 /**
  * R1's exceptions: a layer whose service is a value it does not make, so `X.of({ member, … })` has nothing to name.
- * Adding one is Benjamin's decision ("shape rules, round three").
+ * Adding one is Benjamin's decision ("shape rules, round four").
  */
 export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
   {
@@ -58,7 +58,7 @@ const patchTest = (path: string, places: number): ListedException => ({
 
 /**
  * R6's exceptions: a struct that cannot be an Opaque class without changing what the code does. Adding one is
- * Benjamin's decision ("shape rules, round three").
+ * Benjamin's decision ("shape rules, round four").
  */
 export const opaqueStructsExceptions: ReadonlyArray<ListedException> = [
   patchTest("03-a-schemas-own-guards/Exact.aggregate.ts", 1),

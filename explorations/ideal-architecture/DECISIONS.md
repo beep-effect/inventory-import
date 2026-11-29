@@ -2714,7 +2714,7 @@ time.
 
 Reverse: headers, have `module-headers:check` stop requiring a header where there is none. `@since`, add it to the
 law's form and to every header with a script. `""`, take the literal out of `empty-checks:check`.
-### 2026-11-29 — shape rules, round three: what `X.make` costs, the exceptions, the drift test's reach
+### 2026-11-29 — shape rules, round four: what `X.make` costs, the exceptions, the drift test's reach
 
 Question: the first lanes of the shape-rules sweep found that R6 is not only a type. `X.make` copies the object,
 drops a key the schema does not know, and throws when a check fails, where an object literal did none of these.
