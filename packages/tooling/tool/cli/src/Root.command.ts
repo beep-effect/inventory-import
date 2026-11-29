@@ -15,6 +15,7 @@ import { mutantsCommand } from "./commands/Mutants/Mutants.command.ts"
 import { patchesCommand } from "./commands/Patches/Patches.command.ts"
 import { qualityCommand } from "./commands/Quality/Quality.command.ts"
 import { releaseCommand } from "./commands/Release/Release.command.ts"
+import { schemaIdiomsCommand } from "./commands/SchemaIdioms/SchemaIdioms.command.ts"
 import { scratchCommand } from "./commands/Scratch/Scratch.command.ts"
 import { vendorCommand } from "./commands/Vendor/Vendor.command.ts"
 import { versionSyncCommand } from "./commands/VersionSync/VersionSync.command.ts"
@@ -37,6 +38,7 @@ export const rootCommand = Command.make("beep").pipe(
     patchesCommand,
     qualityCommand,
     releaseCommand,
+    schemaIdiomsCommand,
     scratchCommand,
     vendorCommand,
     versionSyncCommand

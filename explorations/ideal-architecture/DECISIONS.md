@@ -2422,8 +2422,9 @@ They are copied again as they stand at `2fb6ca05b3a` (`.agents/skills/README.md`
 
 1. **How does the hook's tooling come over?** Answer: "Native port, all of it (Recommended)". I chose; the agent
    recommended the same. `hint`, the hook's program, `index` and `lookup` are written into this repository's CLI in
-   its own form (its file endings, its `Repo` service, Effect's own digest), `ts-morph` is a development dependency
-   of the CLI, and the index is generated here from the installed effect and checked against it. Every
+   its own form (its file endings, its `Repo` service, Effect's own digest), `ts-morph` is a dependency of the CLI
+   alone (the option said a development dependency; `laws boundaries` keeps those for tests, and the index generator
+   imports it from `src`, so it sits beside `oxc-parser`), and the index is generated here from the installed effect and checked against it. Every
    `bun run beep schema-idioms` line the skills name runs here. Rejected: vendoring the folder as it stands through
    `beep vendor`, which stays comparable with beep-effect but brings `@beep/repo-cli-kit`, `@beep/repo-utils` and
    `@beep/schema/Sha256` with it; porting the hint and the hook alone with a copied index, which goes stale at the

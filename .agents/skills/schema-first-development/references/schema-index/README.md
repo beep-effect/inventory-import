@@ -4,7 +4,7 @@ Generated from effect 4.1.7 by `bun run beep schema-idioms index --write`. Do no
 
 What the installed `effect/Schema` ships, grouped by the wire (encoded) type a schema reads, so a field that arrives as a number is one lookup: `bun run beep schema-idioms lookup number`. Topics: `string`, `number`, `bigint`, `date`, `other`, `collections`, `constructors`, `getters`.
 
-`bun run beep schema-idioms index --check` fails when these files differ from what the installed effect would generate, and the repo-cli test `schema-idioms-index.test.ts` makes the same comparison. No CI lane runs `--check` itself: after an Effect bump, run `bun run beep schema-idioms index --write` and commit the result.
+`bun run beep schema-idioms index --check` fails when these files differ from what the installed effect would generate, and the repo-cli test `SchemaIdiomsIndex.test.ts` makes the same comparison. No CI lane runs `--check` itself: after an Effect bump, run `bun run beep schema-idioms index --write` and commit the result.
 
 | Slice | Entries | Holds |
 | --- | --- | --- |
