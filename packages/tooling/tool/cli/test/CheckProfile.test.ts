@@ -361,6 +361,51 @@ layer(here)("on this repository", (it) => {
       }
     })
   )
+  it.effect("the two reviewers run on the review, where a draft is kept and sign-in, not on the ontology", () =>
+    Effect.gen(function* () {
+      for (const file of [
+        "packages/review/src/ReviewDraft.rules.ts",
+        "packages/catalog/host/src/ImportStore.adapter.ts",
+        "apps/inventory/migrations/0001_init.sql",
+        "packages/access/host/src/Auth.config.ts",
+        "packages/foundation/primitive/types/src/index.ts"
+      ]) {
+        const answer = yield* decide("two-reviewers", [file])
+        expect(answer.run, `${file}: ${answer.sentence}`).toBe(true)
+      }
+      const ontology = yield* decide("two-reviewers", ["packages/ontology/src/Vocabulary.ts"])
+      expect(ontology.run, ontology.sentence).toBe(false)
+      // A document a task of a reached workspace reads is that workspace's own: `check affects` skipped this one.
+      const read = yield* decide("two-reviewers", ["docs/verify.md"])
+      expect(read.run, read.sentence).toBe(true)
+      expect(read.sentence).toContain("docs/verify.md (@inventory/catalog-domain)")
+    })
+  )
+  it.effect("the workflow asks for every job it has, and no job asks `check affects` any more", () =>
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
+      for (const job of ["rest", "web", "slow", "two-reviewers", "reason"] as const)
+        expect(Str.includes(`beep check profile ${job} "$BASE"`)(text), job).toBe(true)
+      expect(Str.includes("beep check profile ${{ matrix.part }}")(text)).toBe(true)
+      expect(Str.includes("beep check affects")(text)).toBe(false)
+      expect(Str.includes("steps.affects")(text)).toBe(false)
+    })
+  )
+  it.effect("the preview and the fallow audit ask too, and skip only on `run=false`", () =>
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      for (const [file, job] of [
+        ["deploy.yml", "preview"],
+        ["fallow.yml", "fallow"]
+      ] as const) {
+        const text = yield* repo.text(repo.join(repo.root, `.github/workflows/${file}`))
+        expect(Str.includes(`beep check profile ${job} "$BASE"`)(text), file).toBe(true)
+        expect(Str.includes("steps.profile.outputs.run != 'false'")(text), file).toBe(true)
+        expect(Str.includes("steps.profile.outputs.run == 'true'")(text), file).toBe(false)
+      }
+    })
+  )
   it.effect("each job a workflow asks a profile for is one the command knows, the proofs' three parts among them", () =>
     Effect.gen(function* () {
       const repo = yield* Repo

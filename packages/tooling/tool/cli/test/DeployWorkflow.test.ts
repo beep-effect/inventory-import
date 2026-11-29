@@ -269,7 +269,13 @@ layer(here)("the deploy workflow", (it) => {
             step.run === undefined ? [] : [step.name === undefined ? step.run : `(${step.name})`]
           )
         expect(each(jobs, commands)).toEqual({
-          preview: [install, "(Show the plan)", "(Stop a plan that loses the database)", "(Deploy the preview)"],
+          preview: [
+            install,
+            "(What the change is)",
+            "(Show the plan)",
+            "(Stop a plan that loses the database)",
+            "(Deploy the preview)"
+          ],
           cleanup: ["(Refuse any stage but a preview)", install, "(Destroy the preview)"],
           staging: [
             "(Deploy only the commit main is at)",
@@ -335,7 +341,8 @@ layer(here)("the deploy workflow", (it) => {
         const checkout = (job: Job) =>
           A.flatMap(job.steps, (step) => (step.uses === "actions/checkout@v4" ? [step.with ?? {}] : []))
         expect(each(jobs, checkout)).toEqual({
-          preview: [{}],
+          // The whole history: the preview's profile compares the pull request with its base.
+          preview: [{ "fetch-depth": 0 }],
           cleanup: [{}],
           staging: [{ ref: "${{ github.event.workflow_run.head_sha }}" }],
           "release-tag": [{ ref: "main", "fetch-depth": 0 }],
@@ -420,15 +427,28 @@ layer(here)("the deploy workflow", (it) => {
         const ciSha = "${{ github.event.workflow_run.head_sha }}"
         const onHead = "steps.head.outputs.deploy == 'true'"
         const ciCommit = { ref: "${{ github.event.workflow_run.head_sha }}" }
+        const reached = "${{ steps.profile.outputs.run != 'false' }}"
+        const askTheProfile = A.join(
+          [
+            'bun run --silent beep check profile preview "$BASE" > "$RUNNER_TEMP/profile.txt"',
+            'cat "$RUNNER_TEMP/profile.txt"',
+            'head -n -2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_STEP_SUMMARY"',
+            'tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"',
+            ""
+          ],
+          "\n"
+        )
         expect(each(jobs, steps)).toEqual({
           preview: [
-            checkout({}),
+            checkout({ "fetch-depth": 0 }),
             node(),
             bun(),
             runs("", install),
-            runs("Show the plan", showThePlan('"$STAGE"')),
-            runs("Stop a plan that loses the database", planGuard),
-            runs("Deploy the preview", 'bunx alchemy deploy --stage "$STAGE" --yes')
+            // The job asks what the change is, and its three steps of work run unless the answer says `run=false`.
+            runs("What the change is", askTheProfile, "always", { BASE: "${{ github.event.pull_request.base.sha }}" }),
+            runs("Show the plan", showThePlan('"$STAGE"'), reached),
+            runs("Stop a plan that loses the database", planGuard, reached),
+            runs("Deploy the preview", 'bunx alchemy deploy --stage "$STAGE" --yes', reached)
           ],
           cleanup: [
             runs("Refuse any stage but a preview", refusePreviewOnly),
