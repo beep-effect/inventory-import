@@ -22,11 +22,11 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 
 ## Acceptance
 
-- [ ] Cancel on an upload and leaving a page mid-request show no error words and write no error log line (seen on
+- [x] Cancel on an upload and leaving a page mid-request show no error words and write no error log line (seen on
       screen and in the dev server's log).
 - [ ] A defect forced in a handler and one forced in the browser both read the "on our side" sentence with a
       reference, and that reference finds the log line (seen on screen).
-- [ ] `rg 'Cause\.squash' apps packages --glob '!**/test/**'` prints only sites the law's ledger names, and
+- [x] `rg 'Cause\.squash' apps packages --glob '!**/test/**'` prints no call (the law has no ledger; one comment names it), and
       `bun run check` fails on a new one with the line to write.
 - [ ] With browser storage refused, the Upload step says the file would need choosing again after a refresh (seen
       on screen, from a real import).
