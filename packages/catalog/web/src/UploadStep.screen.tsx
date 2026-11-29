@@ -398,16 +398,17 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
 
   const takeSample = (sample: (typeof samples)[number]) => {
     setProblem(O.none())
+    // An answer that is not the file, or no answer at all, says the same: the link beside it still works.
+    const unloaded = () => {
+      setProblem(
+        O.some(`The sample ${sample.name} could not be loaded. Download it with the link beside it and choose it.`)
+      )
+    }
     return request(sample.href)
-      .then((response) => {
-        if (!response.ok) throw new Error(String(response.status))
-        return response.blob().then((blob) => send(new File([blob], sample.name)))
-      })
-      .catch(() => {
-        setProblem(
-          O.some(`The sample ${sample.name} could not be loaded. Download it with the link beside it and choose it.`)
-        )
-      })
+      .then((response) =>
+        response.ok ? response.blob().then((blob) => send(new File([blob], sample.name))) : unloaded()
+      )
+      .catch(unloaded)
   }
 
   const fileInput = () => inputInPicker(picker)

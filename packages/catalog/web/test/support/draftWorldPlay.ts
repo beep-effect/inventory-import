@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 import { expect } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertTrue, fail } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
 import * as Formatter from "effect/Formatter"
@@ -352,7 +352,7 @@ const playIn = (choices: Choices, may: Play): void => {
     const ordering = shortest(commands)
     const reason = broken(ordering)
     assertTrue(O.isSome(reason), "the minimized failing ordering still fails")
-    throw new Error(
+    fail(
       `${A.join(
         A.map(ordering, (command) => Formatter.format(command)),
         ", "
