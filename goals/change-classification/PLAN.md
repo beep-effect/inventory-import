@@ -15,7 +15,7 @@ and passing `bun run check`, and not yet seen on a run of CI. Benjamin said to b
 | 1 | The schema: `ChangeProfile` (the job, `documentsOnly`, `run`, the first file that decided it, the reason when everything runs), the documents table and the one always-run list, in `commands/Check/`; `check affects` and `check changed` read the shared list | closes `check changed`'s gap; nothing on CI yet | nothing | done ("Step 1" below) |
 | 2 | The pure classifier and `beep check profile <job> <base>`, each job's subjects in one table, the inputs a task reads outside its workspace counted as its own, with the tests in SPEC | the command every later step asks | step 1 | done ("Step 2" below) |
 | 3 | `beep check replay`: every merged pull request classified and compared with its run's job results; the table written below | the evidence; no skip is enforced before it reads 0 | step 2 | done ("Step 3" below) |
-| 4 | Documents only in `ci.yml`: `rest` runs the root laws alone, every other job skips its work | about 9 of 11 minutes on 14 of the last 60 pull requests | step 3 | built ("Step 4" below) |
+| 4 | Documents only in `ci.yml`: `rest` runs the root laws alone, every other job skips its work | about 9 of 11 minutes on 14 of the last 60 pull requests | step 3 | done, seen on CI ("Step 4" below) |
 | 5 | Per-job relevance in `ci.yml`: `web`, `slow`, `prove`, `verify`, `fold`, `reason`; `two-reviewers` moves from `check affects` to `check profile` | the jobs a tooling-only or one-package change cannot reach | step 4 seen on CI | built ("Steps 5 and 6" below) |
 | 6 | `deploy.yml`'s preview and `fallow.yml`'s audit ask the profile and say why they skipped | a deploy and an audit on documents-only pull requests | step 4 seen on CI | built ("Steps 5 and 6" below) |
 | 7 | The acceptance runs (a `goals/` change, a `@inventory/ui` change, a tooling change, a change to the table, a red part), the documents, and ci-speed's pointer | the goal's closing note | steps 5 and 6 | the documents are written; the runs wait on the merges |
@@ -170,11 +170,24 @@ workspaces (`CheckChange.task.ts`). Not seen on CI:
 this pull request changes `ci.yml`, which is on the always-run list, so its own run runs everything. The first
 documents-only pull request after it merges is where the skip is seen.
 
+**Seen on CI, 2026-11-29**, on pull request #198, which changes this file only
+([run 46303680548](https://github.com/kriegcloud/inventory-import/actions/runs/46303680548)):
+
+| Job | What ran | Time |
+| --- | --- | --- |
+| `rest` | "The root laws, for a change to documents only"; "Check, test and build" skipped | 2 min 15 s |
+| `web`, `slow`, the proofs' three parts, `reason` | "What the change is" only; each work step skipped | 22 to 27 s each |
+| "Check, test and build", "Proofs and search of the model" (the required two) | green | 4 s each |
+| Preview, Fallow audit | ran in full, as step 6 was not on main | 1 min 3 s, 51 s |
+
+SPEC asks for under 2 minutes: the run's longest job took 2 min 15 s, so that line is not met yet. Not looked into:
+how much of `rest`'s time is checkout and install and how much the root laws.
+
 ## Steps 5 and 6
 
 Built on the branch `goal/change-classification-skip`, on top of step 4 (#194). The plan put both after step 4 was
 seen on CI; they were built before, because step 4 cannot be seen until it is on main, and nothing here is merged
-by the agent. Merge them after the first documents-only pull request has shown step 4's skip.
+by the agent. Step 4's skip has since been seen (the table above), so nothing holds them.
 
 - **`web`, `slow`, the proofs' three parts and `reason`** skip their work on `run != 'false'`, where step 4 had
   `documents != 'true'`. `run=false` covers both: documents only, and a code change that reaches nothing the job
