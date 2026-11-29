@@ -19,7 +19,7 @@ Step 1 is on branch `goal/commands-only`, cut from `main` at `3ce824d9`. Each la
 | --- | --- | --- | --- |
 | 0 | Decisions, two rounds (2026-11-29), in the decision log | Benjamin | done |
 | 1 | This packet, the standard, and the law: `beep laws scripts` with today's ledger, its tests, `//#scripts:check` in the three check lines, and the `Write` hook that refuses a new script | agent | doing |
-| 2 | The app's CLI (`apps/inventory/cli`, `bin.main.ts`, its `package.json` lines) and the eleven small ports of wave 2; the two imported modules become `.ts` | agent | todo |
+| 2 | The app's CLI (`apps/inventory/cli`, `bin.main.ts`, its `package.json` lines) and the eleven small ports of wave 2; the two imported modules become `.ts` | agent | doing |
 | 3 | The two browser journeys (`grid:keys`, `two-reviewers`); CI's job calls the command; `apps/inventory/scripts/` deleted | agent | todo |
 | 4 | The five hooks as `beep hook <name>`; `.claude/settings.json` calls them; `.claude/hooks/` deleted; each hook seen refusing in a session | agent | todo |
 | 5 | The ontology's `bin.main.ts` with `write` and `reason`; `packages/ontology/scripts/` deleted | agent | todo |
@@ -34,7 +34,9 @@ except 3 on 2 (the app's CLI must exist); Python is last because it is the large
 
 ## Current blocker
 
-None.
+Step 2's last module, `reachable-sources.mjs`, waits for Benjamin (see "Step 2, as built"): as a `.ts` module it
+either reads files through Effect, which Vite's `transform` can only await (a Promise entry point the law does not
+list), or imports `node:fs`, which `nodeBuiltinImport` refuses. The eleven ports are done.
 
 ## Choices made along the way
 
@@ -64,6 +66,64 @@ failed `bun run scripts:check` with exit 1 and the line to write, and were remov
 payload by hand, refused a new `.mjs` with exit 2 and was silent for a `.ts`, a file under `.agents/skills/`, a
 ledgered file and input that is not JSON. CI's ledger step (`LEDGER_BASE`) names the new law as its eighth.
 
+## Step 2, as built
+
+`apps/inventory/cli/src/bin.main.ts` is the app's CLI (effect/cli, run by bun): `db migrate|reset|accounts`, `auth
+schema`, `dev https`, `telemetry up|down`, `build identity|report`, `parity record csv|xlsx` and `lighthouse`. Every
+command reaches the app's folder and its tools through one service of its own, `App` (`cli/src/App.service.ts`): the
+app may not depend on `@beep/repo-cli` ("nothing depends on tooling"), so the repository CLI's `Repo` and `Report`
+are not reused. The ten scripts and the `node -e` of `db:reset` are deleted, each in the commit that moved its
+callers; the `package.json` names are the same. The production identity markers are a typed module,
+`src/build/ProductionIdentity.rules.ts` (its `.d.mts` deleted, the existing test passes against it). The ledger falls
+from 64 places in 35 files to 39 in 23 (the app's `package.json` from 15 to 2: `grid:keys` and `two-reviewers`, step
+3's), and the Promise ledger from 212 places in 53 files to 204 in 50 (`auth-schema.mjs`, `dev-accounts.mjs` and
+`telemetry.mjs` gone).
+
+Exports added: catalog-web's `./SpreadsheetXlsx` (`src/internal/spreadsheet/xlsx.ts`), `./CsvCorpus`
+(`test/csvCorpus.ts`) and `./XlsxParityCases` (`test/xlsxParityCases.ts`), as `packages/ui` exports a test file
+(`./StorageTwin`). access-host already exported `./AuthOptions` and `./TestAccounts`. `boundaries:check` passes with no
+new exception row.
+
+Each port was run old against new on the unchanged tree, standard output, standard error and exit code compared:
+
+| Command | Cases | Result |
+| --- | --- | --- |
+| `db migrate` | a fresh state (36 applied, `.dev.vars` written with mode 600); a second run ("up to date"); a blank secret; a `.dev.vars` with no last line break; a database made by earlier migrations (exit 1, the `db:reset` hint) | equal, but for wrangler's log file name and the state folder's name in the last case |
+| `db reset` | a fresh reset | equal |
+| `db accounts` | the seed written | equal but for the salted hashes and the header line, which now names the command; a new hash verified with `verifyPassword` |
+| `auth schema` | nothing missing, plain and `--check` (exit 0); a planted migration dropping `verification` and a column (exit 0, and 1 with `--check`) | equal, Better Auth's WARN timestamp masked |
+| `auth schema` | a migration that is not SQL; an unknown flag | differ: the script crashed with a stack, the command says "migrations/0099_plant.sql could not be applied: ..." (exit 1 both); the script ignored an unknown flag (exit 0), the command refuses it (exit 1) |
+| `build report` | no filter, `index`, `zzzz` | equal |
+| `build report` | `client.json` missing | differ: the script crashed with ENOENT, the command says where the file comes from (exit 1 both) |
+| `build identity` | a clean `dist/` (11 files); a marker planted in `index.js` and in a chunk; two Worker builds; none | equal |
+| `build identity` | `dist/` missing | differ: the script crashed with ENOENT, the command says "found 0" (exit 1 both) |
+| `dev https` | no mkcert and no certificate (exit 1); a fresh certificate made by mkcert, served 200 on https://localhost:5199, stopped with SIGINT (exit 130) | equal, times, Vite's ready time and the inspector's port masked |
+| `dev https` | `DEV_HTTPS_CERT` and `DEV_HTTPS_KEY` naming files that are not there | differ: the script crashed with ENOENT, the command says which file could not be read (exit 1 both) |
+| `telemetry up`, `down` | Docker absent (exit 1, both commands); the stack started, answered and removed (exit 0) | equal |
+| `parity record csv`, `xlsx` | every snapshot written (12 and 23 files) | equal, byte for byte; the fixtures restored after |
+| `lighthouse` | `LH_PORT=4291`, mobile and desktop; `CHROME_PATH` naming no file (Lighthouse finds Chromium anyway, both exit 0) | equal lines; the Performance score and Total Blocking Time move between runs, as the script's header says. The summary, run on the script's own reports, is equal byte for byte |
+
+Choices the laws made:
+
+- **Vite runs under Node.** `dev https` and `lighthouse` start Vite by its `node_modules/.bin/vite` entry, as `bun run
+  dev` does: under bun's runtime the Cloudflare plugin's workerd could not be reached (`ECONNREFUSED
+  .../__vite_plugin_cloudflare_get_export_types__`). The commands run under bun; Vite, a tool they start, keeps its
+  own shebang.
+- **The corpus modules stay synchronous.** `csvCorpus` and `xlsxParityCases` take a function that reads a file. The
+  CLI may not import `node:fs`, so `parity record` reads every file of the fixture folders first, with Effect's
+  `FileSystem`, and hands the modules a lookup; the readers and their tests did not change.
+- **`two-reviewers.mjs` changed by one line.** It spawned `scripts/migrate-local.mjs`; it now spawns `bun
+  cli/src/bin.main.ts db migrate` with the same folder and environment. Leaving it would have broken step 3's script
+  the moment `migrate-local.mjs` was deleted.
+- **The CLI's tests are the app's fast tests** (`cli/test/**/*.test.ts` in `vitest.config.ts`): `db migrate`'s
+  decision of what to apply (a stand-in wrangler), `auth schema` on planted migrations, `build identity` on a planted
+  `dist/`, `build report` on a small visualizer file, and `dev https`'s words and certificate. One records a bug the
+  script had and the port kept: `BETTER_AUTH_SECRET=` with a line after it reads as a secret with a value.
+- **`reachable-sources.mjs` is not ported.** A typed walk over Effect's `FileSystem` was written and proved equal to the
+  script (the real entry, 228 files; a missing local file; a specifier its package does not export), but Vite's
+  `transform` would have to await it, and `vite.config.ts` is not one of the Promise law's entry points. It waits for
+  Benjamin; the module is not committed.
+
 ## What was not checked
 
 - The hook refusing inside a live Claude Code session: it was fed payloads by hand. Until this is on `main`, a
@@ -71,3 +131,6 @@ ledgered file and input that is not JSON. CI's ledger step (`LEDGER_BASE`) names
 
 - playwright-core under bun for the two browser journeys: they run under `node` today. Step 3 finds out.
 - Whether `beep hook` starts fast enough to sit on every edit: the five hooks already start bun once each.
+- Step 2: `telemetry up` when the stack never answers (the two-minute limit) was not provoked; `lighthouse` whose
+  preview cannot start was not run (by their code, the script and the command both wait for ever for its page); `db migrate`
+  under `pregrid:keys` and `two-reviewers.mjs`'s changed line were not run, since step 3 owns those journeys.
