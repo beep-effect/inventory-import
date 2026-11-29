@@ -20,6 +20,12 @@ const files = "files"
 
 /** The browser would not keep or read the chosen file: a private window, a full disk, or storage turned off. */
 export class FileNotKept extends S.TaggedError<FileNotKept, { readonly brand: unique symbol }>()("FileNotKept", {}) {}
+/** `FileNotKept` as it is encoded. */
+export declare namespace FileNotKept {
+  export interface Encoded {
+    readonly _tag: "FileNotKept"
+  }
+}
 
 const openFiles = Effect.callback<IDBDatabase, FileNotKept>((resume) => {
   const available = fileDatabase()

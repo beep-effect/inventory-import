@@ -9,6 +9,10 @@ export const Density = S.Literals(["compact", "comfortable"]).annotate({
 })
 /** The decoded value of `Density`. */
 export type Density = typeof Density.Type
+/** `Density` as it is stored. */
+export declare namespace Density {
+  export type Encoded = "compact" | "comfortable"
+}
 
 /**
  * Compact (36 px rows) or comfortable (44 px), remembered in this browser: a preference, not progress. The atom is

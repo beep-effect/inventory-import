@@ -51,6 +51,14 @@ export class StoredStep extends S.Opaque<StoredStep, { readonly brand: unique sy
     focus: S.OptionFromNullOr(RowKey).pipe(S.annotateKey({ description: "The row focus returns to; null for none" }))
   }).pipe($I.annoteSchema("StoredStep", { description: "One step of the undo or redo history" }))
 ) {}
+/** `StoredStep` as it is stored. */
+export declare namespace StoredStep {
+  export interface Encoded {
+    readonly label: string
+    readonly before: ReadonlyArray<readonly [RowKey.Encoded, ReviewDecisionFromFlags.Encoded | null]>
+    readonly focus: RowKey.Encoded | null
+  }
+}
 
 /**
  * The review region's decisions, undo history and redo history as stored (`ReviewDraft`). `redo` is optional on the
@@ -77,6 +85,14 @@ export class StoredReview extends S.Opaque<StoredReview, { readonly brand: uniqu
     })
   )
 ) {}
+/** `StoredReview` as it is stored. */
+export declare namespace StoredReview {
+  export interface Encoded {
+    readonly decisions: { readonly [row: string]: ReviewDecisionFromFlags.Encoded }
+    readonly undo: ReadonlyArray<StoredStep.Encoded>
+    readonly redo?: ReadonlyArray<StoredStep.Encoded>
+  }
+}
 
 /** The file the person chose, so the screen can say which one and read it again from IndexedDB. */
 export class StoredFile extends S.Opaque<StoredFile, { readonly brand: unique symbol }>()(
@@ -91,11 +107,26 @@ export class StoredFile extends S.Opaque<StoredFile, { readonly brand: unique sy
     )
   }).pipe($I.annoteSchema("StoredFile", { description: "The file the person chose" }))
 ) {}
+/** `StoredFile` as it is stored. */
+export declare namespace StoredFile {
+  export interface Encoded {
+    readonly name: string
+    readonly size: number
+    readonly lastModified: number
+    readonly sheet: string | null
+  }
+}
 
 /** The step a screen was on, as in `?step=`. */
 export const ProgressStep = S.String.check(S.isMinLength(1), S.isMaxLength(32), S.isPattern(/^[a-z-]+$/)).pipe(
   $I.annoteSchema("ProgressStep", { description: "The step the person was on, as in ?step=", examples: ["review"] })
 )
+/** The decoded value of `ProgressStep`. */
+export type ProgressStep = typeof ProgressStep.Type
+/** `ProgressStep` as it is stored. */
+export declare namespace ProgressStep {
+  export type Encoded = string
+}
 
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(1_000_000))
 
@@ -124,6 +155,18 @@ export class SavedProgress extends S.Opaque<SavedProgress, { readonly brand: uni
       needed: 0,
       savedAt
     })
+}
+/** `SavedProgress` as it is stored. */
+export declare namespace SavedProgress {
+  export interface Encoded {
+    readonly version: 1
+    readonly step: ProgressStep.Encoded
+    readonly file: StoredFile.Encoded | null
+    readonly review: StoredReview.Encoded | null
+    readonly decided: number
+    readonly needed: number
+    readonly savedAt: string
+  }
 }
 
 const toStoredStep = (step: DraftStep): StoredStep =>

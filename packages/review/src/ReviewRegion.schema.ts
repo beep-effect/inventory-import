@@ -25,6 +25,8 @@
  */
 import { CellText, ColumnKey, ReviewDecision, RowKey } from "@inventory/review/ReviewDecision"
 import * as Effect from "effect/Effect"
+import type * as HashMap from "effect/HashMap"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 import { $ReviewId } from "./internal/identity.ts"
@@ -110,6 +112,16 @@ export class ProblemKind extends S.Opaque<ProblemKind, { readonly brand: unique 
     )
   }).pipe($I.annoteSchema("ProblemKind", { description: "One reason a row can need the person" }))
 ) {}
+/** `ProblemKind` as it is encoded. */
+export declare namespace ProblemKind {
+  export interface Encoded {
+    readonly id: string
+    readonly label: string
+    readonly tone: ProblemTone.Encoded
+    readonly help?: string
+    readonly fixable: boolean
+  }
+}
 
 /** A file column offered for a field that found none, with a few of its values. */
 export class ColumnCandidate extends S.Opaque<ColumnCandidate, { readonly brand: unique symbol }>()(
@@ -118,6 +130,13 @@ export class ColumnCandidate extends S.Opaque<ColumnCandidate, { readonly brand:
     samples: S.Array(S.String).pipe(S.annotateKey({ description: "A few of that column's values" }))
   }).pipe($I.annoteSchema("ColumnCandidate", { description: "A file column offered for a field that found none" }))
 ) {}
+/** `ColumnCandidate` as it is encoded. */
+export declare namespace ColumnCandidate {
+  export interface Encoded {
+    readonly source: string
+    readonly samples: ReadonlyArray<string>
+  }
+}
 
 class MatchedColumn extends S.Opaque<MatchedColumn, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -148,6 +167,28 @@ export const ColumnMatch = ColumnMatchState.mapMembers(() => Tuple.make(MatchedC
 
 /** The decoded value of `ColumnMatch`. */
 export type ColumnMatch = typeof ColumnMatch.Type
+/** Each case of `ColumnMatch`, and `ColumnMatch` as it is encoded. */
+export declare namespace ColumnMatch {
+  /** The column was found in the file. */
+  export type Matched = Extract<ColumnMatch, { readonly state: "matched" }>
+  /** No file column was found for it. */
+  export type Unmatched = Extract<ColumnMatch, { readonly state: "unmatched" }>
+  export type Encoded = Matched.Encoded | Unmatched.Encoded
+  export namespace Matched {
+    export interface Encoded {
+      readonly state: "matched"
+      readonly source: string
+      readonly by: ColumnMatchSource.Encoded
+      readonly samples: ReadonlyArray<string>
+    }
+  }
+  export namespace Unmatched {
+    export interface Encoded {
+      readonly state: "unmatched"
+      readonly candidates: ReadonlyArray<ColumnCandidate.Encoded>
+    }
+  }
+}
 
 /** One column of the review: what it is called, how it is sized and drawn, and how it was found in the file. */
 class ColumnData extends S.Opaque<ColumnData, { readonly brand: unique symbol }>()(
@@ -319,6 +360,16 @@ export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
     })
   )
 ) {}
+/** `Why` as it is encoded. */
+export declare namespace Why {
+  export interface Encoded {
+    readonly basis: string
+    readonly detail?: string
+    readonly alternatives?: ReadonlyArray<string>
+    readonly labels?: ReadonlyArray<string>
+    readonly targets?: ReadonlyArray<ColumnKey.Encoded>
+  }
+}
 
 /** A change to one cell, prepared by a rule or a model. Applied when lossless, otherwise it waits for an accept. */
 export class Fix extends S.Opaque<Fix, { readonly brand: unique symbol }>()(
@@ -376,6 +427,20 @@ export class Fix extends S.Opaque<Fix, { readonly brand: unique symbol }>()(
     })
   )
 ) {}
+/** `Fix` as it is encoded. */
+export declare namespace Fix {
+  export interface Encoded {
+    readonly column: ColumnKey.Encoded
+    readonly to: string
+    readonly by?: FixSource.Encoded
+    readonly confidence: O.Option<Confidence.Encoded>
+    readonly kind: string
+    readonly group?: string
+    readonly reason?: string
+    readonly label?: string
+    readonly why: Why.Encoded
+  }
+}
 
 /** One value the person may pick on a row with no default (`problem.choices`). */
 export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>()(
@@ -398,6 +463,15 @@ export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>(
     )
   }).pipe($I.annoteSchema("Choice", { description: "One value the person may pick on a row with no default" }))
 ) {}
+/** `Choice` as it is encoded. */
+export declare namespace Choice {
+  export interface Encoded {
+    readonly value: string
+    readonly label: string
+    readonly note?: string
+    readonly suggested?: boolean
+  }
+}
 
 /** Why a row needs the person: its kind, its reason in a sentence, and what would settle it. */
 export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }>()(
@@ -463,6 +537,20 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
     )
   }).pipe($I.annoteSchema("Problem", { description: "Why a row needs the person, and what would settle it" }))
 ) {}
+/** `Problem` as it is encoded. */
+export declare namespace Problem {
+  export interface Encoded {
+    readonly kind: string
+    readonly tone?: ProblemTone.Encoded
+    readonly reason?: string
+    readonly column?: ColumnKey.Encoded
+    readonly ask?: string
+    readonly note?: string
+    readonly fix?: Fix.Encoded
+    readonly rivals?: ReadonlyArray<RowKey.Encoded>
+    readonly choices?: ReadonlyArray<Choice.Encoded>
+  }
+}
 
 /** One row of the file as the review shows it: its cells, the fixes the rules made, and why it needs the person. */
 export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symbol }>()(
@@ -533,6 +621,20 @@ export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symb
     )
   }).pipe($I.annoteSchema("ReviewRow", { description: "One row of the file as the review shows it" }))
 ) {}
+/** `ReviewRow` as it is encoded. */
+export declare namespace ReviewRow {
+  export interface Encoded {
+    readonly id: RowKey.Encoded
+    readonly line: number
+    readonly label?: string
+    readonly cells: { readonly [column: string]: string }
+    readonly applied?: ReadonlyArray<Fix.Encoded>
+    readonly problem?: Problem.Encoded
+    readonly stored?: boolean
+    readonly blocked?: boolean
+    readonly leftOut?: string
+  }
+}
 
 /**
  * What the person has decided about one row: `ReviewDecision` (`@inventory/review/ReviewDecision`). Only the person
@@ -551,6 +653,14 @@ export const UndoStep = S.Struct({
 
 /** The decoded value of `UndoStep`. */
 export type UndoStep = typeof UndoStep.Type
+/** `UndoStep` as it is encoded. */
+export declare namespace UndoStep {
+  export interface Encoded {
+    readonly label: string
+    readonly before: HashMap.HashMap<RowKey.Encoded, O.Option<ReviewDecision.Encoded>>
+    readonly focus: O.Option<RowKey.Encoded>
+  }
+}
 
 /** Everything the person has decided so far, with the history that takes it back and puts it in force again. */
 export const ReviewState = S.Struct({
@@ -567,6 +677,14 @@ export const ReviewState = S.Struct({
 
 /** The decoded value of `ReviewState`. */
 export type ReviewState = typeof ReviewState.Type
+/** `ReviewState` as it is encoded. */
+export declare namespace ReviewState {
+  export interface Encoded {
+    readonly decisions: HashMap.HashMap<RowKey.Encoded, ReviewDecision.Encoded>
+    readonly undo: ReadonlyArray<UndoStep.Encoded>
+    readonly redo: ReadonlyArray<UndoStep.Encoded>
+  }
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // One press, as it is handed on
@@ -586,6 +704,10 @@ export const Step = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
 
 /** The decoded value of `Step`. */
 export type Step = typeof Step.Type
+/** `Step` as it is encoded. */
+export declare namespace Step {
+  export type Encoded = string
+}
 
 const patchColumn = ColumnKey.pipe(S.annotateKey({ description: "The column of the fix or of the typed value" }))
 
@@ -608,6 +730,63 @@ export const Patch = PatchKind.toTaggedUnion("kind")({
 
 /** The decoded value of `Patch`. */
 export type Patch = typeof Patch.Type
+/** Each case of `Patch`, and `Patch` as it is encoded. */
+export declare namespace Patch {
+  /** The proposed fix taken, and whether an undone rule fix was put back in force with it. */
+  export type Accept = Extract<Patch, { readonly kind: "accept" }>
+  /** A value the person gave. */
+  export type Edit = Extract<Patch, { readonly kind: "edit" }>
+  /** The row left out. */
+  export type LeaveOut = Extract<Patch, { readonly kind: "leaveOut" }>
+  /** The row kept over its copies. */
+  export type Keep = Extract<Patch, { readonly kind: "keep" }>
+  /** The row put back. */
+  export type PutBack = Extract<Patch, { readonly kind: "putBack" }>
+  /** One fix taken out of force. */
+  export type Revert = Extract<Patch, { readonly kind: "revert" }>
+  export type Encoded =
+    | Accept.Encoded
+    | Edit.Encoded
+    | LeaveOut.Encoded
+    | Keep.Encoded
+    | PutBack.Encoded
+    | Revert.Encoded
+  export namespace Accept {
+    export interface Encoded {
+      readonly kind: "accept"
+      readonly column: ColumnKey.Encoded
+      readonly lift: boolean
+    }
+  }
+  export namespace Edit {
+    export interface Encoded {
+      readonly kind: "edit"
+      readonly column: ColumnKey.Encoded
+      readonly value: CellText.Encoded
+    }
+  }
+  export namespace LeaveOut {
+    export interface Encoded {
+      readonly kind: "leaveOut"
+    }
+  }
+  export namespace Keep {
+    export interface Encoded {
+      readonly kind: "keep"
+    }
+  }
+  export namespace PutBack {
+    export interface Encoded {
+      readonly kind: "putBack"
+    }
+  }
+  export namespace Revert {
+    export interface Encoded {
+      readonly kind: "revert"
+      readonly column: ColumnKey.Encoded
+    }
+  }
+}
 
 /** Some rows of a press on several rows, and the one patch each of them got. */
 export class ActPart extends S.Opaque<ActPart, { readonly brand: unique symbol }>()(
@@ -618,6 +797,13 @@ export class ActPart extends S.Opaque<ActPart, { readonly brand: unique symbol }
     )
   }).pipe($I.annoteSchema("ActPart", { description: "The rows of one press that got the same patch" }))
 ) {}
+/** `ActPart` as it is encoded. */
+export declare namespace ActPart {
+  export interface Encoded {
+    readonly patch: Patch.Encoded
+    readonly rows: ReadonlyArray<RowKey.Encoded>
+  }
+}
 
 const actStep = Step.pipe(S.annotateKey({ description: "The press this act is: one step, made once" }))
 const actLabel = S.String.pipe(S.annotateKey({ description: "What the press did, in the words its undo says" }))
@@ -646,12 +832,52 @@ export const Act = ActType.toTaggedUnion("type")({
 
 /** The decoded value of `Act`. */
 export type Act = typeof Act.Type
+/** Each case of `Act`, and `Act` as it is encoded. */
+export declare namespace Act {
+  /** One row's whole decision after the press. */
+  export type Row = Extract<Act, { readonly type: "row" }>
+  /** One act on several rows, split by the exact patch each got. */
+  export type Group = Extract<Act, { readonly type: "group" }>
+  export type Encoded = Row.Encoded | Group.Encoded
+  export namespace Row {
+    export interface Encoded {
+      readonly type: "row"
+      readonly step: Step.Encoded
+      readonly row: RowKey.Encoded
+      readonly decision: ReviewDecision.Encoded
+      readonly label: string
+    }
+  }
+  export namespace Group {
+    export interface Encoded {
+      readonly type: "group"
+      readonly step: Step.Encoded
+      readonly parts: ReadonlyArray<ActPart.Encoded>
+      readonly count: number
+      readonly label: string
+    }
+  }
+}
 
 /** A group act's patches as one text: its distinct patches, in the order of its parts. */
 export const GroupPatches = Patch.pipe(S.Array, S.fromJsonString)
 
+/** The decoded value of `GroupPatches`. */
+export type GroupPatches = typeof GroupPatches.Type
+/** `GroupPatches` as it is encoded. */
+export declare namespace GroupPatches {
+  export type Encoded = string
+}
+
 /** A group act's rows as one text: the rows that got each patch, in the order of `GroupPatches`. */
 export const GroupRows = RowKey.pipe(S.Array, S.Array, S.fromJsonString)
+
+/** The decoded value of `GroupRows`. */
+export type GroupRows = typeof GroupRows.Type
+/** `GroupRows` as it is encoded. */
+export declare namespace GroupRows {
+  export type Encoded = string
+}
 
 const ProposedMark = S.Struct({
   state: S.tag("proposed"),
@@ -685,6 +911,33 @@ export const CellMark = CellMarkState.mapMembers(() => Tuple.make(ProposedMark, 
 
 /** The decoded value of `CellMark`. */
 export type CellMark = typeof CellMark.Type
+/** Each case of `CellMark`, and `CellMark` as it is encoded. */
+export declare namespace CellMark {
+  /** A change that waits for the person. */
+  export type Proposed = Extract<CellMark, { readonly state: "proposed" }>
+  /** A change in force. */
+  export type Applied = Extract<CellMark, { readonly state: "applied" }>
+  export type Encoded = Proposed.Encoded | Applied.Encoded
+  export namespace Proposed {
+    export interface Encoded {
+      readonly state: "proposed"
+      readonly from: string
+      readonly to: string
+      readonly by: MarkSource.Encoded
+      readonly fix: Fix.Encoded
+    }
+  }
+  export namespace Applied {
+    export interface Encoded {
+      readonly state: "applied"
+      readonly from: string
+      readonly to: string
+      readonly by: MarkAuthor.Encoded
+      readonly fix: O.Option<Fix.Encoded>
+      readonly accepted: boolean
+    }
+  }
+}
 
 /** A row as it stands after the person's decisions: the values that would be imported and what is still open. */
 export const RowView = S.Struct({
@@ -731,6 +984,22 @@ export const RowView = S.Struct({
 
 /** The decoded value of `RowView`. */
 export type RowView = typeof RowView.Type
+/** `RowView` as it is encoded. */
+export declare namespace RowView {
+  export interface Encoded {
+    readonly row: ReviewRow.Encoded
+    readonly status: RowStatus.Encoded
+    readonly cells: TotalCells
+    readonly original: TotalCells
+    readonly written: { readonly [column: string]: string }
+    readonly problem: O.Option<Problem.Encoded>
+    readonly blocked: boolean
+    readonly marks: { readonly [column: string]: CellMark.Encoded }
+    readonly decided: O.Option<Decided.Encoded>
+    readonly leftOut: O.Option<string>
+    readonly rival: O.Option<Problem.Encoded>
+  }
+}
 
 /** A file's spelling of a value and how many rows have it. */
 export const Variant = S.Struct({
@@ -740,6 +1009,13 @@ export const Variant = S.Struct({
 
 /** The decoded value of `Variant`. */
 export type Variant = typeof Variant.Type
+/** `Variant` as it is encoded. */
+export declare namespace Variant {
+  export interface Encoded {
+    readonly from: string
+    readonly count: number
+  }
+}
 
 /** Rows waiting on the same change: one accept settles them all. */
 export const FixGroup = S.Struct({
@@ -771,6 +1047,22 @@ export const FixGroup = S.Struct({
 
 /** The decoded value of `FixGroup`. */
 export type FixGroup = typeof FixGroup.Type
+/** `FixGroup` as it is encoded. */
+export declare namespace FixGroup {
+  export interface Encoded {
+    readonly id: string
+    readonly kind: string
+    readonly column: ColumnKey.Encoded
+    readonly to: string
+    readonly label?: string
+    readonly mixed: boolean
+    readonly by: O.Option<FixSource.Encoded>
+    readonly confidence: O.Option<Confidence.Encoded>
+    readonly variants: ReadonlyArray<Variant.Encoded>
+    readonly rowIds: ReadonlyArray<RowKey.Encoded>
+    readonly why: Why.Encoded
+  }
+}
 
 const KindEntry = S.Struct({
   type: S.tag("kind"),
@@ -815,6 +1107,46 @@ export const Entry = EntryType.mapMembers(() => Tuple.make(KindEntry, GroupEntry
 
 /** The decoded value of `Entry`. */
 export type Entry = typeof Entry.Type
+/** Each case of `Entry`, and `Entry` as it is encoded. */
+export declare namespace Entry {
+  /** A heading for a problem kind. */
+  export type Kind = Extract<Entry, { readonly type: "kind" }>
+  /** A group of identical fixes. */
+  export type Group = Extract<Entry, { readonly type: "group" }>
+  /** Where a kind's groups end. */
+  export type Rest = Extract<Entry, { readonly type: "rest" }>
+  /** One row. */
+  export type Row = Extract<Entry, { readonly type: "row" }>
+  export type Encoded = Kind.Encoded | Group.Encoded | Rest.Encoded | Row.Encoded
+  export namespace Kind {
+    export interface Encoded {
+      readonly type: "kind"
+      readonly kind: ProblemKind.Encoded
+      readonly rowIds: ReadonlyArray<RowKey.Encoded>
+      readonly safe: ReadonlyArray<RowKey.Encoded>
+      readonly collapsed: boolean
+    }
+  }
+  export namespace Group {
+    export interface Encoded {
+      readonly type: "group"
+      readonly group: FixGroup.Encoded
+      readonly applied: boolean
+    }
+  }
+  export namespace Rest {
+    export interface Encoded {
+      readonly type: "rest"
+      readonly count: number
+    }
+  }
+  export namespace Row {
+    export interface Encoded {
+      readonly type: "row"
+      readonly view: RowView.Encoded
+    }
+  }
+}
 
 /** A decision on a phone: a group or a row, never a heading. */
 export const QueueEntry = EntryType.pick(["group", "row"])
@@ -826,6 +1158,14 @@ export const QueueEntry = EntryType.pick(["group", "row"])
 
 /** The decoded value of `QueueEntry`. */
 export type QueueEntry = typeof QueueEntry.Type
+/** Each case of `QueueEntry`, and `QueueEntry` as it is encoded. */
+export declare namespace QueueEntry {
+  /** A group of identical fixes. */
+  export type Group = Extract<QueueEntry, { readonly type: "group" }>
+  /** One row. */
+  export type Row = Extract<QueueEntry, { readonly type: "row" }>
+  export type Encoded = Entry.Group.Encoded | Entry.Row.Encoded
+}
 
 /** How many rows stand where. Needs + cannot + ready + out + stored = total. */
 export const Counts = S.Struct({
@@ -862,6 +1202,20 @@ export const Counts = S.Struct({
 
 /** The decoded value of `Counts`. */
 export type Counts = typeof Counts.Type
+/** `Counts` as it is encoded. */
+export declare namespace Counts {
+  export interface Encoded {
+    readonly total: number
+    readonly needs: number
+    readonly cannot: number
+    readonly blocked: number
+    readonly ready: number
+    readonly out: number
+    readonly stored: number
+    readonly kinds: HashMap.HashMap<string, number>
+    readonly applied: number
+  }
+}
 
 /**
  * One changed value of an imported row, with who is behind it: ready to write as an Activity row.
@@ -892,6 +1246,19 @@ export class ImportChange extends S.Opaque<ImportChange, { readonly brand: uniqu
     })
   )
 ) {}
+/** `ImportChange` as it is encoded. */
+export declare namespace ImportChange {
+  export interface Encoded {
+    readonly column: ColumnKey.Encoded
+    readonly from: string
+    readonly to: string
+    readonly source: ChangeSource.Encoded
+    readonly decidedBy: ChangeDecider.Encoded
+    readonly how: ChangeHow.Encoded
+    readonly basis?: string
+    readonly confidence: O.Option<Confidence.Encoded>
+  }
+}
 
 /** A row to import: its values as they stand, and every value that differs from the file. */
 export class ReadyRow extends S.Opaque<ReadyRow, { readonly brand: unique symbol }>()(
@@ -905,6 +1272,16 @@ export class ReadyRow extends S.Opaque<ReadyRow, { readonly brand: unique symbol
     )
   }).pipe($I.annoteSchema("ReadyRow", { description: "A row to import" }))
 ) {}
+/** `ReadyRow` as it is encoded. */
+export declare namespace ReadyRow {
+  export interface Encoded {
+    readonly id: RowKey.Encoded
+    readonly line: number
+    readonly cells: { readonly [column: string]: string }
+    readonly changes: ReadonlyArray<ImportChange.Encoded>
+    readonly kept: boolean
+  }
+}
 
 /** A row that is not imported, with the reason a person can act on. */
 export class HeldRow extends S.Opaque<HeldRow, { readonly brand: unique symbol }>()(
@@ -921,6 +1298,15 @@ export class HeldRow extends S.Opaque<HeldRow, { readonly brand: unique symbol }
     )
   }).pipe($I.annoteSchema("HeldRow", { description: "A row that is not imported, with its reason" }))
 ) {}
+/** `HeldRow` as it is encoded. */
+export declare namespace HeldRow {
+  export interface Encoded {
+    readonly id: RowKey.Encoded
+    readonly line: number
+    readonly reason: string
+    readonly decidedBy: HeldBy.Encoded
+  }
+}
 
 /** What the import button hands the caller: the rows to import and the rows held back, every row in one of them. */
 export class ImportResult extends S.Opaque<ImportResult, { readonly brand: unique symbol }>()(
@@ -929,6 +1315,13 @@ export class ImportResult extends S.Opaque<ImportResult, { readonly brand: uniqu
     held: S.Array(HeldRow).pipe(S.annotateKey({ description: "The rows not imported, each with its reason" }))
   }).pipe($I.annoteSchema("ImportResult", { description: "The rows to import and the rows held back" }))
 ) {}
+/** `ImportResult` as it is encoded. */
+export declare namespace ImportResult {
+  export interface Encoded {
+    readonly ready: ReadonlyArray<ReadyRow.Encoded>
+    readonly held: ReadonlyArray<HeldRow.Encoded>
+  }
+}
 
 /** The person's decisions as plain data: safe to keep in a draft and hand back as `savedDecisions`. */
 export const SavedDecisions = S.Record(RowKey, ReviewDecision).pipe(
@@ -937,6 +1330,10 @@ export const SavedDecisions = S.Record(RowKey, ReviewDecision).pipe(
 
 /** The decoded value of `SavedDecisions`. */
 export type SavedDecisions = typeof SavedDecisions.Type
+/** `SavedDecisions` as it is encoded. */
+export declare namespace SavedDecisions {
+  export type Encoded = { readonly [row: string]: ReviewDecision.Encoded }
+}
 
 /**
  * One step of the history as JSON-safe data (`toDraft`, `fromDraft`): what survives a refresh, so "Undo last step"
@@ -955,6 +1352,14 @@ export class DraftStep extends S.Opaque<DraftStep, { readonly brand: unique symb
     )
   }).pipe($I.annoteSchema("DraftStep", { description: "One step of the history as JSON-safe data" }))
 ) {}
+/** `DraftStep` as it is encoded. */
+export declare namespace DraftStep {
+  export interface Encoded {
+    readonly label: string
+    readonly before: ReadonlyArray<readonly [RowKey.Encoded, ReviewDecision.Encoded | null]>
+    readonly focus: RowKey.Encoded | null
+  }
+}
 
 /** The decisions and the undo history behind them, as JSON-safe data (`toDraft`, `fromDraft`). */
 export class ReviewDraft extends S.Opaque<ReviewDraft, { readonly brand: unique symbol }>()(
@@ -972,3 +1377,11 @@ export class ReviewDraft extends S.Opaque<ReviewDraft, { readonly brand: unique 
     $I.annoteSchema("ReviewDraft", { description: "The decisions and the undo history behind them, as JSON-safe data" })
   )
 ) {}
+/** `ReviewDraft` as it is encoded. */
+export declare namespace ReviewDraft {
+  export interface Encoded {
+    readonly decisions: SavedDecisions.Encoded
+    readonly undo: ReadonlyArray<DraftStep.Encoded>
+    readonly redo?: ReadonlyArray<DraftStep.Encoded>
+  }
+}
