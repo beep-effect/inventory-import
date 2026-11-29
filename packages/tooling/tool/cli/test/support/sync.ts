@@ -6,9 +6,11 @@ import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import type { RepoError } from "../../src/Cli.errors.ts"
 import { Repo } from "../../src/Repo.service.ts"
-import { type Line, render } from "../../src/Report.schema.ts"
+import { render } from "../../src/Report.schema.ts"
+import type { Line } from "../../src/Report.schema.ts"
 import type { Mode } from "../../src/Sync.schema.ts"
-import { inTree, printed, type Tree } from "./tree.ts"
+import { inTree, printed } from "./tree.ts"
+import type { Tree } from "./tree.ts"
 
 /** What the four runs printed, whether the first check failed, and the files as the write left them. */
 export interface Cycle {

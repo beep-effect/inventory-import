@@ -18,7 +18,8 @@ import {
 } from "../src/commands/Laws/Assertions.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { inTree, json, onMain, printed, type Tree } from "./support/tree.ts"
+import { inTree, json, onMain, printed } from "./support/tree.ts"
+import type { Tree } from "./support/tree.ts"
 
 /** The test's own ledger, from the root. */
 const ledgerPath = "packages/x/ledger.json"

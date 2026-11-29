@@ -9,12 +9,12 @@ import { ReviewRegion } from "@inventory/review/ReviewRegion"
 import { restored, saved } from "@inventory/review/ReviewDraft"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
 import { Button } from "@inventory/ui/components/button"
-import { type RecordColumn, RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
+import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
+import type { RecordColumn } from "@inventory/ui/components/data-table/data-table-records"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@inventory/ui/components/item"
 import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
 import { isNarrow } from "@inventory/ui/ContentWidth"
 import {
-  type JobReview,
   lineColumns,
   lineKinds,
   makeJobs,
@@ -22,6 +22,7 @@ import {
   recheckLine,
   reviewJobs
 } from "../../../../../../packages/review/test/fixtures/jobs.ts"
+import type { JobReview } from "../../../../../../packages/review/test/fixtures/jobs.ts"
 
 /** The two views of the jobs page: the jobs themselves, or the questions they wait on. */
 const View = S.Literals(["jobs", "questions"])

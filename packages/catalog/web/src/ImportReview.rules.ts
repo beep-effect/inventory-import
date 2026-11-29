@@ -18,25 +18,17 @@ import {
 } from "@inventory/review/ReviewTypes"
 import type { SavedDecisions as RegionDecisions } from "@inventory/review/ReviewTypes"
 import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/ReviewDecision"
-import {
-  type Problem,
-  problemKinds,
-  type Proposal,
-  type Review,
-  type ReviewedRow,
-  rowPlace
-} from "@inventory/catalog-model/Review/Review.rules"
-import {
-  decisionFromFlags,
-  decisionOfRow,
-  decisionToFlags,
-  type SavedDecisions
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { problemKinds, rowPlace } from "@inventory/catalog-model/Review/Review.rules"
+import type { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-model/Review/Review.rules"
+import { decisionFromFlags, decisionOfRow, decisionToFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { storedKeep, storedReplace } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
-import { type ColumnMatch, matchedColumn, type UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { type Field, fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
+import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { ColumnMatch, UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { costText, countText, dimensionsCellText, tagsCellText, vendorsCellText } from "./internal/itemText.ts"
 
 /** The problem kinds in the region's shape, in the order their headings show. */

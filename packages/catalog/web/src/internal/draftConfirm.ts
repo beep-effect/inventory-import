@@ -6,11 +6,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
-  type Draft,
   DraftEffect,
   HeldBack,
-  type Side,
-  type Stepped,
   changesBetween,
   deltaOf,
   hasDecision,
@@ -18,6 +15,7 @@ import {
   sameDecision,
   shown
 } from "../Draft.state.ts"
+import type { Draft, Side, Stepped } from "../Draft.state.ts"
 import { matchWithin, oldestOf } from "./draftParts.ts"
 import { changesOf, heldAt, heldDecisions } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"

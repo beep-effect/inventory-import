@@ -8,25 +8,10 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import {
-  type DecisionDelta,
-  decisionFromFlags,
-  type SavedDecisions
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  type Draft,
-  DraftEffect,
-  DraftEvent,
-  emptyDraft,
-  Keep,
-  notSaved,
-  Said,
-  type Side,
-  shown,
-  step,
-  type Waiting,
-  waiting
-} from "../src/Draft.state.ts"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DraftEffect, DraftEvent, emptyDraft, Keep, notSaved, Said, shown, step, waiting } from "../src/Draft.state.ts"
+import type { Draft, Side, Waiting } from "../src/Draft.state.ts"
 import {
   accepted,
   broken,
@@ -40,9 +25,9 @@ import {
   play,
   quiet,
   regionShows,
-  run,
-  type World
+  run
 } from "./support/draftWorld.ts"
+import type { World } from "./support/draftWorld.ts"
 
 const sentRows = (delta: DecisionDelta): ReadonlyArray<string> => [...R.keys(delta.set), ...delta.clear]
 

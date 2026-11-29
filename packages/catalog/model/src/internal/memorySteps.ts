@@ -13,16 +13,13 @@ import { plannedItems } from "../Confirm/Confirm.rules.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import {
   confirmClosed,
-  type Confirmed,
   confirmItemsChanged,
   confirmMoved,
   confirmWritten,
-  type ConfirmWrite,
   nothingInForce,
-  type TakeBackWrite,
-  tookBack,
-  type TookBack
+  tookBack
 } from "../Import/ImportStore.port.ts"
+import type { Confirmed, ConfirmWrite, TakeBackWrite, TookBack } from "../Import/ImportStore.port.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import { stillAsRead } from "../Import/Rematch.rules.ts"
 import type { CatalogState } from "../Catalog.memory.ts"

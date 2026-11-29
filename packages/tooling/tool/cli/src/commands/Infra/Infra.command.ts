@@ -21,7 +21,8 @@ import * as Flag from "effect/cli/Flag"
 import { CheckFailed } from "../../Cli.errors.ts"
 import { emit } from "../../Report.schema.ts"
 import { databaseDump } from "./DatabaseDump.task.ts"
-import { type SetupSize, setup } from "./InfraSetup.task.ts"
+import { setup } from "./InfraSetup.task.ts"
+import type { SetupSize } from "./InfraSetup.task.ts"
 import { planCheck, planSentence } from "./PlanCheck.check.ts"
 
 const size = (name: SetupSize, description: string) =>

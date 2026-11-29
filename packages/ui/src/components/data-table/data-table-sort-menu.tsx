@@ -2,17 +2,12 @@
 "use client"
 
 import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
-import {
-  type ColumnSort,
-  type ReactTable,
-  type RowData,
-  type SortDirection,
-  type SortingState,
-  Subscribe
-} from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import type { ColumnSort, ReactTable, RowData, SortDirection, SortingState } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as Atom from "effect/reactivity/Atom"
-import { type ComponentProps, type KeyboardEvent as ReactKeyboardEvent, useId } from "react"
+import { useId } from "react"
+import type { ComponentProps, KeyboardEvent as ReactKeyboardEvent } from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 

@@ -1,7 +1,7 @@
 /**
  * No deprecated API is used: not one of a library's, not one of this repository's own packages', not a deprecated
  * overload, property or prop. The rule is oxlint's `typescript/no-deprecated`, which reads each file's types, in the
- * profile beep-effect runs it in (`.oxlintrc.deprecated-apis.json`): one rule, an error, on the same engine (`tsrs-lint`).
+ * profile beep-effect runs it in (`.oxlintrc.deprecated-apis.jsonc`): one rule, an error, on the same engine (`tsrs-lint`).
  *
  * What the law adds is that nothing is left unread and nothing is turned off. oxlint passes over a file its config
  * ignores, drops a finding a comment or an `overrides` entry turns off, and reads a file no tsconfig includes without
@@ -31,14 +31,15 @@ import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 import { silencings } from "./internal/directives.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 
 const $I = $RepoCliId.create("commands/Laws/DeprecatedApis.rules")
 
 /** The profile, from the root. */
-const profile = ".oxlintrc.deprecated-apis.json"
+const profile = ".oxlintrc.deprecated-apis.jsonc"
 
 /** A code file, by its name: TypeScript or JavaScript, wherever it is. */
 const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)

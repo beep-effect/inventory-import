@@ -21,18 +21,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 import { PatchedManifest, patchesFolder, withAppliesTo } from "./Patches.schema.ts"
-import {
-  applyEach,
-  builtText,
-  headerOf,
-  inTempFolder,
-  isKeptFile,
-  type PatchSet,
-  readPatches,
-  unpack
-} from "./PatchesRead.task.ts"
+import { applyEach, builtText, headerOf, inTempFolder, isKeptFile, readPatches, unpack } from "./PatchesRead.task.ts"
+import type { PatchSet } from "./PatchesRead.task.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesCarry.rules")
 

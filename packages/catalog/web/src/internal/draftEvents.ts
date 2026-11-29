@@ -6,18 +6,16 @@ import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import {
-  type Draft,
   DraftEffect,
   DraftEvent,
   Said,
-  type Side,
-  type Stepped,
   notConfirmed,
   only,
   sameDecision,
   shown,
   thenStep as then
 } from "../Draft.state.ts"
+import type { Draft, Side, Stepped } from "../Draft.state.ts"
 import { partsNamed } from "./draftParts.ts"
 import {
   changeLatest,

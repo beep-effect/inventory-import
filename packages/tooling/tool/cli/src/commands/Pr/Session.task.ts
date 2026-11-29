@@ -21,7 +21,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { SessionFacts, SessionKey, Slug, Title } from "./Provenance.schema.ts"
 import type { Harness } from "./Provenance.schema.ts"
-import { type LookupFailed, type T3Thread } from "./Sources.schema.ts"
+import type { LookupFailed, T3Thread } from "./Sources.schema.ts"
 import { SessionSources } from "./SessionSources.service.ts"
 
 /** How long one source may take: the T3 CLI starts in about a second, and a sub-agent's thread needs two calls. */

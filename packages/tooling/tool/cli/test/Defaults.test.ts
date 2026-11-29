@@ -6,17 +6,13 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import {
-  baselineFile,
-  defaults,
-  type DefaultsExemption,
-  defaultsSentence,
-  exemptions
-} from "../src/commands/Laws/Defaults.check.ts"
+import { baselineFile, defaults, defaultsSentence, exemptions } from "../src/commands/Laws/Defaults.check.ts"
+import type { DefaultsExemption } from "../src/commands/Laws/Defaults.check.ts"
 import { readDefaults, whatIsCounted } from "../src/commands/Laws/internal/defaultsCode.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { inTree, json, onMain, printed, type Tree } from "./support/tree.ts"
+import { inTree, json, onMain, printed } from "./support/tree.ts"
+import type { Tree } from "./support/tree.ts"
 import * as R from "effect/Record"
 
 const places = (source: string, file = "a.tsx") =>

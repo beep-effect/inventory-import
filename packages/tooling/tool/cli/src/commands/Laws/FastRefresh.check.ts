@@ -3,7 +3,7 @@
  * `react(only-export-components)` warning). Vite's fast refresh keeps a component's state across an edit only when
  * its file exports nothing but components; a file that also exports an atom, a constant or a helper reloads the page
  * and loses what the person typed. The rule is oxlint's `react/only-export-components`, an error, run over our own
- * screen code from the root (`.oxlintrc.fast-refresh.json`): the app's `src/web`, and the four packages the build
+ * screen code from the root (`.oxlintrc.fast-refresh.jsonc`): the app's `src/web`, and the four packages the build
  * names as having screens (`screenPackages` in `apps/inventory/vite.config.ts`: `packages/ui`, `packages/review`,
  * `packages/access/web`, `packages/catalog/web`), each under `src/`.
  *
@@ -26,7 +26,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 import { silencings } from "./internal/directives.ts"
 import { ledgerAgainst, ledgersFolder, readLedger, Standing, standingOf, standingWords } from "./internal/ledger.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
@@ -34,7 +35,7 @@ import { oxlintReport } from "./internal/oxlintReport.ts"
 const $I = $RepoCliId.create("commands/Laws/FastRefresh.rules")
 
 /** The profile, from the root. */
-export const fastRefreshProfile = ".oxlintrc.fast-refresh.json"
+export const fastRefreshProfile = ".oxlintrc.fast-refresh.jsonc"
 
 /** The ledger's file, from the root. */
 export const fastRefreshLedger = `${ledgersFolder}/fast-refresh.json`

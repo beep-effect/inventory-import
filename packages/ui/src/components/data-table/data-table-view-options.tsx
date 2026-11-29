@@ -1,7 +1,8 @@
 // Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
 "use client"
 
-import { type ReactTable, type RowData, Subscribe } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import type { ReactTable, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
 import type { ComponentProps } from "react"
 

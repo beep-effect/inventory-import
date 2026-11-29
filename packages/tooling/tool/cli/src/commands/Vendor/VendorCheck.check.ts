@@ -23,8 +23,10 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
-import { ExportsOnly, type VendorFile, VendorRecord } from "./Vendor.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
+import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
+import type { VendorFile } from "./Vendor.schema.ts"
 
 const $I = $RepoCliId.create("commands/Vendor/VendorCheck.rules")
 

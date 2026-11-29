@@ -25,7 +25,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 
 const bundles = ["docs", "explorations", "goals"] as const
 /** The bundles whose README names the statuses a file in them may have. */

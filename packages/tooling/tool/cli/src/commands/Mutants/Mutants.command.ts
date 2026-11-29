@@ -10,7 +10,8 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import { emit } from "../../Report.schema.ts"
-import { mutants, mutantsSentence, type MutantsFinding } from "./Mutants.task.ts"
+import { mutants, mutantsSentence } from "./Mutants.task.ts"
+import type { MutantsFinding } from "./Mutants.task.ts"
 
 const folder = Argument.String("package").pipe(
   Argument.withDescription("The model package's folder, from where the command is run: packages/catalog/model, or .")

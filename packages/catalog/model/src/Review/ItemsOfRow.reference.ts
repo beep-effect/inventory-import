@@ -3,7 +3,8 @@
 // `Review.rules.ts`, never this default: a different one here would make the server and the screen disagree about
 // which items a file holds. A test provides its own to try a file whose rows hold several.
 import * as Context from "effect/Context"
-import { type ItemsOfRow as ItemsOfRowShape, itemsOfRow } from "./Review.rules.ts"
+import { itemsOfRow } from "./Review.rules.ts"
+import type { ItemsOfRow as ItemsOfRowShape } from "./Review.rules.ts"
 
 /**
  * How a row of a staged file becomes items on the server: `itemsOfRow` unless a test provides another, so the

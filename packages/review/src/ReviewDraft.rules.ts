@@ -45,8 +45,10 @@ import * as R from "effect/Record"
 import { $ReviewId } from "./internal/identity.ts"
 
 import { dual } from "effect/Function"
-import { type Gathered, gathered, mixedOf, variantsOf, waitingGroups } from "./internal/draft/groups.ts"
-import { decidedByPerson, type Fixable, leaveOut, type Recheck, rowName, viewRows } from "./internal/draft/standing.ts"
+import { gathered, mixedOf, variantsOf, waitingGroups } from "./internal/draft/groups.ts"
+import type { Gathered } from "./internal/draft/groups.ts"
+import { decidedByPerson, leaveOut, rowName, viewRows } from "./internal/draft/standing.ts"
+import type { Fixable, Recheck } from "./internal/draft/standing.ts"
 import { columnFor, kindsOf, reasonOf } from "./internal/draft/words.ts"
 
 // Handed on under this path from the package's own parts (`internal/draft/`), so every caller reads this one module.
