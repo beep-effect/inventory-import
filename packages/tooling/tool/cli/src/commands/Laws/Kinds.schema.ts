@@ -181,8 +181,26 @@ const itsRejections = ["rejection"]
  */
 export const kinds: Readonly<Record<string, Kind>> = {
   // Words: what both sides of the wire name.
-  id: Kind.make({ declares: "branded id schemas", heldBy: [...words, "kernel"], importedBy: everyone }),
-  schema: Kind.make({ declares: "value schemas", heldBy: plain, importedBy: everyone }),
+  // One id to a file named for it in a model and a contract, in `values/` (decisions 23c and 25a); the kernel's file of
+  // ids is not asked.
+  id: Kind.make({
+    declares: "one branded id, the file named for it; in the kernel, its ids",
+    heldBy: [...words, "kernel"],
+    importedBy: everyone,
+    folder: O.some("values")
+  }),
+  // A value object: one to a file named for it, with what is worked out of it (decision 22).
+  value: Kind.make({
+    declares: "one value object, the file named for it, with what is worked out of it",
+    heldBy: words,
+    importedBy: everyone,
+    folder: O.some("values")
+  }),
+  schema: Kind.make({
+    declares: "a schema that is no value object: a wire shape, a tool's input, a registry",
+    heldBy: plain,
+    importedBy: everyone
+  }),
   read: Kind.make({ declares: "what an endpoint answers", heldBy: ["contract"], importedBy: everyone }),
   payload: Kind.make({ declares: "what an endpoint takes", heldBy: ["contract"], importedBy: everyone }),
   contract: Kind.make({
@@ -466,7 +484,9 @@ export const isVendored = (source: string): boolean => Str.startsWith("// Vendor
  *
  * @category constants
  */
-export const waiting: Readonly<Record<string, string>> = {}
+export const waiting: Readonly<Record<string, string>> = {
+  "packages/catalog/contract/src/Catalog.id.ts": "step 19"
+}
 
 /**
  * What the registry says of one file a layer holds.

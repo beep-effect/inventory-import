@@ -605,6 +605,39 @@ describe("laws block-files", () => {
     })
   )
 
+  it.effect("holds a value's and an id's file to the name it exports and to values/, and an id's file to one id", () =>
+    Effect.gen(function* () {
+      const held = yield* inTree(
+        {
+          ...placed,
+          "packages/shop/model/src/Basket/values/Level.value.ts": "export const Level = 1\nexport const noLevel = 0\n",
+          "packages/shop/model/src/values/BasketId.id.ts": "export const BasketId = 1\nexport type BasketId = number\n",
+          "packages/shop/contract/src/values/Size.value.ts": "export const Size = 1\nexport const Small = 2\n"
+        },
+        Effect.map(blockFiles(), render(blockFilesSentence))
+      )
+      expect(held.failed).toBe(false)
+      const refused = yield* inTree(
+        {
+          ...placed,
+          "packages/shop/model/src/Basket/Level.value.ts": "export const Level = 1\n",
+          "packages/shop/model/src/values/Shared.value.ts": "export const Size = 1\n",
+          "packages/shop/contract/src/values/Ids.id.ts": "export const BasketId = 1\nexport const idPattern = /a/\n",
+          "packages/shop/contract/src/values/LineId.id.ts": "export const LineId = 1\nexport const CartId = 2\n"
+        },
+        Effect.map(blockFiles(), render(blockFilesSentence))
+      )
+      expect(refused.failed).toBe(true)
+      expect(printed(refused).slice(1)).toEqual([
+        "err:   packages/shop/contract/src/values/Ids.id.ts ends .id.ts and exports no Ids: name the file for the id it declares, one to a file",
+        "err:   packages/shop/contract/src/values/Ids.id.ts exports BasketId beside its id: one id to a file: move it to BasketId.id.ts, beside this file",
+        "err:   packages/shop/contract/src/values/LineId.id.ts exports CartId beside its id: one id to a file: move it to CartId.id.ts, beside this file",
+        "err:   packages/shop/model/src/values/Shared.value.ts ends .value.ts and exports no Shared: name the file for the value it declares, one to a file",
+        "err:   packages/shop/model/src/Basket holds 1 value file outside values/: move them into packages/shop/model/src/Basket/values/"
+      ])
+    })
+  )
+
   it.effect("asks for a kind's folder whatever the count: one event file beside its module is refused", () =>
     Effect.gen(function* () {
       const tags = ["Add", "Drop", "Empty", "Open", "Pay", "Ship"]
