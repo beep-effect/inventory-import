@@ -26,18 +26,20 @@ status: draft
   `Config.Literals`, with a comment beside them that lists the valid values (`All`, `Fatal`, `Error`, `Warn`,
   `Info`, `Debug`, `Trace`, `None`; `pretty`, `json`, `logfmt`, `structured`), in `src/server/Settings.config.ts` and
   `.dev.vars.example`. Check: `LOG_LEVEL=Debug` shows debug lines and
-  `LOG_LEVEL=Warn` hides info lines.
+  `LOG_LEVEL=Warn` hides info lines (the second is a test in `apps/inventory/test/server/Observability.test.ts`).
 - **A log names who acted and what failed, never what is secret**: no key, cookie, token or row content beyond ids.
   Check: a server test reads the app's logs through `TestConsole` (the shared harness, `TestFetch`, hands the app the
   test's `Console`) and holds that a refused request's log names who acted and what failed, and holds no secret
-  ([server logs reach TestConsole](../../explorations/effect-test-services/decisions/2026-11-29-server-logs-reach-testconsole.md)).
-  Not held by a test yet: it is built in goal `test-services`, pull request 5. Until then, read the log of one import
-  and one refused request.
+  ([server logs reach TestConsole](../../explorations/effect-test-services/decisions/2026-11-29-server-logs-reach-testconsole.md)):
+  `apps/inventory/test/server/Security.test.ts`, for a write another site asked for. It is refused before identity
+  is read, so who acted is the site the browser named. Not held: a refusal after identity (a viewer's write) is
+  reported at Info as the error's tag, without the actor's ids.
 
 ## Failures
 
 - **Failures are reported through `effect/ErrorReporter`** with `Cause.pretty`, so a defect is seen once with its
-  cause. Check: a request that dies shows one report with its cause in the log, and a sentence on screen.
+  cause. Check: a request that dies shows one report with its cause in the log (a test in
+  `apps/inventory/test/server/Observability.test.ts`), and a sentence on screen.
 - **Errors accumulate where they can** (`Effect.partition`, `Effect.validate`): a loop over rows or fields collects
   every failure before it answers ([errors](errors.md)). Check: a test with two bad inputs gets both back.
 - **Teardown is honest**: resources are scoped and their finalizers run where the runtime runs them. A Worker isolate

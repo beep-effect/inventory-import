@@ -88,9 +88,13 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   ([command output tested at the seams](../../explorations/effect-test-services/decisions/2026-11-29-command-output-tested-at-the-seams.md)).
   `sayError` logs on the default runtime, which `TestConsole` cannot see, so its test spies on `console.log` and
   asserts one call: the one console spy in the repository
-  ([sayError spies, fixed and once asserted](../../explorations/effect-test-services/decisions/2026-11-29-sayerror-spies-fixed-and-once-asserted.md);
-  not built yet: pull request 5). Check: each seam has a test that reads `TestConsole`, in
-  `packages/tooling/tool/cli/test`. Not held yet: they come in goal `test-services`, pull request 5.
+  ([sayError spies, fixed and once asserted](../../explorations/effect-test-services/decisions/2026-11-29-sayerror-spies-fixed-and-once-asserted.md)).
+  A test of an `it.layer` block marks the console first and reads only what its run printed (`consoleMark`,
+  `linesSince` and `printedSince` in `packages/tooling/tool/cli/test/support/console.ts`; `logMark` and `loggedSince` in the
+  server's harness). Check: each seam has a test that reads `TestConsole`, in `packages/tooling/tool/cli/test`
+  (`Report`, `CheckAffects`, `CheckSummary`, `Scripts`, `Infra`, `Root` and `Cli`, for `bin.main.ts`'s
+  `saysWhyItFailed`), and `packages/client/test/SayError.test.ts` asserts one `console.log` call and spies on no
+  `console.error`.
 - **A new codec test uses `effect/testing/TestSchema`**: a round trip where the codec is not lossy on purpose,
   `decoding` and `encoding` cases where it is ([schema-first](schema-first.md), SF-7, which accepts both forms: the
   existing "generates only valid values" tests stay until each is touched). Check: SF-7's.

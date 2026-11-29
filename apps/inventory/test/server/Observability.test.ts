@@ -7,14 +7,32 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import * as Exit from "effect/Exit"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
+import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { ModelId } from "@beep/openrouter/OpenRouterModel"
+import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
+import { Forbidden } from "@inventory/kernel/AccessError"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+
+import type { AddressLimitShape } from "../../src/server/AddressLimit.service.ts"
+import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import * as Observability from "../../src/server/Observability.layer.ts"
-import { settingsLayer } from "./support/app.ts"
+import {
+  TestFetch,
+  inMemoryAppLimited,
+  logMark,
+  loggedSince,
+  noNetwork,
+  send,
+  settingsLayer,
+  testSettings
+} from "./support/app.ts"
 
 // Logging and error reporting as configured by LOG_LEVEL and LOG_FORMAT, read through the same ConfigProvider the
 // Worker builds. The claims that would hurt most if wrong: a secret never prints, and a defect is never silent.
@@ -62,6 +80,100 @@ layer(production, { buildPerTest: true })("logging in production", (it) => {
       expect(lines[1]).not.toContain("Example Works (test)")
       expect(lines[2]).toContain("<redacted>")
       expect(lines[2]).not.toContain("sk-gw-secret-42")
+    })
+  )
+})
+
+layer(production, { buildPerTest: true })("one cause reported twice", (it) => {
+  it.effect("is written once: the HTTP layer can report one cause twice", () =>
+    Effect.gen(function* () {
+      const cause = Cause.die(new Error("The row just written could not be read back"))
+      yield* ErrorReporter.report(cause)
+      yield* ErrorReporter.report(cause)
+      const lines = yield* written
+      expect(lines).toHaveLength(1)
+    })
+  )
+})
+
+layer(
+  Observability.layer({ production: true }).pipe(
+    Layer.provide(settingsLayer({ LOG_LEVEL: "Warn", LOG_FORMAT: "json" }))
+  ),
+  { buildPerTest: true }
+)("logging at LOG_LEVEL=Warn", (it) => {
+  it.effect("hides an info line and writes a warning", () =>
+    Effect.gen(function* () {
+      yield* Effect.logInfo("An import was read")
+      yield* Effect.logWarning("The address limit could not be counted; the request went on")
+      const lines = yield* written
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toContain('"level":"WARN"')
+      expect(lines[0]).toContain("The address limit could not be counted")
+    })
+  )
+})
+
+layer(Observability.layer({ production: false }).pipe(Layer.provide(settingsLayer({}))), { buildPerTest: true })(
+  "logging in development, with no LOG_FORMAT",
+  (it) => {
+    it.effect("writes the readable format, not JSON", () =>
+      Effect.gen(function* () {
+        yield* Effect.logInfo("An import was read")
+        const lines = yield* written
+        expect(lines).toHaveLength(1)
+        expect(lines[0]).toMatch(/INFO \(#\d+\): An import was read$/)
+        expect(lines[0]).not.toContain('"level"')
+      })
+    )
+  }
+)
+
+// Through the Worker's own fetch, with the app's logs read in the test's console (`TestFetch`): a request that dies
+// (here the coarse limit's counter, ahead of the handler) is answered 500 and reported once, at Error, with its cause.
+const dana = Member.make({
+  id: MemberId.make("mem_dana"),
+  name: "Dana Whitfield",
+  role: "admin",
+  organizationId: OrganizationId.make("org_prairie"),
+  organizationName: "Example Works (test)"
+})
+
+/** A counter that dies: a bug in the code ahead of every counted request. */
+const DyingCounter = Layer.sync(AddressLimit, () => {
+  const take: AddressLimitShape["take"] = Effect.fn("test.take")(() =>
+    Effect.die(new Error("The counter was read before it was made"))
+  )
+  return AddressLimit.of({ take })
+})
+
+const DyingApp = TestFetch.layer(
+  inMemoryAppLimited({
+    docs: false,
+    http: noNetwork,
+    settings: testSettings,
+    member: dana,
+    ai: OpenRouterTest.off("noKey", ModelId.make("test/model")),
+    limit: DyingCounter
+  })
+)
+
+layer(DyingApp)("a request that dies", (it) => {
+  it.effect("is answered 500 and reported once, at Error, with its cause", () =>
+    Effect.gen(function* () {
+      const mark = yield* logMark
+      const answer = yield* send({
+        method: "POST",
+        path: "/api/v1/assistant/view",
+        actingAs: O.some("mem_dana"),
+        body: O.some({ prompt: "show the name", table: "Items", columns: [], searchable: false }),
+        headers: { "cf-connecting-ip": "10.0.0.9" }
+      })
+      const logged = yield* loggedSince(mark)
+      expect(answer.status).toBe(500)
+      expect(Str.split("The counter was read before it was made")(logged)).toHaveLength(2)
+      expect(Str.split("ERROR")(logged)).toHaveLength(2)
+      expect(logged).toContain("defect")
     })
   )
 })

@@ -13,14 +13,18 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Digest from "effect/crypto/Digest"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { checkAffects } from "../src/commands/Check/CheckAffects.command.ts"
 import type { AffectsVerdict } from "../src/commands/Check/CheckAffects.schema.ts"
 import { AffectsInput, AffectsPackage, affectsVerdict } from "../src/commands/Check/CheckAffects.schema.ts"
 import { workspacePackages } from "../src/commands/Check/CheckChange.task.ts"
 import { jobs } from "../src/commands/Check/CheckProfile.schema.ts"
+import { inTree, json, onMain } from "./support/tree.ts"
 
 const pkg = (name: string, dir: string, dependencies: ReadonlyArray<string> = []) =>
   AffectsPackage.make({ name, dir, dependencies })
@@ -148,6 +152,46 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
         "goals/repository-acceptance/PLAN.md"
       ])
       expect(answer.run, answer.sentence).toBe(false)
+    })
+  )
+})
+
+describe("check affects, as it prints", () => {
+  /** What the command prints for a branch of a small repository whose one change is `file`. */
+  const printedFor = (file: string) =>
+    inTree(
+      {
+        "packages/web/package.json": json({ name: "@x/web" }),
+        "packages/web/src/Screen.tsx": "export {}\n",
+        "docs/guide.md": "# Guide\n"
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        yield* repo.write(repo.join(repo.root, file), "changed\n")
+        yield* checkAffects({ base: "main", subjects: ["@x/web"] })
+        return yield* TestConsole.logLines
+      })
+    )
+
+  // CI appends the last line to $GITHUB_OUTPUT (`tail -n 1`, .github/workflows/ci.yml): a reworded last line would
+  // switch the two-reviewer job off without a word.
+  it.effect("says its sentence, then run=true on the last line, for a change to a subject", () =>
+    Effect.gen(function* () {
+      const lines = yield* printedFor("packages/web/src/Screen.tsx")
+      expect(lines).toHaveLength(2)
+      expect(String(lines[0])).toMatch(/^check:affects: /)
+      expect(A.last(lines)).toEqual(O.some("run=true"))
+    })
+  )
+
+  it.effect("ends with run=false for a change to the docs alone", () =>
+    Effect.gen(function* () {
+      const lines = yield* printedFor("docs/guide.md")
+      expect(String(lines[0])).toMatch(/^check:affects: skips: /)
+      expect(A.last(lines)).toEqual(O.some("run=false"))
+      const errors = yield* TestConsole.errorLines
+      expect(errors).toEqual([])
     })
   )
 })

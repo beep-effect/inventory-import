@@ -19,6 +19,7 @@ import { CheckFailed } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { schemaIdiomsCommand } from "../src/commands/SchemaIdioms/SchemaIdioms.command.ts"
 import { SCHEMA_INDEX_DIRECTORY } from "../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
+import { consoleMark, printedSince } from "./support/console.ts"
 import { json } from "./support/tree.ts"
 
 const TestLayer = Layer.merge(TestConsole.layer, NodeServices.layer).pipe(Layer.provideMerge(Digest.layerWebCrypto))
@@ -30,17 +31,6 @@ const runIn = (root: string, args: ReadonlyArray<string>) =>
     Effect.flatMap((context) => Effect.provideContext(runSchemaIdioms(args), context)),
     Effect.scoped
   )
-
-const consoleMark = Effect.all(
-  [Effect.map(TestConsole.logLines, A.length), Effect.map(TestConsole.errorLines, A.length)],
-  { concurrency: 1 }
-)
-
-const printedSince = Effect.fn(function* ([logMark, errorMark]: readonly [number, number]): Effect.fn.Return<string> {
-  const logs = yield* TestConsole.logLines
-  const errors = yield* TestConsole.errorLines
-  return A.join(A.map(A.appendAll(A.drop(logs, logMark), A.drop(errors, errorMark)), String), "\n")
-})
 
 const run: {
   (

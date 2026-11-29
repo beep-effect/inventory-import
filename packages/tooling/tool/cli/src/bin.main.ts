@@ -10,14 +10,13 @@
 
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
-import * as Cause from "effect/Cause"
-import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Stdio from "effect/Stdio"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 
+import { saysWhyItFailed } from "./Cli.task.ts"
 import { Repo } from "./Repo.service.ts"
 import { rootCommand } from "./Root.command.ts"
 import { changedCheckArguments } from "./commands/Check/CheckChanged.schema.ts"
@@ -47,7 +46,6 @@ Layer.build(services).pipe(
     ).pipe(Effect.provideContext(context))
   ),
   Effect.scoped,
-  Effect.tapErrorTag("RepoError", (error) => Console.error(error.message)),
-  Effect.tapDefect((defect) => Console.error(Cause.die(defect).pipe(Cause.pretty))),
+  saysWhyItFailed,
   BunRuntime.runMain({ disableErrorReporting: true })
 )

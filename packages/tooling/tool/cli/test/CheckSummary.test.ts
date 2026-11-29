@@ -13,6 +13,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { checkRun } from "../src/commands/Check/Check.command.ts"
 import { CheckFinding, TurboLogLine } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence, checkSummary } from "../src/commands/Check/CheckSummary.task.ts"
+import { consoleLines } from "./support/console.ts"
 import { inTree, json } from "./support/tree.ts"
 
 const task = (taskId: string, exitCode: number, directory = "", logFile = `.turbo/${taskId}.log`) => ({
@@ -228,6 +229,11 @@ describe("check summary", () => {
         const failed = Result.isFailure(result)
         assert(failed)
         expect(result.failure).toMatchObject({ code: 7 })
+        // What the person reads when `bun run check` fails, on standard error: the heading, then why there is no
+        // summary to give.
+        const noRun = CheckFinding.cases.NoRun.make({ runs: ".turbo/runs (no new record from this run)" })
+        const [logs, errors] = yield* consoleLines
+        expect([logs, errors]).toEqual([[], ["\nCheck failures", checkSentence(noRun).text]])
       })
     )
   )
