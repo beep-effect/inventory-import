@@ -1,3 +1,9 @@
+/**
+ * The runtime used to read files and restore saved progress in the browser.
+ * The one thing a reader must not break: use the API runtime here so Cancel can interrupt the fiber it started.
+ *
+ * @packageDocumentation
+ */
 import { appRuntime } from "./Api.runtime.ts"
 
 /**

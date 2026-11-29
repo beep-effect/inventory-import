@@ -1,3 +1,9 @@
+/**
+ * Shows a changed value beside its original, with its status and source when supplied.
+ * Keep the old and new values distinguishable to screen readers and name only the source the caller supplies.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import { ArrowRightIcon, CheckIcon, CircleHelpIcon, SparklesIcon } from "lucide-react"
 import type * as React from "react"

@@ -5,6 +5,7 @@
  */
 "use client"
 
+import * as A from "effect/Array"
 import type { DateRange } from "react-day-picker"
 
 import { Subscribe } from "@tanstack/react-table"
@@ -77,7 +78,7 @@ function DataTableDateFilterContent<TData extends RowData>({
 
   const hasValue = getIsDateRange(selectedDates)
     ? Boolean(selectedDates.from || selectedDates.to)
-    : selectedDates.length > 0
+    : A.isReadonlyArrayNonEmpty(selectedDates)
   const dateText = getIsDateRange(selectedDates) ? formatDateRange(selectedDates) : formatDate(selectedDates[0])
 
   const label = (

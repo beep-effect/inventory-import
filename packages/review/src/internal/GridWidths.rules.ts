@@ -7,6 +7,7 @@
 import { ReviewText } from "./ReviewText.rules.ts"
 import { TotalCells } from "../ReviewDraft.rules.ts"
 import { dual } from "effect/Function"
+import * as Str from "effect/String"
 import { CellMark, Entry } from "../ReviewRegion.schema.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
 import * as HashMap from "effect/HashMap"
@@ -14,7 +15,15 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import { textWidth } from "@inventory/ui/TextWidth"
-import { askFor, choicesOf, shownWith, choiceText, rowName, spellingOf, valueWords } from "../ReviewDraft.rules.ts"
+import {
+  askFor,
+  choicesOf,
+  shownWith,
+  choiceText,
+  rowName,
+  spellingOf,
+  valueWords
+} from "../ReviewDraft.rules.ts"
 import { longValue } from "./parts.tsx"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import type { ProblemKind, ReviewWords, RowView } from "../ReviewRegion.schema.ts"
@@ -150,7 +159,7 @@ export const measureNeeds = (input: {
     let widest = 0
     for (const value of longest(
       views.map((view) =>
-        cellText(view.cells, column.id) === "" && O.isSome(column.byDefault)
+        Str.isEmpty(cellText(view.cells, column.id)) && O.isSome(column.byDefault)
           ? `${shownWith(column, column.byDefault.value, view.cells)}, default`
           : shownWith(column, cellText(view.cells, column.id), view.cells)
       ),

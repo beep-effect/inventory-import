@@ -1,3 +1,9 @@
+/**
+ * Displays identifiers in the mono face.
+ * Keep similar characters distinct so a person can compare a code one character at a time.
+ *
+ * @packageDocumentation
+ */
 import type * as React from "react"
 
 /**

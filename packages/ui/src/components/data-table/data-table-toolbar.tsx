@@ -5,6 +5,7 @@
  */
 "use client"
 
+import * as A from "effect/Array"
 import { Subscribe } from "@tanstack/react-table"
 import type { Column, ReactTable, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
@@ -119,7 +120,9 @@ export function DataTableToolbar<TData extends RowData>({
         {search === undefined
           ? columns.map((column) => <DataTableToolbarFilter key={column.id} column={column} />)
           : null}
-        <table.Subscribe selector={(state) => state.columnFilters.length > 0 || Boolean(state.globalFilter)}>
+        <table.Subscribe
+          selector={(state) => A.isReadonlyArrayNonEmpty(state.columnFilters) || Boolean(state.globalFilter)}
+        >
           {(isFiltered) =>
             isFiltered && (
               <Button aria-label="Reset filters" variant="outline" onClick={onReset}>

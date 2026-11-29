@@ -1,3 +1,9 @@
+/**
+ * The review table draws the rows, groups, and column controls. The table's order drives the virtual rows
+ * and keeps them in the same order as navigation.
+ *
+ * @packageDocumentation
+ */
 import { TanStackTable } from "./tanstackTable.adapter.ts"
 import { TanStackVirtual } from "./tanstackVirtual.adapter.ts"
 import { ColumnMatch } from "../ReviewRegion.schema.ts"
@@ -7,6 +13,7 @@ import { useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import { density as keptDensity, RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
 import { cn } from "cn"
 import * as HashSet from "effect/HashSet"
+import * as Str from "effect/String"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -54,7 +61,7 @@ function MatchSelect(props: {
         defaultValue=""
         className="w-full"
         onChange={(event) => {
-          if (event.target.value !== "") props.onMatch(props.column.id, event.target.value)
+          if (Str.isNonEmpty(event.target.value)) props.onMatch(props.column.id, event.target.value)
         }}
       >
         <NativeSelectOption value="" disabled>
@@ -165,7 +172,9 @@ export function ReviewGrid(props: GridProps) {
                       <span
                         className={cn("flex min-w-0 items-center", O.contains(column.align, "right") && "justify-end")}
                       >
-                        {index === 0 && folded.length > 0 ? <span aria-hidden className="w-6 flex-none" /> : null}
+                        {index === 0 && A.isReadonlyArrayNonEmpty(folded) ? (
+                          <span aria-hidden className="w-6 flex-none" />
+                        ) : null}
                         {index === 0 ? <span className="mr-0.5 w-7 flex-none text-right text-xs">Row</span> : null}
                         {O.isNone(sortable) ? (
                           column.label
@@ -212,7 +221,7 @@ export function ReviewGrid(props: GridProps) {
                 ))}
               </StickyTableRow>
             ))
-          ) : entries.length === 0 ? (
+          ) : A.isReadonlyArrayEmpty(entries) ? (
             <StickyTableFill span={span}>{props.empty}</StickyTableFill>
           ) : (
             <>
@@ -264,7 +273,7 @@ export function ReviewGrid(props: GridProps) {
                       labels={labels}
                       actions={groupActions}
                       readOnly={readOnly}
-                      indent={folded.length > 0}
+                      indent={A.isReadonlyArrayNonEmpty(folded)}
                       actionsWidth={actionsWidth}
                       measure={grid.measureLine}
                     />

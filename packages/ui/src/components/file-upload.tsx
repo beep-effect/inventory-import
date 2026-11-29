@@ -1,6 +1,30 @@
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4); no longer as its registry has it.
+ * One `FileUpload` on screen is one instance, made for its `useId` (`fileUploadInstance`) and let go a second after
+ * nothing reads it: its store (the files with their progress and status, the drag-over and invalid flags) is an atom
+ * the instance holds mounted, and its handlers are made once with it and read, when they run, the props of the latest
+ * draw (`drawn`), as upstream's refs did. What upstream's effect did with `value` and `defaultValue` after a commit,
+ * and its store's remaking on a new `invalid`, is worked out from the props of the draw that reads the store
+ * (`settled`), and written into the store with the next change: so the parts show the same files upstream's did after
+ * its effect, a draw sooner. The object URLs the previews make, the invalid flag's timers and a progress frame are let
+ * go by the instance's finalizer when the component leaves the screen.
+ *
+ * The rule this file protects: nothing is written into an atom while a component draws, and every part reads what the
+ * root was drawn with in the same draw. `FileUploadContext` stays React context, read with one `useContext`: it carries
+ * what the root and an item were drawn with (`disabled`, `dir`, `value`) down to their parts, which an atom could hold
+ * only if written during that draw or after it (batch 1, `faceted.tsx`).
+ *
+ * @packageDocumentation
+ */
 "use client"
 
+import * as A from "effect/Array"
+import { useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
+import * as MutableHashSet from "effect/MutableHashSet"
+import * as O from "effect/Option"
+import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import * as React from "react"
 
@@ -10,8 +34,8 @@ import * as S from "effect/Schema"
 import { dual } from "effect/Function"
 // Local change: `Result`, for the `try` statement upstream has here (none in this repository).
 import * as Result from "effect/Result"
-import { useRefWithInit } from "@inventory/ui/hooks/use-ref-with-init"
-import { useValueAsRef } from "@inventory/ui/hooks/use-value-as-ref"
+import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import {
   FileVideoIcon,
   FileAudioIcon,
@@ -78,17 +102,32 @@ function getFileIcon(file: File) {
 type Direction = "ltr" | "rtl"
 
 interface FileState {
-  file: File
-  progress: number
-  error?: string
-  status: "idle" | "uploading" | "error" | "success"
+  readonly file: File
+  readonly progress: number
+  readonly error?: string
+  readonly status: "idle" | "uploading" | "error" | "success"
 }
 
+/** What a selector of `useFileUpload` reads. The files are a new map at each change, never changed in place. */
 interface StoreState {
-  files: Map<File, FileState>
-  dragOver: boolean
-  invalid: boolean
+  readonly files: ReadonlyMap<File, FileState>
+  readonly dragOver: boolean
+  readonly invalid: boolean
 }
+
+/** The props the store was last made to agree with, as upstream's effect and its store's `invalid` saw them. */
+interface Synced {
+  readonly value: ReadonlyArray<File> | undefined
+  readonly defaultValue: ReadonlyArray<File> | undefined
+  readonly invalid: boolean
+}
+
+/** The store as its atom keeps it: none synced yet until the first change after the first draw. */
+interface Stored extends StoreState {
+  readonly synced: O.Option<Synced>
+}
+
+const nothingStored: Stored = { files: new Map(), dragOver: false, invalid: false, synced: O.none() }
 
 // Local change: the store's actions as a tagged union, so the reducer branches with `StoreAction.match` (every action
 // named, checked by the compiler), not a `switch`. An action is still written as a plain object.
@@ -119,62 +158,54 @@ type StoreAction = typeof StoreAction.Type
 // Local change: how an item's progress is drawn, as a LiteralKit (see `FileUploadItemProgress`).
 const ProgressVariant = LiteralKit(["linear", "circular", "fill"])
 
-type Store = {
-  getState: () => StoreState
-  dispatch: (action: StoreAction) => void
-  subscribe: (listener: () => void) => () => void
+/** The files in the order they were added. */
+function fileListOf(files: ReadonlyMap<File, FileState>) {
+  return Array.from(files.keys())
 }
 
-const StoreContext = React.createContext<Store | null>(null)
+/** `files` with one file's state put in, at its place or at the end. */
+function withFileState(files: ReadonlyMap<File, FileState>, next: FileState): ReadonlyMap<File, FileState> {
+  return new Map(files).set(next.file, next)
+}
 
-function useStoreContext(consumerName: string) {
-  const context = React.useContext(StoreContext)
-  if (!context) {
-    throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
+/**
+ * `files` made to hold exactly `list`, as upstream's `SET_FILES` did: a file kept keeps its state and its place, a
+ * file not held yet comes after them, ready to upload.
+ */
+function withFilesSetTo(files: ReadonlyMap<File, FileState>, list: ReadonlyArray<File>): ReadonlyMap<File, FileState> {
+  const next = new Map<File, FileState>()
+  for (const [file, fileState] of files) {
+    if (list.includes(file)) next.set(file, fileState)
   }
-  return context
-}
-
-function useStore<T>(selector: (state: StoreState) => T): T {
-  const store = useStoreContext("useStore")
-
-  const lastValueRef = useRefWithInit<{ value: T; state: StoreState } | null>(() => null)
-
-  const getSnapshot = React.useCallback(() => {
-    const state = store.getState()
-    const prevValue = lastValueRef.current
-
-    if (prevValue && prevValue.state === state) {
-      return prevValue.value
-    }
-
-    const nextValue = selector(state)
-    lastValueRef.current = { value: nextValue, state }
-    return nextValue
-  }, [store, selector, lastValueRef])
-
-  return React.useSyncExternalStore(store.subscribe, getSnapshot, getSnapshot)
-}
-
-interface FileUploadContextValue {
-  inputId: string
-  dropzoneId: string
-  listId: string
-  labelId: string
-  disabled: boolean
-  dir: Direction
-  inputRef: React.RefObject<HTMLInputElement | null>
-  urlCache: WeakMap<File, string>
-}
-
-const FileUploadContext = React.createContext<FileUploadContextValue | null>(null)
-
-function useFileUploadContext(consumerName: string) {
-  const context = React.useContext(FileUploadContext)
-  if (!context) {
-    throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
+  for (const file of list) {
+    if (!next.has(file)) next.set(file, { file, progress: 0, status: "idle" })
   }
-  return context
+  return next
+}
+
+/**
+ * The store as upstream's would be once this draw had been committed: a new `value` (or `defaultValue`, into an
+ * empty store) set as its files, as its effect did after each commit that changed them, and a new `invalid` taken
+ * with the drag-over cleared, as its store made anew did. The same store and props give back the same store.
+ */
+function settle(stored: Stored, drawn: Drawn): Stored {
+  const before = O.getOrUndefined(stored.synced)
+  const invalidChanged = before === undefined || before.invalid !== drawn.invalid
+  const filesChanged = invalidChanged || before.value !== drawn.value || before.defaultValue !== drawn.defaultValue
+  if (!filesChanged) return stored
+
+  let files = stored.files
+  if (drawn.value !== undefined) {
+    files = withFilesSetTo(files, drawn.value)
+  } else if (drawn.defaultValue && A.isReadonlyArrayNonEmpty(drawn.defaultValue) && !files.size) {
+    files = withFilesSetTo(files, drawn.defaultValue)
+  }
+  return {
+    files,
+    dragOver: invalidChanged ? false : stored.dragOver,
+    invalid: invalidChanged ? drawn.invalid : stored.invalid,
+    synced: O.some({ value: drawn.value, defaultValue: drawn.defaultValue, invalid: drawn.invalid })
+  }
 }
 
 interface FileUploadProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
@@ -206,6 +237,477 @@ interface FileUploadProps extends Omit<React.ComponentProps<"div">, "defaultValu
   required?: boolean
 }
 
+/** What one draw of `FileUpload` was given that its store and handlers read. */
+interface Drawn {
+  readonly value: ReadonlyArray<File> | undefined
+  readonly defaultValue: ReadonlyArray<File> | undefined
+  readonly invalid: boolean
+  readonly disabled: boolean
+  readonly dir: Direction
+  readonly accept: string | undefined
+  readonly maxFiles: number | undefined
+  readonly maxSize: number | undefined
+  readonly onValueChange: FileUploadProps["onValueChange"]
+  readonly onAccept: FileUploadProps["onAccept"]
+  readonly onFileAccept: FileUploadProps["onFileAccept"]
+  readonly onFileReject: FileUploadProps["onFileReject"]
+  readonly onFileValidate: FileUploadProps["onFileValidate"]
+  readonly onUpload: FileUploadProps["onUpload"]
+}
+
+const notDrawnYet: Drawn = {
+  value: undefined,
+  defaultValue: undefined,
+  invalid: false,
+  disabled: false,
+  dir: "ltr",
+  accept: undefined,
+  maxFiles: undefined,
+  maxSize: undefined,
+  onValueChange: undefined,
+  onAccept: undefined,
+  onFileAccept: undefined,
+  onFileReject: undefined,
+  onFileValidate: undefined,
+  onUpload: undefined
+}
+
+/** One `FileUpload` on screen: its store, its element boxes and its handlers, made once. */
+interface Instance {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly state: Atom.Writable<Stored>
+  readonly inputId: string
+  readonly dropzoneId: string
+  readonly listId: string
+  readonly labelId: string
+  /** The hidden file input, a DOM node. */
+  readonly inputRef: React.RefObject<HTMLInputElement | null>
+  /** What the latest draw was given, which the handlers read when they run, as upstream's refs. */
+  readonly drawn: React.RefObject<Drawn>
+  /** The store as `drawn` would have it, kept while the store and those props are the same. */
+  readonly keepSettled: Keep<Stored>
+  readonly dispatch: (action: StoreAction) => void
+  readonly onInputChange: (event: React.ChangeEvent<HTMLInputElement>) => void
+  /** The object URL of an image's preview, made the first time it is asked for. */
+  readonly previewUrlOf: (file: File) => string
+  /** Lets go what the instance made: its URLs, the invalid flag's timers and a waiting progress frame. */
+  readonly release: () => void
+}
+
+function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance {
+  const state = Atom.make<Stored>(nothingStored)
+  const inputRef: React.RefObject<HTMLInputElement | null> = { current: null }
+  const drawn: React.RefObject<Drawn> = { current: notDrawnYet }
+  const keepSettled = keepOne<Stored>()
+  const urlCache = new WeakMap<File, string>()
+  const madeUrls = MutableHashSet.empty<string>()
+  const invalidResets = MutableHashSet.empty<ReturnType<typeof setTimeout>>()
+  let frame = 0
+
+  const settled = (stored: Stored) =>
+    keepSettled([stored, drawn.current.value, drawn.current.defaultValue, drawn.current.invalid], () =>
+      settle(stored, drawn.current)
+    )
+  const current = () => settled(registry.get(state))
+
+  const revokeUrlOf = (file: File) => {
+    const cachedUrl = urlCache.get(file)
+    if (cachedUrl) {
+      URL.revokeObjectURL(cachedUrl)
+      urlCache.delete(file)
+      MutableHashSet.remove(madeUrls, cachedUrl)
+    }
+  }
+
+  function reducer(state: Stored, action: StoreAction): Stored {
+    const props = drawn.current
+    return StoreAction.match(action, {
+      ADD_FILES: (action) => {
+        let files = state.files
+        for (const file of action.files) {
+          files = withFileState(files, {
+            file,
+            progress: 0,
+            status: "idle"
+          })
+        }
+
+        if (props.onValueChange) {
+          props.onValueChange(fileListOf(files))
+        }
+        return { ...state, files }
+      },
+
+      SET_FILES: (action) => {
+        return { ...state, files: withFilesSetTo(state.files, action.files) }
+      },
+
+      SET_PROGRESS: (action) => {
+        const fileState = state.files.get(action.file)
+        if (!fileState) return state
+        return {
+          ...state,
+          files: withFileState(state.files, {
+            ...fileState,
+            progress: action.progress,
+            status: "uploading"
+          })
+        }
+      },
+
+      SET_SUCCESS: (action) => {
+        const fileState = state.files.get(action.file)
+        if (!fileState) return state
+        return {
+          ...state,
+          files: withFileState(state.files, {
+            ...fileState,
+            progress: 100,
+            status: "success"
+          })
+        }
+      },
+
+      SET_ERROR: (action) => {
+        const fileState = state.files.get(action.file)
+        if (!fileState) return state
+        return {
+          ...state,
+          files: withFileState(state.files, {
+            ...fileState,
+            error: action.error,
+            status: "error"
+          })
+        }
+      },
+
+      REMOVE_FILE: (action) => {
+        revokeUrlOf(action.file)
+
+        const files = new Map(state.files)
+        files.delete(action.file)
+
+        if (props.onValueChange) {
+          props.onValueChange(fileListOf(files))
+        }
+        return { ...state, files }
+      },
+
+      SET_DRAG_OVER: (action) => {
+        return state.dragOver === action.dragOver ? state : { ...state, dragOver: action.dragOver }
+      },
+
+      SET_INVALID: (action) => {
+        return state.invalid === action.invalid ? state : { ...state, invalid: action.invalid }
+      },
+
+      CLEAR: () => {
+        for (const file of state.files.keys()) {
+          revokeUrlOf(file)
+        }
+
+        if (props.onValueChange) {
+          props.onValueChange([])
+        }
+        return { ...state, files: new Map(), invalid: false }
+      }
+    })
+  }
+
+  // The store as it is now, settled with the latest draw, then the action; written only when it changed.
+  const dispatch = (action: StoreAction) => {
+    const stored = registry.get(state)
+    const next = reducer(settled(stored), action)
+    if (next !== stored) registry.set(state, next)
+  }
+
+  const onProgress = (file: File, progress: number) => {
+    if (frame) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      dispatch({
+        type: "SET_PROGRESS",
+        file,
+        progress: Math.min(Math.max(0, progress), 100)
+      })
+    })
+  }
+
+  const onFilesUpload = async (files: File[]) => {
+    // Local change: a promise read as a `Result` where upstream has a `try` statement; a refused upload marks every
+    // file with why, as upstream's did. The upload starts at once, inside the event, as upstream's did: an async
+    // function runs up to its first `await` when it is called, and what it throws is its promise's rejection.
+    const upload = async () => {
+      for (const file of files) {
+        dispatch({ type: "SET_PROGRESS", file, progress: 0 })
+      }
+
+      const onUpload = drawn.current.onUpload
+      if (onUpload) {
+        await onUpload(files, {
+          onProgress,
+          onSuccess: (file) => {
+            dispatch({ type: "SET_SUCCESS", file })
+          },
+          onError: (file, error) => {
+            dispatch({
+              type: "SET_ERROR",
+              file,
+              error: error.message ?? "Upload failed"
+            })
+          }
+        })
+      } else {
+        for (const file of files) {
+          dispatch({ type: "SET_SUCCESS", file })
+        }
+      }
+    }
+    const uploaded = await upload().then(
+      () => Result.succeed(undefined),
+      (error: unknown) => Result.fail(error instanceof Error ? error.message : "Upload failed")
+    )
+    if (Result.isFailure(uploaded)) {
+      const errorMessage = uploaded.failure
+      for (const file of files) {
+        dispatch({
+          type: "SET_ERROR",
+          file,
+          error: errorMessage
+        })
+      }
+    }
+  }
+
+  const onFilesChange = (originalFiles: File[]) => {
+    const props = drawn.current
+    if (props.disabled) return
+
+    const { maxFiles, maxSize } = props
+    const acceptTypes = props.accept?.split(",").map((t) => t.trim()) ?? null
+    const isControlled = props.value !== undefined
+
+    let filesToProcess = [...originalFiles]
+    let invalid = false
+
+    if (maxFiles) {
+      const currentCount = current().files.size
+      const remainingSlotCount = Math.max(0, maxFiles - currentCount)
+
+      if (remainingSlotCount < filesToProcess.length) {
+        const rejectedFiles = filesToProcess.slice(remainingSlotCount)
+        invalid = true
+
+        filesToProcess = filesToProcess.slice(0, remainingSlotCount)
+
+        for (const file of rejectedFiles) {
+          let rejectionMessage = `Maximum ${maxFiles} files allowed`
+
+          if (props.onFileValidate) {
+            const validationMessage = props.onFileValidate(file)
+            if (validationMessage) {
+              rejectionMessage = validationMessage
+            }
+          }
+
+          props.onFileReject?.(file, rejectionMessage)
+        }
+      }
+    }
+
+    const acceptedFiles: File[] = []
+    const rejectedFiles: { readonly file: File; readonly message: string }[] = []
+
+    for (const file of filesToProcess) {
+      let rejected = false
+      let rejectionMessage = ""
+
+      if (props.onFileValidate) {
+        const validationMessage = props.onFileValidate(file)
+        if (validationMessage) {
+          rejectionMessage = validationMessage
+          props.onFileReject?.(file, rejectionMessage)
+          rejected = true
+          invalid = true
+          continue
+        }
+      }
+
+      if (acceptTypes) {
+        const fileType = file.type
+        const fileExtension = `.${file.name.split(".").pop()}`
+
+        if (
+          !acceptTypes.some(
+            (type) =>
+              type === fileType ||
+              type === fileExtension ||
+              (type.includes("/*") && fileType.startsWith(type.replace("/*", "/")))
+          )
+        ) {
+          rejectionMessage = "File type not accepted"
+          props.onFileReject?.(file, rejectionMessage)
+          rejected = true
+          invalid = true
+        }
+      }
+
+      if (maxSize && file.size > maxSize) {
+        rejectionMessage = "File too large"
+        props.onFileReject?.(file, rejectionMessage)
+        rejected = true
+        invalid = true
+      }
+
+      if (!rejected) {
+        acceptedFiles.push(file)
+      } else {
+        rejectedFiles.push({ file, message: rejectionMessage })
+      }
+    }
+
+    if (invalid) {
+      dispatch({ type: "SET_INVALID", invalid })
+      // Each refusal clears the flag two seconds after it, as upstream's timers did; a timer still waiting when the
+      // component leaves is cleared with it.
+      const reset = setTimeout(() => {
+        MutableHashSet.remove(invalidResets, reset)
+        dispatch({ type: "SET_INVALID", invalid: false })
+      }, 2000)
+      MutableHashSet.add(invalidResets, reset)
+    }
+
+    if (A.isReadonlyArrayNonEmpty(acceptedFiles)) {
+      dispatch({ type: "ADD_FILES", files: acceptedFiles })
+
+      if (isControlled && props.onValueChange) {
+        const currentFiles = fileListOf(current().files)
+        props.onValueChange([...currentFiles])
+      }
+
+      if (props.onAccept) {
+        props.onAccept(acceptedFiles)
+      }
+
+      for (const file of acceptedFiles) {
+        props.onFileAccept?.(file)
+      }
+
+      if (props.onUpload) {
+        requestAnimationFrame(() => {
+          void onFilesUpload(acceptedFiles)
+        })
+      }
+    }
+  }
+
+  const onInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? [])
+    onFilesChange(files)
+    event.target.value = ""
+  }
+
+  const previewUrlOf = (file: File) => {
+    let url = urlCache.get(file)
+    if (!url) {
+      url = URL.createObjectURL(file)
+      urlCache.set(file, url)
+      MutableHashSet.add(madeUrls, url)
+    }
+    return url
+  }
+
+  const release = () => {
+    for (const reset of invalidResets) clearTimeout(reset)
+    MutableHashSet.clear(invalidResets)
+    if (frame) cancelAnimationFrame(frame)
+    frame = 0
+    for (const url of madeUrls) URL.revokeObjectURL(url)
+    MutableHashSet.clear(madeUrls)
+  }
+
+  return {
+    registry,
+    state,
+    inputId: `${id}-input`,
+    dropzoneId: `${id}-dropzone`,
+    listId: `${id}-list`,
+    labelId: `${id}-label`,
+    inputRef,
+    drawn,
+    keepSettled,
+    dispatch,
+    onInputChange,
+    previewUrlOf,
+    release
+  }
+}
+
+/**
+ * One `FileUpload` on screen, made for its `useId` (a new one for each mount), with its store held mounted while it
+ * is, and let go a second after nothing reads it: long enough that the time between a draw and its commit never makes
+ * it anew. Its finalizer lets go the URLs, timers and frame it made.
+ */
+const fileUploadInstance = Atom.family((id: string) =>
+  Atom.readable((get): Instance => {
+    const instance = makeInstance(id, get.registry)
+    get.mount(instance.state)
+    get.addFinalizer(instance.release)
+    return instance
+  }).pipe(Atom.setIdleTTL("1 second"))
+)
+
+/** What an item was drawn with, for its parts. */
+interface ItemDrawing {
+  readonly id: string
+  readonly fileState: FileState | undefined
+  readonly nameId: string
+  readonly sizeId: string
+  readonly statusId: string
+  readonly messageId: string
+}
+
+/** What the root was drawn with, and inside an item what the item was. */
+interface Drawing {
+  readonly instance: Instance
+  readonly drawn: Drawn
+  readonly item: O.Option<ItemDrawing>
+}
+
+const FileUploadContext = React.createContext<Drawing | null>(null)
+
+function useFileUploadContext(consumerName: string) {
+  // oxlint-disable-next-line no-restricted-properties -- the parts read what the root and an item were drawn with (file header)
+  const context = React.useContext(FileUploadContext)
+  if (!context) {
+    throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
+  }
+  return context
+}
+
+function itemOf(context: Drawing, consumerName: string) {
+  return O.match(context.item, {
+    onNone: () => {
+      throw new Error(`\`${consumerName}\` must be used within \`${ITEM_NAME}\``)
+    },
+    onSome: (item) => item
+  })
+}
+
+/** A value of the store, as this draw's props have it, read again when the store changes. */
+function useSelected<T>(context: Drawing, selector: (state: StoreState) => T): T {
+  const { instance, drawn } = context
+  return useAtomValue(instance.state, (stored) =>
+    selector(
+      instance.keepSettled([stored, drawn.value, drawn.defaultValue, drawn.invalid], () => settle(stored, drawn))
+    )
+  )
+}
+
+function useStore<T>(selector: (state: StoreState) => T): T {
+  return useSelected(useFileUploadContext("useStore"), selector)
+}
+
 function FileUpload(props: FileUploadProps) {
   const {
     value,
@@ -232,425 +734,60 @@ function FileUpload(props: FileUploadProps) {
     ...rootProps
   } = props
 
-  const inputId = React.useId()
-  const dropzoneId = React.useId()
-  const listId = React.useId()
-  const labelId = React.useId()
-
+  const id = React.useId()
   const dir = DirectionPrimitive.useDirection(dirProp)
-  const listeners = useRefWithInit(() => new Set<() => void>()).current
-  const files = useRefWithInit<Map<File, FileState>>(() => new Map()).current
-  const urlCache = useRefWithInit(() => new WeakMap<File, string>()).current
-  const inputRef = React.useRef<HTMLInputElement>(null)
-  const isControlled = value !== undefined
+  const instance = useAtomValue(fileUploadInstance(id))
 
-  const propsRef = useValueAsRef({
+  const drawn: Drawn = {
+    value,
+    defaultValue,
+    invalid,
+    disabled,
+    dir,
+    accept,
+    maxFiles,
+    maxSize,
     onValueChange,
     onAccept,
     onFileAccept,
     onFileReject,
     onFileValidate,
     onUpload
-  })
-
-  const store = React.useMemo<Store>(() => {
-    const storeState: { current: StoreState } = {
-      current: {
-        files,
-        dragOver: false,
-        invalid: invalid
-      }
-    }
-
-    function reducer(state: StoreState, action: StoreAction): StoreState {
-      return StoreAction.match(action, {
-        ADD_FILES: (action) => {
-          for (const file of action.files) {
-            files.set(file, {
-              file,
-              progress: 0,
-              status: "idle"
-            })
-          }
-
-          if (propsRef.current.onValueChange) {
-            const fileList = Array.from(files.values()).map((fileState) => fileState.file)
-            propsRef.current.onValueChange(fileList)
-          }
-          return { ...state, files }
-        },
-
-        SET_FILES: (action) => {
-          const newFileSet = new Set(action.files)
-          for (const existingFile of files.keys()) {
-            if (!newFileSet.has(existingFile)) {
-              files.delete(existingFile)
-            }
-          }
-
-          for (const file of action.files) {
-            const existingState = files.get(file)
-            if (!existingState) {
-              files.set(file, {
-                file,
-                progress: 0,
-                status: "idle"
-              })
-            }
-          }
-          return { ...state, files }
-        },
-
-        SET_PROGRESS: (action) => {
-          const fileState = files.get(action.file)
-          if (fileState) {
-            files.set(action.file, {
-              ...fileState,
-              progress: action.progress,
-              status: "uploading"
-            })
-          }
-          return { ...state, files }
-        },
-
-        SET_SUCCESS: (action) => {
-          const fileState = files.get(action.file)
-          if (fileState) {
-            files.set(action.file, {
-              ...fileState,
-              progress: 100,
-              status: "success"
-            })
-          }
-          return { ...state, files }
-        },
-
-        SET_ERROR: (action) => {
-          const fileState = files.get(action.file)
-          if (fileState) {
-            files.set(action.file, {
-              ...fileState,
-              error: action.error,
-              status: "error"
-            })
-          }
-          return { ...state, files }
-        },
-
-        REMOVE_FILE: (action) => {
-          const cachedUrl = urlCache.get(action.file)
-          if (cachedUrl) {
-            URL.revokeObjectURL(cachedUrl)
-            urlCache.delete(action.file)
-          }
-
-          files.delete(action.file)
-
-          if (propsRef.current.onValueChange) {
-            const fileList = Array.from(files.values()).map((fileState) => fileState.file)
-            propsRef.current.onValueChange(fileList)
-          }
-          return { ...state, files }
-        },
-
-        SET_DRAG_OVER: (action) => {
-          return { ...state, dragOver: action.dragOver }
-        },
-
-        SET_INVALID: (action) => {
-          return { ...state, invalid: action.invalid }
-        },
-
-        CLEAR: () => {
-          for (const file of files.keys()) {
-            const cachedUrl = urlCache.get(file)
-            if (cachedUrl) {
-              URL.revokeObjectURL(cachedUrl)
-              urlCache.delete(file)
-            }
-          }
-
-          files.clear()
-          if (propsRef.current.onValueChange) {
-            propsRef.current.onValueChange([])
-          }
-          return { ...state, files, invalid: false }
-        }
-      })
-    }
-
-    return {
-      getState: () => storeState.current,
-      dispatch: (action) => {
-        storeState.current = reducer(storeState.current, action)
-        for (const listener of listeners) {
-          listener()
-        }
-      },
-      subscribe: (listener) => {
-        listeners.add(listener)
-        return () => listeners.delete(listener)
-      }
-    }
-  }, [listeners, files, invalid, propsRef, urlCache])
-
-  const acceptTypes = React.useMemo(() => accept?.split(",").map((t) => t.trim()) ?? null, [accept])
-
-  const onProgress = useRefWithInit(() => {
-    let frame = 0
-    return (file: File, progress: number) => {
-      if (frame) return
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        store.dispatch({
-          type: "SET_PROGRESS",
-          file,
-          progress: Math.min(Math.max(0, progress), 100)
-        })
-      })
-    }
-  }).current
-
-  React.useEffect(() => {
-    if (isControlled) {
-      store.dispatch({ type: "SET_FILES", files: value })
-    } else if (defaultValue && defaultValue.length > 0 && !store.getState().files.size) {
-      store.dispatch({ type: "SET_FILES", files: defaultValue })
-    }
-  }, [value, defaultValue, isControlled, store])
-
-  React.useEffect(() => {
-    return () => {
-      for (const file of files.keys()) {
-        const cachedUrl = urlCache.get(file)
-        if (cachedUrl) {
-          URL.revokeObjectURL(cachedUrl)
-        }
-      }
-    }
-  }, [files, urlCache])
-
-  const onFilesUpload = React.useCallback(
-    async (files: File[]) => {
-      // Local change: a promise read as a `Result` where upstream has a `try` statement; a refused upload marks every
-      // file with why, as upstream's did. The upload starts at once, inside the event, as upstream's did: an async
-      // function runs up to its first `await` when it is called, and what it throws is its promise's rejection.
-      const upload = async () => {
-        for (const file of files) {
-          store.dispatch({ type: "SET_PROGRESS", file, progress: 0 })
-        }
-
-        if (propsRef.current.onUpload) {
-          await propsRef.current.onUpload(files, {
-            onProgress,
-            onSuccess: (file) => {
-              store.dispatch({ type: "SET_SUCCESS", file })
-            },
-            onError: (file, error) => {
-              store.dispatch({
-                type: "SET_ERROR",
-                file,
-                error: error.message ?? "Upload failed"
-              })
-            }
-          })
-        } else {
-          for (const file of files) {
-            store.dispatch({ type: "SET_SUCCESS", file })
-          }
-        }
-      }
-      const uploaded = await upload().then(
-        () => Result.succeed(undefined),
-        (error: unknown) => Result.fail(error instanceof Error ? error.message : "Upload failed")
-      )
-      if (Result.isFailure(uploaded)) {
-        const errorMessage = uploaded.failure
-        for (const file of files) {
-          store.dispatch({
-            type: "SET_ERROR",
-            file,
-            error: errorMessage
-          })
-        }
-      }
-    },
-    [store, propsRef, onProgress]
-  )
-
-  const onFilesChange = React.useCallback(
-    (originalFiles: File[]) => {
-      if (disabled) return
-
-      let filesToProcess = [...originalFiles]
-      let invalid = false
-
-      if (maxFiles) {
-        const currentCount = store.getState().files.size
-        const remainingSlotCount = Math.max(0, maxFiles - currentCount)
-
-        if (remainingSlotCount < filesToProcess.length) {
-          const rejectedFiles = filesToProcess.slice(remainingSlotCount)
-          invalid = true
-
-          filesToProcess = filesToProcess.slice(0, remainingSlotCount)
-
-          for (const file of rejectedFiles) {
-            let rejectionMessage = `Maximum ${maxFiles} files allowed`
-
-            if (propsRef.current.onFileValidate) {
-              const validationMessage = propsRef.current.onFileValidate(file)
-              if (validationMessage) {
-                rejectionMessage = validationMessage
-              }
-            }
-
-            propsRef.current.onFileReject?.(file, rejectionMessage)
-          }
-        }
-      }
-
-      const acceptedFiles: File[] = []
-      const rejectedFiles: { file: File; message: string }[] = []
-
-      for (const file of filesToProcess) {
-        let rejected = false
-        let rejectionMessage = ""
-
-        if (propsRef.current.onFileValidate) {
-          const validationMessage = propsRef.current.onFileValidate(file)
-          if (validationMessage) {
-            rejectionMessage = validationMessage
-            propsRef.current.onFileReject?.(file, rejectionMessage)
-            rejected = true
-            invalid = true
-            continue
-          }
-        }
-
-        if (acceptTypes) {
-          const fileType = file.type
-          const fileExtension = `.${file.name.split(".").pop()}`
-
-          if (
-            !acceptTypes.some(
-              (type) =>
-                type === fileType ||
-                type === fileExtension ||
-                (type.includes("/*") && fileType.startsWith(type.replace("/*", "/")))
-            )
-          ) {
-            rejectionMessage = "File type not accepted"
-            propsRef.current.onFileReject?.(file, rejectionMessage)
-            rejected = true
-            invalid = true
-          }
-        }
-
-        if (maxSize && file.size > maxSize) {
-          rejectionMessage = "File too large"
-          propsRef.current.onFileReject?.(file, rejectionMessage)
-          rejected = true
-          invalid = true
-        }
-
-        if (!rejected) {
-          acceptedFiles.push(file)
-        } else {
-          rejectedFiles.push({ file, message: rejectionMessage })
-        }
-      }
-
-      if (invalid) {
-        store.dispatch({ type: "SET_INVALID", invalid })
-        setTimeout(() => {
-          store.dispatch({ type: "SET_INVALID", invalid: false })
-        }, 2000)
-      }
-
-      if (acceptedFiles.length > 0) {
-        store.dispatch({ type: "ADD_FILES", files: acceptedFiles })
-
-        if (isControlled && propsRef.current.onValueChange) {
-          const currentFiles = Array.from(store.getState().files.values()).map((f) => f.file)
-          propsRef.current.onValueChange([...currentFiles])
-        }
-
-        if (propsRef.current.onAccept) {
-          propsRef.current.onAccept(acceptedFiles)
-        }
-
-        for (const file of acceptedFiles) {
-          propsRef.current.onFileAccept?.(file)
-        }
-
-        if (propsRef.current.onUpload) {
-          requestAnimationFrame(() => {
-            void onFilesUpload(acceptedFiles)
-          })
-        }
-      }
-    },
-    [store, isControlled, propsRef, onFilesUpload, maxFiles, acceptTypes, maxSize, disabled]
-  )
-
-  const onInputChange = React.useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      const files = Array.from(event.target.files ?? [])
-      onFilesChange(files)
-      event.target.value = ""
-    },
-    [onFilesChange]
-  )
-
-  const contextValue = React.useMemo<FileUploadContextValue>(
-    () => ({
-      dropzoneId,
-      inputId,
-      listId,
-      labelId,
-      dir,
-      disabled,
-      inputRef,
-      urlCache
-    }),
-    [dropzoneId, inputId, listId, labelId, dir, disabled, urlCache]
-  )
+  }
+  instance.drawn.current = drawn
 
   const RootPrimitive = asChild ? SlotPrimitive.Slot : "div"
 
   return (
-    <StoreContext.Provider value={store}>
-      <FileUploadContext.Provider value={contextValue}>
-        <RootPrimitive
-          data-disabled={disabled ? "" : undefined}
-          data-slot="file-upload"
-          dir={dir}
-          {...rootProps}
-          className={cn("relative flex flex-col gap-2", className)}
-        >
-          {children}
-          <input
-            type="file"
-            id={inputId}
-            aria-labelledby={labelId}
-            aria-describedby={dropzoneId}
-            ref={inputRef}
-            tabIndex={-1}
-            accept={accept}
-            name={name}
-            className="sr-only"
-            disabled={disabled}
-            multiple={multiple}
-            required={required}
-            onChange={onInputChange}
-          />
-          <div id={labelId} className="sr-only">
-            {label ?? "File upload"}
-          </div>
-        </RootPrimitive>
-      </FileUploadContext.Provider>
-    </StoreContext.Provider>
+    <FileUploadContext.Provider value={{ instance, drawn, item: O.none() }}>
+      <RootPrimitive
+        data-disabled={disabled ? "" : undefined}
+        data-slot="file-upload"
+        dir={dir}
+        {...rootProps}
+        className={cn("relative flex flex-col gap-2", className)}
+      >
+        {children}
+        <input
+          type="file"
+          id={instance.inputId}
+          aria-labelledby={instance.labelId}
+          aria-describedby={instance.dropzoneId}
+          ref={instance.inputRef}
+          tabIndex={-1}
+          accept={accept}
+          name={name}
+          className="sr-only"
+          disabled={disabled}
+          multiple={multiple}
+          required={required}
+          onChange={instance.onInputChange}
+        />
+        <div id={instance.labelId} className="sr-only">
+          {label ?? "File upload"}
+        </div>
+      </RootPrimitive>
+    </FileUploadContext.Provider>
   )
 }
 
@@ -686,156 +823,125 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
   } = props
 
   const context = useFileUploadContext(DROPZONE_NAME)
-  const store = useStoreContext(DROPZONE_NAME)
-  const dragOver = useStore((state) => state.dragOver)
-  const invalid = useStore((state) => state.invalid)
+  const { instance, drawn } = context
+  const dragOver = useSelected(context, (state) => state.dragOver)
+  const invalid = useSelected(context, (state) => state.invalid)
 
-  const propsRef = useValueAsRef({
-    onClick: onClickProp,
-    onDragOver: onDragOverProp,
-    onDragEnter: onDragEnterProp,
-    onDragLeave: onDragLeaveProp,
-    onDrop: onDropProp,
-    onPaste: onPasteProp,
-    onKeyDown: onKeyDownProp
-  })
+  const onClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    onClickProp?.(event)
 
-  const onClick = React.useCallback(
-    (event: React.MouseEvent<HTMLDivElement>) => {
-      propsRef.current.onClick?.(event)
+    if (event.defaultPrevented) return
 
-      if (event.defaultPrevented) return
+    const target = event.target
 
-      const target = event.target
+    const isFromTrigger = target instanceof HTMLElement && target.closest('[data-slot="file-upload-trigger"]')
 
-      const isFromTrigger = target instanceof HTMLElement && target.closest('[data-slot="file-upload-trigger"]')
+    if (!isFromTrigger) {
+      instance.inputRef.current?.click()
+    }
+  }
 
-      if (!isFromTrigger) {
-        context.inputRef.current?.click()
-      }
-    },
-    [context.inputRef, propsRef]
-  )
+  const onDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+    onDragOverProp?.(event)
 
-  const onDragOver = React.useCallback(
-    (event: React.DragEvent<HTMLDivElement>) => {
-      propsRef.current.onDragOver?.(event)
+    if (event.defaultPrevented) return
 
-      if (event.defaultPrevented) return
+    event.preventDefault()
+    instance.dispatch({ type: "SET_DRAG_OVER", dragOver: true })
+  }
 
-      event.preventDefault()
-      store.dispatch({ type: "SET_DRAG_OVER", dragOver: true })
-    },
-    [store, propsRef]
-  )
+  const onDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
+    onDragEnterProp?.(event)
 
-  const onDragEnter = React.useCallback(
-    (event: React.DragEvent<HTMLDivElement>) => {
-      propsRef.current.onDragEnter?.(event)
+    if (event.defaultPrevented) return
 
-      if (event.defaultPrevented) return
+    event.preventDefault()
+    instance.dispatch({ type: "SET_DRAG_OVER", dragOver: true })
+  }
 
-      event.preventDefault()
-      store.dispatch({ type: "SET_DRAG_OVER", dragOver: true })
-    },
-    [store, propsRef]
-  )
+  const onDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
+    onDragLeaveProp?.(event)
 
-  const onDragLeave = React.useCallback(
-    (event: React.DragEvent<HTMLDivElement>) => {
-      propsRef.current.onDragLeave?.(event)
+    if (event.defaultPrevented) return
 
-      if (event.defaultPrevented) return
+    const relatedTarget = event.relatedTarget
+    if (relatedTarget && relatedTarget instanceof Node && event.currentTarget.contains(relatedTarget)) {
+      return
+    }
 
-      const relatedTarget = event.relatedTarget
-      if (relatedTarget && relatedTarget instanceof Node && event.currentTarget.contains(relatedTarget)) {
-        return
-      }
+    event.preventDefault()
+    instance.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
+  }
 
-      event.preventDefault()
-      store.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
-    },
-    [store, propsRef]
-  )
+  const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    onDropProp?.(event)
 
-  const onDrop = React.useCallback(
-    (event: React.DragEvent<HTMLDivElement>) => {
-      propsRef.current.onDrop?.(event)
+    if (event.defaultPrevented) return
 
-      if (event.defaultPrevented) return
+    event.preventDefault()
+    instance.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
 
-      event.preventDefault()
-      store.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
+    const files = Array.from(event.dataTransfer.files)
+    const inputElement = instance.inputRef.current
+    if (!inputElement) return
 
-      const files = Array.from(event.dataTransfer.files)
-      const inputElement = context.inputRef.current
-      if (!inputElement) return
+    setInputFiles(inputElement, files)
+  }
 
-      setInputFiles(inputElement, files)
-    },
-    [store, context.inputRef, propsRef]
-  )
+  const onPaste = (event: React.ClipboardEvent<HTMLDivElement>) => {
+    onPasteProp?.(event)
 
-  const onPaste = React.useCallback(
-    (event: React.ClipboardEvent<HTMLDivElement>) => {
-      propsRef.current.onPaste?.(event)
+    if (event.defaultPrevented) return
 
-      if (event.defaultPrevented) return
+    event.preventDefault()
+    instance.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
 
-      event.preventDefault()
-      store.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
+    const items = event.clipboardData?.items
+    if (!items) return
 
-      const items = event.clipboardData?.items
-      if (!items) return
-
-      const files: File[] = []
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i]
-        if (item?.kind === "file") {
-          const file = item.getAsFile()
-          if (file) {
-            files.push(file)
-          }
+    const files: File[] = []
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]
+      if (item?.kind === "file") {
+        const file = item.getAsFile()
+        if (file) {
+          files.push(file)
         }
       }
+    }
 
-      if (files.length === 0) return
+    if (A.isReadonlyArrayEmpty(files)) return
 
-      const inputElement = context.inputRef.current
-      if (!inputElement) return
+    const inputElement = instance.inputRef.current
+    if (!inputElement) return
 
-      setInputFiles(inputElement, files)
-    },
-    [store, context.inputRef, propsRef]
-  )
+    setInputFiles(inputElement, files)
+  }
 
-  const onKeyDown = React.useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      propsRef.current.onKeyDown?.(event)
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    onKeyDownProp?.(event)
 
-      if (!event.defaultPrevented && (event.key === "Enter" || event.key === " ")) {
-        event.preventDefault()
-        context.inputRef.current?.click()
-      }
-    },
-    [context.inputRef, propsRef]
-  )
+    if (!event.defaultPrevented && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault()
+      instance.inputRef.current?.click()
+    }
+  }
 
   const DropzonePrimitive = asChild ? SlotPrimitive.Slot : "div"
 
   return (
     <DropzonePrimitive
       role="region"
-      id={context.dropzoneId}
-      aria-controls={`${context.inputId} ${context.listId}`}
-      aria-disabled={context.disabled}
+      id={instance.dropzoneId}
+      aria-controls={`${instance.inputId} ${instance.listId}`}
+      aria-disabled={drawn.disabled}
       aria-invalid={invalid}
-      data-disabled={context.disabled ? "" : undefined}
+      data-disabled={drawn.disabled ? "" : undefined}
       data-dragging={dragOver ? "" : undefined}
       data-invalid={invalid ? "" : undefined}
       data-slot="file-upload-dropzone"
-      dir={context.dir}
-      tabIndex={context.disabled ? undefined : 0}
+      dir={drawn.dir}
+      tabIndex={drawn.disabled ? undefined : 0}
       {...dropzoneProps}
       className={cn(
         "relative flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 transition-colors outline-none select-none hover:bg-accent/30 focus-visible:border-ring/50 data-dragging:border-primary/30 data-dragging:bg-accent/30 data-invalid:border-destructive data-invalid:ring-destructive/20 data-disabled:pointer-events-none",
@@ -859,33 +965,26 @@ interface FileUploadTriggerProps extends React.ComponentProps<"button"> {
 function FileUploadTrigger(props: FileUploadTriggerProps) {
   const { asChild, onClick: onClickProp, ...triggerProps } = props
 
-  const context = useFileUploadContext(TRIGGER_NAME)
+  const { instance, drawn } = useFileUploadContext(TRIGGER_NAME)
 
-  const propsRef = useValueAsRef({
-    onClick: onClickProp
-  })
+  const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    onClickProp?.(event)
 
-  const onClick = React.useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      propsRef.current.onClick?.(event)
+    if (event.defaultPrevented) return
 
-      if (event.defaultPrevented) return
-
-      context.inputRef.current?.click()
-    },
-    [context.inputRef, propsRef]
-  )
+    instance.inputRef.current?.click()
+  }
 
   const TriggerPrimitive = asChild ? SlotPrimitive.Slot : "button"
 
   return (
     <TriggerPrimitive
       type="button"
-      aria-controls={context.inputId}
-      data-disabled={context.disabled ? "" : undefined}
+      aria-controls={instance.inputId}
+      data-disabled={drawn.disabled ? "" : undefined}
       data-slot="file-upload-trigger"
       {...triggerProps}
-      disabled={context.disabled}
+      disabled={drawn.disabled}
       onClick={onClick}
     />
   )
@@ -901,7 +1000,7 @@ function FileUploadList(props: FileUploadListProps) {
   const { className, orientation = "vertical", asChild, forceMount, ...listProps } = props
 
   const context = useFileUploadContext(LIST_NAME)
-  const fileCount = useStore((state) => state.files.size)
+  const fileCount = useSelected(context, (state) => state.files.size)
   const shouldRender = forceMount || fileCount > 0
 
   if (!shouldRender) return null
@@ -911,12 +1010,12 @@ function FileUploadList(props: FileUploadListProps) {
   return (
     <ListPrimitive
       role="list"
-      id={context.listId}
+      id={context.instance.listId}
       aria-orientation={orientation}
       data-orientation={orientation}
       data-slot="file-upload-list"
       data-state={shouldRender ? "active" : "inactive"}
-      dir={context.dir}
+      dir={context.drawn.dir}
       {...listProps}
       className={cn(
         "flex flex-col gap-2 data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-top-2 data-[state=inactive]:animate-out data-[state=inactive]:fade-out-0 data-[state=inactive]:slide-out-to-top-2",
@@ -925,25 +1024,6 @@ function FileUploadList(props: FileUploadListProps) {
       )}
     />
   )
-}
-
-interface FileUploadItemContextValue {
-  id: string
-  fileState: FileState | undefined
-  nameId: string
-  sizeId: string
-  statusId: string
-  messageId: string
-}
-
-const FileUploadItemContext = React.createContext<FileUploadItemContextValue | null>(null)
-
-function useFileUploadItemContext(consumerName: string) {
-  const context = React.useContext(FileUploadItemContext)
-  if (!context) {
-    throw new Error(`\`${consumerName}\` must be used within \`${ITEM_NAME}\``)
-  }
-  return context
 }
 
 interface FileUploadItemProps extends React.ComponentProps<"div"> {
@@ -961,26 +1041,23 @@ function FileUploadItem(props: FileUploadItemProps) {
   const messageId = `${id}-message`
 
   const context = useFileUploadContext(ITEM_NAME)
-  const fileState = useStore((state) => state.files.get(value))
-  const fileCount = useStore((state) => state.files.size)
-  const fileIndex = useStore((state) => {
+  const fileState = useSelected(context, (state) => state.files.get(value))
+  const fileCount = useSelected(context, (state) => state.files.size)
+  const fileIndex = useSelected(context, (state) => {
     const files = Array.from(state.files.keys())
     return files.indexOf(value) + 1
   })
 
-  const itemContext = React.useMemo(
-    () => ({
-      id,
-      fileState,
-      nameId,
-      sizeId,
-      statusId,
-      messageId
-    }),
-    [id, fileState, statusId, nameId, sizeId, messageId]
-  )
-
   if (!fileState) return null
+
+  const itemContext: ItemDrawing = {
+    id,
+    fileState,
+    nameId,
+    sizeId,
+    statusId,
+    messageId
+  }
 
   const statusText = fileState.error
     ? `Error: ${fileState.error}`
@@ -993,7 +1070,7 @@ function FileUploadItem(props: FileUploadItemProps) {
   const ItemPrimitive = asChild ? SlotPrimitive.Slot : "div"
 
   return (
-    <FileUploadItemContext.Provider value={itemContext}>
+    <FileUploadContext.Provider value={{ ...context, item: O.some(itemContext) }}>
       <ItemPrimitive
         role="listitem"
         id={id}
@@ -1002,7 +1079,7 @@ function FileUploadItem(props: FileUploadItemProps) {
         aria-describedby={`${nameId} ${sizeId} ${statusId} ${fileState.error ? messageId : ""}`}
         aria-labelledby={nameId}
         data-slot="file-upload-item"
-        dir={context.dir}
+        dir={context.drawn.dir}
         {...itemProps}
         className={cn("relative flex items-center gap-2.5 rounded-md border p-3", className)}
       >
@@ -1011,7 +1088,7 @@ function FileUploadItem(props: FileUploadItemProps) {
           {statusText}
         </span>
       </ItemPrimitive>
-    </FileUploadItemContext.Provider>
+    </FileUploadContext.Provider>
   )
 }
 
@@ -1023,36 +1100,26 @@ interface FileUploadItemPreviewProps extends React.ComponentProps<"div"> {
 function FileUploadItemPreview(props: FileUploadItemPreviewProps) {
   const { render, asChild, children, className, ...previewProps } = props
 
-  const itemContext = useFileUploadItemContext(ITEM_PREVIEW_NAME)
   const context = useFileUploadContext(ITEM_PREVIEW_NAME)
+  const itemContext = itemOf(context, ITEM_PREVIEW_NAME)
 
-  const getDefaultRender = React.useCallback(
-    (file: File) => {
-      if (itemContext.fileState?.file.type.startsWith("image/")) {
-        let url = context.urlCache.get(file)
-        if (!url) {
-          url = URL.createObjectURL(file)
-          context.urlCache.set(file, url)
-        }
+  const getDefaultRender = (file: File) => {
+    if (itemContext.fileState?.file.type.startsWith("image/")) {
+      const url = context.instance.previewUrlOf(file)
 
-        return <img src={url} alt={file.name} className="size-full object-cover" />
-      }
+      return <img src={url} alt={file.name} className="size-full object-cover" />
+    }
 
-      return getFileIcon(file)
-    },
-    [itemContext.fileState?.file.type, context.urlCache]
-  )
+    return getFileIcon(file)
+  }
 
-  const onPreviewRender = React.useCallback(
-    (file: File) => {
-      if (render) {
-        return render(file, () => getDefaultRender(file))
-      }
+  const onPreviewRender = (file: File) => {
+    if (render) {
+      return render(file, () => getDefaultRender(file))
+    }
 
-      return getDefaultRender(file)
-    },
-    [render, getDefaultRender]
-  )
+    return getDefaultRender(file)
+  }
 
   if (!itemContext.fileState) return null
 
@@ -1083,7 +1150,7 @@ function FileUploadItemMetadata(props: FileUploadItemMetadataProps) {
   const { asChild, size = "default", children, className, ...metadataProps } = props
 
   const context = useFileUploadContext(ITEM_METADATA_NAME)
-  const itemContext = useFileUploadItemContext(ITEM_METADATA_NAME)
+  const itemContext = itemOf(context, ITEM_METADATA_NAME)
 
   if (!itemContext.fileState) return null
 
@@ -1092,7 +1159,7 @@ function FileUploadItemMetadata(props: FileUploadItemMetadataProps) {
   return (
     <ItemMetadataPrimitive
       data-slot="file-upload-metadata"
-      dir={context.dir}
+      dir={context.drawn.dir}
       {...metadataProps}
       className={cn("flex min-w-0 flex-1 flex-col", className)}
     >
@@ -1130,7 +1197,7 @@ interface FileUploadItemProgressProps extends React.ComponentProps<"div"> {
 function FileUploadItemProgress(props: FileUploadItemProgressProps) {
   const { variant = "linear", size = 40, asChild, forceMount, className, ...progressProps } = props
 
-  const itemContext = useFileUploadItemContext(ITEM_PROGRESS_NAME)
+  const itemContext = itemOf(useFileUploadContext(ITEM_PROGRESS_NAME), ITEM_PROGRESS_NAME)
 
   if (!itemContext.fileState) return null
 
@@ -1236,22 +1303,19 @@ interface FileUploadItemDeleteProps extends React.ComponentProps<"button"> {
 function FileUploadItemDelete(props: FileUploadItemDeleteProps) {
   const { asChild, onClick: onClickProp, ...deleteProps } = props
 
-  const store = useStoreContext(ITEM_DELETE_NAME)
-  const itemContext = useFileUploadItemContext(ITEM_DELETE_NAME)
+  const context = useFileUploadContext(ITEM_DELETE_NAME)
+  const itemContext = itemOf(context, ITEM_DELETE_NAME)
 
-  const onClick = React.useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      onClickProp?.(event)
+  const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    onClickProp?.(event)
 
-      if (!itemContext.fileState || event.defaultPrevented) return
+    if (!itemContext.fileState || event.defaultPrevented) return
 
-      store.dispatch({
-        type: "REMOVE_FILE",
-        file: itemContext.fileState.file
-      })
-    },
-    [store, itemContext.fileState, onClickProp]
-  )
+    context.instance.dispatch({
+      type: "REMOVE_FILE",
+      file: itemContext.fileState.file
+    })
+  }
 
   if (!itemContext.fileState) return null
 
@@ -1278,21 +1342,17 @@ function FileUploadClear(props: FileUploadClearProps) {
   const { asChild, forceMount, disabled, onClick: onClickProp, ...clearProps } = props
 
   const context = useFileUploadContext(CLEAR_NAME)
-  const store = useStoreContext(CLEAR_NAME)
-  const fileCount = useStore((state) => state.files.size)
+  const fileCount = useSelected(context, (state) => state.files.size)
 
-  const isDisabled = disabled || context.disabled
+  const isDisabled = disabled || context.drawn.disabled
 
-  const onClick = React.useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      onClickProp?.(event)
+  const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    onClickProp?.(event)
 
-      if (event.defaultPrevented) return
+    if (event.defaultPrevented) return
 
-      store.dispatch({ type: "CLEAR" })
-    },
-    [store, onClickProp]
-  )
+    context.instance.dispatch({ type: "CLEAR" })
+  }
 
   const shouldRender = forceMount || fileCount > 0
 
@@ -1303,7 +1363,7 @@ function FileUploadClear(props: FileUploadClearProps) {
   return (
     <ClearPrimitive
       type="button"
-      aria-controls={context.listId}
+      aria-controls={context.instance.listId}
       data-slot="file-upload-clear"
       data-disabled={isDisabled ? "" : undefined}
       {...clearProps}

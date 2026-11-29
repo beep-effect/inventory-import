@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -225,7 +226,7 @@ export const suggestionToStored = (suggestion: Suggestion): StoredSuggestionRow 
  */
 export const suggestionFromStored = (row: StoredSuggestionRow): O.Option<Suggestion> => {
   const by = O.match(
-    O.filter(row.model, (model) => row.by === "model" && model !== ""),
+    O.filter(row.model, (model) => row.by === "model" && Str.isNonEmpty(model)),
     { onNone: () => suggestedByRule, onSome: suggestedByModel }
   )
   const said = { by, confidence: row.confidence, basis: row.basis }

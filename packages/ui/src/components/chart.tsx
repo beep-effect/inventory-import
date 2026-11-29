@@ -5,6 +5,7 @@
  */
 "use client"
 
+import * as A from "effect/Array"
 import * as React from "react"
 import { cn } from "cn"
 import * as RechartsPrimitive from "recharts"
@@ -84,7 +85,7 @@ function ChartContainer({
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
   const colorConfig = Object.entries(config).filter(([, config]) => config.theme ?? config.color)
 
-  if (!colorConfig.length) {
+  if (A.isReadonlyArrayEmpty(colorConfig)) {
     return null
   }
 
@@ -138,7 +139,7 @@ function ChartTooltipContent({
 
   // A plain value (local change): it was a memo, and the tooltip draws it once per draw either way.
   const tooltipLabel = (() => {
-    if (hideLabel || !payload?.length) {
+    if (hideLabel || payload == null || A.isReadonlyArrayEmpty(payload)) {
       return null
     }
 
@@ -158,7 +159,7 @@ function ChartTooltipContent({
     return <div className={cn("font-medium", labelClassName)}>{value}</div>
   })()
 
-  if (!active || !payload?.length) {
+  if (!active || payload == null || A.isReadonlyArrayEmpty(payload)) {
     return null
   }
 
@@ -253,7 +254,7 @@ function ChartLegendContent({
   Pick<React.ComponentProps<typeof RechartsPrimitive.Legend>, "position">) {
   const { config } = useChart()
 
-  if (!payload?.length) {
+  if (payload == null || A.isReadonlyArrayEmpty(payload)) {
     return null
   }
 

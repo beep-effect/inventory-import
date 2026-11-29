@@ -1,58 +1,10 @@
 {
   // The atoms rule on the vendored kit (goals/atoms, "The kit on atoms"): no effect hook, and no state hook where an
   // atom can do the job, read only in the kit files that have moved to atoms. The design lints of `.oxlintrc.json`
-  // cannot hold here (these components are the design system), so this profile extends the atoms rule alone. Each
-  // batch adds the files it moves in the change that moves them, so a moved file cannot take a hook back; after the
-  // last batch the list is the two folders. A file listed here and changed from its registry says so on its first line.
+  // cannot hold here (these components are the design system), so this profile extends the atoms rule alone. It reads
+  // the two folders whole since batch 4 (2026-11-29): every file of the kit is held, and a new one from a registry is
+  // moved to atoms before it passes. A file listed here and changed from its registry says so on its first line.
   "$schema": "../../node_modules/@effect/tsgo/oxlint-schema.json",
   "extends": ["../../.oxlintrc.atoms.jsonc"],
-  "ignorePatterns": [
-    "**/*",
-    "!src/",
-    "!src/hooks/",
-    "!src/components/",
-    "!src/components/data-table/",
-    // Batch 1, the data table.
-    "!src/hooks/use-data-table.ts",
-    "!src/hooks/use-debounced-callback.ts",
-    "!src/components/data-table/data-table-state.ts",
-    "!src/components/data-table/data-table-records.tsx",
-    "!src/components/data-table/data-table-toolbar.tsx",
-    "!src/components/data-table/data-table-view-options.tsx",
-    "!src/components/data-table/data-table-sort-menu.tsx",
-    "!src/components/data-table/data-table-filter-menu.tsx",
-    "!src/components/data-table/data-table-slider-filter.tsx",
-    "!src/components/data-table/data-table-range-filter.tsx",
-    "!src/components/data-table/data-table-date-filter.tsx",
-    "!src/components/faceted.tsx",
-    "!src/components/sortable.tsx",
-    "!src/components/calendar.tsx",
-    "!src/components/slider.tsx",
-    // Batch 2, the data grid.
-    "!src/components/data-grid/",
-    "!src/components/data-grid/use-data-grid.ts",
-    "!src/components/data-grid/data-grid.tsx",
-    "!src/components/data-grid/data-grid-state.ts",
-    "!src/components/data-grid/data-grid-cell.tsx",
-    "!src/components/data-grid/data-grid-data-cell.tsx",
-    "!src/components/data-grid/data-grid-cell-variants.tsx",
-    "!src/components/data-grid/data-grid-cell-preview.tsx",
-    "!src/components/data-grid/data-grid-row.tsx",
-    "!src/components/data-grid/data-grid-column-header.tsx",
-    "!src/components/data-grid/data-grid-context-menu.tsx",
-    "!src/components/data-grid/data-grid-paste-dialog.tsx",
-    "!src/components/data-grid/data-grid-search.tsx",
-    "!src/components/data-grid/data-grid-select-column.tsx",
-    "!src/components/data-grid/use-badge-overflow.ts",
-    // Batch 3, the frame and the form pieces.
-    "!src/hooks/use-mobile.ts",
-    "!src/components/sidebar.tsx",
-    "!src/components/sticky-table.tsx",
-    "!src/components/form.tsx",
-    "!src/components/field.tsx",
-    "!src/components/toggle-group.tsx",
-    "!src/components/input-otp.tsx",
-    "!src/components/chart.tsx",
-    "!src/components/carousel.tsx"
-  ]
+  "ignorePatterns": ["**/*", "!src/", "!src/components/", "!src/components/**", "!src/hooks/", "!src/hooks/**"]
 }

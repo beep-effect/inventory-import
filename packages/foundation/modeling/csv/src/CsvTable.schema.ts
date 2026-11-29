@@ -96,7 +96,7 @@ export declare namespace CsvRecord {
  *
  * @category utilities
  */
-export const isBlankRecord = (record: CsvRecord): boolean => record.length === 1 && record[0] === ""
+export const isBlankRecord = (record: CsvRecord): boolean => record.length === 1 && Str.isEmpty(record[0])
 
 /**
  * The records of a CSV file in file order: the canonical decoded side of every codec.

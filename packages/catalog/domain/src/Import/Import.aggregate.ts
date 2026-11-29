@@ -53,6 +53,8 @@ import {
   ASuggestionWritesNothing,
   ATakeBackIsOfEverythingInForce,
   AViewerChangesNothing,
+  AnAgentAsksNoHigherThanItsRole,
+  ASuggestionNamesItsAgent,
   AnImportIsOpenedAgainOnlyByReopen,
   AnImportNeverChangesOrganization,
   AndOfEverythingReplaced,
@@ -112,7 +114,9 @@ export class Import extends Domain.Aggregate(
       OnlyAnImportWithNothingInForceIsRemoved,
       AnImportNeverChangesOrganization,
       OnlyItsOwnOrganizationChangesAnImport,
-      AViewerChangesNothing
+      AViewerChangesNothing,
+      AnAgentAsksNoHigherThanItsRole,
+      ASuggestionNamesItsAgent
     },
     commands: [
       StageImport.Command,

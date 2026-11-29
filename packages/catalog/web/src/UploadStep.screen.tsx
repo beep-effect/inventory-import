@@ -1,3 +1,9 @@
+/**
+ * This step lets the person pick a file, drop one or open a sample, and shows uploads already on their way.
+ * Send all three choices through the same upload checks.
+ *
+ * @packageDocumentation
+ */
 import { query, inputInPicker, data, droppedFiles } from "./internal/browser.ts"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
@@ -114,7 +120,7 @@ const stepOnPage = (): O.Option<HTMLElement> => query({ selector: "[data-upload-
 
 const giveStep = (step: HTMLElement, files: ReadonlyArray<File>): void => {
   const input = query<HTMLInputElement>({ selector: 'input[type="file"]', root: step })
-  if (O.isNone(input) || files.length === 0) return
+  if (O.isNone(input) || A.isReadonlyArrayEmpty(files)) return
   const transfer = new DataTransfer()
   for (const file of files) transfer.items.add(file)
   input.value.files = transfer.files
@@ -200,7 +206,7 @@ function OpenImport(props: { readonly view: ImportView; readonly lead: boolean; 
         </ItemDescription>
       </ItemContent>
       <ItemActions>
-        {props.canImport && view.createdRows.length === 0 ? (
+        {props.canImport && A.isReadonlyArrayEmpty(view.createdRows) ? (
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="ghost" disabled={removing}>
@@ -277,7 +283,7 @@ function PastImports() {
     O.map(past.data, (data) => data.imports),
     { onNone: A.empty, onSome: (imports) => imports }
   )
-  if (listed.length === 0) return null
+  if (A.isReadonlyArrayEmpty(listed)) return null
   const older = O.map(past.data, (data) => data.older)
   return (
     <section aria-labelledby="past-imports" className="flex flex-col pt-6">
@@ -463,7 +469,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
               )
             }
           )}
-          {views.length === 0 ? null : (
+          {A.isReadonlyArrayEmpty(views) ? null : (
             <ul aria-label="Files not imported yet" className="flex flex-col gap-2">
               {views.map((view, index) => (
                 <li key={view.id}>
@@ -543,7 +549,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
                 {/* A plain button that opens the picker: wrapped in the upload's own trigger it stops being counted
                     as the screen's one filled button. */}
                 <Button
-                  variant={views.length === 0 && !offered ? "default" : "outline"}
+                  variant={A.isReadonlyArrayEmpty(views) && !offered ? "default" : "outline"}
                   disabled={!props.canImport}
                   onClick={(event) => {
                     event.stopPropagation()

@@ -7,6 +7,7 @@
  */
 "use client"
 
+import * as A from "effect/Array"
 import { Subscribe } from "@tanstack/react-table"
 import type { ReactTable, RowData } from "@tanstack/react-table"
 import * as React from "react"
@@ -92,7 +93,7 @@ function ContextMenuImpl<TData extends RowData>({ table, dataGridRef, contextMen
 
   function onClear() {
     const cells = table.getSelectedCells()
-    if (cells.length === 0) return
+    if (A.isReadonlyArrayEmpty(cells)) return
 
     table.clearCells(cells)
 

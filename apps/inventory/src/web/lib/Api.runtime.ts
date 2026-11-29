@@ -1,3 +1,9 @@
+/**
+ * Builds the browser runtime and provides its services to the page's atoms.
+ * The one thing a reader must not break: the atoms and background work share the same runtime and clients.
+ *
+ * @packageDocumentation
+ */
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"

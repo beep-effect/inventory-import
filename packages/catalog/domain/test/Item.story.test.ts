@@ -31,14 +31,15 @@ import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
+import * as O from "effect/Option"
 
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-const dana: Actor = { organizationId: "org_prairie", memberId: "dana", role: "admin" }
-const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer" }
+const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
+const dana: Actor = { organizationId: "org_prairie", memberId: "dana", role: "admin", agent: O.none() }
+const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() }
 // An admin of the second organization: a role is no key to another organization's items.
-const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin" }
+const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() }
 
 // Two imports of Prairie: the first creates the bolt, the second replaces it.
 const first = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")

@@ -86,6 +86,7 @@ import {
   swapItems
 } from "@inventory/ui/components/data-grid/data-grid-utils"
 // Local change: `Result`, for the same.
+import * as A from "effect/Array"
 import * as Result from "effect/Result"
 
 type DataGridInstance = Table<DataGridFeatures, RowData>
@@ -931,14 +932,14 @@ function commitCellUpdates(table: DataGridInstance, store: CellUpdateStore) {
   store.copies.clear()
   store.recordedCells.clear()
   store.lateKeys.clear()
-  if (changes.length === 0) return
+  if (A.isReadonlyArrayEmpty(changes)) return
 
   reportDataChange(table, store, nextData, {
     changes,
     addedRows: [],
     removedRows: []
   })
-  if (recordedChanges.length > 0) {
+  if (A.isReadonlyArrayNonEmpty(recordedChanges)) {
     pushHistory(table, store, {
       changes: recordedChanges,
       addedRows: [],
@@ -1048,7 +1049,7 @@ function pushHistory(table: DataGridInstance, store: CellUpdateStore, entry: His
     }
     last.changes = [...byKey.values()].filter((change) => !Object.is(change.previousValue, change.newValue))
     last.timestamp = entry.timestamp
-    if (last.changes.length === 0) store.undoStack.pop()
+    if (A.isReadonlyArrayEmpty(last.changes)) store.undoStack.pop()
   } else {
     store.undoStack.push(entry)
     const maxHistory = table.options.maxHistory ?? DEFAULT_MAX_HISTORY
@@ -1084,12 +1085,12 @@ function getIsUndoRedoEnabled(table: DataGridInstance) {
 }
 
 function getIsCellsOnly(step: HistoryEntry) {
-  return step.addedRows.length === 0 && step.removedRows.length === 0
+  return A.isReadonlyArrayEmpty(step.addedRows) && A.isReadonlyArrayEmpty(step.removedRows)
 }
 
 function setUndoRedoState(table: DataGridInstance, store: CellUpdateStore) {
-  const canUndo = store.undoStack.length > 0
-  const canRedo = store.redoStack.length > 0
+  const canUndo = A.isReadonlyArrayNonEmpty(store.undoStack)
+  const canRedo = A.isReadonlyArrayNonEmpty(store.redoStack)
   const current = table.atoms.undoRedo?.get()
   if (current?.canUndo === canUndo && current.canRedo === canRedo) return
   setStateSlice(table, "undoRedo", { canUndo, canRedo })
@@ -1145,7 +1146,7 @@ function applyRowChanges(
   removedRows.sort((a, b) => a.index - b.index)
 
   let remaining: RowData[] = [...data]
-  if (removedRows.length > 0) {
+  if (A.isReadonlyArrayNonEmpty(removedRows)) {
     const removedIndexes = new Set(removedRows.map(({ index }) => index))
     remaining = data.filter((_, index) => !removedIndexes.has(index))
   }
@@ -1175,7 +1176,7 @@ function applyRowChanges(
     nextData.push(insert.row)
   }
 
-  if (addedRows.length === 0 && removedRows.length === 0) return addedRows
+  if (A.isReadonlyArrayEmpty(addedRows) && A.isReadonlyArrayEmpty(removedRows)) return addedRows
   rowChangeHints.set(nextData, {
     from: data,
     removedIndexes: removedRows.map(({ index }) => index),
@@ -1199,7 +1200,7 @@ function applyRowChanges(
 }
 
 function deleteRows(table: DataGridInstance, rowIds: string[]) {
-  if (rowIds.length === 0) return
+  if (A.isReadonlyArrayEmpty(rowIds)) return
 
   const rowIdSet = new Set(rowIds)
   const rows = table.getRowModel().rows
@@ -1311,7 +1312,7 @@ function updateCells(
   options?: UpdateCellsOptions
 ) {
   const updateArray = Array.isArray(updates) ? updates : [updates]
-  if (updateArray.length === 0) return
+  if (A.isReadonlyArrayEmpty(updateArray)) return
   const store = getCellUpdateStore(table)
 
   if (options?.history ?? !options?.batch) {
@@ -1621,7 +1622,7 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
     async () => {
       await navigator.clipboard.writeText(serialized.text)
       if (isCut) table.setCutCellGrid(serialized.cellGrid)
-      else if (table.atoms.cutCellGrid.get().length > 0) table.resetCutCellGrid(true)
+      else if (A.isReadonlyArrayNonEmpty(table.atoms.cutCellGrid.get())) table.resetCutCellGrid(true)
       notify?.({
         variant: "success",
         message: `${pluralizeCells(serialized.cellCount)} ${isCut ? "cut" : "copied"}`
@@ -1640,7 +1641,7 @@ function serializeSelectedCells(table: DataGridInstance, includeCellGrid: boolea
   }
 
   const cells = getSelectedCells(table)
-  if (cells.length === 0) return null
+  if (A.isReadonlyArrayEmpty(cells)) return null
 
   const cellKeys = new Set(cells.map((c) => getCellKey(c.rowId, c.columnId)))
   const rowIds = new Set(cells.map((cell) => cell.rowId))
@@ -1684,7 +1685,7 @@ function serializeCellRange(
     )
   })
   const rows = table.getRowModel().rows.slice(bound.minRowIndex, bound.maxRowIndex + 1)
-  if (columns.length === 0 || rows.length === 0) return null
+  if (A.isReadonlyArrayEmpty(columns) || A.isReadonlyArrayEmpty(rows)) return null
 
   const readValues = columns.map(getColumnValueReader)
   const variants = columns.map((column) => column.columnDef.meta?.variant)
@@ -1713,7 +1714,7 @@ function quoteTsvField(field: string) {
 
 function getSelectedCells(table: DataGridInstance) {
   const bounds = table.getCellSelectionBounds()
-  if (bounds.length === 0) return []
+  if (A.isReadonlyArrayEmpty(bounds)) return []
 
   const rows = table.getRowModel().rows
   const columnIds: string[] = []
@@ -1832,7 +1833,7 @@ async function pasteCells(table: DataGridInstance, { expandRows = false }: Paste
         }
       }
 
-      if (updates.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(updates)) {
         const clearedSourceUpdates = movedSourceCells
           .filter((cell) => !writtenCellKeys.has(getCellKey(cell.rowId, cell.columnId)))
           .map((cell) => ({
@@ -2226,7 +2227,7 @@ function getRowSearchTexts(
 
 function goToSearchMatch(table: DataGridInstance, step: 1 | -1) {
   const matches = table.getSearchMatches()
-  if (matches.length === 0) return
+  if (A.isReadonlyArrayEmpty(matches)) return
 
   const index = (table.atoms.searchMatchIndex.get() + step + matches.length) % matches.length
   const match = matches[index]
@@ -2434,7 +2435,7 @@ function clearRowSelection(table: DataGridInstance) {
 }
 
 function getHasRowSelection(table: DataGridInstance) {
-  return Object.keys(table.atoms.rowSelection.get()).length > 0
+  return A.isReadonlyArrayNonEmpty(Object.keys(table.atoms.rowSelection.get()))
 }
 
 function selectAllDataCells(table: DataGridInstance) {

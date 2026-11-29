@@ -63,12 +63,12 @@ const allFixable: Fixable = () => true
 /** The kinds nothing on this screen can settle, as a test on a kind's id. */
 export const fixableBy = (kinds: ReadonlyArray<ProblemKind>): Fixable => {
   const not = kinds.filter((kind) => kind.fixable === false).map((kind) => kind.id)
-  return not.length === 0 ? allFixable : (kind) => !not.includes(kind)
+  return A.isReadonlyArrayEmpty(not) ? allFixable : (kind) => !not.includes(kind)
 }
 
 /** Whether the person has said anything about this row. Proposals and group actions leave such rows alone. */
 export const decidedByPerson = (decision: O.Option<RowDecision>): boolean =>
-  O.exists(decision, (d) => isLeftOut(d.place) || keptFlag(d) || Object.keys(d.edits).length > 0)
+  O.exists(decision, (d) => isLeftOut(d.place) || keptFlag(d) || A.isReadonlyArrayNonEmpty(Object.keys(d.edits)))
 
 // ---------------------------------------------------------------------------------------------------------------
 // How a row stands
@@ -183,7 +183,9 @@ function build(
   const edits = O.isSome(decision) ? decision.value.edits : noEdits
   // Only a write needs its own sparse working copy; a plain row already has an immutable source record.
   const cells: Record<string, string> =
-    row.applied.length === 0 && accepted.length === 0 && R.isEmptyRecord(edits) ? row.cells : { ...row.cells }
+    A.isReadonlyArrayEmpty(row.applied) && A.isReadonlyArrayEmpty(accepted) && R.isEmptyRecord(edits)
+      ? row.cells
+      : { ...row.cells }
   let auto = false
   let took = false
 
@@ -260,7 +262,7 @@ function build(
         A.filter(standings, ([, standing]) => !(standing === "gone" || (kept && standing === "undecided"))),
         ([id]) => id
       )
-      if (contending.length === 0) continue
+      if (A.isReadonlyArrayEmpty(contending)) continue
       if (O.isNone(problem))
         problem = O.some(contending.length === named.length ? candidate : { ...candidate, rivals: O.some(contending) })
       continue

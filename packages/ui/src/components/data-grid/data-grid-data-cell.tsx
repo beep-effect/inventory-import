@@ -2,7 +2,8 @@
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
  * Whether a cell is drawn as a preview while the grid scrolls is worked out by the cell's own atom (upstream kept it in
  * state set during the draw); a written cell writes its value through a ref callback that subscribes to the table's
- * cell and lets go when the node goes (upstream's layout effect); a custom cell is drawn again on each update of its
+ * cell and lets go when the node goes (upstream's layout effect), an atom's value for the cell on screen and what it
+ * writes (`writtenRefs`); a custom cell is drawn again on each update of its
  * cell by an atom that subscribes (upstream's reducer and effect). The `memo` compare functions are upstream's.
  *
  * @packageDocumentation
@@ -17,6 +18,7 @@ import * as React from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { DataGridCellProps } from "@inventory/ui/components/data-grid/data-grid-types"
+import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 
 import {
   ColumnVariants,
@@ -41,16 +43,9 @@ interface DataGridDataCellProps<TData extends RowData> extends DataGridCellProps
   isScrolling: boolean
 }
 
-/**
- * What one cell on screen keeps between draws: whether it is a preview and the row it was last drawn for, and its ref
- * callback, made again only when what it closes over changes.
- */
+/** What one cell on screen keeps between draws: whether it is a preview and the row it was last drawn for. */
 interface CellKept {
   readonly isPreview: (rowId: string, isScrolling: boolean) => boolean
-  readonly ref: (
-    deps: ReadonlyArray<unknown>,
-    make: () => React.RefCallback<HTMLDivElement>
-  ) => React.RefCallback<HTMLDivElement>
 }
 
 /** A cell's `CellKept`, made for each instance (its `useId`) and let go when the cell leaves the screen. */
@@ -58,7 +53,6 @@ const cellKept = Atom.family((_instance: string) =>
   Atom.readable((): CellKept => {
     let previewing = false
     let drawnFor: string | undefined
-    let kept: { readonly deps: ReadonlyArray<unknown>; readonly ref: React.RefCallback<HTMLDivElement> } | undefined
     return {
       // Upstream's state, step for step: a preview from the first draw while scrolling; a preview again when the cell
       // is drawn for another row while scrolling, kept until scrolling ends whatever row it is drawn for next; a full
@@ -75,22 +69,13 @@ const cellKept = Atom.family((_instance: string) =>
         }
         if (previewing && !isScrolling) previewing = false
         return previewing
-      },
-      ref: (deps, make) => {
-        if (
-          kept !== undefined &&
-          kept.deps.length === deps.length &&
-          kept.deps.every((dep, index) => Object.is(dep, deps[index]))
-        ) {
-          return kept.ref
-        }
-        const ref = make()
-        kept = { deps, ref }
-        return ref
       }
     }
   }).pipe(Atom.setIdleTTL(0))
 )
+
+/** A written cell's ref callbacks, one for each cell on screen, its table, row and column, and what writes it. */
+const writtenRefs = drawnRefs<HTMLDivElement>(0)
 
 export const DataGridDataCell = React.memo(DataGridDataCellImpl, (prev, next) => {
   // Only the end of a scroll matters, when previews switch to full cells.
@@ -197,7 +182,8 @@ function DataGridWrittenCell<TData extends RowData>({ writeCell, ...props }: Dat
   const columnId = props.cell.column.id
   // The node is written when it comes and on each update of its cell, until it goes: upstream's layout effect on the
   // same four.
-  const ref = useAtomValue(cellKept(React.useId())).ref([table, rowId, columnId, writeCell], () => (element) => {
+  const ref = useAtomValue(writtenRefs(refKey([React.useId(), table, rowId, columnId, writeCell])))
+  ref.draw((element) => {
     if (element === null) return
     const write = () => {
       const row = table.getRowModel().rowsById[rowId]
@@ -207,7 +193,7 @@ function DataGridWrittenCell<TData extends RowData>({ writeCell, ...props }: Dat
     return table.subscribeCell(rowId, columnId, write)
   })
 
-  return <DataGridCell {...props} ref={ref} />
+  return <DataGridCell {...props} ref={ref.ref} />
 }
 
 interface DataGridCustomCellContentProps<TData extends RowData> {

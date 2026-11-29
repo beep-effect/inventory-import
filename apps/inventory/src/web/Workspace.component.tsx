@@ -1,3 +1,9 @@
+/**
+ * Draws the signed-in shell and loads the current page.
+ * The one thing a reader must not break: keep the matching page skeleton in place while its code loads.
+ *
+ * @packageDocumentation
+ */
 import * as React from "react"
 import { AppShell } from "@/components/app/AppShell.component"
 import { appPages, AppSidebar } from "@/components/app/AppSidebar.component"
@@ -42,9 +48,7 @@ const ItemsPage = React.lazy(() =>
 const ActivityPage = React.lazy(() =>
   import("@/pages/ActivityPage.screen").then((module) => ({ default: module.ActivityPage }))
 )
-const PeoplePage = React.lazy(() =>
-  import("@inventory/access-web/People").then((module) => ({ default: module.PeoplePage }))
-)
+const PeoplePage = React.lazy(() => import("@inventory/access-web/People").then((module) => ({ default: module.PeoplePage })))
 
 const peoplePath = "/people"
 

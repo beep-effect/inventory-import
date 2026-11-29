@@ -1,3 +1,9 @@
+/**
+ * The review's text rules trim comparisons, fold facet keys, and change the case of words. On a decode failure,
+ * each rule returns the original text.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Result from "effect/Result"

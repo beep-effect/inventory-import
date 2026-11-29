@@ -188,26 +188,28 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (sourc
         const none = A.empty<VendorCheckFinding>()
         const problems = A.flatten([
           actual !== entry.sha256 ? one(VendorCheckFinding.cases.Changed.make({ file: name, sha256: actual })) : none,
-          entry.rewrites.length === 0 && patches.length === 0 && entry.sha256 !== entry.sourceSha256
+          A.isReadonlyArrayEmpty(entry.rewrites) &&
+          A.isReadonlyArrayEmpty(patches) &&
+          entry.sha256 !== entry.sourceSha256
             ? one(VendorCheckFinding.cases.HashDiffers.make({ file: name }))
             : none,
-          patches.length > 0 && entry.sha256 === entry.sourceSha256
+          A.isReadonlyArrayNonEmpty(patches) && entry.sha256 === entry.sourceSha256
             ? one(VendorCheckFinding.cases.PatchEqualsUpstream.make({ file: name }))
             : none,
-          patches.length > 0 && !A.every(patches, (patch) => P.isString(patch.reason) && patch.reason.length > 0)
+          A.isReadonlyArrayNonEmpty(patches) &&
+          !A.every(patches, (patch) => P.isString(patch.reason) && Str.isNonEmpty(patch.reason))
             ? one(VendorCheckFinding.cases.PatchWithoutReason.make({ file: name }))
             : none,
-          patches.length > 0 && !Str.includes("Patched on purpose")(first)
+          A.isReadonlyArrayNonEmpty(patches) && !Str.includes("Patched on purpose")(first)
             ? one(VendorCheckFinding.cases.PatchUnsaid.make({ file: name }))
             : none,
           O.exists(upstreamHash, (hash) => hash !== entry.sourceSha256)
             ? one(VendorCheckFinding.cases.SourceHashWrong.make({ file: name, commit }))
             : none
         ])
-        const patched =
-          patches.length > 0
-            ? one(VendorCheckFinding.cases.Patched.make({ file: name, patches: patches.length, commit }))
-            : none
+        const patched = A.isReadonlyArrayNonEmpty(patches)
+          ? one(VendorCheckFinding.cases.Patched.make({ file: name, patches: patches.length, commit }))
+          : none
         return { problems, patched, counted: 1 } satisfies Checked
       })
       const files = yield* Effect.forEach(manifest.files, checkFile, { concurrency: 1 })

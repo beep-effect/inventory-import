@@ -2,7 +2,8 @@
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
  * A cell's value is followed by an atom that subscribes to the table's cell and lets go with its finalizer (upstream
  * read it with `useSyncExternalStore`). The focus a cell takes when it becomes the focused one is a ref callback that
- * changes only when that does (upstream's layout effect on `isFocused` and `isEditing`), kept by the cell's own atom.
+ * changes only when that does (upstream's layout effect on `isFocused` and `isEditing`): an atom's value for the cell
+ * on screen, the caller's ref and whether it takes the focus (`cellRefs`).
  * The rule this file protects: typing on a focused cell opens its editor and keeps the key that opened it.
  *
  * @packageDocumentation
@@ -19,6 +20,7 @@ import * as React from "react"
 import * as ReactDOM from "react-dom"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import type { DataGridCellProps, StopEditingOptions } from "@inventory/ui/components/data-grid/data-grid-types"
 
 // Local change: `getHasCustomCell` and `getIsEditableTarget`, for `typesInPlace` below.
@@ -49,26 +51,15 @@ function composeRefs<T>(...refs: ReadonlyArray<React.Ref<T> | undefined>): React
   }
 }
 
-/**
- * What one cell on screen keeps between draws: its ref callback, made again only when what it closes over changes, and
- * the caller's ref, held on the node across those changes.
- */
+/** What one cell on screen keeps between draws: the caller's ref, held on the node across a change of its callback. */
 interface KeptRef {
-  readonly of: (
-    deps: ReadonlyArray<unknown>,
-    make: () => React.RefCallback<HTMLDivElement>
-  ) => React.RefCallback<HTMLDivElement>
   readonly hold: (ref: React.Ref<HTMLDivElement> | undefined, node: HTMLDivElement) => void
   readonly release: () => void
 }
 
-/**
- * A cell's `KeptRef`, made for each instance (its `useId`) and let go when the cell leaves the screen. React calls a new
- * ref callback with the node, so the callback changes exactly when upstream's layout effect ran again.
- */
+/** A cell's `KeptRef`, made for each instance (its `useId`) and let go when the cell leaves the screen. */
 const keptCellRef = Atom.family((_instance: string) =>
   Atom.readable((): KeptRef => {
-    let kept: { readonly deps: ReadonlyArray<unknown>; readonly ref: React.RefCallback<HTMLDivElement> } | undefined
     // The caller's ref is given the node once, as upstream's composed ref did: a change of focus makes a new ref
     // callback, and React hands the same node from the old callback to the new one within one commit, so the caller's
     // ref is let go a microtask after the old one's cleanup, unless the new callback took the same node back first.
@@ -98,22 +89,16 @@ const keptCellRef = Atom.family((_instance: string) =>
           releasing = false
           letGo()
         })
-      },
-      of: (deps, make) => {
-        if (
-          kept !== undefined &&
-          kept.deps.length === deps.length &&
-          kept.deps.every((dep, index) => Object.is(dep, deps[index]))
-        ) {
-          return kept.ref
-        }
-        const ref = make()
-        kept = { deps, ref }
-        return ref
       }
     }
   }).pipe(Atom.setIdleTTL(0))
 )
+
+/**
+ * A cell's ref callback, one for each cell on screen, the caller's ref and whether the cell takes the focus. React calls
+ * a new ref callback with the node, so the callback changes exactly when upstream's layout effect ran again.
+ */
+const cellRefs = drawnRefs<HTMLDivElement>(0)
 
 // The focused cell takes the focus when it becomes the focused one and is not being edited, unless the focus is in
 // another grid or outside any grid (upstream's layout effect, unchanged).
@@ -128,8 +113,7 @@ function focusCell(element: HTMLDivElement | null) {
   getCellFocusTarget(element).focus({ preventScroll: true })
 }
 
-interface DataGridCellElementProps<TData extends RowData>
-  extends DataGridCellProps<TData>, React.ComponentProps<"div"> {
+interface DataGridCellElementProps<TData extends RowData> extends DataGridCellProps<TData>, React.ComponentProps<"div"> {
   onCommit?: (options?: StopEditingOptions) => void
   onCancel?: () => void
   commitOnEnter?: boolean
@@ -173,10 +157,12 @@ export function DataGridCell<TData extends RowData>({
     !getHasCustomCell(cell.column) &&
     (variant === "text" || variant === "number" || variant === "url" || variant === "long-text")
   const takesFocus = isFocused && !isEditing
-  const kept = useAtomValue(keptCellRef(React.useId()))
+  const instance = React.useId()
+  const kept = useAtomValue(keptCellRef(instance))
   // The callback changes when `takesFocus` does, so the focus runs where upstream's layout effect ran again; the
   // caller's ref is held across that change and is not handed the node a second time.
-  const composedRef = kept.of([ref, takesFocus], () => (node: HTMLDivElement | null) => {
+  const composedRef = useAtomValue(cellRefs(refKey([instance, ref, takesFocus])))
+  composedRef.draw((node) => {
     if (node === null) return
     kept.hold(ref, node)
     if (takesFocus) focusCell(node)
@@ -275,7 +261,7 @@ export function DataGridCell<TData extends RowData>({
       aria-selected={isSelected}
       aria-readonly={readOnly || undefined}
       {...props}
-      ref={composedRef}
+      ref={composedRef.ref}
       data-slot="data-grid-cell"
       data-row-id={rowId}
       data-column-id={columnId}

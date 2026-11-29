@@ -2,6 +2,8 @@
  * What can be wrong with a file as a whole, said for the person: the kinds, the problem with its words, made in one
  * place so the browser's reader and the server's staging word a kind the same way, and the heading a screen gives
  * each kind.
+ *
+ * @packageDocumentation
  */
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"

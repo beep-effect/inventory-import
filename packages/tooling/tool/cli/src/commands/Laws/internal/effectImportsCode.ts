@@ -268,7 +268,7 @@ export const repairCode =
           ? [{ declaration, uses: [{ ...only, path: from, flat: false }] }]
           : []
       }
-      if (kind === "barrel" && !A.contains(namedRoots, from) && specifiers.length > 0) {
+      if (kind === "barrel" && !A.contains(namedRoots, from) && A.isReadonlyArrayNonEmpty(specifiers)) {
         const uses = A.map(specifiers, (specifier): O.Option<Use> => {
           const leaf = `${from}/${specifier.imported}`
           if (specifier.kind === "named" && shape(leaf) === "leaf")
@@ -342,7 +342,7 @@ export const repairCode =
         : []
       const replacement = A.join(A.appendAll(namespaces, functions), "\n")
       if (replacement === original) return []
-      if (replacement === "") {
+      if (Str.isEmpty(replacement)) {
         // The module is already imported above: drop this line with its line break.
         const end = source[declaration.end] === "\n" ? declaration.end + 1 : declaration.end
         return [{ start: declaration.start, end, replacement: "" }]

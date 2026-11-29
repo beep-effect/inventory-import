@@ -25,10 +25,11 @@ import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import { columnsByHand, columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, sessionAs } from "./session.ts"
+import * as O from "effect/Option"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56")
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-const ben: Actor = { organizationId: "org_prairie", memberId: "ben", role: "editor" }
+const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
+const ben: Actor = { organizationId: "org_prairie", memberId: "ben", role: "editor", agent: O.none() }
 
 /** Ben's press on row 2, from a screen that shows no decision there and the given matching. */
 const pressOn = (madeOn: number) => ({

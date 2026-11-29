@@ -36,7 +36,8 @@ import type { Writer } from "./draftWorldCommands.ts"
 
 /** A decision without its accept, as a match leaves it. */
 export const withoutAccept = (value: Value): Value => O.map(value, (decision) => ({ ...decision, accepted: [] }))
-export const hasAccept = (value: Value): boolean => O.exists(value, (decision) => decision.accepted.length > 0)
+export const hasAccept = (value: Value): boolean =>
+  O.exists(value, (decision) => A.isReadonlyArrayNonEmpty(decision.accepted))
 
 const isIn = (values: ReadonlyArray<Value> | undefined, one: Value): boolean =>
   A.some(O.match(O.fromUndefinedOr(values), { onNone: A.empty, onSome: identity }), (other) => sameDecision(other, one))

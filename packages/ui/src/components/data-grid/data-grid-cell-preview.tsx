@@ -10,6 +10,7 @@ import type { Cell, ColumnPinningPosition, RowData } from "@tanstack/react-table
 import { cn } from "cn"
 import type * as React from "react"
 
+import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { RowHeightValue } from "@inventory/ui/components/data-grid/data-grid-types"
@@ -181,7 +182,7 @@ function getPreviewContent<TData extends RowData>({
     }),
     Match.when({ variant: "multi-select" }, (meta): CellPreview => {
       const values = getOptionsCellValue(value)
-      if (values.length === 0) return { content: null }
+      if (A.isReadonlyArrayEmpty(values)) return { content: null }
 
       const labels = values.map((item) => meta.options.find((option) => option.value === item)?.label ?? item)
       const { visibleItems, hiddenCount } = getBadgeOverflow({
@@ -220,7 +221,7 @@ function getPreviewContent<TData extends RowData>({
     }),
     Match.when({ variant: "file" }, (): CellPreview => {
       const files = getFilesCellValue(value)
-      if (files.length === 0) return { content: null }
+      if (A.isReadonlyArrayEmpty(files)) return { content: null }
 
       const { visibleItems, hiddenCount } = getBadgeOverflow({
         items: files,

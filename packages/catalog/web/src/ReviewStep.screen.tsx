@@ -1,3 +1,9 @@
+/**
+ * This step shows the rows that need a decision and what the import rules propose. Keep its review on the
+ * same pure function the server runs at confirmation so the same file and decisions produce the same outcomes.
+ *
+ * @packageDocumentation
+ */
 import { refCallback } from "./internal/browser.ts"
 import { rowName } from "@inventory/review/ReviewDraft"
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
@@ -236,7 +242,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
     unusedColumns: current.unusedColumns
   })
   const summaryAction =
-    !props.canImport || (!canSuggest && columnSuggestions.length === 0 && O.isNone(suggested)) ? null : (
+    !props.canImport || (!canSuggest && A.isReadonlyArrayEmpty(columnSuggestions) && O.isNone(suggested)) ? null : (
       <>
         {!canSuggest ? null : (
           <Button variant="outline" size="xs" disabled={suggesting} onClick={suggest}>
@@ -262,7 +268,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
             onSome: (suggested) => (
               <span role="status" className="min-w-0 text-foreground">
                 {[
-                  ...(suggested.lines.length === 0 ? ["Suggested nothing new"] : suggested.lines),
+                  ...(A.isReadonlyArrayEmpty(suggested.lines) ? ["Suggested nothing new"] : suggested.lines),
                   AnsweredBy.match(suggested.answeredBy, {
                     Model: (by) => `Answered by the model ${by.model}.`,
                     Rules: (by) => `Answered by the fixed rules, not a model: ${by.reason}`
@@ -346,7 +352,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         readOnlyNote="View only. An editor can import."
         importNote="Each row becomes a new item. A SKU already there is skipped; if its values differ, you choose to keep or replace it."
         // Reopened after it created its items: with nothing more to add, the person can still close it again.
-        {...(view.createdRows.length > 0 ? { closingLabel: "Close this import" } : {})}
+        {...(A.isReadonlyArrayNonEmpty(view.createdRows) ? { closingLabel: "Close this import" } : {})}
         importing={committing}
         onMatchColumn={(columnId, source) => {
           O.map(
@@ -497,7 +503,7 @@ function LinesOf(props: {
   const { more, shown } = linesDrawn({ lines: group.lines, drawn })
   return (
     <>
-      {group.all.length === 0 ? null : (
+      {A.isReadonlyArrayEmpty(group.all) ? null : (
         <div className="flex flex-wrap gap-2 pt-1">
           {A.map(group.all, (all) => (
             <Button key={all.label} variant="outline" size="xs" onClick={() => props.onSettle(all.picks)}>
@@ -610,7 +616,7 @@ function ReaderWarnings(props: { readonly table: Pick<StagedTable, "notes"> }) {
   const warnings = readerWarnings(props.table)
   // The same side room the review below takes, from the room the page has (the sidebar is already taken off).
   const narrow = useAtomValue(isNarrow)
-  if (warnings.length === 0) return null
+  if (A.isReadonlyArrayEmpty(warnings)) return null
   return (
     <Alert className={narrow ? "mx-4 mt-3 w-auto" : "mx-6 mt-4 w-auto"}>
       <TriangleAlertIcon aria-hidden />

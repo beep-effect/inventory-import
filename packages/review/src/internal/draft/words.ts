@@ -7,6 +7,7 @@
  */
 import { ReviewText } from "../ReviewText.rules.ts"
 import * as HashMap from "effect/HashMap"
+import * as Str from "effect/String"
 import * as O from "effect/Option"
 import type {
   Choice,
@@ -69,9 +70,9 @@ export const reasonOf = (input: {
   return O.match(view.problem, {
     onNone: () => "",
     onSome: (problem) => {
-      if (O.isSome(problem.reason) && problem.reason.value !== "") return problem.reason.value
+      if (O.isSome(problem.reason) && Str.isNonEmpty(problem.reason.value)) return problem.reason.value
       // A fix carries the evidence for itself: the next best sentence when the caller gave no reason.
-      if (O.isSome(problem.fix) && problem.fix.value.why.basis !== "") return problem.fix.value.why.basis
+      if (O.isSome(problem.fix) && Str.isNonEmpty(problem.fix.value.why.basis)) return problem.fix.value.why.basis
       return O.match(HashMap.get(input.kinds, problem.kind), {
         onNone: () => problem.kind,
         onSome: (kind) => O.match(kind.help, { onNone: () => kind.label, onSome: (help) => help })
@@ -174,7 +175,7 @@ export const shownWith = (
   text: string,
   cells: TotalCells
 ): string => {
-  if (text === "") return text
+  if (Str.isEmpty(text)) return text
   const shown = column.display(text)
   return O.match(column.unitFrom, {
     onNone: () => shown,
@@ -183,7 +184,9 @@ export const shownWith = (
         onNone: () => shown,
         onSome: (text) => {
           const unit = ReviewText.comparison(text)
-          return unit !== "" && /^-?\d[\d,]*(\.\d+)?$/.test(ReviewText.comparison(shown)) ? `${shown} ${unit}` : shown
+          return Str.isNonEmpty(unit) && /^-?\d[\d,]*(\.\d+)?$/.test(ReviewText.comparison(shown))
+            ? `${shown} ${unit}`
+            : shown
         }
       })
   })
@@ -191,7 +194,7 @@ export const shownWith = (
 
 /** Words in a "Why?" answer, heading excluded. The region's budget is 25. */
 export const whyWords = (why: { readonly basis: Why["basis"]; readonly detail: Why["detail"] }): number => {
-  const count = (text: string) => A.length(A.filter(text.split(/\s+/), (word) => word !== ""))
+  const count = (text: string) => A.length(A.filter(text.split(/\s+/), Str.isNonEmpty))
   return count(why.basis) + O.match(why.detail, { onNone: () => 0, onSome: count })
 }
 
@@ -212,7 +215,7 @@ export const pickedChoice = (view: RowView): O.Option<Choice> => {
   if (O.isNone(column) || O.isNone(choices) || !O.exists(R.get(view.marks, column.value), (mark) => mark.by === "you"))
     return O.none()
   return O.match(TotalCells.text(view.cells, column.value), {
-    onNone: () => A.findFirst(choices.value, (choice) => choice.value === ""),
+    onNone: () => A.findFirst(choices.value, (choice) => Str.isEmpty(choice.value)),
     onSome: (text) => A.findFirst(choices.value, (choice) => choice.value === text)
   })
 }

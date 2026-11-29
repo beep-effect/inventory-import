@@ -1,3 +1,9 @@
+/**
+ * The shape the client uses to recognize a model view that timed out. The one thing a reader must not break:
+ * a command can have stored its events even though the view has yet to catch up.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**

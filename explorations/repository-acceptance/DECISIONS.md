@@ -59,3 +59,13 @@ No open decision blocks the goal.
 **Rationale.** Benjamin accepted the brief after resolving ownership, hosted evidence, dependency upkeep and the CI cadence. The alternative was another revision before graduation.
 
 **Reverse.** Reopen the brief with Benjamin if the agreed scope changes.
+
+## 2026-11-29 — The dedicated staging organization
+
+**Question.** Which staging organization does the hosted import of `items_messy.csv` and its take-back use, given that the run compares the organization's final inventory with its starting one, ID by ID? Staging had two test organizations, Example Works (test) and Sample Supply Co. (test).
+
+**Answer.** “A new org for it (Recommended). You create an acceptance organization and one test admin through the account process.” Benjamin chose the recommendation.
+
+**Rationale.** No other session imports into a new organization, so a concurrent import cannot disturb the before-and-after comparison, and no existing organization's data is touched. The two test organizations were ready at once, but previews, QA and other sessions import there, which would force a repeat.
+
+**Reverse.** Revisit if the account process cannot create the organization, or if an existing organization is set aside for acceptance alone.

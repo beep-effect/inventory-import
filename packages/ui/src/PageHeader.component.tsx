@@ -1,3 +1,9 @@
+/**
+ * The title, facts, actions and saved views at the top of a page.
+ * Keep the facts line the same height while it loads so the table below stays in place.
+ *
+ * @packageDocumentation
+ */
 import type * as React from "react"
 import { Skeleton } from "./components/skeleton.tsx"
 

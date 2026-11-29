@@ -60,7 +60,7 @@ const extensions = ["ts", "tsx", "mts", "mjs"] as const
 export const imports = Effect.fn("EffectImports.imports")(function* (write: boolean, only: ReadonlyArray<string>) {
   const repo = yield* Repo
   const named = A.map(only, (file) => repo.relative(repo.resolve(file), repo.root))
-  const lines = (text: string) => A.filter(Str.split("\n")(text), (line) => line !== "")
+  const lines = (text: string) => A.filter(Str.split("\n")(text), Str.isNonEmpty)
   const tracked = Effect.fn("EffectImports.tracked")(function* (patterns: ReadonlyArray<string>) {
     const answer = yield* repo.run("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--", ...patterns])
     return yield* Effect.filter(lines(answer.stdout), (file) => repo.exists(repo.join(repo.root, file)), {

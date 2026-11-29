@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import * as A from "effect/Array"
 import { getRootFontScale } from "@inventory/ui/components/data-grid/data-grid-utils"
 
 const MAX_CACHED_BADGE_WIDTHS = 1000
@@ -37,7 +38,7 @@ export function getBadgeListWidth<T>({
   containerPadding = DEFAULT_CONTAINER_PADDING,
   badgeGap = DEFAULT_BADGE_GAP
 }: GetBadgeListWidthProps<T>): number {
-  if (items.length === 0) return 0
+  if (A.isReadonlyArrayEmpty(items)) return 0
 
   let width = containerPadding
   for (const item of items) {
@@ -80,7 +81,7 @@ export function getBadgeOverflow<T>({
 }: UseBadgeOverflowProps<T>): UseBadgeOverflowReturn<T> {
   const containerWidth = Math.max(0, outerWidth / getRootFontScale() - containerPadding)
 
-  if (!containerWidth || items.length === 0) {
+  if (!containerWidth || A.isReadonlyArrayEmpty(items)) {
     return { visibleItems: items, hiddenCount: 0, containerWidth }
   }
 

@@ -3,6 +3,9 @@
  * (`use-data-grid.ts`, `data-grid.tsx`) uses in place of React's memo and effect hooks: a value kept while what it was
  * worked out from is the same, and a call after each commit of the component that holds the table.
  *
+ * The ref callbacks the grid's elements are handed are atoms' values too (`drawnRefs`), one for each component on screen
+ * and what its callback was made from, so React sees the same function exactly while upstream's `useCallback` kept it.
+ *
  * The rule this file protects: a kept value keeps its identity exactly while its inputs do (the rows and the header
  * are `React.memo` with identity compares, and the table compares its options), and the call after a commit runs
  * where upstream's layout effects ran: in the commit of the component that called `useTable`, after the table has
@@ -11,6 +14,9 @@
  * @packageDocumentation
  */
 import type { RowData, Table } from "@tanstack/react-table"
+import * as A from "effect/Array"
+import type * as Duration from "effect/Duration"
+import * as Atom from "effect/reactivity/Atom"
 import type * as React from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
@@ -92,6 +98,62 @@ export function onScreenRef<T>(start: (node: T) => () => void): React.RefObject<
       if (next !== null) stop = start(next)
     }
   }
+}
+
+/**
+ * One steady ref callback: `ref` is the same function for as long as this lives, and does with the node what the last
+ * draw handed `draw`. A draw hands it what it would have made with `useCallback`, so the node is given to what the
+ * draw that attached it saw, and what that returned runs when the node goes.
+ */
+export interface DrawnRef<T> {
+  readonly ref: React.RefCallback<T>
+  readonly draw: (attach: React.RefCallback<T>) => void
+}
+
+function drawnRef<T>(): DrawnRef<T> {
+  let attach: React.RefCallback<T> = () => undefined
+  return {
+    ref: (node) => attach(node),
+    draw: (next) => {
+      attach = next
+    }
+  }
+}
+
+/**
+ * A family of `DrawnRef`s, one for each key, let go `idleTTL` after nothing reads it. A component reads
+ * `useAtomValue(family(refKey([instance, ...deps])))`, where `deps` are what upstream's `useCallback` listed: the
+ * callback stays the same while they do, and a change of one is another key, so another function, as upstream's was.
+ */
+export function drawnRefs<T>(idleTTL: Duration.Input) {
+  return Atom.family((_key: string) => Atom.readable(() => drawnRef<T>()).pipe(Atom.setIdleTTL(idleTTL)))
+}
+
+/** A number for each object or function the grid keys a ref by, the same for as long as it lives. */
+const identities = new WeakMap<object, number>()
+let identityCount = 0
+
+function identityOf(value: object): number {
+  const known = identities.get(value)
+  if (known !== undefined) return known
+  identityCount += 1
+  identities.set(value, identityCount)
+  return identityCount
+}
+
+/** One dependency as a piece of a key that cannot run into the next: a string by its length, an object by identity. */
+function depKey(dep: unknown): string {
+  if (typeof dep === "string") return `s${dep.length}:${dep}`
+  if ((typeof dep === "object" && dep !== null) || typeof dep === "function") return `o${identityOf(dep)}|`
+  return `${typeof dep}:${String(dep)}|`
+}
+
+/**
+ * The key of a `drawnRefs` family for these dependencies: the same exactly while each is the same as before
+ * (`Object.is`, objects and functions by identity), as `useCallback` compares them.
+ */
+export function refKey(deps: ReadonlyArray<unknown>): string {
+  return A.join(A.map(deps, depKey), "")
 }
 
 /** Whether the page runs in Firefox, read once: the grid lays its pinned columns out another way there. */

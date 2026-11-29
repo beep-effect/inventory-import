@@ -192,7 +192,7 @@ function warnOfConfig<TData extends RowData>(
   }
   if (builtConfig === undefined) return
   const unmatchedIds = getUnmatchedConfigIds(builtConfig.columns, columns)
-  if (unmatchedIds.length === 0) return
+  if (A.isReadonlyArrayEmpty(unmatchedIds)) return
   Effect.runSync(
     Effect.logWarning(
       `useDataTable: the config has no matching column for ${unmatchedIds.map((columnId) => `"${columnId}"`).join(", ")}. Rename the config key or add the column.`
@@ -346,7 +346,7 @@ export function dataTableStore(input: {
       return getColumnFiltersKey(before) !== getColumnFiltersKey(after)
     })
     return (
-      changed.length > 0 &&
+      A.isReadonlyArrayNonEmpty(changed) &&
       changed.every(
         (id) => typedVariants.includes(String(filterVariants[id])) && next.some((filter) => filter.id === id)
       )

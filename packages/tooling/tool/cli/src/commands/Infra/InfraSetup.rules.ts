@@ -182,7 +182,7 @@ export const withReference = (input: {
   const lines = Str.split("\n")(text)
   const at = A.findFirstIndex(lines, (one) => new RegExp(`^#\\s*${name}=`).test(Str.trim(one)))
   return O.match(at, {
-    onNone: () => `${Str.endsWith("\n")(text) || text === "" ? text : `${text}\n`}${line}\n`,
+    onNone: () => `${Str.endsWith("\n")(text) || Str.isEmpty(text) ? text : `${text}\n`}${line}\n`,
     onSome: (index) =>
       A.join(
         A.map(lines, (one, i) => (i === index ? line : one)),
@@ -202,8 +202,8 @@ export const onePasswordSaid = (stderr: string): boolean =>
   A.some(linesOf(stderr), (line) => Str.startsWith("[ERROR] ")(line) || Str.includes("error initializing client")(line))
 
 export const reasonOf = (answer: { readonly stdout: string; readonly stderr: string }) => {
-  const said = Str.trim(answer.stderr) === "" ? Str.trim(answer.stdout) : Str.trim(answer.stderr)
-  return said === "" ? "no reason given" : said
+  const said = Str.isEmpty(Str.trim(answer.stderr)) ? Str.trim(answer.stdout) : Str.trim(answer.stderr)
+  return Str.isEmpty(said) ? "no reason given" : said
 }
 
 /**
@@ -317,7 +317,7 @@ export const shellQuoted = (argument: string): string => `'${Str.replaceAll("'",
  */
 export const strayLines = (text: string): ReadonlyArray<number> =>
   A.flatMap(linesOf(text), (line, index) => {
-    if (line === "" || Str.startsWith("#")(line)) return []
+    if (Str.isEmpty(line) || Str.startsWith("#")(line)) return []
     const reference = O.exists(Str.match(/^[A-Z][A-Z0-9_]*=(.*)$/)(line), (found) => isReference(`${found[1]}`))
     return reference ? [] : [index + 1]
   })
@@ -345,10 +345,7 @@ export const namesIn = (dotenv: string): ReadonlyArray<string> =>
  * envFilesFor(O.none()) // [".env", ".env.development", ".env.local"]
  */
 export const envFilesFor = (nodeEnv: O.Option<string>): ReadonlyArray<string> => {
-  const mode = O.getOrElse(
-    O.filter(nodeEnv, (value) => value !== ""),
-    () => "development"
-  )
+  const mode = O.getOrElse(O.filter(nodeEnv, Str.isNonEmpty), () => "development")
   return [".env", `.env.${mode}`, ...(mode === "test" ? [] : [".env.local"])]
 }
 

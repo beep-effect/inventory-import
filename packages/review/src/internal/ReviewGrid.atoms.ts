@@ -270,7 +270,9 @@ const makeGrid: {
   const shownColumns = Atom.readable((get): ReadonlyArray<ReviewColumn> => {
     const visibility = get(table.visibility)
     const columns = A.filter(get(region.input.columns), (column) => visibility[column.id] !== false)
-    return get(reasons) && columns.length > 0 ? [...columns.slice(0, 1), reasonColumn, ...columns.slice(1)] : columns
+    return get(reasons) && A.isReadonlyArrayNonEmpty(columns)
+      ? [...columns.slice(0, 1), reasonColumn, ...columns.slice(1)]
+      : columns
   })
   // Group headings are drawn in this view: a row under one has no "Why?" of its own.
   const bands = Atom.readable((get) => get(banding) && A.some(get(table.lines), isEntryGroup))
@@ -328,7 +330,7 @@ const makeGrid: {
   const entries = Atom.readable((get): ReadonlyArray<Line> => {
     const lines = get(table.lines)
     const open = get(expanded)
-    return get(parts).folded.length === 0 || HashSet.size(open) === 0
+    return A.isReadonlyArrayEmpty(get(parts).folded) || HashSet.size(open) === 0
       ? lines
       : lines.flatMap((entry): ReadonlyArray<Line> =>
           isEntryRow(entry) && HashSet.has(open, entry.view.row.id)
@@ -404,7 +406,7 @@ const makeGrid: {
   // A value under the name takes a second line: such rows are 44 px whatever the density, so the virtual list's
   // estimate matches what is drawn.
   const rowSize = Atom.readable((get) =>
-    get(keptDensity) === "comfortable" || get(parts).under.length > 0 ? tallRowHeight : rowHeight
+    get(keptDensity) === "comfortable" || A.isReadonlyArrayNonEmpty(get(parts).under) ? tallRowHeight : rowHeight
   )
 
   const sizeOf = (index: number): number => {

@@ -10,6 +10,8 @@ import { Subscribe } from "@tanstack/react-table"
 import type { Column, RowData } from "@tanstack/react-table"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import * as React from "react"
 
@@ -290,7 +292,7 @@ function parseRangeBounds(value: unknown): [number | undefined, number | undefin
 }
 
 function parseRangeBound(value: unknown) {
-  if (value === undefined || value === "") return undefined
+  if (value === undefined || (P.isString(value) && Str.isEmpty(value))) return undefined
   if (typeof value !== "number" && typeof value !== "string") return null
 
   const number = Number(value)

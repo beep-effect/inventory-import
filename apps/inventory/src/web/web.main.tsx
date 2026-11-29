@@ -1,3 +1,9 @@
+/**
+ * Starts the browser app, installs error messages and starts telemetry when enabled.
+ * The one thing a reader must not break: Root owns the page's only atom registry.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import * as React from "react"
 import * as ReactDOMClient from "react-dom/client"

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as Str from "effect/String"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -15,7 +16,7 @@ import type { GridRow, SheetGrid } from "@inventory/catalog-domain/Reading/Sheet
 import type { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
 
-const t = (text: string): Cell => (text === "" ? emptyCell : { type: "text", text })
+const t = (text: string): Cell => (Str.isEmpty(text) ? emptyCell : { type: "text", text })
 const n = (value: number): Cell => ({ type: "number", text: numberText(value) })
 /** A sheet of `rows`, with what `extra` says Excel knows besides: merges and hidden columns. */
 const gridWith = (rows: ReadonlyArray<ReadonlyArray<Cell>>, extra: Partial<SheetGrid>): SheetGrid => ({

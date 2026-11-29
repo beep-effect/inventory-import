@@ -4,22 +4,23 @@
  * its atom, written by a ResizeObserver it starts from its own ref callbacks; where the last scroll left the rows is
  * recorded when the row virtualizer reports a change (after the commit a scroll makes); the virtualizers are handed to
  * the hook's boxes when the grid's element is attached and taken back when it is detached; the columns are measured
- * again a frame after the table's column state changes, while the element is attached. Each ref callback is made for
- * the boxes it fills (`gridRefFor`, `footerRefFor`, kept per box), so a draw handed another grid's boxes or another
- * table attaches the element to them, and the old attachment's cleanup empties only what it filled.
+ * again a frame after the table's column state changes, while the element is attached. Each ref callback is an atom's
+ * value for the viewport and the boxes it fills (`gridRefs`, `footerRefs`, running `gridRefFor`, `footerRefFor`), so a
+ * draw handed another grid's boxes or another table attaches the element to them, and the old attachment's cleanup
+ * empties only what it filled.
  *
  * The rule this file protects: what the rows and the header are given keeps its identity exactly while upstream's
  * memos did (`keepOne`), so a draw of the viewport draws no row whose props did not change.
  *
  * @packageDocumentation
  */
-"use client"
 import { useAtomValue } from "@effect/atom-react"
 import { flexRender } from "@tanstack/react-table"
 import type { Column, HeaderGroup, RowData, TableState } from "@tanstack/react-table"
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual"
 import type { Range, Virtualizer } from "@tanstack/react-virtual"
 import { cn } from "cn"
+import * as A from "effect/Array"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as React from "react"
@@ -28,7 +29,7 @@ import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-g
 import type { ColumnWindow } from "@inventory/ui/components/data-grid/data-grid-types"
 import type { useDataGrid } from "@inventory/ui/components/data-grid/use-data-grid"
 
-import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+import { drawnRefs, keepOne, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import {
   getColumnBorderVisibility,
@@ -171,8 +172,6 @@ interface Viewport<TData extends RowData> {
     readonly columnWindow: Keep<ColumnWindow | null>
     readonly readOnlyColumnIds: Keep<Set<string>>
     readonly rowContext: Keep<React.ComponentProps<typeof DataGridRowContext>["value"]>
-    readonly gridRef: Keep<ElementRef>
-    readonly footerRef: Keep<ElementRef>
   }
 }
 
@@ -330,9 +329,7 @@ function makeViewport<TData extends RowData>(registry: AtomRegistry.AtomRegistry
       columnRangeExtractor: keepOne(),
       columnWindow: keepOne(),
       readOnlyColumnIds: keepOne(),
-      rowContext: keepOne(),
-      gridRef: keepOne(),
-      footerRef: keepOne()
+      rowContext: keepOne()
     }
   }
 }
@@ -345,6 +342,15 @@ function makeViewport<TData extends RowData>(registry: AtomRegistry.AtomRegistry
 const viewportOf = Atom.family((_instance: string) =>
   Atom.readable((get): Viewport<any> => makeViewport<any>(get.registry)).pipe(Atom.setIdleTTL("1 second"))
 )
+
+/**
+ * The grid element's ref callbacks, one for each viewport on screen and the boxes and table it fills, let go a second
+ * after nothing reads one, as the viewport is.
+ */
+const gridRefs = drawnRefs<HTMLDivElement>("1 second")
+
+/** The footer's ref callbacks, one for each viewport on screen and the box it fills, let go as the grid's are. */
+const footerRefs = drawnRefs<HTMLDivElement>("1 second")
 
 function DataGridViewport<TData extends RowData>({
   table,
@@ -460,11 +466,14 @@ function DataGridViewport<TData extends RowData>({
 
   // Each virtualizer is the same object for the viewport's life; the grid's element hands them to the hook's boxes.
   viewport.virtualizers.current = { row: rowVirtualizer, column: columnVirtualizer }
-  const gridRef = viewport.keep.gridRef(
-    [dataGridRef, headerRef, rowVirtualizerRef, columnVirtualizerRef, table.atoms],
-    () => viewport.gridRefFor({ dataGridRef, headerRef, rowVirtualizerRef, columnVirtualizerRef, atoms: table.atoms })
+  const gridRef = useAtomValue(
+    gridRefs(refKey([instance, dataGridRef, headerRef, rowVirtualizerRef, columnVirtualizerRef, table.atoms]))
   )
-  const footerRefCallback = viewport.keep.footerRef([footerRef], () => viewport.footerRefFor(footerRef))
+  gridRef.draw(
+    viewport.gridRefFor({ dataGridRef, headerRef, rowVirtualizerRef, columnVirtualizerRef, atoms: table.atoms })
+  )
+  const footerRefCallback = useAtomValue(footerRefs(refKey([instance, footerRef])))
+  footerRefCallback.draw(viewport.footerRefFor(footerRef))
 
   const scrollOffset = rowVirtualizer.scrollOffset ?? 0
   const isScrolling = rowVirtualizer.isScrolling || columnVirtualizer.isScrolling
@@ -511,7 +520,7 @@ function DataGridViewport<TData extends RowData>({
       aria-multiselectable="true"
       data-slot="data-grid"
       tabIndex={0}
-      ref={gridRef}
+      ref={gridRef.ref}
       className="relative isolate grid overflow-auto overscroll-x-contain rounded-md border tabular-nums select-none focus:outline-none"
       style={{
         ...columnSizeVars,
@@ -572,7 +581,7 @@ function DataGridViewport<TData extends RowData>({
         <div
           role="rowgroup"
           data-slot="data-grid-footer"
-          ref={footerRefCallback}
+          ref={footerRefCallback.ref}
           className="sticky bottom-0 z-30 grid border-t bg-background"
         >
           <div
@@ -620,7 +629,7 @@ function getColumnWindowKey(params: {
 }) {
   const { virtualizer, startCount, centerCount, centerStart, centerEnd } = params
   const items = virtualizer.getVirtualItems()
-  if (centerCount > 0 && items.length === 0) return ""
+  if (centerCount > 0 && A.isReadonlyArrayEmpty(items)) return ""
   let key = `${startCount}|${centerCount}|${centerStart}|${centerEnd}|`
   for (const item of items) {
     key += `${item.index}:${item.start}:${item.end},`
