@@ -1022,7 +1022,12 @@ export const mutants: {
     // The copy goes however its run ends, and the folder of copies with it once it holds nothing: `rmdir` removes only
     // an empty folder, so a copy another job is making keeps it.
     const removed = (name: string) =>
-      repo.remove(copyOf(name)).pipe(Effect.andThen(repo.run("rmdir", [home])), Effect.ignore)
+      repo
+        .remove(copyOf(name))
+        .pipe(
+          Effect.andThen(repo.run("rmdir", [home])),
+          Effect.ignore({ log: "Debug", message: "A mutant's copy could not be removed" })
+        )
 
     /** Copies the package, makes the change (none for the baseline), runs vitest, and removes the copy. */
     const runCopy: {
