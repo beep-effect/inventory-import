@@ -32,40 +32,39 @@
  * @packageDocumentation
  */
 import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
-import { dual, pipe } from "effect/Function"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { Workstation } from "./Workstation.service.ts"
-import { type Call, dryRun, runMap, shown, stepsFor, subdomainCall } from "./internal/plan.ts"
 import {
-  localEnvFile,
-  opEnvFile,
-  outranking,
-  previewAccessName,
-  previewAccountIdName,
-  previewPasswordItem,
-  previewPasswordName,
-  previewTokenName,
-  previewTokenNeeds,
-  productionZone,
-  signUpName
-} from "./internal/names.ts"
-import { onePasswordFailure, onePasswordSaid, reasonOf, referencesRefused, theApp } from "./internal/onePassword.ts"
-import { envFilesFor, filesStop, namesIn, referenceGiven, withReference } from "./internal/references.ts"
-import { deploy, gitHubLogin, profile, stateStore } from "./internal/steps.ts"
-export {
+  Account,
+  type Call,
+  CloudflareId,
+  type Found,
+  OnePasswordId,
+  type Role,
+  type SetupOptions,
+  SetupSize,
+  type SetupStopped,
+  Step,
+  Target
+} from "./InfraSetup.schema.ts"
+import {
+  envFilesFor,
+  failedInOnePassword,
   gitHubRepository,
+  has,
   localEnvFile,
   modelKeyName,
+  namesIn,
+  onePasswordFailed,
   opEnvFile,
   outranking,
   previewAccessName,
@@ -75,199 +74,55 @@ export {
   previewTokenName,
   previewTokenNeeds,
   productionZone,
-  repositoryStack,
-  signUpName
-} from "./internal/names.ts"
-export {
-  envFilesFor,
+  reasonOf,
+  referenceGiven,
+  referencesRefused,
+  signUpName,
+  stop,
+  withReference
+} from "./InfraSetup.rules.ts"
+import { profile, stateStore } from "./InfraSetupProfile.task.ts"
+import {
+  accountSaid,
+  asPreviews,
+  deployCall,
+  dryRun,
   filesStop,
-  namesIn,
+  givenFor,
+  runMap,
+  shown,
+  stageOf,
+  stepsFor,
+  stepTitle,
+  subdomainCall,
+  zoneCall
+} from "./InfraSetupSteps.rules.ts"
+import { Workstation } from "./Workstation.service.ts"
+
+// What the test and the other commands import from this path, which keeps serving them.
+export { CloudflareId, OnePasswordId, type SetupOptions, type SetupSize, Step } from "./InfraSetup.schema.ts"
+export {
+  accountIn,
+  envFilesFor,
+  localEnvFile,
+  onePasswordFailure,
+  onePasswordSaid,
+  onePasswordUnreachable,
+  opEnvFile,
+  outranking,
+  previewPasswordItem,
+  previewTokenNeeds,
+  profilesOf,
   referenceGiven,
   referenceState,
+  shellQuoted,
+  stateStoreFailed,
   strayLines,
   withReference
-} from "./internal/references.ts"
-export { onePasswordFailure, onePasswordSaid, onePasswordUnreachable } from "./internal/onePassword.ts"
-export type { Call } from "./internal/plan.ts"
-export { dryRun, runMap, shellQuoted, sizesSaid, stepsFor, subdomainCall } from "./internal/plan.ts"
-export { accountIn, described, givenFor, profilesOf, stateStoreFailed } from "./internal/steps.ts"
+} from "./InfraSetup.rules.ts"
+export { dryRun, filesStop, runMap, stepsFor, stepTitle, subdomainCall } from "./InfraSetupSteps.rules.ts"
 
 const $I = $RepoCliId.create("commands/Infra/InfraSetup.rules")
-
-/**
- * How much to set up, smallest first.
- *
- * @category schemas
- */
-export const SetupSize = LiteralKit(["test-stage", "staging", "production"]).pipe(
-  $I.annoteSchema("SetupSize", {
-    description:
-      "How much infra setup does: a test stage in one account, the repository's stack that lets the workflow deploy, or production itself"
-  })
-)
-export type SetupSize = typeof SetupSize.Type
-
-/**
- * Which of the two Cloudflare accounts a step is about (decision I4).
- *
- * @category schemas
- */
-export const Role = LiteralKit(["preview", "production"]).pipe(
-  $I.annoteSchema("Role", {
-    description: "The account that holds previews, test stages and staging, or the one that holds production"
-  })
-)
-export type Role = typeof Role.Type
-
-/**
- * What one deploy step deploys.
- *
- * @category schemas
- */
-export const Target = LiteralKit(["test-stage", "repository", "production"]).pipe(
-  $I.annoteSchema("Target", {
-    description: "The owner's test stage, the repository's settings on GitHub, or the production stage"
-  })
-)
-export type Target = typeof Target.Type
-
-/**
- * One step of the setup, in the order `stepsFor` gives them.
- *
- * @category schemas
- */
-export const Step = S.TaggedUnion({
-  PreviewPassword: {},
-  Cloudflare: {
-    roles: S.Array(Role).pipe(S.annotateKey({ description: "The accounts this run needs an id for" }))
-  },
-  Profile: {
-    role: Role.pipe(S.annotateKey({ description: "The account the Alchemy profile is for" })),
-    github: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether the profile must also reach GitHub: the repository's stack does" })
-    ),
-    onePassword: S.Boolean.pipe(
-      S.annotateKey({
-        description:
-          "Whether the profile must also reach 1Password: a stage whose plan reads a secret asks it through the profile"
-      })
-    )
-  },
-  StateStore: { role: Role.pipe(S.annotateKey({ description: "The account whose state store is made sure of" })) },
-  GitHubLogin: {},
-  Deploy: { target: Target.pipe(S.annotateKey({ description: "What is planned, shown, asked about and deployed" })) }
-}).pipe($I.annoteSchema("Step", { description: "One step of infra setup: what it looks for and what it may start" }))
-export type Step = typeof Step.Type
-
-/** What the owner asked for on the command line. */
-export interface SetupOptions {
-  readonly sizes: ReadonlyArray<SetupSize>
-  readonly dryRun: boolean
-  /** The name in his test stage, `test_<user>`. */
-  readonly user: string
-  /** The 1Password vault for a new item, by name or id; asked when there are several and none is given. */
-  readonly vault: O.Option<string>
-  /** The Cloudflare account for each role, by name or id; asked when none is given. */
-  readonly previewAccount: O.Option<string>
-  readonly productionAccount: O.Option<string>
-  /** The Alchemy profile for each role. */
-  readonly previewProfile: string
-  readonly productionProfile: string
-  /** The GitHub login that approves a production deploy; his own when none is given. */
-  readonly approver: O.Option<string>
-}
-
-/**
- * A setup that stopped, with the sentence that says why and what to do.
- *
- * @category errors
- */
-export class SetupStopped extends S.TaggedError<SetupStopped, { readonly brand: unique symbol }>($I`SetupStopped`)(
-  "SetupStopped",
-  { message: S.String.pipe(S.annotateKey({ description: "Why the setup stopped and what the owner does next" })) },
-  $I.annoteError<SetupStopped>("SetupStopped", { description: "An infra setup that stopped before finishing" })
-) {}
-
-export const stop = (message: string) => Effect.fail(SetupStopped.make({ message }))
-
-export const has: {
-  (size: SetupSize): (sizes: ReadonlyArray<SetupSize>) => boolean
-  (sizes: ReadonlyArray<SetupSize>, size: SetupSize): boolean
-} = dual(2, (sizes: ReadonlyArray<SetupSize>, size: SetupSize) => A.contains(sizes, size))
-
-/**
- * What a step is about, in a few words naming the account it works in: the heading a run prints above it and the
- * line the map at the start lists it by, so "Step 4 of 8" never stands alone.
- *
- * @example
- * stepTitle(Step.cases.StateStore.make({ role: "preview" })) // "Alchemy's record of what is deployed, in the previews' account"
- */
-export const stepTitle: (step: Step) => string = Step.match({
-  PreviewPassword: () => "the previews' password, in 1Password",
-  Cloudflare: (step) =>
-    step.roles.length === 2
-      ? "which Cloudflare account is the previews' and which is production's"
-      : `which Cloudflare account is ${A.contains(step.roles, "preview") ? "the previews'" : "production's"}`,
-  Profile: (step) => `the Alchemy profile for ${step.role === "preview" ? "the previews'" : "production's"} account`,
-  StateStore: (step) =>
-    `Alchemy's record of what is deployed, in ${step.role === "preview" ? "the previews'" : "production's"} account`,
-  GitHubLogin: () => "who approves a production deploy, on GitHub",
-  Deploy: (step) =>
-    Target.match(step.target, {
-      "test-stage": () => "deploy your test stage, in the previews' account",
-      repository: () => "deploy the repository's stack: GitHub's environments, their secrets and rules",
-      production: () => "deploy production, in production's account"
-    })
-})
-
-/**
- * Whether a variable of `op.env` is given, without ever handing back what its line holds.
- *
- * @category schemas
- */
-export const ReferenceState = LiteralKit(["missing", "reference", "not-a-reference"]).pipe(
-  $I.annoteSchema("ReferenceState", {
-    description:
-      "A variable of op.env: no line that is not a comment, a line that is an op:// reference, or a line that is something else"
-  })
-)
-export type ReferenceState = typeof ReferenceState.Type
-
-/**
- * An id Cloudflare gives an account or a token: 32 lower-case hexadecimal digits. Read from cf's answers and written
- * into `op.env` lines and GitHub variables, so nothing but those digits may pass: a newline, a `/` or a quote in one
- * would add a line or redirect a reference.
- *
- * @category schemas
- */
-export const CloudflareId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
-  $I.annoteSchema("CloudflareId", { description: "A Cloudflare account's or token's id: 32 lower-case hex digits" })
-)
-
-/**
- * An id 1Password gives a vault or an item: 26 lower-case letters and digits. A reference this command writes is
- * built from two of them (`op://<vault>/<item>/password`), so nothing else may pass.
- *
- * @category schemas
- */
-export const OnePasswordId = S.String.check(S.isPattern(/^[a-z0-9]{26}$/)).pipe(
-  $I.annoteSchema("OnePasswordId", {
-    description: "A 1Password vault's or item's id: 26 lower-case letters and digits"
-  })
-)
-
-/**
- * A Cloudflare account as `cf auth whoami` names it.
- *
- * @category schemas
- */
-export class Account extends S.Class<Account, { readonly brand: unique symbol }>($I`Account`)(
-  {
-    id: CloudflareId.pipe(S.annotateKey({ description: "The account's id, which a stack and a token name it by" })),
-    name: S.String.pipe(S.annotateKey({ description: "The account's name, as its owner reads it" }))
-  },
-  $I.annote("Account", { description: "One Cloudflare account the logged-in person can use" })
-) {}
 
 const WhoAmI = S.Struct({
   authenticated: S.Boolean,
@@ -285,9 +140,6 @@ const Zone = S.Struct({
   })
 )
 
-/** The question that names production's account: the one zone of that name that is active, in any account cf sees. */
-export const zoneCall: Call = { command: "cf", args: ["zones", "list", "--name", productionZone, "--status", "active"] }
-
 const Named = S.Struct({ id: OnePasswordId, name: S.String }).pipe(
   $I.annoteSchema("Named", { description: "A 1Password vault: its id and name, nothing it holds" })
 )
@@ -295,42 +147,6 @@ const Named = S.Struct({ id: OnePasswordId, name: S.String }).pipe(
 const Titled = S.Struct({ id: OnePasswordId, title: S.String }).pipe(
   $I.annoteSchema("Titled", { description: "A 1Password item: its id and title, none of its fields" })
 )
-
-/** How a failure of op reads: the app never reached, the app reached and not letting the call through, a reference
- * it refused, or words that settle none of them. */
-export const OnePasswordFailure = LiteralKit(["unreachable", "held", "refused", "unclear"]).pipe(
-  $I.annoteSchema("OnePasswordFailure", {
-    description:
-      "How a failure of op reads: the app never reached, the app not letting the call through, a reference refused, or none of these said"
-  })
-)
-export type OnePasswordFailure = typeof OnePasswordFailure.Type
-
-/**
- * The stop for a call 1Password failed: what op said (its error lines carry no value) and where to look, as
- * `onePasswordFailure` reads it. Where op's words settle nothing, both places are named. Nothing about the token or
- * the account is said, since nobody asked Cloudflare anything.
- */
-export const onePasswordFailed: {
-  (stderr: string, refused: string): (what: string) => Effect.Effect<never, SetupStopped>
-  (what: string, stderr: string, refused: string): Effect.Effect<never, SetupStopped>
-} = dual(3, (what: string, stderr: string, refused: string) => {
-  const words = reasonOf({ stdout: "", stderr })
-  return stop(
-    OnePasswordFailure.match(onePasswordFailure(stderr), {
-      unreachable: () =>
-        `1Password did not answer, so ${what} was never asked: ${words}. To fix it, ${theApp}. Nothing was changed.`,
-      held: () => `1Password did not let ${what} through: ${words}. To fix it, ${theApp}. Nothing was changed.`,
-      refused: () => `1Password refused ${what}: ${words}. Check ${refused}, then run this again. Nothing was changed.`,
-      unclear: () =>
-        `1Password stopped ${what}: ${words}. Either the app was locked or its prompt went unanswered (${theApp}), or it refused (check ${refused}). Nothing was changed.`
-    })
-  )
-})
-
-/** Whether a failed call under `op-human` failed in 1Password: any failure of op itself, or op's lines from `op run`. */
-const failedInOnePassword = (call: Call, stderr: string) =>
-  call.command === "op-human" && (call.args[0] !== "run" || onePasswordSaid(stderr))
 
 /**
  * A tool's JSON answer through a schema. 1Password not answering stops the run with op's words; a tool that answered
@@ -354,21 +170,6 @@ const heard = Effect.fn("InfraSetup.heard")(function* <Sch extends S.ConstraintD
     onSome: (value): Result.Result<Sch["Type"], string> => Result.succeed(value)
   })
 })
-
-/** What the steps before one found, for the steps after it. */
-export interface Found {
-  readonly preview: O.Option<Account>
-  readonly production: O.Option<Account>
-  readonly approver: O.Option<string>
-  /** Whether `op.env.local` names a token and an id for the previews' account: no login to it is then needed. */
-  readonly previewByToken: boolean
-  /** The account that holds production's zone, when cf could tell: production's, whoever is asked. */
-  readonly zoneHolder: O.Option<Account>
-  /** The previews' workers.dev subdomain, when Cloudflare gave it: the name that account goes by when cf gives none. */
-  readonly previewSubdomain: O.Option<string>
-  /** The id of the account each role's profile deploys into, once read from the profile itself. */
-  readonly held: { readonly preview: O.Option<string>; readonly production: O.Option<string> }
-}
 
 const nothingFound: Found = {
   preview: O.none(),
@@ -645,20 +446,6 @@ const cloudflare = Effect.fn("InfraSetup.cloudflare")(function* (
   return { ...found, preview, production, zoneHolder: holder }
 })
 
-/** A call under 1Password with the owner's own references filled, the two of the previews' account under cf's names. */
-const asPreviews = (script: string): Call => ({
-  command: "op-human",
-  args: [
-    "run",
-    "--env-file",
-    localEnvFile,
-    "--",
-    "sh",
-    "-c",
-    `CLOUDFLARE_API_TOKEN="$${previewTokenName}" CLOUDFLARE_ACCOUNT_ID="$${previewAccountIdName}" ${script}`
-  ]
-})
-
 const Verified = S.Struct({ id: CloudflareId, status: S.String }).pipe(
   $I.annoteSchema("Verified", { description: "What `cf accounts tokens verify` answers: the token's id and status" })
 )
@@ -772,7 +559,7 @@ const opFailed = (what: string, said: string) =>
   stop(`1Password: ${what} failed: ${Str.trim(said)}. Nothing was written to ${opEnvFile}.`)
 
 /** The owner's own references file as it stands, or nothing when he has none. */
-export const ownText = Effect.gen(function* () {
+const ownText = Effect.gen(function* () {
   const repo = yield* Repo
   const file = repo.join(repo.root, localEnvFile)
   return (yield* repo.exists(file)) ? yield* repo.text(file) : ""
@@ -891,6 +678,83 @@ const previewPassword = Effect.fn("InfraSetup.previewPassword")(function* (optio
   )
   yield* workstation.say(
     `1Password: wrote the reference for ${previewPasswordName} to ${opEnvFile} (ids of the vault and the item, no value). Commit that file when you like. You sign in to a preview with the password shown in 1Password.`
+  )
+  return found
+})
+
+const gitHubLogin = Effect.fn("InfraSetup.gitHubLogin")(function* (options: SetupOptions, found: Found) {
+  const workstation = yield* Workstation
+  const login = Effect.gen(function* () {
+    const answer = yield* workstation.ask("gh", ["api", "user", "--jq", ".login"])
+    return answer.code === 0 && Str.isNonEmpty(Str.trim(answer.stdout)) ? O.some(Str.trim(answer.stdout)) : O.none()
+  })
+  const first = yield* login
+  if (O.isNone(first)) {
+    yield* workstation.say(
+      "GitHub: gh is not logged in. Starting `gh auth login`: it needs rights over the repository's settings."
+    )
+    const code = yield* workstation.hand("gh", ["auth", "login"])
+    if (code !== 0) return yield* stop("`gh auth login` did not finish. Run this again.")
+  }
+  const who = O.isSome(first) ? first : yield* login
+  if (O.isNone(who)) return yield* stop("gh is still not logged in (`gh api user`). Run this again.")
+  const approver = O.getOrElse(options.approver, () => who.value)
+  yield* workstation.say(
+    `GitHub: gh is logged in as ${who.value}. A production deploy will wait for ${approver} to approve it.`
+  )
+  return { ...found, approver: O.some(approver) }
+})
+
+const deploy = Effect.fn("InfraSetup.deploy")(function* (target: Target, options: SetupOptions, found: Found) {
+  const workstation = yield* Workstation
+  const repo = yield* Repo
+  const stage = stageOf(options, target)
+  const committed = target === "test-stage" ? "" : yield* repo.text(repo.join(repo.root, opEnvFile))
+  const own = target === "test-stage" ? "" : yield* ownText
+  const key = referenceGiven({ committed, own, name: modelKeyName })
+  const modelKey = key.state
+  if (target !== "test-stage") {
+    yield* workstation.say(
+      modelKey === "reference"
+        ? `Model key: ${key.file} names a reference for ${modelKeyName}. The stack asks 1Password for it at the deploy, and the app asks you to authorize; this command never reads it.`
+        : `Model key: ${key.file} names none, so this deploys with DEPLOY_WITHOUT_MODEL_KEY=true: production runs without a model and its rules answer. To use a model, write a reference for ${modelKeyName} there and run this again.`
+    )
+    const password = referenceGiven({ committed, own, name: previewPasswordName })
+    if (target === "repository" && password.state !== "reference") {
+      return yield* stop(`${password.file} names no reference for ${previewPasswordName}.`)
+    }
+  }
+  const given = givenFor({ target, found, options, modelKey })
+  const what = Target.match(target, {
+    "test-stage": () => `your test stage ${stage}`,
+    repository: () => "the repository's stack (GitHub's environments, their secrets and rules; two Cloudflare tokens)",
+    production: () => "production"
+  })
+  const plan = deployCall(options, target, "plan")
+  yield* workstation.say(`Plan for ${what}: \`${shown(plan)}\`. It changes nothing. Read it.`)
+  const planned = yield* workstation.hand(plan.command, plan.args, given)
+  if (planned !== 0) return yield* stop(`The plan for ${what} failed; what it said is above. Nothing was deployed.`)
+  const into = Target.match(target, {
+    "test-stage": () => ` into ${accountSaid(found, "preview")}`,
+    repository: () =>
+      ` (to ${gitHubRepository} on GitHub, and one token in ${accountSaid(found, "production")}; previews and staging then deploy into ${accountSaid(found, "preview")} with your token)`,
+    production: () => ` into ${accountSaid(found, "production")}`
+  })
+  const yes = yield* workstation.confirm(`Deploy ${what}${into} as that plan says?`)
+  if (!yes) return yield* stop(`Stopped: ${what} was not deployed.`)
+  const call = deployCall(options, target, "deploy")
+  yield* workstation.say(`Deploying ${what}: \`${shown(call)}\`.`)
+  const deployed = yield* workstation.hand(call.command, call.args, given)
+  if (deployed !== 0) return yield* stop(`The deploy of ${what} failed; what it said is above.`)
+  yield* workstation.say(
+    Target.match(target, {
+      "test-stage": () =>
+        `Deployed ${stage}. Its address is in Alchemy's output above. Its password was left out of this run on purpose. To read it, run \`bunx alchemy deploy --stage ${stage} --profile ${options.previewProfile}\` yourself: it should change nothing, and its output shows testAccountPassword. Sign in as dana@example-works.test with it. To remove the stage: \`bunx alchemy destroy --stage ${stage} --profile ${options.previewProfile}\`, yours to run too.`,
+      repository: () =>
+        "Deployed the repository's stack. The next push to main that passes CI deploys staging; a pull request gets a preview. Both deploy with your own token: to rotate it, make a new one in the previews' account, put it in your 1Password item, and run this again.",
+      production: () =>
+        `Deployed production. Open its address: an email on the sign-up list (your 1Password item for ${signUpName}) can open an account there; with \`closed\` in it, nobody can, you included.`
+    })
   )
   return found
 })

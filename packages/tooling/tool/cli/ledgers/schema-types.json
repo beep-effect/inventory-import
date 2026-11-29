@@ -196,7 +196,7 @@
   "packages/tooling/tool/cli/src/commands/Deps/Deps.task.ts": 2,
   "packages/tooling/tool/cli/src/commands/Docs/Okf.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Infra/DatabaseDump.task.ts": 5,
-  "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts": 14,
+  "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts": 4,
   "packages/tooling/tool/cli/src/commands/Infra/PlanCheck.check.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/Assertions.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/BlockFiles.check.ts": 1,

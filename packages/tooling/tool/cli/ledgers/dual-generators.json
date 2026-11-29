@@ -56,7 +56,7 @@
   "packages/tooling/tool/cli/src/Sync.schema.ts": 1,
   "packages/tooling/tool/cli/src/commands/ConfigSync/ConfigSync.task.ts": 3,
   "packages/tooling/tool/cli/src/commands/Deps/Deps.task.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts": 3,
+  "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts": 5,
   "packages/tooling/tool/cli/src/commands/Laws/Defaults.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/EffectImports.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/ModelInputs.check.ts": 1,

@@ -1,0 +1,445 @@
+// The steps of an `infra setup` run as data, and what a run and a dry run say of them: the map, each step's title,
+// the calls it may start and what a deploy is given. `InfraSetup.task.ts` runs them.
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import {
+  type Account,
+  type Call,
+  type Found,
+  type ReferenceState,
+  Role,
+  type SetupOptions,
+  type SetupSize,
+  Step,
+  Target
+} from "./InfraSetup.schema.ts"
+import {
+  has,
+  localEnvFile,
+  opEnvFile,
+  outranking,
+  previewAccessName,
+  previewAccountIdName,
+  previewPasswordItem,
+  previewPasswordName,
+  previewTokenName,
+  productionZone,
+  type referenceGiven,
+  repositoryStack,
+  shellQuoted,
+  signUpName,
+  strayLines
+} from "./InfraSetup.rules.ts"
+import type { Given } from "./Workstation.service.ts"
+
+/**
+ * The steps of a run, in order. 1Password comes first where it is needed at all, then Cloudflare, then each size
+ * from the smallest: a test stage is deployed before anything is asked about production.
+ *
+ * @example
+ * stepsFor(["test-stage"]) // Cloudflare (preview), Profile (preview), StateStore (preview), Deploy (test-stage)
+ */
+export const stepsFor = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<Step> => {
+  const test = has(sizes, "test-stage")
+  const staging = has(sizes, "staging")
+  const production = has(sizes, "production")
+  const preview = test || staging
+  const prod = staging || production
+  const roles: ReadonlyArray<Role> = [
+    ...(preview ? ["preview" as const] : []),
+    ...(prod ? ["production" as const] : [])
+  ]
+  return [
+    ...(staging ? [Step.cases.PreviewPassword.make({})] : []),
+    ...(A.isReadonlyArrayNonEmpty(roles) ? [Step.cases.Cloudflare.make({ roles })] : []),
+    ...(preview
+      ? [
+          // A preview or staging stage run by hand from this profile asks 1Password for the previews' password.
+          Step.cases.Profile.make({ role: "preview", github: false, onePassword: staging }),
+          Step.cases.StateStore.make({ role: "preview" })
+        ]
+      : []),
+    ...(test ? [Step.cases.Deploy.make({ target: "test-stage" })] : []),
+    ...(prod
+      ? [
+          Step.cases.Profile.make({ role: "production", github: staging, onePassword: true }),
+          Step.cases.StateStore.make({ role: "production" })
+        ]
+      : []),
+    ...(staging ? [Step.cases.GitHubLogin.make({}), Step.cases.Deploy.make({ target: "repository" })] : []),
+    ...(production ? [Step.cases.Deploy.make({ target: "production" })] : [])
+  ]
+}
+
+/**
+ * What a step is about, in a few words naming the account it works in: the heading a run prints above it and the
+ * line the map at the start lists it by, so "Step 4 of 8" never stands alone.
+ *
+ * @example
+ * stepTitle(Step.cases.StateStore.make({ role: "preview" })) // "Alchemy's record of what is deployed, in the previews' account"
+ */
+export const stepTitle: (step: Step) => string = Step.match({
+  PreviewPassword: () => "the previews' password, in 1Password",
+  Cloudflare: (step) =>
+    step.roles.length === 2
+      ? "which Cloudflare account is the previews' and which is production's"
+      : `which Cloudflare account is ${A.contains(step.roles, "preview") ? "the previews'" : "production's"}`,
+  Profile: (step) => `the Alchemy profile for ${step.role === "preview" ? "the previews'" : "production's"} account`,
+  StateStore: (step) =>
+    `Alchemy's record of what is deployed, in ${step.role === "preview" ? "the previews'" : "production's"} account`,
+  GitHubLogin: () => "who approves a production deploy, on GitHub",
+  Deploy: (step) =>
+    Target.match(step.target, {
+      "test-stage": () => "deploy your test stage, in the previews' account",
+      repository: () => "deploy the repository's stack: GitHub's environments, their secrets and rules",
+      production: () => "deploy production, in production's account"
+    })
+})
+
+/**
+ * What each size a run was given reaches, said before anything else. `--staging` is the one whose name misleads:
+ * it deploys no staging, it sets up what GitHub holds so the workflow can deploy, and that reaches both accounts.
+ */
+export const sizesSaid = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string> => [
+  ...(has(sizes, "test-stage") ? ["`--test-stage`: a test stage of your own, in the previews' account."] : []),
+  ...(has(sizes, "staging")
+    ? [
+        "`--staging`: the repository's stack, which deploys no stage itself. It writes what GitHub must hold so the workflow can deploy previews, staging and production, and it reaches both Cloudflare accounts: the previews' (where previews and staging run) and production's (where it makes production's deploy token)."
+      ]
+    : []),
+  ...(has(sizes, "production") ? ["`--production`: production itself, in production's account."] : [])
+]
+
+/**
+ * The map a run prints before its first step: what its sizes reach, then every step by its title, numbered as the
+ * headings are. Nothing is made or deployed without a yes, and the map says so.
+ */
+export const runMap = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string> => {
+  const steps = stepsFor(sizes)
+  return [
+    ...sizesSaid(sizes),
+    `This run has ${steps.length} steps. Each says what it found; nothing is made or deployed without your yes.`,
+    ...A.map(steps, (step, index) => `  ${index + 1}. ${stepTitle(step)}`)
+  ]
+}
+
+const alchemy = (...args: ReadonlyArray<string>): Call => ({ command: "bunx", args: ["alchemy", ...args] })
+
+export const profileOf: {
+  (role: Role): (options: SetupOptions) => string
+  (options: SetupOptions, role: Role): string
+} = dual(2, (options: SetupOptions, role: Role) =>
+  Role.match(role, { preview: () => options.previewProfile, production: () => options.productionProfile })
+)
+
+/** The stage a deploy step names. */
+export const stageOf: {
+  (target: Target): (options: SetupOptions) => string
+  (options: SetupOptions, target: Target): string
+} = dual(2, (options: SetupOptions, target: Target) =>
+  Target.match(target, {
+    "test-stage": () => `test_${options.user}`,
+    repository: () => "prod",
+    production: () => "prod"
+  })
+)
+
+/**
+ * The call that plans or deploys one target. A deploy carries `--yes` because the owner has just read this plan
+ * and said yes to this command's question about it. The stacks ask 1Password for their secrets themselves
+ * (`packages/infra/src/OpReferences.stack.ts`), so no call is wrapped in `op run`.
+ */
+export const deployCall: {
+  (target: Target, verb: "plan" | "deploy"): (options: SetupOptions) => Call
+  (options: SetupOptions, target: Target, verb: "plan" | "deploy"): Call
+} = dual(3, (options: SetupOptions, target: Target, verb: "plan" | "deploy"): Call => {
+  const yes = verb === "deploy" ? ["--yes"] : []
+  return Target.match(target, {
+    "test-stage": () => alchemy(verb, "--stage", stageOf(options, target), "--profile", options.previewProfile, ...yes),
+    repository: () => alchemy(verb, repositoryStack, "--stage", "prod", "--profile", options.productionProfile, ...yes),
+    production: () => alchemy(verb, "--stage", "prod", "--profile", options.productionProfile, ...yes)
+  })
+})
+
+export const shown = (call: Call) => A.join([call.command, ...call.args], " ")
+
+/** The question that names production's account: the one zone of that name that is active, in any account cf sees. */
+export const zoneCall: Call = { command: "cf", args: ["zones", "list", "--name", productionZone, "--status", "active"] }
+
+export const accountOf: {
+  (role: Role): (found: Found) => O.Option<Account>
+  (found: Found, role: Role): O.Option<Account>
+} = dual(2, (found: Found, role: Role) =>
+  Role.match(role, { preview: () => found.preview, production: () => found.production })
+)
+
+/**
+ * The account a line is about, always the same way: its role first, then what tells it apart, its name when cf gave
+ * one (for the previews' account by its token, its workers.dev subdomain) and the id its profile deploys into. Every
+ * question that makes something says this, so a yes is always about an account he can tell from his others.
+ *
+ * @example
+ * accountSaid(found, "preview") // "the previews' account (elpresidank.workers.dev, 29979135c6a99c5286187fac6a73f005)"
+ */
+export const accountSaid: {
+  (role: Role): (found: Found) => string
+  (found: Found, role: Role): string
+} = dual(2, (found: Found, role: Role): string => {
+  const id = Role.match(role, { preview: () => found.held.preview, production: () => found.held.production })
+  const named = O.map(accountOf(found, role), (account) => `"${account.name}"`)
+  const name = role === "preview" ? O.orElse(named, () => found.previewSubdomain) : named
+  const which = role === "preview" ? "the previews' account" : "production's account"
+  const marks = A.getSomes([name, id])
+  return A.isReadonlyArrayNonEmpty(marks) ? `${which} (${A.join(marks, ", ")})` : which
+})
+
+/** Variables a deploy is given beside the references 1Password fills: names, ids and a flag, none of them secret. */
+export const givenFor = (input: {
+  readonly target: Target
+  readonly found: Found
+  readonly options: SetupOptions
+  readonly modelKey: ReferenceState
+}): Given => {
+  const withoutKey: Given = input.modelKey === "reference" ? {} : { DEPLOY_WITHOUT_MODEL_KEY: "true" }
+  return Target.match(input.target, {
+    // A terminal is not proof of a person, so this command's deploy asks the stack to leave the minted password out.
+    "test-stage": (): Given => ({ HIDE_TEST_ACCOUNT_PASSWORD: "true" }),
+    repository: (): Given => ({
+      ...O.match(input.found.production, {
+        onNone: () => ({}),
+        onSome: (account) => ({ PRODUCTION_CLOUDFLARE_ACCOUNT_ID: account.id })
+      }),
+      ...O.match(input.found.preview, {
+        onNone: () => ({}),
+        onSome: (account) => ({ PREVIEW_CLOUDFLARE_ACCOUNT_ID: account.id })
+      }),
+      ...O.match(input.found.approver, { onNone: () => ({}), onSome: (login) => ({ PRODUCTION_APPROVER: login }) }),
+      ...withoutKey
+    }),
+    production: (): Given => withoutKey
+  })
+}
+
+const givenNames: Readonly<Record<Target, ReadonlyArray<string>>> = {
+  "test-stage": [],
+  repository: ["PRODUCTION_CLOUDFLARE_ACCOUNT_ID", "PREVIEW_CLOUDFLARE_ACCOUNT_ID", "PRODUCTION_APPROVER"],
+  production: []
+}
+
+/**
+ * What `--dry-run` prints for one step: what it looks for, and each command a run may start, word for word. A
+ * value only a run can find is named in angle brackets.
+ */
+export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray<string>) =>
+  Step.match({
+    PreviewPassword: () => [
+      `1Password: the previews' password. Looks in ${opEnvFile} for ${previewPasswordName}; a reference already there is left alone.`,
+      "  op-human vault list --format json",
+      "  op-human item list --vault <vault id> --format json",
+      `  op-human item create --category password --title "${previewPasswordItem}" --vault <vault id> --generate-password   (only when no item has that title; its output is thrown away)`,
+      `  then writes ${previewPasswordName}=op://<vault id>/<item id>/password to ${opEnvFile}: a reference, never a value`
+    ],
+    Cloudflare: (step) => [
+      `Cloudflare: which account is for ${A.join(step.roles, " and for ")}. Logs in only when cf is not logged in; the login is yours, in the browser.`,
+      `  when ${localEnvFile} names ${previewTokenName} and ${previewAccountIdName}: the previews' account is that one, with no login; its profile is connected under \`op-human run --env-file ${localEnvFile}\` after \`cf accounts tokens verify\` and \`get\` say what the token allows`,
+      "  cf auth whoami",
+      "  cf auth login   (only when not logged in)",
+      `  ${shown(zoneCall)}   (the account that holds it is production's; you are shown both roles and asked. With --staging or --production, a run stops when cf cannot name that account)`
+    ],
+    Profile: (step) => {
+      const name = profileOf(options, step.role)
+      return [
+        `Alchemy profile "${name}" (${step.role} account), connected to Cloudflare${step.github ? ", GitHub" : ""}${step.onePassword ? " and 1Password" : ""}. One that is there and connected is left alone.`,
+        "  bunx alchemy profile list",
+        `  bunx alchemy profile show --profile ${name}   (which account it deploys into, compared with the one named before anything is made)`,
+        `  bunx alchemy profile create ${name}   (only when there is none)`,
+        `  bunx alchemy profile edit --profile ${name} --add Cloudflare${step.github ? " --add GitHub" : ""}${step.onePassword ? " --add 1Password" : ""}   (only what is not connected; the browser login and the account are yours to pick)`
+      ]
+    },
+    StateStore: (step) => [
+      `The state store in the ${step.role} account: asks first, then makes it or adopts the one that is there.`,
+      `  bunx alchemy state bootstrap --profile ${profileOf(options, step.role)}   (an account with no workers.dev subdomain yet fails here; the stop says so)`
+    ],
+    GitHubLogin: () => [
+      "GitHub: who approves a production deploy. Logs in only when gh is not logged in.",
+      "  gh api user --jq .login",
+      "  gh auth login   (only when not logged in)"
+    ],
+    Deploy: (step) => {
+      const names = givenNames[step.target]
+      const given = A.isReadonlyArrayNonEmpty(names)
+        ? [
+            `  given: ${A.join(names, ", ")}${step.target === "test-stage" ? "" : ", and DEPLOY_WITHOUT_MODEL_KEY=true when op.env names no model key"}`
+          ]
+        : []
+      return [
+        `Deploy ${Target.match(step.target, {
+          "test-stage": () => `your test stage, ${stageOf(options, step.target)}`,
+          repository: () => "the repository's stack (GitHub's environments, their secrets, the rules)",
+          production: () => "production"
+        })}: the plan is shown, you are asked, and only a yes deploys.`,
+        `  ${shown(deployCall(options, step.target, "plan"))}`,
+        `  ${shown(deployCall(options, step.target, "deploy"))}   (only after your yes)`,
+        ...given,
+        ...(step.target === "repository"
+          ? [
+              `  the stack asks 1Password itself for the previews' password, the model key, ${previewAccessName} (who may open a preview), ${signUpName} (production's sign-up list), and your own token and account id for the previews' account (${localEnvFile}); it writes the two lists to GitHub as secrets, writes that token for previews and staging, and makes none there`
+            ]
+          : [])
+      ]
+    }
+  })
+
+/** Which file a stack takes a variable's line from, and whether that line is a reference (`referenceGiven`). */
+type TakenLine = ReturnType<typeof referenceGiven>
+
+/**
+ * The stop a run makes before step 1 on what op.env and op.env.local hold, if it makes one: a line of op.env that is
+ * not a reference, his token's names taken from op.env, one of the two names without the other or not a reference,
+ * and staging without them. The run stops with it and the dry run says it, so the two never differ.
+ */
+export const filesStop = (input: {
+  readonly committed: string
+  readonly token: TakenLine
+  readonly accountId: TakenLine
+  /** The lines the stacks take the emails that may open a preview, and production's sign-up list, from. */
+  readonly access: TakenLine
+  readonly signUp: TakenLine
+  readonly previewByToken: boolean
+  readonly sizes: ReadonlyArray<SetupSize>
+}): O.Option<string> => {
+  const { token, accountId } = input
+  // The tracked file holds comments and references and nothing else: a value typed there in any form would be
+  // committed with the reference this command writes, so any other line stops the run before it writes or says so.
+  const stray = strayLines(input.committed)
+  if (A.isReadonlyArrayNonEmpty(stray)) {
+    return O.some(
+      `${opEnvFile} is tracked by git and holds only comments and lines NAME=op://vault/item/field. Line ${A.join(A.map(stray, String), ", ")} is neither. If a value was typed there, take it out (and change it wherever it came from if the file was ever committed), then run this again. Nothing was started; no line was printed.`
+    )
+  }
+  // His token's references are his own: the commands that use them read op.env.local alone, and op.env is public.
+  const misplaced = A.filterMap(
+    [
+      [previewTokenName, token],
+      [previewAccountIdName, accountId]
+    ] as const,
+    ([name, given]) => (given.file === opEnvFile && given.state !== "missing" ? Result.succeed(name) : Result.failVoid)
+  )
+  if (A.isReadonlyArrayNonEmpty(misplaced)) {
+    const one = misplaced.length === 1
+    return O.some(
+      `${opEnvFile} names ${A.join(misplaced, " and ")}, and the repository's stack would take ${one ? "it" : "them"} from there. Your own token's references go in ${localEnvFile} (git ignores it): move ${one ? "that line" : "both lines"} there, then run this again. Nothing was started.`
+    )
+  }
+  if (
+    (token.state === "missing") !== (accountId.state === "missing") ||
+    token.state === "not-a-reference" ||
+    accountId.state === "not-a-reference"
+  ) {
+    return O.some(
+      `${localEnvFile} must name both ${previewTokenName} and ${previewAccountIdName} as op:// references (a name with a space in quotes), or neither; the last line of each name is the one taken. Nothing was started; no line was printed.`
+    )
+  }
+  if (!input.previewByToken && has(input.sizes, "staging")) {
+    return O.some(
+      `The repository's stack gives previews and staging your own token for the previews' account, and makes none there. Write ${previewTokenName}="op://<vault>/<item>/<field>" and ${previewAccountIdName}="op://<vault>/<item>/<field>" into ${localEnvFile} (git ignores it), then run this again. Nothing was started.`
+    )
+  }
+  // The two lists of emails are 1Password items the stacks ask for themselves (Benjamin, 2026-11-26): the repository's
+  // stack writes both to GitHub, production's own reads its sign-up list. Without a reference a run stops here, never
+  // with a default, so a run again cannot close production or leave the previews open.
+  const lists = A.filter(
+    [
+      [previewAccessName, input.access, has(input.sizes, "staging"), "the emails that may open a preview"],
+      [
+        signUpName,
+        input.signUp,
+        has(input.sizes, "staging") || has(input.sizes, "production"),
+        "production's sign-up list (emails, or closed)"
+      ]
+    ] as const,
+    ([, line, needed]) => needed && line.state !== "reference"
+  )
+  if (A.isReadonlyArrayNonEmpty(lists)) {
+    const lines = A.join(
+      A.map(lists, ([name]) => `${name}="op://<vault>/<item>/<field>"`),
+      " and "
+    )
+    const what = A.join(
+      A.map(lists, ([name, , , said]) => `${name}, ${said}`),
+      "; "
+    )
+    return O.some(
+      `The stacks ask 1Password for ${what}, on one line separated by commas. Make ${lists.length === 1 ? "a 1Password item whose field holds it" : "a 1Password item for each, whose field holds the list"}, write ${lines} into ${localEnvFile} (git ignores it), then run this again. Nothing was started; no line was printed.`
+    )
+  }
+  return O.none()
+}
+
+/** What `--dry-run` prints: every step in order, and that nothing was started. */
+export const dryRun = (input: {
+  readonly options: SetupOptions
+  /** Whether his own file names the previews' token: a run then asks cf nothing about that account. */
+  readonly previewByToken: boolean
+  /** The stop a run would make before step 1 on the two files as they are (`filesStop`). */
+  readonly stopsBefore?: O.Option<string>
+}): ReadonlyArray<string> => {
+  const { options, previewByToken } = input
+  return [
+    "Dry run: nothing is started and nothing is written. A run would do these steps, in this order:",
+    ...sizesSaid(options.sizes),
+    `A run stops before its first tool when one of these is set in your shell or named in the root .env, since a deploy would use it in place of what the run checks: ${A.join(outranking(options.sizes), ", ")}.`,
+    ...O.match(input.stopsBefore ?? O.none(), {
+      onNone: () => [],
+      onSome: (said) => [`As things are, a run stops before step 1: ${said}`]
+    }),
+    ...(previewByToken
+      ? [
+          `Before step 1, the previews' token (${localEnvFile}) is checked, and the previews' account is asked of cf in no step:`,
+          `  op-human run --env-file ${localEnvFile} -- sh -c 'CLOUDFLARE_API_TOKEN="$${previewTokenName}" CLOUDFLARE_ACCOUNT_ID="$${previewAccountIdName}" cf accounts tokens verify'`,
+          `  op-human run --env-file ${localEnvFile} -- sh -c '… cf accounts tokens get <token id>'`,
+          `  ${shown({ command: subdomainCall.command, args: A.take(subdomainCall.args, 6) })} ${shellQuoted(A.last(subdomainCall.args).pipe(O.getOrElse(() => "")))}   (the account's workers.dev subdomain, which Alchemy's state store needs: a run stops when there is none yet)`,
+          `  and the previews' profile is connected with: op-human run --env-file ${localEnvFile} -- bunx alchemy profile edit --profile ${options.previewProfile} --add Cloudflare --method stored --set apiToken=env:${previewTokenName} --set accountId=env:${previewAccountIdName}`
+        ]
+      : []),
+    ...A.flatMap(stepsFor(options.sizes), (step, index) => {
+      const [first, ...rest] = described(options)(step)
+      return [`${index + 1}. ${first ?? ""}`, ...rest]
+    })
+  ]
+}
+
+/** A call under 1Password with the owner's own references filled, the two of the previews' account under cf's names. */
+export const asPreviews = (script: string): Call => ({
+  command: "op-human",
+  args: [
+    "run",
+    "--env-file",
+    localEnvFile,
+    "--",
+    "sh",
+    "-c",
+    `CLOUDFLARE_API_TOKEN="$${previewTokenName}" CLOUDFLARE_ACCOUNT_ID="$${previewAccountIdName}" ${script}`
+  ]
+})
+
+/**
+ * The question that asks Cloudflare for the previews' account's workers.dev subdomain, the one Alchemy's state store
+ * asks (`GET /accounts/{id}/workers/subdomain`, in `resolveAccountId`) before it says the account "can't" be
+ * accessed whatever the cause. cf has no command for it, so curl asks, under 1Password like the other calls of that
+ * account; the token goes to curl on its input through the shell's own printf, never in an argument.
+ */
+export const subdomainCall: Call = {
+  command: "op-human",
+  args: [
+    "run",
+    "--env-file",
+    localEnvFile,
+    "--",
+    "sh",
+    "-c",
+    `printf 'Authorization: Bearer %s\\n' "$${previewTokenName}" | curl -sS -H @- "https://api.cloudflare.com/client/v4/accounts/$${previewAccountIdName}/workers/subdomain"`
+  ]
+}
