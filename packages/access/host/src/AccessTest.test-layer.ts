@@ -2,7 +2,7 @@
  * TEST IDENTITY. There are no credentials: the `x-acting-as` header names a member, and a request without it acts
  * as `defaultMemberId`. Handler and database tests use it to run as a fixed actor. The Worker does not: it is given
  * `SessionIdentityLive` (SessionIdentity.adapter.ts), which reads the session cookie; the app's build checks this
- * layer is not in the Worker bundle (its scripts/check-production-identity.mjs), and its Auth.slow.test.ts checks
+ * layer is not in the Worker bundle (its `build identity` command), and its Auth.slow.test.ts checks
  * the header changes nothing there.
  *
  * `requireRole` (@inventory/kernel/Actor) is shared by both: role checks run on the server whichever identity is in place.

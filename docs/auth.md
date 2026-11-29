@@ -68,7 +68,7 @@ browser ── cookie inventory.session_token ──> Worker
   `@beep/better-auth/Client`, which gives each call as an Effect and fetches the client the first time one runs. Measured with
   Lighthouse on a phone: mobile Performance 76 for a sign-in page drawn only after the answer, 97 drawn at once.
 - **`HeaderIdentity`** in `@inventory/access-host/AccessTest` (a header names the member) is for tests only. It is marked pure, the Worker never
-  provides it, and `bun run build` fails if it appears in the Worker bundle (`scripts/check-production-identity.mjs`).
+  provides it, and `bun run build` fails if it appears in the Worker bundle (`build identity`, `apps/inventory/cli/src/commands/Build/Identity.command.ts`).
 
 ## Settings
 
@@ -157,7 +157,7 @@ Better Auth's tables come first in `0001_init.sql`, because `member.userId` refe
 ## Test accounts and a deployed database
 
 The accounts are listed once, in `packages/access/host/src/internal/TestAccounts.ts`. `seeds/accounts.sql` (written by
-`bun scripts/dev-accounts.mjs > seeds/accounts.sql`) adds a user and a password for each seeded person, and makes
+`bun cli/src/bin.main.ts db accounts > seeds/accounts.sql`) adds a user and a password for each seeded person, and makes
 Dana a viewer in Sample Supply so switching can be seen. `bun run dev` applies it after the migrations. It is not a
 migration, so production's database has no accounts: the first person signs up and creates their organization, and an
 admin adds others.

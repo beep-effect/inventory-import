@@ -49,7 +49,7 @@ const buildSettings = (mode: string): BuildSettings => {
     servedByAlchemy: env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] === "1",
     // The folder the local database and the Worker's other state are kept in, in place of `.wrangler/state`.
     // `bun run two-reviewers` (scripts/two-reviewers.mjs) gives each run a new one, so it starts on an empty database
-    // and leaves the developer's own alone; scripts/migrate-local.mjs reads the same name. Unset everywhere else.
+    // and leaves the developer's own alone; `db migrate` (cli/src/commands/Db/Migrate.command.ts) reads the same name. Unset everywhere else.
     localState: env["INVENTORY_LOCAL_STATE"]
   }
 }

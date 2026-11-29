@@ -29,7 +29,7 @@ type Halves = Session | RpcMiddleware.ForClient<Session>
 /**
  * What a session given outright says of itself in its log lines. It is a string the Layer carries when it runs, so
  * it is still in a bundle after minifying, where the site's production identity check finds it
- * (apps/inventory/scripts/production-identity-markers.mjs); the same words are in the catalog model's `sessionAs`.
+ * (apps/inventory/src/build/ProductionIdentity.rules.ts); the same words are in the catalog model's `sessionAs`.
  */
 const givenByATest = "session given by a test, with no sign-in"
 
