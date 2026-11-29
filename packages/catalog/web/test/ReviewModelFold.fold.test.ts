@@ -50,7 +50,7 @@ import {
   toRegionRows,
   toServerDecisions
 } from "@inventory/catalog-web/ImportReview"
-import { isKept, isLeftOut, ReviewDecision, RowPlace, toFlags } from "@inventory/review/ReviewDecision"
+import { isLeftOut, ReviewDecision, toFlags } from "@inventory/review/ReviewDecision"
 import { act, Action, appliedGroups, columnFor, saved, viewRows, waitingGroups } from "@inventory/review/ReviewDraft"
 import {
   Fix,
@@ -121,9 +121,6 @@ class LastUndo extends S.Opaque<LastUndo, { readonly brand: unique symbol }>()(
   }).annotate({ description: "A staged row's complete last-undo comparison" })
 ) {}
 
-const keptFlag = (decision: ReviewDecision): boolean =>
-  isKept(decision.place) || (RowPlace.guards.leftOut(decision.place) && decision.place.wasKept)
-
 /** One patch on a row's decision, as the model lays it. */
 const applyPatch = (before: O.Option<ReviewDecision>, patch: Patch): ReviewDecision =>
   toRegion(ReviewFold.applyPatch(O.map(before, toServer), patch))
@@ -170,9 +167,6 @@ interface Written {
 }
 /** What one press wrote: the rows in the order it wrote them. */
 type Unit = ReadonlyArray<Written>
-
-const decidedByPerson = (decision: O.Option<ReviewDecision>): boolean =>
-  O.exists(decision, (d) => isLeftOut(d.place) || keptFlag(d) || !R.isEmptyRecord(d.edits))
 
 /**
  * The rows a press writes and the patch each gets, worked out on the screen as `act` works it out. The property
@@ -237,12 +231,8 @@ const patchesFor = (input: {
         if (view.status !== "needs") return
         O.map(
           O.flatMap(view.problem, (problem) => problem.rivals),
-          (rivals) => {
-            set(rowId, Patch.cases.keep.make({ kind: "keep" }))
-            for (const rival of rivals) {
-              if (R.has(byId, rival) && !decidedByPerson(decisionOf(rival))) set(rival, leaving)
-            }
-          }
+          // The kept row's decision alone: nothing is written on a rival, which `review` leaves out by rule.
+          () => set(rowId, Patch.cases.keep.make({ kind: "keep" }))
         )
       }),
     leaveOut: ({ rowIds }) =>
@@ -277,7 +267,7 @@ const patchesFor = (input: {
   return A.getSomes(A.map(order, (row) => O.map(R.get(patches, row), (patch): Written => ({ row, patch }))))
 }
 
-/** Recorded as one group act: the group presses always; accept, leave out and keep when they change several rows. */
+/** Recorded as one group act: the group presses always; accept and leave out when they change several rows. */
 const isGroupAct = (action: Action, rows: number): boolean =>
   Action.match(action, {
     acceptGroup: () => true,
@@ -285,7 +275,7 @@ const isGroupAct = (action: Action, rows: number): boolean =>
     revertGroup: () => true,
     accept: () => rows > 1,
     leaveOut: () => rows > 1,
-    keep: () => rows > 1,
+    keep: () => false,
     putBack: () => false,
     edit: () => false,
     revert: () => false,
@@ -1958,23 +1948,24 @@ it("the sequences sent many group acts, took many of them back, and stacked grou
   expect(runs).toBe(RUNS)
   // The runs pressed from 60 to 89 numbers each: the lengths vary, as the generator says.
   expect([shortest, longest]).toEqual([60, 89])
-  // 511 group acts sent (a redo of one is a new one) and 381 taken back by UndoGroup.Command; 497 row acts and 362 row undos.
-  expect(tally.groupActs).toBe(511)
-  expect(tally.groupUndos).toBe(381)
-  expect(tally.rowActs).toBe(497)
-  expect(tally.rowUndos).toBe(362)
-  // 91 redos pressed: 43 sent a DecideGroup.Command and 48 a DecideRow.Command, so a redo of each kind was a new act of its kind.
-  expect(tally.redos).toBe(91)
-  expect(tally.groupRedos).toBe(43)
-  expect(tally.rowRedos).toBe(48)
-  // 50 group acts whose rows got different patches, the case the file's sentence rests on; fifteen groups in force at
-  // once, and 70 rows two or more of them named at the same moment.
-  expect(tally.splitGroups).toBe(50)
+  // 482 group acts sent (a redo of one is a new one) and 365 taken back by UndoGroup.Command; 515 row acts and 377 row
+  // undos. A keep is a row act: it writes the kept row alone.
+  expect(tally.groupActs).toBe(482)
+  expect(tally.groupUndos).toBe(365)
+  expect(tally.rowActs).toBe(515)
+  expect(tally.rowUndos).toBe(377)
+  // 93 redos pressed: 46 sent a DecideGroup.Command and 47 a DecideRow.Command, so a redo of each kind was a new act of its kind.
+  expect(tally.redos).toBe(93)
+  expect(tally.groupRedos).toBe(46)
+  expect(tally.rowRedos).toBe(47)
+  // 19 group acts whose rows got different patches, the case the file's sentence rests on; fifteen groups in force at
+  // once, and 67 rows two or more of them named at the same moment.
+  expect(tally.splitGroups).toBe(19)
   expect(tally.mostInForce).toBe(15)
-  expect(tally.stackedRows).toBe(70)
-  // Four decisions deep on one row, and 11 row undos that brought a sealed level back.
+  expect(tally.stackedRows).toBe(67)
+  // Four decisions deep on one row, and 13 row undos that brought a sealed level back.
   expect(tally.deepest).toBe(4)
-  expect(tally.sealedUndos).toBe(11)
+  expect(tally.sealedUndos).toBe(13)
   expect(tally.compared).toBe(1808)
   // 3 row acts sent with every row `act` wrote that left their row as it was: the model answered "no change" and
   // recorded nothing. None was on a row a group covers.
@@ -2014,46 +2005,46 @@ it.effect.prop(
 
 it("two people met every case: compared presses, no-answer undos, refusals, presses from a screen behind", () => {
   expect(twoRuns).toBe(RUNS)
-  // 1,557 presses compared with `act`; 482 group acts sent and 154 taken back; 541 row acts and 307 row undos.
-  expect(twoTally.compared).toBe(1557)
-  expect(twoTally.groupActs).toBe(482)
-  expect(twoTally.groupUndos).toBe(154)
-  expect(twoTally.rowActs).toBe(541)
-  expect(twoTally.rowUndos).toBe(307)
-  // 111 redos pressed: 19 sent a DecideGroup.Command, 85 a DecideRow.Command, and 7 sent nothing (the rows already held what the
+  // 1,578 presses compared with `act`; 461 group acts sent and 144 taken back; 561 row acts and 327 row undos.
+  expect(twoTally.compared).toBe(1578)
+  expect(twoTally.groupActs).toBe(461)
+  expect(twoTally.groupUndos).toBe(144)
+  expect(twoTally.rowActs).toBe(561)
+  expect(twoTally.rowUndos).toBe(327)
+  // 121 redos pressed: 18 sent a DecideGroup.Command, 95 a DecideRow.Command, and 8 sent nothing (the rows already held what the
   // undone unit gives them, after the other person's presses).
-  expect(twoTally.redos).toBe(111)
-  expect(twoTally.groupRedos).toBe(19)
-  expect(twoTally.rowRedos).toBe(85)
-  // 43 group acts of several parts; 23 groups in force at once, and 106 rows named by two or more at one moment.
-  expect(twoTally.splitGroups).toBe(43)
+  expect(twoTally.redos).toBe(121)
+  expect(twoTally.groupRedos).toBe(18)
+  expect(twoTally.rowRedos).toBe(95)
+  // 26 group acts of several parts; 23 groups in force at once, and 100 rows named by two or more at one moment.
+  expect(twoTally.splitGroups).toBe(26)
   expect(twoTally.mostInForce).toBe(23)
-  expect(twoTally.stackedRows).toBe(106)
-  // 8 groups undone behind a later row act on their rows (N1): the reference had no answer there, so the model's map
-  // was adopted, not compared. Eight decisions deep, and 12 row undos that brought a sealed level back.
-  expect(twoTally.behindRowActs).toBe(8)
+  expect(twoTally.stackedRows).toBe(100)
+  // 6 groups undone behind a later row act on their rows (N1): the reference had no answer there, so the model's map
+  // was adopted, not compared. Eight decisions deep, and 13 row undos that brought a sealed level back.
+  expect(twoTally.behindRowActs).toBe(6)
   expect(twoTally.deepest).toBe(8)
-  expect(twoTally.sealedUndos).toBe(12)
-  // 23 undos or redos the model took where `act` had no answer (a row named since by someone); 207 undos refused as
+  expect(twoTally.sealedUndos).toBe(13)
+  // 21 undos or redos the model took where `act` had no answer (a row named since by someone); 189 undos refused as
   // GroupedAfter, 7 of them a row's undo under a later group in force (Dana's decision, Ana's group over the row,
-  // Dana's undo), the rest a group's; and 21 undos refused as NotYourStep.
-  expect(twoTally.noAnswer).toBe(23)
-  expect(twoTally.groupedAfter).toBe(207)
+  // Dana's undo), the rest a group's; and 20 undos refused as NotYourStep.
+  expect(twoTally.noAnswer).toBe(21)
+  expect(twoTally.groupedAfter).toBe(189)
   expect(twoTally.rowGroupedAfter).toBe(7)
-  expect(twoTally.notYourStep).toBe(21)
-  // 7 row acts the model answered "no change", recording nothing; 2 of them on a row a group covers (`asItReads`).
-  expect(twoTally.noChange).toBe(7)
-  expect(twoTally.noChangeCovered).toBe(2)
+  expect(twoTally.notYourStep).toBe(20)
+  // 6 row acts the model answered "no change", recording nothing; 1 of them on a row a group covers (`asItReads`).
+  expect(twoTally.noChange).toBe(6)
+  expect(twoTally.noChangeCovered).toBe(1)
   // Presses from a screen behind the other person's acts, each answered with nothing recorded before the screen
-  // caught up: row acts refused as GroupedSince 64 times, DecidedSince 15, PutBackSince 1, NoLongerThere 5 and
-  // UndoneSince 1, and answered "no change" 2 (the same text the row holds, no group since); row undos refused as
-  // GroupedSince 58; group acts refused as ReviewMovedOn 32. 27 group undos were sent first from a screen that is
+  // caught up: row acts refused as GroupedSince 65 times, DecidedSince 15, PutBackSince 1, NoLongerThere 6 and
+  // UndoneSince 2, and answered "no change" 2 (the same text the row holds, no group since); row undos refused as
+  // GroupedSince 58; group acts refused as ReviewMovedOn 27. 26 group undos were sent first from a screen that is
   // behind and refused as ReviewMovedOn, then taken from one that had every change.
-  expect(twoTally.behindGroupedSince).toBe(64)
+  expect(twoTally.behindGroupedSince).toBe(65)
   expect(twoTally.behindDecidedSince).toBe(15)
   expect(twoTally.behindPutBackSince).toBe(1)
-  expect(twoTally.behindNoLongerThere).toBe(5)
-  expect(twoTally.behindUndoneSince).toBe(1)
+  expect(twoTally.behindNoLongerThere).toBe(6)
+  expect(twoTally.behindUndoneSince).toBe(2)
   expect(twoTally.behindNoChange).toBe(2)
   expect(twoTally.behindUndoGroupedSince).toBe(58)
   // 7 row undos from a screen that has every group act and not the other person's decision over the sender's on
@@ -2065,8 +2056,8 @@ it("two people met every case: compared presses, no-answer undos, refusals, pres
   // has not received an undo on the row is held" sends it.
   expect(twoTally.behindUndoUndoneSince).toBe(0)
   expect(twoTally.behindCoveredOtherwise).toBe(15)
-  expect(twoTally.behindReviewMovedOn).toBe(32)
-  expect(twoTally.behindGroupUndos).toBe(27)
+  expect(twoTally.behindReviewMovedOn).toBe(27)
+  expect(twoTally.behindGroupUndos).toBe(26)
 })
 
 /*
@@ -2102,11 +2093,11 @@ it.effect.prop(
 it("two people, a step naming a row only when it changed it: compared presses, no-answer presses and refusals", () => {
   expect(changedRuns).toBe(RUNS)
   // The same sequences as the property above, so the same presses; at this seed the two references also meet the same
-  // presses with an answer (1,557) and without one (23), and every other tally is the same.
+  // presses with an answer (1,578) and without one (21), and every other tally is the same.
   const { compared, noAnswer, ...rest } = changedTally
   const { compared: twoCompared, noAnswer: twoNoAnswer, ...twoRest } = twoTally
-  expect([compared, noAnswer]).toEqual([1557, 23])
-  expect([twoCompared, twoNoAnswer]).toEqual([1557, 23])
+  expect([compared, noAnswer]).toEqual([1578, 21])
+  expect([twoCompared, twoNoAnswer]).toEqual([1578, 21])
   expect(rest).toEqual(twoRest)
 })
 

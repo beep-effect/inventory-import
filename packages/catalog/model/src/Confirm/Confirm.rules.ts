@@ -157,6 +157,10 @@ export const fitted = (reasons: ReadonlyArray<string>): string =>
     }
   })
 
+/** The row whose decision left this one out: its own, or the kept row it is left out for. */
+const leftOutBy = (row: { readonly id: string; readonly leftOutFor: O.Option<string> }): string =>
+  O.match(row.leftOutFor, { onNone: () => row.id, onSome: (kept) => kept })
+
 /** The rows of a plan that write an item: the new ones and the replacements. */
 export const plannedItems = (
   plan: ConfirmPlan
@@ -166,7 +170,7 @@ export const plannedItems = (
 /**
  * The plan of a confirm, from the review as it stands. A ready row is created, or replaces the stored item when the
  * person chose that; a row already there is skipped; a row left out says who left it out (`authors` holds who
- * decided each row), and a row still waiting says nobody settled it. A decision nobody is recorded for, or whose
+ * decided each row; a row left out because another was kept names who decided the kept row), and a row still waiting says nobody settled it. A decision nobody is recorded for, or whose
  * stored name is too long or empty to show, names no one: the person who confirms is never named in their place
  * (Benjamin, 2026-11-26).
  */
@@ -203,7 +207,8 @@ export const confirmPlan = (input: {
     return PlannedNotImported.make({
       ...at,
       reason: why,
-      decidedBy: RowStatus.is.out(row.status) ? decidedByPerson(who(row.id)) : decidedByNobody
+      // A row left out because another was kept holds no decision: whoever decided the kept row left it out.
+      decidedBy: RowStatus.is.out(row.status) ? decidedByPerson(who(leftOutBy(row))) : decidedByNobody
     })
   })
   return ConfirmPlan.make({ draft: input.draft, rows })

@@ -176,9 +176,10 @@ const toRegionRow = (row: ReviewedRow, decisions: SavedDecisions): ReviewRow => 
     }
   )
   const open = A.findFirst(row.problems, (problem) => !O.exists(problem.proposal, (proposal) => proposal.lossless))
-  // The region settles a row with rivals by itself once the row is kept or a rival's SKU was typed. The server is
-  // stricter (only the first kept row wins, and a typed SKU can collide again), so where the two would differ the
-  // problem is handed over without its rivals and stays open until the domain says it is settled.
+  // The region settles a row with rivals by itself once a rival's SKU was typed, and reads a kept row from its
+  // rivals' decisions. The server knows more (a typed SKU can collide again, and it sees every row that shares the
+  // SKU), so on a kept row and beside a typed SKU the problem is handed over without its rivals and stays open until
+  // the domain says it is settled.
   const stricter = O.exists(
     open,
     (open) => hasKeep(decided) || A.some(open.rivals, (id) => R.has(decisionOfRow(decisions, id).edits, "sku"))
@@ -188,6 +189,8 @@ const toRegionRow = (row: ReviewedRow, decisions: SavedDecisions): ReviewRow => 
     cells: row.file,
     // Where the domain counts the row: Cannot import when any problem needs a typed value, however the first reads.
     blocked: row.status === "needs" ? O.some(row.outcome === "cannot") : O.none(),
+    // Left out because another row with its SKU was kept: the review's own sentence, which names the kept row.
+    leftOut: O.flatMap(row.leftOutFor, () => row.reason),
     ...(applied.length === 0 ? {} : { applied }),
     problem: O.map(open, (open) => ({
       ...toRegionProblem(open, { withoutRivals: stricter }),

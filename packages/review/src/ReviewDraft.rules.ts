@@ -262,7 +262,7 @@ function viewUntouched(row: ReviewRow, fixable: Fixable, columns: ReadonlyArray<
     {
       onSome: (known) => known.view,
       onNone: () => {
-        const view = build(row, O.none(), () => false, O.none(), fixable, false, columns)
+        const view = build(row, O.none(), undecidedRivals, O.none(), fixable, false, columns)
         untouched.set(row, { columns, fixable, view })
         return view
       }
@@ -280,10 +280,34 @@ const withoutFix = (problem: Problem): Problem => ({ ...problem, fix: O.none() }
 const noColumns: ReadonlyArray<string> = []
 const noEdits: Readonly<Record<string, string>> = {}
 
+/**
+ * Where a rival stands, as the row that shares a column's value with it reads it: gone (left out, or given a new
+ * value in the column they shared), kept over the others, decided on purpose some other way (a typed value), or
+ * undecided, which is also a rival whose only decisions are accepted or undone fixes.
+ */
+type Standing = "gone" | "kept" | "decided" | "undecided"
+
+/** The rivals of a row as `build` reads them: where each stands, and how a sentence names it. */
+type Rivals = {
+  readonly standing: (rowId: string, column: O.Option<string>) => Standing
+  readonly name: (rowId: string) => string
+}
+
+/** No rival has a decision: every one is undecided, and none is ever named. */
+const undecidedRivals: Rivals = { standing: () => "undecided", name: identity }
+
+/**
+ * Why a row is left out when another row with its key was kept (Benjamin, 2026-11-29: "Reason names the kept row").
+ * The caller's own sentence (`ReviewRow.leftOut`) is said in its place where the caller gives one.
+ *
+ * @example leftOutForKept("4") // "Row 4 was kept, so this row is left out."
+ */
+export const leftOutForKept = (kept: string): string => `Row ${kept} was kept, so this row is left out.`
+
 function build(
   row: ReviewRow,
   decision: O.Option<RowDecision>,
-  settled: (rowId: string, column: O.Option<string>) => boolean,
+  rivals: Rivals,
   recheck: O.Option<Recheck>,
   fixable: Fixable,
   rejects: boolean,
@@ -300,7 +324,8 @@ function build(
       marks: {},
       problem: O.none(),
       blocked: false,
-      decided: O.none()
+      decided: O.none(),
+      leftOut: O.none()
     }
   const marks: Record<string, CellMark> = {}
   const reverted = O.isSome(decision) ? decision.value.reverted : noColumns
@@ -344,6 +369,10 @@ function build(
   }
 
   let problem: O.Option<Problem> = O.none()
+  // The kept rival whose keep leaves this row out: a keep is one decision, on the kept row, and nothing is written
+  // here. A row the person kept, or typed a value on, is never left out this way: it stays a question.
+  let keeper: O.Option<string> = O.none()
+  const own = decidedByPerson(decision)
   for (const candidate of open) {
     const column = candidate.column
     if (O.exists(column, (column) => Object.hasOwn(edits, column))) continue
@@ -362,8 +391,16 @@ function build(
       continue
     }
     if (O.isSome(candidate.rivals)) {
-      if (O.isSome(decision) && keptFlag(decision.value)) continue
-      if (candidate.rivals.value.every((rival) => settled(rival, column))) continue
+      const standings = A.map(candidate.rivals.value, (rival) => [rival, rivals.standing(rival, column)] as const)
+      const keptRival = A.findFirst(standings, ([, standing]) => standing === "kept")
+      if (!own && O.isSome(keptRival)) {
+        keeper = O.orElse(keeper, () => O.some(keptRival.value[0]))
+        continue
+      }
+      // Once a row is kept, its undecided rivals are left out for it: only a rival kept or decided on purpose still
+      // contends, and then both rows wait.
+      const kept = O.isSome(keptRival) || (O.isSome(decision) && keptFlag(decision.value))
+      if (A.every(standings, ([, standing]) => standing === "gone" || (kept && standing === "undecided"))) continue
     }
     if (O.isNone(problem)) problem = O.some(candidate)
   }
@@ -402,18 +439,34 @@ function build(
     }
   }
 
+  // Left out by the caller's rule, or by this one: the sentence that says why, naming the kept row.
+  const ruled: O.Option<string> = leftOutRow(decision)
+    ? O.none()
+    : O.orElse(row.leftOut, () => O.map(keeper, (kept) => leftOutForKept(rivals.name(kept))))
   // A problem nothing here can settle is counted apart from the ones the person can decide.
-  const status = leftOutRow(decision)
-    ? "out"
-    : O.match(problem, {
-        onNone: () => "ready" as const,
-        onSome: (problem) => (fixable(problem.kind) ? ("needs" as const) : ("cannot" as const))
-      })
+  const status =
+    leftOutRow(decision) || O.isSome(ruled)
+      ? "out"
+      : O.match(problem, {
+          onNone: () => "ready" as const,
+          onSome: (problem) => (fixable(problem.kind) ? ("needs" as const) : ("cannot" as const))
+        })
   if (O.isSome(problem)) {
     const blocked =
       status === "needs" &&
       O.match(row.blocked, { onNone: () => O.contains(problem.value.tone, "blocker"), onSome: (blocked) => blocked })
-    return { row, status, cells: complete, original, written: cells, marks, problem, blocked, decided: O.none() }
+    return {
+      row,
+      status,
+      cells: complete,
+      original,
+      written: cells,
+      marks,
+      problem,
+      blocked,
+      decided: O.none(),
+      leftOut: ruled
+    }
   }
   const decided: O.Option<Decided> = typed
     ? O.some("edited")
@@ -433,7 +486,8 @@ function build(
     marks,
     problem: O.none(),
     blocked: false,
-    decided: status === "ready" ? decided : O.none()
+    decided: status === "ready" ? decided : O.none(),
+    leftOut: ruled
   }
 }
 
@@ -464,19 +518,32 @@ export function viewRows(input: {
   Object.setPrototypeOf(byRow, null)
   const noDecision = O.none<RowDecision>()
   const decisionOf = (rowId: string): O.Option<RowDecision> => O.flatten(O.fromUndefinedOr(byRow[rowId]))
-  // A copy is settled once it is left out, or once the person typed a new value into the cell they shared.
-  const settled = (rowId: string, column: O.Option<string>): boolean => {
-    const decision = decisionOf(rowId)
-    if (O.isNone(decision)) return false
-    if (isLeftOut(decision.value.place)) return true
-    return O.exists(column, (column) => Object.hasOwn(decision.value.edits, column))
+  // A copy is gone once it is left out, or once the person typed a new value into the cell they shared. Named only
+  // when a row is left out for it, so the rows are indexed by id the first time one is.
+  let byId: O.Option<MutableHashMap.MutableHashMap<string, ReviewRow>> = O.none()
+  const rivals: Rivals = {
+    standing: (rowId, column) => {
+      const decision = decisionOf(rowId)
+      if (O.isNone(decision)) return "undecided"
+      if (isLeftOut(decision.value.place)) return "gone"
+      if (O.exists(column, (column) => Object.hasOwn(decision.value.edits, column))) return "gone"
+      return isKept(decision.value.place) ? "kept" : decidedByPerson(decision) ? "decided" : "undecided"
+    },
+    name: (rowId) => {
+      const index = O.match(byId, {
+        onNone: () => MutableHashMap.fromIterable(A.map(input.rows, (row) => [row.id, row] as const)),
+        onSome: (index) => index
+      })
+      byId = O.some(index)
+      return O.match(MutableHashMap.get(index, rowId), { onNone: () => rowId, onSome: rowName })
+    }
   }
   return input.rows.map((row) => {
     const decision = none ? noDecision : decisionOf(row.id)
     if (O.isNone(decision) && (!O.exists(row.problem, (problem) => O.isSome(problem.rivals)) || none)) {
       return viewUntouched(row, fixable, input.columns)
     }
-    return build(row, decision, settled, input.recheck, fixable, input.rejects === true, input.columns)
+    return build(row, decision, rivals, input.recheck, fixable, input.rejects === true, input.columns)
   })
 }
 
@@ -809,6 +876,18 @@ const without = (list: ReadonlyArray<string>, item: string): ReadonlyArray<strin
 const decidedByPerson = (decision: O.Option<RowDecision>): boolean =>
   O.exists(decision, (d) => isLeftOut(d.place) || keptFlag(d) || Object.keys(d.edits).length > 0)
 
+/**
+ * How many of a row's rivals its keep leaves out: the ones on screen that are not left out already and that nobody
+ * kept or typed a value on. These are the rows `build` then shows as left out for the kept row.
+ */
+const rivalsLeftOut = (rivals: ReadonlyArray<string>, d: Pick<Deciding, "decisionOf" | "viewOf">): number =>
+  A.filter(
+    rivals,
+    (rival) =>
+      !decidedByPerson(d.decisionOf(rival)) &&
+      O.exists(d.viewOf(rival), (view) => view.status !== "out" && view.status !== "stored")
+  ).length
+
 /** What one decision being taken has to hand: the rows as they stand, and the decisions it writes. */
 interface Deciding {
   readonly views: ReadonlyArray<RowView>
@@ -968,13 +1047,8 @@ export function act(input: ActInput): Outcome {
           }),
           keeping()
         )
-        let left = 0
-        for (const rival of rivals.value) {
-          const decision = d.decisionOf(rival)
-          if (!d.has(rival) || decidedByPerson(decision)) continue
-          d.set(rival, leaveOut(decision), leaving())
-          left += 1
-        }
+        // Nothing is written on a rival: the rule leaves out each one nobody decided, and the count says how many.
+        const left = rivalsLeftOut(rivals.value, d)
         return left === 0 ? "Row kept" : `Row kept, ${plural(left, "copy", "copies")} left out`
       }),
     chooseGroup: ({ groupId, value, except }) =>
@@ -1087,10 +1161,12 @@ export function act(input: ActInput): Outcome {
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
- * Whether a press is handed on as one act on a group of rows: the group presses always; an accept, a leave-out and a
- * keep when they wrote more than one row. Every other press is one row's decision; undo and redo are neither.
+ * Whether a press is handed on as one act on a group of rows: the group presses always; an accept and a leave-out
+ * when they wrote more than one row. Every other press is one row's decision, a keep too, which writes the kept row
+ * alone; undo and redo are neither.
  *
- * @example isGroupAct({ type: "keep", rowId: "a" }, 3) // true: the row kept and two copies left out
+ * @example isGroupAct({ type: "leaveOut", rowIds: ["a", "b"] }, 2) // true
+ * @example isGroupAct({ type: "keep", rowId: "a" }, 1) // false: the kept row is the one row a keep writes
  */
 export const isGroupAct: {
   (rows: number): (action: Action) => boolean
@@ -1102,7 +1178,7 @@ export const isGroupAct: {
     revertGroup: () => true,
     accept: () => rows > 1,
     leaveOut: () => rows > 1,
-    keep: () => rows > 1,
+    keep: () => false,
     putBack: () => false,
     edit: () => false,
     revert: () => false,
@@ -1285,7 +1361,8 @@ export const reasonOf = (input: {
 }): string => {
   const { view } = input
   const words = input.words
-  if (view.status === "out") return words.out
+  // Left out because another row was kept: the sentence that names the kept row. Left out by the person: the word.
+  if (view.status === "out") return O.match(view.leftOut, { onNone: () => words.out, onSome: (why) => why })
   if (view.status === "stored") return words.stored
   return O.match(view.problem, {
     onNone: () => "",

@@ -631,8 +631,9 @@ const Row = memo(function Row(props: {
   const value = (column: ReviewColumn): ReactNode => {
     if (column.id === reasonColumn.id) {
       const reason = reasonOf({ view, kinds: props.kinds, words: props.words })
-      // The whole reason, on as many lines as it takes: it is the sentence the person acts on.
-      return reason === "" || view.status === "out" || view.status === "stored" ? null : (
+      // The whole reason, on as many lines as it takes: it is the sentence the person acts on. A row the person left
+      // out says so by its tag alone; one left out because another row was kept says which row.
+      return reason === "" || (view.status === "out" && O.isNone(view.leftOut)) || view.status === "stored" ? null : (
         <span className="block py-1.5 leading-snug whitespace-normal">{reason}</span>
       )
     }
@@ -1010,7 +1011,8 @@ const Row = memo(function Row(props: {
         </StickyTableCell>
       ))}
       <StickyTableCell pin="end">
-        {props.readOnly || view.status === "stored" || view.status === "cannot" ? null : (
+        {/* A row left out because another was kept holds no decision of its own: there is nothing to put back. */}
+        {props.readOnly || view.status === "stored" || view.status === "cannot" || O.isSome(view.leftOut) ? null : (
           <span className="flex items-center justify-end gap-1">
             {out ? (
               <Button variant="ghost" size="xs" {...firstAction} onClick={() => actions.putBack(view.row.id)}>
