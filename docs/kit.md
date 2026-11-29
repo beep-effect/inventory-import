@@ -505,11 +505,11 @@ Fix in the code or in the theme (`packages/ui/src/theme.css`). No disable commen
 
 ```sh
 bun run lint:shadcn                                                                          # the design-system lint
-bunx oxlint --disable-nested-config --deny-warnings -c ../../.oxlintrc.shadcn.json src/web/pages   # it, on one folder (from apps/inventory)
+bunx oxlint --disable-nested-config --deny-warnings -c ../../.oxlintrc.shadcn.jsonc src/web/pages   # it, on one folder (from apps/inventory)
 bunx oxlint --quiet src/web/pages                                                            # hand-rolled elements, one folder
 ```
 
-**Design-system lint** (`@shadcn/lint` 0.2.5 in the root `.oxlintrc.shadcn.json`, run by the app, `@inventory/ui` and `@inventory/review`; every rule an error):
+**Design-system lint** (`@shadcn/lint` 0.2.5 in the root `.oxlintrc.shadcn.jsonc`, run by the app, `@inventory/ui` and `@inventory/review`; every rule an error):
 
 | Rule | What it catches | Fix |
 | --- | --- | --- |
@@ -524,7 +524,7 @@ String maps count too (`scanAllStrings`): `const tones = { bad: "bg-red-100" }` 
 `packages/ui/src/components` (`@inventory/ui`) the components own their look, so `no-restyle`, `require-static-classes`,
 `no-arbitrary-values` and `no-inline-styles` are off there; raw colours and unknown classes still fail.
 
-**Hand-rolled elements** (`react/forbid-elements` in the root `.oxlintrc.web.json`, which each package's `.oxlintrc.json` extends, outside `packages/ui/src/components` (`@inventory/ui`)): `button`
+**Hand-rolled elements** (`react/forbid-elements` in the root `.oxlintrc.web.jsonc`, which each package's `.oxlintrc.json` extends, outside `packages/ui/src/components` (`@inventory/ui`)): `button`
 -> `Button`; `input` -> `Input` (`Checkbox`, `RadioGroup`, `Switch`, `Slider`, `FileUpload` by type); `select` ->
 `NativeSelect` or `Select`; `textarea` -> `Textarea`; `label` -> `Label`, or `Field` and `FieldLabel`; `table`,
 `thead`, `tbody`, `tfoot`, `tr`, `th`, `td`, `caption` -> `Table` and its parts; `hr` -> `Separator`; `progress` ->

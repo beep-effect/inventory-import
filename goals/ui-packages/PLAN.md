@@ -33,8 +33,8 @@ None.
   resolves an exact export to its file; `usedSourcesOnly` drops the packages' whole-folder `@source` lines. Built CSS
   before and after: 124,359 bytes both; the entry chunk 260,985 → 261,059 bytes. `.pe-6`, used only by `tour.tsx`, is
   absent; `data-sticky` (`table.tsx`) is present.
-- **One lint config per kind, at the root.** `.oxlintrc.web.json` (the app's rules, extended by the app's and the ui
-  package's `.oxlintrc.json`, the latter ignoring the vendored files) and `.oxlintrc.shadcn.json` (`ui` is
+- **One lint config per kind, at the root.** `.oxlintrc.web.jsonc` (the app's rules, extended by the app's and the ui
+  package's `.oxlintrc.json`, the latter ignoring the vendored files) and `.oxlintrc.shadcn.jsonc` (`ui` is
   `@inventory/ui/components`; the vendored relaxations match `packages/ui/src/components/**`). Proved by planting
   `text-red-500` in `Code.component.tsx` and in `SignIn.tsx` (both refused) and a raw `<button>` in a screen (refused).
 - **`scripts/check-strict.mjs` moved to the root** and reads the package's `strict-ceiling.json` (`project`, `own`,

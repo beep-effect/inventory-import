@@ -16,7 +16,7 @@ import { inTree, json, printed, type Tree } from "./support/tree.ts"
 
 const clean = "out: deprecated:check OK  no deprecated API is used (.agents/ and scratchpad/ are not read)"
 const refused = "err: deprecated:check FAIL  a deprecated API is used. Move to what its note names:"
-const profile = ".oxlintrc.deprecated-apis.json"
+const profile = ".oxlintrc.deprecated-apis.jsonc"
 
 /** A comment that turns rules off, put together here so this file holds none itself: the law reads it too. */
 const off = (tool: "oxlint" | "eslint", scope: "" | "-next-line" | "-line", rules = "") =>
@@ -358,7 +358,7 @@ export const framed = <iframe title="Frame" frameBorder={0} />
       })
     })
   const unchecked = Str.takeLeft(170)(
-    "err: deprecated:check FAIL  .oxlintrc.deprecated-apis.json must be the one rule as an error and nothing else (no overrides, ignorePatterns or extends), so nothing was checked: "
+    "err: deprecated:check FAIL  .oxlintrc.deprecated-apis.jsonc must be the one rule as an error and nothing else (no overrides, ignorePatterns or extends), so nothing was checked: "
   )
 
   it.effect(
