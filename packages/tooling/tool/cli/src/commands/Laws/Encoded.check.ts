@@ -1,0 +1,229 @@
+/**
+ * The drift test of a written-out `Encoded` (goals/shape-rules, R4 and R5; Benjamin, 2026-11-29: "written out, with a
+ * generated type test a package"). Each package whose `src` declares a schema's `Encoded` by hand, in
+ * `export declare namespace X { export type Encoded = … }` or `export interface Encoded { … }`, holds a generated
+ * `test/Encoded.types.test.ts` that compares each one with the schema's own encoded type, so one that drifts fails
+ * the package's type-check. `laws encoded --write` writes the files; without it the law refuses a file that is
+ * missing, stale, or left in a package that no longer needs one.
+ *
+ * What it does not read is what the shapes laws leave out (`shapesLeftOut`), the kit's hashed files among it.
+ *
+ * @packageDocumentation
+ */
+import { $RepoCliId } from "@beep/identity/packages"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import { err, type Line, out } from "../../Report.schema.ts"
+import { hashedKitFiles } from "./internal/kit.ts"
+import { writtenEncodeds } from "./internal/shapesCode.ts"
+import { parsedAs } from "./internal/tryCode.ts"
+import { shapesLeftOut } from "./Shapes.check.ts"
+
+const $I = $RepoCliId.create("commands/Laws/Encoded.check")
+
+/** The generated file's path in its package. */
+export const encodedTestFile = "test/Encoded.types.test.ts"
+
+/**
+ * What `laws encoded` finds: every package's drift test is current, or what is wrong with one.
+ *
+ * @category schemas
+ */
+export const EncodedFinding = S.TaggedUnion({
+  Clean: {
+    packages: S.Int.pipe(S.annotateKey({ description: "How many packages hold a drift test" })),
+    schemas: S.Int.pipe(S.annotateKey({ description: "How many written-out Encoded types they compare" }))
+  },
+  Wrote: {
+    file: S.String.pipe(S.annotateKey({ description: "A drift test written or removed, from the root" }))
+  },
+  Stale: {
+    file: S.String.pipe(S.annotateKey({ description: "A drift test that is missing, stale or not needed" })),
+    why: S.String.pipe(S.annotateKey({ description: "What is wrong with it, in words" }))
+  },
+  Unlisted: {
+    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
+  }
+}).pipe($I.annoteSchema("EncodedFinding", { description: "Whether each package's Encoded drift test is current" }))
+
+/**
+ * The decoded value of `EncodedFinding`.
+ *
+ * @category models
+ */
+export type EncodedFinding = typeof EncodedFinding.Type
+
+/**
+ * The encoded value of `EncodedFinding`, written out.
+ *
+ * @category models
+ */
+export declare namespace EncodedFinding {
+  export type Encoded =
+    | { readonly _tag: "Clean"; readonly packages: number; readonly schemas: number }
+    | { readonly _tag: "Wrote"; readonly file: string }
+    | { readonly _tag: "Stale"; readonly file: string; readonly why: string }
+    | { readonly _tag: "Unlisted"; readonly why: string }
+}
+
+/**
+ * The line each finding prints.
+ *
+ * @category rendering
+ */
+export const encodedSentence: (finding: EncodedFinding) => Line = EncodedFinding.match({
+  Clean: ({ packages, schemas }) =>
+    out(
+      `encoded:check OK  each written-out Encoded has its drift test: ${schemas} in ${packages} packages (${A.join(shapesLeftOut, ", ")} and the kit's hashed files are not read)`
+    ),
+  Wrote: ({ file }) => out(`encoded:check wrote ${file}`),
+  Stale: ({ file, why }) => err(`encoded:check FAIL  ${file}  ${why}; run bun run beep laws encoded --write`),
+  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`)
+})
+
+/** One source file's written-out schemas, from its package's folder. */
+interface Written {
+  readonly file: string
+  readonly names: ReadonlyArray<string>
+}
+
+/**
+ * The drift test for one package: each file's written-out `Encoded` against its schema's, or none when there is none.
+ *
+ * @example driftTest([{ file: "src/Sku.ts", names: ["Sku"] }]) // O.some("// Generated …")
+ */
+export const driftTest = (written: ReadonlyArray<Written>): O.Option<string> => {
+  const files = A.filter(
+    A.sort(
+      written,
+      Order.mapInput(Order.String, (each: Written) => each.file)
+    ),
+    (each) => A.isReadonlyArrayNonEmpty(each.names)
+  )
+  if (!A.isReadonlyArrayNonEmpty(files)) return O.none()
+  const imports = A.map(files, (each, index) => `import type * as M${index} from "../${each.file}"`)
+  const checks = A.flatMap(files, (each, index) =>
+    A.map(
+      A.sort(each.names, Order.String),
+      (name) => `    expectTypeOf<M${index}.${name}.Encoded>().toEqualTypeOf<typeof M${index}.${name}.Encoded>()`
+    )
+  )
+  return O.some(
+    A.join(
+      [
+        "// Generated by `bun run beep laws encoded --write` (goals/shape-rules, R4 and R5): each schema's written-out",
+        "// `Encoded` is compared with the schema's own encoded type, so one that drifts fails the type-check. Do not edit.",
+        'import { describe, expectTypeOf, it } from "vitest"',
+        ...imports,
+        "",
+        'describe("each written-out Encoded", () => {',
+        `  it("is its schema's own encoded type", () => {`,
+        ...checks,
+        "  })",
+        "})",
+        ""
+      ],
+      "\n"
+    )
+  )
+}
+
+const isSource = (file: string): boolean => O.isSome(Str.match(/\.tsx?$/)(file)) && !Str.endsWith(".d.ts")(file)
+
+/**
+ * Runs the law over every package git would commit: `write` writes each drift test that is missing or stale and
+ * removes one no longer needed.
+ *
+ * @category rules
+ */
+export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
+  write: boolean
+): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
+  if (git.code !== 0) return [EncodedFinding.cases.Unlisted.make({ why: Str.trim(git.stderr) })]
+  const hashed = yield* hashedKitFiles()
+  const tracked = A.filter(
+    Str.split("\0")(git.stdout),
+    (file) => file !== "" && !A.some(shapesLeftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
+  )
+  const packages = A.sort(
+    A.flatMap(tracked, (file) =>
+      file === "package.json" || !Str.endsWith("/package.json")(file)
+        ? []
+        : [Str.slice(0, file.length - "/package.json".length)(file)]
+    ),
+    Order.String
+  )
+  // A file belongs to the deepest package whose folder holds it.
+  const ownerOf = (file: string): O.Option<string> =>
+    A.last(A.filter(packages, (folder) => Str.startsWith(`${folder}/`)(file)))
+  const found = yield* Effect.forEach(
+    packages,
+    Effect.fnUntraced(function* (folder: string): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError> {
+      const sources = A.filter(
+        tracked,
+        (file) => Str.startsWith(`${folder}/src/`)(file) && isSource(file) && O.contains(ownerOf(file), folder)
+      )
+      const written = yield* Effect.forEach(
+        sources,
+        (file) =>
+          Effect.map(repo.text(repo.join(repo.root, file)), (source): Written => ({
+            file: Str.slice(folder.length + 1)(file),
+            names: O.match(parsedAs({ file, source }).program, { onNone: () => [], onSome: writtenEncodeds })
+          })),
+        { concurrency: 1 }
+      )
+      const target = `${folder}/${encodedTestFile}`
+      const path = repo.join(repo.root, target)
+      const wanted = driftTest(written)
+      const there = yield* repo.exists(path)
+      const now = yield* there ? Effect.asSome(repo.text(path)) : Effect.succeed(O.none<string>())
+      if (O.isNone(wanted)) {
+        if (!there) return []
+        if (write) {
+          yield* repo.remove(path)
+          return [EncodedFinding.cases.Wrote.make({ file: target })]
+        }
+        return [
+          EncodedFinding.cases.Stale.make({ file: target, why: "no schema of the package writes its Encoded out" })
+        ]
+      }
+      if (O.contains(now, wanted.value)) return []
+      if (write) {
+        yield* repo.write(path, wanted.value)
+        return [EncodedFinding.cases.Wrote.make({ file: target })]
+      }
+      return [
+        EncodedFinding.cases.Stale.make({
+          file: target,
+          why: there ? "is not what the package's written-out Encoded types give" : "is missing"
+        })
+      ]
+    }),
+    { concurrency: 1 }
+  )
+  const problems = A.flatten(found)
+  if (A.some(problems, EncodedFinding.guards.Stale)) return problems
+  const tests = yield* Effect.filter(packages, (folder) => repo.exists(repo.join(repo.root, folder, encodedTestFile)), {
+    concurrency: 1
+  })
+  const compared = yield* Effect.forEach(
+    tests,
+    (folder) =>
+      Effect.map(repo.text(repo.join(repo.root, folder, encodedTestFile)), (text) =>
+        A.length(A.filter(Str.split("\n")(text), Str.includes("toEqualTypeOf")))
+      ),
+    { concurrency: 1 }
+  )
+  return [
+    ...problems,
+    EncodedFinding.cases.Clean.make({ packages: A.length(tests), schemas: A.reduce(compared, 0, (sum, n) => sum + n) })
+  ]
+})

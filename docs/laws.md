@@ -80,6 +80,16 @@ profile, its copied tests included, with no override.
 - **Failures stay typed**: errors a caller can act on are `Schema.TaggedError`s (no class extending `Error`); no
   `try/catch` in a generator, no `async` function, no `new Promise`; `Effect.try` and `Effect.tryPromise` always have
   a `catch` that returns a typed error.
+- **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
+  service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
+  then `return X.of({ member, … })` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
+  states `Effect.fn.Return<A, E, R>` (`fn-return:check`); every named generator of two values or more is `dual`, its
+  subject first (`dual:check`, with `ledgers/dual-generators.json` beside `ledgers/dual.json`); every exported schema
+  exports its type and a written-out `Encoded` under its own name, and no code writes `typeof X.Type` or
+  `typeof X.Encoded` but R4's own line and the drift test (`schema-types:check`); no named `S.Struct` or
+  `S.TaggedStruct`, each an `S.Opaque` class (`opaque-structs:check`); and each package whose schemas write `Encoded`
+  out holds its generated `test/Encoded.types.test.ts`, current (`encoded:check`; `bun run beep laws encoded --write`).
+  Each listed law's ledger only falls, compared with main's; goals/shape-rules empties them.
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
 - **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with

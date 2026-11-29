@@ -58,9 +58,10 @@ which is why `from` names it; the other four rest on no exploration, and each sa
 - [x] `bun run --cwd packages/catalog/model prove` passes with no `status:` written in any `make` of a state, the
   patch's own test fails without the patch (`bun run beep patches prove`), and `CLAUDE.md` no longer asks for the
   status to be written out.
-- [ ] Either `Group`, `Row` and `Import` say their transitions through helpers and `bun run --cwd packages/catalog/model verify`
+- [x] Either `Group`, `Row` and `Import` say their transitions through helpers and `bun run --cwd packages/catalog/model verify`
   passes on a lock written again on purpose, or `scratchpad/LOG.md` has the line that says the prover does not read
-  one and why.
+  one and why. Closed by the second, with another reason (2026-11-29): the prover reads a helper and the lock does
+  not keep its text, so the transitions stay as written ([PLAN.md](PLAN.md), "Step 5").
 - [ ] `git ls-files '*.ts' '*.tsx' | grep -v -e '^vendor/' -e '^\.agents/' -e '^packages/ui/src/components/' -e '^packages/foundation/modeling/identity/' -e '^packages/foundation/modeling/schema/' -e '^packages/foundation/modeling/utils/' -e '^packages/foundation/primitive/types/' | xargs wc -l | awk '$1 > 1000 && $2 != "total"'`
   prints only test files, and none of the five named in the plan. What it leaves out is what is not ours to split:
   the Alchemy packages, the skills, the vendored components, and beep-effect's kit, which is the four packages under

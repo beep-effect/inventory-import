@@ -15,6 +15,27 @@
 // own type or in a type alias, which a property names (`readonly rows: Rows` with `type Rows = Row[]`). One inside
 // `declare global` or `declare module "…"` belongs to a type another library declared, whose shape is not ours to
 // make readonly; a `declare namespace` of our own is read.
+//
+// What the shape-rules laws read in a file's tree (goals/shape-rules, R1 to R6; Benjamin, 2026-11-29).
+//
+// - R1, a service's shape: `class X extends Context.Service<X, XShape>()(…)` names an interface `XShape` declared in
+//   the same file; a layer that builds `X` (`Layer.effect`, `Layer.succeed`, `Layer.sync`) ends `return X.of({ … })`
+//   with shorthand properties only, each a `const member: XShape["member"] = …` of the layer's own.
+// - R2, a generator's return type: every `Effect.fn` and `Effect.fnUntraced` generator states
+//   `Effect.fn.Return<A, E, R>`.
+// - R3, a named generator of two values or more is dual: `const f = Effect.fn(…)(function* (a, b) …)`, typed or not,
+//   whatever its values are called. A generator handed to a call (`dual(2, Effect.fn(…))`, a callback) is not read
+//   here: `dual` sets its order, and the call sets a callback's.
+// - R4 and R5, a schema's types under its own name: an exported schema that is not a class has
+//   `export type X = typeof X.Type` and `export declare namespace X { export type Encoded = … }`, its `Encoded`
+//   written out; an exported `S.Opaque`, `S.Class`, `S.TaggedClass` or `S.TaggedError` class has the namespace with
+//   `export interface Encoded { … }`. No code writes `typeof X.Type` or `typeof X.Encoded` (or a case's,
+//   `typeof X.cases.Model.Type`) but R4's own line.
+// - R6, every named struct schema is an `S.Opaque` class: no `const X = S.Struct(…)` or `S.TaggedStruct(…)`, with or
+//   without a `.pipe(…)` after it.
+//
+// Effect's Schema module is the one imported whole from "effect/Schema" (`import * as S`), under whatever name it has
+// in the file; a library's blocks (`Domain.Command`, `Model.Class`) are its own and not read.
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -505,4 +526,433 @@ export const mutableProperties = (program: Node): ReadonlyArray<number> => {
     }
   }
   return found
+}
+
+/** The names a file gives Effect's Schema module, imported whole from "effect/Schema". */
+const schemaModules = (all: ReadonlyArray<Node>): ReadonlyArray<string> =>
+  A.flatMap(all, (node) => {
+    if (node.type !== "ImportDeclaration" || !isNode(node["source"]) || node["source"]["value"] !== "effect/Schema")
+      return []
+    return A.flatMap(nodesIn(node["specifiers"]), (specifier) =>
+      specifier.type === "ImportNamespaceSpecifier" &&
+      isNode(specifier["local"]) &&
+      P.isString(specifier["local"]["name"])
+        ? [specifier["local"]["name"]]
+        : []
+    )
+  })
+
+const nameOf = (node: unknown): O.Option<string> =>
+  isNode(node) && node.type === "Identifier" && P.isString(node["name"]) ? O.some(node["name"]) : O.none()
+
+/** The member a chain starts from, `S.Struct` in `S.Struct({…}).pipe(…)`: its object's name and its own. */
+const chainRoot = (node: unknown): O.Option<{ readonly module: string; readonly member: string }> => {
+  if (!isNode(node)) return O.none()
+  if (node.type === "CallExpression") return chainRoot(node["callee"])
+  if (
+    node.type === "TSInstantiationExpression" ||
+    node.type === "TSAsExpression" ||
+    node.type === "TSSatisfiesExpression"
+  )
+    return chainRoot(node["expression"])
+  if (node.type !== "MemberExpression") return O.none()
+  const object = node["object"]
+  if (isNode(object) && object.type === "Identifier") {
+    return O.flatMap(nameOf(object), (module) => O.map(nameOf(node["property"]), (member) => ({ module, member })))
+  }
+  return chainRoot(object)
+}
+
+/** Every call along a chain, the outermost first: `.pipe(…)` and the call it is made on. */
+const chainCalls = (node: unknown): ReadonlyArray<Node> => {
+  if (!isNode(node)) return []
+  if (node.type === "CallExpression") return [node, ...chainCalls(node["callee"])]
+  if (node.type === "MemberExpression") return chainCalls(node["object"])
+  return []
+}
+
+/** Whether a chain is annotated as a schema: `$I.annoteSchema(…)` among a `.pipe(…)`'s values, or `.annotate(…)`. */
+const annotatedAsSchema = (node: unknown): boolean =>
+  A.some(
+    chainCalls(node),
+    (call) =>
+      O.exists(calleeName(call), (name) => name === "annotate" || name === "annoteSchema") ||
+      A.some(
+        nodesIn(call["arguments"]),
+        (argument) =>
+          argument.type === "CallExpression" && O.exists(calleeName(argument), (name) => name === "annoteSchema")
+      )
+  )
+
+const capitalised = (name: string): boolean => /^[A-Z]/.test(name)
+
+/** Whether a value is a schema that is not a class: a chain from a schema of Effect's, or one annotated as a schema. */
+const isSchemaValue = (value: unknown, modules: ReadonlyArray<string>): boolean =>
+  O.exists(
+    chainRoot(value),
+    ({ member, module }) => A.contains(modules, module) && (capitalised(member) || member === "suspend")
+  ) || annotatedAsSchema(value)
+
+/** The schema class a class declaration extends: `S.Opaque<…>()(…)`, `S.Class<…>(…)(…)` and the like. */
+const schemaClassKinds: ReadonlyArray<string> = ["Opaque", "Class", "TaggedClass", "TaggedError"]
+
+const isSchemaClass = (node: Node, modules: ReadonlyArray<string>): boolean =>
+  node.type === "ClassDeclaration" &&
+  O.exists(
+    chainRoot(node["superClass"]),
+    ({ member, module }) => A.contains(modules, module) && A.contains(schemaClassKinds, member)
+  )
+
+/** What each top-level statement declares, under an `export` or not, with whether it is exported. */
+interface Declared {
+  readonly node: Node
+  readonly exported: boolean
+}
+
+const declaredAtTop = (program: Node): ReadonlyArray<Declared> =>
+  A.flatMap(nodesIn(program["body"]), (statement): ReadonlyArray<Declared> => {
+    if (statement.type === "ExportNamedDeclaration" && isNode(statement["declaration"]))
+      return [{ node: statement["declaration"], exported: true }]
+    return [{ node: statement, exported: false }]
+  })
+
+/** A `declare namespace X { … }`'s exported declarations, by the namespace's name. */
+const namespaceMembers = (declared: ReadonlyArray<Declared>, name: string): ReadonlyArray<Node> =>
+  A.flatMap(declared, ({ node }) => {
+    if (node.type !== "TSModuleDeclaration" || !O.contains(nameOf(node["id"]), name) || !isNode(node["body"])) return []
+    return A.flatMap(nodesIn(node["body"]["body"]), (inner) =>
+      inner.type === "ExportNamedDeclaration" && isNode(inner["declaration"]) ? [inner["declaration"]] : []
+    )
+  })
+
+/** Whether a type is a `typeof` query: `typeof X.Encoded`, which says nothing written out. */
+const isTypeQuery = (node: unknown): boolean => isNode(node) && node.type === "TSTypeQuery"
+
+/** Whether `X`'s namespace declares `Encoded` written out: an interface, or (for a non-class) a type that is no query. */
+const encodedWrittenOut = (members: ReadonlyArray<Node>, interfaceOnly: boolean): boolean =>
+  A.some(
+    members,
+    (member) =>
+      O.contains(nameOf(member["id"]), "Encoded") &&
+      (member.type === "TSInterfaceDeclaration" ||
+        (!interfaceOnly && member.type === "TSTypeAliasDeclaration" && !isTypeQuery(member["typeAnnotation"])))
+  )
+
+/** A `typeof` query's path, `["X", "Type"]` for `typeof X.Type`. */
+const queryPath = (name: unknown): ReadonlyArray<string> => {
+  if (!isNode(name)) return []
+  if (name.type === "Identifier") return A.fromOption(nameOf(name))
+  if (name.type === "TSQualifiedName") return [...queryPath(name["left"]), ...A.fromOption(nameOf(name["right"]))]
+  return []
+}
+
+/** Whether a type alias is R4's own line: `type X = typeof X.Type`. */
+const isOwnTypeLine = (node: Node): boolean => {
+  if (node.type !== "TSTypeAliasDeclaration") return false
+  const annotation = node["typeAnnotation"]
+  if (!isNode(annotation) || annotation.type !== "TSTypeQuery") return false
+  const path = queryPath(annotation["exprName"])
+  return (
+    path.length === 2 &&
+    O.exists(nameOf(node["id"]), (name) => A.get(path, 0).pipe(O.contains(name))) &&
+    O.contains(A.get(path, 1), "Type")
+  )
+}
+
+/** A call's first type argument. */
+const firstTypeArgument = (call: Node): O.Option<Node> => {
+  const args = call["typeArguments"]
+  return isNode(args) ? A.head(nodesIn(args["params"])) : O.none()
+}
+
+/**
+ * The `typeof X.Encoded` of the drift test's own comparison, `expectTypeOf<X.Encoded>().toEqualTypeOf<typeof
+ * X.Encoded>()` (`laws encoded`), the one place it is the point: the written-out type against the schema's.
+ */
+const driftComparison = (node: Node): ReadonlyArray<Node> => {
+  if (node.type !== "CallExpression" || !O.contains(calleeName(node), "toEqualTypeOf")) return []
+  const callee = node["callee"]
+  if (!isNode(callee) || callee.type !== "MemberExpression" || !isNode(callee["object"])) return []
+  const subject = callee["object"]
+  if (subject.type !== "CallExpression" || !O.contains(calleeName(subject), "expectTypeOf")) return []
+  return A.flatMap(A.fromOption(firstTypeArgument(node)), (query) =>
+    A.flatMap(A.fromOption(firstTypeArgument(subject)), (written) => {
+      const path = queryPath(query["exprName"])
+      return query.type === "TSTypeQuery" &&
+        written.type === "TSTypeReference" &&
+        O.contains(A.last(path), "Encoded") &&
+        A.join(queryPath(written["typeName"]), ".") === A.join(path, ".")
+        ? [query]
+        : []
+    })
+  )
+}
+
+/**
+ * The names of the exported schemas whose `Encoded` a file writes out, in `export declare namespace X`, for the drift
+ * test `laws encoded` writes.
+ *
+ * @example writtenEncodeds(program of "export const A = S.String; export declare namespace A { export type Encoded = string }") // ["A"]
+ */
+export const writtenEncodeds = (program: Node): ReadonlyArray<string> => {
+  const all = nodesOf(program)
+  const modules = schemaModules(all)
+  const declared = declaredAtTop(program)
+  return A.dedupe(
+    A.flatMap(declared, ({ exported, node }): ReadonlyArray<string> => {
+      if (!exported) return []
+      const names = isSchemaClass(node, modules)
+        ? A.fromOption(nameOf(node["id"]))
+        : node.type === "VariableDeclaration"
+          ? A.flatMap(nodesIn(node["declarations"]), (declarator) =>
+              isSchemaValue(declarator["init"], modules) ? A.fromOption(nameOf(declarator["id"])) : []
+            )
+          : []
+      return A.filter(names, (name) => encodedWrittenOut(namespaceMembers(declared, name), false))
+    })
+  )
+}
+
+/**
+ * R4 and R5: where an exported schema does not export its types under its own name, and where code writes
+ * `typeof X.Type` or `typeof X.Encoded` outside R4's own line.
+ *
+ * @example schemaTypesBroken(program of "export const Sku = S.String") // [its offset]
+ */
+export const schemaTypesBroken = (program: Node): ReadonlyArray<number> => {
+  const all = nodesOf(program)
+  const modules = schemaModules(all)
+  const declared = declaredAtTop(program)
+  const found: Array<number> = []
+  for (const { exported, node } of declared) {
+    if (!exported) continue
+    if (isSchemaClass(node, modules)) {
+      for (const name of A.fromOption(nameOf(node["id"]))) {
+        if (!encodedWrittenOut(namespaceMembers(declared, name), true)) found.push(node.start)
+      }
+      continue
+    }
+    if (node.type !== "VariableDeclaration") continue
+    for (const declarator of nodesIn(node["declarations"])) {
+      if (!isSchemaValue(declarator["init"], modules)) continue
+      for (const name of A.fromOption(nameOf(declarator["id"]))) {
+        const typed = A.some(
+          declared,
+          (other) => isOwnTypeLine(other.node) && O.contains(nameOf(other.node["id"]), name)
+        )
+        if (!typed || !encodedWrittenOut(namespaceMembers(declared, name), false)) found.push(declarator.start)
+      }
+    }
+  }
+  const ownLines = A.filter(all, isOwnTypeLine)
+  const compared = A.flatMap(all, driftComparison)
+  for (const node of all) {
+    if (node.type !== "TSTypeQuery") continue
+    const last = A.last(queryPath(node["exprName"]))
+    if (!O.exists(last, (name) => name === "Type" || name === "Encoded")) continue
+    if (A.some(ownLines, (line) => line["typeAnnotation"] === node) || A.contains(compared, node)) continue
+    found.push(node.start)
+  }
+  return A.dedupe(found)
+}
+
+/**
+ * R6: where a struct schema is given a name: `const X = S.Struct(…)` or `S.TaggedStruct(…)`, with a chain after it or
+ * not.
+ *
+ * @example namedStructs(program of "const Row = S.Struct({})") // [its offset]
+ */
+export const namedStructs = (program: Node): ReadonlyArray<number> => {
+  const all = nodesOf(program)
+  const modules = schemaModules(all)
+  return A.flatMap(all, (node) =>
+    node.type === "VariableDeclarator" &&
+    O.exists(
+      chainRoot(node["init"]),
+      ({ member, module }) => A.contains(modules, module) && (member === "Struct" || member === "TaggedStruct")
+    )
+      ? [node.start]
+      : []
+  )
+}
+
+/** Whether a function's return type is `Effect.fn.Return<…>`. */
+const returnsFnReturn = (fn: Node): boolean => {
+  const annotation = fn["returnType"]
+  if (!isNode(annotation) || !isNode(annotation["typeAnnotation"])) return false
+  const type = annotation["typeAnnotation"]
+  if (type.type !== "TSTypeReference") return false
+  const path = queryPath(type["typeName"])
+  return path.length === 3 && A.join(path, ".") === "Effect.fn.Return"
+}
+
+/**
+ * R2: where an `Effect.fn` or `Effect.fnUntraced` generator does not state `Effect.fn.Return<A, E, R>`.
+ *
+ * @example generatorsUntyped(program of "Effect.fn(function* () {})") // [its offset]
+ */
+export const generatorsUntyped = (program: Node): ReadonlyArray<number> =>
+  A.dedupe(
+    A.flatMap(nodesOf(program), (node) => {
+      if (node.type !== "CallExpression") return []
+      return A.flatMap(A.fromOption(effectFnBody(node)), (fn) =>
+        fn["generator"] === true && !returnsFnReturn(fn) ? [fn.start] : []
+      )
+    })
+  )
+
+/** The service a layer builds and the values it is built from: `Layer.effect(X, …)`, `Layer.succeed`, `Layer.sync`. */
+const layerParts = (
+  call: Node
+): O.Option<{ readonly service: string; readonly supplied: Node; readonly kind: string }> => {
+  const kind = A.findFirst(["effect", "succeed", "sync"], (name) => moduleMember(call, "Layer", name))
+  const args = nodesIn(call["arguments"])
+  return O.flatMap(kind, (kind) =>
+    O.flatMap(A.head(args), (service) =>
+      O.flatMap(nameOf(service), (name) => O.map(A.get(args, 1), (supplied) => ({ service: name, supplied, kind })))
+    )
+  )
+}
+
+/** What a function's body returns, not looking into the functions inside it. */
+const ownReturns = (fn: Node): ReadonlyArray<Node> => {
+  const body = fn["body"]
+  if (!isNode(body)) return []
+  if (body.type !== "BlockStatement") return [body]
+  const found: Array<Node> = []
+  const left: Array<Node> = [body]
+  while (A.isArrayNonEmpty(left)) {
+    const node = A.lastNonEmpty(left)
+    left.splice(-1, 1)
+    if (
+      node.type === "FunctionExpression" ||
+      node.type === "ArrowFunctionExpression" ||
+      node.type === "FunctionDeclaration"
+    )
+      continue
+    if (node.type === "ReturnStatement") {
+      if (isNode(node["argument"])) found.push(node["argument"])
+    } else for (const child of children(node)) left.push(child)
+  }
+  return found
+}
+
+/** The values a layer's service is made of: what `X.of(…)` is given, or the object written in its place. */
+const suppliedValues = (parts: { readonly supplied: Node; readonly kind: string }): ReadonlyArray<Node> => {
+  if (parts.kind === "succeed") return [parts.supplied]
+  if (parts.kind === "sync") {
+    const fn = parts.supplied
+    return fn.type === "ArrowFunctionExpression" || fn.type === "FunctionExpression" ? ownReturns(fn) : []
+  }
+  return A.flatMap(layerReturns(parts.supplied), (returned) =>
+    isNode(returned["argument"]) ? [returned["argument"]] : []
+  )
+}
+
+/** Whether a declarator is typed `XShape["member"]`. */
+const typedAsMember = (declarator: Node, shape: string, member: string): boolean => {
+  const id = declarator["id"]
+  if (!isNode(id) || !isNode(id["typeAnnotation"]) || !isNode(id["typeAnnotation"]["typeAnnotation"])) return false
+  const type = id["typeAnnotation"]["typeAnnotation"]
+  if (type.type !== "TSIndexedAccessType") return false
+  const object = type["objectType"]
+  const index = type["indexType"]
+  return (
+    isNode(object) &&
+    object.type === "TSTypeReference" &&
+    O.contains(nameOf(object["typeName"]), shape) &&
+    isNode(index) &&
+    index.type === "TSLiteralType" &&
+    isNode(index["literal"]) &&
+    index["literal"]["value"] === member
+  )
+}
+
+/** The nearest declarator before `at` with the name `name`. */
+const declaratorBefore = (all: ReadonlyArray<Node>, name: string, at: number): O.Option<Node> =>
+  A.last(
+    A.filter(
+      all,
+      (node) => node.type === "VariableDeclarator" && node.start < at && O.contains(nameOf(node["id"]), name)
+    )
+  )
+
+/**
+ * R1: where a service's shape is not a named `XShape` interface of its file, and where a layer does not build its
+ * service from `X.of({ member, … })` with each member a `const member: XShape["member"]` of its own.
+ *
+ * @example servicesUnshaped(program of "class X extends Context.Service<X, { readonly a: 1 }>()(\"X\") {}") // [its offset]
+ */
+export const servicesUnshaped = (program: Node): ReadonlyArray<number> => {
+  const all = nodesOf(program)
+  const found: Array<number> = []
+  for (const node of all) {
+    if (node.type === "ClassDeclaration" && isNode(node["superClass"])) {
+      const call = node["superClass"]["callee"]
+      if (isNode(call) && call.type === "CallExpression" && moduleMember(call, "Context", "Service")) {
+        const shape = O.map(nameOf(node["id"]), (name) => `${name}Shape`)
+        const args = call["typeArguments"]
+        const given = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
+        const named = O.exists(
+          given,
+          (type) =>
+            type.type === "TSTypeReference" &&
+            O.exists(shape, (name) => O.contains(nameOf(type["typeName"]), name)) &&
+            A.some(
+              all,
+              (other) =>
+                other.type === "TSInterfaceDeclaration" &&
+                O.exists(shape, (name) => O.contains(nameOf(other["id"]), name))
+            )
+        )
+        if (!named) found.push(node.start)
+      }
+    }
+    if (node.type !== "CallExpression") continue
+    for (const parts of A.fromOption(layerParts(node))) {
+      const shape = `${parts.service}Shape`
+      for (const value of suppliedValues(parts)) {
+        const made = localValue(value, all, [])
+        if (O.isNone(made)) continue
+        const service = made.value
+        const isOf = service.type === "CallExpression" && moduleMember(service, parts.service, "of")
+        if (!isOf) {
+          found.push(service.start)
+          continue
+        }
+        const object = A.head(nodesIn(service["arguments"]))
+        if (O.isNone(object) || object.value.type !== "ObjectExpression") {
+          found.push(service.start)
+          continue
+        }
+        for (const property of nodesIn(object.value["properties"])) {
+          const key = nameOf(property["key"])
+          const shorthand = property.type === "Property" && property["shorthand"] === true
+          const typed = O.exists(key, (member) =>
+            O.exists(declaratorBefore(all, member, property.start), (declarator) =>
+              typedAsMember(declarator, shape, member)
+            )
+          )
+          if (!shorthand || !typed) found.push(property.start)
+        }
+      }
+    }
+  }
+  return A.dedupe(found)
+}
+
+/**
+ * R3: where a generator given a name (`const f = Effect.fn(…)(function* (a, b) …)`, typed or not) takes two values or
+ * more and is not written `dual(…)`, whatever its values are called; what the older dual reader counts is left to it.
+ *
+ * @example generatorsNotDual(program of "const f = Effect.fn(function* (a, b) {})") // [its offset]
+ */
+export const generatorsNotDual = (program: Node): ReadonlyArray<number> => {
+  const older = helpersNotDual(program)
+  return A.flatMap(nodesOf(program), (node) => {
+    if (node.type !== "VariableDeclarator" || A.contains(older, node.start)) return []
+    const init = unwrapped(node["init"])
+    if (!isNode(init) || init.type !== "CallExpression") return []
+    return O.exists(effectFnBody(init), (fn) => valuesOf(fn).length >= 2) ? [node.start] : []
+  })
 }
