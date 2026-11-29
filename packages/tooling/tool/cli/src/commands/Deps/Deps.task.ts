@@ -29,6 +29,7 @@
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -676,7 +677,7 @@ export interface PackageManager {
  * @category rules
  */
 export const bun: PackageManager = {
-  newest: Effect.fn("Deps.bun.newest")(function* (name: string) {
+  newest: Effect.fn("Deps.bun.newest")(function* (name: string): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
     const repo = yield* Repo
     const answer = yield* repo.run("bun", ["info", name, "version"])
     const version = Str.trim(answer.stdout)
@@ -695,105 +696,114 @@ export const bun: PackageManager = {
  *
  * @category rules
  */
-export const depsUpdate = Effect.fn("Deps.depsUpdate")(function* (mode: Mode, packages: PackageManager) {
-  const repo = yield* Repo
-  const workspaces = yield* repo.workspaces
-  const files = A.prepend(
-    A.map(workspaces, (workspace) => repo.join(workspace.dir, "package.json")),
-    repo.join(repo.root, "package.json")
-  )
-  const perFile = yield* Effect.forEach(
-    files,
-    Effect.fnUntraced(function* (absolute) {
-      const text = yield* repo.text(absolute)
-      return asksIn(repo.relative(absolute, repo.root))(text)
-    }),
-    { concurrency: 1 }
-  )
-  const asks = A.flatten(perFile)
+export const depsUpdate: {
+  (packages: PackageManager): (mode: Mode) => Effect.Effect<ReadonlyArray<DepsFinding>, RepoError, Repo>
+  (mode: Mode, packages: PackageManager): Effect.Effect<ReadonlyArray<DepsFinding>, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("Deps.depsUpdate")(function* (
+    mode: Mode,
+    packages: PackageManager
+  ): Effect.fn.Return<ReadonlyArray<DepsFinding>, RepoError, Repo> {
+    const repo = yield* Repo
+    const workspaces = yield* repo.workspaces
+    const files = A.prepend(
+      A.map(workspaces, (workspace) => repo.join(workspace.dir, "package.json")),
+      repo.join(repo.root, "package.json")
+    )
+    const perFile = yield* Effect.forEach(
+      files,
+      Effect.fnUntraced(function* (absolute): Effect.fn.Return<ReadonlyArray<Ask>, RepoError> {
+        const text = yield* repo.text(absolute)
+        return asksIn(repo.relative(absolute, repo.root))(text)
+      }),
+      { concurrency: 1 }
+    )
+    const asks = A.flatten(perFile)
 
-  const configFile = repo.join(repo.root, ".syncpackrc.json")
-  const hasConfig = yield* repo.exists(configFile)
-  const configText = hasConfig ? yield* repo.text(configFile) : "{}"
-  const config = yield* decodeJsonc(SyncpackFile)(".syncpackrc.json", configText)
-  const holds = A.flatMap(config.updateGroups ?? [], (group, index) =>
-    group.isIgnored === true
-      ? A.map(group.dependencies ?? [], (pattern): Hold => ({
-          pattern,
-          ...heldBecause(group.label ?? "held in .syncpackrc.json, with no reason written"),
-          group: index
-        }))
-      : []
-  )
+    const configFile = repo.join(repo.root, ".syncpackrc.json")
+    const hasConfig = yield* repo.exists(configFile)
+    const configText = hasConfig ? yield* repo.text(configFile) : "{}"
+    const config = yield* decodeJsonc(SyncpackFile)(".syncpackrc.json", configText)
+    const holds = A.flatMap(config.updateGroups ?? [], (group, index) =>
+      group.isIgnored === true
+        ? A.map(group.dependencies ?? [], (pattern): Hold => ({
+            pattern,
+            ...heldBecause(group.label ?? "held in .syncpackrc.json, with no reason written"),
+            group: index
+          }))
+        : []
+    )
 
-  const names = toAsk(asks)
-  const answers = yield* Effect.forEach(
-    names,
-    (name) => Effect.map(packages.newest(name), (newest) => O.map(newest, (version) => [name, version] as const)),
-    { concurrency: 8 }
-  )
-  const known = A.getSomes(answers)
-  if (names.length > 0 && known.length === 0) {
-    return yield* RepoError.make({
-      path: "bun info",
-      message: `deps:update could not learn the newest version of any of the ${names.length} dependencies it asked about: \`bun info <name> version\` answered for none. Is the registry reachable? Nothing was written`
-    })
-  }
-  const patches = yield* readPatches()
-  const patched = A.flatMap(patches.sets, (set) =>
-    O.match(headerOf(set), {
-      onNone: () => A.empty<PatchedDependency>(),
-      onSome: (header) =>
-        isKeptFile(header.appliesTo)
-          ? []
-          : [{ name: header.package, appliesTo: header.appliesTo, folder: `${patchesFolder}/${set.name}` }]
-    })
-  )
-  const unread = A.flatMap(patches.sets, (set) => (O.isNone(headerOf(set)) ? [`${patchesFolder}/${set.name}`] : []))
-  const plan = depsPlan({ asks, holds, patched, unread, latest: R.fromEntries(known), written: mode === "write" })
-  if (mode !== "write" || plan.drifts.length === 0) return plan.findings
-
-  // Every file is written before the one install, so the lockfile is made from what the files finally say: the
-  // moves, then what version-sync brings along (the scratchpad, the documents, the pins in code). What each held
-  // before is kept, and if the install fails all of it goes back, the lockfile too: a second run then finds the same
-  // moves, not a tree half moved.
-  const kept = MutableHashMap.empty<string, string>()
-  const keep = Effect.fn("Deps.keep")(function* (file: string) {
-    const absolute = repo.join(repo.root, file)
-    if (MutableHashMap.has(kept, absolute) || !(yield* repo.exists(absolute))) return
-    const text = yield* repo.text(absolute)
-    MutableHashMap.set(kept, absolute, text)
-  })
-  yield* keep("bun.lock")
-  yield* Effect.forEach(plan.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
-  yield* settle(
-    { command: "deps:update", repair: "bun run deps:update", mode },
-    Plan.make({ checked: asks.length, drifts: plan.drifts, problems: [] })
-  )
-  const following = yield* versionSyncPlan()
-  yield* Effect.forEach(following.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
-  const synced = yield* settle(
-    { command: "version-sync", repair: "bun run version-sync -- --write", mode: "write" },
-    following
-  )
-  const install = yield* packages.install
-  if (install.code !== 0) {
-    yield* Effect.forEach(A.fromIterable(kept), ([absolute, text]) => repo.write(absolute, text), {
-      concurrency: 1,
-      discard: true
-    })
-    const lines = Str.split("\n")(install.output)
-    return A.append<DepsFinding, DepsFinding>(
-      plan.findings,
-      DepsFinding.cases.InstallFailed.make({
-        files: MutableHashMap.size(kept),
-        output: A.join(A.takeRight(lines, 12), "\n")
+    const names = toAsk(asks)
+    const answers = yield* Effect.forEach(
+      names,
+      (name) => Effect.map(packages.newest(name), (newest) => O.map(newest, (version) => [name, version] as const)),
+      { concurrency: 8 }
+    )
+    const known = A.getSomes(answers)
+    if (names.length > 0 && known.length === 0) {
+      return yield* RepoError.make({
+        path: "bun info",
+        message: `deps:update could not learn the newest version of any of the ${names.length} dependencies it asked about: \`bun info <name> version\` answered for none. Is the registry reachable? Nothing was written`
+      })
+    }
+    const patches = yield* readPatches()
+    const patched = A.flatMap(patches.sets, (set) =>
+      O.match(headerOf(set), {
+        onNone: () => A.empty<PatchedDependency>(),
+        onSome: (header) =>
+          isKeptFile(header.appliesTo)
+            ? []
+            : [{ name: header.package, appliesTo: header.appliesTo, folder: `${patchesFolder}/${set.name}` }]
       })
     )
-  }
-  return A.flatten<ReadonlyArray<ReadonlyArray<DepsFinding>>>([
-    plan.findings,
-    A.map(synced, (finding: SyncFinding) => DepsFinding.cases.Synced.make({ line: syncSentence(finding) })),
-    [DepsFinding.cases.Installed.make({})]
-  ])
-})
+    const unread = A.flatMap(patches.sets, (set) => (O.isNone(headerOf(set)) ? [`${patchesFolder}/${set.name}`] : []))
+    const plan = depsPlan({ asks, holds, patched, unread, latest: R.fromEntries(known), written: mode === "write" })
+    if (mode !== "write" || plan.drifts.length === 0) return plan.findings
+
+    // Every file is written before the one install, so the lockfile is made from what the files finally say: the
+    // moves, then what version-sync brings along (the scratchpad, the documents, the pins in code). What each held
+    // before is kept, and if the install fails all of it goes back, the lockfile too: a second run then finds the same
+    // moves, not a tree half moved.
+    const kept = MutableHashMap.empty<string, string>()
+    const keep = Effect.fn("Deps.keep")(function* (file: string): Effect.fn.Return<void, RepoError> {
+      const absolute = repo.join(repo.root, file)
+      if (MutableHashMap.has(kept, absolute) || !(yield* repo.exists(absolute))) return
+      const text = yield* repo.text(absolute)
+      MutableHashMap.set(kept, absolute, text)
+    })
+    yield* keep("bun.lock")
+    yield* Effect.forEach(plan.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
+    yield* settle(
+      { command: "deps:update", repair: "bun run deps:update", mode },
+      Plan.make({ checked: asks.length, drifts: plan.drifts, problems: [] })
+    )
+    const following = yield* versionSyncPlan()
+    yield* Effect.forEach(following.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
+    const synced = yield* settle(
+      { command: "version-sync", repair: "bun run version-sync -- --write", mode: "write" },
+      following
+    )
+    const install = yield* packages.install
+    if (install.code !== 0) {
+      yield* Effect.forEach(A.fromIterable(kept), ([absolute, text]) => repo.write(absolute, text), {
+        concurrency: 1,
+        discard: true
+      })
+      const lines = Str.split("\n")(install.output)
+      return A.append<DepsFinding, DepsFinding>(
+        plan.findings,
+        DepsFinding.cases.InstallFailed.make({
+          files: MutableHashMap.size(kept),
+          output: A.join(A.takeRight(lines, 12), "\n")
+        })
+      )
+    }
+    return A.flatten<ReadonlyArray<ReadonlyArray<DepsFinding>>>([
+      plan.findings,
+      A.map(synced, (finding: SyncFinding) => DepsFinding.cases.Synced.make({ line: syncSentence(finding) })),
+      [DepsFinding.cases.Installed.make({})]
+    ])
+  })
+)

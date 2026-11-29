@@ -230,7 +230,9 @@ interface Step {
  *
  * @category rules
  */
-export const okf = Effect.fn("Okf.okf")(function* (verbose: boolean) {
+export const okf = Effect.fn("Okf.okf")(function* (
+  verbose: boolean
+): Effect.fn.Return<ReadonlyArray<OkfFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const validator = repo.join(repo.root, ".agents/skills/okf-open-knowledge-format/scripts/validate.sh")
   if (!(yield* repo.exists(validator))) {

@@ -6,6 +6,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Entry } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -45,7 +46,9 @@ const diagnostic = (text: string) =>
     ))
 
 /** Reads the newest record, or an explicitly selected fresh record, and gathers failures without reading passing logs. */
-export const checkSummary = Effect.fn("Check.summary")(function* (run?: string) {
+export const checkSummary = Effect.fn("Check.summary")(function* (
+  run?: string
+): Effect.fn.Return<ReadonlyArray<CheckFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const runs = yield* checkRuns
   const selected = run === undefined ? O.map(A.head(runs), (entry) => entry.path) : O.some(run)
@@ -57,7 +60,7 @@ export const checkSummary = Effect.fn("Check.summary")(function* (run?: string) 
     .pipe(Effect.flatMap((exists) => (exists ? repo.json(S.Array(TurboLogLine))(companion) : Effect.succeed([]))))
   const failures = yield* Effect.forEach(
     record.tasks,
-    Effect.fnUntraced(function* (task) {
+    Effect.fnUntraced(function* (task): Effect.fn.Return<ReadonlyArray<CheckFinding>> {
       if (O.isNone(task.execution) || task.execution.value.exitCode === 0) return A.empty<CheckFinding>()
       // What this run printed for the task comes first. A task turbo never caches keeps a log file from an earlier
       // run, or none, so its file is read only when the run's own log holds nothing for it.

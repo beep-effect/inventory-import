@@ -247,11 +247,13 @@ const merge = (all: ReadonlyArray<Checked>): Checked => ({
  *
  * @category rules
  */
-export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (source: O.Option<string>) {
+export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
+  source: O.Option<string>
+): Effect.fn.Return<ReadonlyArray<VendorCheckFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const manifestsUnder: (dir: string) => Effect.Effect<ReadonlyArray<string>, RepoError> = Effect.fn(
     "VendorCheck.manifestsUnder"
-  )(function* (dir: string) {
+  )(function* (dir: string): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
     const entries = yield* repo.entries(dir)
     const nested = yield* Effect.forEach(
       A.filter(entries, (entry) => entry.name !== "node_modules" && !Str.startsWith(".")(entry.name)),
@@ -267,7 +269,7 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (sourc
 
   const perPackage = yield* Effect.forEach(
     manifests,
-    Effect.fnUntraced(function* (manifestPath) {
+    Effect.fnUntraced(function* (manifestPath): Effect.fn.Return<Checked, RepoError> {
       const dir = repo.dirname(manifestPath)
       const where = repo.relative(dir, repo.root)
       const manifest = yield* repo.json(VendorRecord)(manifestPath)
@@ -278,7 +280,7 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (sourc
         manifest.local
       )
 
-      const checkFile = Effect.fnUntraced(function* (entry: VendorFile) {
+      const checkFile = Effect.fnUntraced(function* (entry: VendorFile): Effect.fn.Return<Checked, RepoError> {
         const name = `${where}/${entry.path}`
         const file = repo.join(dir, entry.path)
         if (!(yield* repo.exists(file))) return problem(VendorCheckFinding.cases.Missing.make({ file: name }))
