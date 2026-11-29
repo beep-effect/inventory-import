@@ -21,8 +21,16 @@ import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
+import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
-import { emptyChecks, emptyChecksSentence, moduleHeaders, moduleHeadersSentence } from "./IdiomRules.check.ts"
+import {
+  emptyChecks,
+  emptyChecksSentence,
+  moduleHeaders,
+  moduleHeadersSentence,
+  nativeArrays,
+  nativeArraysSentence
+} from "./IdiomRules.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
@@ -82,6 +90,15 @@ export const screensCommand = Command.make("screens", {}, () => Effect.flatMap(s
 export const deprecatedApisCommand = Command.make("deprecated-apis", {}, () =>
   Effect.flatMap(deprecatedApis(), emit(deprecatedApisSentence))
 ).pipe(Command.withDescription("No deprecated API is used, in any code file git would commit outside .agents"))
+
+/** `laws fallow-projects`: every TypeScript project that compiles files is named for fallow's type-aware pass. */
+export const fallowProjectsCommand = Command.make("fallow-projects", {}, () =>
+  Effect.flatMap(fallowProjects(), emit(fallowProjectsSentence))
+).pipe(
+  Command.withDescription(
+    "Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else"
+  )
+)
 
 /** `laws keys`: no key-shaped string in any file git would commit. */
 export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(), emit(keysSentence))).pipe(
@@ -235,6 +252,18 @@ export const moduleHeadersCommand = Command.make("module-headers", { files }, (f
   )
 )
 
+/**
+ * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
+ * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
+ */
+export const nativeArraysCommand = Command.make("native-arrays", { files }, (flags) =>
+  Effect.flatMap(nativeArrays(flags.files), emit(nativeArraysSentence))
+).pipe(
+  Command.withDescription(
+    "Every .includes, .slice, .at, .indexOf, .lastIndexOf, .sort, .reverse, .concat and Array.from is an effect/Array call"
+  )
+)
+
 /** `laws service-shape`: a service's shape is a named interface, and its layers name each member (R1). */
 export const serviceShapeCommand = Command.make("service-shape", {}, () =>
   Effect.flatMap(serviceShapes, emit(serviceShapeSentence))
@@ -314,12 +343,14 @@ export const lawsCommand = Command.make("laws").pipe(
     emptyChecksCommand,
     encodedCommand,
     exportsCommand,
+    fallowProjectsCommand,
     fastRefreshCommand,
     fnReturnCommand,
     keysCommand,
     lowerCommand,
     modelInputsCommand,
     moduleHeadersCommand,
+    nativeArraysCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,

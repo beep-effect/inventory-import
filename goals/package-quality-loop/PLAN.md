@@ -10,8 +10,8 @@ from: goals/quality
 [SPEC](SPEC.md) holds the objective, acceptance and the decisions of 2026-11-29. Status is one of `todo`, `waiting`,
 `doing`, `done`.
 
-**Current blocker:** Benjamin's merges of pull requests 139 (the idiom sweep) and 133 (atoms batch 4). The loop starts
-from `main` after both, by his answer 1.
+**Current blocker:** none. Pull requests 133 and 139 merged on 2026-11-29 (Benjamin asked for both, with this goal's
+packet, 145); the loop runs from `main` at 4e9f426d.
 
 ## Step 0: where `main` stands
 

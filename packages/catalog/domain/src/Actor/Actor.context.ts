@@ -24,14 +24,25 @@ const IdText = S.String.check(S.isMaxLength(64))
  * context, not a second request context, because the prover reads it here and does not read `Effect.serviceOption`
  * of an optional context (research 10).
  */
-export const Actor = S.Struct({
-  organizationId: IdText.pipe(S.annotateKey({ description: "The organization the person acts in" })),
-  memberId: IdText.pipe(S.annotateKey({ description: "Who this is: people are told apart by this id" })),
-  role: Role.pipe(S.annotateKey({ description: "What they may do there: a viewer changes nothing" })),
-  agent: AgentRun.pipe(absentAsNone({ description: "The agent acting for them, when one is, and the most it may do" }))
-}).annotate({ description: "The person a command of the catalog's model acts as" })
-/** The decoded value of `Actor`. */
-export type Actor = typeof Actor.Type
+export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: IdText.pipe(S.annotateKey({ description: "The organization the person acts in" })),
+    memberId: IdText.pipe(S.annotateKey({ description: "Who this is: people are told apart by this id" })),
+    role: Role.pipe(S.annotateKey({ description: "What they may do there: a viewer changes nothing" })),
+    agent: AgentRun.pipe(
+      absentAsNone({ description: "The agent acting for them, when one is, and the most it may do" })
+    )
+  }).annotate({ description: "The person a command of the catalog's model acts as" })
+) {}
+/** `Actor` on the wire. */
+export declare namespace Actor {
+  export interface Encoded {
+    readonly organizationId: string
+    readonly memberId: string
+    readonly role: Role.Encoded
+    readonly agent?: AgentRun.Encoded
+  }
+}
 
 /** The person asking, provided around every command by the session, and in a story by `Story.provide`. */
 export class CurrentActor extends Domain.RequestContext<CurrentActor>()(

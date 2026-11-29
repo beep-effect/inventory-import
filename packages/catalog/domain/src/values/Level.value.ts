@@ -74,6 +74,21 @@ export class Level extends S.Opaque<Level, { readonly brand: unique symbol }>()(
     labelSize: S.Int.pipe(S.annotateKey({ description: "How long `label` is" }))
   }).annotate({ description: "One decision as a row keeps it under the current one" })
 ) {}
+/** `Level` on the wire. */
+export declare namespace Level {
+  export interface Encoded {
+    readonly change: number
+    readonly by: string
+    readonly step: string
+    readonly flags: string
+    readonly madeOn: number
+    readonly label: string
+    readonly bySize: number
+    readonly stepSize: number
+    readonly flagsSize: number
+    readonly labelSize: number
+  }
+}
 
 /**
  * No decision: what lies under a row's first one.

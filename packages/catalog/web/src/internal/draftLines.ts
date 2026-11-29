@@ -1,6 +1,6 @@
 /**
  * The lines of a draft: the one rule (`lined`) that draws every row's line after anything happens.
- * Its package's own: `step` in `Draft.state.ts` runs it after every event.
+ * Its package's own: `step` in `Draft.rules.ts` runs it after every event.
  *
  * @packageDocumentation
  */
@@ -18,6 +18,7 @@ import {
   isHeld,
   knownOf,
   knows,
+  overBound,
   ownSide,
   putLine,
   putUnsent,
@@ -25,7 +26,6 @@ import {
   standsOver
 } from "./draftHolds.ts"
 import type { Book } from "./draftHolds.ts"
-import { overBound } from "./draftSaves.ts"
 
 // -- The lines -------------------------------------------------------------------------------------------------------
 

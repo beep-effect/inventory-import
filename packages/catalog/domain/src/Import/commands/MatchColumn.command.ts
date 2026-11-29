@@ -5,10 +5,13 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { commandText } from "../../CommandText.rules.ts"
 import { Columns } from "../values/Columns.value.ts"
+import { ColumnsText } from "../values/FieldColumns.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import * as ColumnMatched from "../events/ColumnMatched.event.ts"
 import {
@@ -34,7 +37,7 @@ export class Command extends Domain.Command(
   "MatchColumn",
   {
     middleware: [Session],
-    input: { importId: ImportKey, columns: Columns, saw: S.Int, opening: S.Int },
+    input: { importId: ImportKey, columns: Columns.pipe(commandText(ColumnsText)), saw: S.Int, opening: S.Int },
     events: [ColumnMatched.Event],
     rejects: [NotPermitted, ImportNotFound, NotOpen, ConfirmedSince, MatchedSince]
   },
@@ -58,23 +61,51 @@ export class Command extends Domain.Command(
  * @category behavior
  * @since 0.0.0
  */
-export const decide = Effect.fn("Import.MatchColumn")(function* (s: ImportState.State, cmd: Command) {
-  const actor = yield* CurrentActor
-  if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-  if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
-    return yield* ImportNotFound.make({ reason: NoImportThere })
-  }
-  if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})
-  if (cmd.opening !== s.confirms) return yield* ConfirmedSince.make({})
-  if (cmd.saw !== s.matching) return yield* MatchedSince.make({ matching: s.matching })
-  // Every field reads this already, by its heading or by hand: nothing is recorded, and nothing is taken back.
-  if (s.columns === cmd.columns) return []
-  return [
-    ColumnMatched.Event.make({
-      change: s.changes + 1,
-      matching: s.matching + 1,
-      columns: cmd.columns,
-      by: actor.memberId
-    })
-  ]
-})
+export const decide: {
+  (
+    cmd: Command
+  ): (
+    self: ImportState.State
+  ) => Effect.Effect<
+    ReadonlyArray<ColumnMatched.Event>,
+    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted,
+    CurrentActor
+  >
+  (
+    self: ImportState.State,
+    cmd: Command
+  ): Effect.Effect<
+    ReadonlyArray<ColumnMatched.Event>,
+    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted,
+    CurrentActor
+  >
+} = dual(
+  2,
+  Effect.fn("Import.MatchColumn")(function* (
+    s: ImportState.State,
+    cmd: Command
+  ): Effect.fn.Return<
+    ReadonlyArray<ColumnMatched.Event>,
+    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted,
+    CurrentActor
+  > {
+    const actor = yield* CurrentActor
+    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
+    if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
+      return yield* ImportNotFound.make({ reason: NoImportThere })
+    }
+    if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})
+    if (cmd.opening !== s.confirms) return yield* ConfirmedSince.make({})
+    if (cmd.saw !== s.matching) return yield* MatchedSince.make({ matching: s.matching })
+    // Every field reads this already, by its heading or by hand: nothing is recorded, and nothing is taken back.
+    if (s.columns === cmd.columns) return []
+    return [
+      ColumnMatched.Event.make({
+        change: s.changes + 1,
+        matching: s.matching + 1,
+        columns: cmd.columns,
+        by: actor.memberId
+      })
+    ]
+  })
+)

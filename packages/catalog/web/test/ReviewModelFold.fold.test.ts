@@ -19,8 +19,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
-import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
-import type { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
@@ -93,7 +92,7 @@ const reviewColumns: ReadonlyArray<ReviewColumn> = []
 type Patch = ReviewFold.Patch
 type Part = ReviewFold.Part
 type GroupUnit = ReviewFold.GroupUnit
-const { Patch, GroupPatches, GroupRows } = ReviewFold
+const { Patch, GroupPatches, GroupRows, GroupUnit, Part } = ReviewFold
 const samePatch = S.toEquivalence(Patch)
 
 const undecided = ReviewDecision.make({})
@@ -146,10 +145,11 @@ interface Instances {
   readonly groups: ReadonlyArray<GroupUnit>
 }
 /** The same instances as the model's fold takes them. */
-const asModel = (instances: Instances): ReviewFold.Instances => ({
-  own: R.map(instances.own, (own) => ({ change: own.change, decision: toServer(own.decision) })),
-  groups: instances.groups
-})
+const asModel = (instances: Instances): ReviewFold.Instances =>
+  ReviewFold.Instances.make({
+    own: R.map(instances.own, (own) => ({ change: own.change, decision: toServer(own.decision) })),
+    groups: instances.groups
+  })
 
 /** What one row reads as, by the model's fold. */
 const foldRow = (instances: Instances, row: string): O.Option<ReviewDecision> =>
@@ -214,7 +214,10 @@ const patchesFor = (input: {
         A.findFirst(waitingGroups({ kind: O.none(), views: input.views }), (group) => group.id === groupId),
         (group) =>
           each(
-            A.filter(group.rowIds, (row) => except?.includes(row) !== true),
+            A.filter(
+              group.rowIds,
+              (row) => !O.exists(O.fromUndefinedOr(except), (excluded) => A.contains(excluded, row))
+            ),
             accept
           )
       ),
@@ -223,7 +226,10 @@ const patchesFor = (input: {
         A.findFirst(waitingGroups({ kind: O.none(), views: input.views }), (group) => group.id === groupId),
         (group) =>
           each(
-            A.filter(group.rowIds, (row) => except?.includes(row) !== true),
+            A.filter(
+              group.rowIds,
+              (row) => !O.exists(O.fromUndefinedOr(except), (excluded) => A.contains(excluded, row))
+            ),
             (view) => {
               const fix = O.flatMap(view.problem, (problem) => problem.fix)
               if (O.exists(fix, (fix) => value === fix.to)) return accept(view)
@@ -295,9 +301,11 @@ const partsOf = (unit: Unit): ReadonlyArray<Part> =>
     O.match(
       A.findFirstIndex(parts, (part) => samePatch(part.patch, written.patch)),
       {
-        onNone: () => A.append(parts, { patch: written.patch, rows: [written.row] }),
+        onNone: () => A.append(parts, Part.make({ patch: written.patch, rows: [written.row] })),
         onSome: (at) =>
-          A.map(parts, (part, index) => (index === at ? { ...part, rows: A.append(part.rows, written.row) } : part))
+          A.map(parts, (part, index) =>
+            index === at ? Part.make({ ...part, rows: A.append(part.rows, written.row) }) : part
+          )
       }
     )
   )
@@ -327,8 +335,8 @@ const story = Story.make(Catalog, {
   layer: CatalogHandlers.pipe(Layer.provide(NobodyAsked), Layer.provide(itemRowsMemory), Layer.provide(draftRowsMemory))
 })
 type Step = Parameters<typeof story>[number]
-const dana: Actor = { organizationId: "org_prairie", memberId: "mem_dana", role: "editor", agent: O.none() }
-const ana: Actor = { organizationId: "org_prairie", memberId: "mem_ana", role: "editor", agent: O.none() }
+const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "mem_dana", role: "editor", agent: O.none() })
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "mem_ana", role: "editor", agent: O.none() })
 
 /** Every decided row's decision as the text the model holds: the flags the contract's `RowDecision` is stored as. */
 const Texts = S.Record(S.String, S.fromJsonString(RowDecision))
@@ -903,7 +911,13 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
         GroupCounted.Event.make({ change, step, rows: count, label: "group", by: actor.memberId, top: change })
       )
     )
-    groups = A.append(groups, { step, change, by: actor.memberId, under: topGroup, undoneAt: 0, count, parts })
+    groups = A.append(groups, {
+      ...GroupUnit.make({ change, undoneAt: 0, parts }),
+      step,
+      by: actor.memberId,
+      under: topGroup,
+      count
+    })
     topGroup = change
     lastGroup = change
     touchedGroups = A.append(touchedGroups, step)
@@ -1092,8 +1106,8 @@ const decoded = Effect.fnUntraced(function* (reading: Reading) {
       if (!GroupState.guards.Decided(state)) return O.none<GroupUnit>()
       const patches = yield* S.decodeEffect(GroupPatches)(state.patch)
       const rows = yield* S.decodeEffect(GroupRows)(state.rows)
-      const parts = A.zipWith(patches, rows, (patch, named): Part => ({ patch, rows: named }))
-      return O.some<GroupUnit>({ change: state.change, undoneAt: state.undoneAt, parts })
+      const parts = A.zipWith(patches, rows, (patch, named): Part => Part.make({ patch, rows: named }))
+      return O.some<GroupUnit>(GroupUnit.make({ change: state.change, undoneAt: state.undoneAt, parts }))
     }, Effect.orDie),
     { concurrency: 1 }
   )
@@ -1463,11 +1477,8 @@ const flagsOf = (decisions: Readonly<Record<string, ReviewDecision>>) => R.map(d
 const typedSku = ReviewDecision.make({ edits: { sku: "HB-8" } })
 const typeUom = (value: string) => Patch.cases.edit.make({ kind: "edit", column: "uom", value })
 const acceptUom = Patch.cases.accept.make({ kind: "accept", column: "uom", lift: false })
-const groupOf = (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit => ({
-  change,
-  undoneAt,
-  parts
-})
+const groupOf = (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit =>
+  GroupUnit.make({ change, undoneAt, parts })
 
 it("the fold: a row's own decision is what it reads as when no group is over it", () => {
   const instances: Instances = { own: { "row-1": { change: 3, decision: typedSku } }, groups: [] }
@@ -1477,7 +1488,7 @@ it("the fold: a row's own decision is what it reads as when no group is over it"
 it("the fold: a group in force over a row applies its patch, to a row with no decision of its own too", () => {
   const instances: Instances = {
     own: { "row-1": { change: 3, decision: typedSku } },
-    groups: [groupOf(5, [{ patch: acceptUom, rows: ["row-1", "row-2"] }], 0)]
+    groups: [groupOf(5, [Part.make({ patch: acceptUom, rows: ["row-1", "row-2"] })], 0)]
   }
   expect(flagsOf(fold(instances))).toEqual({
     "row-1": { accepted: ["uom"], edits: { sku: "HB-8" } },
@@ -1488,7 +1499,7 @@ it("the fold: a group in force over a row applies its patch, to a row with no de
 it("the fold: a group taken back gives no row anything", () => {
   const instances: Instances = {
     own: { "row-1": { change: 3, decision: typedSku } },
-    groups: [groupOf(5, [{ patch: acceptUom, rows: ["row-1", "row-2"] }], 6)]
+    groups: [groupOf(5, [Part.make({ patch: acceptUom, rows: ["row-1", "row-2"] })], 6)]
   }
   expect(flagsOf(fold(instances))).toEqual({ "row-1": { edits: { sku: "HB-8" } } })
 })
@@ -1496,14 +1507,14 @@ it("the fold: a group taken back gives no row anything", () => {
 it("the fold: a row decided after a group keeps its whole decision; the group stays on its other rows", () => {
   const instances: Instances = {
     own: { "row-1": { change: 7, decision: ReviewDecision.make({ edits: { uom: "KG" } }) } },
-    groups: [groupOf(5, [{ patch: typeUom("EA"), rows: ["row-1", "row-2"] }], 0)]
+    groups: [groupOf(5, [Part.make({ patch: typeUom("EA"), rows: ["row-1", "row-2"] })], 0)]
   }
   expect(flagsOf(fold(instances))).toEqual({ "row-1": { edits: { uom: "KG" } }, "row-2": { edits: { uom: "EA" } } })
 })
 
 it("the fold: of two groups over a row the later is laid over the earlier, and its undo uncovers the earlier", () => {
-  const earlier = groupOf(5, [{ patch: typeUom("EA"), rows: ["row-1"] }], 0)
-  const later = (undoneAt: number) => groupOf(8, [{ patch: typeUom("KG"), rows: ["row-1"] }], undoneAt)
+  const earlier = groupOf(5, [Part.make({ patch: typeUom("EA"), rows: ["row-1"] })], 0)
+  const later = (undoneAt: number) => groupOf(8, [Part.make({ patch: typeUom("KG"), rows: ["row-1"] })], undoneAt)
   // Listed out of order on purpose: the fold orders groups by their number, not by how they are read back.
   expect(flagsOf(fold({ own: {}, groups: [later(0), earlier] }))).toEqual({ "row-1": { edits: { uom: "KG" } } })
   expect(flagsOf(fold({ own: {}, groups: [later(9), earlier] }))).toEqual({ "row-1": { edits: { uom: "EA" } } })

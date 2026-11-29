@@ -1,0 +1,217 @@
+/**
+ * Every TypeScript project that compiles files is named in `typeAware.projects` of `.fallowrc.jsonc`, and the list
+ * names nothing else (goals/fallow, decision 9). fallow takes the list as plain paths, not globs, and it counts a
+ * candidate in a file no listed project holds as `no-project`, which fails nothing: without this law a new package's
+ * tsconfig would take its files out of the type-aware pass in silence.
+ *
+ * A project is a `tsconfig.json` or `tsconfig.<name>.json` git would commit. It compiles nothing when it is a profile
+ * the others extend (`tsconfig.base.json`) or when it only references other projects (`"files": []` and no
+ * `include`). One in a folder fallow's own `ignorePatterns` leaves out (`<folder>/**`) is not fallow's to check.
+ *
+ * @packageDocumentation
+ */
+import { $RepoCliId } from "@beep/identity/packages"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
+import { decodeJsonc } from "../../Sync.rules.ts"
+
+const $I = $RepoCliId.create("commands/Laws/FallowProjects.rules")
+
+const configFile = ".fallowrc.jsonc"
+
+/**
+ * The parts of `.fallowrc.jsonc` this law reads.
+ *
+ * @category schemas
+ */
+export class FallowConfig extends S.Class<FallowConfig, { readonly brand: unique symbol }>($I`FallowConfig`)(
+  {
+    ignorePatterns: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The paths fallow leaves out, as globs from the root" }),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    ),
+    typeAware: S.Struct({
+      projects: S.Array(S.String).pipe(
+        S.annotateKey({ description: "The tsconfig files the type-aware pass checks, each a path from the root" }),
+        S.withDecodingDefaultTypeKey(Effect.succeed([]))
+      )
+    }).pipe(
+      S.annotateKey({ description: "How fallow's type-aware pass is run" }),
+      S.withDecodingDefaultTypeKey(Effect.succeed({ projects: [] }))
+    )
+  },
+  $I.annote("FallowConfig", {
+    description: "The folders fallow leaves out and the projects its type-aware pass checks"
+  })
+) {}
+
+/** `FallowConfig` as the file writes it. */
+export declare namespace FallowConfig {
+  export interface Encoded {
+    readonly ignorePatterns?: ReadonlyArray<string>
+    readonly typeAware?: { readonly projects?: ReadonlyArray<string> }
+  }
+}
+
+/**
+ * The parts of a tsconfig that say whether it compiles files of its own.
+ *
+ * @category schemas
+ */
+export class ProjectFiles extends S.Class<ProjectFiles, { readonly brand: unique symbol }>($I`ProjectFiles`)(
+  {
+    files: S.String.pipe(
+      S.Array,
+      S.OptionFromOptionalKey,
+      S.annotateKey({ description: "The files it names; an empty list with no include names only its references" })
+    ),
+    include: S.String.pipe(
+      S.Array,
+      S.OptionFromOptionalKey,
+      S.annotateKey({ description: "The globs of the files it compiles" })
+    )
+  },
+  $I.annote("ProjectFiles", { description: "Which files a tsconfig compiles, as far as telling it compiles none" })
+) {}
+
+/** `ProjectFiles` as a tsconfig writes it. */
+export declare namespace ProjectFiles {
+  export interface Encoded {
+    readonly files?: ReadonlyArray<string>
+    readonly include?: ReadonlyArray<string>
+  }
+}
+
+/**
+ * What `laws fallow-projects` finds: every project that compiles files named, or a refusal and each one wrong.
+ *
+ * @category schemas
+ */
+export const FallowProjectsFinding = S.TaggedUnion({
+  Named: {
+    count: S.Int.pipe(S.annotateKey({ description: "How many projects compile files, each named in the list" }))
+  },
+  Refused: {},
+  Unlisted: { why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" })) },
+  Missing: {
+    config: S.String.pipe(S.annotateKey({ description: "The tsconfig that compiles files, from the root" }))
+  },
+  Unknown: {
+    config: S.String.pipe(S.annotateKey({ description: "The path the list names, from the root" }))
+  }
+}).pipe(
+  $I.annoteSchema("FallowProjectsFinding", {
+    description: "Every TypeScript project that compiles files named for fallow's type-aware pass, or what is wrong"
+  })
+)
+
+/**
+ * The decoded value of `FallowProjectsFinding`.
+ *
+ * @category models
+ */
+export type FallowProjectsFinding = typeof FallowProjectsFinding.Type
+/** `FallowProjectsFinding` encoded. */
+export declare namespace FallowProjectsFinding {
+  export type Encoded =
+    | { readonly _tag: "Named"; readonly count: number }
+    | { readonly _tag: "Refused" }
+    | { readonly _tag: "Unlisted"; readonly why: string }
+    | { readonly _tag: "Missing"; readonly config: string }
+    | { readonly _tag: "Unknown"; readonly config: string }
+}
+
+/**
+ * The line each finding prints.
+ *
+ * @category rendering
+ */
+export const fallowProjectsSentence: (finding: FallowProjectsFinding) => Line = FallowProjectsFinding.match({
+  Named: ({ count }) =>
+    out(
+      `fallow-projects:check OK  the ${count} TypeScript projects that compile files are each named in typeAware.projects of ${configFile}`
+    ),
+  Refused: () => err(`fallow-projects:check FAIL  typeAware.projects in ${configFile}:`),
+  Unlisted: ({ why }) => err(`  git could not list the files: ${why}`),
+  Missing: ({ config }) =>
+    err(`  ${config} compiles files and is not named: add it, or the type-aware pass reports its files as no-project`),
+  Unknown: ({ config }) =>
+    err(`  ${config} is named and is no tsconfig git would commit that compiles files: take it out`)
+})
+
+const isProjectName = (file: string) => /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/.test(file)
+const isProfile = (file: string) => /(?:^|\/)tsconfig\.base\.json$/.test(file)
+
+// The folders `<folder>/**` patterns leave out, each with its closing slash.
+const ignoredFolders = (patterns: ReadonlyArray<string>) =>
+  A.getSomes(
+    A.map(patterns, (pattern) =>
+      O.fromNullishOr(/^(.+)\/\*\*$/.exec(pattern)).pipe(
+        O.flatMap((match) => O.fromNullishOr(match[1])),
+        O.map((folder) => `${folder}/`)
+      )
+    )
+  )
+
+const onlyReferences = (project: ProjectFiles) =>
+  O.exists(project.files, A.isReadonlyArrayEmpty) && O.isNone(project.include)
+
+/**
+ * Compares the projects git would commit that compile files with the list the type-aware pass reads.
+ *
+ * @category rules
+ */
+export const fallowProjects = Effect.fn("FallowProjects.fallowProjects")(function* (): Effect.fn.Return<
+  ReadonlyArray<FallowProjectsFinding>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const configText = yield* repo.text(repo.join(repo.root, configFile))
+  const config = yield* decodeJsonc(FallowConfig)(configFile, configText)
+  const named = config.typeAware.projects
+  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
+  if (git.code !== 0) {
+    return [
+      FallowProjectsFinding.cases.Refused.make({}),
+      FallowProjectsFinding.cases.Unlisted.make({ why: Str.trim(git.stderr) })
+    ]
+  }
+  const ignored = ignoredFolders(config.ignorePatterns)
+  const candidates = yield* Effect.filter(
+    A.filter(
+      Str.split("\0")(git.stdout),
+      (file) => isProjectName(file) && !isProfile(file) && !A.some(ignored, (folder) => Str.startsWith(folder)(file))
+    ),
+    (file) => repo.exists(repo.join(repo.root, file)),
+    { concurrency: 1 }
+  )
+  const compiling = yield* Effect.filter(
+    candidates,
+    (file) =>
+      repo.text(repo.join(repo.root, file)).pipe(
+        Effect.flatMap((text) => decodeJsonc(ProjectFiles)(file, text)),
+        Effect.map((project) => !onlyReferences(project))
+      ),
+    { concurrency: 1 }
+  )
+  const missing = A.map(
+    A.filter(compiling, (file) => !A.contains(named, file)),
+    (config) => FallowProjectsFinding.cases.Missing.make({ config })
+  )
+  const unknown = A.map(
+    A.filter(A.dedupe(named), (file) => !A.contains(compiling, file)),
+    (config) => FallowProjectsFinding.cases.Unknown.make({ config })
+  )
+  const problems = A.appendAll(missing, unknown)
+  return A.isArrayNonEmpty(problems)
+    ? A.prepend<FallowProjectsFinding, FallowProjectsFinding>(problems, FallowProjectsFinding.cases.Refused.make({}))
+    : A.of<FallowProjectsFinding>(FallowProjectsFinding.cases.Named.make({ count: compiling.length }))
+})
