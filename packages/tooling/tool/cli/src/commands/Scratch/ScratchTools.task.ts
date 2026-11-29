@@ -1,5 +1,9 @@
-// The tools the scratch commands start in the scratchpad: its type-check, the list of the files that reads, and its
-// install. A test gives its own of each.
+/**
+ * The tools the scratch commands start in the scratchpad: its type-check, the list of the files that reads, and its
+ * install. A test gives its own of each.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
