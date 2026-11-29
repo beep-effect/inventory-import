@@ -7,6 +7,7 @@
  */
 import { assertDefined, assertNone, assertSome } from "@effect/vitest/utils"
 import { describe, expect, it, layer } from "@effect/vitest"
+import * as Generated from "@effect/ai-openrouter/Generated"
 import * as AiError from "effect/ai/AiError"
 import * as LanguageModel from "effect/ai/LanguageModel"
 import * as Context from "effect/Context"
@@ -207,6 +208,26 @@ describe("a scripted model", () => {
           expect(S.is(ModelUnavailable)(error)).toBe(true)
           expect(error).toMatchObject({ trouble: "busy", retryable: true })
           expect(calls()).toBe(3)
+        })
+      )
+    })
+  }
+
+  for (const [retries, replies, attempts] of [
+    [0, [busy(), hello], 1],
+    [1, [busy(), busy(), hello], 2]
+  ] as const) {
+    const run = OpenRouterTest.scripted(replies, {
+      model,
+      fallbackModels: [],
+      policy: ModelPolicy.make({ retries, backoff: Duration.zero })
+    })
+    layer(run.layer)(`busy with a retry budget of ${retries}`, (it) => {
+      it.effect(`gives up as busy after ${attempts} attempt(s)`, () =>
+        Effect.gen(function* () {
+          const error = yield* failure
+          expect(error).toMatchObject({ trouble: "busy", retryable: true })
+          expect(run.calls()).toBe(attempts)
         })
       )
     })
@@ -444,29 +465,34 @@ describe("over OpenRouter's real client", () => {
   const syntheticKey = "synthetic-openrouter-key"
   const settings = OpenRouterSettings.make({
     model: ModelId.make("anthropic/claude-haiku-5.5"),
-    fallbackModels: [ModelId.make("google/gemini-3.8-flash")],
+    fallbackModels: [ModelId.make("openai/gpt-5.5"), ModelId.make("google/gemini-3.8-flash")],
     apiKey: O.some(Redacted.make(syntheticKey))
   })
   const json = { status: 200, headers: { "content-type": "application/json" } }
   const reportedModel = "google/gemini-3.8-flash-2026"
-  const choices = [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: hello.text } }]
+  const encodeCompletion = S.encodeEffect(S.fromJsonString(Generated.SendChatCompletionRequest200))
   const completion = (
-    costFields: { readonly cost?: number | null },
-    reportedChoices: ReadonlyArray<(typeof choices)[number]>
+    costFields: Pick<Generated.ChatUsage, "cost">,
+    choices: Generated.SendChatCompletionRequest200["choices"]
   ) =>
-    Response.json(
-      {
-        id: "gen-test",
-        object: "chat.completion",
-        created: 1,
-        model: reportedModel,
-        system_fingerprint: null,
-        choices: reportedChoices,
-        usage: { prompt_tokens: 12, completion_tokens: 5, total_tokens: 17, ...costFields }
-      },
+    new Response(
+      Effect.runSync(
+        encodeCompletion(
+          Generated.SendChatCompletionRequest200.make({
+            id: "gen-test",
+            object: "chat.completion",
+            created: 1,
+            model: reportedModel,
+            system_fingerprint: null,
+            choices,
+            usage: { prompt_tokens: 12, completion_tokens: 5, total_tokens: 17, ...costFields }
+          })
+        )
+      ),
       json
     )
-  const answer = (costFields: { readonly cost?: number | null }) => completion(costFields, choices)
+  const answer = (costFields: Pick<Generated.ChatUsage, "cost">) =>
+    completion(costFields, [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: hello.text } }])
   const requests = MutableRef.make<ReadonlyArray<{ readonly headers: Headers.Headers; readonly body: string }>>([])
 
   layer(
@@ -497,7 +523,7 @@ describe("over OpenRouter's real client", () => {
         expect(openRouter.status).toEqual({
           kind: "on",
           model: "anthropic/claude-haiku-5.5",
-          fallbackModels: ["google/gemini-3.8-flash"]
+          fallbackModels: ["openai/gpt-5.5", "google/gemini-3.8-flash"]
         })
         expect(got.value.greeting).toBe("Hello")
         expect(got.answered.usage.inputTokens).toBe(12)
@@ -510,7 +536,7 @@ describe("over OpenRouter's real client", () => {
         const body = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(first.body)
         expect(body).toMatchObject({
           model: "anthropic/claude-haiku-5.5",
-          models: ["anthropic/claude-haiku-5.5", "google/gemini-3.8-flash"],
+          models: ["anthropic/claude-haiku-5.5", "openai/gpt-5.5", "google/gemini-3.8-flash"],
           messages: [
             { role: "system", content: [{ type: "text", text: "Use a friendly tone." }] },
             { role: "user", content: "Say hello." }
@@ -578,10 +604,30 @@ describe("over OpenRouter's real client", () => {
     })
   }
 
-  for (const [name, key, message, forbiddenText] of [
-    ["a direct message", syntheticKey, `Rejected ${syntheticKey}. Repeated: ${syntheticKey}.`, syntheticKey],
-    ["metadata with a quote", 'synthetic-"quoted-key', "", 'synthetic-\\"quoted-key'],
-    ["metadata with a long key", `synthetic-long-key-${Str.repeat(500)("x")}`, "", "synthetic-long-key-"]
+  const longMessagePrefix = Str.repeat(265)("x")
+  for (const [name, key, message, forbiddenText, detail] of [
+    [
+      "a direct message",
+      syntheticKey,
+      `Rejected ${syntheticKey}. Repeated: ${syntheticKey}.`,
+      syntheticKey,
+      "AuthenticationError: Rejected [REDACTED]. Repeated: [REDACTED]."
+    ],
+    ["metadata with a quote", 'synthetic-"quoted-key', "", 'synthetic-\\"quoted-key', "AuthenticationError: HTTP 401"],
+    [
+      "metadata with a long key",
+      `synthetic-long-key-${Str.repeat(500)("x")}`,
+      "",
+      "synthetic-long-key-",
+      "AuthenticationError: HTTP 401"
+    ],
+    [
+      "a reflected key crossing the warning cutoff",
+      syntheticKey,
+      `${longMessagePrefix}${syntheticKey}${Str.repeat(40)("y")}`,
+      "synthetic-",
+      `AuthenticationError: ${longMessagePrefix}[REDACTED]yyyy`
+    ]
   ] as const) {
     const refusedCalls = MutableRef.make(0)
     const { warnings, logger } = captureWarnings()
@@ -613,9 +659,6 @@ describe("over OpenRouter's real client", () => {
           expect(entry.annotations["ai.detail"]).not.toContain(forbiddenText)
           const serialized = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(entries)
           expect(serialized).not.toContain(forbiddenText)
-          const detail = Str.isNonEmpty(message)
-            ? "AuthenticationError: Rejected [REDACTED]. Repeated: [REDACTED]."
-            : "AuthenticationError: HTTP 401"
           expect(entry).toMatchObject({
             message: "Model call failed",
             annotations: { "ai.detail": detail }
@@ -653,7 +696,8 @@ describe("over OpenRouter's real client", () => {
   for (const [status, trouble, retryable, attempts] of [
     [402, "refused", false, 1],
     [429, "busy", true, 3],
-    [400, "down", false, 1]
+    [400, "down", false, 1],
+    [408, "down", false, 1]
   ] as const) {
     const requests = MutableRef.make(0)
     layer(

@@ -86,7 +86,7 @@ export class OpenRouterTest {
           MutableRef.increment(count)
           const index = MutableRef.getAndIncrement(cursor)
           // Past the end of the script, the last reply plays again: a test that asks many times scripts it once.
-          const reply = A.get(replies, Math.min(index, replies.length - 1))
+          const reply = O.orElse(A.get(replies, index), () => A.last(replies))
           if (O.isNone(reply)) return yield* Effect.die("The script has no replies")
           if ("hang" in reply.value) return yield* Effect.never
           if ("text" in reply.value) {

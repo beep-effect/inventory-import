@@ -116,11 +116,17 @@ class AccessOn extends S.Opaque<AccessOn, { readonly brand: unique symbol }>()(
     kind: S.tag("on"),
     apiKey: S.Redacted(S.String).pipe(S.annotateKey({ description: "The OpenRouter key" })),
     ...onModelFields
-  }).pipe($I.annoteSchema("AccessOn", { description: "AI is on: the key, the model and its fallbacks" }))
+  }).pipe(
+    S.annotateKey({ description: "AI is on: the key, the model and its fallbacks" }),
+    $I.annoteSchema("AccessOn", { description: "AI is on: the key, the model and its fallbacks" })
+  )
 ) {}
 
 class AccessOff extends S.Opaque<AccessOff, { readonly brand: unique symbol }>()(
-  S.Struct(offFields).pipe($I.annoteSchema("AccessOff", { description: "AI is off, and why" }))
+  S.Struct(offFields).pipe(
+    S.annotateKey({ description: "AI is off, and why" }),
+    $I.annoteSchema("AccessOff", { description: "AI is off, and why" })
+  )
 ) {}
 
 /**
@@ -186,11 +192,17 @@ class StatusOn extends S.Opaque<StatusOn, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("on"),
     ...onModelFields
-  }).pipe($I.annoteSchema("StatusOn", { description: "AI is on: the model and its fallbacks" }))
+  }).pipe(
+    S.annotateKey({ description: "AI is on: the model and its fallbacks" }),
+    $I.annoteSchema("StatusOn", { description: "AI is on: the model and its fallbacks" })
+  )
 ) {}
 
 class StatusOff extends S.Opaque<StatusOff, { readonly brand: unique symbol }>()(
-  S.Struct(offFields).pipe($I.annoteSchema("StatusOff", { description: "AI is off, and why" }))
+  S.Struct(offFields).pipe(
+    S.annotateKey({ description: "AI is off, and why" }),
+    $I.annoteSchema("StatusOff", { description: "AI is off, and why" })
+  )
 ) {}
 
 /**
@@ -358,8 +370,6 @@ export declare namespace ModelPrompt {
   }
 }
 
-const TokenCount = S.Int.check(S.isGreaterThanOrEqualTo(0))
-
 const reportedTokenCount = (annotations: S.Annotations.Key<number | null | undefined>) =>
   S.NullishOr(S.Natural).pipe(
     S.annotateKey(annotations),
@@ -425,9 +435,9 @@ export declare namespace ReportedTokenTotals {
  */
 export class ModelUsage extends S.Opaque<ModelUsage, { readonly brand: unique symbol }>()(
   S.Struct({
-    inputTokens: TokenCount.pipe(S.annotateKey({ description: "Tokens sent" })),
-    outputTokens: TokenCount.pipe(S.annotateKey({ description: "Tokens answered" })),
-    costMicroUsd: TokenCount.pipe(
+    inputTokens: S.Natural.pipe(S.annotateKey({ description: "Tokens sent" })),
+    outputTokens: S.Natural.pipe(S.annotateKey({ description: "Tokens answered" })),
+    costMicroUsd: S.Natural.pipe(
       S.annotateKey({ description: "The cost in millionths of a dollar, when the provider reported it" }),
       S.OptionFromOptionalKey
     )

@@ -31,7 +31,7 @@ import {
   ReportedTokenTotals,
   troubleOf
 } from "../OpenRouter.schema.ts"
-import type { ModelPrompt } from "../OpenRouter.schema.ts"
+import type { ModelId, ModelPrompt } from "../OpenRouter.schema.ts"
 import { $OpenrouterId } from "./identity.ts"
 
 const $I = $OpenrouterId.create("internal/plan")
@@ -82,14 +82,17 @@ class AttemptTimedOut extends S.TaggedError<AttemptTimedOut, { readonly brand: u
   $I.annote("AttemptTimedOut", { description: "One model attempt exhausted its allotted time" })
 ) {}
 
+/** Internal attempt error schemas used by the schema properties. */
+export const attemptCodecs = { timedOut: AttemptTimedOut }
+
 /**
  * Asks the model in `models` (a `LanguageModel` context) for one object, under `policy`. `model` and `fallbackModels`
  * say which answer was a fallback.
  */
 export const ask = Effect.fnUntraced(function* <Sc extends AnswerSchema>(options: {
   readonly models: Context.Context<LanguageModel.LanguageModel>
-  readonly model: string
-  readonly fallbackModels: ReadonlyArray<string>
+  readonly model: ModelId
+  readonly fallbackModels: ReadonlyArray<ModelId>
   readonly policy: ModelPolicy
   readonly prompt: ModelPrompt
   readonly schema: Sc

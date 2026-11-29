@@ -17,7 +17,7 @@ import * as OpenRouterLanguageModel from "@effect/ai-openrouter/OpenRouterLangua
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
@@ -86,7 +86,7 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
         }
         const status: OpenRouterShape["status"] = modelStatusOf(access)
         const key = Redacted.value(access.apiKey)
-        const sanitizeDetail = Str.isNonEmpty(key) ? Str.replaceAll(key, "[REDACTED]") : identity
+        const sanitizeDetail = Str.replaceAll(key, "[REDACTED]")
         const models = yield* Layer.build(
           OpenRouterLanguageModel.model(access.model, {
             models: [access.model, ...access.fallbackModels],

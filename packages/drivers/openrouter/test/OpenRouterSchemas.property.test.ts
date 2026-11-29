@@ -3,8 +3,8 @@
  *
  * @packageDocumentation
  */
-import { assertNone } from "@effect/vitest/utils"
-import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
+import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
@@ -28,8 +28,7 @@ import {
   ReportedTokenTotals
 } from "@beep/openrouter/OpenRouterModel"
 
-import { expectTypeOf } from "vitest"
-import { providerCodecs } from "../src/internal/plan.ts"
+import { attemptCodecs, providerCodecs } from "../src/internal/plan.ts"
 
 const runs = { arbitrary: { runs: 50 } }
 
@@ -45,6 +44,7 @@ const generatesOnlyValid = <Schema extends S.Top>(name: string, schema: Schema) 
   )
 
 describe("every schema generates only valid values", () => {
+  generatesOnlyValid("AttemptTimedOut", attemptCodecs.timedOut)
   generatesOnlyValid("ModelId", ModelId)
   generatesOnlyValid("ModelName", ModelName)
   generatesOnlyValid("OffReason", OffReason)
@@ -126,7 +126,10 @@ describe("answered model usage", () => {
       ] as const) {
         const input = { model: "test/primary", fallback: false, usage: wire }
         const decoded = yield* S.decodeEffect(ModelAnswered)(input)
-        expect(decoded.usage.costMicroUsd).toEqual(cost)
+        O.match(cost, {
+          onNone: () => assertNone(decoded.usage.costMicroUsd),
+          onSome: (expected) => assertSome(decoded.usage.costMicroUsd, expected)
+        })
         const encoded = yield* S.encodeEffect(ModelAnswered)(decoded)
         expect(encoded).toEqual(input)
       }
@@ -141,13 +144,38 @@ it("describes the fallback list and its elements in each enabled case", () => {
   }
 })
 
-it("requires each access and status discriminator on the wire", () => {
+it("describes each access and status case as a union member", () => {
+  expect(S.resolveAnnotationsKey(ModelAccess.cases.on)?.description).toBe(
+    "AI is on: the key, the model and its fallbacks"
+  )
+  expect(S.resolveAnnotationsKey(ModelAccess.cases.off)?.description).toBe("AI is off, and why")
+  expect(S.resolveAnnotationsKey(ModelStatus.cases.on)?.description).toBe("AI is on: the model and its fallbacks")
+  expect(S.resolveAnnotationsKey(ModelStatus.cases.off)?.description).toBe("AI is off, and why")
+})
+
+it("supplies each access and status discriminator on construction and requires it on the wire", () => {
   const model = "test/primary"
   const fallbackModels = ["test/fallback"]
-  assertNone(S.decodeUnknownOption(ModelAccess.cases.on)({ model, fallbackModels, apiKey: Redacted.make("test-key") }))
+  const apiKey = Redacted.make("test-key")
+  const on = { model: ModelId.make(model), fallbackModels: [ModelId.make("test/fallback")] }
+  const off = { model: on.model, why: "noKey" } as const
+  expect(ModelAccess.cases.on.make({ ...on, apiKey }).kind).toBe("on")
+  expect(ModelAccess.cases.off.make(off).kind).toBe("off")
+  expect(ModelStatus.cases.on.make(on).kind).toBe("on")
+  expect(ModelStatus.cases.off.make(off).kind).toBe("off")
+  assertNone(S.decodeUnknownOption(ModelAccess.cases.on)({ model, fallbackModels, apiKey }))
   assertNone(S.decodeUnknownOption(ModelAccess.cases.off)({ model, why: "noKey" }))
   assertNone(S.decodeUnknownOption(ModelStatus.cases.on)({ model, fallbackModels }))
   assertNone(S.decodeUnknownOption(ModelStatus.cases.off)({ model, why: "noKey" }))
+})
+
+it("refuses empty and whitespace-only API keys at the settings boundary", () => {
+  const model = ModelId.make("test/primary")
+  for (const text of ["", "   "]) {
+    const apiKey = Redacted.make(text)
+    expect(() => OpenRouterSettings.make({ model, apiKey: O.some(apiKey) })).toThrow()
+    assertNone(S.decodeOption(OpenRouterSettings)({ model, apiKey }))
+  }
 })
 
 it("projects access to status with the same models and off reasons", () => {
