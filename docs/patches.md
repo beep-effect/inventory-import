@@ -73,7 +73,7 @@ field above it.
 | Field | What it says |
 | --- | --- |
 | `Package` | The dependency's name |
-| `Applies-to` | Its resolution, as `bun.lock` writes it after the `@`: an exact version for a package from a registry (`4.1.5`), the kept file for a package kept as a file (`vendor/alchemy/alchemy.run-domain-32b476f.tgz`, whose name carries the commit) |
+| `Applies-to` | Its resolution, as `bun.lock` writes it after the `@`: an exact version for a package from a registry (`4.1.5`), the kept file for a package kept as a file (`vendor/alchemy/alchemy.run-domain-449ba5c.tgz`, whose name carries the commit) |
 | `Upstream` | The address of the issue or pull request, whole (`https://`, a host and a path), or `not yet reported` |
 | `Why` | What goes wrong without it, for us |
 | `Remove-when` | What has to be true for the patch to be dropped |

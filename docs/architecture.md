@@ -214,7 +214,7 @@ force. Reopening puts it back in Review, where rows an earlier confirm created c
 
 ## 4. How the parts depend on each other
 
-From the imports in `src/`, `src/server/Models.ts`, `packages/catalog/model/src/Assistant/Assistant.handler.ts` and the two callers of `review`
+From the imports in `src/`, `src/server/Models.service.ts`, `packages/catalog/model/src/Assistant/Assistant.handler.ts` and the two callers of `review`
 (`packages/catalog/web/src/ReviewStep.screen.tsx`, `packages/catalog/model/src/Import/Imports.handler.ts`).
 
 ```mermaid
@@ -244,7 +244,7 @@ flowchart LR
 Dependencies point one way: the browser, the Worker and the domain all import the contract; the domain never imports a
 driver, a host or the server; and the browser never imports the server. The review screen and the confirm run the same
 pure `review` on the same staged rows and decisions, so the server refuses what the preview refused. Every model call
-first takes one from the organization's daily allowance, a `TakeCall` sent to the usage model (`src/server/Models.ts`:
+first takes one from the organization's daily allowance, a `TakeCall` sent to the usage model (`src/server/Models.service.ts`:
 over the service binding to the model's Worker, or in memory under `bun run dev`); when it is used up, or there is no
 key, the feature's rules answer. The `modelCall` table stays, unused, until move 7.
 
@@ -257,7 +257,7 @@ sign-in secret into `.dev.vars` the first time).
 
 - **The frame**: a sidebar with the organization (a picker when there are two), the pages and the signed-in person's
   menu (theme, sign-out, the test accounts), a breadcrumb in the bar beside it, and `PageHeader` for each page's
-  title row (`src/web/components/app/AppShell.component.tsx`, `AppSidebar.component.tsx`, `PageHeader.tsx`, `src/web/Workspace.component.tsx`).
+  title row (`src/web/components/app/AppShell.component.tsx`, `AppSidebar.component.tsx`, `packages/ui/src/PageHeader.component.tsx`, `src/web/Workspace.component.tsx`).
   **The sidebar lists only screens that exist**: each is one line in `appPages` (`AppSidebar.component.tsx`) and one branch in
   `Workspace.component.tsx`. A screen with no use is deleted, not hidden: its page file, its branch, its line, its endpoints
   and service if nothing else uses them, and its tests. Ask Benjamin before deleting one.
@@ -338,7 +338,9 @@ packages/catalog/        The catalog context (items and the imports that write t
                         review, suggestions, the table view's checks, sheet layout, upload pieces; the six ports, their
                         in-memory twins and what each endpoint does: no SQL, no HTTP; and the review as a model of
                         `@alchemy.run/domain`, in memory only: the `Import`, `Row` and `Group` aggregates, the four
-                        decisions that record an act on two of them, their stories and their proofs, docs/verify.md), host/ (the D1 adapters, the
+                        decisions that record an act on two of them, their stories and their proofs, docs/verify.md;
+                        a folder for each module, `Import/`, `Row/`, `Review/` and the rest, with its `commands/`,
+                        `events/` and `values/`, and `src/values/` for a value two modules read), host/ (the D1 adapters, the
                         model and the allowance as the catalog asks them) and web/ (the import's steps, the Items page,
                         the editor, the assistant, the upload).
 packages/usage/          The usage context (the day's model calls), as two packages: contract/ (what the rest of the app
@@ -387,17 +389,20 @@ docs/                   Standards, the kit, patterns, the glossary and sign-in (
 explorations/           Questions being shaped: research, decisions, briefs.
 goals/                  Work with a definition of done: SPEC.md and PLAN.md.
 packages/tooling/tool/cli/  @beep/repo-cli: the repository's own rules as commands (`bun run beep <group> <command>`):
-                        `laws` (boundaries: which package may import which, and which kind of file of a context's package, and that a model and a contract export by one pattern key for each kind they open, `"./*.event": "./src/*.event.ts"`, so an import names the file's path and kind; screens: every package with screens in
-                        both stylesheet lists; block-files: every kind of block of a model in the file its ending names
-                        (a command, its events and rejections in the file of the aggregate or decision that decides it
-                        too, an event beside its view or stream, a rejection beside its saga), a file with a block's
-                        ending holding only what it keeps, `.command.ts` and `.external.ts` only for their block, and a
-                        contract declaring no block of the library outside those two, and in them nothing but their
-                        block and a command's events and rejections, and every file of a context's contract, model,
-                        host and web ending in a kind its layer holds, from the registry of kinds
-                        (`commands/Laws/Kinds.schema.ts`), an event's and a command's file named for its tag and
-                        exporting `Event` with `evolve` or `Command` with `decide`, never imported by name, and a
-                        module's commands or events in a folder named for the kind, whatever their count; model-inputs: every file a model, an Api, an aggregate or a decision imports an input of
+                        `laws` (boundaries: which package may import which, which kind of file of a context's package
+                        a layer may load, and that a model and a contract export by one pattern key for each kind they
+                        open, `"./*.event": "./src/*.event.ts"`, never a key for one file; screens: every package with
+                        screens in both stylesheet lists; block-files: every file of every package outside
+                        `internal/` ending in a kind its layer holds, from the registry of kinds
+                        (`commands/Laws/Kinds.schema.ts`, "The kind of a file" below), every block of a model in the
+                        file its ending names (an event beside its view or stream, a rejection beside its saga or the
+                        aggregate or decision that returns it, never a command or an event in an aggregate's or a
+                        decision's file), `.command.ts` and `.external.ts` only for their block, a contract declaring
+                        no block of the library outside those two, an event's and a command's file named for its tag
+                        and exporting `Event` with `evolve` or `Command` with `decide`, never imported by name (in a
+                        model's tests neither, nor `decide` and `evolve`), a module's commands and events in
+                        `commands/` and `events/` whatever their count, and a value or an id one to a file in
+                        `values/`; model-inputs: every file a model, an Api, an aggregate or a decision imports an input of
                         each of its package's tasks that reads it (verify, the mutants, prove), the mutants' tasks also walking from each `mutants/mutants.json` and every file it names; ref-callbacks: no ref callback made on each draw; tags: no `_tag` compared or built by hand in any src or test folder; defaults: absence, starting values and clean-ups are a schema's, counted per file against a baseline that only falls; exports; keys; private-paths: no home path or private folder in the scratchpad; ontology-terms: a record is pointed at the vocabulary through the typed helpers only, and only the ontology package loads the vocabulary as a value; deprecated-apis: no deprecated API used, in any code file git would commit outside `.agents` and `scratchpad`; effect-imports: every Effect import from its own path
                         under its one name; and the six bans, each with a ledger in `ledgers/` of today's files whose
                         numbers only fall against the branch's base (where it left main; on a push, the last push whose
@@ -426,6 +431,63 @@ turbo.json              The task graph: twelve package tasks and the root tasks 
 
 Paths in this file and in `docs/` that start `src/`, `test/`, `migrations/`, `public/` or `scripts/` are inside
 `apps/inventory/`.
+
+**The kind of a file.** A file's ending names its kind: `Import.aggregate.ts` is an aggregate, `Uom.value.ts` a
+value. The registry of kinds (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`) holds 61 kinds, says
+which layers may hold each, and names no file by its path. Every package has a layer: a context's four by the
+`beep.layer` of its `package.json`, an app by its folder, and the rest by that field or their family (the kernel, a
+driver, the client, the review kit, the infrastructure, the ontology, a tool, a library). `bun run beep laws block-files` refuses
+a file whose ending its layer does not hold, an ending that is no kind, and a file with no ending outside a library.
+Three kinds of file are not asked: one under `internal/`, which is its package's own; a library's file named for its module,
+as Effect's are (`Csv.ts`); and one vendored from beep-effect. The endings in use, counted from `git ls-files` under
+each package's `src`, tests, `internal/` and vendored files left out:
+
+| Layer | Packages | Endings its files have today, with their count | Held, no file yet |
+| --- | --- | --- | --- |
+| contract | 3 | `value` 43, `read` 11, `id` 6, `payload` 6, `rejection` 3, `contract` 2, `port` 1, `rules` 1 | `command`, `external`, `schema` |
+| model | 3 | `value` 41, `rules` 24, `event` 14, `command` 12, `port` 9, `transition` 8, `handler` 7, `api` 5, `aggregate` 4, `decision` 4, `state` 4, `union` 4, `rejection` 3, `context` 2, `handlers` 2, `id` 2, `memory` 2, `middleware` 2, `model` 2, `ports` 2, `view` 2, `reference` 1 | `compaction`, `external`, `policy`, `projection`, `query`, `rewrite`, `saga`, `schema`, `sealed`, `stream` |
+| host | 2 | `adapter` 11, `host` 2, `http` 2, `test-layer` 2, `config` 1, `route` 1 | `cli`, `cron`, `mcp`, `singleton`, `toolkit` |
+| web | 2 | `screen` 14, `atoms` 6, `state` 4, `data` 2, `runtime` 2, `rules` 1 | none |
+| kernel | 1 | `schema` 6, `context` 2, `middleware` 2, `errors` 1, `id` 1, `port` 1, `rules` 1, `vocab` 1 | `service` |
+| driver | 3 | `schema` 4, `service` 4, `errors` 3, `test-layer` 3, `config` 2, `hook` 1 | `rules` |
+| client | 1 | `atoms` 6, `browser` 2, `runtime` 2, `rules` 1 | `schema` |
+| review kit | 1 | `atoms` 3, `schema` 3, `component` 1, `data` 1, `hook` 1, `rules` 1 | none |
+| infrastructure | 1 | `stack` 4, `rules` 3, `schema` 1, `service` 1 | none |
+| ontology | 1 | `rules` 8, `data` 2, `schema` 1, `service` 1 | none |
+| tool | 2 | `check` 26, `task` 18, `command` 16, `schema` 13, `data` 4, `rules` 3, `service` 3, `errors` 2, `main` 2 | none |
+| app | 2 | `layer` 13, `component` 8, `rules` 5, `data` 4, `screen` 4, `main` 3, `runtime` 3, `service` 3, `atoms` 2, `config` 2, `host` 2, `route` 2, `browser` 1, `contract` 1, `handlers` 1 | `schema` |
+| library | 9 | `schema` 13, `component` 9, `atoms` 3, `errors` 2, `rules` 1, `vocab` 1; named for their module 126 | none |
+
+What each kind's files declare is its row's `declares`. A word can mean another thing in another layer, and the row
+says so (`elsewhere`): a tool's `.command.ts` is a command of the terminal, the kernel's `.context.ts` a service a
+request carries. Three endings are refused with the one to write: `.store.ts` and `.gateway.ts` are `.port.ts`, and
+`.hooks.ts` is `.hook.ts`. The kinds `machine`, `controller` and `keys` are gone (decision 34 of
+explorations/module-taxonomy): a screen's state machine is `.state.ts` (`Upload.state.ts`), a controller's atoms
+`.atoms.ts` (`Upload.atoms.ts`) and its functions `.rules.ts` (`ImportReview.rules.ts`), a table of keys `.data.ts`
+(`Catalog.data.ts`).
+
+**Folders, and one to a file.** In a model and a contract a module is a folder (`Import/`, `Row/`, `Item/`). A
+module's commands sit in its `commands/` and its events in its `events/`, whatever their count, with the union that
+joins them (`Row/events/RowEvent.union.ts`). A value and an id sit in `values/`: the module's, when one module reads
+it, or the package's `src/values/`, when two do. Each is one to a file named for it, with what is worked out of it
+beside it (`Item/values/Uom.value.ts` exports `Uom` and `uoms`), and an id's file holds one id. A value only one file
+reads stays in that file. A command's file is read as a namespace named for its stem: it exports `Command` and, in a
+model, `decide`; an event's exports `Event` and `evolve`. So a reader writes `DecideRow.Command`, never
+`import { Command }`.
+
+**How an import names a file.** A model and a contract export by one pattern key for each kind another package
+reads, `"./*.command": "./src/*.command.ts"`, beside `./package.json`. An import names the file by its path under
+`src` and its kind, with no extension: `@inventory/catalog-model/Review/commands/DecideRow.command`,
+`@inventory/catalog-contract/Item/values/Uom.value`. Which kinds a layer may open is the registry's (`exportedBy`):
+a model aggregate, api, command, context, event, handler, handlers, memory, middleware, model, port, ports,
+reference, rejection, rules, state, value and view; a contract contract, id, payload, port, read, rejection, rules
+and value. A package opens only the kinds another package reads, so the catalog's model has 14 pattern keys, its
+contract 7, access's model 7 and contract 5, usage's model 9 and contract 3. `bun run beep laws boundaries` refuses
+in a model or a contract a key that names one file (`"./ItemStore": "./src/Item/ItemStore.port.ts"`) and a pattern
+of a kind the registry does not open to that layer. It resolves each import of a context's package, by the key as
+written or by the pattern, to its file, and the file's ending is its kind: a port, a handler, an in-memory twin, a
+policy or a saga is never loaded by a screen. Every other package keeps a key for each file it exports
+(`@inventory/client/Api`, `@inventory/ui/Theme`).
 
 A package with screens is named in two lists, or its classes are missing from the stylesheet and only the look is
 wrong: an `@source` line in `src/web/index.css` (development) and `screenPackages` in `vite.config.ts` (the build).
