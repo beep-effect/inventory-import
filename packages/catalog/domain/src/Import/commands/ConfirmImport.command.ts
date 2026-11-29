@@ -5,6 +5,7 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
@@ -104,29 +105,57 @@ export class Command extends Domain.Command(
  * @category behavior
  * @since 0.0.0
  */
-export const decide = Effect.fn("Import.ConfirmImport")(function* (s: ImportState.State, cmd: Command) {
-  const actor = yield* CurrentActor
-  if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-  if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
-    return yield* ImportNotFound.make({ reason: NoImportThere })
-  }
-  if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})
-  if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
-  if (cmd.planAt !== s.changes) return yield* PlanBehind.make({ last: s.changes })
-  if (cmd.plan !== cmd.shown) return yield* NotWhatWasShown.make({})
-  if (cmd.created + cmd.updated + cmd.already + cmd.notImported !== s.rows) {
-    return yield* CountsDoNotAddUp.make({})
-  }
-  // No more is ever in force than the file has rows.
-  if (s.inForce + cmd.created > s.rows) return yield* CountsDoNotAddUp.make({})
-  return [
-    ImportConfirmed.Event.make({
-      change: s.changes + 1,
-      created: cmd.created,
-      updated: cmd.updated,
-      already: cmd.already,
-      notImported: cmd.notImported,
-      by: actor.memberId
-    })
-  ]
-})
+export const decide: {
+  (
+    cmd: Command
+  ): (
+    self: ImportState.State
+  ) => Effect.Effect<
+    ReadonlyArray<ImportConfirmed.Event>,
+    CountsDoNotAddUp | ImportNotFound | NotOpen | NotPermitted | NotWhatWasShown | PlanBehind | ReviewMovedOn,
+    CurrentActor
+  >
+  (
+    self: ImportState.State,
+    cmd: Command
+  ): Effect.Effect<
+    ReadonlyArray<ImportConfirmed.Event>,
+    CountsDoNotAddUp | ImportNotFound | NotOpen | NotPermitted | NotWhatWasShown | PlanBehind | ReviewMovedOn,
+    CurrentActor
+  >
+} = dual(
+  2,
+  Effect.fn("Import.ConfirmImport")(function* (
+    s: ImportState.State,
+    cmd: Command
+  ): Effect.fn.Return<
+    ReadonlyArray<ImportConfirmed.Event>,
+    CountsDoNotAddUp | ImportNotFound | NotOpen | NotPermitted | NotWhatWasShown | PlanBehind | ReviewMovedOn,
+    CurrentActor
+  > {
+    const actor = yield* CurrentActor
+    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
+    if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
+      return yield* ImportNotFound.make({ reason: NoImportThere })
+    }
+    if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})
+    if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
+    if (cmd.planAt !== s.changes) return yield* PlanBehind.make({ last: s.changes })
+    if (cmd.plan !== cmd.shown) return yield* NotWhatWasShown.make({})
+    if (cmd.created + cmd.updated + cmd.already + cmd.notImported !== s.rows) {
+      return yield* CountsDoNotAddUp.make({})
+    }
+    // No more is ever in force than the file has rows.
+    if (s.inForce + cmd.created > s.rows) return yield* CountsDoNotAddUp.make({})
+    return [
+      ImportConfirmed.Event.make({
+        change: s.changes + 1,
+        created: cmd.created,
+        updated: cmd.updated,
+        already: cmd.already,
+        notImported: cmd.notImported,
+        by: actor.memberId
+      })
+    ]
+  })
+)
