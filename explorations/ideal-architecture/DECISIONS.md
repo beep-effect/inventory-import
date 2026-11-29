@@ -2413,6 +2413,63 @@ atoms lint by one `oxlint-disable-next-line` on its import with the reason. Reje
 changes every caller of those components to hand atoms instead of values. Reverse: make the callers hand atoms, and
 drop the six disable comments.
 
+### 2026-11-29 — shape rules: services, generators, dual and schema types
+
+Question: how are services, `Effect.fn` generators and schemas written across the repository? Answer: Benjamin set
+six rules, with `Answerer` as the example; the goal [shape-rules](../../goals/shape-rules/SPEC.md) states them as R1
+to R6. His words:
+
+- "I would rather these be defined inside of the Layer.effect's effect & the type definition of Answerer be defined
+  outside of the Context.Service with `AnswererShape`" (R1).
+- "I want the `Effect.fn.Return` type used on every Effect.fn & Effect.fnUntraced function throughout the repo" (R2).
+- "For pipeability Effect.fn & Effect.fnUntraced definitions that have 2 or more parameters should always be wrapped
+  with dual" (R3).
+- "All schemas in the repo should follow this structure": the schema, `export type X = typeof X.Type`, and
+  `export declare namespace X { export type Encoded = … }` (R4); "for schemas which use S.Opaque or are class
+  schema's then only" the namespace with its `Encoded` interface (R5).
+- "Also all Struct schemas should use the S.Opaque standard" (R6).
+
+Rationale: the agent recommended the same. It added a check against a hand-written `Encoded` drifting from its
+schema, which is open question 1 of the goal. Rejected: nothing was put to him as an alternative. Open: the goal's
+questions 1 to 5 (how `Encoded` is written, static twins under R1, R3's exceptions, a tagged union's cases,
+R6's reach).
+Reverse: delete a law and its ledger, and take its rule out of the standards. Code already written to a rule stays
+valid.
+
+### 2026-11-29 — shape rules, round one: R6's reach, how `Encoded` is written, R1's layers, R3's optional values
+
+Question: four of the shape-rules goal's open questions. Answer: I chose each; the agent recommended the same each
+time.
+
+- R6 covers named structs only: the 307 `const X = S.Struct(…)` and `S.TaggedStruct(…)` schemas. A nested struct
+  becomes a named Opaque only where code outside its schema names its type. Rejected: every struct, nested too
+  (about 889 sites); named structs plus every inline tagged case.
+- `Encoded` is written out by hand, and a generated type test per package (`Equals<X.Encoded, typeof X.Encoded>` for
+  each schema) fails `bun run check` when it drifts from its schema. Rejected: written out with no test; the alias
+  `export type Encoded = typeof X.Encoded`.
+- R1 covers every layer that builds a service: `Layer.effect`, `Layer.succeed`, a static twin such as
+  `Answerer.off`, and a test's memory layer. Rejected: `Layer.effect` only.
+- Under R3, a generator with an optional or rest value is rewritten to take its subject and one required options
+  value, so `dual(2, …)` stays exact. Rejected: a predicate `dual((args) => …)`; exempting them.
+
+Reverse: R6, widen `opaque-structs:check` to nested structs. `Encoded`, delete the generated tests. R1, have
+`service-shape:check` read `Layer.effect` only. R3, allow a predicate `dual` in `dual:check`.
+
+### 2026-11-29 — shape rules, round two: R3's callbacks, a tagged union's cases
+
+Question: the shape-rules goal's last two open questions. Answer: I chose each; the agent recommended the same each
+time.
+
+- A function handed to a call as an argument (an `HttpApiBuilder` handler, an `Effect.forEach` body) is outside R3.
+  The order of its values belongs to the API it is passed to. Only a function declared with a name (a const or a
+  service member) must be `dual`. Rejected: every callback hoisted to a named const and made `dual`.
+- A tagged union's namespace exports a type per case (`AnsweredBy.Model`), alongside `AnsweredBy.Encoded` and each
+  case's encoded type. Code writes `AnsweredBy.Model`, never `typeof AnsweredBy.cases.Model.Type`. Rejected: a
+  top-level type per case (`AnsweredByModel`).
+
+Reverse: R3, have `dual:check` read callbacks too. Cases, export a top-level type per case and change the code that
+uses them.
+
 ### 2026-11-29 — schema idioms: beep-effect's two skills, its hint hook and its session prompt
 
 beep-effect changed `schema-first-development` and `crispen`, added a generated index of `effect/Schema` beside the
