@@ -10,12 +10,12 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import { skuPattern } from "@inventory/catalog-contract/Item/Item.read"
+import { skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import {
   Suggestion,
   suggestionField as suggestionFieldOf,
   suggestionFits
-} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
 import { Field, fieldWords } from "@inventory/catalog-contract/values/Field.value"
 

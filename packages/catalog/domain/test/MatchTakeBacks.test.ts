@@ -24,15 +24,8 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  ConfirmRequest,
-  SaveRequest,
-  StaleAccept,
-  decisionFromFlags
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AlreadyImported,
   ColumnNotFound,
@@ -41,28 +34,31 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-contract/Import/Import.rejection"
+import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-import type { ConfirmWrite, Confirmed, Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
-import {
-  ImportStore,
-  confirmItemsChanged,
-  decisionsItemsChanged,
-  decisionsRematched,
-  draftTries
-} from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { stillAsRead, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-domain/Import/Rematch.rules"
 import type { ChoicesSaved } from "@inventory/catalog-domain/Import/values/ChoicesSaved.value"
+import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import { confirmItemsChanged } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { decisionsItemsChanged, decisionsRematched } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { StoreSuggestions, SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"

@@ -8,16 +8,17 @@
 import * as Effect from "effect/Effect"
 
 import { ItemChanged, ItemNotFound, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
-import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { ItemQuery } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 
 import { ImportStore } from "../Import/ImportStore.port.ts"
-import { EditOutcome, ItemStore } from "./ItemStore.port.ts"
+import { ItemStore } from "./ItemStore.port.ts"
+import { EditOutcome } from "./values/EditOutcome.value.ts"
 
 /**
  * What each endpoint of the items group does. Any member may read them, and only their own organization's: the

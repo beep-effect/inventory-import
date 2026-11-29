@@ -17,8 +17,8 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 
-import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 
