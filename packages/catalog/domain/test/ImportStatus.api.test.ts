@@ -329,6 +329,27 @@ describe("ImportStatus, read in process through Session", () => {
       }).pipe(Effect.scoped)
   )
 
+  it.effect("both history reads refuse another organization and a member removed after sign-in", () =>
+    Effect.gen(function* () {
+      const { clientsAs, remove, receipts } = yield* stagedAndMatched
+      const other = yield* clientsAs(sessionAs(elena))
+      const current = yield* clientsAs(sessionAs(priya))
+      const first = yield* current.member.MySteps({ importId }, { atLeast: receipts })
+      expect(first.entries).toEqual([])
+      yield* remove(priya)
+      const asked = yield* Effect.all(
+        [
+          answer(other.member.MySteps({ importId }, { atLeast: receipts })),
+          answer(other.member.MyStepUnder({ importId, change: 1 }, { atLeast: receipts })),
+          answer(current.member.MySteps({ importId }, { atLeast: receipts })),
+          answer(current.member.MyStepUnder({ importId, change: 1 }, { atLeast: receipts }))
+        ],
+        { concurrency: 1 }
+      )
+      expect(asked).toEqual(A.makeBy(4, () => notThere))
+    }).pipe(Effect.scoped)
+  )
+
   it.effect(
     "a member removed while watching receives nothing more: the watch ends at the next change as for an import that does not exist",
     () =>

@@ -21,7 +21,7 @@ export class CatalogMemberApi extends Domain.Api(
     commands: ["MatchColumn", "ReopenImport", "DecideRow", "UndoRowStep", "DecideGroup", "UndoGroup"],
     views: ["ImportStatus"],
     streams: [],
-    queries: []
+    queries: ["MySteps", "MyStepUnder"]
   },
   {
     description:

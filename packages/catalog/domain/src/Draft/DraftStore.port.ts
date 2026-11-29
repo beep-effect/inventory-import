@@ -17,6 +17,7 @@ import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { Columns } from "../Import/values/Columns.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
@@ -28,6 +29,9 @@ import { Patch } from "../values/Patch.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import { Rows } from "../values/Rows.value.ts"
 import { Step } from "../values/Step.value.ts"
+import { DecisionHistory } from "./values/DecisionHistory.value.ts"
+import type { DecisionStep } from "./values/DecisionStep.value.ts"
+import type { UndoLevel } from "./values/UndoLevel.value.ts"
 
 /**
  * Where an import stands, as its place says: open, imported, taken back, or removed.
@@ -114,6 +118,10 @@ export const DraftFact = S.TaggedUnion({
   Own: {
     row: RowKey.pipe(S.annotateKey({ description: "The row acted on" })),
     act: Change.pipe(S.annotateKey({ description: "The change of the act" })),
+    step: Step.annotateKey({ description: "The step of the act" }),
+    label: Label.annotateKey({ description: "The label of the act" }),
+    actor: S.String.annotateKey({ description: "The member who acted" }),
+    redoes: Change.pipe(S.annotateKey({ description: "The undone change this act redoes" }), S.OptionFromOptionalKey),
     holds: Change.pipe(S.annotateKey({ description: "The change of the decision the row holds after it; 0 for none" })),
     by: S.String.pipe(S.annotateKey({ description: "The member who made that decision" })),
     madeOn: S.Int.pipe(S.annotateKey({ description: "The import's matching that decision was made on" })),
@@ -124,6 +132,7 @@ export const DraftFact = S.TaggedUnion({
     change: Change.pipe(S.annotateKey({ description: "The change that recorded it" })),
     by: S.String.pipe(S.annotateKey({ description: "The member who made it" })),
     madeOn: S.Int.pipe(S.annotateKey({ description: "The import's matching it was made on" })),
+    label: Label.annotateKey({ description: "The label of the group decision" }),
     patch: Patch.pipe(S.annotateKey({ description: "What it does to each of its rows, as one text" })),
     rows: Rows.pipe(S.annotateKey({ description: "The rows it names, as one text" }))
   },
@@ -133,7 +142,8 @@ export const DraftFact = S.TaggedUnion({
   },
   Counted: {
     change: Change.pipe(S.annotateKey({ description: "A change the import counted" })),
-    group: S.Boolean.pipe(S.annotateKey({ description: "Whether it counted an act on a group, not its undo" }))
+    group: S.Boolean.pipe(S.annotateKey({ description: "Whether it counted an act on a group, not its undo" })),
+    redoes: Change.pipe(S.annotateKey({ description: "The undone change this group redoes" }), S.OptionFromOptionalKey)
   },
   Stood: {
     change: Change.pipe(S.annotateKey({ description: "The change from which the import stood so" })),
@@ -169,6 +179,10 @@ export declare namespace DraftFact {
       readonly _tag: "Own"
       readonly row: string
       readonly act: number
+      readonly step: string
+      readonly label: string
+      readonly actor: string
+      readonly redoes?: number
       readonly holds: number
       readonly by: string
       readonly madeOn: number
@@ -183,6 +197,7 @@ export declare namespace DraftFact {
       readonly change: number
       readonly by: string
       readonly madeOn: number
+      readonly label: string
       readonly patch: string
       readonly rows: string
     }
@@ -201,6 +216,7 @@ export declare namespace DraftFact {
       readonly _tag: "Counted"
       readonly change: number
       readonly group: boolean
+      readonly redoes?: number
     }
   }
   export type Stood = Extract<DraftFact, { readonly _tag: "Stood" }>
@@ -338,6 +354,11 @@ export declare namespace DraftPlace {
 export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique symbol }>()(
   S.Struct({
     importId: ImportKey.pipe(S.annotateKey({ description: "The import written" })),
+    organizationId: S.String.pipe(
+      S.annotateKey({ description: "The import's organization at staging" }),
+      S.OptionFromOptionalKey
+    ),
+    decisionHistory: S.Array(DecisionHistory).annotateKey({ description: "The review history through this place" }),
     place: InputPlace,
     facts: S.Array(DraftFact).pipe(S.annotateKey({ description: "The facts the input adds" })),
     decisions: S.Array(DecisionRow).pipe(S.annotateKey({ description: "Each touched row's decision as it reads now" })),
@@ -358,6 +379,8 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
 export declare namespace DraftWrite {
   export interface Encoded {
     readonly importId: string
+    readonly organizationId?: string
+    readonly decisionHistory: ReadonlyArray<DecisionHistory.Encoded>
     readonly place: InputPlace.Encoded
     readonly facts: ReadonlyArray<DraftFact.Encoded>
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>
@@ -389,6 +412,18 @@ export type DraftCompared = {
  * @since 0.0.0
  */
 export interface DraftStoreShape {
+  /** The organization of the staged import, including before any act. */
+  readonly organizationOf: (importId: ImportKey) => Effect.Effect<O.Option<string>>
+  /** One member's decisions, newest decision or undo first, strictly before the cursor when given. */
+  readonly mySteps: {
+    (by: string, before: number, take: number): (self: ImportKey) => Effect.Effect<ReadonlyArray<DecisionStep>>
+    (self: ImportKey, by: string, before: number, take: number): Effect.Effect<ReadonlyArray<DecisionStep>>
+  }
+  /** The undo input for an actor's current decision, identified by its change. */
+  readonly undoLevel: {
+    (by: string, change: Change): (self: ImportKey) => Effect.Effect<O.Option<UndoLevel>>
+    (self: ImportKey, by: string, change: Change): Effect.Effect<O.Option<UndoLevel>>
+  }
   /** The facts earlier inputs of the import wrote, in any order. */
   readonly facts: (importId: ImportKey) => Effect.Effect<ReadonlyArray<DraftFact>>
   /** What the import's review is compared against. */

@@ -548,7 +548,7 @@
       },
       "Catalog.ARowBelongsToItsImportsOrganization": {
         "kind": "relation",
-        "source": "({ life, row }) =>\n          RowState.guards.Untouched(row.state) ||\n          row.state.importId !== life.id ||\n          (!ImportState.guards.Unstaged(life.state) && row.state.organizationId === life.state.organizationId)"
+        "source": "({ life, row }) => {\n          if (RowState.guards.Untouched(row.state)) return true\n          const organization = ImportState.guards.Unstaged(life.state) ? undefined : life.state.organizationId\n          // In one predicate, ask whether the row names this import and its organization differs.\n          return !Eq.equals([row.state.importId === life.id, row.state.organizationId !== organization], [true, true])\n        }"
       },
       "Catalog.AGroupBelongsToItsImportsOrganization": {
         "kind": "relation",

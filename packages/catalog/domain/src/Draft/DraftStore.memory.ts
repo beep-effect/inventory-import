@@ -20,6 +20,7 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import type { TakenBack } from "../Import/values/TakenBack.value.ts"
 import type { RowKey } from "../values/RowKey.id.ts"
@@ -34,6 +35,10 @@ import type {
   InputPlace
 } from "./DraftStore.port.ts"
 import { DraftStore } from "./DraftStore.port.ts"
+import type { DecisionHistory } from "./values/DecisionHistory.value.ts"
+import { latestChange } from "./values/DecisionStep.value.ts"
+import type { DecisionStep } from "./values/DecisionStep.value.ts"
+import type { UndoLevel } from "./values/UndoLevel.value.ts"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 
 /**
@@ -45,6 +50,8 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
  * @since 0.0.0
  */
 export type DraftRowsState = {
+  readonly organizations: HashMap.HashMap<string, string>
+  readonly decisionHistory: HashMap.HashMap<string, ReadonlyArray<DecisionHistory>>
   readonly facts: HashMap.HashMap<string, ReadonlyArray<DraftFact>>
   readonly decisions: HashMap.HashMap<string, HashMap.HashMap<RowKey, DecisionRow>>
   readonly history: HashMap.HashMap<string, ReadonlyArray<HistoryRow>>
@@ -61,6 +68,8 @@ export type DraftRowsState = {
  * @since 0.0.0
  */
 export const emptyDrafts: DraftRowsState = {
+  organizations: HashMap.empty(),
+  decisionHistory: HashMap.empty(),
   facts: HashMap.empty(),
   decisions: HashMap.empty(),
   history: HashMap.empty(),
@@ -123,6 +132,11 @@ const applied = (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
   )
   return {
     ...state,
+    organizations: O.match(write.organizationId, {
+      onNone: () => state.organizations,
+      onSome: (organizationId) => HashMap.set(state.organizations, key, organizationId)
+    }),
+    decisionHistory: HashMap.set(state.decisionHistory, key, write.decisionHistory),
     facts: appended(state.facts, key, write.facts),
     decisions: HashMap.set(state.decisions, key, rows),
     history: appended(state.history, key, write.history),
@@ -203,7 +217,49 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
     ): Effect.fn.Return<void> {
       yield* Ref.update(ref, (state) => A.reduce(writes, state, writeOnce))
     })
-    return DraftStore.of({ facts, compared, write })
+    const organizationOf: DraftStoreShape["organizationOf"] = Effect.fn("DraftStore.organizationOf")(
+      function* (importId): Effect.fn.Return<O.Option<string>> {
+        const state = yield* Ref.get(ref)
+        return HashMap.get(state.organizations, importId)
+      }
+    )
+    const mySteps: DraftStoreShape["mySteps"] = dual(
+      4,
+      Effect.fn("DraftStore.mySteps")(function* (
+        self: string,
+        by: string,
+        before: number,
+        take: number
+      ): Effect.fn.Return<ReadonlyArray<DecisionStep>> {
+        const state = yield* Ref.get(ref)
+        const history = O.match(HashMap.get(state.decisionHistory, self), {
+          onNone: A.empty<DecisionHistory>,
+          onSome: identity
+        })
+        const entries = A.map(
+          A.filter(history, (step) => step.by === by && latestChange(step.entry) < before),
+          (step) => step.entry
+        )
+        return A.take(A.sort(entries, Order.mapInput(Order.flip(Order.Number), latestChange)), take)
+      })
+    )
+    const undoLevel: DraftStoreShape["undoLevel"] = dual(
+      3,
+      Effect.fn("DraftStore.undoLevel")(function* (
+        self: string,
+        by: string,
+        change: number
+      ): Effect.fn.Return<O.Option<UndoLevel>> {
+        const state = yield* Ref.get(ref)
+        const history = O.match(HashMap.get(state.decisionHistory, self), {
+          onNone: A.empty<DecisionHistory>,
+          onSome: identity
+        })
+        const found = A.findFirst(history, (step) => step.by === by && step.entry.change === change)
+        return O.flatMap(found, (step) => step.under)
+      })
+    )
+    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, write })
   })
 )
 
