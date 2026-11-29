@@ -57,7 +57,8 @@
  * A file whose ending is an event's or a command's is read as a namespace named for its stem (explorations/
  * module-taxonomy, decision 2), so three things hold of it: its block's tag is the file's stem, the block is exported
  * as `Event` or `Command`, and in a model `evolve` or `decide` is exported beside it; and no file of the four layers
- * picks `Event` or `Command` by name out of such a file, a type included. A model's or a contract's `.event.ts` holds
+ * picks `Event` or `Command` by name out of such a file, a type included; a model's tests are read for that too, and
+ * for `decide` and `evolve` (decision 25f). A model's or a contract's `.event.ts` holds
  * its event alone. A module's files of a kind that takes a folder (`commands/`, `events/`) sit in that folder whatever
  * their count (decision 25a), with the union that joins them. A model's or a contract's `.value.ts` and `.id.ts` sit in
  * `values/` by the same rule, each exports the name its file is named for, and an id's file holds one id (decisions 22
@@ -235,6 +236,10 @@ const isCode = (file: string): boolean =>
   O.isSome(Str.match(/\.(m|c)?tsx?$/)(file)) &&
   O.isNone(Str.match(/\.d\.(m|c)?ts$/)(file)) &&
   O.isNone(Str.match(/\.(test|spec)\.(m|c)?tsx?$/)(file))
+
+/** A file under a model's `test`: any TypeScript there but a declaration, its support files included. */
+const isTest = (file: string): boolean =>
+  O.isSome(Str.match(/\.(m|c)?tsx?$/)(file)) && O.isNone(Str.match(/\.d\.(m|c)?ts$/)(file))
 
 /** The file's name, its folder left out. */
 const baseOf = (file: string): string => A.lastNonEmpty(Str.split("/")(file))
@@ -446,11 +451,19 @@ const shaped = (file: string, read: BlocksRead, inModel: boolean): ReadonlyArray
   )
 }
 
-/** An import that picks `Event` or `Command` out of an event's or a command's file, which nine files answer to. */
-const pickedByName = (file: string, read: BlocksRead): ReadonlyArray<BlockFilesFinding> =>
+/**
+ * An import that picks `Event` or `Command` out of an event's or a command's file, which nine files answer to. In a
+ * model's test `evolve` and `decide` are refused the same way (decision 25f): `tests` says the file is one.
+ */
+const pickedByName = (file: string, read: BlocksRead, tests = false): ReadonlyArray<BlockFilesFinding> =>
   A.flatMap(read.picked, (pick) =>
     O.match(
-      O.filter(endingOf(pick.from), (ending) => O.exists(R.get(roles, ending), (role) => role.block === pick.imported)),
+      O.filter(endingOf(pick.from), (ending) =>
+        O.exists(
+          R.get(roles, ending),
+          (role) => role.block === pick.imported || (tests && role.beside === pick.imported)
+        )
+      ),
       {
         onNone: () => A.empty<BlockFilesFinding>(),
         onSome: () =>
@@ -790,6 +803,19 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
           pickedByName(file, blocks)
         ])
       })
+      // A model's tests read a block file as a namespace too (decision 25f): each is asked what it picks by name, and
+      // nothing else, so a test's own name and what it declares stay free.
+      const underTest = workspace.model ? yield* repo.files(repo.join(workspace.dir, "test")) : []
+      const tests = A.sort(A.filter(underTest, isTest), Order.String)
+      const inTests = yield* Effect.forEach(
+        tests,
+        Effect.fnUntraced(function* (path) {
+          const file = repo.relative(path, repo.root)
+          const source = yield* repo.text(path)
+          return pickedByName(file, readBlocks({ file, source }), true)
+        }),
+        { concurrency: 1 }
+      )
       const relative = A.map(read, (one) => one.file)
       // A file that waits for its step is not asked its folder either.
       const folds = declares
@@ -798,7 +824,11 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
             (file) => repo.dirname(file)
           )
         : []
-      return { files: files.length, seen: relative, findings: A.appendAll(A.flatten(findings), folds) }
+      return {
+        files: files.length + tests.length,
+        seen: relative,
+        findings: A.flatten([A.flatten(findings), folds, A.flatten(inTests)])
+      }
     }),
     { concurrency: 1 }
   )
