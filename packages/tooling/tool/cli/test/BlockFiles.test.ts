@@ -605,6 +605,35 @@ describe("laws block-files", () => {
     })
   )
 
+  it.effect("reads a model's tests: a block file is a namespace there too, decide and evolve included", () =>
+    Effect.gen(function* () {
+      const held = yield* inTree(
+        {
+          ...placed,
+          "packages/shop/model/test/Basket.story.test.ts": `import * as Opened from "../src/Basket/events/Opened.event.ts"\nexport const seen = Opened.Event\n`,
+          "packages/shop/contract/test/Basket.test.ts": `import { Command } from "../src/Basket/commands/Open.command.ts"\nexport const seen = Command\n`
+        },
+        Effect.map(blockFiles(), render(blockFilesSentence))
+      )
+      expect(held.failed).toBe(false)
+      const refused = yield* inTree(
+        {
+          ...placed,
+          "packages/shop/model/test/Basket.story.test.ts": `import { Event, evolve } from "../src/Basket/events/Opened.event.ts"\nexport const seen = [Event, evolve]\n`,
+          "packages/shop/model/test/support/world.ts": `import type { Command } from "../../src/Basket/commands/Open.command.ts"\nimport { decide } from "../../src/Basket/commands/Open.command.ts"\nexport const run = (asked: Command) => decide\n`
+        },
+        Effect.map(blockFiles(), render(blockFilesSentence))
+      )
+      expect(refused.failed).toBe(true)
+      expect(printed(refused).slice(1)).toEqual([
+        'err:   packages/shop/model/test/Basket.story.test.ts:1 imports Event by name from ../src/Basket/events/Opened.event.ts: import the file whole, `import * as Opened from "../src/Basket/events/Opened.event.ts"`, and write Opened.Event',
+        'err:   packages/shop/model/test/Basket.story.test.ts:1 imports evolve by name from ../src/Basket/events/Opened.event.ts: import the file whole, `import * as Opened from "../src/Basket/events/Opened.event.ts"`, and write Opened.evolve',
+        'err:   packages/shop/model/test/support/world.ts:1 imports Command by name from ../../src/Basket/commands/Open.command.ts: import the file whole, `import * as Open from "../../src/Basket/commands/Open.command.ts"`, and write Open.Command',
+        'err:   packages/shop/model/test/support/world.ts:2 imports decide by name from ../../src/Basket/commands/Open.command.ts: import the file whole, `import * as Open from "../../src/Basket/commands/Open.command.ts"`, and write Open.decide'
+      ])
+    })
+  )
+
   it.effect("holds a value's and an id's file to the name it exports and to values/, and an id's file to one id", () =>
     Effect.gen(function* () {
       const held = yield* inTree(
