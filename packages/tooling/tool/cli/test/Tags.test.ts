@@ -471,7 +471,7 @@ describe("laws tags", () => {
           "packages/catalog/domain/src/Rules.ts": byHand,
           "packages/catalog/domain/test/Rules.test.ts": byHand,
           "apps/inventory/test/server/App.test.ts": byHand,
-          "packages/ui/src/components/table.tsx": byHand,
+          "packages/foundation/ui-system/ui/src/components/table.tsx": byHand,
           "packages/foundation/modeling/schema/vendor.json": "{}",
           "packages/foundation/modeling/schema/test/Schema.test.ts": byHand,
           "apps/inventory/src/server/App.layer.ts": byHand,

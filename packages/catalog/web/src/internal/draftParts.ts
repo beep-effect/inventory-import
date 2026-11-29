@@ -10,8 +10,8 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import { hasKeep, isLeftOut, placeLeftOut, placeOpen } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { StoredChoice, storedUndecided } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 

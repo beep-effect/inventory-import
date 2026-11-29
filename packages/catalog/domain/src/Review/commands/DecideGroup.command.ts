@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
@@ -22,12 +21,11 @@ import {
   ConfirmedSince,
   ImportNotFound,
   MatchedSince,
-  NoImportThere,
   NotOpen,
   NotPermitted,
-  ReviewMovedOn
+  ReviewMovedOn,
+  requireOpenImport
 } from "../../Import/Import.rejection.ts"
-import * as ImportState from "../../Import/Import.state.ts"
 import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
@@ -36,7 +34,10 @@ import { Patch } from "../../values/Patch.value.ts"
 import { Rows } from "../../values/Rows.value.ts"
 import { Size } from "../../values/Size.value.ts"
 import { Step } from "../../values/Step.value.ts"
-import { GroupPatches, GroupRows } from "../ReviewFold.rules.ts"
+import type { ReviewRefusal } from "../Review.rejection.ts"
+import { replyToGroup } from "../ReviewReply.rules.ts"
+import { GroupPatches } from "../values/GroupPatches.value.ts"
+import { GroupRows } from "../values/GroupRows.value.ts"
 
 /**
  * **Details**
@@ -94,6 +95,14 @@ type Reads = {
   readonly group: Domain.Decision.Read<typeof Group>
 }
 
+/** Decisions recorded by `DecideGroup`. */
+export type Decided = ReadonlyArray<
+  Domain.Decision.Recorded<GroupDecided.Event> | Domain.Decision.Recorded<GroupCounted.Event>
+>
+
+/** Refusals returned by `DecideGroup`. */
+export type Refusal = ReviewRefusal | MatchedSince | ReviewMovedOn | StepTaken
+
 /**
  * What `DecidingGroup` decides of `DecideGroup`: the events to record on the import and on the group, or a refusal.
  *
@@ -109,39 +118,16 @@ type Reads = {
  * @since 0.0.0
  */
 export const decide: {
-  (
-    cmd: Command
-  ): (
-    self: Reads
-  ) => Effect.Effect<
-    ReadonlyArray<Domain.Decision.Recorded<GroupDecided.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
-    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted | ReviewMovedOn | StepTaken,
-    CurrentActor
-  >
-  (
-    self: Reads,
-    cmd: Command
-  ): Effect.Effect<
-    ReadonlyArray<Domain.Decision.Recorded<GroupDecided.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
-    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted | ReviewMovedOn | StepTaken,
-    CurrentActor
-  >
+  (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
+  (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
   Effect.fn("DecidingGroup.decide")(function* (
-    { life, group }: Reads,
+    { life: read, group }: Reads,
     cmd: Command
-  ): Effect.fn.Return<
-    ReadonlyArray<Domain.Decision.Recorded<GroupDecided.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
-    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted | ReviewMovedOn | StepTaken,
-    CurrentActor
-  > {
+  ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {
-      return yield* ImportNotFound.make({ reason: NoImportThere })
-    }
-    if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})
+    const life = { state: yield* requireOpenImport({ state: read.state, actor }), record: read.record }
     if (!GroupState.guards.Untouched(group.state)) return yield* StepTaken.make({})
     if (cmd.opening !== life.state.confirms) return yield* ConfirmedSince.make({})
     if (cmd.seen !== life.state.changes) return yield* ReviewMovedOn.make({ last: life.state.changes })
@@ -189,21 +175,4 @@ export const decide: {
  * @category behavior
  * @since 0.0.0
  */
-export const reply: {
-  (
-    events: ReadonlyArray<GroupDecided.Event | GroupCounted.Event>
-  ): (states: { readonly life: ImportState.State; readonly group: GroupState.State }) => { readonly change: Change }
-  (
-    states: { readonly life: ImportState.State; readonly group: GroupState.State },
-    events: ReadonlyArray<GroupDecided.Event | GroupCounted.Event>
-  ): { readonly change: Change }
-} = dual(
-  2,
-  (
-    _: { readonly life: ImportState.State; readonly group: GroupState.State },
-    events: ReadonlyArray<GroupDecided.Event | GroupCounted.Event>
-  ): { readonly change: Change } => ({
-    // 0 names no change, as everywhere in this model; the import's event names the change it counted.
-    change: A.reduce(events, 0, (change, event) => (S.is(GroupCounted.Event)(event) ? event.change : change))
-  })
-)
+export const reply = replyToGroup

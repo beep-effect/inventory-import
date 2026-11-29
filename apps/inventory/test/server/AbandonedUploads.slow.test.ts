@@ -17,7 +17,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { D1Instant } from "@beep/d1/D1Instant"
 
-import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { abandonedAfterMinutes } from "@inventory/catalog-domain/Staging/Upload.rules"

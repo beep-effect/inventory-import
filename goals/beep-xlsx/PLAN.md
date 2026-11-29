@@ -148,7 +148,7 @@ Upload step.
 - **Wrong on screen, and fixed**: the Activity panel cut each of those sentences to one line with an ellipsis ("2
   cells could not be read and were left e…"), so the cells' names could not be read. It did that to every Note of
   every file, before this goal too. A step with nothing to open now wraps
-  (`packages/ui/src/AgentRun.component.tsx`); a step that opens is still one line. Seen again: the sentence in four
+  (`packages/foundation/ui-system/ui/src/AgentRun.component.tsx`); a step that opens is still one line. Seen again: the sentence in four
   lines at 1440, and in four lines inside the screen at 390 wide, nothing cut.
 - **A workbook of 77 kB that unpacks to 70 MiB** (`unpacks_large.xlsx`): 0.3 s after choosing it the Upload step read
   "This file could not be read", ""unpacks_large.xlsx" could not be read: it unpacks to more than 64 MB.", "Split it

@@ -1,0 +1,34 @@
+/**
+ * What a model answers to a request of the table assistant: the changes, in order, and what was asked that they
+ * cannot do. The one thing not to break: this Schema is what the model is shown and what its reply is decoded against.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { Text, ViewChange } from "./ViewChange.value.ts"
+
+/** The most changes one request can make. */
+export const maxChanges = 12
+
+/**
+ * What a model answers to a request: the changes, in order, and in one sentence anything asked that they cannot do.
+ * This Schema is what the model is shown and what its reply is decoded against.
+ */
+export class ViewCommand extends S.Opaque<ViewCommand, { readonly brand: unique symbol }>()(
+  S.Struct({
+    changes: S.Array(ViewChange).check(S.isMaxLength(maxChanges)),
+    cannot: Text(300).annotateKey({
+      description:
+        "In one plain sentence, what the person asked that these changes cannot do (a column the table does not have, grouping, charts, changing data). Empty when everything was done"
+    })
+  }).annotate({ description: "The changes to make to the table's view, and what was asked that they cannot do" })
+) {}
+/** `ViewCommand` on the wire. */
+export declare namespace ViewCommand {
+  export interface Encoded {
+    readonly changes: ReadonlyArray<ViewChange.Encoded>
+    readonly cannot: string
+  }
+}

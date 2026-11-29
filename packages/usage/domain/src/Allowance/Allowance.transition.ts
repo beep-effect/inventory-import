@@ -34,10 +34,10 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
  * @since 0.0.0
  */
 export const WithinADayTheCountRisesByOne: Rule = ({ before, after }) =>
-  !AllowanceState.guards.Counting(before) ||
-  !AllowanceState.guards.Counting(after) ||
-  after.day !== before.day ||
-  after.taken === before.taken + 1
+  !AllowanceState.guards.Counting(before)
+  || !AllowanceState.guards.Counting(after)
+  || after.day !== before.day
+  || after.taken === before.taken + 1
 
 /**
  * A new day's count starts at 1.
@@ -46,9 +46,9 @@ export const WithinADayTheCountRisesByOne: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const ANewDayStartsAtOne: Rule = ({ before, after }) =>
-  !AllowanceState.guards.Counting(after) ||
-  (AllowanceState.guards.Counting(before) && before.day === after.day) ||
-  after.taken === 1
+  !AllowanceState.guards.Counting(after)
+  || (AllowanceState.guards.Counting(before) && before.day === after.day)
+  || after.taken === 1
 
 /**
  * A day changes only forward: a clock behind the stored day counts against the stored day.
@@ -66,9 +66,9 @@ export const ADayChangesOnlyForward: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const AnAllowanceNeverChangesOrganization: Rule = ({ before, after }) =>
-  !AllowanceState.guards.Counting(before) ||
-  !AllowanceState.guards.Counting(after) ||
-  before.organizationId === after.organizationId
+  !AllowanceState.guards.Counting(before)
+  || !AllowanceState.guards.Counting(after)
+  || before.organizationId === after.organizationId
 
 /**
  * Only its own organization takes a call from it.

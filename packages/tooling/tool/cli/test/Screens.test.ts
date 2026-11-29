@@ -13,14 +13,15 @@ const tree = (css: string, vite: string) => ({
   }),
   "apps/inventory/src/web/index.css": css,
   "apps/inventory/vite.config.ts": vite,
-  "packages/ui/package.json": json({ name: "@x/ui" }),
-  "packages/ui/src/Button.tsx": "",
+  "packages/foundation/ui-system/ui/package.json": json({ name: "@x/ui" }),
+  "packages/foundation/ui-system/ui/src/Button.tsx": "",
   "packages/kernel/package.json": json({ name: "@x/kernel" }),
   "packages/kernel/src/Ids.ts": ""
 })
 
-const css = '@source "./";\n@source "../../../../packages/ui/src";\n'
-const vite = 'const screenPackages = {\n  "@x/ui": fileURLToPath(new URL("../../packages/ui", import.meta.url))\n}\n'
+const css = '@source "./";\n@source "../../../../packages/foundation/ui-system/ui/src";\n'
+const vite =
+  'const screenPackages = {\n  "@x/ui": fileURLToPath(new URL("../../packages/foundation/ui-system/ui", import.meta.url))\n}\n'
 
 describe("laws screens", () => {
   it.effect("passes when every package with screens is in both lists", () =>
@@ -42,8 +43,8 @@ describe("laws screens", () => {
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
         "err: check-screens FAIL",
-        'err:   @x/ui has screens (packages/ui/src) and no `@source` line in apps/inventory/src/web/index.css: add @source "../../../../packages/ui/src";',
-        "err:   @x/ui has screens and is not in `screenPackages` in apps/inventory/vite.config.ts with its folder (packages/ui): the production stylesheet would lack its classes",
+        'err:   @x/ui has screens (packages/foundation/ui-system/ui/src) and no `@source` line in apps/inventory/src/web/index.css: add @source "../../../../packages/foundation/ui-system/ui/src";',
+        "err:   @x/ui has screens and is not in `screenPackages` in apps/inventory/vite.config.ts with its folder (packages/foundation/ui-system/ui): the production stylesheet would lack its classes",
         "err:   screenPackages names @x/ghost at packages/ghost, which is no package",
         "err:   index.css names the source packages/gone/src, which does not exist"
       ])

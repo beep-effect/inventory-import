@@ -14,8 +14,10 @@ import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DecisionDelta, StaleAccept, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 import { step } from "../src/Draft.rules.ts"
 import type { Draft, Waiting } from "../src/Draft.state.ts"

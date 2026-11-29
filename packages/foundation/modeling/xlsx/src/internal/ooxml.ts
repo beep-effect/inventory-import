@@ -9,6 +9,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -130,7 +131,10 @@ const folderOf = (path: string): string =>
   O.match(Str.lastIndexOf("/")(path), { onNone: () => "", onSome: (at) => Str.slice(0, at + 1)(path) })
 
 /** The path a relationship's target names, from the part that holds the relationship. */
-const resolve = (from: string, target: string): string => {
+const resolve: {
+  (from: string): (target: string) => string
+  (target: string, from: string): string
+} = dual(2, (target: string, from: string): string => {
   if (Str.startsWith("/")(target)) return Str.slice(1)(target)
   const parts: Array<string> = []
   for (const piece of Str.split("/")(`${folderOf(from)}${target}`)) {
@@ -139,7 +143,7 @@ const resolve = (from: string, target: string): string => {
     else parts.push(piece)
   }
   return A.join(parts, "/")
-}
+})
 
 /** Where a part keeps its relationships: `xl/workbook.xml` keeps them in `xl/_rels/workbook.xml.rels`. */
 export const relationshipsPath = (part: string): string => {
@@ -155,7 +159,7 @@ export const relationshipsOf = (input: {
   A.map(children({ of: input.root, name: "Relationship" }), (element) => ({
     id: element.attributes["Id"] ?? "",
     type: element.attributes["Type"] ?? "",
-    path: resolve(input.part, element.attributes["Target"] ?? "")
+    path: resolve(element.attributes["Target"] ?? "", input.part)
   }))
 
 const escape = /_x([0-9A-Fa-f]{4})_/g

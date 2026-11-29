@@ -15,13 +15,11 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  DecidedSince,
-  DecisionDelta,
-  StaleAccept,
-  decisionFromFlags
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 import { step } from "../src/Draft.rules.ts"
 import type { Draft, Stepped, Waiting } from "../src/Draft.state.ts"

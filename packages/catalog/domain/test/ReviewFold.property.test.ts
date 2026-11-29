@@ -17,23 +17,23 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { RowDecision, decisionOf } from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision, decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { placeKept, placeLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { storedKeep } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import {
-  GroupPatches,
-  GroupRows,
   GroupUnit,
   Instances,
   Own,
-  Part,
-  Patch,
   applyPatch,
   coveredIn,
   fold,
   foldRow,
   patchesOver
 } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
+import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
+import { Part } from "@inventory/catalog-domain/Review/values/Part.value"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 
 const typedSku = decisionOf({ edits: { sku: "HB-8" } })
 const typed = (uom: string) => decisionOf({ edits: { uom } })

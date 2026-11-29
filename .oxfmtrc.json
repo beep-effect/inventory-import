@@ -54,10 +54,16 @@
     ]
   },
   "sortTailwindcss": {
-    "stylesheet": "packages/ui/src/theme.css",
+    "stylesheet": "packages/foundation/ui-system/ui/src/theme.css",
     "functions": ["cn", "cva"]
   },
-  "overrides": [{ "files": ["packages/ui/src/components/**"], "options": { "sortTailwindcss": false } }],
+  "overrides": [
+    { "files": ["packages/foundation/ui-system/ui/src/components/**"], "options": { "sortTailwindcss": false } },
+    {
+      "files": ["packages/**/domain/src/**/*.rules.ts", "packages/**/domain/src/**/*.transition.ts"],
+      "options": { "experimentalOperatorPosition": "start" }
+    }
+  ],
   "ignorePatterns": [
     "apps/inventory/src/web/components/ui/**",
     "apps/inventory/src/web/shadcn-utilities.css",

@@ -11,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -70,8 +71,12 @@ const refusedFiles = [
   "inv:AuditEntry , inv:Tenant",
   "test_WorksCoPacker> a inv:Organization"
 ]
-const honest = (command: "validate-profile" | "reason", document: string): RobotResult =>
+const honest: {
+  (command: "validate-profile" | "reason"): (document: string) => RobotResult
+  (document: string, command: "validate-profile" | "reason"): RobotResult
+} = dual(2, (document: string, command: "validate-profile" | "reason"): RobotResult =>
   command === "reason" && A.some(refusedFiles, (text) => Str.includes(text)(document)) ? inconsistent : fine
+)
 
 /** Runs the gate on the machine of one case; answers what it came to, each call ROBOT got, and the fetches. */
 const gate = Effect.fn("gate")(function* (asked: Case): Effect.fn.Return<
@@ -94,7 +99,7 @@ const gate = Effect.fn("gate")(function* (asked: Case): Effect.fn.Return<
     jar: O.some(approved),
     fetched: O.some(approved),
     fetchFails: O.none(),
-    robot: honest,
+    robot: ((command, document) => honest(document, command)) satisfies NonNullable<Case["robot"]>,
     ...asked
   }
   const calls = yield* Ref.make<ReadonlyArray<string>>([])
@@ -136,15 +141,25 @@ const refusalOf = (given: Case) =>
 const inPacket = (file: string): string => `${packetFolder}${file}`
 const refusedName = "fixtures/reason/record-is-organization.ttl"
 const nearMissName = inPacket("CQ-P01.fixture.ttl")
-const named = (given: ReadonlyArray<Run>, name: string) => A.findFirst(given, (run) => run.name === name)
+const named: {
+  (name: string): (given: ReadonlyArray<Run>) => O.Option<Run>
+  (given: ReadonlyArray<Run>, name: string): O.Option<Run>
+} = dual(2, (given: ReadonlyArray<Run>, name: string): O.Option<Run> => A.findFirst(given, (run) => run.name === name))
 const sameFiles = A.makeEquivalence(Str.Equivalence)
 
 /** A plant: the runs with the one named `name` made again by `change`. */
-const withRun = (given: ReadonlyArray<Run>, name: string, change: (run: Run) => Run): ReadonlyArray<Run> =>
+const withRun: {
+  (name: string, change: (run: Run) => Run): (given: ReadonlyArray<Run>) => ReadonlyArray<Run>
+  (given: ReadonlyArray<Run>, name: string, change: (run: Run) => Run): ReadonlyArray<Run>
+} = dual(3, (given: ReadonlyArray<Run>, name: string, change: (run: Run) => Run): ReadonlyArray<Run> =>
   A.map(given, (run) => (run.name === name ? change(run) : run))
+)
 
 /** A plant: the runs with the files of the two named runs swapped, their names and verdicts left as they are. */
-const swapped = (given: ReadonlyArray<Run>, one: string, other: string): ReadonlyArray<Run> => {
+const swapped: {
+  (one: string, other: string): (given: ReadonlyArray<Run>) => ReadonlyArray<Run>
+  (given: ReadonlyArray<Run>, one: string, other: string): ReadonlyArray<Run>
+} = dual(3, (given: ReadonlyArray<Run>, one: string, other: string): ReadonlyArray<Run> => {
   const filesOf = (name: string) => A.flatMap(A.fromOption(named(given, name)), (run) => run.files)
   return A.map(given, (run) =>
     run.name === one
@@ -153,7 +168,7 @@ const swapped = (given: ReadonlyArray<Run>, one: string, other: string): Readonl
         ? Run.make({ ...run, files: filesOf(one) })
         : run
   )
-}
+})
 
 /** Whether decision 34's refusal joins its near miss's files and the refused file after them, both runs there. */
 const pairedWithNearMiss = (given: ReadonlyArray<Run>): boolean =>
@@ -312,7 +327,7 @@ describe("gate 9, the reasoner's checks", () => {
     Effect.gen(function* () {
       const run = yield* refusalOf({
         robot: (command, document) =>
-          command === "reason" && honest(command, document).code !== 0
+          command === "reason" && honest(document, command).code !== 0
             ? RobotResult.make({ code: 1, output: "java.lang.OutOfMemoryError" })
             : fine
       })
@@ -327,7 +342,7 @@ describe("gate 9, the reasoner's checks", () => {
         robot: (command, document) =>
           command === "validate-profile" && Str.includes("test_Ravi> a inv:Tenant")(document)
             ? RobotResult.make({ code: 1, output: "PROFILE VIOLATION ERROR" })
-            : honest(command, document)
+            : honest(document, command)
       })
       expect(run.sentence).toContain(
         "fixtures/reason/person-is-tenant.ttl: the joined files must be in the OWL 2 DL profile"

@@ -31,19 +31,21 @@
  * () => … })`, `Effect.promise(() => …)`, `lazy(() => import(…))`) and, since React 19's `ReactNode` includes a
  * Promise, every component that returns one; the name half refuses `async` already.
  *
- * What stays open is wide, and is said as it is. A Promise made by a call that names no Promise (a library's function,
- * `globalThis["Prom" + "ise"].resolve(1)`, a function of ours that returns one) passes both halves wherever it is
- * not left floating, awaited, put in a condition or a spread, or handed where a callback returns nothing: bound to a
- * name, passed as an argument, put in an object, an array or a class's field, exported, or used in an expression. No
- * rule oxlint or `tsrs-lint` has refuses a value for its type alone; closing it needs the TypeScript checker run by
- * this repository over each project, which is not built. A file with no project is read by no typed rule: the
- * deprecated-API law refuses such a file. The profile is held as written: any other rule, option or exception is
- * refused.
+ * The third half reads every expression's type with TypeScript's own checker (`internal/promiseTypes.ts`), so a Promise
+ * no name says and nothing leaves floating is refused too: one a function of ours returns, one bound to a name, passed
+ * as an argument, put in an object, or returned by an arrow's `void` body (Benjamin, 2026-11-29, after a `void
+ * requestAvailable(…).then(…)` arrow passed both other halves). It passes a Promise returned into a slot whose own
+ * type asks for one (`Effect.tryPromise`'s `try`, `Effect.promise`, `React.lazy`, a library's callback), and does not
+ * read an entry point, which hands the platform its Promise by name. A listed file is held to the number the other two
+ * halves measured, and the checker reads it once it is off the list (`goals/promise-ledger` empties the list). What
+ * stays open is said in that module: a slot a generic parameter types, and a Promise a library names otherwise. A
+ * file no project holds, or one the checker fails on, is refused, never passed over. The profile is held as written:
+ * any other rule, option or exception is refused.
  *
  * Two lists, each by name. `promiseEntryPoints`: where a platform calls in and takes a Promise, which may run an
  * Effect as one and name the type. `ledgers/promises.json`: the files that use Promises today, each with how many places,
  * which only falls (`internal/ledger.ts`): a listed file that gains a use is refused, one that loses one is refused
- * until its number is lowered, one with none comes off. The components and hooks under `packages/ui/` came from
+ * until its number is lowered, one with none comes off. The components and hooks under `packages/foundation/ui-system/ui/` came from
  * registries, but every one has been changed here since it was first committed and nothing holds it to its registry,
  * so they are read and listed like any other file.
  *
@@ -75,6 +77,8 @@ import { ledgerLawCases, readLedgerScope, standingFindingFields, unreadFindingCa
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import type { PromiseUse } from "./internal/promiseCode.ts"
 import { readPromises } from "./internal/promiseCode.ts"
+import type { CheckedRead } from "./internal/promiseTypes.ts"
+import { checkedPromises } from "./internal/promiseTypes.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Promises.rules")
 
@@ -93,6 +97,8 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
   "apps/inventory/vite.config.ts": "Vite's plugin hooks, which it calls and awaits",
   "apps/inventory/src/server/worker.main.ts": "the Worker's exported fetch, which Cloudflare calls and awaits",
   "apps/inventory/src/web/web.main.tsx": "the browser's root, which starts the app",
+  "packages/client/src/Locks.browser.ts":
+    "Web Locks' granted callback, which the browser calls and holds the lock until the Promise it returns settles",
   "packages/drivers/better-auth/src/BetterAuth.hook.ts": "Better Auth's hooks, which it calls and awaits"
 }
 
@@ -164,6 +170,14 @@ export const PromiseFinding = S.TaggedUnion({
   Typed: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     note: S.String.pipe(S.annotateKey({ description: "What the typed rule says, and which rule" }))
+  },
+  Checked: {
+    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    code: S.String.pipe(S.annotateKey({ description: "The code TypeScript's checker types as a Promise there" }))
+  },
+  Unchecked: {
+    file: S.String.pipe(S.annotateKey({ description: "The file TypeScript's checker could not read, from the root" })),
+    why: S.String.pipe(S.annotateKey({ description: "Why it could not" }))
   },
   Silenced: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
@@ -237,6 +251,22 @@ export declare namespace PromiseFinding {
       readonly note: string
     }
   }
+  export type Checked = Extract<PromiseFinding, { readonly _tag: "Checked" }>
+  export namespace Checked {
+    export interface Encoded {
+      readonly _tag: "Checked"
+      readonly place: string
+      readonly code: string
+    }
+  }
+  export type Unchecked = Extract<PromiseFinding, { readonly _tag: "Unchecked" }>
+  export namespace Unchecked {
+    export interface Encoded {
+      readonly _tag: "Unchecked"
+      readonly file: string
+      readonly why: string
+    }
+  }
   export type Silenced = Extract<PromiseFinding, { readonly _tag: "Silenced" }>
   export namespace Silenced {
     export interface Encoded {
@@ -282,6 +312,8 @@ export declare namespace PromiseFinding {
     | At.Encoded
     | Standing.Encoded
     | Typed.Encoded
+    | Checked.Encoded
+    | Unchecked.Encoded
     | Silenced.Encoded
     | Loosened.Encoded
     | Skipped.Encoded
@@ -327,6 +359,12 @@ export const promiseSentence: (finding: PromiseFinding) => Line = PromiseFinding
   Standing: ({ file, words }) => err(`${file}  ${words}`),
   Unread: ({ place, why }) => err(`${place}  ${why}`),
   Typed: ({ note, place }) => err(`${place}  a value typed as a Promise: ${note}. Write the Effect that does the work`),
+  Checked: ({ code, place }) =>
+    err(
+      `${place}  a value typed as a Promise that no slot asks for (${code}): write the Effect that does the work, with Effect.tryPromise where a platform hands the Promise`
+    ),
+  Unchecked: ({ file, why }) =>
+    err(`${file}  TypeScript's checker could not read it, so its Promises are not known: ${why}`),
   Silenced: ({ directive, place }) =>
     err(`${place}  a comment that turns a typed Promise rule off (${directive}): no comment does. Remove it`),
   Loosened: ({ why }) => err(`  ${promisesProfile} is not the profile this law holds: ${why}`),
@@ -425,6 +463,16 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
   // use in it; an entry point too, where only the line that runs an Effect as a Promise is passed over.
   const typed = yield* typedUses(files)
   const typedIn = (file: string) => A.filter(typed.places, (place) => place.file === file)
+  // The checker's half over every file but an entry point, which hands the platform its Promise by name.
+  const checked = yield* checkedPromises({
+    root: repo.root,
+    files: A.filter(files, (file) => !R.has(promiseEntryPoints, file))
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.succeed<CheckedRead>({ places: [], unread: [{ file: promisesProfile, why: error.message }] })
+    )
+  )
+  const checkedIn = (file: string) => A.filter(checked.places, (place) => place.file === file)
   const found = yield* Effect.forEach(
     files,
     (file) =>
@@ -451,8 +499,19 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
           typedIn(file),
           ({ line, note }) => !(A.contains(runLines, line) && Str.includes("no-floating-promises")(note))
         )
-        // A listed file is held at its number of uses, by name and by type together, which only falls.
-        const standing = standingOf(ledger, { file, now: A.length(uses) + A.length(typedHere) })
+        // The checker's places on a line neither other half has found: a line is one place, said once.
+        const seen = A.appendAll(
+          A.map(uses, ({ line }) => line),
+          A.map(typedHere, ({ line }) => line)
+        )
+        // A listed file is held to the number it was measured at, by the other two halves: the checker's reads it once
+        // it comes off the list (goals/promise-ledger empties the list).
+        const checkedHere = R.has(ledger, file) ? [] : A.filter(checkedIn(file), ({ line }) => !A.contains(seen, line))
+        // A listed file is held at its number of uses, by name and by both typed halves together, which only falls.
+        const standing = standingOf(ledger, {
+          file,
+          now: A.length(uses) + A.length(typedHere) + A.length(checkedHere)
+        })
         if (O.isSome(standing)) {
           return O.match(standingWords(standing.value, promisesLedger), {
             onNone: () => [],
@@ -462,15 +521,21 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
         }
         return A.appendAll(
           A.map(uses, ({ line, use }) => PromiseFinding.cases.At.make({ place: `${file}:${line}`, use })),
-          A.map(typedHere, ({ line, note }) => PromiseFinding.cases.Typed.make({ place: `${file}:${line}`, note }))
+          A.appendAll(
+            A.map(typedHere, ({ line, note }) => PromiseFinding.cases.Typed.make({ place: `${file}:${line}`, note })),
+            A.map(checkedHere, ({ line, code }) =>
+              PromiseFinding.cases.Checked.make({ place: `${file}:${line}`, code })
+            )
+          )
         )
       }),
     { concurrency: 1 }
   )
   const against = yield* ledgerAgainst({ path: promisesLedger, now: ledger, files })
+  const unchecked = A.map(checked.unread, ({ file, why }) => PromiseFinding.cases.Unchecked.make({ file, why }))
   const problems = A.appendAll(
     A.map(against, (said) => PromiseFinding.cases.Ledger.make({ said })),
-    A.appendAll(typed.problems, A.flatten(found))
+    A.appendAll(A.appendAll(typed.problems, unchecked), A.flatten(found))
   )
   return A.isArrayNonEmpty(problems)
     ? A.prepend<PromiseFinding, PromiseFinding>(
@@ -481,6 +546,7 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
             (problem) =>
               PromiseFinding.guards.At(problem) ||
               PromiseFinding.guards.Typed(problem) ||
+              PromiseFinding.guards.Checked(problem) ||
               PromiseFinding.guards.Silenced(problem) ||
               (PromiseFinding.guards.Standing(problem) && problem.grew)
           )

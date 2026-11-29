@@ -19,8 +19,9 @@ import { ModelAnswered, ModelPrompt, ModelStatus } from "@beep/openrouter/OpenRo
 
 import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import type { AnswererShape, ModelQuestion } from "@inventory/catalog-domain/Answer/Answerer.port"
+import type { AnswererShape } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 import { ModelAvailability } from "@inventory/catalog-domain/values/ModelAvailability.value"
 
 /** A schema a model answers with: an object on the wire, decoded with no services. */

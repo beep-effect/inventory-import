@@ -24,8 +24,11 @@ import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { suggestionFromStored, suggestionToStored } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import {
+  suggestionFromStored,
+  suggestionToStored
+} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
@@ -33,7 +36,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import type { SuggestionStoreShape } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
-import { StoreSuggestions, SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import { auditLine, lineOf } from "./internal/auditLine.ts"
