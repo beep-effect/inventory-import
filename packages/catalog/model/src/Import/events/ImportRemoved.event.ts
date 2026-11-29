@@ -1,7 +1,7 @@
 // One event of the import, and what it makes of an import.
 import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
-import { Change } from "../../Review/Change.schema.ts"
+import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
 
 /**

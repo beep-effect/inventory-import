@@ -18,9 +18,9 @@ import {
   costDigits,
   isActive,
   discontinuedOn
-} from "@inventory/catalog-contract/Item"
+} from "@inventory/catalog-contract/Item/Item.read"
 import * as S from "effect/Schema"
-import { Field } from "@inventory/catalog-contract/Staged"
+import { Field } from "@inventory/catalog-contract/Staging/Staged.read"
 
 /**
  * The text of an empty cell, and of a cell its row ends before: a row of a CSV may stop short of the last column, and

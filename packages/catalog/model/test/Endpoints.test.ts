@@ -3,29 +3,34 @@ import { assertTrue } from "@effect/vitest/utils"
 // The catalog's endpoints over its in-memory twins: what the screens rely on, with no SQL and no HTTP. The same
 // scenarios run on D1 through HTTP in the app's Imports, TakeBack, Suggestions and Assistant slow tests.
 import { describe, expect, layer } from "@effect/vitest"
-import { assistantEndpoints } from "@inventory/catalog-model/AssistantHandler"
-import { Answerer, type AnswerSchema, type ModelAnswered, type ModelQuestion } from "@inventory/catalog-model/Answerer"
-import { importsEndpoints } from "@inventory/catalog-model/ImportsHandler"
-import { itemsEndpoints } from "@inventory/catalog-model/ItemsHandler"
-import { catalogMemory, catalogMemoryWith, CatalogMemoryRef } from "@inventory/catalog-model/Memory"
-import { type ConfirmWrite, ImportStore } from "@inventory/catalog-model/ImportStore"
-import { noItemsRead } from "@inventory/catalog-model/Rematch"
-import { usedUpSentence } from "@inventory/catalog-model/AssistantHandler"
-import { memoryUsedUpWords } from "@inventory/catalog-model/ModelAllowance"
-import { decisionFromFlags } from "@inventory/catalog-contract/Decision"
+import { assistantEndpoints } from "@inventory/catalog-model/Assistant/Assistant.handler"
+import {
+  Answerer,
+  type AnswerSchema,
+  type ModelAnswered,
+  type ModelQuestion
+} from "@inventory/catalog-model/Answer/Answerer.port"
+import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
+import { itemsEndpoints } from "@inventory/catalog-model/Item/Items.handler"
+import { catalogMemory, catalogMemoryWith, CatalogMemoryRef } from "@inventory/catalog-model/Catalog.memory"
+import { type ConfirmWrite, ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
+import { noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
+import { usedUpSentence } from "@inventory/catalog-model/Assistant/Assistant.handler"
+import { memoryUsedUpWords } from "@inventory/catalog-model/Answer/ModelAllowance.port"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   AcceptsTakenBack,
   AlreadyImported,
   DraftMoved,
   ImportNotFound,
   RevisionAhead
-} from "@inventory/catalog-contract/ImportRejection"
-import { ItemChanged } from "@inventory/catalog-contract/Catalog"
+} from "@inventory/catalog-contract/Import/Import.rejection"
+import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import { AnsweredBy } from "@inventory/catalog-contract/Answer"
-import { DecidedBy, RowOutcome } from "@inventory/catalog-contract/Import"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion"
-import type { ColumnCatalog } from "@inventory/catalog-contract/TableView"
+import { AnsweredBy } from "@inventory/catalog-contract/Answer/AnsweredBy.read"
+import { DecidedBy, RowOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/View.read"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Effect from "effect/Effect"

@@ -1,7 +1,7 @@
 /**
  * The access context as the app composes it: its ports on D1, the session answer, and the random source the handlers
  * make ids with. The gateway a model call is taken through left it at move 2's hosted half: it is the usage context's
- * now (`@inventory/usage-contract/ModelAllowance`), and the site's Worker provides it.
+ * now (`@inventory/usage-contract/Allowance/ModelAllowance.port`), and the site's Worker provides it.
  *
  * @packageDocumentation
  */

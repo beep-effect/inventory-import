@@ -5,7 +5,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { chunkProblem, uploadChunks } from "../src/Staging/Upload.rules.ts"
-import { chunkRows, piecesCarry } from "@inventory/catalog-contract/Upload"
+import { chunkRows, piecesCarry } from "@inventory/catalog-contract/Staging/Upload.payload"
 describe("pieces", () => {
   const rows = A.makeBy(1_201, (i) => ({ rowNumber: i + 2, cells: [{ text: `SKU-${i}`, shown: O.none() }] }))
 

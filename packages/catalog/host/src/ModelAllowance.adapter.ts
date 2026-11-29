@@ -2,14 +2,9 @@
 // contract; this is the one place the two unions meet.
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import {
-  AllowanceAnswer,
-  ModelAllowance,
-  taken,
-  usedUp,
-  type CatalogModelPurpose
-} from "@inventory/catalog-model/ModelAllowance"
-import { ModelAllowanceGateway, usedUpWords } from "@inventory/usage-contract/ModelAllowance"
+import { AllowanceAnswer, ModelAllowance, taken, usedUp } from "@inventory/catalog-model/Answer/ModelAllowance.port"
+import { type CatalogModelPurpose } from "@inventory/catalog-model/Answer/values/CatalogModelPurpose.value"
+import { ModelAllowanceGateway, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
 /**
  * `ModelAllowance` through the usage context's gateway. A used-up allowance is handed on in the short words an

@@ -9,6 +9,7 @@
  *
  * Each rule is one kind of problem (`problemKinds`), one check (`fault`) and at most one proposal (`proposeFor`).
  */
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import {
   Field,
   StagedRow,
@@ -17,9 +18,15 @@ import {
   fieldLabels,
   fieldWords,
   requiredFields
-} from "@inventory/catalog-contract/Staged"
-import { Confidence, Change, typedChange, acceptedProposal, appliedByRule } from "@inventory/catalog-contract/Change"
-import { RowId } from "@inventory/catalog-contract/Ids"
+} from "@inventory/catalog-contract/Staging/Staged.read"
+import {
+  Confidence,
+  Change,
+  typedChange,
+  acceptedProposal,
+  appliedByRule
+} from "@inventory/catalog-contract/Import/Change.read"
+import { RowId } from "@inventory/catalog-contract/Catalog.id"
 import {
   ItemFields,
   skuPattern,
@@ -30,10 +37,14 @@ import {
   unitsToDecimal,
   decimalUnits,
   Vendor
-} from "@inventory/catalog-contract/Item"
-import { skuKey } from "@inventory/catalog-contract/SkuKey"
-import { ColumnMatch, UnusedColumn, MappingChoice, matchedColumn } from "@inventory/catalog-contract/Mapping"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+} from "@inventory/catalog-contract/Item/Item.read"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import {
+  ColumnMatch,
+  UnusedColumn,
+  MappingChoice,
+  matchedColumn
+} from "@inventory/catalog-contract/Import/Mapping.read"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -70,12 +81,11 @@ import {
   type SuggestionByKind,
   suggestionField as suggestionFieldOf,
   suggestionFits
-} from "@inventory/catalog-contract/Suggestion"
+} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import {
   canonical,
   cellAt,
   cellValue,
-  DateField,
   discontinuedYetActive,
   filledAt,
   hasSpacesRound,
@@ -88,6 +98,7 @@ import {
   ruleFor,
   sameValues
 } from "./CellRules.rules.ts"
+import { DateField } from "./values/DateField.value.ts"
 import { keepSome, matchColumns, totalRowNumbers } from "./Mapping.rules.ts"
 import { plural } from "../Words.rules.ts"
 import {
@@ -99,7 +110,8 @@ import {
   isLeftOut,
   hasKeep,
   StoredChoice
-} from "@inventory/catalog-contract/Decision"
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowStatus } from "../values/RowStatus.value.ts"
 
 const preferredOf = (vendors: ReadonlyArray<Vendor>): ReadonlyArray<Vendor> =>
   A.filter(vendors, (vendor) => vendor.isPreferred)
@@ -263,14 +275,6 @@ export type Problem = {
   /** The ids (`rowId`) of the other rows that share this row's SKU. */
   readonly rivals: ReadonlyArray<string>
 }
-
-/** Where a row stands. The four counts add up to the rows of the file. `needs` splits into decision and cannot (`RowOutcome`). */
-export const RowStatus = LiteralKit(["ready", "needs", "out", "already"]).annotate({
-  identifier: "RowStatus",
-  description: "Where a row stands: ready, needs the person, left out, or already there"
-})
-/** The decoded value of `RowStatus`. */
-export type RowStatus = typeof RowStatus.Type
 
 /**
  * The outcome of a row in the brief's words: Ready, Needs a decision (a proposal or a choice is open), Cannot import

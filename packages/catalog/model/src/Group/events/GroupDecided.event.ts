@@ -1,7 +1,7 @@
 // One event of an act on a group, and what it makes of a group.
 import * as Domain from "@alchemy.run/domain"
 import { dual } from "effect/Function"
-import { Change } from "../../Review/Change.schema.ts"
+import { Change } from "../../values/Change.value.ts"
 import * as GroupState from "../Group.state.ts"
 
 /**
@@ -31,14 +31,14 @@ export class Event extends Domain.Event(
  * **Example** (Decide an untouched group)
  *
  * ```ts
- * import * as Change from "../../Review/Change.schema.ts"
+ * import * as ImportKey from "../../values/ImportKey.id.ts"
  * import * as GroupState from "../Group.state.ts"
  * import * as GroupDecided from "./GroupDecided.event.ts"
  *
  * const decided = GroupDecided.evolve(
  *   GroupState.Untouched.make({}),
  *   GroupDecided.Event.make({
- *     importId: Change.ImportKey.make("imp-1"),
+ *     importId: ImportKey.ImportKey.make("imp-1"),
  *     organizationId: "org-1",
  *     change: 5,
  *     by: "ana",

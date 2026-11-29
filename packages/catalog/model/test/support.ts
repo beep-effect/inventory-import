@@ -1,7 +1,7 @@
 // A small file of items and three members, for the tests over the in-memory twins: no sample file, no database.
-import { UploadKey } from "@inventory/catalog-contract/Ids"
-import type { StagedTable } from "@inventory/catalog-contract/Staged"
-import { importsEndpoints } from "@inventory/catalog-model/ImportsHandler"
+import { UploadKey } from "@inventory/catalog-contract/Catalog.id"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -12,8 +12,8 @@ import * as Effect from "effect/Effect"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { emptyText } from "@inventory/catalog-model/CellReading"
-import { columnLetter } from "@inventory/catalog-model/SheetLayout"
+import { emptyText } from "@inventory/catalog-model/Review/CellReading.rules"
+import { columnLetter } from "@inventory/catalog-model/Reading/SheetLayout.rules"
 import { inject } from "vitest"
 
 const member = (id: string, name: string, role: Role, organization: string): Member =>

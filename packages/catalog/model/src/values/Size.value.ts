@@ -12,7 +12,7 @@ import * as S from "effect/Schema"
  *
  * ```ts
  * import * as O from "effect/Option"
- * import * as Size from "./Size.schema.ts"
+ * import * as Size from "./Size.value.ts"
  *
  * O.isSome(Size.Size.makeOption(1)) // => true
  * O.isNone(Size.Size.makeOption(0)) // => true

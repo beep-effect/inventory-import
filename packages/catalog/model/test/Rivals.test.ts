@@ -2,11 +2,18 @@
 // `review` leaves the others out by rule. Nothing is written on a rival, so each case here gives the review only the
 // decisions people made and reads what every row then is. Held by tests: no proof reads `review`.
 import { describe, expect, it } from "@effect/vitest"
-import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Decision"
-import { ImportId } from "@inventory/catalog-contract/Ids"
-import { DecidedBy } from "@inventory/catalog-contract/Import"
-import { confirmPlan, PlannedRow } from "@inventory/catalog-model/Confirm"
-import { amongRivals, leftOutForKept, noHistory, review, standingOf } from "@inventory/catalog-model/Review"
+import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { DecidedBy } from "@inventory/catalog-contract/Import/Import.read"
+import { confirmPlan } from "@inventory/catalog-model/Confirm/Confirm.rules"
+import { PlannedRow } from "@inventory/catalog-model/values/PlannedRow.value"
+import {
+  amongRivals,
+  leftOutForKept,
+  noHistory,
+  review,
+  standingOf
+} from "@inventory/catalog-model/Review/Review.rules"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { type Line, tableOf } from "./support.ts"

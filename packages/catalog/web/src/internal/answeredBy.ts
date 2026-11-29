@@ -1,7 +1,7 @@
 // Who answered a result a model may have helped with, in words for the screen. The sentences are the contract's
 // (`packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts`), so the server words its `AiUnavailable` with the same ones.
-import { AnsweredBy } from "@inventory/catalog-contract/Answer"
-import { type ModelTrouble, modelSentences } from "@inventory/catalog-contract/AiUnavailable"
+import { AnsweredBy } from "@inventory/catalog-contract/Answer/AnsweredBy.read"
+import { type ModelTrouble, modelSentences } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 /**
  * Why a model did not answer, in five words the screen knows (`ModelTrouble`), and the five sentences
  * (`modelSentences`). Both are the contract's (`packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts`), so the server words its `AiUnavailable`

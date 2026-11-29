@@ -1,9 +1,9 @@
 // The one event of an allowance, and what it makes of an allowance.
 import * as Domain from "@alchemy.run/domain"
-import { ModelCallPurpose } from "@inventory/usage-contract/ModelCall"
+import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import { IdText } from "../../Actor/Id.schema.ts"
+import { IdText } from "../../values/IdText.value.ts"
 import * as AllowanceState from "../Allowance.state.ts"
 
 /**
@@ -44,13 +44,11 @@ export const evolve: {
 } = dual(2, (s: AllowanceState.State, e: Event): AllowanceState.State =>
   AllowanceState.guards.Counting(s) && s.day === e.day
     ? AllowanceState.Counting.make({
-        status: "Counting",
         organizationId: s.organizationId,
         day: s.day,
         taken: s.taken + 1
       })
     : AllowanceState.Counting.make({
-        status: "Counting",
         organizationId: AllowanceState.guards.Counting(s) ? s.organizationId : e.organizationId,
         day: e.day,
         taken: 1

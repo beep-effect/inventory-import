@@ -8,12 +8,10 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./Access": "./src/Access.contract.ts",
-    "./SessionState": "./src/Session/SessionState.read.ts",
-    "./Person": "./src/People/Person.read.ts",
-    "./PeoplePayload": "./src/People/People.payload.ts",
-    "./PeopleRejection": "./src/People/People.rejection.ts",
-    "./AuditTrail": "./src/Activity/AuditTrail.read.ts"
+    "./*.contract": "./src/*.contract.ts",
+    "./*.payload": "./src/*.payload.ts",
+    "./*.read": "./src/*.read.ts",
+    "./*.rejection": "./src/*.rejection.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

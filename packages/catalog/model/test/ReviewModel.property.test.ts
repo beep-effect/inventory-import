@@ -11,10 +11,16 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { Actor } from "../src/Actor/Actor.context.ts"
 import * as ImportState from "../src/Import/Import.state.ts"
-import { Change, Columns, Flags, Label, Patch, Rows, Step } from "../src/Review/Change.schema.ts"
+import { Change } from "../src/values/Change.value.ts"
+import { Columns } from "../src/Import/values/Columns.value.ts"
+import { Flags } from "../src/values/Flags.value.ts"
+import { Label } from "../src/values/Label.value.ts"
+import { Patch } from "../src/values/Patch.value.ts"
+import { Rows } from "../src/values/Rows.value.ts"
+import { Step } from "../src/values/Step.value.ts"
 import * as GroupState from "../src/Group/Group.state.ts"
 import * as RowState from "../src/Row/Row.state.ts"
-import { Level } from "../src/Row/Level.schema.ts"
+import { Level } from "../src/values/Level.value.ts"
 
 describe("generates only valid values", () => {
   it.prop("Step", [Arbitrary.schema(Step)], ([value]) => {

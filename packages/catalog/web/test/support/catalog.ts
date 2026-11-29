@@ -1,5 +1,5 @@
-import { StagedTable } from "@inventory/catalog-contract/Staged"
-import { ItemFacets } from "@inventory/catalog-contract/ItemQuery"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { unsafeAssert } from "@beep/unsafe-assert"
 import * as DateTime from "effect/DateTime"
 // A registry with a stand-in for the catalog's API client: each test gives the few endpoints it calls, and an import
@@ -12,8 +12,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { provideApi } from "@inventory/client/Api"
 import { makeApi } from "@inventory/client/ApiRuntime"
 import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/MemberAtoms"
-import { ImportId } from "@inventory/catalog-contract/Ids"
-import { ImportView } from "@inventory/catalog-contract/Import"
+import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import * as Effect from "effect/Effect"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import {

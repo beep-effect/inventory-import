@@ -55,7 +55,7 @@ which is why `from` names it; the other four rest on no exploration, and each sa
 
 - [x] `TERMINAL_EMULATOR=JetBrains-JediTerm bun run check` passes, and a test feeds each law that reads oxlint's
   report a finding whose file is a `file://` address.
-- [ ] `bun run --cwd packages/catalog/model prove` passes with no `status:` written in any `make` of a state, the
+- [x] `bun run --cwd packages/catalog/model prove` passes with no `status:` written in any `make` of a state, the
   patch's own test fails without the patch (`bun run beep patches prove`), and `CLAUDE.md` no longer asks for the
   status to be written out.
 - [ ] Either `Group`, `Row` and `Import` say their transitions through helpers and `bun run --cwd packages/catalog/model verify`
@@ -66,7 +66,7 @@ which is why `from` names it; the other four rest on no exploration, and each sa
   the Alchemy packages, the skills, the vendored components, and beep-effect's kit, which is the four packages under
   `packages/foundation/` that hold a `vendor.json`. `@beep/csv`, `@beep/xlsx` and `@beep/vocabulary` are ours and are
   counted.
-- [ ] `grep -n "src/domain" .claude/agents/*.md` finds nothing. The length of `CLAUDE.md` moved to
+- [x] `grep -n "src/domain" .claude/agents/*.md` finds nothing. The length of `CLAUDE.md` moved to
   [focus-and-friction](../focus-and-friction/SPEC.md) on 2026-11-26, at 200 lines.
 - [x] `bun run docs:check` prints no warning; `.claude/settings.json` on `main` asks before a push; the explorations'
   README says where each one stands.

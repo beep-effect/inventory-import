@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { StagedRow } from "@inventory/catalog-contract/Staged"
+import { StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 
 const Chunk = S.Array(StagedRow)
 

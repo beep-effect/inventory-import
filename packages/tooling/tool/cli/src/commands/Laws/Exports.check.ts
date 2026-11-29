@@ -2,7 +2,8 @@
  * A design-system package's exact exports, held to account (decision "ui-packages brief", (b)). Run from the
  * package's folder. Every file under `src/components` and `src/hooks` has exactly one export entry, and every entry
  * names a file that exists, so a component the shadcn CLI adds cannot be forgotten and no entry points at nothing.
- * Exports are exact everywhere in this repository: no wildcard.
+ * A design-system package's exports are exact: no wildcard. A model and a contract export the other way, one pattern
+ * key for each kind they open (`laws boundaries`, decision 25b); this law is run for `packages/ui` only.
  *
  * @packageDocumentation
  */

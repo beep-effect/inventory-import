@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { boundaries, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
 import { render } from "../src/Report.schema.ts"
@@ -380,9 +381,121 @@ describe("laws boundaries", () => {
       const may = "(model, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
+        // A key that names one file is still read, and is refused where it is written (decision 25b).
+        ...A.map(
+          ["./ItemStore", "./ItemRules", "./Restock", "./StockView", "./Old"],
+          (key) =>
+            `err:   packages/shop/model/package.json exports ${key}, a key that names one file: a model exports one pattern key for each kind it opens, as "./*.port": "./src/*.port.ts" (decision 25b)`
+        ),
         `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-model/ItemStore, a .port.ts file: a web package never loads one ${may}`,
         `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-model/Restock, a .policy.ts file: a web package never loads one ${may}`,
         `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-model/Old, a .store.ts file: a web package never loads one ${may}`
+      ])
+    })
+  )
+
+  // goals/module-kinds-everywhere, step 18 (decision 25b after its experiment): under a pattern key the kind is the
+  // specifier's own ending. Read by the key as written, `./Item/ItemStore.port` finds no entry and would pass.
+  it.effect("refuses a screen that loads a port through a pattern key, by the kind the pattern resolves to", () =>
+    Effect.gen(function* () {
+      const context = (
+        layer: string,
+        dependencies: Record<string, string> = {},
+        exports: Record<string, string> = {}
+      ) =>
+        json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, dependencies, exports })
+      const model = { "@x/shop-model": "workspace:*" }
+      const report = yield* inTree(
+        {
+          ...base,
+          "package.json": json({ name: "root", workspaces: ["packages/*", "packages/*/*", "apps/*"] }),
+          "packages/shop/model/package.json": context(
+            "model",
+            {},
+            {
+              "./package.json": "./package.json",
+              "./*.port": "./src/*.port.ts",
+              "./*.rules": "./src/*.rules.ts",
+              "./*.view": "./src/*.view.ts",
+              // A longer prefix is read first, as node reads it: this one names a policy under `Stock/`.
+              "./Stock/*.view": "./src/Stock/*.policy.ts"
+            }
+          ),
+          "packages/shop/web/package.json": context("web", model),
+          "packages/shop/web/src/Items.screen.tsx":
+            'import { ItemStore } from "@x/shop-model/Item/ItemStore.port"\n' +
+            'import { rules } from "@x/shop-model/Item/Item.rules"\n' +
+            'import { Lines } from "@x/shop-model/Lines.view"\n' +
+            'import { Restock } from "@x/shop-model/Stock/Restock.view"\n' +
+            "export { ItemStore, rules, Lines, Restock }\n",
+          // Its types load nothing, and a test may stand a port up.
+          "packages/shop/web/src/Items.atoms.ts":
+            'import type { ItemStore } from "@x/shop-model/Item/ItemStore.port"\nexport type Store = ItemStore\n',
+          "packages/shop/web/test/Items.test.ts": 'import "@x/shop-model/Item/ItemStore.port"\n',
+          "packages/shop/host/package.json": context("host", model),
+          "packages/shop/host/src/Shop.host.ts": 'import "@x/shop-model/Item/ItemStore.port"\n'
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      const may = "(model, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
+      expect(printed(report)).toEqual([
+        "err: check-boundaries FAIL",
+        // A pattern that is not a kind's own is refused where it is written, and still read.
+        `err:   packages/shop/model/package.json exports ./Stock/*.view: a model's pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a model (Kinds.schema.ts)`,
+        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-model/Item/ItemStore.port, a .port.ts file: a web package never loads one ${may}`,
+        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-model/Stock/Restock.view, a .policy.ts file: a web package never loads one ${may}`
+      ])
+    })
+  )
+
+  // goals/module-kinds-everywhere, step 18 (decision 25b): a model and a contract export by one pattern key for each
+  // kind they open, so a key that names one file is refused there. Any other package keeps its own keys, and a
+  // design-system package's are `laws exports`' (exact, no wildcard).
+  it.effect("refuses, in a model and a contract, a key that names one file or a pattern of a kind not opened", () =>
+    Effect.gen(function* () {
+      const context = (layer: string, exports: Record<string, unknown>) =>
+        json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, exports })
+      const report = yield* inTree(
+        {
+          ...base,
+          "package.json": json({ name: "root", workspaces: ["packages/*", "packages/*/*", "apps/*"] }),
+          "packages/shop/model/package.json": context("model", {
+            "./package.json": "./package.json",
+            "./*.port": "./src/*.port.ts",
+            "./*.rules": "./src/*.rules.ts",
+            // One file by its key, the old way.
+            "./ItemStore": "./src/Item/ItemStore.port.ts",
+            // A kind the registry opens to no model.
+            "./*.decision": "./src/*.decision.ts",
+            // A kind opened, with a target that is not its own.
+            "./*.event": "./src/events/*.ts",
+            // A folder under a pattern.
+            "./Item/*": "./src/Item/*.ts"
+          }),
+          "packages/shop/contract/package.json": context("contract", {
+            "./package.json": "./package.json",
+            "./*.read": "./src/*.read.ts",
+            "./Described": "./src/internal/Described.ts",
+            // A model's kind, not a contract's.
+            "./*.memory": "./src/*.memory.ts"
+          }),
+          // A host is not asked, nor a package outside a context.
+          "packages/shop/host/package.json": context("host", { "./Shop": "./src/Shop.host.ts" })
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      const one = (where: string, key: string, layer: string) =>
+        `err:   ${where} exports ${key}, a key that names one file: a ${layer} exports one pattern key for each kind it opens, as "./*.port": "./src/*.port.ts" (decision 25b)`
+      const not = (where: string, key: string, layer: string) =>
+        `err:   ${where} exports ${key}: a ${layer}'s pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a ${layer} (Kinds.schema.ts)`
+      expect(printed(report)).toEqual([
+        "err: check-boundaries FAIL",
+        one("packages/shop/contract/package.json", "./Described", "contract"),
+        not("packages/shop/contract/package.json", "./*.memory", "contract"),
+        one("packages/shop/model/package.json", "./ItemStore", "model"),
+        not("packages/shop/model/package.json", "./*.decision", "model"),
+        not("packages/shop/model/package.json", "./*.event", "model"),
+        not("packages/shop/model/package.json", "./Item/*", "model")
       ])
     })
   )

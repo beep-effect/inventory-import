@@ -212,12 +212,28 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
   ClosedKind: [
     BoundariesFinding.cases.ClosedKind.make({
       where: "packages/catalog/web/src/Items.screen.tsx",
-      specifier: "@inventory/catalog-model/ItemStore",
+      specifier: "@inventory/catalog-model/Item/ItemStore.port",
       ending: "port",
       from: "web",
       importedBy: ["model", "host", "app"]
     }),
-    "err:   packages/catalog/web/src/Items.screen.tsx imports @inventory/catalog-model/ItemStore, a .port.ts file: a web package never loads one (model, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
+    "err:   packages/catalog/web/src/Items.screen.tsx imports @inventory/catalog-model/Item/ItemStore.port, a .port.ts file: a web package never loads one (model, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
+  ],
+  OneFileKey: [
+    BoundariesFinding.cases.OneFileKey.make({
+      where: "packages/catalog/model/package.json",
+      key: "./ItemStore",
+      layer: "model"
+    }),
+    'err:   packages/catalog/model/package.json exports ./ItemStore, a key that names one file: a model exports one pattern key for each kind it opens, as "./*.port": "./src/*.port.ts" (decision 25b)'
+  ],
+  NotAKindPattern: [
+    BoundariesFinding.cases.NotAKindPattern.make({
+      where: "packages/catalog/model/package.json",
+      key: "./*.decision",
+      layer: "model"
+    }),
+    'err:   packages/catalog/model/package.json exports ./*.decision: a model\'s pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a model (Kinds.schema.ts)'
   ]
 })
 

@@ -76,9 +76,11 @@ readers. Before changing one of those files, read [docs/verify.md](verify.md).
 - **A case is told by its schema's own guard** (`ImportState.guards.Open`, `ImportCommand.isAnyOf([...])`,
   `ImportEvent.guards.ActCounted`), never by a copy written beside it: the prover reads a tagged union's `guards`,
   `isAnyOf`, `match` and `matchOrElse`, and `Schema.is`, through the repository's third patch to it
-  (`docs/patches.md`), from a union the file exports. **A state is built by its case's own `make`, with the status written
-  out** (`ImportState.cases.Open.make({ status: "Open", ... })`): the prover sees only what `make` is given. A state's
-  union is keyed by `status`.
+  (`docs/patches.md`), from a union the file exports. **A state is built by its case's own `make`, and the status is
+  not written** (`ImportState.Open.make({ ... })`): `make` gives the case's tag and every field left out that
+  has a constructor default, and the prover reads both through the repository's fifth patch to it (`docs/patches.md`):
+  a default that is a number, a text, a truth or `null` already there (`Effect.succeed(0)`); of any other it says the
+  code is not read. A state's union is keyed by `status`.
 - **A rule is one comparison.** The prover takes both sides of every `&&`, `||` and `?:` it cannot settle, in the code
   and in every rule a decision reads; past 4,096 paths it proves nothing. The proof tests state each decision's paths.
   A relation of the model is proved across each decision too, with paths of its own that no proof test states: a
@@ -208,8 +210,8 @@ what to send a small model, cost and tool loops, and model-written HTML. The mod
 to `AI_MODEL` in `wrangler.jsonc`, and `AI_MODEL` in `.dev.vars` can override it, so read it from
 `/api/v1/system/status`; do not hardcode a model name. One retry policy, `ModelPolicy` in `@beep/openrouter`: never add another; end every AI
 feature with `answeredByRules(...)` and show `answeredBy` on screen. **Every model call takes one call from the day's
-allowance first** (`ModelAllowanceGateway.take(purpose)` from `@inventory/usage-contract/ModelAllowance`, before the
-call): a new model feature adds its purpose to `ModelCallPurpose` (`@inventory/usage-contract/ModelCall`), and when the allowance is used up it says so and its rules
+allowance first** (`ModelAllowanceGateway.take(purpose)` from `@inventory/usage-contract/Allowance/ModelAllowance.port`, before the
+call): a new model feature adds its purpose to `ModelCallPurpose` (`@inventory/usage-contract/Allowance/ModelCall.payload`), and when the allowance is used up it says so and its rules
 answer, as the table assistant does (`packages/catalog/model/src/Assistant/Assistant.handler.ts`).
 
 ## Comments and documentation

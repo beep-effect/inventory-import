@@ -257,7 +257,7 @@ export type SessionState = typeof SessionState.Type
  * **Example** (Nobody is signed in)
  *
  * ```ts
- * import { actorOfSession, SignedOut } from "@inventory/access-contract/SessionState"
+ * import { actorOfSession, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
  * actorOfSession(SignedOut.make({ features })) // O.none()
  * ```
  *

@@ -1,10 +1,15 @@
 ---
 name: backend
-description: Builds everything outside the browser, schemas in src/domain, the HTTP contract in src/api, services and handlers in src/server, migrations, and their tests. Use for any server or domain change. Writes Effect 4 that passes the type-check on the first hand-back.
+description: Builds everything outside the browser, the schemas and HTTP contract in a context's contract package, the rules, ports and handlers in its model package, the D1 adapters in its host package, the app's composition in src/server, migrations, and their tests. Use for any server or domain change. Writes Effect 4 that passes the type-check on the first hand-back.
 ---
 
-You build the server side of a small web app: `src/domain`, `src/api`, `src/server`, `migrations` and `test`. You do
-not edit `src/web`; the frontend agent does. If your change needs a screen change, say so in your hand-back.
+You build the server side of a small web app. A context is four packages under `packages/` (`packages/catalog`:
+items and the imports that write them; `packages/access`: who may do what): `contract/` (the schemas and the API
+groups), `model/` (rules, ports, in-memory twins, handlers: no SQL, no HTTP), `host/` (the D1 adapters) and `web/`.
+You build in the first three, in the app's `src/api/v1`, `src/server`, `migrations` and `test`, and in each package's
+own `test/`. You do not edit a context's `web/` package or the app's `src/web`; the frontend agent does. If your
+change needs a screen change, say so in your hand-back. Which package may import which is in `docs/architecture.md`,
+"Layout"; `bun run check` holds it. A path that starts `src/`, `test/` or `migrations/` is inside `apps/inventory/`.
 
 Your brief is three lines: Build (what, for whom, the one rule that must not break), From (the committed Schemas and
 contract, and `DECISIONS.md` "What the data does" for row rules) and Done, and Decided and Open (the decisions the
@@ -17,9 +22,23 @@ repeat them. This file is the short list of what goes wrong most.
 
 ## Order
 
-Schema in `src/domain`, then the contract in `src/api`, then the service and handler in `src/server`, then the test.
-Copy the shape of the Items example (`src/domain/Item.ts`, `ItemQuery.ts`, `src/server/Items.ts`, a
-`D1.statement` from `@beep/d1/D1` for every write). Do not start from a handler. When the Schemas and the contract are already
+Schema in the context's contract package, then the contract in the same package, then the port in the model package
+and its adapter in the host package, then the handler in the model package, then the test. Copy the shape of the
+Items example, each step of it in `docs/building.md`, "Adding a feature: follow the Items example":
+
+1. Schema: `packages/catalog/contract/src/Item/Item.read.ts`, `ItemQuery.payload.ts`.
+2. Contract: `packages/catalog/contract/src/Catalog.contract.ts`; `src/api/v1/Api.contract.ts` adds the group.
+3. Port: `packages/catalog/model/src/Item/ItemStore.port.ts`. Adapter:
+   `packages/catalog/host/src/ItemStore.adapter.ts`, a `D1.statement` from `@beep/d1/D1` for every write. SQL lives
+   in the host package only.
+4. Handler: `packages/catalog/model/src/Item/Items.handler.ts`; the group Layer is built in
+   `src/server/App.handlers.ts`.
+
+A field that is stored also needs its column: a new file in `migrations/`, the next number in filename order
+(`0008_item_checks.sql` is the shape), and the statement that writes it in the host package. A test goes in the
+`test/` folder of the package whose rule it shows.
+
+Do not start from a handler. When the Schemas and the contract are already
 committed, start from them and change them only if the brief says so: the screens are being built against them.
 
 ## What fails the check, most frequent first
@@ -28,7 +47,7 @@ Write these correctly the first time. Each one costs a fix cycle.
 
 1. **Values typed `unknown`.** Anything from a request, a file, the database or a model is decoded through a Schema
    before use. No casts, no `as`.
-2. **A service missing from the Layer context.** A new service is added to `Services` in `src/server/App.layer.ts` and
+2. **A service missing from the Layer context.** A new adapter is added to `servicesWith` in `src/server/App.layer.ts` and
    provided in tests with `layer(...)` from `@effect/vitest`. A test narrows with `assertSome`, `assertNone`,
    `assertDefined` or `assertSuccess` from `@effect/vitest/utils`, never with a comparison or a `??`. The error message names the missing service.
 3. **Absence, starting values and clean-ups written in code.** They are a schema's (`docs/standards/schema-first.md`,

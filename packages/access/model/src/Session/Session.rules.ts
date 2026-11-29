@@ -11,7 +11,7 @@ import {
   type SessionState,
   SignedOut,
   type SignInFeatures
-} from "@inventory/access-contract/SessionState"
+} from "@inventory/access-contract/Session/SessionState.read"
 import type { Member } from "@inventory/kernel/Member"
 import type { Sentence } from "@inventory/kernel/Text"
 import * as O from "effect/Option"

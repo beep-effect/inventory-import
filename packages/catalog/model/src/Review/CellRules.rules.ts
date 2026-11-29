@@ -7,8 +7,14 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { maxNameLength, skuPattern } from "@inventory/catalog-contract/Item"
-import { Field, fields, shownText, type StagedCell, type StagedRow } from "@inventory/catalog-contract/Staged"
+import { maxNameLength, skuPattern } from "@inventory/catalog-contract/Item/Item.read"
+import {
+  Field,
+  fields,
+  shownText,
+  type StagedCell,
+  type StagedRow
+} from "@inventory/catalog-contract/Staging/Staged.read"
 import {
   booleanWord,
   canonicalTags,
@@ -21,6 +27,7 @@ import {
   readDecimal,
   twoDigitYear
 } from "./CellReading.rules.ts"
+import { DateField } from "./values/DateField.value.ts"
 
 /**
  * The cell at a column of a row, when the row reaches that column.
@@ -94,10 +101,6 @@ export const reviewText: {
   )
 )
 
-/** The two date fields: a cell of either reads as a day, written year-month-day once it is stored. */
-export const DateField = Field.pick(["firstReceivedOn", "discontinuedOn"])
-/** The decoded value of `DateField`. */
-export type DateField = typeof DateField.Type
 /** Whether a field holds a date. */
 export const isDateField = S.is(DateField)
 /** Whether a field holds a whole count: a quantity on hand or a reorder point. */

@@ -9,7 +9,8 @@ import { verifyPassword } from "better-auth/crypto"
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
 import { organization } from "better-auth/plugins/organization"
 import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
-import { SignUpEmail, signUpClosedMessage } from "@inventory/access-model/SignUp"
+import { SignUpEmail } from "@inventory/access-model/Session/values/SignUpEmail.value"
+import { signUpClosedMessage } from "@inventory/access-model/Session/SignUp.rules"
 
 // Better Auth's configuration, in one place for the Worker (SignIn.route.ts), the schema script
 // (scripts/auth-schema.mjs) and the tests, so the tables the migration creates are the tables this config needs.

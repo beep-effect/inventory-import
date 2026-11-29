@@ -16,7 +16,11 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { type DecisionDelta, decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Decision"
+import {
+  type DecisionDelta,
+  decisionFromFlags,
+  type SavedDecisions
+} from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   type Draft,
   DraftEffect,

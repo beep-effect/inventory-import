@@ -39,13 +39,20 @@ import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
 import { catalogApi } from "./Catalog.runtime.ts"
 import { itemsPage } from "./ItemsPage.screen.tsx"
-import { categories, Category, Uom, type ItemEdit, type StoredItem, uoms } from "@inventory/catalog-contract/Item"
-import type { ItemPage } from "@inventory/catalog-contract/ItemQuery"
-import { ItemChanged } from "@inventory/catalog-contract/Catalog"
+import {
+  categories,
+  Category,
+  Uom,
+  type ItemEdit,
+  type StoredItem,
+  uoms
+} from "@inventory/catalog-contract/Item/Item.read"
+import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { sayError } from "@inventory/client/SayError"
 import { catalogKeys } from "./Catalog.data.ts"
 import { costOf, dimensionsText } from "./internal/itemText.ts"
-import { type ItemForm, type ItemFormProblems, readItemForm } from "@inventory/catalog-model/ItemEdit"
+import { type ItemForm, type ItemFormProblems, readItemForm } from "@inventory/catalog-model/Item/ItemEdit.rules"
 
 /** The item with an edit's values in it: what the table shows the moment the person saves. */
 const withEdit = (item: StoredItem, edit: ItemEdit): StoredItem => {

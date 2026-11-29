@@ -25,6 +25,8 @@ one you can run yourself, to put open decisions to him as questions.
 | A bug survives one fix | `/diagnosing-bugs` | Reproduce first; no second guess without evidence |
 | Writing or changing Effect code | `effect-first-development`, `schema-first-development` | Schema first, then the `Context.Service` contract, then the implementation; check each API against Effect 4's source. Where they name beep-effect paths or packages that do not exist here, follow "Effect (version 4)" in [building](building.md) |
 | Refactoring code whose rules belong in a schema | `crispen` | Absorbs guard and decode helpers into existing schemas; not for new models |
+| Choosing a schema for a field, or checking what `effect/Schema` already ships | `schema-first-development`, `references/schema-index/` | `bun run beep schema-idioms lookup <string\|number\|bigint\|date\|other\|collections\|constructors\|getters>` prints one slice of the index, generated from the installed effect. In Claude Code a hook hints a field named like a richer value as it is written ([laws](laws.md)) |
+| Starting a schema-heavy session in any harness | the prompt in [standards/schema-first-development-prompt.md](standards/schema-first-development-prompt.md) | Fill its fields and paste it; this repository's standards win where it drifts |
 | Stress-testing an architecture plan against the exploration's decisions | `grill-with-docs` | Here its decision log is the exploration's `DECISIONS.md` |
 | Open-ended design or naming with no known answer | `adhd` | Divergent ideation; skip it for closed questions |
 | Turborepo tasks, caching, `turbo.json` | `turborepo` | Reads the docs bundled in the installed `turbo` package |

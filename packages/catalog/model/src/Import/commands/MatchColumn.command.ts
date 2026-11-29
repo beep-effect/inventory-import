@@ -4,7 +4,8 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
-import { Columns, ImportKey } from "../../Review/Change.schema.ts"
+import { Columns } from "../values/Columns.value.ts"
+import { ImportKey } from "../../values/ImportKey.id.ts"
 import * as ColumnMatched from "../events/ColumnMatched.event.ts"
 import {
   ConfirmedSince,

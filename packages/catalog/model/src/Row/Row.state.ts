@@ -1,33 +1,10 @@
 // What one row of an import's review holds, and the rules that hold of every state of it. Read as a namespace named
 // `RowState`: `RowState.State`, `RowState.Decided`, `RowState.guards.Decided`.
 import * as S from "effect/Schema"
-import { Change, ImportKey } from "../Review/Change.schema.ts"
-import { decision, Level } from "./Level.schema.ts"
-
-/**
- * **Details**
- *
- * A row keeps its last undo whatever is decided there afterwards, so the same undo sent again (its answer was lost on
- * the way) is known and answered as the first time, not refused as an undo of a decision the row no longer holds.
- *
- * @category models
- * @since 0.0.0
- */
-export class Undone extends S.Opaque<Undone, { readonly brand: unique symbol }>()(
-  S.Struct({
-    change: Change.pipe(S.annotateKey({ description: "The change the undo took back; 0 when the row took no undo" })),
-    step: S.String.pipe(S.annotateKey({ description: "The step the undo was pressed in" })),
-    by: S.String.pipe(S.annotateKey({ description: "The member who pressed it" }))
-  }).annotate({ description: "The last undo a row took" })
-) {}
-
-/**
- * No undo: what a row holds until one is taken. No press can match it: a step is never empty.
- *
- * @category models
- * @since 0.0.0
- */
-export const noUndo: Undone = Undone.make({ change: 0, step: "", by: "" })
+import { Change } from "../values/Change.value.ts"
+import { ImportKey } from "../values/ImportKey.id.ts"
+import { decision, Level } from "../values/Level.value.ts"
+import { Undone } from "./values/Undone.value.ts"
 
 /**
  * The flags of a row with nothing decided: an act that says it on such a row changes nothing.
@@ -148,13 +125,14 @@ export const onItsMatching = (decision: { readonly flags: string; readonly madeO
  * **Example** (No change, and a change)
  *
  * ```ts
- * import * as Change from "../Review/Change.schema.ts"
- * import * as Level from "./Level.schema.ts"
+ * import * as ImportKey from "../values/ImportKey.id.ts"
+ * import * as Level from "../values/Level.value.ts"
  * import * as RowState from "./Row.state.ts"
+ * import * as Undone from "./values/Undone.value.ts"
  *
- * const untouched = RowState.Untouched.make({ undone: RowState.noUndo })
+ * const untouched = RowState.Untouched.make({ undone: Undone.noUndo })
  * const decided = RowState.Decided.make({
- *   importId: Change.ImportKey.make("imp-1"),
+ *   importId: ImportKey.ImportKey.make("imp-1"),
  *   organizationId: "org-1",
  *   change: 4,
  *   by: "dana",
@@ -164,7 +142,7 @@ export const onItsMatching = (decision: { readonly flags: string; readonly madeO
  *   label: "Keep",
  *   under: Level.noLevel,
  *   below: "",
- *   undone: RowState.noUndo
+ *   undone: Undone.noUndo
  * })
  *
  * RowState.leavesAsItIs({ row: untouched, flags: RowState.NO_DECISION, madeOn: 1 }) // => true
@@ -184,12 +162,13 @@ export const leavesAsItIs = (act: { readonly row: State; readonly flags: string;
  * **Example** (By the number of the change)
  *
  * ```ts
- * import * as Change from "../Review/Change.schema.ts"
- * import * as Level from "./Level.schema.ts"
+ * import * as ImportKey from "../values/ImportKey.id.ts"
+ * import * as Level from "../values/Level.value.ts"
  * import * as RowState from "./Row.state.ts"
+ * import * as Undone from "./values/Undone.value.ts"
  *
  * const row = RowState.Decided.make({
- *   importId: Change.ImportKey.make("imp-1"),
+ *   importId: ImportKey.ImportKey.make("imp-1"),
  *   organizationId: "org-1",
  *   change: 4,
  *   by: "dana",
@@ -199,9 +178,9 @@ export const leavesAsItIs = (act: { readonly row: State; readonly flags: string;
  *   label: "Keep",
  *   under: Level.noLevel,
  *   below: "",
- *   undone: RowState.noUndo
+ *   undone: Undone.noUndo
  * })
- * const untouched = RowState.Untouched.make({ undone: RowState.noUndo })
+ * const untouched = RowState.Untouched.make({ undone: Undone.noUndo })
  *
  * RowState.sawIt({ row, command: { saw: 4 } }) // => true
  * RowState.sawIt({ row, command: { saw: 3 } }) // => false
@@ -221,12 +200,13 @@ export const sawIt = (act: { readonly row: State; readonly command: { readonly s
  * **Example** (A copy of the press, and another press)
  *
  * ```ts
- * import * as Change from "../Review/Change.schema.ts"
- * import * as Level from "./Level.schema.ts"
+ * import * as ImportKey from "../values/ImportKey.id.ts"
+ * import * as Level from "../values/Level.value.ts"
  * import * as RowState from "./Row.state.ts"
+ * import * as Undone from "./values/Undone.value.ts"
  *
  * const row = RowState.Decided.make({
- *   importId: Change.ImportKey.make("imp-1"),
+ *   importId: ImportKey.ImportKey.make("imp-1"),
  *   organizationId: "org-1",
  *   change: 4,
  *   by: "dana",
@@ -236,7 +216,7 @@ export const sawIt = (act: { readonly row: State; readonly command: { readonly s
  *   label: "Keep",
  *   under: Level.noLevel,
  *   below: "",
- *   undone: RowState.noUndo
+ *   undone: Undone.noUndo
  * })
  *
  * RowState.holdsThisAct({ row, step: "s-1", by: "dana", flags: '{"kept":true}', madeOn: 1 }) // => true
@@ -266,13 +246,14 @@ export const holdsThisAct = (act: {
  * **Example** (A copy of the undo, and another undo)
  *
  * ```ts
- * import * as Change from "../Review/Change.schema.ts"
+ * import * as ImportKey from "../values/ImportKey.id.ts"
  * import * as RowState from "./Row.state.ts"
+ * import * as Undone from "./values/Undone.value.ts"
  *
  * const row = RowState.Undecided.make({
- *   importId: Change.ImportKey.make("imp-1"),
+ *   importId: ImportKey.ImportKey.make("imp-1"),
  *   organizationId: "org-1",
- *   undone: RowState.Undone.make({ change: 4, step: "s-3", by: "dana" })
+ *   undone: Undone.Undone.make({ change: 4, step: "s-3", by: "dana" })
  * })
  *
  * RowState.tookThisUndo({ row, undo: 4, step: "s-3", by: "dana" }) // => true

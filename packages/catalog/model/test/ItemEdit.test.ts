@@ -1,8 +1,8 @@
 // The editor's form says what is wrong with a box before anything is sent. The limit that hurt: a description
 // longer than an edit may hold was let through, and the browser then refused the edit without saying which box.
 import { describe, expect, it } from "@effect/vitest"
-import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item"
-import { type ItemForm, ItemFormReading, readItemForm } from "@inventory/catalog-model/ItemEdit"
+import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
+import { type ItemForm, ItemFormReading, readItemForm } from "@inventory/catalog-model/Item/ItemEdit.rules"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 import * as S from "effect/Schema"

@@ -1,7 +1,7 @@
 // The rows a confirm did not include, as the result names them: the row as the person knows it, what they decided.
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
-import { decisionFromFlags } from "@inventory/catalog-contract/Decision"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import { decisionWords, leftOverLines } from "../src/internal/leftOver.ts"
 
 describe("the rows left over", () => {

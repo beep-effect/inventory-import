@@ -4,7 +4,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { authSettings } from "@inventory/access-host/Config"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
-import { passwordToVerify } from "@inventory/access-model/StagePassword"
+import { passwordToVerify } from "@inventory/access-model/Session/StagePassword.rules"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as ConfigProvider from "effect/ConfigProvider"

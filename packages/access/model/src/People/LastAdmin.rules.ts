@@ -21,7 +21,7 @@ export type AdminCandidate = { readonly memberId: MemberId; readonly role: Role;
  * **Example** (The only admin cannot step down)
  *
  * ```ts
- * import { keepsAnAdmin } from "@inventory/access-model/LastAdmin"
+ * import { keepsAnAdmin } from "@inventory/access-model/People/LastAdmin.rules"
  * keepsAnAdmin({ members: [{ memberId: dana, role: "admin", linked: true }], member: dana, next: O.some("editor") }) // false
  * ```
  *

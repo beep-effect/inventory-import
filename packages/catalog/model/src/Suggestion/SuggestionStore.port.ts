@@ -1,9 +1,9 @@
 // Where an import's suggestions are kept, as the suggestions handler asks for it: the stored ones, and storing new
 // ones with their audit line, all or nothing. Who suggested is the handler's; this only keeps them.
-import type { ImportId } from "@inventory/catalog-contract/Ids"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion"
+import type { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { Activity } from "@inventory/kernel/Activity"
-import { ImportId as ImportIdSchema } from "@inventory/catalog-contract/Ids"
+import { ImportId as ImportIdSchema } from "@inventory/catalog-contract/Catalog.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"

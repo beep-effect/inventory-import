@@ -1,0 +1,10 @@
+// Where a row of the review stands, as the review gives it and a confirm's plan reads it.
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/** Where a row stands. The four counts add up to the rows of the file. `needs` splits into decision and cannot (`RowOutcome`). */
+export const RowStatus = LiteralKit(["ready", "needs", "out", "already"]).annotate({
+  identifier: "RowStatus",
+  description: "Where a row stands: ready, needs the person, left out, or already there"
+})
+/** The decoded value of `RowStatus`. */
+export type RowStatus = typeof RowStatus.Type
