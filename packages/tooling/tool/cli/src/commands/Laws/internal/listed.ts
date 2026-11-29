@@ -278,9 +278,11 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
  *
  * @category rules
  */
-export const listedLaw = Effect.fn("listed.listedLaw")(function* (
-  spec: ListedSpec
-): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
+export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
+  readonly spec: ListedSpec
+  readonly only: ReadonlyArray<string>
+}): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
+  const { spec, only } = law
   const repo = yield* Repo
   const refused = (problems: ReadonlyArray<ListedFinding>) =>
     A.prepend<ListedFinding, ListedFinding>(
