@@ -406,3 +406,6 @@ rest of 6, and 7, are open.
   key on a copy of the repository, the catalog's model and contract rewritten to one key for each kind. The
   type-check, Vite, the Worker's build, Verify, the docs check and the app's two `.mjs` scripts all resolve it.
   `laws boundaries` does not read one: under a pattern key it passes a screen that loads a port.
+- 2026-11-29: [research 04](research/04-the-values-read-a-second-time.md) re-ran research 01's list as a second
+  reader on main: every row holds, and the method over the whole tree finds 48 schemas the list never named, 31
+  parts of a contract's read or payload and 17 a port takes or answers with. Nothing moved; what counts is his.
