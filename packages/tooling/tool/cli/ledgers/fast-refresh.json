@@ -16,6 +16,6 @@
   "packages/review/src/internal/ReviewGrid.tsx": 2,
   "packages/review/src/internal/ReviewQueue.tsx": 1,
   "packages/review/src/internal/parts.tsx": 3,
-  "packages/ui/src/Skeletons.component.tsx": 1,
-  "packages/ui/src/Theme.tsx": 3
+  "packages/foundation/ui-system/ui/src/Skeletons.component.tsx": 1,
+  "packages/foundation/ui-system/ui/src/Theme.tsx": 3
 }

@@ -10,6 +10,7 @@ import * as Flag from "effect/cli/Flag"
 
 import { emit } from "../../Report.schema.ts"
 import { bun, depsSentence, depsUpdate } from "./Deps.task.ts"
+import { depsLockfile, lockfileSentence } from "./DepsLockfile.task.ts"
 
 const dryRun = Flag.Boolean("dry-run").pipe(
   Flag.withDescription("Say what would move and what is held, and write nothing"),
@@ -25,8 +26,17 @@ export const depsUpdateCommand = Command.make("update", { dryRun }, (flags) =>
   )
 )
 
+/** `deps lockfile`: bun.lock holds what every package.json asks for, resolved again on a copy and compared. */
+export const depsLockfileCommand = Command.make("lockfile", {}, () =>
+  Effect.flatMap(depsLockfile(), emit(lockfileSentence))
+).pipe(
+  Command.withDescription(
+    "Resolve a copy of every package.json offline and fail when the lockfile bun writes differs from bun.lock"
+  )
+)
+
 /** The `deps` group. */
 export const depsCommand = Command.make("deps").pipe(
   Command.withDescription("The dependencies of every package"),
-  Command.withSubcommands([depsUpdateCommand])
+  Command.withSubcommands([depsUpdateCommand, depsLockfileCommand])
 )

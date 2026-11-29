@@ -3,7 +3,7 @@
  * package's folder. Every file under `src/components` and `src/hooks` has exactly one export entry, and every entry
  * names a file that exists, so a component the shadcn CLI adds cannot be forgotten and no entry points at nothing.
  * A design-system package's exports are exact: no wildcard. A domain and a contract export the other way, one pattern
- * key for each kind they open (`laws boundaries`, decision 25b); this law is run for `packages/ui` only.
+ * key for each kind they open (`laws boundaries`, decision 25b); this law is run for `packages/foundation/ui-system/ui` only.
  *
  * @packageDocumentation
  */

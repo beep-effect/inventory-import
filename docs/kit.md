@@ -15,23 +15,23 @@ and the decisions behind them in `DECISIONS.md`.
 
 | Need | Use | File |
 | --- | --- | --- |
-| Upload, Match, Review, Result | `Stepper`, its value in `?step=`, each screen in a `StepperContent`; the import page draws its steps into the shell's top bar (`BarSlotContext`) | `packages/ui/src/components/stepper.tsx`, `packages/catalog/web/src/ImportPage.screen.tsx` |
-| Choose the file | `FileUpload` (Dice UI): a labelled file input, drag and drop on its box, Enter opens the picker; a file dropped anywhere else on the page goes to the same input (`UploadStep.screen.tsx`); then the `startUpload` atom is set to the file, which reads in a worker and stages in chunks, with progress and Cancel | `packages/ui/src/components/file-upload.tsx`, `packages/catalog/web/src/Upload.atoms.ts`, `packages/catalog/web/src/UploadStep.screen.tsx` |
+| Upload, Match, Review, Result | `Stepper`, its value in `?step=`, each screen in a `StepperContent`; the import page draws its steps into the shell's top bar (`BarSlotContext`) | `packages/foundation/ui-system/ui/src/components/stepper.tsx`, `packages/catalog/web/src/ImportPage.screen.tsx` |
+| Choose the file | `FileUpload` (Dice UI): a labelled file input, drag and drop on its box, Enter opens the picker; a file dropped anywhere else on the page goes to the same input (`UploadStep.screen.tsx`); then the `startUpload` atom is set to the file, which reads in a worker and stages in chunks, with progress and Cancel | `packages/foundation/ui-system/ui/src/components/file-upload.tsx`, `packages/catalog/web/src/Upload.atoms.ts`, `packages/catalog/web/src/UploadStep.screen.tsx` |
 | Which sheet of a workbook | `SheetChooser`: "Sheet 3 of 6: Records", why, and a select; nothing when one sheet has data | `packages/catalog/web/src/internal/SheetChooser.tsx` |
 | A refresh loses nothing | `useSavedProgress(scope, catalogRuntime())`: the chosen file until the server has it, and the review's undo history beside the decisions the server keeps, for one person in one organization; cleared on Confirm | `packages/review/src/SavedProgress.hook.ts` |
 | A table of rows to decide on | `ReviewRegion`: one card with one toolbar (search, views, Undo and Redo, column, filter, row height, download and activity icons, the counted Import button), a work list of the problem kinds beside the table, columns sized to their values (`fit`) or sharing the rest (`fill`), cut text in a hover card, one decision per group, one decision at a time on a phone. Read [the review region](review-table.md) | `packages/review/src/` |
-| A list the server pages (records, anything a second import adds to) | `DataTable` + `useDataTable` with `urlState`, the toolbar's one search box (`TableSearch`), sort and filter menus, the table assistant | `packages/ui/src/components/data-table/`, `packages/catalog/web/src/ItemsPage.screen.tsx` |
-| A list the page already holds (people, a result's rows) | `RecordsTable`: the same data table in client mode, cards on a phone | `packages/ui/src/components/data-table/data-table-records.tsx` |
-| A spreadsheet to edit in bulk | `DataGrid` + `useDataGrid` from the tablecn registry (TanStack Table 9, virtualised) | `packages/ui/src/components/data-grid/` |
-| Something on its way | `PageHeaderSkeleton`, `TableSkeleton`, `TablePageSkeleton`, `ReviewSkeleton`, `UploadSkeleton`, `StepsSkeleton` in the real boxes | `@inventory/ui/Skeletons` (`packages/ui/src/Skeletons.component.tsx`) |
+| A list the server pages (records, anything a second import adds to) | `DataTable` + `useDataTable` with `urlState`, the toolbar's one search box (`TableSearch`), sort and filter menus, the table assistant | `packages/foundation/ui-system/ui/src/components/data-table/`, `packages/catalog/web/src/ItemsPage.screen.tsx` |
+| A list the page already holds (people, a result's rows) | `RecordsTable`: the same data table in client mode, cards on a phone | `packages/foundation/ui-system/ui/src/components/data-table/data-table-records.tsx` |
+| A spreadsheet to edit in bulk | `DataGrid` + `useDataGrid` from the tablecn registry (TanStack Table 9, virtualised) | `packages/foundation/ui-system/ui/src/components/data-grid/` |
+| Something on its way | `PageHeaderSkeleton`, `TableSkeleton`, `TablePageSkeleton`, `ReviewSkeleton`, `UploadSkeleton`, `StepsSkeleton` in the real boxes | `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`) |
 | A failure, in words | `sayError(error)`: title, sentence and every problem; `toastError`; `answeredByLine` for which path answered | `@inventory/client/SayError`; `answeredByLine` in `packages/catalog/web/src/internal/answeredBy.ts` |
 | Every problem of a form at once | `formProblems` and `problemOf`, shown with `FieldError` under each field (the record editor reads its form with `readRecordForm` from the domain instead) | `src/web/lib/Form.rules.ts`, `packages/catalog/web/src/ItemEditor.screen.tsx` |
 | Reading and writing the API | `makeApiAtoms(tag)`: `query` (a read as an atom), `write`, `ask`, `send`; `invalidate(keys)`; `optimisticWrite`; each package's keys | `@inventory/client/Api`, `@inventory/client/OptimisticAtoms`; `packages/catalog/web/src/Catalog.data.ts`, `packages/access/web/src/Access.data.ts` |
-| Act on selected rows or cells | `ActionBar`, passed to `DataGrid` as `actionBar` | `packages/ui/src/components/action-bar.tsx` |
-| A change before it happens | `ProposedValue`: `<del>` and `<ins>` with hidden "was" and "now" | `packages/ui/src/ProposedValue.component.tsx` |
-| What a run did | `AgentRun`: past-tense steps that open to show what each read and returned | `packages/ui/src/AgentRun.component.tsx` |
-| A two-minute walk | `Tour`: spotlight steps over real elements, a dialog with a title | `packages/ui/src/components/tour.tsx` |
-| Undo, phone sheets, filters | `toast(..., { action })`, `Drawer` or `Sheet side="bottom"`, `ToggleGroup` | `packages/ui/src/components/` |
+| Act on selected rows or cells | `ActionBar`, passed to `DataGrid` as `actionBar` | `packages/foundation/ui-system/ui/src/components/action-bar.tsx` |
+| A change before it happens | `ProposedValue`: `<del>` and `<ins>` with hidden "was" and "now" | `packages/foundation/ui-system/ui/src/ProposedValue.component.tsx` |
+| What a run did | `AgentRun`: past-tense steps that open to show what each read and returned | `packages/foundation/ui-system/ui/src/AgentRun.component.tsx` |
+| A two-minute walk | `Tour`: spotlight steps over real elements, a dialog with a title | `packages/foundation/ui-system/ui/src/components/tour.tsx` |
+| Undo, phone sheets, filters | `toast(..., { action })`, `Drawer` or `Sheet side="bottom"`, `ToggleGroup` | `packages/foundation/ui-system/ui/src/components/` |
 
 ## Steps and upload
 
@@ -183,10 +183,10 @@ return <DataGrid {...grid} table={table} height={560} actionBar={<ReviewActions 
 
 ## Data table (tablecn), for a list the server pages
 
-`packages/ui/src/components/data-table/` with `useDataTable` (`packages/ui/src/hooks/use-data-table.ts`) is the tablecn data table: a toolbar of
+`packages/foundation/ui-system/ui/src/components/data-table/` with `useDataTable` (`packages/foundation/ui-system/ui/src/hooks/use-data-table.ts`) is the tablecn data table: a toolbar of
 filters, sort menus in the headings, a column chooser and paging. Choose it for a list that can grow past what a
 browser should hold (the Records page): the server sorts, filters and pages in SQL, and the table only shows a page.
-Choose `RecordsTable` (`packages/ui/src/components/data-table/data-table-records.tsx`, a local addition) for a list the page
+Choose `RecordsTable` (`packages/foundation/ui-system/ui/src/components/data-table/data-table-records.tsx`, a local addition) for a list the page
 already holds (People, Activity, a result's rows, the columns to match): the same data table in client mode, with
 sorting from the headings, a page at a time and cards on a phone. Choose `ReviewRegion` for rows to decide on. Every
 table in the app is one of these three; nothing outside `@inventory/ui` draws a table of its own.
@@ -360,7 +360,7 @@ const save = useAtomSet(saveRecord)
   the server words `AiUnavailable` with too: no key, a key refused or out of credit, busy, a bad answer, not
   answering), and
   `answeredByLine(answeredBy)` says which path answered ("Answered by the rules: …").
-- **Loading, empty, error, data**: a skeleton in the real boxes while it loads (`@inventory/ui/Skeletons` (`packages/ui/src/Skeletons.component.tsx`): the page
+- **Loading, empty, error, data**: a skeleton in the real boxes while it loads (`@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`): the page
   header, a table's frame and header with 36px rows, the review's bands, the upload), a sentence and what to do when
   empty, `sayError` with "Try again" (disabled while it refetches) on error.
 
@@ -421,13 +421,13 @@ Without the server, the CLI does the same: `bunx shadcn@latest search @diceui -q
 **Add it.**
 
 ```sh
-bunx shadcn@latest add @diceui/data-table --cwd packages/ui --dry-run   # each file: created, skipped or overwritten
-yes n | bunx shadcn@latest add @diceui/data-table --cwd packages/ui     # answers "no" to every "overwrite?"
+bunx shadcn@latest add @diceui/data-table --cwd packages/foundation/ui-system/ui --dry-run   # each file: created, skipped or overwritten
+yes n | bunx shadcn@latest add @diceui/data-table --cwd packages/foundation/ui-system/ui     # answers "no" to every "overwrite?"
 bun install --lockfile-only                                 # the CLI ran npm install; bring bun.lock along
 bun run check
 ```
 
-- **Make it readonly and dual as it comes in.** The components and hooks under `packages/ui` are held to the
+- **Make it readonly and dual as it comes in.** The components and hooks under `packages/foundation/ui-system/ui` are held to the
   repository's bans like our own code (Benjamin, 2026-11-23: "Hold them to the rules"): `bun run check` refuses a
   property that is not `readonly`, a helper that names its subject and is not `dual`, a type assertion, a Promise and
   an `@effect-diagnostics` comment. A component already there is held at the number of places its ledger records
@@ -438,8 +438,8 @@ bun run check
 - **The kit files moved to atoms** no longer match their registry (goals/atoms, "The kit on atoms"): their state is
   in atoms, not React's hooks, and each says so on its first line. `shadcn add` over one of them is a merge by hand,
   never `--overwrite`: take upstream's change into the file as it is here, and keep it on atoms
-  (`packages/ui/.oxlintrc.kit.json` reads both folders whole and refuses an effect hook or a state hook, and
-  `refs:check` holds their refs as it holds our screens'). Moved, all under `packages/ui/src/`:
+  (`packages/foundation/ui-system/ui/.oxlintrc.kit.json` reads both folders whole and refuses an effect hook or a state hook, and
+  `refs:check` holds their refs as it holds our screens'). Moved, all under `packages/foundation/ui-system/ui/src/`:
   - `hooks/use-data-table.ts`, `hooks/use-debounced-callback.ts`
   - `components/data-table/`: `data-table-state.ts`, `data-table-records.tsx`, `data-table-toolbar.tsx`,
     `data-table-view-options.tsx`, `data-table-sort-menu.tsx`, `data-table-filter-menu.tsx`,
@@ -458,9 +458,9 @@ bun run check
   refuses an `allow-scripts` setting handed down as an environment variable). `bunx` without `--bun` still runs the
   CLI on Node. The CLI installs with npm here, so
   `package-lock.json` is updated and `bun.lock` is not until the line above.
-- **Add into `@inventory/ui`.** Run the CLI in `packages/ui` (`--cwd packages/ui`); its `components.json` writes to
+- **Add into `@inventory/ui`.** Run the CLI in `packages/foundation/ui-system/ui` (`--cwd packages/foundation/ui-system/ui`); its `components.json` writes to
   `src/components/` and `src/hooks/` with `@inventory/ui/components/...` imports. Give each new file its exact entry in
-  `packages/ui/package.json` (`beep-cli laws exports` in the package's `check` names a missing one). There is no
+  `packages/foundation/ui-system/ui/package.json` (`beep-cli laws exports` in the package's `check` names a missing one). There is no
   `@/lib/utils` here: `import { cn } from "cn"`.
 - **A new dependency is a decision.** An item that brings a second schema library or a second state model (the Dice UI
   data table brings `zod` and `nuqs`) is written down with its cost, or is not added.
@@ -508,7 +508,7 @@ together.
 ## The two design lints
 
 Both run in `bun run check`, both report every finding before the check fails, and both name the fix in the message.
-Fix in the code or in the theme (`packages/ui/src/theme.css`). No disable comments, no allow-lists.
+Fix in the code or in the theme (`packages/foundation/ui-system/ui/src/theme.css`). No disable comments, no allow-lists.
 
 ```sh
 bun run lint:shadcn                                                                          # the design-system lint
@@ -520,18 +520,18 @@ bunx oxlint --quiet src/web/pages                                               
 
 | Rule | What it catches | Fix |
 | --- | --- | --- |
-| `no-raw-colors` | A palette colour (`bg-zinc-100`, `text-red-500`, `fill="#fff"`) | The token for that meaning (`bg-muted`, `text-destructive`, `bg-success text-success-foreground`); a new meaning gets a token in `packages/ui/src/theme.css` |
+| `no-raw-colors` | A palette colour (`bg-zinc-100`, `text-red-500`, `fill="#fff"`) | The token for that meaning (`bg-muted`, `text-destructive`, `bg-success text-success-foreground`); a new meaning gets a token in `packages/foundation/ui-system/ui/src/theme.css` |
 | `no-arbitrary-values` | A bracket value (`p-[3px]`, `rounded-[4px]`, `grid-cols-[auto_1fr]`) | The scale step the message names (`p-0.75`), else a token in `@theme` and its utility (`rounded-chip`, `grid-cols-label-value`) |
 | `no-restyle` | A non-layout class on a `ui` component (`<Button className="px-2">`, `<TableCell className="font-medium">`) | A variant, size or prop; else move the class to a plain child or wrapper element. Layout (margin, width, flex, position, `hidden`, `text-right`) is allowed |
 | `no-inline-styles` | `style={{ ... }}` | Classes; a dynamic value goes in a CSS variable on `style`, read by a class (`w-(--bar)`) |
 | `require-static-classes` | A class on a `ui` component that cannot be read statically (`` `bg-${tone}` ``) | The component's variant prop, or a constant in the same file |
-| `no-unknown-classes` | A class Tailwind cannot generate (a typo, `origin-top-center`) | Fix the spelling, delete it, or declare it with `@utility` in `packages/ui/src/theme.css` |
+| `no-unknown-classes` | A class Tailwind cannot generate (a typo, `origin-top-center`) | Fix the spelling, delete it, or declare it with `@utility` in `packages/foundation/ui-system/ui/src/theme.css` |
 
 String maps count too (`scanAllStrings`): `const tones = { bad: "bg-red-100" }` fails like a `className`. Inside
-`packages/ui/src/components` (`@inventory/ui`) the components own their look, so `no-restyle`, `require-static-classes`,
+`packages/foundation/ui-system/ui/src/components` (`@inventory/ui`) the components own their look, so `no-restyle`, `require-static-classes`,
 `no-arbitrary-values` and `no-inline-styles` are off there; raw colours and unknown classes still fail.
 
-**Hand-rolled elements** (`react/forbid-elements` in the root `.oxlintrc.web.jsonc`, which each package's `.oxlintrc.json` extends, outside `packages/ui/src/components` (`@inventory/ui`)): `button`
+**Hand-rolled elements** (`react/forbid-elements` in the root `.oxlintrc.web.jsonc`, which each package's `.oxlintrc.json` extends, outside `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`)): `button`
 -> `Button`; `input` -> `Input` (`Checkbox`, `RadioGroup`, `Switch`, `Slider`, `FileUpload` by type); `select` ->
 `NativeSelect` or `Select`; `textarea` -> `Textarea`; `label` -> `Label`, or `Field` and `FieldLabel`; `table`,
 `thead`, `tbody`, `tfoot`, `tr`, `th`, `td`, `caption` -> `Table` and its parts; `hr` -> `Separator`; `progress` ->
@@ -541,5 +541,5 @@ String maps count too (`scanAllStrings`): `const tones = { bad: "bg-red-100" }` 
 Starter patches that make the conventions pass: `data-sticky="end"` on a `TableHead` and its `TableCell`s keeps a
 row-actions column in reach (`table.tsx`); a ghost `Button` with `aria-pressed` draws the selected saved view
 (`button.tsx`); `rounded-chip`, `grid-cols-label-value`, `grid-cols-field-value` and `cv-auto` are theme tokens in
-`packages/ui/src/theme.css`; `packages/ui/src/utilities.css` holds the `scroll-fade` and `shimmer` utilities the chat
+`packages/foundation/ui-system/ui/src/theme.css`; `packages/foundation/ui-system/ui/src/utilities.css` holds the `scroll-fade` and `shimmer` utilities the chat
 components use.
