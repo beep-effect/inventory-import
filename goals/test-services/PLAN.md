@@ -18,10 +18,10 @@ branch from `main`.
 
 | # | Pull request | Steps | Status |
 | --- | --- | --- | --- |
-| 1 | The law and the words | The law (`Laws/Waits.check.ts`, on the pattern of `Scripts.check.ts`), its ledger `ledgers/waits.json` generated from the tree, and its exceptions list, empty. The standards: `engineering.md`, `schema-first.md` SF-7, `config-and-logs.md`, `building.md` "Tests", `laws.md`. The sentence in `goals/commands-only/SPEC.md`. TC-22 and TC-23, which need no source change. | todo |
-| 2 | The client on TestClock | Source first: TC-25 with TC-28 (their two times are compared), TC-26. Then TC-4, TC-5, TC-6, TC-7, TC-9, TC-31. | todo |
+| 1 | The law and the words | The law (`Laws/Waits.check.ts`, on the pattern of `Scripts.check.ts`), its ledger `ledgers/waits.json` generated from the tree, and its exceptions list, empty. The standards: `engineering.md`, `schema-first.md` SF-7, `config-and-logs.md`, `building.md` "Tests", `laws.md`. The sentence in `goals/commands-only/SPEC.md`. TC-22 and TC-23, which need no source change. The ledger it starts with: 33 test and fixture files with 153 places, and 6 source files with 10 reads of `DateTime.nowUnsafe`. | doing |
+| 2 | The client on TestClock | Source first: TC-25 with TC-28 (their two times are compared), TC-26. Then TC-4, TC-5, TC-6, TC-7, TC-9, TC-31. In `Model.atoms.test.ts`, `until` (`:157-160`, a poll every 10 ms for up to 5 s on a `Schedule`) and `withJumps` (`:166-170`, vi's fake timers with `shouldAdvanceTime`) move too: the law sees neither, so its count for the file can reach 0 while they still wait in real time. | todo |
 | 3 | The catalog's screens on TestClock | TC-10 first. Source: TC-27, TC-29, TC-30. Then TC-11, TC-12, TC-13, and the new test TC-16. | todo |
-| 4 | The app and the rest; the retries out | TC-1, TC-2, TC-3, TC-14, TC-15; the new tests TC-17 to TC-21; `packages/ui/src/Dates.ts:32`, `:47` (D-14, now class C); `OutcomeRows.property.test.ts:421` in processor time. **Benjamin's:** the list of exceptions, each with its reason (below). Then the ledger empty; `realTime` and `vitest.retries.ts` deleted. | todo |
+| 4 | The app and the rest; the retries out | TC-1, TC-2, TC-3, TC-14, TC-15; the new tests TC-17 to TC-21; `packages/ui/src/Dates.ts:35`, its one read of `DateTime.nowUnsafe` now (D-14 named two, at `:32` and `:47`; now class C), with `packages/ui/test/Dates.test.ts:20`, whose vi fake `Date` stands in for that read of ours, no library's, and moves to `TestClock` with it; a comment naming the library in `packages/ui/test/TableSearch.test.ts:10` and `packages/ui/test/TableAddress.test.ts:49`, `:136` (below); `OutcomeRows.property.test.ts:421` in processor time. **Benjamin's:** the list of exceptions, each with its reason (below). Then the ledger empty; `realTime` and `vitest.retries.ts` deleted. | todo |
 | 5 | Printed output at the seams | `consoleMark` and `printedSince` to `test/support/`. TO-3, TO-4, TO-5, TO-6, TO-11, TO-12, TO-13. TO-1, TO-2. TO-15. TO-7 to TO-10. TO-14. | todo |
 | 6 | The codecs | TS-30, TS-31, then TS-32 to TS-35 (TS-33 by cases, not the round trip; TS-34 is one case, the half-millionth tie). TS-37 to TS-40. The round trips TS-2, TS-8, TS-9, TS-10, TS-12, TS-13, TS-20 (fixed delimiter), TS-28. TS-1: each refused text a failure named per input. Our own words: TS-7, TS-23. | todo |
 
@@ -41,9 +41,23 @@ on `main` at `0729900d`; the list is taken again from the law's own output befor
 - `TableAssistant.screen.tsx:349`: a `DateTime.nowUnsafe` read in a screen; moved if it can be.
 - vi's fake timers stay in `ItemsTableAddress.test.ts` (the vendored one-timer) and `apps/model/test/SignIn.test.ts`
   (Better Auth's `Date`); the law does not refuse them, and each says why in a comment.
+- vi's fake timers in two tests no row names, which no comment yet explains: `packages/ui/test/TableSearch.test.ts:10`
+  fakes the `setTimeout` of `Atom.debounce` (the search box's 300 ms typing pause,
+  `packages/ui/src/internal/TableSearch.atoms.ts:171`), and `packages/ui/test/TableAddress.test.ts:49`, `:136` fake
+  the `setTimeout` of the vendored one-timer (`packages/ui/src/components/data-table/data-table-state.ts:198`, the
+  typed filter's wait). Each gets its comment, and stays if Benjamin agrees.
+- Not exceptions, but on vi's fake timers too: `packages/ui/test/Dates.test.ts:20` fakes `Date` for our own read
+  (`packages/ui/src/Dates.ts:35`), and moves with it in this pull request; `packages/client/test/Model.atoms.test.ts:168`
+  is TC-5, in pull request 2.
 
 When the other steps of pull request 4 are done, the agent asks Benjamin once, with this list as it then is, and
 records his answer as a decision. Until then the step is his, and the goal stops there.
+
+## What the law does not see
+
+The forms `waits:check` passes as no place (`Bun.sleep`, `Effect.delay`, a wait a `Schedule` drives, `setInterval`,
+a timer under another name, `Date.now()` in source and the rest) are listed, exactly, in the header of
+`packages/tooling/tool/cli/src/commands/Laws/internal/waitsCode.ts`.
 
 ## Left to other goals
 

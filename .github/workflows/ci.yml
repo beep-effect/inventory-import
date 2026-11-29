@@ -151,12 +151,12 @@ jobs:
       - name: The root laws, for a change to documents only
         if: ${{ steps.profile.outputs.documents == 'true' }}
         run: bun run beep check laws
-      # The eight laws with a ledger, again, against the base the step above named: in the check above they compared
+      # The nine laws with a ledger, again, against the base the step above named: in the check above they compared
       # with their own default (where this commit left main; on main, the commit before), which misses a number raised
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
       - name: The bans' ledgers against the last passing push
         if: ${{ !cancelled() && steps.base.outputs.ledger_base != '' }}
-        run: bunx turbo run //#promises:check //#diagnostics:check //#assertions:check //#dual:check //#readonly:check //#fast-refresh:check //#defaults:check //#scripts:check --continue --concurrency=2
+        run: bunx turbo run //#promises:check //#diagnostics:check //#assertions:check //#dual:check //#readonly:check //#fast-refresh:check //#defaults:check //#scripts:check //#waits:check --continue --concurrency=2
         env:
           LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # Turbo's own time for each task of this job (`--summarize` writes it), kept with the run: what a change to

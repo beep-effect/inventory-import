@@ -121,6 +121,9 @@ readers. Before changing one of those files, read [docs/verify.md](verify.md).
 - **Test the rules where a wrong result hurts the person**: a count, a total,
   a match, a unit, a permission that guards a write. None for plumbing or screens. Many inputs: one `it.prop` from
   the Schema; anything timed: the `TestClock`; HTTP: the Worker's own `fetch` (`send`, `test/server/support/app.ts`).
+  What a command or a log prints: `TestConsole`, which `it.effect` already provides (`docs/standards/engineering.md`,
+  "Tests"). A new codec test: `effect/testing/TestSchema`, its Effect forms and `verifyGeneration` only
+  (`docs/standards/schema-first.md`, SF-7).
 - **A test narrows with an assert, never a check.** `assertSome`, `assertNone`, `assertDefined`, `assertSuccess`,
   `assertFailure`, `assertExitSuccess` and `assertExitFailure` from `@effect/vitest/utils` narrow the type and fail
   with the value. No `if (x === undefined)`, no `??`, no `if (O.isSome(x))` around an expectation: `defaults:check`
