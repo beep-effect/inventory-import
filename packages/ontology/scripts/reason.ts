@@ -29,6 +29,7 @@ import {
   JarNotFetched,
   JavaFound,
   Machine,
+  type MachineShape,
   reason,
   refusalSentence,
   robotPin,
@@ -54,7 +55,7 @@ const machine = Effect.gen(function* () {
     Effect.orDie
   )
   const folder = path.join(cache, "inventory-import", "robot", pin.release)
-  const jar = path.join(folder, pin.file)
+  const jarFile = path.join(folder, pin.file)
   // Where a Java is asked its version: the folder the script runs in, which is there. The jar's folder may not be yet.
   const here = path.resolve(".")
 
@@ -99,7 +100,7 @@ const machine = Effect.gen(function* () {
       })
     )
 
-  const javas = Effect.gen(function* () {
+  const javas: MachineShape["javas"] = Effect.gen(function* () {
     const home = yield* Config.schema(S.String, "JAVA_HOME").pipe(Config.option, Effect.orDie)
     const installed = yield* Effect.orElseSucceed(fs.readDirectory(vendorFolder), (): ReadonlyArray<string> => [])
     const places = [
@@ -110,7 +111,7 @@ const machine = Effect.gen(function* () {
     return yield* Effect.forEach(A.dedupe(places), versionAt, { concurrency: 1 })
   })
 
-  const held = Effect.flatMap(Effect.option(fs.readFile(jar)), (read) =>
+  const jar: MachineShape["jar"] = Effect.flatMap(Effect.option(fs.readFile(jarFile)), (read) =>
     O.match(read, {
       onNone: () => Effect.succeedNone,
       onSome: (bytes) =>
@@ -120,7 +121,9 @@ const machine = Effect.gen(function* () {
     })
   )
 
-  const fetch = Effect.fn("reason.fetch")(function* (url: string) {
+  const fetch: MachineShape["fetch"] = Effect.fn("reason.fetch")(function* (
+    url: string
+  ): Effect.fn.Return<void, JarNotFetched> {
     const refused = (cause: unknown) => JarNotFetched.make({ url, reason: String(cause) })
     const response = yield* Effect.mapError(Effect.flatMap(client.get(url), HttpClientResponse.filterStatusOk), refused)
     const bytes = yield* Effect.mapError(response.arrayBuffer, refused)
@@ -128,17 +131,17 @@ const machine = Effect.gen(function* () {
     yield* Effect.mapError(
       Effect.andThen(
         fs.makeDirectory(folder, { recursive: true }),
-        Effect.andThen(fs.writeFile(`${jar}.part`, new Uint8Array(bytes)), fs.rename(`${jar}.part`, jar))
+        Effect.andThen(fs.writeFile(`${jarFile}.part`, new Uint8Array(bytes)), fs.rename(`${jarFile}.part`, jarFile))
       ),
       refused
     )
   })
 
-  const robot = Effect.fn("reason.robot")(function* (input: {
+  const robot: MachineShape["robot"] = Effect.fn("reason.robot")(function* (input: {
     readonly java: string
     readonly command: "validate-profile" | "reason"
     readonly document: string
-  }) {
+  }): Effect.fn.Return<RobotResult> {
     // The temporary folder is removed when the run's scope closes.
     return yield* Effect.scoped(
       Effect.gen(function* () {
@@ -148,7 +151,7 @@ const machine = Effect.gen(function* () {
         yield* Effect.orDie(fs.writeFileString(document, input.document))
         const flags =
           input.command === "validate-profile" ? ["--profile", "DL", "--output", report] : ["--reasoner", "hermit"]
-        const ran = yield* run(input.java, ["-jar", jar, input.command, "--input", document, ...flags], work)
+        const ran = yield* run(input.java, ["-jar", jarFile, input.command, "--input", document, ...flags], work)
         const written = yield* Effect.orElseSucceed(fs.readFileString(report), () => "")
         return RobotResult.make({
           code: ran.code,
@@ -158,7 +161,7 @@ const machine = Effect.gen(function* () {
     )
   })
 
-  return Machine.of({ javas, jar: held, fetch, robot })
+  return Machine.of({ javas, jar, fetch, robot })
 })
 
 /** The machine on Bun's services, the fetch client and Web Crypto's digest. */

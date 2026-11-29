@@ -62,6 +62,14 @@ export class RecordEntry extends S.Opaque<RecordEntry, { readonly brand: unique 
     $I.annoteSchema("RecordEntry", { description: "An enrolled record that points at one class" })
   )
 ) {}
+/** `RecordEntry` on the wire. */
+export declare namespace RecordEntry {
+  export interface Encoded {
+    readonly file: string
+    readonly export: string
+    readonly as: "record"
+  }
+}
 
 /** An enrolled union of literals that points at a concept scheme. */
 export class SchemeEntry extends S.Opaque<SchemeEntry, { readonly brand: unique symbol }>()(
@@ -69,6 +77,14 @@ export class SchemeEntry extends S.Opaque<SchemeEntry, { readonly brand: unique 
     $I.annoteSchema("SchemeEntry", { description: "An enrolled union of literals that points at one scheme" })
   )
 ) {}
+/** `SchemeEntry` on the wire. */
+export declare namespace SchemeEntry {
+  export interface Encoded {
+    readonly file: string
+    readonly export: string
+    readonly as: "scheme"
+  }
+}
 
 /** An enrolled collection: an array of one variant of an enrolled record, carrying no mark of its own. */
 export class CollectionEntry extends S.Opaque<CollectionEntry, { readonly brand: unique symbol }>()(
@@ -80,6 +96,15 @@ export class CollectionEntry extends S.Opaque<CollectionEntry, { readonly brand:
     )
   }).pipe($I.annoteSchema("CollectionEntry", { description: "An enrolled array of one record's variant" }))
 ) {}
+/** `CollectionEntry` on the wire. */
+export declare namespace CollectionEntry {
+  export interface Encoded {
+    readonly file: string
+    readonly export: string
+    readonly as: "collection"
+    readonly of: string
+  }
+}
 
 /**
  * An enrolled export that stands for no term (decision 21): its own annotations carry `noTerm` with a closed reason,
@@ -91,6 +116,14 @@ export class NoTermEntry extends S.Opaque<NoTermEntry, { readonly brand: unique 
     $I.annoteSchema("NoTermEntry", { description: "An enrolled export that stands for no term, and says why" })
   )
 ) {}
+/** `NoTermEntry` on the wire. */
+export declare namespace NoTermEntry {
+  export interface Encoded {
+    readonly file: string
+    readonly export: string
+    readonly as: "noTerm"
+  }
+}
 
 /** One entry of `enrolment.json`. */
 export const EnrolmentEntry = EntryKind.mapMembers(() =>
@@ -101,6 +134,10 @@ export const EnrolmentEntry = EntryKind.mapMembers(() =>
 )
 /** Runtime type of {@link EnrolmentEntry}. */
 export type EnrolmentEntry = typeof EnrolmentEntry.Type
+/** `EnrolmentEntry` on the wire. */
+export declare namespace EnrolmentEntry {
+  export type Encoded = RecordEntry.Encoded | SchemeEntry.Encoded | CollectionEntry.Encoded | NoTermEntry.Encoded
+}
 
 /** The committed enrolment list, in the order it is written. */
 export const Enrolment = S.Array(EnrolmentEntry.annotateKey({ description: "One enrolled export" })).pipe(
@@ -108,6 +145,10 @@ export const Enrolment = S.Array(EnrolmentEntry.annotateKey({ description: "One 
 )
 /** Runtime type of {@link Enrolment}. */
 export type Enrolment = typeof Enrolment.Type
+/** `Enrolment` on the wire. */
+export declare namespace Enrolment {
+  export type Encoded = ReadonlyArray<EnrolmentEntry.Encoded>
+}
 
 /**
  * The key an entry is known by in `Enrolled.data.ts` and in every finding: `file#export`.
@@ -143,6 +184,25 @@ export const PointerRule = LiteralKit([
 ]).pipe($I.annoteSchema("PointerRule", { description: "A rule of gate 5" }))
 /** Runtime type of {@link PointerRule}. */
 export type PointerRule = typeof PointerRule.Type
+/** `PointerRule` on the wire. */
+export declare namespace PointerRule {
+  export type Encoded =
+    | "P1"
+    | "P2"
+    | "P3"
+    | "P4"
+    | "P5"
+    | "P6"
+    | "P7"
+    | "P8"
+    | "P9"
+    | "P10"
+    | "P11"
+    | "P12"
+    | "P13"
+    | "P14"
+    | "P15"
+}
 
 /** One broken rule: the entry (`file#export`, or `vocabulary` for P11) and the field or property it names, if any. */
 export class PointerFinding extends S.Opaque<PointerFinding, { readonly brand: unique symbol }>()(
@@ -153,6 +213,15 @@ export class PointerFinding extends S.Opaque<PointerFinding, { readonly brand: u
     detail: S.String.pipe(S.annotateKey({ description: "What is wrong, in one sentence" }))
   }).pipe($I.annoteSchema("PointerFinding", { description: "One broken rule of gate 5" }))
 ) {}
+/** `PointerFinding` on the wire. */
+export declare namespace PointerFinding {
+  export interface Encoded {
+    readonly rule: PointerRule.Encoded
+    readonly entry: string
+    readonly field: O.Option<string>
+    readonly detail: string
+  }
+}
 
 /** One row of P13's table: the mark section 3 gives one field of one enrolled record, as the reader reads it. */
 export class Placement extends S.Opaque<Placement, { readonly brand: unique symbol }>()(
@@ -162,6 +231,14 @@ export class Placement extends S.Opaque<Placement, { readonly brand: unique symb
     mark: MarkReading.pipe(S.annotateKey({ description: "The mark the field must carry" }))
   }).pipe($I.annoteSchema("Placement", { description: "The mark one field of an enrolled record must carry" }))
 ) {}
+/** `Placement` on the wire. */
+export declare namespace Placement {
+  export interface Encoded {
+    readonly entry: string
+    readonly field: string
+    readonly mark: MarkReading.Encoded
+  }
+}
 
 /**
  * What gate 5 reads: the decoded vocabulary and the prefix its CURIEs carry, the class whose instances are tenants

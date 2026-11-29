@@ -9,11 +9,15 @@
  * @packageDocumentation
  */
 import * as Effect from "effect/Effect"
+import type * as S from "effect/Schema"
+import { dual } from "effect/Function"
 import type { Triple } from "./Graph.schema.ts"
 import { graphProjection, owlProjection, skosProjection, triplesOf, type Projection } from "./Project.rules.ts"
 import type { FileKind } from "./Constructs.rules.ts"
+import type { LiftRefused } from "./Lift.rules.ts"
 import { threadContext, threadGraph } from "./Thread.rules.ts"
-import { writeTurtle } from "./Write.rules.ts"
+import type { TurtleRefused } from "./Turtle.rules.ts"
+import { type WriteRefused, writeTurtle } from "./Write.rules.ts"
 
 /** The module every term comes from, as the files' first line names it. */
 const vocabularySource = "packages/kernel/src/Terms.vocab.ts"
@@ -30,18 +34,31 @@ export type GeneratedFile = {
   readonly text: string
 }
 
-const fileOf = Effect.fnUntraced(function* (kind: FileKind, path: string, projection: Projection) {
-  const text = yield* writeTurtle(projection)
-  const file: GeneratedFile = { kind, path, triples: triplesOf(projection), text }
-  return file
-})
+const fileOf: {
+  (path: string, projection: Projection): (kind: FileKind) => Effect.Effect<GeneratedFile, WriteRefused>
+  (kind: FileKind, path: string, projection: Projection): Effect.Effect<GeneratedFile, WriteRefused>
+} = dual(
+  3,
+  Effect.fnUntraced(function* (
+    kind: FileKind,
+    path: string,
+    projection: Projection
+  ): Effect.fn.Return<GeneratedFile, WriteRefused> {
+    const text = yield* writeTurtle(projection)
+    const file: GeneratedFile = { kind, path, triples: triplesOf(projection), text }
+    return file
+  })
+)
 
 /**
  * The three files as the projector and the writer make them now: the OWL file, the SKOS file and the thread's graph.
  *
  * @example generatedFiles() // [inventory.owl.ttl, inventory.skos.ttl, fixtures/CQ-P06.graph.ttl]
  */
-export const generatedFiles = Effect.fnUntraced(function* () {
+export const generatedFiles = Effect.fnUntraced(function* (): Effect.fn.Return<
+  readonly [GeneratedFile, GeneratedFile, GeneratedFile],
+  S.SchemaError | LiftRefused | TurtleRefused | WriteRefused
+> {
   const context = yield* threadContext
   const graph = yield* threadGraph()
   const owl = yield* fileOf("owl", "generated/inventory.owl.ttl", owlProjection(context, vocabularySource))

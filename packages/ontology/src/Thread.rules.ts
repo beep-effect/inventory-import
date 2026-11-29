@@ -15,12 +15,14 @@ import { Member } from "@inventory/kernel/Member"
 import { vocabulary } from "@inventory/kernel/Terms"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import members from "../fixtures/cq/CQ-P06.members.json" with { type: "json" }
 import handWritten from "../fixtures/cq/CQ-P06.fixture.ttl?raw"
-import { lift, type LiftContext } from "./Lift.rules.ts"
-import { readTurtle } from "./Turtle.rules.ts"
+import type { Triple } from "./Graph.schema.ts"
+import { lift, type LiftContext, type LiftRefused } from "./Lift.rules.ts"
+import { readTurtle, type TurtleRefused } from "./Turtle.rules.ts"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
 
@@ -42,21 +44,38 @@ export const threadContext = Effect.map(S.decodeEffect(Vocabulary, strict)(vocab
  *
  * @example graphOf(context, Member, rows, fixtureText) // the lifted triples, then the hand-written ones
  */
-export const graphOf = Effect.fnUntraced(function* <Record extends S.Top & { readonly EncodingServices: never }>(
-  context: LiftContext,
-  record: Record,
-  rows: ReadonlyArray<unknown>,
-  text: string
-) {
-  const decode = S.decodeUnknownEffect(record, strict)
-  const lifted = yield* Effect.forEach(
-    rows,
-    (row) => Effect.flatMap(decode(row), (value) => lift(context, record, value)),
-    { concurrency: 1 }
-  )
-  const written = yield* readTurtle(context.vocabulary.base, text)
-  return [...A.flatten(lifted), ...written]
-})
+export const graphOf: {
+  <Record extends S.Top & { readonly EncodingServices: never }>(
+    record: Record,
+    rows: ReadonlyArray<unknown>,
+    text: string
+  ): (
+    context: LiftContext
+  ) => Effect.Effect<ReadonlyArray<Triple>, S.SchemaError | LiftRefused | TurtleRefused, Record["DecodingServices"]>
+  <Record extends S.Top & { readonly EncodingServices: never }>(
+    context: LiftContext,
+    record: Record,
+    rows: ReadonlyArray<unknown>,
+    text: string
+  ): Effect.Effect<ReadonlyArray<Triple>, S.SchemaError | LiftRefused | TurtleRefused, Record["DecodingServices"]>
+} = dual(
+  4,
+  Effect.fnUntraced(function* <Record extends S.Top & { readonly EncodingServices: never }>(
+    context: LiftContext,
+    record: Record,
+    rows: ReadonlyArray<unknown>,
+    text: string
+  ): Effect.fn.Return<ReadonlyArray<Triple>, S.SchemaError | LiftRefused | TurtleRefused, Record["DecodingServices"]> {
+    const decode = S.decodeUnknownEffect(record, strict)
+    const lifted = yield* Effect.forEach(
+      rows,
+      (row) => Effect.flatMap(decode(row), (value) => lift(context, record, value)),
+      { concurrency: 1 }
+    )
+    const written = yield* readTurtle(context.vocabulary.base, text)
+    return [...A.flatten(lifted), ...written]
+  })
+)
 
 /** The hand-written part of the thread's graph, as committed: what no record holds. */
 export const threadHandWritten: string = handWritten
@@ -69,7 +88,10 @@ export const threadRows: ReadonlyArray<unknown> = members
  *
  * @example threadGraph() // twenty-four triples: fourteen lifted, ten hand-written
  */
-export const threadGraph = Effect.fnUntraced(function* () {
+export const threadGraph = Effect.fnUntraced(function* (): Effect.fn.Return<
+  ReadonlyArray<Triple>,
+  S.SchemaError | LiftRefused | TurtleRefused
+> {
   const context = yield* threadContext
   return yield* graphOf(context, Member, threadRows, threadHandWritten)
 })

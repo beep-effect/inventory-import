@@ -37,6 +37,10 @@ export const FileKind = LiteralKit(["owl", "skos", "graph"]).pipe(
 )
 /** Runtime type of {@link FileKind}. */
 export type FileKind = typeof FileKind.Type
+/** `FileKind` on the wire. */
+export declare namespace FileKind {
+  export type Encoded = "owl" | "skos" | "graph"
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Gate 1, byte-compare
@@ -52,6 +56,14 @@ export class Difference extends S.Opaque<Difference, { readonly brand: unique sy
     committed: S.String.pipe(S.annotateKey({ description: "The line as committed; empty past its end" }))
   }).pipe($I.annoteSchema("Difference", { description: "The first line at which two texts differ" }))
 ) {}
+/** `Difference` on the wire. */
+export declare namespace Difference {
+  export interface Encoded {
+    readonly line: number
+    readonly projected: string
+    readonly committed: string
+  }
+}
 
 /**
  * Gate 1: none when the committed text is the projected one byte for byte, else the first line that differs. A text
@@ -106,6 +118,13 @@ export class Reparse extends S.Opaque<Reparse, { readonly brand: unique symbol }
     extra: S.Array(S.String).pipe(S.annotateKey({ description: "In the text and not given to the writer" }))
   }).pipe($I.annoteSchema("Reparse", { description: "How a text read back differs from what was written" }))
 ) {}
+/** `Reparse` on the wire. */
+export declare namespace Reparse {
+  export interface Encoded {
+    readonly missing: ReadonlyArray<string>
+    readonly extra: ReadonlyArray<string>
+  }
+}
 
 /**
  * Gate 2: the triples a text holds, read back, against the triples the writer was given. Both lists are empty when
@@ -132,6 +151,10 @@ export const ConstructRule = LiteralKit(["predicate", "type", "namespace", "blan
 )
 /** Runtime type of {@link ConstructRule}. */
 export type ConstructRule = typeof ConstructRule.Type
+/** `ConstructRule` on the wire. */
+export declare namespace ConstructRule {
+  export type Encoded = "predicate" | "type" | "namespace" | "blank"
+}
 
 /** One statement a file may not hold: which list or guard refuses it, and the IRI or node it refuses. */
 export class ConstructFinding extends S.Opaque<ConstructFinding, { readonly brand: unique symbol }>()(
@@ -141,6 +164,14 @@ export class ConstructFinding extends S.Opaque<ConstructFinding, { readonly bran
     detail: S.String.pipe(S.annotateKey({ description: "What is wrong, in one sentence" }))
   }).pipe($I.annoteSchema("ConstructFinding", { description: "One statement a generated file may not hold" }))
 ) {}
+/** `ConstructFinding` on the wire. */
+export declare namespace ConstructFinding {
+  export interface Encoded {
+    readonly rule: ConstructRule.Encoded
+    readonly about: string
+    readonly detail: string
+  }
+}
 
 /** What gate 3 reads beside the statements: the decoded vocabulary. */
 export type ConstructInput = {

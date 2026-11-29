@@ -31,6 +31,10 @@ export const Iri = S.String.check(S.isPattern(/^https?:\/\/[^\u0000- <>"{}|\\^`]
 )
 /** Runtime type of {@link Iri}. */
 export type Iri = typeof Iri.Type
+/** `Iri` on the wire. */
+export declare namespace Iri {
+  export type Encoded = string
+}
 
 const NodeKind = LiteralKit(["iri", "literal", "text"])
 
@@ -41,6 +45,13 @@ export class IriNode extends S.Opaque<IriNode, { readonly brand: unique symbol }
     iri: Iri.pipe(S.annotateKey({ description: "The thing's IRI" }))
   }).pipe($I.annoteSchema("IriNode", { description: "An object that is a thing" }))
 ) {}
+/** `IriNode` on the wire. */
+export declare namespace IriNode {
+  export interface Encoded {
+    readonly kind: "iri"
+    readonly iri: Iri.Encoded
+  }
+}
 
 /** An object that is a value: its text and the datatype that says how to read it. */
 export class LiteralNode extends S.Opaque<LiteralNode, { readonly brand: unique symbol }>()(
@@ -50,6 +61,14 @@ export class LiteralNode extends S.Opaque<LiteralNode, { readonly brand: unique 
     datatype: Iri.pipe(S.annotateKey({ description: "The datatype's IRI" }))
   }).pipe($I.annoteSchema("LiteralNode", { description: "An object that is a value" }))
 ) {}
+/** `LiteralNode` on the wire. */
+export declare namespace LiteralNode {
+  export interface Encoded {
+    readonly kind: "literal"
+    readonly value: string
+    readonly datatype: Iri.Encoded
+  }
+}
 
 /** An object that is words for a person: a label or a definition, and the language it is written in. */
 export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol }>()(
@@ -62,6 +81,14 @@ export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol
     )
   }).pipe($I.annoteSchema("TextNode", { description: "An object that is words in one language" }))
 ) {}
+/** `TextNode` on the wire. */
+export declare namespace TextNode {
+  export interface Encoded {
+    readonly kind: "text"
+    readonly value: string
+    readonly language: string
+  }
+}
 
 /** What a triple says of its subject: a thing, a value, or words. */
 export const ObjectNode = NodeKind.mapMembers(() => Tuple.make(IriNode, LiteralNode, TextNode)).pipe(
@@ -70,6 +97,10 @@ export const ObjectNode = NodeKind.mapMembers(() => Tuple.make(IriNode, LiteralN
 )
 /** Runtime type of {@link ObjectNode}. */
 export type ObjectNode = typeof ObjectNode.Type
+/** `ObjectNode` on the wire. */
+export declare namespace ObjectNode {
+  export type Encoded = IriNode.Encoded | LiteralNode.Encoded | TextNode.Encoded
+}
 
 /** One statement: subject, predicate, object. */
 export class Triple extends S.Opaque<Triple, { readonly brand: unique symbol }>()(
@@ -79,6 +110,14 @@ export class Triple extends S.Opaque<Triple, { readonly brand: unique symbol }>(
     object: ObjectNode.pipe(S.annotateKey({ description: "The thing or value it states" }))
   }).pipe($I.annoteSchema("Triple", { description: "One statement of a graph" }))
 ) {}
+/** `Triple` on the wire. */
+export declare namespace Triple {
+  export interface Encoded {
+    readonly subject: Iri.Encoded
+    readonly predicate: Iri.Encoded
+    readonly object: ObjectNode.Encoded
+  }
+}
 
 /**
  * A triple whose object is a thing.
