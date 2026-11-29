@@ -59,16 +59,19 @@ export const usedUp = (reason: string): AllowanceAnswer => UsedUp.make({ reason 
 /** The words a twin says when its calls are used. */
 export const memoryUsedUpWords = "The day's AI calls are used"
 
+/** What the allowance does: take one call for a purpose. */
+export interface ModelAllowanceShape {
+  /** Takes one call from the actor's organization's allowance, or says the day's calls are used. */
+  readonly take: (purpose: CatalogModelPurpose) => Effect.Effect<AllowanceAnswer, never, CurrentActor>
+}
+
 /**
  * One call from the actor's organization's allowance, taken before a model is asked, so a call that fails still
  * counts. When the day's calls are used the feature's rules answer and say so.
  */
-export class ModelAllowance extends Context.Service<
-  ModelAllowance,
-  {
-    readonly take: (purpose: CatalogModelPurpose) => Effect.Effect<AllowanceAnswer, never, CurrentActor>
-  }
->()("@inventory/catalog-domain/Answer/ModelAllowance.port/ModelAllowance") {
+export class ModelAllowance extends Context.Service<ModelAllowance, ModelAllowanceShape>()(
+  "@inventory/catalog-domain/Answer/ModelAllowance.port/ModelAllowance"
+) {
   /** A twin holding `left` calls for everyone: each take uses one, and after the last every take is `usedUp`. */
   static readonly memory = (left: number): Layer.Layer<ModelAllowance> =>
     Layer.effect(
@@ -76,15 +79,17 @@ export class ModelAllowance extends Context.Service<
       Effect.gen(function* () {
         const calls = yield* Ref.make(left)
 
-        const take = Effect.fnUntraced(function* () {
+        const take: ModelAllowanceShape["take"] = Effect.fnUntraced(function* (): Effect.fn.Return<
+          AllowanceAnswer,
+          never,
+          CurrentActor
+        > {
           yield* CurrentActor
           const had = yield* Ref.getAndUpdate(calls, (n) => Math.max(0, n - 1))
           return had > 0 ? taken : usedUp(memoryUsedUpWords)
         })
 
-        return ModelAllowance.of({
-          take
-        })
+        return ModelAllowance.of({ take })
       })
     )
 }

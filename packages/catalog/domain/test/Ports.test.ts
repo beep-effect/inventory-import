@@ -11,7 +11,13 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 
-class Elsewhere extends Context.Service<Elsewhere, { readonly n: number }>()(
+/** What the service outside the ports holds: one number. */
+interface ElsewhereShape {
+  /** A number a handler could read past the ports. */
+  readonly n: number
+}
+
+class Elsewhere extends Context.Service<Elsewhere, ElsewhereShape>()(
   "@inventory/catalog-domain/test/Ports.test/Elsewhere"
 ) {}
 

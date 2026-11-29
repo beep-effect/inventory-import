@@ -16,6 +16,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -68,28 +69,30 @@ const notThere = { refused: "ImportNotFound", reason: NoImportThere }
  */
 const hosted = Effect.gen(function* () {
   const removed = yield* Ref.make(HashSet.empty<string>())
-  const record = Layer.succeed(
-    SessionLookup,
-    SessionLookup.of({
-      verdictOf: Effect.fn("SessionLookup.verdictOf")(function* () {
+  const record = Layer.sync(SessionLookup, () => {
+    const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
+      function* (): Effect.fn.Return<never, NotSignedIn> {
         return yield* NotSignedIn.make({ reason: "The test reads no session." })
-      }),
-      memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked) {
-        const gone = yield* Ref.get(removed)
-        return HashSet.has(gone, asked.id)
-          ? O.none()
-          : O.some(
-              Member.make({
-                id: asked.id,
-                name: `Member ${asked.id}`,
-                role: "viewer",
-                organizationId: asked.organizationId,
-                organizationName: `Organization ${asked.organizationId}`
-              })
-            )
-      })
+      }
+    )
+    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
+      asked: Pick<Member, "id" | "organizationId">
+    ): Effect.fn.Return<O.Option<Member>> {
+      const gone = yield* Ref.get(removed)
+      return HashSet.has(gone, asked.id)
+        ? O.none()
+        : O.some(
+            Member.make({
+              id: asked.id,
+              name: `Member ${asked.id}`,
+              role: "viewer",
+              organizationId: asked.organizationId,
+              organizationName: `Organization ${asked.organizationId}`
+            })
+          )
     })
-  )
+    return SessionLookup.of({ verdictOf, memberNow })
+  })
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(InMemory.make().layer),
