@@ -62,6 +62,15 @@ describe("the plan", () => {
     expect(made.newlyClosed).toEqual(["Sample.api.ts"])
   })
 
+  it("names an import of a closed kind from inside the package, which no key would resolve", () => {
+    expect(made.stranded).toEqual(["packages/sample/src/Row/Size.schema.ts: ./Api"])
+    expect(made.patterned).toEqual([])
+  })
+
+  it("names a key already written as a pattern, so a second run is refused", () => {
+    expect(plan({ ...sample, exports: made.exports }, []).patterned).toEqual(["./*.schema"])
+  })
+
   it("rewrites an import to its file's path and kind, and leaves every other string", () => {
     const source = 'import { Level } from "@inventory/sample/Level"\nconst other = "@inventory/sample/Unknown"\n'
     expect(rewrite(source, made.renames)).toBe(
@@ -95,6 +104,7 @@ layer(NodeServices.layer)("the catalog's model and contract", (it) => {
       )
       // An import that would not resolve is one of a closed kind from inside the package's own `src`, by its name.
       expect(A.flatten(before)).toEqual([])
+      expect(A.flatMap(plans, (one) => one.stranded)).toEqual([])
       expect(A.length(readings)).toBeGreaterThan(0)
     })
   )

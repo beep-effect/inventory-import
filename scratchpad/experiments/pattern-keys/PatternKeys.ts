@@ -64,6 +64,10 @@ export interface Plan {
   readonly newlyOpen: ReadonlyArray<string>
   /** Files a hand-written key named whose kind gets no pattern key. */
   readonly newlyClosed: ReadonlyArray<string>
+  /** Imports of a closed kind by the package's name from inside its own `src`: no key would resolve them. */
+  readonly stranded: ReadonlyArray<string>
+  /** Keys already written as a pattern: the plan was applied here once, and a second run would read it wrongly. */
+  readonly patterned: ReadonlyArray<string>
 }
 
 /** The pattern key of a kind, as decision 25b writes it. */
@@ -116,7 +120,13 @@ export const plan: {
       )
     ),
     newlyOpen: A.filter(pkg.files, (file) => isOpen(kindOfFile(file)) && !A.contains(named, file)),
-    newlyClosed: A.filter(named, (file) => !isOpen(kindOfFile(file)))
+    newlyClosed: A.filter(named, (file) => !isOpen(kindOfFile(file))),
+    stranded: A.flatMap(
+      A.filter(mine, (reading) => inside(`${pkg.dir}/src`, reading.file)),
+      (reading: Reading) =>
+        O.exists(kindOfKey(reading.key), (kind) => A.contains(closed, kind)) ? [`${reading.file}: ${reading.key}`] : []
+    ),
+    patterned: A.filter(R.keys(pkg.exports), Str.includes("*"))
   }
 })
 

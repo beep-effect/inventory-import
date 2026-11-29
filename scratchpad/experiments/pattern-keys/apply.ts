@@ -1,6 +1,8 @@
 // Writes the plan onto a checkout: `bun scratchpad/experiments/pattern-keys/apply.ts <root of a copy>`. It rewrites
 // the `exports` of the catalog's model and contract and every import of them. Run it on a copy of the repository only
-// (a second worktree); it refuses the checkout it is in, so no real package's keys change by it.
+// (a second worktree); it refuses the checkout it is in, by the folder a link leads to, so no real package's keys
+// change by it. It writes nothing onto a copy the plan was applied to already, or one where an import would be left
+// with no key.
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
@@ -23,10 +25,20 @@ const program = Effect.fnUntraced(function* (given: string) {
   const path = yield* Path.Path
   const root = path.resolve(given)
   const own = yield* path.fromFileUrl(new URL("../../../", import.meta.url))
-  if (path.resolve(own) === root) {
+  if ((yield* fs.realPath(own)) === (yield* fs.realPath(root))) {
     return yield* Effect.die("apply.ts writes onto a copy, never the checkout it is in")
   }
   const { plans, sources } = yield* readPlans(root)
+  const patterned = A.flatMap(plans, (one) => A.map(one.patterned, (key) => `${one.name}: ${key}`))
+  if (A.isReadonlyArrayNonEmpty(patterned)) {
+    return yield* Effect.die(
+      `the plan was applied here already (${A.join(patterned, ", ")}); put the copy back with git before a second run`
+    )
+  }
+  const stranded = A.flatMap(plans, (one) => one.stranded)
+  if (A.isReadonlyArrayNonEmpty(stranded)) {
+    return yield* Effect.die(`an import of a closed kind from inside its package would have no key: ${A.join(stranded, ", ")}`)
+  }
   const renames = A.reduce(plans, R.empty<string, string>(), (all, one) => ({ ...all, ...one.renames }))
   const changed = yield* Effect.forEach(
     sources,
