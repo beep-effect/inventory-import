@@ -449,7 +449,7 @@ const added = (
   now: ReadonlyArray<DefaultsPlace>,
   before: ReadonlyArray<DefaultsPlace>
 ): ReadonlyArray<DefaultsPlace> => {
-  const left = Array.from(before, (place) => place.code)
+  const left = A.map(before, (place) => place.code)
   const fresh: Array<DefaultsPlace> = []
   for (const place of now) {
     const known = A.findFirstIndex(left, (code) => code === place.code)
