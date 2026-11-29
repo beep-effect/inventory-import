@@ -1,5 +1,9 @@
-// The region's own part: what the run did, behind the toolbar's Activity button.
-// `ReviewRegion.component.tsx` draws it; nothing here is exported from the package.
+/**
+ * The region's own part: what the run did, behind the toolbar's Activity button.
+ * `ReviewRegion.component.tsx` draws it; nothing here is exported from the package.
+ *
+ * @packageDocumentation
+ */
 
 import { CheckIcon } from "lucide-react"
 import * as O from "effect/Option"

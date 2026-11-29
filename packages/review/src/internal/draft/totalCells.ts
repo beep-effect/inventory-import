@@ -1,5 +1,9 @@
-// A region row's text completed for its columns, and the one constructor that completes it.
-// The review package's own: `ReviewDraft.rules.ts` hands `TotalCells` and `totalCells` on under its own path.
+/**
+ * A region row's text completed for its columns, and the one constructor that completes it.
+ * The review package's own: `ReviewDraft.rules.ts` hands `TotalCells` and `totalCells` on under its own path.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as R from "effect/Record"

@@ -1,5 +1,9 @@
-// Every status and tab word the region shows, with its default.
-// The review package's own: `ReviewRegion.schema.ts` hands `ReviewWords` on under its own path.
+/**
+ * Every status and tab word the region shows, with its default.
+ * The review package's own: `ReviewRegion.schema.ts` hands `ReviewWords` on under its own path.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import { $ReviewId } from "../identity.ts"

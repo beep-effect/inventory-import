@@ -1,5 +1,9 @@
-// The review region's props and the caller's own forms: they hold functions, atoms and React nodes, so they are types.
-// The review package's own: `ReviewRegion.schema.ts` hands these on under its own path.
+/**
+ * The review region's props and the caller's own forms: they hold functions, atoms and React nodes, so they are types.
+ * The review package's own: `ReviewRegion.schema.ts` hands these on under its own path.
+ *
+ * @packageDocumentation
+ */
 import type * as O from "effect/Option"
 import type * as Atom from "effect/reactivity/Atom"
 import type { ReactNode } from "react"

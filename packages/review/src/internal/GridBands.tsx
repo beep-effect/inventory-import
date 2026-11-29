@@ -1,5 +1,9 @@
-// The grid's lines across the whole table: a row's detail, a problem kind's heading and a group's heading with
-// its answers. Moved whole from `ReviewGrid.tsx`.
+/**
+ * The grid's lines across the whole table: a row's detail, a problem kind's heading and a group's heading with
+ * its answers. Moved whole from `ReviewGrid.tsx`.
+ *
+ * @packageDocumentation
+ */
 import { TotalCells } from "@inventory/review/ReviewDraft"
 import { Entry } from "@inventory/review/ReviewTypes"
 import { CircleHelpIcon, SparklesIcon } from "lucide-react"

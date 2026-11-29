@@ -1,5 +1,9 @@
-// One grid's atoms and its virtual list: the lines it draws, the headings each row sits under, the widths for
-// the room it has and what is in view. Moved whole from `ReviewGrid.tsx`, which draws them.
+/**
+ * One grid's atoms and its virtual list: the lines it draws, the headings each row sits under, the widths for
+ * the room it has and what is in view. Moved whole from `ReviewGrid.tsx`, which draws them.
+ *
+ * @packageDocumentation
+ */
 import { AtomContext } from "./atomContext.adapter.ts"
 import { TanStackVirtual } from "./tanstackVirtual.adapter.ts"
 import * as S from "effect/Schema"

@@ -1,6 +1,10 @@
-// The column the data table's filter control is handed for one facet of the review. The one thing not to break: the
-// column keeps its table. A column's `table` is not an own property, so a spread alone drops it, and the control,
-// which follows the table's filters to redraw, then throws and the Review step draws nothing.
+/**
+ * The column the data table's filter control is handed for one facet of the review. The one thing not to break: the
+ * column keeps its table. A column's `table` is not an own property, so a spread alone drops it, and the control,
+ * which follows the table's filters to redraw, then throws and the Review step draws nothing.
+ *
+ * @packageDocumentation
+ */
 import type { Column, RowData, Table } from "@tanstack/react-table"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 

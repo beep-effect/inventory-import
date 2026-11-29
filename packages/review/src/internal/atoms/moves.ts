@@ -1,5 +1,9 @@
-// Where "Next problem" stops and where focus goes once the next draw is on screen: the two shapes a region's table
-// steers by. The review package's own: `ReviewRegion.atoms.ts` hands `Wanted` on under its own path.
+/**
+ * Where "Next problem" stops and where focus goes once the next draw is on screen: the two shapes a region's table
+ * steers by. The review package's own: `ReviewRegion.atoms.ts` hands `Wanted` on under its own path.
+ *
+ * @packageDocumentation
+ */
 import * as Data from "effect/Data"
 import type * as O from "effect/Option"
 

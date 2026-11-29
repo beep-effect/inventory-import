@@ -1,6 +1,10 @@
-// The browser half of saved progress: the chosen file in IndexedDB, the progress as an atom per key that is the
-// browser's own record of it (`Atom.kvs` over `localStorage`), and the hook a screen reads it with. The stored shape
-// and its keys are in `SavedProgress.schema.ts`.
+/**
+ * The browser half of saved progress: the chosen file in IndexedDB, the progress as an atom per key that is the
+ * browser's own record of it (`Atom.kvs` over `localStorage`), and the hook a screen reads it with. The stored shape
+ * and its keys are in `SavedProgress.schema.ts`.
+ *
+ * @packageDocumentation
+ */
 import { fileDatabase } from "./internal/browser.ts"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
