@@ -15,7 +15,9 @@ const $I = $KernelId.create("Ids")
  * The text of a stored id: 1 to 64 letters, digits, `_` or `-`. It holds the seeded ids (`org_prairie`, `mem_dana`)
  * and the ids Better Auth generates.
  */
-const IdText = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/))
+const IdText = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/)).pipe(
+  $I.annoteSchema("IdText", { description: "1 to 64 ASCII letters, digits, underscores or hyphens." })
+)
 
 /**
  * The organization (tenant) a row belongs to. It always comes from the actor, never from a request.

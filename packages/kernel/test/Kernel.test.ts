@@ -5,15 +5,17 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, expectTypeOf, it, layer } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
-import { asAgent } from "@inventory/kernel/Agent"
+import { CurrentAgent, asAgent } from "@inventory/kernel/Agent"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -41,7 +43,8 @@ const attempt = (role: Role, agent: O.Option<AgentRun>, minimum: Role) => {
 describe("requireRole", () => {
   it.effect("an agent capped at viewer cannot write for an admin", () =>
     Effect.gen(function* () {
-      const refused = yield* attempt("admin", O.some(AgentRun.make({ agent: "Proposer", maxRole: "viewer" })), "editor")
+      const run = yield* AgentRun.makeEffect({ agent: "Proposer", maxRole: "viewer" })
+      const refused = yield* attempt("admin", O.some(run), "editor")
       expect(S.is(Forbidden)(refused)).toBe(true)
       expect(refused.required).toBe("editor")
       expect(refused.reason).toBe("Proposer acts for you with at most the viewer role. This needs the editor role.")
@@ -50,11 +53,8 @@ describe("requireRole", () => {
 
   it.effect("an agent capped at admin still cannot exceed a viewer it acts for", () =>
     Effect.gen(function* () {
-      const refused = yield* attempt(
-        "viewer",
-        O.some(AgentRun.make({ agent: "Assistant", maxRole: "admin" })),
-        "editor"
-      )
+      const run = yield* AgentRun.makeEffect({ agent: "Assistant", maxRole: "admin" })
+      const refused = yield* attempt("viewer", O.some(run), "editor")
       expect(refused.reason).toBe(
         "You are a viewer in Example Works (test). This needs the editor role: ask an admin there."
       )
@@ -71,13 +71,43 @@ describe("requireRole", () => {
 
   it.effect("an agent within both roles is allowed, and acts as the person", () =>
     Effect.gen(function* () {
+      const expected = person("admin")
       const actor = yield* requireRole("editor").pipe(
         asAgent(AgentRun.make({ agent: "Assistant", maxRole: "editor" })),
-        Effect.provideService(CurrentActor, person("admin"))
+        Effect.provideService(CurrentActor, expected)
       )
-      expect(actor.id).toBe("mem_test")
+      expect(actor).toEqual(expected)
     })
   )
+})
+
+describe("asAgent", () => {
+  const run = AgentRun.make({ agent: "Assistant", maxRole: "editor" })
+
+  it("provides the agent and preserves the actor requirement", () => {
+    const agent = asAgent(run)(CurrentAgent)
+    const both = asAgent(run)(Effect.all([CurrentAgent, CurrentActor], { concurrency: 1 }))
+    expectTypeOf<Effect.Services<typeof agent>>().toEqualTypeOf<never>()
+    expectTypeOf<Effect.Services<typeof both>>().toEqualTypeOf<CurrentActor>()
+  })
+
+  let logged: Readonly<Record<string, unknown>> = {}
+  const logger = Logger.make((options) => {
+    logged = Logger.formatStructured.log(options).annotations
+  })
+  layer(Logger.layer([logger]))("agent telemetry", (it) => {
+    it.effect("records the agent's name and role cap on the span and log", () =>
+      Effect.gen(function* () {
+        const span = yield* Effect.log("Inside the agent run").pipe(Effect.andThen(Effect.currentSpan), asAgent(run))
+        expect(span.name).toBe("Agent.run")
+        expect([span.attributes.get("agent.name"), span.attributes.get("agent.maxRole")]).toEqual([
+          "Assistant",
+          "editor"
+        ])
+        expect(logged).toMatchObject({ "agent.name": "Assistant", "agent.maxRole": "editor" })
+      })
+    )
+  })
 })
 
 // Which requests may write. The claim that would hurt most if wrong: a write that a page on another site made the
@@ -96,6 +126,18 @@ describe("RequestSource.allows", () => {
     expect(from("DELETE", undefined, "HTTPS://inventory.EXAMPLE")).toBe(true)
   })
 
+  it("compares configured origins without case", () => {
+    expect(
+      RequestSource.allows(
+        RequestSource.make({
+          method: "POST",
+          origin: O.some("https://inventory.example"),
+          own: ["HTTPS://Inventory.Example"]
+        })
+      )
+    ).toBe(true)
+  })
+
   it("refuses a write another site asked for", () => {
     expect(from("POST", "cross-site", "https://elsewhere.example")).toBe(false)
     expect(from("POST", "same-site", "https://other.inventory.example")).toBe(false)
@@ -103,6 +145,7 @@ describe("RequestSource.allows", () => {
     expect(from("PUT", undefined, "null")).toBe(false)
     expect(from("POST", "cross-site", "https://inventory.example")).toBe(false)
     expect(from("post", "cross-site", undefined)).toBe(false)
+    expect(from("POST", "SAME-ORIGIN", "https://inventory.example")).toBe(false)
   })
 
   it("leaves reading alone, and a request no browser page made", () => {
@@ -128,18 +171,31 @@ describe("Activity", () => {
   it.effect("reads a stored NULL agent as None and stores None as NULL", () =>
     Effect.gen(function* () {
       const stored = yield* S.decodeEffect(Activity)({ ...row, agent: null })
-      expect(O.isNone(stored.agent)).toBe(true)
+      assertNone(stored.agent)
       expect(stored.id).toBe(ActivityId.make(row.id))
       const back = yield* S.encodeEffect(Activity)(stored)
       expect(back.agent).toBeNull()
     })
   )
-  it.effect("reads the API's line with no agent key, or a named agent", () =>
+  it.effect("round-trips a stored named agent", () =>
+    Effect.gen(function* () {
+      const named = { ...row, agent: "Assistant" }
+      const stored = yield* S.decodeEffect(Activity)(named)
+      assertSome(stored.agent, "Assistant")
+      const encoded = yield* S.encodeEffect(Activity)(stored)
+      expect(encoded).toStrictEqual(named)
+    })
+  )
+  it.effect("round-trips the API's line with no agent key, or a named agent", () =>
     Effect.gen(function* () {
       const none = yield* S.decodeEffect(Activity.json)(row)
-      expect(O.isNone(none.agent)).toBe(true)
+      assertNone(none.agent)
       const some = yield* S.decodeEffect(Activity.json)({ ...row, agent: "Assistant" })
-      expect(some.agent).toEqual(O.some("Assistant"))
+      assertSome(some.agent, "Assistant")
+      const encodedNone = yield* S.encodeEffect(Activity.json)(none)
+      const encodedSome = yield* S.encodeEffect(Activity.json)(some)
+      expect(encodedNone).toStrictEqual(row)
+      expect(encodedSome).toStrictEqual({ ...row, agent: "Assistant" })
     })
   )
 })

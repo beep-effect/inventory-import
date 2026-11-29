@@ -10,12 +10,15 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { Instant } from "@inventory/kernel/Text"
 
 const runs = { arbitrary: { runs: 500 } }
 const written = S.encodeEffect(Instant)
+const firstText = "0000-01-01T00:00:00.000Z"
+const lastText = "9999-12-31T23:59:59.999Z"
 
 /** Text compared code unit by code unit, as SQLite's BINARY collation and a plain sort do. */
 const textOrder = (a: string, b: string): -1 | 0 | 1 => (a < b ? -1 : a > b ? 1 : 0)
@@ -23,20 +26,32 @@ const textOrder = (a: string, b: string): -1 | 0 | 1 => (a < b ? -1 : a > b ? 1 
 // The moments just past each end of the four-digit years, generated: what a clock gone wrong or a typed year could be.
 const isAfter = S.makeIsGreaterThan({ order: DateTime.Order })
 const isBefore = S.makeIsLessThan({ order: DateTime.Order })
-const AfterYear9999 = S.DateTimeUtc.check(isAfter(DateTime.makeUnsafe("9999-12-31T23:59:59.999Z")))
-const BeforeYear0 = S.DateTimeUtc.check(isBefore(DateTime.makeUnsafe("0000-01-01T00:00:00.000Z")))
+const AfterYear9999 = S.DateTimeUtc.check(isAfter(DateTime.makeUnsafe(lastText)))
+const BeforeYear0 = S.DateTimeUtc.check(isBefore(DateTime.makeUnsafe(firstText)))
 
 describe("a moment the server recorded", () => {
   it.effect.prop(
     "two moments compare as text the way they compare in time",
     [Arbitrary.schema(Instant), Arbitrary.schema(Instant)],
-    ([a, b]) =>
-      Effect.gen(function* () {
-        const [textA, textB] = [yield* written(a), yield* written(b)]
-        const inTime = DateTime.isLessThan(a, b) ? -1 : DateTime.isGreaterThan(a, b) ? 1 : 0
-        expect(textOrder(textA, textB)).toBe(inTime)
-      }),
+    Effect.fnUntraced(function* ([a, b]): Effect.fn.Return<void, S.SchemaError> {
+      const [textA, textB] = [yield* written(a), yield* written(b)]
+      const inTime = DateTime.isLessThan(a, b) ? -1 : DateTime.isGreaterThan(a, b) ? 1 : 0
+      expect(textOrder(textA, textB)).toBe(inTime)
+    }),
     runs
+  )
+
+  it.effect("round-trips both limits on the wire and refuses the adjacent milliseconds", () =>
+    Effect.gen(function* () {
+      const first = yield* S.decodeEffect(Instant)(firstText)
+      const last = yield* S.decodeEffect(Instant)(lastText)
+      const [encodedFirst, encodedLast] = [yield* written(first), yield* written(last)]
+      expect([encodedFirst, encodedLast]).toEqual([firstText, lastText])
+
+      const decode = S.decodeUnknownResult(Instant)
+      expect(Result.isFailure(decode("-000001-12-31T23:59:59.999Z"))).toBe(true)
+      expect(Result.isFailure(decode("+010000-01-01T00:00:00.000Z"))).toBe(true)
+    })
   )
 
   it.prop(
@@ -52,12 +67,11 @@ describe("a moment the server recorded", () => {
   it.effect.prop(
     "reads back as the moment it was written as",
     [Arbitrary.schema(Instant)],
-    ([moment]) =>
-      Effect.gen(function* () {
-        const text = yield* written(moment)
-        const read = yield* S.decodeEffect(Instant)(text)
-        expect(DateTime.toEpochMillis(read)).toBe(DateTime.toEpochMillis(moment))
-      }),
+    Effect.fnUntraced(function* ([moment]): Effect.fn.Return<void, S.SchemaError> {
+      const text = yield* written(moment)
+      const read = yield* S.decodeEffect(Instant)(text)
+      expect(DateTime.toEpochMillis(read)).toBe(DateTime.toEpochMillis(moment))
+    }),
     runs
   )
 })

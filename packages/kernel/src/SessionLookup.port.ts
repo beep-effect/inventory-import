@@ -44,7 +44,7 @@ const trustedFor = Duration.minutes(1)
  */
 export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: unique symbol }>()(
   S.Struct({
-    member: Member.pipe(S.annotateKey({ description: "The member the request acts as" })),
+    member: S.suspend(() => Member).pipe(S.annotateKey({ description: "The member the request acts as" })),
     until: S.DateTimeUtc.pipe(
       S.annotateKey({
         description:
@@ -70,7 +70,7 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
     const atMost = DateTime.addDuration(made.at, trustedFor)
     return SessionVerdict.make({
       member: made.member,
-      until: O.match(made.sessionEnds, { onNone: () => atMost, onSome: (end) => DateTime.min(end, atMost) })
+      until: O.reduceCompact([made.sessionEnds], atMost, (limit, end) => DateTime.min(end, limit))
     })
   }
 
