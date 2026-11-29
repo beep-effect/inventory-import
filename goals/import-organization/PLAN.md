@@ -17,7 +17,7 @@ from: explorations/ideal-architecture
 | 1 | Decisions, rounds one to seven (2026-11-29) | Benjamin | done |
 | 2 | Pull request 1, the checks, no ledger (round four): `laws effect-imports` becomes `laws imports` and adds IM-4, IM-5, IM-7 and IM-8 with tests and a `--write`; `laws boundaries` refuses a relative path out of a package (IM-6); the `sort-imports` `.oxlintrc` (IM-3). IM-2's rule in `laws module-headers` waits for step 4, where the tree is made to meet it | agent | doing |
 | 3 | Pull request 1, the rewrites, once #130 is on `main` (round six), in the same commits as their checks: tests by name, own-name imports, React and react-dom whole, the app's `@/`, `@inventory/review`'s `"./fixtures/*"` export and the gallery's imports | agent | doing |
-| 4 | Pull request 2, once #130 and #139 are merged: the 55 `//` lead comments made JSDoc headers, the blank line after every header and IM-2's rule in `laws module-headers`, oxfmt pinned exactly in the catalog, `sortImports` in `.oxfmtrc.json` (`vendor/**` ignored), `bun run format`, the names sorted with `--fix`, oxfmt in the Edit/Write hook | agent | todo |
+| 4 | Pull request 2, once #130 and #139 are merged: the 55 `//` lead comments made JSDoc headers, the blank line after every header and IM-2's rule in `laws module-headers`, oxfmt pinned exactly in the catalog, `sortImports` in `.oxfmtrc.json` (`vendor/**` ignored), `bun run format`, the names sorted with `--fix`, oxfmt in the Edit/Write hook | agent | doing |
 | 5 | Close: `bun run check:full`, `/gallery/review` and the messy sample seen on screen, the standard's status `accepted`, the closing note | agent | todo |
 | — | Merging each pull request | Benjamin | — |
 
@@ -26,7 +26,7 @@ import lines are sorted once, and a branch it conflicts with is repaired by `bun
 
 ## Current blocker
 
-None for steps 2 and 3 (#130 merged 2026-11-29), nor for step 4 (#139 merged 2026-11-29).
+None. #130 and #139 are merged; step 4's pull request is built on #156's branch until #156 merges.
 
 ## Steps 2 and 3, where they stand
 
@@ -42,6 +42,17 @@ moved to `no-restricted-properties` (round seven). `.oxlintrc.sort-imports.jsonc
 leaves the names in braces alone (tried on 0.80.0), so the two do not fight. After the merge with main, `--write`
 ran again over the kit's batch 4; four more kit files (action-bar, file-upload, stepper, tour) held a reason inside
 their React import and were done by hand, 14 in all. Steps 2 and 3 are done when #156 merges.
+
+## Step 4, where it stands
+
+Pull request 2 is branch `feat/import-format`, built on `feat/import-checks` (#156). `laws module-headers` holds IM-2:
+a header with no blank line after it is refused at its last line, and 1059 files gained the line. oxfmt is pinned at
+`0.80.0` in the root catalog and `.oxfmtrc.json` carries the trial's `sortImports` (`vendor/**` ignored); `bun run
+format` reordered 1115 files. Sorting moved 53 tests' `//` lead comments, which had sat under a first import, to the
+top of the file, where they became JSDoc headers. `sort-imports:fix` sorted the names in braces; one import with a
+comment inside its braces (`data-grid-features.ts`) was sorted by hand. `sort-imports:check` is in `check`,
+`check:full` and `check:ci`. `laws format-hook` (a command, as docs/standards/commands-only.md asks) runs oxfmt on each file an agent edits, first among the
+Edit/Write hooks.
 
 ## The trial configuration
 

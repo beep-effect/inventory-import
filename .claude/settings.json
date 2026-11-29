@@ -93,6 +93,11 @@
         "hooks": [
           {
             "type": "command",
+            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts laws format-hook",
+            "timeout": 20
+          },
+          {
+            "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/defaults.sh",
             "timeout": 20
           },

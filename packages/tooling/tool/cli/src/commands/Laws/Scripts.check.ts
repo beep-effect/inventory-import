@@ -381,7 +381,7 @@ const nearestFolder: (dir: string) => Effect.Effect<string, never, Repo> = Effec
 )
 
 /** The checkout a folder is in, by git's answer; none outside one. */
-const checkoutOf = Effect.fn("Scripts.checkoutOf")(function* (
+export const checkoutOf = Effect.fn("Scripts.checkoutOf")(function* (
   dir: string
 ): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo

@@ -91,6 +91,7 @@
         "fallow-type-aware",
         "input-otp",
         "lucide-react",
+        "oxfmt",
         "oxlint",
         "oxlint-tsgolint",
         "radix-ui",
