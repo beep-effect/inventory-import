@@ -1,6 +1,6 @@
 /**
  * The root command, `beep`: one group per kind of rule, the three commands that keep what is derived in step,
- * `patches`, `pr` (a pull request with its provenance footer), `release`, `mutants`, a domain package's mutants, and
+ * `patches`, `pr` (a pull request with its provenance footer), `hook` (the guard Claude Code's hook on Bash runs), `release`, `mutants`, a domain package's mutants, and
  * `infra`, the owner's setup before a first deploy.
  *
  * @packageDocumentation
@@ -10,6 +10,7 @@ import { checkCommand } from "./commands/Check/Check.command.ts"
 import { configSyncCommand } from "./commands/ConfigSync/ConfigSync.command.ts"
 import { depsCommand } from "./commands/Deps/Deps.command.ts"
 import { docsCommand } from "./commands/Docs/Docs.command.ts"
+import { hookCommand } from "./commands/Hook/Hook.command.ts"
 import { infraCommand } from "./commands/Infra/Infra.command.ts"
 import { lawsCommand } from "./commands/Laws/Laws.command.ts"
 import { mutantsCommand } from "./commands/Mutants/Mutants.command.ts"
@@ -35,6 +36,7 @@ export const rootCommand = Command.make("beep").pipe(
     configSyncCommand,
     depsCommand,
     docsCommand,
+    hookCommand,
     infraCommand,
     lawsCommand,
     mutantsCommand,
