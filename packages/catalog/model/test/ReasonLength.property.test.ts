@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { maxSaid, said } from "@inventory/catalog-model/Review/CellReading.rules"

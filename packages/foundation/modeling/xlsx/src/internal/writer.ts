@@ -15,7 +15,8 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import { XlsxAddress, XlsxRange, columnLetters } from "../XlsxAddress.schema.ts"
 import { XlsxValue } from "../XlsxCell.schema.ts"
-import { FIRST_CUSTOM_FORMAT, type XlsxWorkbook } from "../XlsxWorkbook.schema.ts"
+import { FIRST_CUSTOM_FORMAT } from "../XlsxWorkbook.schema.ts"
+import type { XlsxWorkbook } from "../XlsxWorkbook.schema.ts"
 
 type Sheet = XlsxWorkbook["sheets"][number]
 type Cell = Sheet["rows"][number]["cells"][number]

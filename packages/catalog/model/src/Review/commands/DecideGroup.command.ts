@@ -1,10 +1,12 @@
 /**
- * One command of the review: the rejections only it returns, and what its decision decides of it.
+ * One command of the review: the rejections only it returns, what its decision decides of it, and what it answers.
  *
  * @packageDocumentation
  */
 import * as Domain from "@alchemy.run/domain"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
@@ -71,7 +73,12 @@ export class Command extends Domain.Command(
       label: Label
     },
     events: [GroupDecided.Event, GroupCounted.Event],
-    rejects: [NotPermitted, ImportNotFound, NotOpen, StepTaken, ConfirmedSince, ReviewMovedOn, MatchedSince]
+    rejects: [NotPermitted, ImportNotFound, NotOpen, StepTaken, ConfirmedSince, ReviewMovedOn, MatchedSince],
+    reply: {
+      change: Change.pipe(
+        S.annotateKey({ description: "The change that recorded the act, or 0 when nothing was recorded" })
+      )
+    }
   },
   { description: "Decide a group of rows as one act, from a screen that has every change of the import" }
 ) {}
@@ -136,3 +143,34 @@ export const decide = Effect.fn("DecidingGroup.decide")(function* ({ life, group
     )
   ]
 })
+
+/**
+ * What `DecidingGroup` answers of `DecideGroup`, from what it recorded: the change the import counted, or 0 when it recorded
+ * nothing.
+ *
+ * **Details**
+ *
+ * A client's receipt holds no events, and names every instance the decision read whether or not it recorded on it,
+ * so this is the one place a sender reads that nothing was recorded.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const reply: {
+  (
+    events: ReadonlyArray<GroupDecided.Event | GroupCounted.Event>
+  ): (states: { readonly life: ImportState.State; readonly group: GroupState.State }) => { readonly change: Change }
+  (
+    states: { readonly life: ImportState.State; readonly group: GroupState.State },
+    events: ReadonlyArray<GroupDecided.Event | GroupCounted.Event>
+  ): { readonly change: Change }
+} = dual(
+  2,
+  (
+    _: { readonly life: ImportState.State; readonly group: GroupState.State },
+    events: ReadonlyArray<GroupDecided.Event | GroupCounted.Event>
+  ): { readonly change: Change } => ({
+    // 0 names no change, as everywhere in this model; the import's event names the change it counted.
+    change: A.reduce(events, 0, (change, event) => (S.is(GroupCounted.Event)(event) ? event.change : change))
+  })
+)

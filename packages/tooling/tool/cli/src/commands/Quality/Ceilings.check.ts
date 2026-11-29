@@ -14,7 +14,8 @@ import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { StrictCeiling } from "../../Repo.schema.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 
 const $I = $RepoCliId.create("commands/Quality/Ceilings.rules")
 

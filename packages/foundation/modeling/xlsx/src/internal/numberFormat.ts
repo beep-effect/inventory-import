@@ -14,7 +14,8 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { partsOf, type SerialParts } from "./serial.ts"
+import { partsOf } from "./serial.ts"
+import type { SerialParts } from "./serial.ts"
 
 /** What a format code is, to this package. Branch with `RawFormatKind.match`. */
 export const RawFormatKind = LiteralKit(["General", "Date", "ZeroPadded", "Fixed", "Other"]).toTaggedUnion("kind")({

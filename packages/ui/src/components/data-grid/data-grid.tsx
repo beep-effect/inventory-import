@@ -15,27 +15,22 @@
  */
 "use client"
 import { useAtomValue } from "@effect/atom-react"
-import { type Column, flexRender, type HeaderGroup, type RowData, type TableState } from "@tanstack/react-table"
-import { defaultRangeExtractor, type Range, useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
+import { flexRender } from "@tanstack/react-table"
+import type { Column, HeaderGroup, RowData, TableState } from "@tanstack/react-table"
+import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual"
+import type { Range, Virtualizer } from "@tanstack/react-virtual"
 import { cn } from "cn"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import {
-  type ComponentProps,
-  type KeyboardEvent,
-  memo,
-  type MouseEvent,
-  type ReactNode,
-  type RefObject,
-  useDeferredValue,
-  useId
-} from "react"
+import { memo, useDeferredValue, useId } from "react"
+import type { ComponentProps, KeyboardEvent, MouseEvent, ReactNode, RefObject } from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { ColumnWindow } from "@inventory/ui/components/data-grid/data-grid-types"
 import type { useDataGrid } from "@inventory/ui/components/data-grid/use-data-grid"
 
-import { type Keep, keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import {
   getColumnBorderVisibility,
   getColumnPinningStyle,

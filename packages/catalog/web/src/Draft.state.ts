@@ -34,12 +34,11 @@ import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import {
-  type DecisionDelta,
   RowDecision as DecisionValue,
   decisionFromFlags,
-  type SavedDecisions,
   StaleAccept
 } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   changesOf,
   flying,
@@ -54,7 +53,8 @@ import {
   shownSide
 } from "./internal/draftHolds.ts"
 import { lined } from "./internal/draftLines.ts"
-import { type OfRow, eachNamed, naming } from "./internal/draftNaming.ts"
+import { eachNamed, naming } from "./internal/draftNaming.ts"
+import type { OfRow } from "./internal/draftNaming.ts"
 import { landingUnknown, outWith, withoutStray } from "./internal/draftSaves.ts"
 import { reached } from "./internal/draftConfirm.ts"
 import { closing } from "./internal/draftPictures.ts"

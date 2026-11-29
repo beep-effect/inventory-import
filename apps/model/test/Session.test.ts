@@ -8,7 +8,8 @@
  *
  * @packageDocumentation
  */
-import { CurrentExpiry, type Expiry } from "@alchemy.run/domain/RequestContext"
+import { CurrentExpiry } from "@alchemy.run/domain/RequestContext"
+import type { Expiry } from "@alchemy.run/domain/RequestContext"
 import { describe, expect, it } from "@effect/vitest"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"

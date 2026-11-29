@@ -11,15 +11,8 @@ import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import {
-  type Draft,
   DraftEffect,
-  type DraftEvent,
-  type Named,
-  type Picture,
   Said,
-  type Side,
-  type Stepped,
-  type TakenBackAt,
   changesBetween,
   decisionsIn,
   eachDecision,
@@ -31,6 +24,7 @@ import {
   typedSkus,
   waiting
 } from "../Draft.state.ts"
+import type { Draft, DraftEvent, Named, Picture, Side, Stepped, TakenBackAt } from "../Draft.state.ts"
 import { editing, heldAt, holdsNothing, known, latest, noneLiveSince } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"
 import { againstImport, joined, leaving, saidByImport } from "./draftNaming.ts"

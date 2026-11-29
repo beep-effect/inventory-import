@@ -16,7 +16,8 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
-import { parseFailure, type Stopped, Unread, unreadable } from "./budget.ts"
+import { parseFailure, Unread, unreadable } from "./budget.ts"
+import type { Stopped } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 
 /** A node of the syntax tree. */

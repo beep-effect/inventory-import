@@ -23,14 +23,8 @@ import { identity } from "effect/Function"
 import * as Str from "effect/String"
 import { ModelPolicy } from "../OpenRouter.config.ts"
 import { ModelUnavailable } from "../OpenRouter.errors.ts"
-import {
-  isTransient,
-  ModelAnswered,
-  type ModelPrompt,
-  ModelUsage,
-  ReportedTokenTotals,
-  troubleOf
-} from "../OpenRouter.schema.ts"
+import { isTransient, ModelAnswered, ModelUsage, ReportedTokenTotals, troubleOf } from "../OpenRouter.schema.ts"
+import type { ModelPrompt } from "../OpenRouter.schema.ts"
 
 /** A schema a model can answer with: an object on the wire, decoded with no services. */
 export type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>

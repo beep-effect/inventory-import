@@ -8,17 +8,11 @@
  */
 "use client"
 
-import {
-  type Column,
-  type Header,
-  type ReactTable,
-  type RowData,
-  type SortDirection,
-  Subscribe,
-  type Table
-} from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import type { Column, Header, ReactTable, RowData, SortDirection, Table } from "@tanstack/react-table"
 import { cn } from "cn"
-import { type ComponentProps, memo, type MouseEvent, type PointerEvent, type TouchEvent } from "react"
+import { memo } from "react"
+import type { ComponentProps, MouseEvent, PointerEvent, TouchEvent } from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 

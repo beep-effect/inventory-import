@@ -5,7 +5,8 @@
  *
  * @packageDocumentation
  */
-import { type AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import type { AiTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import * as Context from "effect/Context"

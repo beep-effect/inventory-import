@@ -12,7 +12,8 @@ import * as Str from "effect/String"
 import { ontologyTerms, ontologyTermsSentence } from "../src/commands/Laws/OntologyTerms.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { inTree, json, printed, type Tree } from "./support/tree.ts"
+import { inTree, json, printed } from "./support/tree.ts"
+import type { Tree } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
 const inRepository = Effect.gen(function* () {

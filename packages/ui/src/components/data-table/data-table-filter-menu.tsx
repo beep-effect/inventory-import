@@ -10,7 +10,8 @@ import type { Column, ReactTable, RowData } from "@tanstack/react-table"
 
 import { cn } from "cn"
 import * as Atom from "effect/reactivity/Atom"
-import { type ComponentProps, type KeyboardEvent as ReactKeyboardEvent, useId, useRef } from "react"
+import { useId, useRef } from "react"
+import type { ComponentProps, KeyboardEvent as ReactKeyboardEvent } from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import type {

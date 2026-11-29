@@ -22,10 +22,10 @@ import {
   renderFooter,
   spliceFooter,
   stamp,
-  type StampContext,
   visibleLines,
   withoutFooter
 } from "../src/commands/Pr/Provenance.rules.ts"
+import type { StampContext } from "../src/commands/Pr/Provenance.rules.ts"
 import { Footer, Session, SessionFacts, Title, TitleText } from "../src/commands/Pr/Provenance.schema.ts"
 
 const at = (seconds: number) => DateTime.makeUnsafe(seconds * 1000)

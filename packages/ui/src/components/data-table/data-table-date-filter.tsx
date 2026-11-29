@@ -7,7 +7,8 @@
 
 import type { DateRange } from "react-day-picker"
 
-import { type Column, type RowData, Subscribe } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import type { Column, RowData } from "@tanstack/react-table"
 import type { MouseEvent } from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"

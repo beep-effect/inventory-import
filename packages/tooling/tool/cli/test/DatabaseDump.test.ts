@@ -31,7 +31,8 @@ import {
   tablesQuery,
   tooLongToRestore
 } from "../src/commands/Infra/DatabaseDump.task.ts"
-import { type Answer, Workstation } from "../src/commands/Infra/Workstation.service.ts"
+import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
+import type { Answer } from "../src/commands/Infra/Workstation.service.ts"
 import { json } from "./support/tree.ts"
 
 const account = "0123456789abcdef0123456789abcdef"

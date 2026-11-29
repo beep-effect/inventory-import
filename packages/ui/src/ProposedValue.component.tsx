@@ -3,7 +3,8 @@ import { ArrowRightIcon, CheckIcon, CircleHelpIcon, SparklesIcon } from "lucide-
 import type { ReactNode } from "react"
 import { cn } from "cn"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
-import { type ProposalSource, sourceWordsFor } from "@inventory/ui/ProposalSource"
+import { sourceWordsFor } from "@inventory/ui/ProposalSource"
+import type { ProposalSource } from "@inventory/ui/ProposalSource"
 
 export type { ProposalSource } from "@inventory/ui/ProposalSource"
 

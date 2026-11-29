@@ -17,34 +17,32 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import type { Virtualizer, VirtualizerOptions } from "@tanstack/react-virtual"
 
-import {
-  type CellSelectionState,
-  type ColumnDef,
-  type ColumnVisibilityState,
-  functionalUpdate,
-  makeStateUpdater,
-  type ReactTable,
-  type RowData,
-  type RowSelectionState,
-  type Table,
-  type TableOptions,
-  type TableState,
-  type Updater,
-  useTable
+import { functionalUpdate, makeStateUpdater, useTable } from "@tanstack/react-table"
+import type {
+  CellSelectionState,
+  ColumnDef,
+  ColumnVisibilityState,
+  ReactTable,
+  RowData,
+  RowSelectionState,
+  Table,
+  TableOptions,
+  TableState,
+  Updater
 } from "@tanstack/react-table"
 import * as Match from "effect/Match"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 // Local change: `Result`, for the `try` statement upstream has here (none in this repository).
 import * as Result from "effect/Result"
-import {
-  type ComponentProps,
-  type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type RefObject,
-  type SyntheticEvent,
-  useId
+import { useId } from "react"
+import type {
+  ComponentProps,
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  RefObject,
+  SyntheticEvent
 } from "react"
 import { toast } from "sonner"
 
@@ -56,15 +54,16 @@ import type {
   NavigationDirection
 } from "@inventory/ui/components/data-grid/data-grid-types"
 
-import { type DataGridFeatures, dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import {
   afterCommitOf,
   afterEachCommit,
   getIsFirefox,
-  type Keep,
   keepOne,
   onScreenRef
 } from "@inventory/ui/components/data-grid/data-grid-state"
+import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import {
   getCellElement,
   getCellFocusTarget,

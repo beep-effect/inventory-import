@@ -8,17 +8,16 @@
  * @packageDocumentation
  */
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
-import {
-  type ColumnDef,
-  type ColumnFiltersState,
-  functionalUpdate,
-  type PaginationState,
-  type RowData,
-  type SortingState,
-  type TableOptions,
-  type TableState,
-  type Updater,
-  useTable
+import { functionalUpdate, useTable } from "@tanstack/react-table"
+import type {
+  ColumnDef,
+  ColumnFiltersState,
+  PaginationState,
+  RowData,
+  SortingState,
+  TableOptions,
+  TableState,
+  Updater
 } from "@tanstack/react-table"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -36,13 +35,13 @@ import type { ColumnFilterItem, JoinOperator } from "@inventory/ui/components/da
 import {
   applyColumnConfig,
   createConfigFromInputKey,
-  type DataTableConfig,
-  type DataTableConfigInput,
   getConfigInputKey,
   getIsDataTableConfig,
   getUnmatchedConfigIds
 } from "@inventory/ui/components/data-table/data-table-config"
-import { type DataTableFeatures, dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import type { DataTableConfig, DataTableConfigInput } from "@inventory/ui/components/data-table/data-table-config"
+import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import {
   getColumnFilters,
   getColumnFiltersKey,
@@ -52,14 +51,13 @@ import {
   atomRegistry,
   localTableState,
   oneTimer,
-  type ParserUpdate,
-  type TableStateRecord,
   tableStateFromAddress,
   tableStateKeys,
   tableStateValues,
   updateTableState,
   writeTableState
 } from "@inventory/ui/components/data-table/data-table-state"
+import type { ParserUpdate, TableStateRecord } from "@inventory/ui/components/data-table/data-table-state"
 import { asFilterItems, getActiveFilters } from "@inventory/ui/components/data-table/data-table-utils"
 
 /** The filters as the field shows them while what is in the address may still be older. */

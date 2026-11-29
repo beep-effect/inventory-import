@@ -17,8 +17,6 @@ import {
   comparedOf,
   notesOf,
   next,
-  type ReleaseCheck,
-  type ReleaseKind,
   release,
   releaseSentence,
   deployable,
@@ -27,6 +25,7 @@ import {
   verifyTag,
   versionOf
 } from "../src/commands/Release/Release.task.ts"
+import type { ReleaseCheck, ReleaseKind } from "../src/commands/Release/Release.task.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"

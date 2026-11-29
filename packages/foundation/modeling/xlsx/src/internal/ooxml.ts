@@ -13,7 +13,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import { DamagedXml, LimitExceeded, type XlsxFatal } from "../XlsxDiagnostic.schema.ts"
+import { DamagedXml, LimitExceeded } from "../XlsxDiagnostic.schema.ts"
+import type { XlsxFatal } from "../XlsxDiagnostic.schema.ts"
 import { stop } from "./container.ts"
 
 /** One event of a part's XML. */

@@ -9,7 +9,8 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as R from "effect/Record"
 import { maxFileSize, maxSteps } from "../src/commands/Laws/internal/budget.ts"
-import { chainRefShapes, deepTagShapes, refShapes, type Shape, tagShapes, within } from "./support/shapes.ts"
+import { chainRefShapes, deepTagShapes, refShapes, tagShapes, within } from "./support/shapes.ts"
+import type { Shape } from "./support/shapes.ts"
 
 describe("a law ends on any file within its budget, at scale", () => {
   it.each(R.toEntries(chainRefShapes))("the refs law: %s, a hundred to ten thousand", (_, shape) => {

@@ -4,7 +4,8 @@
  * @packageDocumentation
  */
 import * as BigDecimal from "effect/BigDecimal"
-import { costDigits, type UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 /** The cost the digits say. */
 export const cost = (digits: string): UnitCost => BigDecimal.fromStringUnsafe(digits)
 

@@ -5,9 +5,11 @@
  */
 "use client"
 
-import { type Column, type ReactTable, type RowData, Subscribe } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import type { Column, ReactTable, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
-import { type ChangeEvent, type ComponentProps, lazy, type ReactNode, Suspense } from "react"
+import { lazy, Suspense } from "react"
+import type { ChangeEvent, ComponentProps, ReactNode } from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 

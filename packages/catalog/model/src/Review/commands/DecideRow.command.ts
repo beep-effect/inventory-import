@@ -1,11 +1,13 @@
 /**
- * One command of the review: the rejections only it returns, what its decision decides of it, and what the decision's
- * rules ask of an act of it (`changesNothing`).
+ * One command of the review: the rejections only it returns, what its decision decides of it, what it answers, and
+ * what the decision's rules ask of an act of it (`changesNothing`).
  *
  * @packageDocumentation
  */
 import * as Domain from "@alchemy.run/domain"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
@@ -114,7 +116,12 @@ export class Command extends Domain.Command(
       NoLongerThere,
       MatchedSince,
       UndoneSince
-    ]
+    ],
+    reply: {
+      change: Change.pipe(
+        S.annotateKey({ description: "The change that recorded the act, or 0 when nothing was recorded" })
+      )
+    }
   },
   { description: "Decide one row of an import's review, naming the decision the sender saw there" }
 ) {}
@@ -338,3 +345,34 @@ export const decide = Effect.fn("Deciding.decide")(function* ({ life, row }: Rea
     )
   ]
 })
+
+/**
+ * What `Deciding` answers of `DecideRow`, from what it recorded: the change the import counted, or 0 when it recorded
+ * nothing.
+ *
+ * **Details**
+ *
+ * A client's receipt holds no events, and names every instance the decision read whether or not it recorded on it,
+ * so this is the one place a sender reads that nothing was recorded.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const reply: {
+  (
+    events: ReadonlyArray<RowDecided.Event | ActCounted.Event>
+  ): (states: { readonly life: ImportState.State; readonly row: RowState.State }) => { readonly change: Change }
+  (
+    states: { readonly life: ImportState.State; readonly row: RowState.State },
+    events: ReadonlyArray<RowDecided.Event | ActCounted.Event>
+  ): { readonly change: Change }
+} = dual(
+  2,
+  (
+    _: { readonly life: ImportState.State; readonly row: RowState.State },
+    events: ReadonlyArray<RowDecided.Event | ActCounted.Event>
+  ): { readonly change: Change } => ({
+    // 0 names no change, as everywhere in this model; the import's event names the change it counted.
+    change: A.reduce(events, 0, (change, event) => (S.is(ActCounted.Event)(event) ? event.change : change))
+  })
+)

@@ -61,6 +61,7 @@ export class Undoing extends Domain.Decision(
     reads: { life: Import, row: Row },
     keyOf: (cmd: UndoRowStep.Command) => ({ life: cmd.importId, row: `${cmd.importId}/${cmd.row}` }),
     decide: UndoRowStep.decide,
+    reply: UndoRowStep.reply,
     transitions: {
       AnUndoTakesBackOnlyItsSendersOwnStep,
       AnUndoIsOfThisOpening,

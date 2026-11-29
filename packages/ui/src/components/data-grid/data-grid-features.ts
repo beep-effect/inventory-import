@@ -1,10 +1,7 @@
 import {
   assignPrototypeAPIs,
   assignTableAPIs,
-  type Cell,
-  type CellData,
   cellSelectionFeature,
-  type Column,
   columnFilteringFeature,
   columnOrderingFeature,
   columnPinningFeature,
@@ -14,19 +11,24 @@ import {
   makeObjectMap,
   makeStateUpdater,
   metaHelper,
-  type OnChangeFn,
-  type RowData,
   rowSelectionFeature,
   rowSortingFeature,
   setStateSlice,
   sortFn_alphanumeric,
   sortFn_datetime,
   sortFn_text,
-  type Table,
-  type TableFeature,
-  type TableFeatures,
-  tableFeatures,
-  type Updater
+  tableFeatures
+} from "@tanstack/react-table"
+import type {
+  Cell,
+  CellData,
+  Column,
+  OnChangeFn,
+  RowData,
+  Table,
+  TableFeature,
+  TableFeatures,
+  Updater
 } from "@tanstack/react-table"
 
 import type {

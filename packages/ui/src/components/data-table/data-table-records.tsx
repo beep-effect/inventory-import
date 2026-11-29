@@ -6,7 +6,8 @@
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
-import { type ColumnDef, createColumnHelper, type RowData } from "@tanstack/react-table"
+import { createColumnHelper } from "@tanstack/react-table"
+import type { ColumnDef, RowData } from "@tanstack/react-table"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import type { ReactNode } from "react"

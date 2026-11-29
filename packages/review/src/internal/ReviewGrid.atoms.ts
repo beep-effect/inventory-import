@@ -12,17 +12,13 @@ import { $ReviewId } from "./identity.ts"
 import { query } from "./browser.ts"
 import { dual, identity } from "effect/Function"
 import { Entry } from "@inventory/review/ReviewTypes"
-import {
-  elementScroll,
-  observeElementOffset,
-  observeElementRect,
-  type VirtualItem,
-  Virtualizer
-} from "@tanstack/react-virtual"
+import { elementScroll, observeElementOffset, observeElementRect, Virtualizer } from "@tanstack/react-virtual"
+import type { VirtualItem } from "@tanstack/react-virtual"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Atom from "effect/reactivity/Atom"
 import type * as Unify from "effect/Unify"
-import { density as keptDensity, type Region, type RegionTable } from "../ReviewRegion.atoms.ts"
+import { density as keptDensity } from "../ReviewRegion.atoms.ts"
+import type { Region, RegionTable } from "../ReviewRegion.atoms.ts"
 import * as Data from "effect/Data"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"

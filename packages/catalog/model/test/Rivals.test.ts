@@ -6,7 +6,8 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { confirmPlan } from "@inventory/catalog-model/Confirm/Confirm.rules"
@@ -20,7 +21,8 @@ import {
 } from "@inventory/catalog-model/Review/Review.rules"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import { type Line, tableOf } from "./support.ts"
+import { tableOf } from "./support.ts"
+import type { Line } from "./support.ts"
 
 const line = (name: string, uom: string): Line => ({
   sku: "AAA-0001",

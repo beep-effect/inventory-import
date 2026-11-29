@@ -4,7 +4,7 @@ import * as O from "effect/Option"
 // originals, byte for byte.
 import { readBytes } from "./fixture.ts"
 import * as Effect from "effect/Effect"
-import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
 import { stageTable } from "@inventory/catalog-model/Staging/Staging.rules"
 

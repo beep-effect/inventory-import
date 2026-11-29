@@ -11,7 +11,8 @@ import type { ReviewRow } from "@inventory/review/ReviewTypes"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as O from "effect/Option"
-import { problemKinds, type Proposal, type Review, rowPlace } from "@inventory/catalog-model/Review/Review.rules"
+import { problemKinds, rowPlace } from "@inventory/catalog-model/Review/Review.rules"
+import type { Proposal, Review } from "@inventory/catalog-model/Review/Review.rules"
 
 /** How many rows the panel lists in full; past it, it says how many more and how to narrow the view. */
 const listed = 100

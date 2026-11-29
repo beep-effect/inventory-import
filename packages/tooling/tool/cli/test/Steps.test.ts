@@ -60,7 +60,6 @@ import {
   refShapes,
   refsRead,
   screen,
-  type Shape,
   sizes,
   sizesOf,
   tagShapes,
@@ -68,6 +67,7 @@ import {
   whyOf,
   within
 } from "./support/shapes.ts"
+import type { Shape } from "./support/shapes.ts"
 
 describe("a law ends on any file within its budget, judged or refused in words", () => {
   it.each(R.toEntries(tagShapes))("the tags law: %s", (name, shape) => {

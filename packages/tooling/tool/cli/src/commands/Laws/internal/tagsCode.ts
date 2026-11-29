@@ -21,17 +21,8 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import { parseSync } from "oxc-parser"
-import {
-  type Budget,
-  budgetOf,
-  maxDepth,
-  maxNesting,
-  parseFailure,
-  type Stopped,
-  tagsStepsPerCharacter,
-  Unread,
-  unreadable
-} from "./budget.ts"
+import { budgetOf, maxDepth, maxNesting, parseFailure, tagsStepsPerCharacter, Unread, unreadable } from "./budget.ts"
+import type { Budget, Stopped } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 
 /** A node of the syntax tree. */

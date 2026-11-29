@@ -13,12 +13,14 @@ import { fixableBy } from "@inventory/review/ReviewDraft"
 import { Story } from "@alchemy.run/domain/Story"
 import { expect, it } from "@effect/vitest"
 import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
-import { RowDecision, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
-import { type Actor, CurrentActor } from "@inventory/catalog-model/Actor/Actor.context"
+import { CurrentActor } from "@inventory/catalog-model/Actor/Actor.context"
+import type { Actor } from "@inventory/catalog-model/Actor/Actor.context"
 import * as ActCounted from "@inventory/catalog-model/Import/events/ActCounted.event"
 import * as GroupCounted from "@inventory/catalog-model/Import/events/GroupCounted.event"
 import { Import } from "@inventory/catalog-model/Import/Import.aggregate"
@@ -61,15 +63,8 @@ import {
 } from "@inventory/catalog-web/ImportReview"
 import { isLeftOut, ReviewDecision, toFlags } from "@inventory/review/ReviewDecision"
 import { act, Action, appliedGroups, columnFor, saved, viewRows, waitingGroups } from "@inventory/review/ReviewDraft"
-import {
-  Fix,
-  Problem,
-  ReviewRow,
-  type ReviewState,
-  type RowView,
-  type UndoStep,
-  Why
-} from "@inventory/review/ReviewTypes"
+import { Fix, Problem, ReviewRow, Why } from "@inventory/review/ReviewTypes"
+import type { ReviewState, RowView, UndoStep } from "@inventory/review/ReviewTypes"
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"

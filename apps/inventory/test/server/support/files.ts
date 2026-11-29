@@ -5,7 +5,7 @@
  */
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
 import { stageTable } from "@inventory/catalog-model/Staging/Staging.rules"
 

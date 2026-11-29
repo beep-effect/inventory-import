@@ -21,7 +21,8 @@ import {
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { inTree, json, onMain, printed, type Tree } from "./support/tree.ts"
+import { inTree, json, onMain, printed } from "./support/tree.ts"
+import type { Tree } from "./support/tree.ts"
 
 /** The law, in a repository whose main holds what `inTree` wrote, with `after` written on the branch. */
 const inRepository = Effect.fn("inRepository")(function* (after: Tree = {}) {

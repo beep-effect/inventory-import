@@ -68,6 +68,7 @@ export class Deciding extends Domain.Decision(
     reads: { life: Import, row: Row },
     keyOf: (cmd: DecideRow.Command) => ({ life: cmd.importId, row: `${cmd.importId}/${cmd.row}` }),
     decide: DecideRow.decide,
+    reply: DecideRow.reply,
     transitions: {
       ARowIsDecidedOnlyOnAnOpenImport,
       AnActIsOfThisOpening,

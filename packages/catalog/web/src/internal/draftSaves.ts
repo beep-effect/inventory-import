@@ -10,16 +10,8 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import {
-  type Draft,
   DraftEffect,
-  type DraftEvent,
-  type LineShown,
-  type RowChanges,
-  type RowDecision,
   Said,
-  type Side,
-  type Sides,
-  type Stepped,
   deltaOf,
   eachDecision,
   linesShown,
@@ -30,6 +22,7 @@ import {
   thenStep as then,
   typedSkus
 } from "../Draft.state.ts"
+import type { Draft, DraftEvent, LineShown, RowChanges, RowDecision, Side, Sides, Stepped } from "../Draft.state.ts"
 import { dateOf, firstSent, matchWithin, oldestOf, partsNamed, partsOf, withParts } from "./draftParts.ts"
 import {
   changeLatest,
@@ -47,7 +40,8 @@ import {
   sidesOf
 } from "./draftHolds.ts"
 import { lined, withSides } from "./draftLines.ts"
-import { type OfRow, againstImport, leaving, naming } from "./draftNaming.ts"
+import { againstImport, leaving, naming } from "./draftNaming.ts"
+import type { OfRow } from "./draftNaming.ts"
 import { confirming, holdingBack } from "./draftConfirm.ts"
 import { letGo } from "./draftPictures.ts"
 

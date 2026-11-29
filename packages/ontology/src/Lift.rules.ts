@@ -20,8 +20,10 @@
  *
  * @packageDocumentation
  */
-import { RangeTarget, type Vocabulary, type XsdDatatype } from "@beep/vocabulary/Model"
-import { fieldsOf, MarkReading, readKeyMark, type LiftPathRead } from "@beep/vocabulary/Pointer"
+import { RangeTarget } from "@beep/vocabulary/Model"
+import type { Vocabulary, XsdDatatype } from "@beep/vocabulary/Model"
+import { fieldsOf, MarkReading, readKeyMark } from "@beep/vocabulary/Pointer"
+import type { LiftPathRead } from "@beep/vocabulary/Pointer"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -31,9 +33,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
-import { link, literal, type Iri, type Triple } from "./Graph.schema.ts"
+import { link, literal } from "./Graph.schema.ts"
+import type { Iri, Triple } from "./Graph.schema.ts"
 import { $OntologyId } from "./internal/identity.ts"
-import { classOf, localOf, propertyOf, schemaTermOf, schemeOf, storesNoId, type Property } from "./internal/terms.ts"
+import { classOf, localOf, propertyOf, schemaTermOf, schemeOf, storesNoId } from "./internal/terms.ts"
+import type { Property } from "./internal/terms.ts"
 import { misread } from "./Write.rules.ts"
 
 const $I = $OntologyId.create("Lift")

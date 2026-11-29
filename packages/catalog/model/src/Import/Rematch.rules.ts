@@ -18,26 +18,23 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { type MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
-import { type StagedHead, type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { type Field, fields } from "@inventory/catalog-contract/values/Field.value"
+import { takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import type { StagedHead, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ColumnMove, MappingChoice, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import { RowDecision, type SavedDecisions, type StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import { hasKeep, isLeftOut, placeLeftOut, placeOpen } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { StoredChoice, storedUndecided } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
-import { type ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { matchColumns } from "../Review/Mapping.rules.ts"
-import {
-  carryDecisions,
-  type ItemsOfRow,
-  readsAsItem,
-  review,
-  ruleFixes,
-  type StoredDifference
-} from "../Review/Review.rules.ts"
+import { carryDecisions, readsAsItem, review, ruleFixes } from "../Review/Review.rules.ts"
+import type { ItemsOfRow, StoredDifference } from "../Review/Review.rules.ts"
 import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
 
 /**

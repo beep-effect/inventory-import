@@ -14,18 +14,16 @@ import { parseSync } from "oxc-parser"
 import { ImportFault, RepairLeft } from "../EffectImports.schema.ts"
 import {
   canonicalOf,
-  type Hit,
   importLine,
-  type Installed,
   isEffect,
   isFunctionExport,
   judge,
   judgeText,
   namedRoots,
   repairText,
-  shapeOf,
-  type Specifier
+  shapeOf
 } from "./effectImportsJudge.ts"
+import type { Hit, Installed, Specifier } from "./effectImportsJudge.ts"
 
 /** A node of the syntax tree. */
 type Node = Readonly<Record<string, unknown>> & { readonly type: string; readonly start: number; readonly end: number }

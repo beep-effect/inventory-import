@@ -28,16 +28,8 @@ import * as Stream from "effect/Stream"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as S from "effect/Schema"
 import type { RequestId } from "@inventory/kernel/Ids"
-import {
-  type ApiAtoms,
-  apiRuntime,
-  invalidate,
-  makeApiAtoms,
-  makeHolds,
-  perKey,
-  type Query,
-  type QueryOptions
-} from "@inventory/client/Api"
+import { apiRuntime, invalidate, makeApiAtoms, makeHolds, perKey } from "@inventory/client/Api"
+import type { ApiAtoms, Query, QueryOptions } from "@inventory/client/Api"
 import { newRequestId } from "@inventory/client/ApiRuntime"
 import { askedAgainWhenBack } from "@inventory/client/ConnectionAtoms"
 import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"

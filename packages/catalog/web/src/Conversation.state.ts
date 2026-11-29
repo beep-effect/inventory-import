@@ -15,7 +15,8 @@ import * as S from "effect/Schema"
 import { browserStorage } from "@inventory/client/Storage"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
-import { progressKey, type ProgressScope } from "@inventory/review/SavedProgress"
+import { progressKey } from "@inventory/review/SavedProgress"
+import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { Patch } from "./internal/view.ts"
 
 const Applied = S.Struct({

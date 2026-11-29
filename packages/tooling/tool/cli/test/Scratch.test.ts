@@ -16,8 +16,6 @@ import {
   leakingLines,
   noCheck,
   programFiles,
-  type Install,
-  type Listing,
   logLine,
   readLogLine,
   readNote,
@@ -29,12 +27,14 @@ import {
   scratchTest,
   uncheckedLines
 } from "../src/commands/Scratch/Scratch.task.ts"
+import type { Install, Listing } from "../src/commands/Scratch/Scratch.task.ts"
 import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
 import { diagnosticDirective, typeName } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { lines } from "./support/sync.ts"
-import { inTree, json, printed, type Tree } from "./support/tree.ts"
+import { inTree, json, printed } from "./support/tree.ts"
+import type { Tree } from "./support/tree.ts"
 
 // An install and a type-check that only leave a mark: nothing is installed, and no compiler runs.
 const marked = (file: string, code = 0, output = ""): Install =>

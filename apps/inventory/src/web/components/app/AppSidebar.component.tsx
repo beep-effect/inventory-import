@@ -14,7 +14,6 @@ import {
   ChevronsUpDownIcon,
   HistoryIcon,
   LogOutIcon,
-  type LucideIcon,
   MonitorIcon,
   MoonIcon,
   SunIcon,
@@ -23,6 +22,7 @@ import {
   UserRoundIcon,
   UsersIcon
 } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 import { toastError } from "@inventory/client/SayError"
 import { Avatar, AvatarFallback } from "@inventory/ui/components/avatar"
@@ -52,7 +52,8 @@ import {
 } from "@inventory/ui/components/sidebar"
 import { sessionView, signInAs, signOut, switchOrganization } from "@inventory/access-web/Session"
 import { linkTo, navigate } from "@inventory/ui/Route"
-import { type Theme, theme as themeChoice } from "@inventory/ui/Theme"
+import { theme as themeChoice } from "@inventory/ui/Theme"
+import type { Theme } from "@inventory/ui/Theme"
 import { BrandMark } from "./BrandMark.component.tsx"
 
 /** A page the sidebar links to. `path` is its address; `icon` is all that shows when the sidebar is collapsed. */

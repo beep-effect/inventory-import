@@ -1,10 +1,12 @@
 /**
- * One command of the review: the rejections only it returns, and what its decision decides of it.
+ * One command of the review: the rejections only it returns, what its decision decides of it, and what it answers.
  *
  * @packageDocumentation
  */
 import * as Domain from "@alchemy.run/domain"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
@@ -104,7 +106,12 @@ export class Command extends Domain.Command(
       DecidedBeforeTheConfirm,
       HistoryEnds,
       NotWhatWasUnder
-    ]
+    ],
+    reply: {
+      change: Change.pipe(
+        S.annotateKey({ description: "The change that recorded the undo, or 0 when nothing was recorded" })
+      )
+    }
   },
   { description: "Take back the sender's own decision on one row, bringing the level it uncovers" }
 ) {}
@@ -205,3 +212,34 @@ export const decide = Effect.fn("Undoing.decide")(function* ({ life, row }: Read
     )
   ]
 })
+
+/**
+ * What `Undoing` answers of `UndoRowStep`, from what it recorded: the change the import counted, or 0 when it recorded
+ * nothing.
+ *
+ * **Details**
+ *
+ * A client's receipt holds no events, and names every instance the decision read whether or not it recorded on it,
+ * so this is the one place a sender reads that nothing was recorded.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const reply: {
+  (
+    events: ReadonlyArray<StepUndone.Event | ActCounted.Event>
+  ): (states: { readonly life: ImportState.State; readonly row: RowState.State }) => { readonly change: Change }
+  (
+    states: { readonly life: ImportState.State; readonly row: RowState.State },
+    events: ReadonlyArray<StepUndone.Event | ActCounted.Event>
+  ): { readonly change: Change }
+} = dual(
+  2,
+  (
+    _: { readonly life: ImportState.State; readonly row: RowState.State },
+    events: ReadonlyArray<StepUndone.Event | ActCounted.Event>
+  ): { readonly change: Change } => ({
+    // 0 names no change, as everywhere in this model; the import's event names the change it counted.
+    change: A.reduce(events, 0, (change, event) => (S.is(ActCounted.Event)(event) ? event.change : change))
+  })
+)

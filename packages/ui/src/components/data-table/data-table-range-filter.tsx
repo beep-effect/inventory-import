@@ -9,7 +9,8 @@ import { useAtom, useAtomValue } from "@effect/atom-react"
 import type { Column, RowData } from "@tanstack/react-table"
 
 import { cn } from "cn"
-import { type ComponentProps, type FocusEvent, type KeyboardEvent, useId } from "react"
+import { useId } from "react"
+import type { ComponentProps, FocusEvent, KeyboardEvent } from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"

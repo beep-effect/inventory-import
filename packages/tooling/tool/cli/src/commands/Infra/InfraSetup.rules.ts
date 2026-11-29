@@ -9,13 +9,8 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import {
-  type Call,
-  OnePasswordFailure,
-  type ReferenceState,
-  type SetupSize,
-  SetupStopped
-} from "./InfraSetup.schema.ts"
+import { OnePasswordFailure, SetupStopped } from "./InfraSetup.schema.ts"
+import type { Call, ReferenceState, SetupSize } from "./InfraSetup.schema.ts"
 
 /** The file of `op://` references, from the repository's root. */
 export const opEnvFile = "packages/infra/env/op.env"

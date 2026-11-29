@@ -5,7 +5,8 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import { decisionFromFlags, rowId, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"

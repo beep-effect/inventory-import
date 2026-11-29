@@ -14,28 +14,25 @@
 
 import type { VirtualItem } from "@tanstack/react-virtual"
 
-import {
-  type Cell,
-  type CellSelectionBounds,
-  type Column,
-  type ColumnPinningPosition,
-  flexRender,
-  type Row,
-  type RowData,
-  Subscribe,
-  type Table,
-  type TableState
+import { flexRender, Subscribe } from "@tanstack/react-table"
+import type {
+  Cell,
+  CellSelectionBounds,
+  Column,
+  ColumnPinningPosition,
+  Row,
+  RowData,
+  Table,
+  TableState
 } from "@tanstack/react-table"
 import { cn } from "cn"
 import {
-  type ComponentProps,
   createContext,
   memo,
-  type Ref,
-  type RefCallback,
   // oxlint-disable-next-line no-restricted-imports -- the rows read what the grid was drawn with (file header)
   useContext
 } from "react"
+import type { ComponentProps, Ref, RefCallback } from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { CellPresence, ColumnWindow, RowHeightValue } from "@inventory/ui/components/data-grid/data-grid-types"

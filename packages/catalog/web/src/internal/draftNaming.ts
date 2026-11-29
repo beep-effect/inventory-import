@@ -9,15 +9,8 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  type Draft,
-  type Named,
-  type RowChanges,
-  type RowDecision,
-  eachOnce,
-  hasDecision,
-  sameDecision
-} from "../Draft.state.ts"
+import { eachOnce, hasDecision, sameDecision } from "../Draft.state.ts"
+import type { Draft, Named, RowChanges, RowDecision } from "../Draft.state.ts"
 import { noRows } from "./draftHolds.ts"
 
 /** One decision of one row. */

@@ -2,7 +2,8 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
-import { costDigits, type UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
 /** Regex captures of a decimal cell: the whole text, required whole digits and optional fractional digits. */
 const AmountParts = S.Tuple([

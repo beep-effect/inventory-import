@@ -7,7 +7,8 @@
  *
  * @packageDocumentation
  */
-import { type D1, D1Binding } from "@beep/d1/D1"
+import { D1Binding } from "@beep/d1/D1"
+import type { D1 } from "@beep/d1/D1"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
@@ -39,7 +40,7 @@ import { signIn } from "@inventory/access-host/SignIn"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { type Member } from "@inventory/kernel/Member"
+import type { Member } from "@inventory/kernel/Member"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"

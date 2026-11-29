@@ -22,12 +22,8 @@ import { isTransient, sayError, toastError } from "@inventory/client/SayError"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import {
-  ImportEvent,
-  type ImportView,
-  type MatchTakeBack,
-  type SuggestOutcome
-} from "@inventory/catalog-contract/Import/Import.read"
+import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
+import type { ImportView, MatchTakeBack, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { restored, saved } from "@inventory/review/ReviewDraft"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
 import { restoredReview, storedReview } from "@inventory/review/SavedProgress"
@@ -44,7 +40,8 @@ import * as A from "effect/Array"
 import * as Str from "effect/String"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import { itemsOfRow, type review } from "@inventory/catalog-model/Review/Review.rules"
+import { itemsOfRow } from "@inventory/catalog-model/Review/Review.rules"
+import type { review } from "@inventory/catalog-model/Review/Review.rules"
 import { call, callWrite, catalogRuntime } from "./Catalog.runtime.ts"
 import { importAddress } from "./internal/route.ts"
 import {
@@ -56,7 +53,6 @@ import {
   keptWaiting,
   letAnothersDraftGo,
   removedHere,
-  type Owner,
   ownedByAnother,
   ownerOf,
   signedInAs,
@@ -64,6 +60,7 @@ import {
   takeUpGoneTabs,
   unreadKept
 } from "./Draft.atoms.ts"
+import type { Owner } from "./Draft.atoms.ts"
 import { thisTab } from "@inventory/client/TabAtoms"
 import { leftOverLines, namedWords, rowsWords, takeBackLine } from "./internal/leftOver.ts"
 import {
@@ -71,15 +68,13 @@ import {
   DraftEffect,
   DraftEvent,
   linesShown,
-  type Named,
   notSaved,
-  type RowChanges,
   Said,
   shown,
-  type StaleAccept,
   step,
   waiting
 } from "./Draft.state.ts"
+import type { Named, RowChanges, StaleAccept } from "./Draft.state.ts"
 import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
 import { changeView, importTable, importView, importViewShown, putConfirmed, viewWith } from "./Imports.atoms.ts"
 

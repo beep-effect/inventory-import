@@ -11,7 +11,7 @@ import {
   // oxlint-disable-next-line no-restricted-imports
   useContext
 } from "react"
-import { type VariantProps } from "class-variance-authority"
+import type { VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 

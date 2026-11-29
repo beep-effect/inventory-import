@@ -30,7 +30,8 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 import {
   branchOf,
   comparedOf,
@@ -42,13 +43,13 @@ import {
   pickedTitle,
   releaseLineOf,
   short,
-  type Version,
   versionFile,
   versionInFile,
   versionOf,
   withVersion,
   written
 } from "./ReleaseVersion.rules.ts"
+import type { Version } from "./ReleaseVersion.rules.ts"
 
 // What the test and the command import from this path, which keeps serving them.
 export { comparedOf, notesOf, versionOf } from "./ReleaseVersion.rules.ts"

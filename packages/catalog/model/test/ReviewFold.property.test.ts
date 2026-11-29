@@ -19,12 +19,10 @@ import {
   foldRow,
   GroupPatches,
   GroupRows,
-  type GroupUnit,
-  type Instances,
-  type Part,
   Patch,
   patchesOver
 } from "@inventory/catalog-model/Review/ReviewFold.rules"
+import type { GroupUnit, Instances, Part } from "@inventory/catalog-model/Review/ReviewFold.rules"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"

@@ -10,20 +10,22 @@ import * as Atom from "effect/reactivity/Atom"
 import * as O from "effect/Option"
 import {
   createContext,
-  type RefObject,
   // The parts read what the provider was drawn with (its `open` prop and handler), as faceted.tsx and sortable.tsx do;
   // an atom would need them written during the draw or after it, in an effect.
   // oxlint-disable-next-line no-restricted-imports
   useContext,
   useId
 } from "react"
-import { cva, type VariantProps } from "class-variance-authority"
+import type { RefObject } from "react"
+import { cva } from "class-variance-authority"
+import type { VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import { PanelLeftIcon } from "lucide-react"
 import { Slot } from "radix-ui"
 
 import { phoneWidth, useIsMobile } from "@inventory/ui/hooks/use-mobile"
-import { type Keep, keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import { Button } from "@inventory/ui/components/button"
 import { Input } from "@inventory/ui/components/input"
 import { Separator } from "@inventory/ui/components/separator"

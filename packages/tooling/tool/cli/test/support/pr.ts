@@ -11,15 +11,12 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import { RepoError } from "../../src/Cli.errors.ts"
-import { type BodyUpdate, GitHub, type GitHubShape, type NewPullRequest } from "../../src/commands/Pr/GitHub.service.ts"
-import { SessionSources, type SessionSourcesShape } from "../../src/commands/Pr/SessionSources.service.ts"
-import {
-  type ClaudeIndex,
-  type CodexThreadRow,
-  LookupFailed,
-  PullRequest,
-  T3Thread
-} from "../../src/commands/Pr/Sources.schema.ts"
+import { GitHub } from "../../src/commands/Pr/GitHub.service.ts"
+import type { BodyUpdate, GitHubShape, NewPullRequest } from "../../src/commands/Pr/GitHub.service.ts"
+import { SessionSources } from "../../src/commands/Pr/SessionSources.service.ts"
+import type { SessionSourcesShape } from "../../src/commands/Pr/SessionSources.service.ts"
+import { LookupFailed, PullRequest, T3Thread } from "../../src/commands/Pr/Sources.schema.ts"
+import type { ClaudeIndex, CodexThreadRow } from "../../src/commands/Pr/Sources.schema.ts"
 
 /** How a stand-in source answers one lookup: with a value, a failure, or never. */
 export type Answer<A> = { readonly ok: A } | { readonly fails: string } | "hangs"

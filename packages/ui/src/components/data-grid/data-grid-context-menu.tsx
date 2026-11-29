@@ -7,8 +7,10 @@
  */
 "use client"
 
-import { type ReactTable, type RowData, Subscribe } from "@tanstack/react-table"
-import { type CSSProperties, memo, type RefObject } from "react"
+import { Subscribe } from "@tanstack/react-table"
+import type { ReactTable, RowData } from "@tanstack/react-table"
+import { memo } from "react"
+import type { CSSProperties, RefObject } from "react"
 import { toast } from "sonner"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"

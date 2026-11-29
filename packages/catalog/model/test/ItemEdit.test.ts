@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
-import { type ItemForm, ItemFormReading, readItemForm } from "@inventory/catalog-model/Item/ItemEdit.rules"
+import { ItemFormReading, readItemForm } from "@inventory/catalog-model/Item/ItemEdit.rules"
+import type { ItemForm } from "@inventory/catalog-model/Item/ItemEdit.rules"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 import * as S from "effect/Schema"

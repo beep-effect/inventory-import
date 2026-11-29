@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { type RangeTarget, type Vocabulary, type XsdDatatype } from "@beep/vocabulary/Model"
+import type { RangeTarget, Vocabulary, XsdDatatype } from "@beep/vocabulary/Model"
 import { MarkReading, readSchemaMark } from "@beep/vocabulary/Pointer"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"

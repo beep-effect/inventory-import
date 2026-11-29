@@ -6,11 +6,13 @@
 "use client"
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
-import { type Column, type RowData, Subscribe } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import type { Column, RowData } from "@tanstack/react-table"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
-import { type FocusEvent, type KeyboardEvent, type MouseEvent, useId } from "react"
+import { useId } from "react"
+import type { FocusEvent, KeyboardEvent, MouseEvent } from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"

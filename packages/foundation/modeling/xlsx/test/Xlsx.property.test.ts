@@ -13,7 +13,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import { Xlsx, type XlsxRecord } from "@beep/xlsx/Xlsx"
+import { Xlsx } from "@beep/xlsx/Xlsx"
+import type { XlsxRecord } from "@beep/xlsx/Xlsx"
 import { XlsxAddress, XlsxRange } from "@beep/xlsx/XlsxAddress"
 import {
   XlsxBlank,

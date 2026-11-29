@@ -9,18 +9,8 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  type Draft,
-  type Line,
-  type RowChanges,
-  type RowDecision,
-  type Side,
-  type Sides,
-  hasDecision,
-  over,
-  sameDecision,
-  settled
-} from "../Draft.state.ts"
+import { hasDecision, over, sameDecision, settled } from "../Draft.state.ts"
+import type { Draft, Line, RowChanges, RowDecision, Side, Sides } from "../Draft.state.ts"
 import { partsOf, withParts } from "./draftParts.ts"
 
 export const noSides: Sides = {}

@@ -7,16 +7,11 @@
  */
 "use client"
 
-import {
-  type CellContext,
-  type ColumnDef,
-  type HeaderContext,
-  type RowData,
-  Subscribe,
-  type TableState
-} from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import type { CellContext, ColumnDef, HeaderContext, RowData, TableState } from "@tanstack/react-table"
 import { cn } from "cn"
-import { type ComponentProps, type MouseEvent, type ReactNode, useId } from "react"
+import { useId } from "react"
+import type { ComponentProps, MouseEvent, ReactNode } from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 

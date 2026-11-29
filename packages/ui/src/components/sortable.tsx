@@ -12,54 +12,52 @@
 // hook left here (goals/atoms PLAN, "The kit on atoms").
 
 import {
-  type Announcements,
   closestCenter,
   closestCorners,
   defaultDropAnimationSideEffects,
   DndContext,
-  type DndContextProps,
-  type DragEndEvent,
-  type DraggableAttributes,
-  type DraggableSyntheticListeners,
   DragOverlay,
-  type DragStartEvent,
-  type DropAnimation,
   KeyboardSensor,
   MouseSensor,
-  type ScreenReaderInstructions,
   TouchSensor,
-  type UniqueIdentifier,
   useSensor,
   useSensors
+} from "@dnd-kit/core"
+import type {
+  Announcements,
+  DndContextProps,
+  DragEndEvent,
+  DraggableAttributes,
+  DraggableSyntheticListeners,
+  DragStartEvent,
+  DropAnimation,
+  ScreenReaderInstructions,
+  UniqueIdentifier
 } from "@dnd-kit/core"
 import { restrictToHorizontalAxis, restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers"
 import {
   arrayMove,
   horizontalListSortingStrategy,
   SortableContext,
-  type SortableContextProps,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy
 } from "@dnd-kit/sortable"
+import type { SortableContextProps } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { useAtom } from "@effect/atom-react"
 import { cn } from "cn"
 import * as Atom from "effect/reactivity/Atom"
 import { Slot as SlotPrimitive } from "radix-ui"
 import {
-  type ComponentProps,
   createContext,
-  type CSSProperties,
-  type ReactNode,
-  type Ref,
-  type RefCallback,
   // A draw of `Sortable` or of an item hands its parts what it was drawn with (the items, dnd-kit's listeners and
   // attributes for this draw); an atom would need them written during the draw or after it, in an effect.
   // oxlint-disable-next-line no-restricted-imports
   useContext,
   useId
 } from "react"
+import type { ComponentProps, CSSProperties, ReactNode, Ref, RefCallback } from "react"
 import { createPortal } from "react-dom"
 
 const orientationConfig = {

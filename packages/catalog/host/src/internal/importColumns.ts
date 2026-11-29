@@ -18,15 +18,16 @@ import type { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Impo
 import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { type Draft, type ImportStore, draftTries } from "@inventory/catalog-model/Import/ImportStore.port"
+import { draftTries } from "@inventory/catalog-model/Import/ImportStore.port"
+import type { Draft, ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
 import {
-  type CompareAtMatch,
   planMatch,
   sameColumn,
   takenBackOfMatch,
   takenBackWords,
   withTakeBacks
 } from "@inventory/catalog-model/Import/Rematch.rules"
+import type { CompareAtMatch } from "@inventory/catalog-model/Import/Rematch.rules"
 import type { ChoicesSaved } from "@inventory/catalog-model/Import/values/ChoicesSaved.value"
 import { noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
