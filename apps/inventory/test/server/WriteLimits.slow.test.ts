@@ -17,6 +17,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
+import * as SqlSchema from "effect/sql/SqlSchema"
 import { decisionFromFlags, type RowDecision } from "@inventory/catalog-contract/Decision"
 import { ConfirmId, ImportId, ItemId } from "@inventory/catalog-contract/Ids"
 import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Mapping"
@@ -150,8 +151,12 @@ const seeded = Effect.fn("seeded")(function* (id: ImportId, stored: number) {
 /** How many of the import's decisions are stored, and how many pieces of a write's lists are left behind. */
 const savedFor = Effect.fn("savedFor")(function* (id: ImportId) {
   const sql = yield* SqlClient.SqlClient
-  const found = yield* sql<{ readonly n: number; readonly left: number }>`SELECT COUNT(*) AS n,
+  const found = yield* SqlSchema.findAll({
+    Request: S.Void,
+    Result: S.Struct({ n: S.Int, left: S.Int }),
+    execute: () => sql`SELECT COUNT(*) AS n,
       (SELECT COUNT(*) FROM importWriteList) AS left FROM importDecision WHERE importId = ${id}`
+  })(undefined)
   return A.map(found, (row) => [row.n, row.left])
 })
 
@@ -406,14 +411,14 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
           leftOut
         ])
         const sql = yield* SqlClient.SqlClient
-        const stored = yield* sql<{
-          readonly items: number
-          readonly changes: number
-          readonly outcomes: number
-        }>`SELECT
-        (SELECT COUNT(*) FROM item WHERE organizationId = ${org} AND description = ${description}) AS items,
-        (SELECT COUNT(*) FROM importChange WHERE importId = ${id}) AS changes,
-        (SELECT COUNT(*) FROM importOutcome WHERE importId = ${id}) AS outcomes`
+        const stored = yield* SqlSchema.findAll({
+          Request: S.Void,
+          Result: S.Struct({ items: S.Int, changes: S.Int, outcomes: S.Int }),
+          execute: () => sql`SELECT
+          (SELECT COUNT(*) FROM item WHERE organizationId = ${org} AND description = ${description}) AS items,
+          (SELECT COUNT(*) FROM importChange WHERE importId = ${id}) AS changes,
+          (SELECT COUNT(*) FROM importOutcome WHERE importId = ${id}) AS outcomes`
+        })(undefined)
         expect(stored).toEqual([{ items: written, changes: written, outcomes: maxStagedRows }])
         const held = yield* savedFor(id)
         expect(held).toEqual([[maxStagedRows, 0]])
