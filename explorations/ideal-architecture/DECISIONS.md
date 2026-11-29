@@ -2755,3 +2755,14 @@ the same each time.
 Reverse: numbering, renumber SF-6 to SF-9 and every reference to them. Scope, add a path to `isSourceModule`'s
 exceptions in `packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts` and to ID-2 in
 `docs/standards/idioms.md`.
+
+### 2026-11-29 — the quality loop opens its pull request
+
+Question: the `quality-review-fix-loop` skill, copied unchanged from beep-effect, says "no push/PR unless explicitly
+asked", where `CLAUDE.md` makes finished work a pull request without being asked, opened with `bun run beep pr open`.
+Change the skill here? Answer: "Amend it here (Recommended)". I chose; the agent recommended the same. Its
+`publish_policy` pushes the branch and opens or updates the pull request once the zero gate holds and `bun run check`
+passes; a sub-agent's lane still commits and hands back, and the loop never merges. `.agents/skills/README.md` names
+the one difference from beep-effect's copy. Rejected: a skill an agent could follow to stop before the pull request
+`CLAUDE.md` asks for. Reverse: copy beep-effect's `SKILL.md` and `references/templates.md` back and drop the README's
+paragraph.

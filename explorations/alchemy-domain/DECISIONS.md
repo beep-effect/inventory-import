@@ -31,19 +31,12 @@ applied, it is held and shown", when its move opens, and added to the list "Deci
 (under "Answered"). None of decisions 42 to 62 is of that kind: what a page shows, which vendor, which key and the rest
 stay his questions.
 
-One unnumbered point, not a decision of 1 to 40, stays his: every push to `main` that passes CI deploys a `staging`
-stage by itself (the architecture's "releases and deploys"). Whether a staging deploy is one he keeps, or is wiped like
-a preview's, is his to decide. Not answered. What he has said so far, on 2026-11-22: "We can always tear down &
-redeploy from scratch."
-
-A second point rests on it, at move 7: `Usage` moves from Durable Objects onto an empty store on Effect Cluster's pool,
-and meets the day's count the new model itself wrote since move 2. Decision 37 asked only about rows the current app
-has stored, so it does not settle this. While no deploy he keeps holds counts, move 7 is a fresh start; otherwise
-whether the day's count is carried across or starts again is his, asked when move 7 opens.
-
-A third rests on it, at move 8: suggestions move into an object of their own, which starts empty, so an import left
-open across that deploy has no suggestions until they are made again. Whether that matters on a stage is his, with the
-point above. Not decided.
+The unnumbered point on `staging` is answered: every push to `main` that passes CI deploys a `staging` stage by
+itself, and that stage is wiped and rebuilt freely, like a preview's (his answer of 2026-11-26, "Wiped like a preview",
+made standing on 2026-11-29, under "Answered"). So on staging and the previews move 7's `Usage`, moved onto an empty
+store on Effect Cluster's pool, starts its day's count again, and move 8's suggestions, moved into an object of their
+own, start empty; neither needs a carry-over step there. Production is a deploy he keeps: if it holds a day's count or
+an open import by then, whether either is carried across is his, asked when move 7 or move 8 opens.
 
 | # | Question | Recommended in the brief | Changes | Where it is argued |
 | --- | --- | --- | --- | --- |
@@ -1124,3 +1117,15 @@ I chose; the agent recommended the same. Each item of layer 1 is built on its ow
 so step 23, which waits on shape-rules' step 4, can start in any gap between items and then rewrites the new files'
 import paths with the rest. Rejected: one long branch that step 23 would wait behind; holding the uptake until
 step 23 is in main. Reverse: a new decision by him.
+
+### 2026-11-29 — staging is rebuilt freely
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| Is `staging` kept across deploys like production, or torn down and rebuilt freely like a preview? Moves 7 and 8 need it. | Rebuilt freely, like a preview; kept, like production | "Rebuilt freely, like a preview" |
+
+I chose; the agent recommended the same. It makes standing my answer of 2026-11-26 ("Wiped like a preview until I say
+otherwise"), which the Open section still listed as unanswered. Staging holds test accounts only and no model key, so a
+wipe loses only test data, and moves 7 and 8 need no carry-over code for it. Production stays asked when those moves
+open. Rejected: a carry-over step rehearsed on a stage whose data nobody keeps. Reverse: a new decision by me, before
+the first staging deploy that holds something I want kept.
