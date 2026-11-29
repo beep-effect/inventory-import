@@ -38,8 +38,7 @@ import {
 } from "../src/commands/Db/Migrate.rules.ts"
 import { built, printed } from "./support/folder.ts"
 
-const answer = (code: number, stdout: string, stderr = ""): ToolAnswer => ({ stdout, stderr, code })
-const twoApplied = answer(0, "│ 0001_init.sql │ ✅ │\n│ 0002_more.sql │ ✅ │")
+const twoApplied: ToolAnswer = { code: 0, stdout: "│ 0001_init.sql │ ✅ │\n│ 0002_more.sql │ ✅ │", stderr: "" }
 
 /** What a run with a stand-in wrangler did: the runs asked for, what was printed, and how it ended. */
 interface Run {
@@ -89,7 +88,10 @@ const isMigrations = (args: ReadonlyArray<string>) => A.contains(args, "migratio
 
 describe("db migrate", () => {
   it.effect("applies the migrations, then each seed, then writes a secret into a .dev.vars that has none", () =>
-    ran({ devVars: O.none(), answers: (args) => (isMigrations(args) ? twoApplied : answer(0, "")) }).pipe(
+    ran({
+      devVars: O.none(),
+      answers: (args) => (isMigrations(args) ? twoApplied : { code: 0, stdout: "", stderr: "" })
+    }).pipe(
       Effect.map((run) => {
         expect(run.runs).toEqual([
           ["bun", wrangler, "d1", "migrations", "apply", "DB", "--local"],
@@ -108,7 +110,10 @@ describe("db migrate", () => {
   it.effect("keeps a secret already there, and says the database is up to date when nothing was applied", () =>
     ran({
       devVars: O.some("BETTER_AUTH_SECRET=kept\n"),
-      answers: (args) => (isMigrations(args) ? answer(0, "✅ No migrations to apply!") : answer(0, ""))
+      answers: (args) =>
+        isMigrations(args)
+          ? { code: 0, stdout: "✅ No migrations to apply!", stderr: "" }
+          : { code: 0, stdout: "", stderr: "" }
     }).pipe(
       Effect.map((run) => {
         expect(run.out).toEqual([appliedSentence(0), seededSentence])
@@ -120,7 +125,7 @@ describe("db migrate", () => {
   it.effect("stops on wrangler's refusal, applies no seed, and names db:reset for a database made earlier", () =>
     ran({
       devVars: O.none(),
-      answers: () => answer(1, "Migrations to be applied: 0009\n", "table item already exists\n")
+      answers: () => ({ code: 1, stdout: "Migrations to be applied: 0009\n", stderr: "table item already exists\n" })
     }).pipe(
       Effect.map((run) => {
         expect(A.length(run.runs)).toBe(1)
@@ -135,7 +140,8 @@ describe("db migrate", () => {
   it.effect("stops on a seed wrangler refused, with wrangler's own exit code and no db:reset hint", () =>
     ran({
       devVars: O.none(),
-      answers: (args) => (isMigrations(args) ? twoApplied : answer(7, "", "no such table: organization\n"))
+      answers: (args) =>
+        isMigrations(args) ? twoApplied : { code: 7, stdout: "", stderr: "no such table: organization\n" }
     }).pipe(
       Effect.map((run) => {
         expect(A.length(run.runs)).toBe(2)
