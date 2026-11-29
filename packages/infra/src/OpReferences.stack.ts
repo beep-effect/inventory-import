@@ -40,6 +40,18 @@ export class SecretReferencesError extends S.TaggedError<SecretReferencesError, 
   })
 ) {}
 
+/**
+ * `SecretReferencesError` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace SecretReferencesError {
+  export interface Encoded {
+    readonly _tag: "SecretReferencesError"
+    readonly cause: S.Json
+  }
+}
+
 /** A `secrets` entry that reads this package's `env/op.env`. */
 export class OpEnvReferences extends Data.TaggedClass("@beep/infra/SecretProvider::OpEnvReferences")<{
   readonly layer: Secrets.SecretsLayer
