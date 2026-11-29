@@ -8,6 +8,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
@@ -15,11 +16,11 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Command from "effect/cli/Command"
-import * as Base64 from "effect/encoding/Base64"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Base64 from "effect/encoding/Base64"
 
-import { App } from "../../App.service.ts"
 import type { ToolAnswer } from "../../App.service.ts"
+import { App } from "../../App.service.ts"
 import { CommandFailed, ToolExited, ToolUnstarted } from "../../Cli.errors.ts"
 import {
   appliedCount,
@@ -27,8 +28,8 @@ import {
   earlierMigrationsHint,
   madeByEarlierMigrations,
   secretSentence,
-  seededSentence,
   seedFiles,
+  seededSentence,
   withSecret
 } from "./Migrate.rules.ts"
 

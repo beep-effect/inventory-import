@@ -5,14 +5,15 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 
-import { cleanSentence, foundSentence, identity, notOneSentence } from "../src/commands/Build/Identity.command.ts"
 import { CommandFailed } from "../src/Cli.errors.ts"
-import { inFolder } from "./support/folder.ts"
+import { cleanSentence, foundSentence, identity, notOneSentence } from "../src/commands/Build/Identity.command.ts"
 import type { Tree } from "./support/folder.ts"
+import { inFolder } from "./support/folder.ts"
 
 const worker: Tree = {
   "dist/inventory/wrangler.json": "{}",

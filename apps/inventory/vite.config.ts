@@ -1,4 +1,7 @@
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Str from "effect/String"
 
 // Build configuration, run by Node. Its settings come from the environment through Vite's own `loadEnv`, only the
@@ -7,9 +10,6 @@ import { cloudflare } from "@cloudflare/vite-plugin"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import compression from "compression"
-import * as NodeServices from "@effect/platform-node/NodeServices"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import { visualizer } from "rollup-plugin-visualizer"
 import type { Connect, Plugin, PluginOption } from "vite"
 import { defineConfig, loadEnv } from "vite"

@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Command from "effect/cli/Command"
 
 import { identityCommand } from "./Identity.command.ts"

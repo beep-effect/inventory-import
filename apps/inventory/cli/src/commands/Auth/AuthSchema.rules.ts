@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 
 /** The parts of Better Auth's migration plan the sentences read. */

@@ -9,6 +9,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
@@ -20,8 +21,8 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import { App } from "../../App.service.ts"
-import { CommandFailed, ToolExited } from "../../Cli.errors.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
+import { CommandFailed, ToolExited } from "../../Cli.errors.ts"
 import { lighthouseArgs, presets, reportFolder, reportsLine, summaryLines } from "./Lighthouse.rules.ts"
 
 /** An environment variable with the value it has when it is not set. */

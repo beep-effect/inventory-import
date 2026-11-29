@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Command from "effect/cli/Command"
 
 import { accountsCommand } from "./Accounts.command.ts"

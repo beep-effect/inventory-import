@@ -6,9 +6,10 @@
  *
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import { assertNone, assertSome } from "@effect/vitest/utils"
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -16,15 +17,15 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
-import type * as Scope from "effect/Scope"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestConsole from "effect/testing/TestConsole"
 
-import { App } from "../src/App.service.ts"
 import type { AppShape, ToolAnswer } from "../src/App.service.ts"
-import { ToolExited } from "../src/Cli.errors.ts"
+import { App } from "../src/App.service.ts"
 import type { CommandFailed, ToolUnstarted } from "../src/Cli.errors.ts"
+import { ToolExited } from "../src/Cli.errors.ts"
 import { migrate } from "../src/commands/Db/Migrate.command.ts"
 import {
   appliedCount,

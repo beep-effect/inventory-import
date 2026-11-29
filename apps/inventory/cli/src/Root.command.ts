@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Command from "effect/cli/Command"
 
 import { authCommand } from "./commands/Auth/Auth.command.ts"

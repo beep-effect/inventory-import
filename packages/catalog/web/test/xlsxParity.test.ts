@@ -18,6 +18,7 @@ import * as S from "effect/Schema"
 
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { readXlsx } from "@inventory/catalog-web/SpreadsheetXlsx"
+
 import { readBytes, readText } from "./support/fixture.ts"
 import { lyingExtent } from "./xlsxCorpus.ts"
 import { xlsxParityCases } from "./xlsxParityCases.ts"

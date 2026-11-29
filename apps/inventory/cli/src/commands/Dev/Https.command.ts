@@ -14,6 +14,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
@@ -24,10 +25,10 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 
 import { App } from "../../App.service.ts"
-import { CommandFailed, ToolExited } from "../../Cli.errors.ts"
 import type { ToolUnstarted } from "../../Cli.errors.ts"
-import { chosenPair, madeLines, mkcertArgs, noCertificate } from "./Https.rules.ts"
+import { CommandFailed, ToolExited } from "../../Cli.errors.ts"
 import type { CertificatePair } from "./Https.rules.ts"
+import { chosenPair, madeLines, mkcertArgs, noCertificate } from "./Https.rules.ts"
 
 /** An environment variable that may be set, read as text. */
 const optional = (name: string) => Config.option(Config.String(name)).pipe(Effect.orElseSucceed(O.none))

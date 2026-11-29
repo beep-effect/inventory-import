@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Command from "effect/cli/Command"
 
 import { authSchemaCommand } from "./AuthSchema.command.ts"

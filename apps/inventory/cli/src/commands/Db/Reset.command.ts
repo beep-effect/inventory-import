@@ -4,14 +4,15 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Command from "effect/cli/Command"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { App } from "../../App.service.ts"
-import { CommandFailed } from "../../Cli.errors.ts"
 import type { ToolExited, ToolUnstarted } from "../../Cli.errors.ts"
+import { CommandFailed } from "../../Cli.errors.ts"
 import { migrate } from "./Migrate.command.ts"
 
 /**

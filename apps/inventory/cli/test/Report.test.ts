@@ -5,14 +5,15 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { report } from "../src/commands/Build/Report.command.ts"
 import { kb, ownerOf, treemapLine } from "../src/commands/Build/BundleReport.rules.ts"
+import { report } from "../src/commands/Build/Report.command.ts"
 import { inFolder } from "./support/folder.ts"
 
 /** JSON text for the file the test writes. */

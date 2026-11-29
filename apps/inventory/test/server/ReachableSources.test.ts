@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -16,8 +17,8 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as Str from "effect/String"
 
-import { ReachableSources, SourcesUnreachable } from "../../src/build/ReachableSources.service.ts"
 import type { Walk } from "../../src/build/ReachableSources.service.ts"
+import { ReachableSources, SourcesUnreachable } from "../../src/build/ReachableSources.service.ts"
 
 const at = (path: string) => new URL(`../../${path}`, import.meta.url).pathname
 const web = at("src/web")

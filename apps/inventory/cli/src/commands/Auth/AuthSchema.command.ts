@@ -14,18 +14,19 @@
  *
  * @packageDocumentation
  */
+
 import { DatabaseSync } from "node:sqlite"
 
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
-import * as Formatter from "effect/Formatter"
 
 import { getMigrations } from "better-auth/db/migration"
 
@@ -33,8 +34,8 @@ import { authOptions } from "@inventory/access-host/AuthOptions"
 
 import { App } from "../../App.service.ts"
 import { CheckFailed, CommandFailed } from "../../Cli.errors.ts"
-import { authSchemaLines, checkFails } from "./AuthSchema.rules.ts"
 import type { AuthPlan } from "./AuthSchema.rules.ts"
+import { authSchemaLines, checkFails } from "./AuthSchema.rules.ts"
 
 /** The migrations, in the order their names give, applied to an empty in-memory database. */
 const migrated = Effect.fn("auth.migrated")(function* (): Effect.fn.Return<

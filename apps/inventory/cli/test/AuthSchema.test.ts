@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -19,8 +20,8 @@ import * as Str from "effect/String"
 import { CheckFailed, CommandFailed } from "../src/Cli.errors.ts"
 import { authSchema } from "../src/commands/Auth/AuthSchema.command.ts"
 import { authSchemaLines, checkFails, nothingMissing } from "../src/commands/Auth/AuthSchema.rules.ts"
-import { built, inFolder } from "./support/folder.ts"
 import type { Tree } from "./support/folder.ts"
+import { built, inFolder } from "./support/folder.ts"
 
 /** The app's own migrations, as a tree of the folder a test plants. */
 const appMigrations = Effect.gen(function* () {

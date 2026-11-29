@@ -8,17 +8,18 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
-import * as Formatter from "effect/Formatter"
-import type * as PlatformError from "effect/PlatformError"
 
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { csvCorpus } from "@inventory/catalog-web/CsvCorpus"

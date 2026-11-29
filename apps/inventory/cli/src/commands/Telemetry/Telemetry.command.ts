@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
@@ -18,8 +19,8 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import { App } from "../../App.service.ts"
 import { CommandFailed, ToolExited } from "../../Cli.errors.ts"
-import { composeArgs, noAnswer, noDocker, runningText, stopped } from "./Telemetry.rules.ts"
 import type { TelemetryPorts } from "./Telemetry.rules.ts"
+import { composeArgs, noAnswer, noDocker, runningText, stopped } from "./Telemetry.rules.ts"
 
 /** Docker compose on the stack's file, on the terminal's own streams. Docker not there is said in words. */
 const compose = Effect.fn("telemetry.compose")(function* (
