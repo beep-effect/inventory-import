@@ -1,4 +1,8 @@
-// Who may make an account (decision "infra I8"): nobody the owner has not named, however the setting is written.
+/**
+ * Who may make an account (decision "infra I8"): nobody the owner has not named, however the setting is written.
+ *
+ * @packageDocumentation
+ */
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Arbitrary from "effect/Arbitrary"

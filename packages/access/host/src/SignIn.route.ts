@@ -1,9 +1,13 @@
-// SIGN-IN. Better Auth through @beep/better-auth, with this app's options (internal/authOptions.ts) and settings (Auth.config.ts),
-// and its routes at /api/auth/* beside the HttpApi (never versioned: it is Better Auth's contract, and its browser
-// client's base path). Handlers never call it: they read `CurrentActor`, which SessionIdentity.adapter.ts resolves from the
-// session it looks up. A write another site asked the browser to send is refused here first, by the same rule as the
-// app's own API (`RequestSource.allows`), before Better Auth's own origin and CSRF checks: two locks, and the first one
-// is ours and tested.
+/**
+ * SIGN-IN. Better Auth through @beep/better-auth, with this app's options (internal/authOptions.ts) and settings (Auth.config.ts),
+ * and its routes at /api/auth/* beside the HttpApi (never versioned: it is Better Auth's contract, and its browser
+ * client's base path). Handlers never call it: they read `CurrentActor`, which SessionIdentity.adapter.ts resolves from the
+ * session it looks up. A write another site asked the browser to send is refused here first, by the same rule as the
+ * app's own API (`RequestSource.allows`), before Better Auth's own origin and CSRF checks: two locks, and the first one
+ * is ours and tested.
+ *
+ * @packageDocumentation
+ */
 import type { D1Database } from "@cloudflare/workers-types"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
