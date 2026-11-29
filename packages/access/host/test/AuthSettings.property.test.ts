@@ -18,13 +18,18 @@ import * as S from "effect/Schema"
 const runs = { arbitrary: { runs: 200 } }
 
 /** A password a stage may be given: the repository's own, a blank made of spaces and line ends, or other text. */
-const Repository = S.TaggedStruct("Repository", {})
-const Blank = S.TaggedStruct("Blank", { spaces: S.Array(S.Literals(["", " ", "\t", "\n", "\r\n"])) })
-const Text = S.TaggedStruct("Text", { text: S.String.check(S.isPattern(/\S/)) })
+class Repository extends S.Opaque<Repository, { readonly brand: unique symbol }>()(S.TaggedStruct("Repository", {})) {}
+class Blank extends S.Opaque<Blank, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Blank", { spaces: S.Array(S.Literals(["", " ", "\t", "\n", "\r\n"])) })
+) {}
+class Text extends S.Opaque<Text, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Text", { text: S.String.check(S.isPattern(/\S/)) })
+) {}
 const Given = S.Union([Repository, Blank, Text])
+type Given = typeof Given.Type
 
 /** The password as the stage's setting holds it. */
-const writtenPassword = (given: typeof Given.Type): string =>
+const writtenPassword = (given: Given): string =>
   Match.valueTags(given, {
     Repository: () => testAccountPassword,
     Blank: (blank) => A.join(blank.spaces, ""),
@@ -39,15 +44,16 @@ const read = (values: Readonly<Record<string, string>>, production: boolean) =>
  * An address put together from its parts, each one a way an address can be more than an origin: a scheme that is not
  * the web's, a user and password, a path, a query, a fragment. The oracle below reads the parts, not the URL parser.
  */
-const AddressParts = S.Struct({
-  scheme: S.Literals(["http", "https", "file", "ftp", "ws"]),
-  credentials: S.Literals(["", "user@", ":pass@", "user:pass@"]),
-  host: S.Literals(["example.com", "localhost:5173", "inventory.example.workers.dev"]),
-  path: S.Literals(["", "/", "/app", "/a/b"]),
-  query: S.Literals(["", "?next=1"]),
-  fragment: S.Literals(["", "#top"])
-})
-type AddressParts = typeof AddressParts.Type
+class AddressParts extends S.Opaque<AddressParts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    scheme: S.Literals(["http", "https", "file", "ftp", "ws"]),
+    credentials: S.Literals(["", "user@", ":pass@", "user:pass@"]),
+    host: S.Literals(["example.com", "localhost:5173", "inventory.example.workers.dev"]),
+    path: S.Literals(["", "/", "/app", "/a/b"]),
+    query: S.Literals(["", "?next=1"]),
+    fragment: S.Literals(["", "#top"])
+  })
+) {}
 
 /** The address as written. */
 const written = (parts: AddressParts): string =>

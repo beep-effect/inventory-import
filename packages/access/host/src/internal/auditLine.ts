@@ -8,7 +8,9 @@ import type * as SqlClient from "effect/sql/SqlClient"
 import type * as Statement from "effect/sql/Statement"
 
 /** An audit line and the member its change is about, for the guard. */
-const Guarded = S.Struct({ line: Activity, member: MemberId })
+class Guarded extends S.Opaque<Guarded, { readonly brand: unique symbol }>()(
+  S.Struct({ line: Activity, member: MemberId })
+) {}
 
 /**
  * The statement that writes `line` when `guard` holds for its organization and the member it is about.
@@ -19,8 +21,8 @@ export const auditLine = ({
 }: {
   readonly sql: SqlClient.SqlClient
   readonly guard: (scope: { readonly org: string; readonly member: string }) => Statement.Fragment
-}) =>
-  D1.statement({
+}) => {
+  const write = D1.statement({
     Request: Guarded,
     Result: NoRows,
     execute: ({
@@ -31,3 +33,7 @@ export const auditLine = ({
         ${line.createdAt}
       WHERE ${guard({ org: line.organizationId, member })}`
   })
+  // Checked when the statement encodes it, as before.
+  return (guarded: { readonly line: Activity; readonly member: MemberId }) =>
+    write(Guarded.make(guarded, { disableChecks: true }))
+}

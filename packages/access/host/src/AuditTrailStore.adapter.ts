@@ -15,9 +15,11 @@ import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 /** How many lines of the audit trail one organization has, as the count query answers it. */
-const ActivityCount = S.Struct({ n: S.Int }).annotate({
-  description: "COUNT(*) of an organization's audit lines"
-})
+class ActivityCount extends S.Opaque<ActivityCount, { readonly brand: unique symbol }>()(
+  S.Struct({ n: S.Int }).annotate({
+    description: "COUNT(*) of an organization's audit lines"
+  })
+) {}
 
 /**
  * `AuditTrailStore` over the `activity` table. Every query names the organization, so none can forget its tenant.

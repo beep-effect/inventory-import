@@ -36,6 +36,12 @@ export const StagePassword = S.String.check(
     expected: "a password other than the one written in the repository"
   })
 ).annotate({ description: "A deployed stage's own password for its test accounts" })
+/** The decoded value of `StagePassword`. */
+export type StagePassword = typeof StagePassword.Type
+/** The encoded value of `StagePassword`, written out: the password as the setting holds it. */
+export declare namespace StagePassword {
+  export type Encoded = string
+}
 
 const NonBlankSecret = S.String.check(S.isPattern(/\S/))
 

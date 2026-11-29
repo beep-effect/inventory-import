@@ -23,23 +23,29 @@ import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 /** One membership row of a test account, as the database holds it. */
-const AccountRow = S.Struct({
-  userId: UserId,
-  email: AccountEmail,
-  name: DisplayName,
-  organizationName: DisplayName,
-  role: Role
-}).annotate({ description: "A test account's membership, read from user, member and organization." })
+class AccountRow extends S.Opaque<AccountRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    userId: UserId,
+    email: AccountEmail,
+    name: DisplayName,
+    organizationName: DisplayName,
+    role: Role
+  }).annotate({ description: "A test account's membership, read from user, member and organization." })
+) {}
 
 /** A user and, when they chose one, the organization they act in. */
-const Chosen = S.Struct({ userId: UserId, organizationId: S.OptionFromNullOr(OrganizationId) }).annotate({
-  description: "A user and the organization they chose, or null for their earliest"
-})
+class Chosen extends S.Opaque<Chosen, { readonly brand: unique symbol }>()(
+  S.Struct({ userId: UserId, organizationId: S.OptionFromNullOr(OrganizationId) }).annotate({
+    description: "A user and the organization they chose, or null for their earliest"
+  })
+) {}
 
 /** A member and the organization they are asked about. */
-const MemberIn = S.Struct({ id: MemberId, organizationId: OrganizationId }).annotate({
-  description: "A member's id and the organization a guarded read asks whether they are still in"
-})
+class MemberIn extends S.Opaque<MemberIn, { readonly brand: unique symbol }>()(
+  S.Struct({ id: MemberId, organizationId: OrganizationId }).annotate({
+    description: "A member's id and the organization a guarded read asks whether they are still in"
+  })
+) {}
 
 /**
  * `MemberDirectory` over `member`, `organization` and `user`.
@@ -108,13 +114,15 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, SqlClient.Sq
         return yield* findOne(id).pipe(Effect.orDie)
       }),
       stillIn: Effect.fn("Members.stillIn")(function* (member: Pick<Member, "id" | "organizationId">) {
-        return yield* findStillIn({ id: member.id, organizationId: member.organizationId }).pipe(Effect.orDie)
+        // Checked when the query encodes it, as before.
+        return yield* findStillIn(
+          MemberIn.make({ id: member.id, organizationId: member.organizationId }, { disableChecks: true })
+        ).pipe(Effect.orDie)
       }),
       actorFor: Effect.fn("Members.findByUser")(function* (user: SignedInUser) {
-        return yield* findMembership({
-          userId: user.userId,
-          organizationId: user.active
-        }).pipe(Effect.orDie)
+        return yield* findMembership(
+          Chosen.make({ userId: user.userId, organizationId: user.active }, { disableChecks: true })
+        ).pipe(Effect.orDie)
       }),
       inOrganization: Effect.fn("Members.inOrganization")(function* (organizationId: OrganizationId) {
         return yield* findInOrganization(organizationId).pipe(Effect.orDie)

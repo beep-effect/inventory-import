@@ -21,9 +21,11 @@ import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import { auditLine } from "./internal/auditLine.ts"
 
-const Scope = S.Struct({ org: OrganizationId, id: MemberId }).annotate({
-  description: "One member of one organization, by id"
-})
+class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
+  S.Struct({ org: OrganizationId, id: MemberId }).annotate({
+    description: "One member of one organization, by id"
+  })
+) {}
 const Ids = S.Array(S.Struct({ id: S.String })).annotate({ description: "The ids a write returned" })
 
 /**
@@ -122,7 +124,10 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
       readonly organization: OrganizationId
       readonly member: MemberId
     }) {
-      return yield* findOne({ org: scope.organization, id: scope.member }).pipe(Effect.orDie)
+      // Checked when the query encodes it, as before.
+      return yield* findOne(Scope.make({ org: scope.organization, id: scope.member }, { disableChecks: true })).pipe(
+        Effect.orDie
+      )
     })
 
     return PeopleStore.of({
