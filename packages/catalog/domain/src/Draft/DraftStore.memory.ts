@@ -42,6 +42,7 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
  * @since 0.0.0
  */
 export type DraftRowsState = {
+  readonly organizations: HashMap.HashMap<string, string>
   readonly facts: HashMap.HashMap<string, ReadonlyArray<DraftFact>>
   readonly decisions: HashMap.HashMap<string, HashMap.HashMap<RowKey, DecisionRow>>
   readonly history: HashMap.HashMap<string, ReadonlyArray<HistoryRow>>
@@ -58,6 +59,7 @@ export type DraftRowsState = {
  * @since 0.0.0
  */
 export const emptyDrafts: DraftRowsState = {
+  organizations: HashMap.empty(),
   facts: HashMap.empty(),
   decisions: HashMap.empty(),
   history: HashMap.empty(),
@@ -120,6 +122,10 @@ const applied = (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
   )
   return {
     ...state,
+    organizations: O.match(write.organizationId, {
+      onNone: () => state.organizations,
+      onSome: (organizationId) => HashMap.set(state.organizations, key, organizationId)
+    }),
     facts: appended(state.facts, key, write.facts),
     decisions: HashMap.set(state.decisions, key, rows),
     history: appended(state.history, key, write.history),
@@ -183,6 +189,12 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
   DraftStore,
   Effect.gen(function* () {
     const { ref } = yield* DraftRowsMemory
+    const organizationOf: DraftStoreShape["organizationOf"] = Effect.fn("DraftStore.organizationOf")(function* (
+      importId: string
+    ): Effect.fn.Return<O.Option<string>> {
+      const state = yield* Ref.get(ref)
+      return HashMap.get(state.organizations, importId)
+    })
     const facts: DraftStoreShape["facts"] = Effect.fn("DraftStore.facts")(function* (
       importId: string
     ): Effect.fn.Return<ReadonlyArray<DraftFact>> {
@@ -200,7 +212,7 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
     ): Effect.fn.Return<void> {
       yield* Ref.update(ref, (state) => A.reduce(writes, state, writeOnce))
     })
-    return DraftStore.of({ facts, compared, write })
+    return DraftStore.of({ organizationOf, facts, compared, write })
   })
 )
 

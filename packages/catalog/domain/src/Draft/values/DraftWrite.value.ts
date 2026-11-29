@@ -31,6 +31,10 @@ import { InputPlace } from "./InputPlace.value.ts"
 export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique symbol }>()(
   S.Struct({
     importId: ImportKey.pipe(S.annotateKey({ description: "The import written" })),
+    organizationId: S.String.pipe(
+      S.annotateKey({ description: "The import's organization at staging" }),
+      S.OptionFromOptionalKey
+    ),
     place: InputPlace,
     facts: S.Array(DraftFact).pipe(S.annotateKey({ description: "The facts the input adds" })),
     decisions: S.Array(DecisionRow).pipe(S.annotateKey({ description: "Each touched row's decision as it reads now" })),
@@ -51,6 +55,7 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
 export declare namespace DraftWrite {
   export interface Encoded {
     readonly importId: string
+    readonly organizationId?: string
     readonly place: InputPlace.Encoded
     readonly facts: ReadonlyArray<DraftFact.Encoded>
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>

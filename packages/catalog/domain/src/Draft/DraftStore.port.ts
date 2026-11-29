@@ -14,6 +14,7 @@ import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
+import type * as O from "effect/Option"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import type { DraftFact } from "./values/DraftFact.value.ts"
 import type { DraftWrite } from "./values/DraftWrite.value.ts"
@@ -39,6 +40,8 @@ export type DraftCompared = {
  * @since 0.0.0
  */
 export interface DraftStoreShape {
+  /** The organization of the staged import, including before any act. */
+  readonly organizationOf: (importId: ImportKey) => Effect.Effect<O.Option<string>>
   /** The facts earlier inputs of the import wrote, in any order. */
   readonly facts: (importId: ImportKey) => Effect.Effect<ReadonlyArray<DraftFact>>
   /** What the import's review is compared against. */
