@@ -570,3 +570,133 @@ not from the app.
 Not tested: a real OS drag (drag events were dispatched in the page), dark theme, the stepper with a Match step
 that needs answers (both files matched every column), a viewer's account, and the Tour and ActionBar in full again
 (only opened and closed).
+
+## 2026-11-29: the atoms goal's last pass, the end checklist and the kit refs (commit 4ac6f6be, branch chore/atoms-batch-4)
+
+Commit 4ac6f6be plus the uncommitted dev page `/gallery/kit` (`KitGallery.screen.tsx`, `App.component.tsx`). Fresh
+database (`bun run db:reset`, 36 migrations), dev server on 5174 from the worktree, then stopped. The qa agent's own
+headless browser, signed in as Dana Whitfield (admin, Example Works (test)). AI is off in dev ("AI suggestions are
+off: no AI key is set."). Main was not run.
+
+**A. The end checklist**
+
+1. `/` at 1440 × 900: the band reads Upload 1 (selected), 2, 3, 4 disabled. Console: 0 errors, 0 warnings.
+2. "Use items_messy.csv": `step=review` within 1 s. "200 rows read · 20 values fixed for you"; Needs a decision 24,
+   Cannot import 21, Ready 155, All 200; problems SKU 2, Category 3, Cost 2, Number 2, Vendors 2, True or false 1,
+   Date 3, Discontinued 2, SKU clash 7 (24); "Import 155, skip 45".
+3. Undo, redo, refresh: "Accept for the 2 ticked" (SKU): SKU done, SKU clash 9 left, status "2 fixes accepted",
+   Undo "Undo: 2 fixes accepted", Redo `aria-disabled`. Undo (button): SKU 2 left, SKU clash 7, "Undone: 2 fixes
+   accepted". Redo (Ctrl+Shift+Z): SKU done, SKU clash 9, "Redone: 2 fixes accepted". Reload: SKU gone from the list,
+   SKU clash 9 left, Undo still offered. Undo after the reload: back to SKU 2, SKU clash 7. Counts 24/21/155/200
+   throughout.
+4. Confirm with nothing answered: "Import 155 items? 45 items won't be imported (Needs a decision 24, Cannot import
+   21)… Fixed by a rule 17, Unchanged from the file 138", "Import 155 items". Result: "Imported items_messy.csv … 20
+   values fixed for you in 17 rows"; Not imported 45, Imported 155, Already there 0, All 200. **Three numbers: 200 in
+   the file, 155 on the result, 155 stored** (Items "155 items"; `GET /api/v1/items` 155). Band after Confirm: three
+   ticks, Result 4 active, posinset 1–4 of 4; Tab from the breadcrumb lands on Result; ArrowLeft: Upload
+   (`step=upload`), ArrowRight: Result, Home: Upload, End: Result.
+5. Items: "155 items", Page 1 of 8. Next: `?page=2`, Page 2 of 8; Last: Page 8 of 8, 15 rows (7 × 20 + 15 = 155);
+   First: Page 1. Search "brass": `?search=brass`, "17 of 155 items, best matches first", Brass rows first.
+6. Edit with a failed save, two ways (Playwright `page.route` on `PUT /api/v1/items/<id>`):
+   - Network: every PUT aborted after 1.5 s. Brass Washer M6, Qty on hand 2455 → 2500: the row read 2,500 BX at
+     141 ms, three PUTs were sent, and at 6,154 ms it read 2,455 BX again with the toast "The server could not be
+     reached / Brass Washer M6 was not saved. Check the connection and try again. Nothing was lost on this page. /
+     Edit again". "Edit again" reopened the editor holding 2600. Route removed, Save: 2,600 BX, the API 2600.
+   - Server refusal: the UI's PUT forwarded to the server with `quantityOnHand: -5` (route rewrote the body; the server
+     answered 400 "Expected a value greater than or equal to 0"). Brass Tool Cart 364 → 77: 77 EA at 194 ms, 364 EA at
+     369 ms, toast "This was not accepted / Brass Tool Cart was not saved. Quantity on hand was not accepted. Check it
+     and try again. / Edit again". The API kept 364. (One direct PUT of mine, refused with 400 for a missing
+     `lotTracked`, changed nothing.)
+7. Assistant, AI off: "Only components" → "Answered by Rules / No AI key is set, so the rules answered. / Applied
+   changes … Filtered: Category is components", `&category=components`, "5 of 155 items". "most expensive first" →
+   "The rules could not read “most expensive first”." and the list of phrases it reads. Its Undo: "Undone … Removed",
+   back to 17 of 155. Escape: focus back on "Ask the table assistant".
+8. Take-back from the Result step: "Take back this import? This removes the 154 items that items_messy.csv created.
+   It keeps the item someone changed since: AAT-7076 Brass Washer M6, changed by Dana Whitfield…" (Brass Tool Cart,
+   whose save failed, is not named). "Take back 154 items": "Took back items_messy.csv … removed 154 items"; Taken back
+   154, Not imported 45, Imported 1, All 200; the API holds 1 item (AAT-7076, 2600).
+9. "Review again": Needs a decision 24, Cannot import 21, Ready 154, Already there 1, All 200; "Import 154, skip 46";
+   the dialog "Import 154 items? 46 items won't be imported (Needs a decision 24, Cannot import 21, Already there 1)".
+   Result: "40 values fixed for you in 17 rows"; "Then: Imported 154 items"; Not imported 45, **Imported 155, Already
+   there 0**, All 200; stored 155. See finding 1.
+10. People: "Example Works (test) · 3 people", Dana (you), Marcus, Priya, each with the three role words. Activity:
+    Decisions 40, Events 6, Imports 1; Events read Uploaded a file, Imported (155), Edited an item (AAT-7076), Took
+    back (154, kept 1), Reopened, Imported (154).
+11. Sign out from the user menu: the sign-in page with the five test accounts. Signed in by the form as
+    priya@example-works.test: "Importing needs an editor … you are a viewer"; Items 155 with no edit buttons. Switched
+    to Elena (Sample Supply Co.): "0 items", the API 0. Back to Dana.
+12. Phone, 390 × 844: Items as cards, "155 items", edges `[]`, page width 390. The 50,000-row review: page does not
+    scroll `true`, edges `[]`, filled `["Type the SKU"]`, band ticks, 3 Review, 4.
+13. Dark theme (header toggle): body `rgb(9, 9, 11)` on `rgb(250, 250, 250)`; the Result and Items at 1440 read well,
+    pills and the filled button legible.
+14. 50,000 rows: a 16.8 MB file was refused ("\"items_50k.csv\" is 16.0 MB, and files over 10.0 MB cannot be read
+    here."), so the file was made again with the sample's 16 headings, Vendors, Description and Internal Notes left
+    empty (6.9 MB). Reading "50,001 of 50,001 rows", Saving 0 → 48,500 of 50,000 in 35 s, the review at 60 s. Every
+    SKU was BIG-000000 style (my generator's fault), so all 50,000 are Cannot import; the region holds 50,000 rows,
+    23 drawn at a time. Wheel scrolling 150 × 1200 px down (to row ~5,000) and back: 30 checks, 0 with a gap in the
+    rows; 22 frames a second on average while scrolling (p95 117 ms, worst 267 ms; 60 at rest, headless software
+    rendering). Jumps to 25 %, 50 %, 99.9 %, the end and the top: rows drawn within two frames, no gap; the end shows
+    rows 49,992–50,001.
+15. Console over the pass: 0 warnings; 11 errors, all mine (9 aborted PUTs of the network test, 2 × 400). No React
+    warning of any kind.
+
+Step 6 values, the review of items_messy.csv just opened at 1440: page does not scroll `true`; filled
+`["Accept for the 2 ticked"]`; words 88, sentences 0; data rows wholly in view 2 (the SKU group holds 2); table does
+not scroll sideways `true`. At 390 (the 50,000-row review): does not scroll `true`, edges `[]`; Items at 390: edges `[]`.
+
+**B. The refs that changed**
+
+1. Faceted list (Items, Category): opens with focus in its search, components highlighted (`data-selected` and
+   `aria-activedescendant` agree). Typed "s": supplies, components, finished-goods, raw-materials; ArrowDown ×3,
+   ArrowUp, End, Home: the highlight and the active descendant moved together every time (components,
+   finished-goods, raw-materials, finished-goods, raw-materials, supplies). "pack" + Enter: `&category=packaging`,
+   "28 of 155 items", trigger "Category packaging". UoM: ArrowDown ×2 highlights KG 20, click: `?uom=KG`, "20 of 155
+   items", the list stays open; Escape: focus on the trigger "UoM KG". Facet counts 29+26+28+35+37 = 155.
+2. Sort menu: SKU asc; Add sort twice: `sort=sku.asc,name.asc,category.asc`. Dragged Category's handle to the top
+   (mouse, 12 steps): rows slid by 44 px each, dropped Category, SKU, Name, `sort=category.asc,sku.asc,name.asc`, the
+   menu stayed open. Dragged Name above SKU while recording every frame: 96 frames, three rows in every frame, the
+   drop settles from 280 → 267 px with no jump; `sort=category.asc,name.asc,sku.asc`, the table starts Aluminum
+   Spring (components). Escape: focus on "Sort 3".
+3. Calendar: not reachable on any screen. Items' Filter offers Name, SKU, Category, UoM, Unit cost, Qty on hand,
+   Active, Lot tracked (no date); the editor's dates are the browser's date inputs; `/gallery/grid` has no date
+   column. Not tested.
+4. Step band: clicks Match (`step=match`, "Match columns"), Upload ("Import items"), Review; keys from Review:
+   ArrowLeft Match, ArrowLeft Upload, ArrowRight Match, End Review; positions 1–4 of 4. After Confirm, see A.4.
+5. `/gallery/grid`: click r1.text (focus on it, nothing selected); shift-click r3.number: r1–r3 × text, number
+   selected, focus stays on r1.text. ArrowDown: r2.text, r3.text. Range r1.text–r2.number, Delete: those four read
+   `""`/`null`; Ctrl+Z: "ab"/12 back; Ctrl+Shift+Z: emptied again; Ctrl+Z: back. Long text r4.long, typed "xyz": the
+   editor opened holding "abxyz"; Escape: stored "abxyz" (the grid-keys script names this "as published": the popover
+   closes and saves). Number r5.number, typed 345, Enter: `number "345"`, focus on r6.number. Ctrl+F: nothing opens;
+   the page does not turn search on (`enableSearch` absent), and no screen uses the grid, so the grid's search was
+   not tested.
+6. `bun run --cwd apps/inventory grid:keys` (server stopped first): "grid:keys OK every editor stored what was typed
+   (96 cases)".
+7. `/gallery/kit` Tour: Enter on "Show me around": "1 / 3", focus on Close tour, "tour open: true". Next "2 / 3", Next
+   "3 / 3 … Finish", Previous "2 / 3", Next, Finish: closed, focus on "Show me around", "tour open: false". Reopen,
+   Next, Escape: closed, focus on "Show me around". ActionBar: open, focus the first item: Keep open, ArrowRight Leave
+   out, Export, Keep open (wraps), ArrowLeft Export, Home Keep open, End Export; tabindex roves (Export 0, others -1);
+   Shift+Tab: Close; Tab: Export (the last focused); Enter: "Last action: Export"; Escape: "open: false", the bar
+   gone.
+
+| # | Harm | Steps | Expected | What happened |
+| --- | --- | --- | --- | --- |
+| 1 | Medium, not compared with main | Confirm items_messy.csv with nothing answered; on Items change AAT-7076; Take back (keeps AAT-7076); Review again; Confirm "Import 154 items" | The result says what this confirm did, as the dialog promised: Imported 154, Already there 1 | The result reads "Not imported 45, Imported 155, Already there 0, All 200" while its own history says "Then: Imported 154 items"; 155 are stored (154 new + the kept one). |
+| 2 | Medium, not compared with main | Same steps as 1 | "20 values fixed for you", as the review said | The result reads "40 values fixed for you in 17 rows" and Activity "Decisions 40": the 20 rule fixes are counted again by the second confirm. |
+| 3 | Low | Upload a 50,000-row file | Numbers written one way | "50000 rows read · 5000 values fixed for you" and "50000 won't be imported: Cannot import 50000" beside "Cannot import 50,000" and "5,000 auto-fixed"; at 390 "Decision 1 of 50000". |
+| 4 | Low | The 50,000-row review at 390 | The card counter uses the set's word | "Decision 1 of 50000" while "Needs a decision 0": every card is a Cannot import row. |
+| 5 | Low | Upload the 50,000-row file | "Reading 50,000 rows" | "Reading 50,001 of 50,001 rows", then "Saving 0 of 50,000 rows". |
+| 6 | Low | The 50,000-row review at 1440, row 29083 (a name trimmed by a rule) | The name readable | The name cell reads "“.. 29081 ✓ Why?": the name is cut to its quote mark and number (screenshot `atoms-final-04-50k-deep-1440.png`). |
+| 7 | Low, kit page only, as upstream | `/gallery/kit`, Tab from the top of the page | Tab goes to the first control | Two invisible `data-tour-focus-guard` spans (tabindex 0) are in the body whenever the Tour is mounted, open or not; the first and last Tab stops show nothing. Main's tour calls `useFocusGuards` the same way; the Tour is not on any app screen. |
+| 8 | Low, kit page only | `/gallery/kit`: open the ActionBar, focus an item, Escape | Focus back on "Open the bar" | The bar closes and focus falls to the body. |
+
+Not tested: the calendar (no screen draws it), the data grid's search (no screen turns it on), a saving mark during
+the 6 s network failure (I read only the cell and the toasts), a 50,000-row file with valid rows and its Confirm, a
+real OS drag, the Match step with questions, comparing findings 1–2 with main, and answering every question before
+Confirm (the three numbers were read once, with nothing answered, and once after a take-back).
+
+Not from this branch (it changes only the kit, the ref law, their ledgers and documents): findings 1 to 6 of the pass
+above come from the import's server counts and the review's words, which `main` holds the same. Findings 1 and 2 (a
+second Confirm after a take-back reads "Imported 155" and "40 values fixed" where its dialog said 154 and the review
+20) are left for Benjamin. The calendar, which no screen draws, was then driven on the throwaway page: from 11/10,
+ArrowRight 11/11, ArrowDown 11/18, PageDown 12/18 in a newly drawn December, Shift+PageUp 12/18/2025; no console
+error or warning.

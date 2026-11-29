@@ -22,7 +22,7 @@ from: explorations/ideal-architecture
 | 8 | TanStack Query removed (A2); the lint everywhere; the documents the move made false | done |
 | 9 | The kit, batch 2: the data grid ("The kit on atoms") | done |
 | 10 | The kit, batch 3: the frame and the form pieces | done |
-| 11 | The kit, batch 4: the stepper, the file upload, the tour and the action bar | doing |
+| 11 | The kit, batch 4: the stepper, the file upload, the tour and the action bar | done |
 
 Steps 9 to 11 are the goal's widening of 2026-11-22 ("atoms A1, the kit too": the whole kit, the table first). Batch 1,
 the data table, is done ("Batch 1, the data table", below). On `main` at `5aa253aa`, counting only the state and effect
@@ -32,11 +32,9 @@ batch 4 110. `packages/ui/.oxlintrc.kit.json` reads batch 1's files only.
 
 ## Current blocker
 
-None: batches 2 and 3 are done. Batch 4's question is answered (2026-11-29, the exploration's DECISIONS, "atoms, the kit's batch
-4"): `Tour` and `ActionBar` move to atoms ("Move both (Recommended)"), and the three old kit hooks are deleted once
-nothing reads them ("Delete the three (Recommended)"). `Stepper` and `FileUpload` move either way: the import's steps
-and the upload draw them, so "no screen uses today" was wrong for those two. The goal is `done` when step 11 is, the kit lint reads the two folders whole and the SPEC's
-acceptance is ticked.
+None: the goal is `done` (2026-11-29). Step 11 is done ("Batch 4", below), the kit lint reads
+`packages/ui/src/components` and `src/hooks` whole, `refs:check` reads them too, and the SPEC's acceptance is ticked
+(the last screen pass in `docs/qa/QA.md`, "the atoms goal's last pass").
 
 The branch `claude/atoms-b569e5` holds 17 commits that are not on `main` (its last a draft audit marked "wip … not
 checked yet"); it is draft-machine work, not a step of this table, and is left as it is.
@@ -113,6 +111,11 @@ After each package, the same count:
 - **After step 8**: `@tanstack/react-query` is imported in no file, declared by no package and absent from the
   lockfile. `git grep "@tanstack/react-query"` outside `goals/` and `explorations/` finds two lines, both the atoms
   lint's own refusal of it (`.oxlintrc.atoms.jsonc`). The hook count is the one above: step 8 held no hook.
+- **After step 11 (the kit)**: counted by name over `packages/ui/src/components` and `src/hooks` (every hook,
+  `useRef`, `useId` and `useContext` included): 418 calls in 44 files on 2026-11-22, 90 in 31 files now: `useId` 53
+  (the key of each instance's atoms, and the ids upstream had), `useContext` 21 (each kept by Benjamin: 6 on
+  2026-11-26, 11 and 4 on 2026-11-29), `useRef` 16 (each a DOM node), and no state or effect hook. The kit's
+  `use-ref-with-init`, `use-value-as-ref` and `use-isomorphic-layout-effect` are deleted.
 
 ## Proof
 
@@ -972,7 +975,8 @@ lints (no raw `button`, no colour outside the theme) cannot hold for the compone
 the atoms rule gets a profile of its own for the kit, `packages/ui/.oxlintrc.kit.json`, which extends only
 `.oxlintrc.atoms.jsonc` and names the files it reads; the package's `lint` runs it beside the first. Each batch adds
 its files to that list in the commit that moves them, so the check is green at every commit and a moved file cannot
-take a hook back. After batch 4 the list is the two folders, and `refs:check` reads them too.
+take a hook back. After batch 4 the list is the two folders, and `refs:check` reads them too (both done 2026-11-29,
+"The kit's close", below).
 
 How a changed file is marked. Its first line says it was changed here and no longer matches its registry, and
 `docs/kit.md` lists the changed files, so `shadcn add` over one is a merge by hand and never `--overwrite`.
@@ -1197,6 +1201,73 @@ imported: "Import 25 items"):
 **Not seen:** the carousel, the chart and the one-time-code input: no screen or gallery page draws them. The
 sidebar's own open state (no `open` prop), since the app's shell always holds it. `form.tsx` (react-hook-form's
 form): no screen uses it.
+
+### Batch 4, the stepper, the file upload, the tour and the action bar (2026-11-29)
+
+Benjamin, on the pieces no screen draws: "Move both (Recommended)" for `Tour` and `ActionBar`, "Delete the three
+(Recommended)" for the kit's three old hooks once nothing reads them, "Yes, keep the four (Recommended)" for one
+`useContext` in each file, and "Leave it, noted (Recommended)" for upstream's `onStepLeave` (the exploration's
+DECISIONS, 2026-11-29). `Stepper` and `FileUpload` moved either way: the import's step band and its upload draw them,
+so this batch's name in the table above ("the pieces no screen uses today") was wrong for those two.
+
+Counted by name with batch 1's pattern (the three old hooks included), on `main` at `8a925f39` and after:
+
+| File | Before | After |
+| --- | --- | --- |
+| `components/stepper.tsx` | useCallback 17, useRef 6, useValueAsRef 5, useLayoutEffect 4, useMemo 4, useContext 4, useState 3, useRefWithInit 2, useEffect 1, useSyncExternalStore 1, useId 1; Radix's useComposedRefs 2 | useId 3, useContext 1 |
+| `components/file-upload.tsx` | useCallback 16, useRefWithInit 5, useId 5, useMemo 4, useContext 3, useValueAsRef 3, useEffect 2, useRef 1, useSyncExternalStore 1 | useId 2, useContext 1 |
+| `components/tour.tsx` | useCallback 9, useContext 8, useEffect 8, useLayoutEffect 6, useMemo 5, useRef 6, useValueAsRef 5, useState 4, useRefWithInit 3, useSyncExternalStore 1, useId 1; useComposedRefs 2 | useId 3, useContext 1 |
+| `components/action-bar.tsx` | useCallback 15, useRef 6, useState 3, useContext 2, useMemo 2, useEffect 1, useLayoutEffect 1, useSyncExternalStore 1, useValueAsRef 1, useId 1; useComposedRefs 3 | useId 3, useContext 1 |
+| `hooks/use-ref-with-init.ts`, `use-value-as-ref.ts`, `use-isomorphic-layout-effect.ts` | 3 hooks | deleted |
+
+How each moved, as batch 2's grid did: one component on screen is one instance made for its `useId` (`stepperOf`,
+`listOf`, `fileUploadInstance`, `tourInstance`, `actionBarInstance`, `focusGroup`), kept a second after nobody reads
+it; its handlers are made once and read what the latest draw handed them from a box the draw writes (where upstream
+had `useValueAsRef`); a listener on the document (the bar's and the tour's Escape, the tour's outside press and focus
+trap, its scroll lock) is an atom with a finalizer or starts and stops with its element (`onScreenRef`); the tour's
+spotlight follows its target from floating-ui's own `whileElementsMounted`; the upload's store is an atom, and its
+preview URLs are let go in the instance's finalizer. The readonly ledger fell (stepper 61 to 30, file upload 74 to 45,
+tour 110 to 70, action bar 31 to 15), and the tour and the bar left the assertion ban's lists.
+
+**A freeze found on screen and fixed.** The first hand-back passed every check and froze the import page on its first
+draw: the stepper filed its steps and triggers in a `MutableHashMap` keyed by their elements, and Effect hashes an
+object key by its fields, which for an element reach React's whole tree (the tab sat at 94 % CPU). They are keyed by
+the step's value and the trigger's id; no kit file keys an Effect collection by an object.
+
+Differences from upstream a person should not notice, from the lanes' hand-backs: a step whose `disabled` or
+`completed` changes keeps its place (upstream took it out and put it back last, which is why `ImportPage` keys the
+stepper; the key does no harm); `onValueAdd`, `onValueRemove` and `onValueComplete` fire when a step really comes, goes
+or completes (nobody passes them); the upload's `value` files show on the first paint, and every preview URL it made is
+let go when it leaves; the tour no longer echoes `onOpenChange` or `onValueChange` back when the caller changes `open`
+or `value` itself; the bar's Escape listener is added in the commit rather than after paint.
+
+**Seen on screen** (`docs/qa/QA.md`, three passes on a fresh database, headless Chromium): the step band 1 to 4 with
+its lines at 1440 and 390, ticks after Upload and Match, `aria-posinset` 1 to 4 of 4, clicks and Back in the address,
+arrows, Home and End skipping a disabled step, Shift+Tab out and Tab back onto the current step; the dropzone's picker
+from a click, Enter and Space (six choosers for six presses), drag-over, a .png refused with the red border for about
+2 s, the same file three times; `items_messy.csv` through Confirm: 200 rows, Imported 155, 155 stored. On a throwaway
+page (not committed): the tour by keyboard (focus inside the step, the trap, Next, Previous, Finish, Escape, Skip,
+focus back on the opener, the spotlight following a scroll) and the bar (roving focus, wrap, Home and End, Tab back onto
+the last item, `preventDefault` keeping it open, Escape). No console error or warning.
+
+**Not seen:** a real drag from the operating system (the drag was dispatched in the page), `asChild` and `forceMount`
+on the tour, a tour that opens on load, StrictMode.
+
+### The kit's close (2026-11-29)
+
+- **The kit lint reads the two folders whole** (`packages/ui/.oxlintrc.kit.json`): the 49 kit files that imported
+  `* as React` import React's values by name (`memo`, `useRef`, `useId` where used); their types read through React's
+  global namespace, as batch 3's do. None of them held a banned hook.
+- **`refs:check` reads the kit** (`RefCallbacks.check.ts` no longer leaves `packages/ui/src/components` and
+  `src/hooks` out; its test of the kit now expects a refusal). It refused 18 refs in 10 files, each a callback kept
+  steady by a cache by hand the law cannot see. Each is now a callback an atom holds per instance (in the grid,
+  `drawnRefs` and `refKey` in `data-grid-state.ts`), read as a member of `useAtomValue`, with what the draw hands it in
+  a box the draw writes; the calendar's day takes one module-level ref that focuses it when it is the focused day.
+- **Seen on screen after it** (the goal's end pass): the faceted list's highlight following the arrows, two sorts
+  reordered by their handle with every row present in each of 96 frames, the step band, `/gallery/grid` (a range, an
+  arrow, Delete and Ctrl+Z, a typed number) and `grid:keys` 96 of 96, the tour and the bar; the calendar on the
+  throwaway page: 11/10, ArrowRight 11/11, ArrowDown 11/18, PageDown 12/18 in a newly drawn December, Shift+PageUp
+  12/18/2025, no console warning. **Not seen:** the grid's search (no page turns it on).
 
 ## Hand-written discriminators in the web packages
 

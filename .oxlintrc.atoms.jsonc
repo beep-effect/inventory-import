@@ -1,8 +1,8 @@
 {
   // Benjamin's rule (goals/atoms, decision "atoms A1"): "Also no react hooks where effect/reactivity +
   // @effect/react-atom should can be used." and "useEffect banned with no exceptions." A web package extends this once
-  // its state has moved to atoms; at the end every package does, the vendored kit (packages/ui/src/components,
-  // packages/ui/src/hooks) excepted. What stays: the hooks of @effect/atom-react, useRef for a DOM node only (not
+  // its state has moved to atoms; every package does, and since the kit's batch 4 (2026-11-29) the vendored kit
+  // too (packages/ui/src/components and src/hooks, through packages/ui/.oxlintrc.kit.json). What stays: the hooks of @effect/atom-react, useRef for a DOM node only (not
   // checkable here; `rg useRef` in the PLAN), useId, useDeferredValue and useTransition. A namespace import of react is
   // refused too, and so is the default import, so React.useEffect cannot be reached through either.
   "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",

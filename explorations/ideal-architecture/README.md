@@ -90,6 +90,9 @@ Each step ends with the full check and an import of the messy sample in a browse
 
 ## Trail
 
+- 2026-11-29: [goals/atoms](../../goals/atoms/SPEC.md) done: the kit's batch 4 (the stepper, the file upload, the
+  tour, the action bar) moved to atoms, the kit lint and `refs:check` read `packages/ui/src/components` and
+  `src/hooks` whole, and the SPEC's acceptance was seen on a fresh database.
 - 2026-11-29: [goals/shape-rules](../../goals/shape-rules/SPEC.md) written from Benjamin's six rules on services,
   `Effect.fn` generators, `dual`, Opaque structs and schema types (decisions "shape rules", rounds one and two);
   every question answered before its laws.

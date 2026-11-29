@@ -2,7 +2,7 @@
 type: Goal
 title: "Atoms"
 description: The front end's state moves from React's hooks and TanStack Query onto effect/reactivity and @effect/atom-react, package by package, with useEffect gone from our code with no exception and TanStack Query gone from the repository at the end.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -47,20 +47,20 @@ its registry is merged by hand. PLAN.md, "The kit on atoms", has the batches.
 
 ## Acceptance
 
-- [ ] The lint (`.oxlintrc.atoms.jsonc`) refuses the effect hooks and the state hooks in our code, held by
+- [x] The lint (`.oxlintrc.atoms.jsonc`) refuses the effect hooks and the state hooks in our code, held by
   `bun run check`, on in every package by the end.
-- [ ] `git grep "@tanstack/react-query"` finds nothing (A2), and the lint refuses it.
-- [ ] Tests of the three rebuilds: the previous page's rows stay while the next loads; two edits in flight end with the
+- [x] `git grep "@tanstack/react-query"` finds nothing (A2), and the lint refuses it.
+- [x] Tests of the three rebuilds: the previous page's rows stay while the next loads; two edits in flight end with the
   newer value and one refresh; undo and redo on the region's atom.
-- [ ] The existing tests pass, moved to a registry.
-- [ ] After each package: `bun run check:full` and a browser pass on a fresh database (PLAN, "Proof").
-- [ ] At the end, on a fresh database: `items_messy.csv` through Confirm with the three numbers read (200 rows, 155
+- [x] The existing tests pass, moved to a registry.
+- [x] After each package: `bun run check:full` and a browser pass on a fresh database (PLAN, "Proof").
+- [x] At the end, on a fresh database: `items_messy.csv` through Confirm with the three numbers read (200 rows, 155
   imported, 155 stored); undo, redo and a refresh mid-review; the Items table paged, sorted, searched, an edit with a
   failed save rolled back; the assistant; a take-back; People; Activity; sign-in and sign-out; phone width; dark theme;
   a 50,000-row file scrolled in the review region; the console read for errors.
-- [ ] `Action` is a `Data.taggedEnum` with an exhaustive `$match` in `act`; `Outcome`, `UndoStep` and `RowDecision` use
+- [x] `Action` is a `Data.taggedEnum` with an exhaustive `$match` in `act`; `Outcome`, `UndoStep` and `RowDecision` use
   `Option` for absence, no `except?:` arrays, `revert.how` a named literal domain (A6).
-- [ ] The hook count of the brief's inventory, before and after, in PLAN.
+- [x] The hook count of the brief's inventory, before and after, in PLAN.
 
 ## Decisions
 
