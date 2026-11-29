@@ -27,19 +27,18 @@ import {
   decisionsRematched,
   decisionsSaved
 } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type {
-  ComparedAt,
-  Decided,
-  Draft,
-  ImportListQuery,
-  ImportStore
-} from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ComparedAt } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Draft } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportListQuery } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { Acting } from "./importRows.ts"
 import { piece } from "./pieces.ts"
-import type { ImportStoreKit, ItemsGuard } from "../ImportStore.adapter.ts"
+import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import type { ItemsGuard } from "../ImportStore.adapter.ts"
 import type { ImportReads } from "./importReads.ts"
 
 /** The write lists and their guard, and the members that save, reopen and list. */
@@ -144,13 +143,17 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         AND d.decisionJson = json_extract(j.value, '$.json')))`
   const clears = (org: string, id: string, write: string) => sql`EXISTS (SELECT 1 FROM importDecision
       WHERE organizationId = ${org} AND importId = ${id} AND rowId IN (SELECT j.value FROM ${inList(org, write, "clears")}))`
-  const guardOf = (write: string, read: ItemsAsRead): ItemsGuard => ({
-    write,
-    asked: read.asked ? 1 : 0,
-    found: read.items.length,
-    createdCount: read.created.length,
-    suggestionCount: read.suggestions.length
-  })
+  const guardOf = (write: string, read: ItemsAsRead): ItemsGuard =>
+    ItemsGuard.make(
+      {
+        write,
+        asked: read.asked ? 1 : 0,
+        found: read.items.length,
+        createdCount: read.created.length,
+        suggestionCount: read.suggestions.length
+      },
+      { disableChecks: true }
+    )
   // The statements that put what a judgement read where the guard below reads it, at whatever revision the draft is.
   const putRead: {
     (
@@ -174,8 +177,10 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       // What a judgement read is put whatever the draft's revision: the guard that reads it is what holds the save.
       const atAnyRevision = { expected: O.none<number>(), expectedSaves: O.none<number>() }
       const keys = yield* textPieces(read.keys)
-      const items = yield* itemReadPieces(read.items)
-      const created = yield* createdReadPieces(read.created)
+      const items = yield* itemReadPieces(A.map(read.items, (item) => ItemRead.make(item, { disableChecks: true })))
+      const created = yield* createdReadPieces(
+        A.map(read.created, (row) => CreatedRead.make(row, { disableChecks: true }))
+      )
       const suggestions = yield* textPieces(read.suggestions)
       return [
         ...A.map(keys, (piece, seq) => putKeys({ ...scope, seq, piece, ...atAnyRevision })),
@@ -309,7 +314,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'open'`
   })
 
-  const decide: ImportStore["Service"]["decide"] = dual(
+  const decide: ImportStoreShape["decide"] = dual(
     5,
     Effect.fn("Imports.decide")(function* (
       draft: Draft,
@@ -326,7 +331,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       const movedOn = (draftNow: { readonly revision: number; readonly saves: number }): boolean =>
         O.exists(expected, (compared) => compared.revision !== draftNow.revision || compared.saves !== draftNow.saves)
       if (sets.length + cleared.length === 0) {
-        const open = yield* run(openRevision({ org, id: draft.id }))
+        const open = yield* run(openRevision(Scope.make({ org, id: draft.id }, { disableChecks: true })))
         return O.match(A.head(open), {
           onNone: () => decisionsClosed,
           onSome: (row) => (movedOn(row) ? decisionsMoved : decisionsSaved({ revision: row.revision, changed: false }))
@@ -334,7 +339,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       }
       const write = yield* random.uuidV4()
       const scope = { org, id: draft.id, write }
-      const save = { ...scope, choices, ...guardOf(write, read) }
+      const save = SaveWrite.make({ ...scope, choices, ...guardOf(write, read) }, { disableChecks: true })
       const put = {
         ...scope,
         expected: O.map(expected, (at) => at.revision),
@@ -392,7 +397,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         WHERE organizationId = ${r.org} AND id = ${r.id} AND status IN ('imported', 'takenBack')`
   })
 
-  const reopen: ImportStore["Service"]["reopen"] = dual(
+  const reopen: ImportStoreShape["reopen"] = dual(
     2,
     Effect.fn("Imports.reopen")(function* (draft: Draft, actor: Member): Effect.fn.Return<void, D1Error> {
       const at = yield* now
@@ -402,8 +407,10 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
           ? `${draft.fileName}: to review again after it was taken back`
           : `${draft.fileName}: to fix the rows that were not imported`
       yield* batch([
-        reopenedLine({ ...acting(actor), id: draft.id, activity, detail, at }),
-        reopenDraft({ org: actor.organizationId, id: draft.id })
+        reopenedLine(
+          ReopenRequest.make({ ...acting(actor), id: draft.id, activity, detail, at }, { disableChecks: true })
+        ),
+        reopenDraft(Scope.make({ org: actor.organizationId, id: draft.id }, { disableChecks: true }))
       ])
     }, Effect.orDie)
   )

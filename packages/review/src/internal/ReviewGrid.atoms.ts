@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect"
 import { $ReviewId } from "./identity.ts"
 import { query } from "./browser.ts"
 import { dual, identity } from "effect/Function"
-import { Entry } from "@inventory/review/ReviewTypes"
+import { Entry } from "../ReviewRegion.schema.ts"
 import { elementScroll, observeElementOffset, observeElementRect, Virtualizer } from "@tanstack/react-virtual"
 import type { VirtualItem } from "@tanstack/react-virtual"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
@@ -27,11 +27,11 @@ import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import { stringify } from "@inventory/ui/Json"
-import { choicesOf } from "@inventory/review/ReviewDraft"
+import { choicesOf } from "../ReviewDraft.rules.ts"
 import { planColumns, priorityOf } from "./sizing.ts"
 import { regionLayout } from "./parts.tsx"
-import { ReviewColumn } from "@inventory/review/ReviewTypes"
-import type { FixGroup, RowView } from "@inventory/review/ReviewTypes"
+import { ReviewColumn } from "../ReviewRegion.schema.ts"
+import type { FixGroup, RowView } from "../ReviewRegion.schema.ts"
 import { actionsFit, expander, fillLeast, measureNeeds, statusFit } from "./GridWidths.rules.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
@@ -256,7 +256,7 @@ const makeGrid: {
     Atom.readable((get) => {
       const visibility = get(table.visibility)
       return HashSet.union(
-        HashSet.fromIterable(Object.keys(visibility).filter((id) => visibility[id] === true)),
+        HashSet.fromIterable(A.filter(R.keys(visibility), (id) => visibility[id] === true)),
         get(region.subjects)
       )
     }),
@@ -271,7 +271,7 @@ const makeGrid: {
     const visibility = get(table.visibility)
     const columns = A.filter(get(region.input.columns), (column) => visibility[column.id] !== false)
     return get(reasons) && A.isReadonlyArrayNonEmpty(columns)
-      ? [...columns.slice(0, 1), reasonColumn, ...columns.slice(1)]
+      ? [A.headNonEmpty(columns), reasonColumn, ...A.drop(columns, 1)]
       : columns
   })
   // Group headings are drawn in this view: a row under one has no "Why?" of its own.
@@ -289,7 +289,7 @@ const makeGrid: {
       const kept = get(keep)
       const fixed = get(statusWidth) + get(actionsWidth)
       const room = get(region.gridRoom)
-      const sized = columns.map((column, index) => ({
+      const sized = A.map(columns, (column, index) => ({
         id: column.id,
         size: column.size,
         need: O.match(A.get(measured, index), {
@@ -300,14 +300,21 @@ const makeGrid: {
         keep: index === 0 || column.id === reasonColumn.id || HashSet.has(kept, column.id)
       }))
       const first = planColumns({ columns: sized, fixed, room })
-      const detailed = first.folded.some((id) => columns.find((column) => column.id === id)?.under !== true)
+      const detailed = A.some(
+        first.folded,
+        (id) =>
+          !O.exists(
+            A.findFirst(columns, (column) => column.id === id),
+            (column) => column.under === true
+          )
+      )
       // Rows with a detail carry a button before their number: a first column sized to its values makes room for it.
       return O.match(
         O.filter(A.head(sized), (head) => detailed && head.size === "fit"),
         {
           onNone: () => first,
           onSome: (head) =>
-            planColumns({ columns: [{ ...head, need: head.need + expander }, ...sized.slice(1)], fixed, room })
+            planColumns({ columns: [{ ...head, need: head.need + expander }, ...A.drop(sized, 1)], fixed, room })
         }
       )
     }),
@@ -332,7 +339,7 @@ const makeGrid: {
     const open = get(expanded)
     return A.isReadonlyArrayEmpty(get(parts).folded) || HashSet.size(open) === 0
       ? lines
-      : lines.flatMap((entry): ReadonlyArray<Line> =>
+      : A.flatMap(lines, (entry): ReadonlyArray<Line> =>
           isEntryRow(entry) && HashSet.has(open, entry.view.row.id)
             ? [entry, Opened.Detail({ view: entry.view })]
             : [entry]

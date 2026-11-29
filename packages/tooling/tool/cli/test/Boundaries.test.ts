@@ -54,6 +54,30 @@ describe("laws boundaries", () => {
     })
   )
 
+  it.effect("names a relative path into another package, and lets one reach a file no package owns (IM-6)", () =>
+    Effect.gen(function* () {
+      const report = yield* inTree(
+        {
+          ...base,
+          "apps/shop/package.json": pkg("@x/shop", {}, { "@x/ui": "workspace:*" }),
+          // Into the design system's test fixtures by a path: refused, as the gallery's once were.
+          "apps/shop/src/main.ts":
+            'import { rows } from "../../../packages/ui/test/fixtures/rows.ts"\nexport { rows }\n',
+          // A document read as text, the root's own configuration and a file of its own package: each passes.
+          "packages/ui/src/c.ts":
+            'import words from "../../../docs/words.md?raw"\nimport { shared } from "../../../vitest.shared.ts"\n' +
+            'import { b } from "./b.ts"\nexport { words, shared, b }\n',
+          "packages/ui/src/b.ts": "export const b = 1\n"
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      expect(printed(report)).toEqual([
+        "err: check-boundaries FAIL",
+        'err:   apps/shop/src/main.ts imports "../../../packages/ui/test/fixtures/rows.ts": a relative path never reaches into another package. Import it by that package\'s name, from what that package exports (imports.md, IM-6)'
+      ])
+    })
+  )
+
   it.effect("names a third-party package a workspace imports without declaring it, under any hoisted name", () =>
     Effect.gen(function* () {
       const report = yield* inTree(

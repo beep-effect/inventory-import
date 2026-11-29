@@ -11,11 +11,13 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { createElement } from "react"
-import { prerender } from "react-dom/static"
+import * as React from "react"
+import * as ReactDOMStatic from "react-dom/static"
 import { vi } from "vitest"
 import { progressKey } from "@inventory/review/SavedProgress"
 import { openPage, signedInAs, pageStart } from "./support/page.ts"
+import { dual } from "effect/Function"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 // A cold start of the app's modules, on a busy machine.
 
@@ -49,32 +51,48 @@ const removed =
   `[{"_tag":"Removed","importId":"00000000-0000-4000-8000-000000000001","fileName":"items_messy.csv",` +
   `"rows":{"row-12":null},"beside":{},"at":1764000000000}]`
 
+interface LoadedWorkspace {
+  readonly page: ReturnType<typeof openPage>
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly imports: typeof import("@inventory/catalog-web/Imports")
+  readonly member: typeof import("@inventory/client/MemberAtoms")
+  readonly drawn: Effect.Effect<string>
+}
+
 /** A page of the app signed in as Dana, at `at`, with what this browser keeps. */
-const load = Effect.fnUntraced(function* (at: string, kept: Record<string, string>) {
-  const page = openPage({ ...pageStart(), at, kept, tab: { "inventory:tab": "tab-1" } })
-  vi.resetModules()
-  const [root, atomReact, workspace, imports, member] = yield* Effect.all(
-    [
-      Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
-      Effect.promise(() => import("@effect/atom-react")),
-      Effect.promise(() => import("../../src/web/Workspace.component.tsx")),
-      Effect.promise(() => import("@inventory/catalog-web/Imports")),
-      Effect.promise(() => import("@inventory/client/MemberAtoms"))
-    ],
-    { concurrency: "unbounded" }
-  )
-  const registry = root.rootRegistry({ api: Layer.empty })
-  yield* settle
-  page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
-  yield* settle
-  const drawn = Effect.suspend(() => {
-    drawing.mounted.length = 0
-    return Effect.promise(() =>
-      prerender(createElement(atomReact.RegistryContext, { value: registry }, createElement(workspace.default)))
+const load: {
+  (kept: Record<string, string>): (at: string) => Effect.Effect<LoadedWorkspace, never>
+  (at: string, kept: Record<string, string>): Effect.Effect<LoadedWorkspace, never>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (at: string, kept: Record<string, string>): Effect.fn.Return<LoadedWorkspace, never> {
+    const page = openPage({ ...pageStart(), at, kept, tab: { "inventory:tab": "tab-1" } })
+    vi.resetModules()
+    const [root, atomReact, workspace, imports, member] = yield* Effect.all(
+      [
+        Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
+        Effect.promise(() => import("@effect/atom-react")),
+        Effect.promise(() => import("../../src/web/Workspace.component.tsx")),
+        Effect.promise(() => import("@inventory/catalog-web/Imports")),
+        Effect.promise(() => import("@inventory/client/MemberAtoms"))
+      ],
+      { concurrency: "unbounded" }
     )
-  }).pipe(Effect.flatMap(({ prelude }) => Effect.promise(() => new Response(prelude).text())))
-  return { page, registry, imports, member, drawn }
-})
+    const registry = root.rootRegistry({ api: Layer.empty })
+    yield* settle
+    page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
+    yield* settle
+    const drawn = Effect.suspend(() => {
+      drawing.mounted.length = 0
+      return Effect.promise(() =>
+        ReactDOMStatic.prerender(
+          React.createElement(atomReact.RegistryContext, { value: registry }, React.createElement(workspace.default))
+        )
+      )
+    }).pipe(Effect.flatMap(({ prelude }) => Effect.promise(() => new Response(prelude).text())))
+    return { page, registry, imports, member, drawn }
+  })
+)
 
 const pages = {
   "/": "THE IMPORT PAGE",

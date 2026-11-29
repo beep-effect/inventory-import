@@ -109,13 +109,19 @@ export const ledgersFolder = "packages/tooling/tool/cli/ledgers"
 const LedgerJson = S.fromJsonString(S.Record(S.String, S.Int.check(S.isGreaterThanOrEqualTo(1))))
 
 /**
- * Reads the ledger at `path` (from the root): the ledger, or a sentence that says why it could not be read.
+ * Reads the ledger at `path` under another checkout's `root` (an edit hook reads the ledger of the checkout the file
+ * is in, which need not be the one the command runs from): the ledger, or a sentence that says why it could not be
+ * read.
  *
  * @category rules
  */
-export const readLedger = Effect.fn("ledger.readLedger")(function* (path: string) {
+export const readLedgerIn = Effect.fn("ledger.readLedgerIn")(function* (at: {
+  readonly root: string
+  readonly path: string
+}): Effect.fn.Return<Result.Result<Ledger, string>, RepoError, Repo> {
   const repo = yield* Repo
-  const full = repo.join(repo.root, path)
+  const path = at.path
+  const full = repo.join(at.root, path)
   if (!(yield* repo.exists(full))) return Result.fail(`${path} is not there: a ban's ledger is a file of its own`)
   const text = yield* repo.text(full)
   return O.match(S.decodeOption(LedgerJson)(text), {
@@ -125,8 +131,20 @@ export const readLedger = Effect.fn("ledger.readLedger")(function* (path: string
   })
 })
 
+/**
+ * Reads the ledger at `path` (from the root): the ledger, or a sentence that says why it could not be read.
+ *
+ * @category rules
+ */
+export const readLedger = Effect.fn("ledger.readLedger")(function* (
+  path: string
+): Effect.fn.Return<Result.Result<Ledger, string>, RepoError, Repo> {
+  const repo = yield* Repo
+  return yield* readLedgerIn({ root: repo.root, path })
+})
+
 /** The commit `main` is at: `origin/main`, else `main`; none when neither is there. */
-const mainCommit = Effect.fn("ledger.mainCommit")(function* () {
+const mainCommit = Effect.fn("ledger.mainCommit")(function* (): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
   const asked = yield* Effect.forEach(
     ["origin/main", "main"],
@@ -137,7 +155,9 @@ const mainCommit = Effect.fn("ledger.mainCommit")(function* () {
 })
 
 /** One commit, by what git answers for a revision; none when it names none. */
-const commitOf = Effect.fn("ledger.commitOf")(function* (revision: string) {
+const commitOf = Effect.fn("ledger.commitOf")(function* (
+  revision: string
+): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", `${revision}^{commit}`])
   return answer.code === 0 ? O.some(Str.trim(answer.stdout)) : O.none<string>()
@@ -148,9 +168,13 @@ const commitOf = Effect.fn("ledger.commitOf")(function* (revision: string) {
  * cut before main lowered a number is not refused for main's later work; and on the branch `main` itself, the commit
  * before HEAD (its first parent), so a number raised in a push straight to main is seen.
  */
-const baseCommit = Effect.fn("ledger.baseCommit")(function* (main: string) {
+const baseCommit = Effect.fn("ledger.baseCommit")(function* (
+  main: string
+): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
-  const mergeBase = Effect.fn("ledger.mergeBase")(function* (other: string) {
+  const mergeBase = Effect.fn("ledger.mergeBase")(function* (
+    other: string
+  ): Effect.fn.Return<O.Option<string>, RepoError> {
     const merged = yield* repo.run("git", ["merge-base", "HEAD", other])
     return merged.code === 0 ? O.some(Str.trim(merged.stdout)) : O.none<string>()
   })
@@ -170,7 +194,7 @@ const baseCommit = Effect.fn("ledger.baseCommit")(function* (main: string) {
  * one of them and HEAD meet; see the head of this file); none in a pull request's run, locally, for a push that made
  * the branch (all zeros), or when it is "".
  */
-const pushBase = Effect.fn("ledger.pushBase")(function* () {
+const pushBase = Effect.fn("ledger.pushBase")(function* (): Effect.fn.Return<O.Option<string>, never> {
   const named = yield* Config.String("LEDGER_BASE")
     .pipe(Config.option)
     .parse(ConfigProvider.fromEnv())
@@ -182,7 +206,9 @@ const pushBase = Effect.fn("ledger.pushBase")(function* () {
  * Why the commit CI names for a push cannot be the base, when it cannot: not fetched, or not in HEAD's history (a
  * force push). Then nothing is compared with it, and the law says so rather than taking another base in silence.
  */
-const pushBaseProblem = Effect.fn("ledger.pushBaseProblem")(function* (path: string) {
+const pushBaseProblem = Effect.fn("ledger.pushBaseProblem")(function* (
+  path: string
+): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
   const named = yield* pushBase()
   if (O.isNone(named)) return O.none<string>()
@@ -201,7 +227,9 @@ const pushBaseProblem = Effect.fn("ledger.pushBaseProblem")(function* (path: str
 })
 
 /** Each file renamed since `base`, by its name now, with the name it had there (git's own finding of a rename). */
-const renamedSince = Effect.fn("ledger.renamedSince")(function* (base: string) {
+const renamedSince = Effect.fn("ledger.renamedSince")(function* (
+  base: string
+): Effect.fn.Return<Readonly<Record<string, string>>, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["diff", "--name-status", "-M", "-z", base])
   const parts = A.filter(Str.split("\0")(answer.stdout), Str.isNonEmpty)
@@ -263,7 +291,10 @@ export const atBase: {
   (path: string, listed: ReadonlyArray<string>): Effect.Effect<AtBase, RepoError, Repo>
 } = dual(
   2,
-  Effect.fn("ledger.atBase")(function* (path: string, listed: ReadonlyArray<string>) {
+  Effect.fn("ledger.atBase")(function* (
+    path: string,
+    listed: ReadonlyArray<string>
+  ): Effect.fn.Return<AtBase, RepoError, Repo> {
     const repo = yield* Repo
     const problem = (said: string) => AtBase.cases.Refused.make({ problem: said })
     const main = yield* mainCommit()
@@ -314,7 +345,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   readonly path: string
   readonly now: Ledger
   readonly files: ReadonlyArray<string>
-}) {
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const base = yield* atBase(input.path, input.files)
   // A line whose file git sees moved to one the law reads goes with it: the moved file is held to it by its old name.
   const movedTo = R.fromEntries(

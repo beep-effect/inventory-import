@@ -14,15 +14,17 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
 import { aggregateFailures, whatBroke } from "./proving.ts"
-import { Group } from "../src/Group/Group.aggregate.ts"
+import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import { DecidingGroup } from "../src/Review/DecidingGroup.decision.ts"
 import { UndoingGroup } from "../src/Review/UndoingGroup.decision.ts"
 
 layer(NodeServices.layer)("Group", (it) => {
   it.effect(
     "the two decisions that record on it keep every rule of the group, for every state and every input",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Group, {
         source: new URL("../src/Group/Group.aggregate.ts", import.meta.url),
         decisions: [

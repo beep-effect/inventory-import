@@ -32,7 +32,7 @@ import { AlreadyImported } from "@inventory/catalog-contract/Import/Import.rejec
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { DraftEvent, settled } from "../src/Draft.state.ts"
 import type { RowChanges } from "../src/Draft.state.ts"
-import { giveView, importTable, importView, importViewShown } from "../src/Imports.atoms.ts"
+import { giveView, importTable, importView, importViewShown } from "@inventory/catalog-web/Imports"
 import {
   draftEvents,
   draftOf,
@@ -102,10 +102,10 @@ const world = (id: ImportId) => {
     }
   })
 
-  const at = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
+  const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
   return {
     registry,
-    at,
+    atRevision,
     saves,
     deltas: () => A.map(saves, (save) => save.delta),
     /** The Review step is drawn: the import's read and the follower are mounted, as the step mounts them. */
@@ -174,7 +174,7 @@ describe("a saved decision", () => {
       Effect.gen(function* () {
         const id = importNo(1)
         const t = world(id)
-        t.give(t.at({ revision: 10, decisions: { "row-7": kept } }))
+        t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept } }))
         t.open()
         yield* settle
         decide(t.registry, id, { "row-1": O.some(out) })
@@ -193,7 +193,7 @@ describe("a saved decision", () => {
             basis: "Description names a bolt"
           })
         ]
-        t.give(t.at({ revision: 10, decisions: { "row-7": kept }, suggestions }))
+        t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept }, suggestions }))
         yield* t.answerSave(0, 11, true)
         yield* settle
         const held = t.held()
@@ -214,7 +214,7 @@ describe("a saved decision", () => {
       Effect.gen(function* () {
         const id = importNo(2)
         const t = world(id)
-        t.give(t.at({ revision: 10 }))
+        t.give(t.atRevision({ revision: 10 }))
         t.open()
         yield* settle
         decide(t.registry, id, { "row-1": O.some(out) })
@@ -225,7 +225,7 @@ describe("a saved decision", () => {
         expect(t.gets()).toBe(1)
         expect(t.shown()).toEqual({ "row-1": out })
         const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
-        yield* t.answerGet(0, t.at({ revision: 12, decisions: theirs }))
+        yield* t.answerGet(0, t.atRevision({ revision: 12, decisions: theirs }))
         yield* settle
         expect([t.epoch(), t.shown(), O.map(t.draft().held, (held) => held.revision)]).toEqual([1, theirs, O.some(12)])
         // The next decision carries its own row only.
@@ -239,7 +239,7 @@ describe("a saved decision", () => {
     Effect.gen(function* () {
       const id = importNo(3)
       const t = world(id)
-      t.give(t.at({ revision: 10 }))
+      t.give(t.atRevision({ revision: 10 }))
       t.open()
       yield* settle
       const typed = decisionFromFlags({ edits: { sku: "AB-1" } })
@@ -275,10 +275,13 @@ describe("a saved decision", () => {
       ]
       // The ask lands with what the server held when it left. The view keeps the later picture the save put in place,
       // and the server is asked once more, for what that save changed.
-      yield* t.answerGet(0, t.at({ revision: 11, decisions: { "row-1": typed }, storedItems: stored }))
+      yield* t.answerGet(0, t.atRevision({ revision: 11, decisions: { "row-1": typed }, storedItems: stored }))
       yield* settle
       expect([t.gets(), t.held().revision]).toEqual([2, 12])
-      yield* t.answerGet(1, t.at({ revision: 12, decisions: { "row-1": typed, "row-2": out }, storedItems: stored }))
+      yield* t.answerGet(
+        1,
+        t.atRevision({ revision: 12, decisions: { "row-1": typed, "row-2": out }, storedItems: stored })
+      )
       yield* settle
       expect(t.held().storedItems).toEqual(stored)
       expect(t.shown()).toEqual({ "row-1": typed, "row-2": out })
@@ -291,7 +294,7 @@ describe("a saved decision", () => {
       Effect.gen(function* () {
         const id = importNo(11)
         const t = world(id)
-        t.give(t.at({ revision: 10 }))
+        t.give(t.atRevision({ revision: 10 }))
         t.open()
         yield* settle
         decide(t.registry, id, { "row-1": O.some(out) })
@@ -305,11 +308,11 @@ describe("a saved decision", () => {
         yield* settle
         expect(t.gets()).toBe(1)
         // It was: the server read the import before it wrote the save. It is asked once more, and that one has both.
-        yield* t.answerGet(0, t.at({ revision: 10 }))
+        yield* t.answerGet(0, t.atRevision({ revision: 10 }))
         yield* settle
         expect(t.gets()).toBe(2)
         const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
-        yield* t.answerGet(1, t.at({ revision: 12, decisions: theirs }))
+        yield* t.answerGet(1, t.atRevision({ revision: 12, decisions: theirs }))
         yield* settle
         expect([t.gets(), t.shown(), O.map(t.draft().held, (held) => held.revision)]).toEqual([2, theirs, O.some(12)])
       })
@@ -321,7 +324,7 @@ describe("a saved decision", () => {
       Effect.gen(function* () {
         const id = importNo(13)
         const t = world(id)
-        t.give(t.at({ revision: 10 }))
+        t.give(t.atRevision({ revision: 10 }))
         t.open()
         yield* settle
         decide(t.registry, id, { "row-1": O.some(out) })
@@ -337,12 +340,12 @@ describe("a saved decision", () => {
         // The second try answers: somebody else saved between. The read out left before this answer.
         yield* t.answerSave(1, 12, true)
         yield* settle
-        yield* t.answerGet(0, t.at({ revision: 10 }))
+        yield* t.answerGet(0, t.atRevision({ revision: 10 }))
         yield* settle
         // Asked once more, and that one has the person's row and the other person's.
         expect(t.gets()).toBe(2)
         const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
-        yield* t.answerGet(1, t.at({ revision: 12, decisions: theirs }))
+        yield* t.answerGet(1, t.atRevision({ revision: 12, decisions: theirs }))
         yield* settle
         expect([t.shown(), O.map(t.draft().held, (held) => held.revision)]).toEqual([theirs, O.some(12)])
       })
@@ -352,7 +355,7 @@ describe("a saved decision", () => {
     Effect.gen(function* () {
       const id = importNo(12)
       const t = world(id)
-      t.give(t.at({ revision: 10 }))
+      t.give(t.atRevision({ revision: 10 }))
       t.open()
       yield* settle
       t.registry.refresh(importView(id))
@@ -365,12 +368,12 @@ describe("a saved decision", () => {
       yield* settle
       // The read is not ended: it lands with what the server held before the save, and only then is asked once more.
       expect(t.gets()).toBe(1)
-      yield* t.answerGet(0, t.at({ revision: 10 }))
+      yield* t.answerGet(0, t.atRevision({ revision: 10 }))
       yield* settle
       expect(t.gets()).toBe(2)
       expect(t.shown()).toEqual({ "row-1": out })
       const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
-      yield* t.answerGet(1, t.at({ revision: 12, decisions: theirs }))
+      yield* t.answerGet(1, t.atRevision({ revision: 12, decisions: theirs }))
       yield* settle
       expect([t.gets(), t.shown(), O.map(t.draft().held, (held) => held.revision)]).toEqual([2, theirs, O.some(12)])
     })
@@ -380,7 +383,7 @@ describe("a saved decision", () => {
     Effect.gen(function* () {
       const id = importNo(4)
       const t = world(id)
-      t.give(t.at({ revision: 10 }))
+      t.give(t.atRevision({ revision: 10 }))
       t.open()
       yield* settle
       decide(t.registry, id, { "row-1": O.some(out), "row-2": O.some(out), "row-3": O.some(out) })
@@ -395,7 +398,7 @@ describe("a saved decision", () => {
     Effect.gen(function* () {
       const id = importNo(5)
       const t = world(id)
-      t.give(t.at({ revision: 10, decisions: { "row-7": kept } }))
+      t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept } }))
       const leave = t.open()
       yield* settle
       decide(t.registry, id, { "row-1": O.some(out) })
@@ -425,7 +428,7 @@ describe("leaving the Review step and coming back", () => {
       Effect.gen(function* () {
         const id = importNo(6)
         const t = world(id)
-        t.give(t.at({ revision: 10 }))
+        t.give(t.atRevision({ revision: 10 }))
         const leave = t.open()
         yield* settle
         decide(t.registry, id, { "row-12": O.some(out) })
@@ -449,7 +452,7 @@ describe("leaving the Review step and coming back", () => {
     Effect.gen(function* () {
       const id = importNo(7)
       const t = world(id)
-      t.give(t.at({ revision: 10 }))
+      t.give(t.atRevision({ revision: 10 }))
       const leave = t.open()
       yield* settle
       decide(t.registry, id, { "row-1": O.some(out) })
@@ -471,16 +474,16 @@ describe("a view put in place from a card's Continue", () => {
       const t = world(id)
       t.registry.mount(giveView)
       // Nothing held: the card's view is the one, with no request.
-      t.registry.set(giveView, t.at({ revision: 10 }))
+      t.registry.set(giveView, t.atRevision({ revision: 10 }))
       yield* settle
       expect(t.gets()).toBe(0)
       t.registry.mount(importView(id))
       yield* settle
       expect(t.held().revision).toBe(10)
       // The import's own screens were told of revision 12 since.
-      t.give(t.at({ revision: 12, decisions: { "row-1": out } }))
+      t.give(t.atRevision({ revision: 12, decisions: { "row-1": out } }))
       yield* settle
-      t.registry.set(giveView, t.at({ revision: 10 }))
+      t.registry.set(giveView, t.atRevision({ revision: 10 }))
       yield* settle
       expect([t.held().revision, t.held().decisions]).toEqual([12, { "row-1": out }])
     })
@@ -503,14 +506,14 @@ describe("the review's input", () => {
       })
       t.registry.set(importTable(id), table)
       t.registry.mount(importTable(id))
-      t.give(t.at({ revision: 10 }))
+      t.give(t.atRevision({ revision: 10 }))
       t.open()
       t.registry.mount(reviewInput(id))
       yield* settle
       const first = t.registry.get(reviewInput(id))
       expect(O.isSome(first)).toBe(true)
       // The same import decoded anew, one revision on: every part a new object with the same values.
-      t.give(t.at({ revision: 11, decisions: { "row-1": out }, suggestions: [], choices: [] }))
+      t.give(t.atRevision({ revision: 11, decisions: { "row-1": out }, suggestions: [], choices: [] }))
       yield* settle
       expect(t.registry.get(reviewInput(id))).toBe(first)
     })
@@ -522,13 +525,13 @@ describe("the decisions the review is worked out from", () => {
     Effect.gen(function* () {
       const id = importNo(10)
       const t = world(id)
-      t.give(t.at({ revision: 10, decisions: { "row-1": out } }))
+      t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
       t.open()
       t.registry.mount(shownDecisions(id))
       yield* settle
       const first = t.registry.get(shownDecisions(id))
       // The view is read again and answers the same; a match starts and ends.
-      t.give(t.at({ revision: 10, decisions: { "row-1": out } }))
+      t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
       t.registry.set(draftEvents(id), DraftEvent.MatchStarted())
       t.registry.set(draftEvents(id), DraftEvent.MatchEnded())
       yield* settle
@@ -542,7 +545,7 @@ describe("the region's decisions for one import", () => {
     Effect.gen(function* () {
       const id = importNo(40)
       const t = world(id)
-      t.give(t.at({ revision: 10, decisions: { "row-1": out } }))
+      t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
       t.open()
       let started = 0
       t.registry.subscribe(reviewState(id), () => (started += 1))
@@ -563,7 +566,7 @@ describe("the region's decisions for one import", () => {
     Effect.gen(function* () {
       const id = importNo(41)
       const t = world(id)
-      t.give(t.at({ revision: 10, decisions: { "row-7": kept } }))
+      t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept } }))
       t.open()
       t.registry.mount(reviewState(id))
       yield* settle
@@ -607,7 +610,7 @@ describe("the region's decisions for one import", () => {
     Effect.gen(function* () {
       const id = importNo(42)
       const t = world(id)
-      t.give(t.at({ revision: 10, decisions: { "row-1": out } }))
+      t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
       t.open()
       yield* settle
       const epoch = t.epoch()
@@ -621,7 +624,7 @@ describe("the region's decisions for one import", () => {
       const before = [t.registry.get(mine), t.registry.get(rows)]
 
       // Somebody else left another row out: the draft is newer, and the region is to be drawn again from it.
-      t.give(t.at({ revision: 12, decisions: { "row-1": out, "row-5": out } }))
+      t.give(t.atRevision({ revision: 12, decisions: { "row-1": out, "row-5": out } }))
       yield* settle
       expect(t.epoch()).toBe(epoch + 1)
       // The region on its way out holds what it had: every row of it is not worked out again only to leave.

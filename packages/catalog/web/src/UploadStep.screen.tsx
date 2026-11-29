@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import { request } from "@inventory/client/Http"
 import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { useRef } from "react"
+import * as React from "react"
 import { PageHeader } from "@inventory/ui/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { leftToDecide } from "./internal/format.tsx"
@@ -109,7 +109,8 @@ function UploadProgress(props: { readonly state: UploadState; readonly onCancel:
   )
 }
 
-const carriesFiles = (event: DragEvent): boolean => event.dataTransfer?.types.includes("Files") === true
+const carriesFiles = (event: DragEvent): boolean =>
+  O.exists(O.fromNullishOr(event.dataTransfer), (transfer) => A.contains(transfer.types, "Files"))
 
 /**
  * The Upload step's frame while it is on the page (`data-upload-step`), found at the moment of a drop: the page hands
@@ -330,7 +331,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
     catalogRuntime()
   )
   const [problem, setProblem] = useAtom(uploadProblem)
-  const picker = useRef<HTMLDivElement>(null)
+  const picker = React.useRef<HTMLDivElement>(null)
   // Every file somebody loaded and has not confirmed, each on its own: coming back resumes one or removes it.
   const openRead = useAtomValue(openImportsRead)
   const openImports = resultOf(openRead)
@@ -472,7 +473,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
           )}
           {A.isReadonlyArrayEmpty(views) ? null : (
             <ul aria-label="Files not imported yet" className="flex flex-col gap-2">
-              {views.map((view, index) => (
+              {A.map(views, (view, index) => (
                 <li key={view.id}>
                   <OpenImport view={view} lead={index === 0 && !offered} canImport={props.canImport} />
                 </li>
@@ -565,7 +566,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
             <span className="text-muted-foreground max-sm:w-full">Sample files</span>
-            {samples.map((sample) => (
+            {A.map(samples, (sample) => (
               <span key={sample.name} className="flex items-center gap-2">
                 {props.viewOnly ? null : (
                   <Button

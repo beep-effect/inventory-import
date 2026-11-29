@@ -20,7 +20,6 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -49,8 +48,8 @@ import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import type { OutOfForce } from "../Import/values/OutOfForce.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { itemsOfRow } from "../Review/Review.rules.ts"
-import { GroupPatches, GroupRows } from "../Review/ReviewFold.rules.ts"
-import type { Part } from "../Review/ReviewFold.rules.ts"
+import { GroupPatches, GroupRows, Part } from "../Review/ReviewFold.rules.ts"
+import { FlagsText } from "../values/FlagsText.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import type { DraftCompared, DraftStanding } from "./DraftStore.port.ts"
 import {
@@ -62,6 +61,7 @@ import {
   HistoryRow,
   InputPlace
 } from "./DraftStore.port.ts"
+import { ImportActs } from "./ImportActs.stream.ts"
 
 /**
  * **Details**
@@ -89,7 +89,8 @@ export class DraftRows extends Domain.Projection(
       ImportTakenBack.Event,
       ImportReopened.Event,
       ImportRemoved.Event
-    ]
+    ],
+    writes: [ImportActs]
   },
   {
     description:
@@ -104,9 +105,6 @@ export class DraftRows extends Domain.Projection(
  * @since 0.0.0
  */
 export type DraftRowsInput = Projection.InputOf<typeof DraftRows>
-
-// A row's decision as its flags' text, read by the contract's own schema.
-const FlagsText = S.fromJsonString(RowDecision)
 
 /** A row's own decision as the facts hold it, and whose it is. */
 type OwnKnown = { readonly made: OwnMade; readonly by: string }
@@ -210,7 +208,7 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
             0,
             (latest, one) => Math.max(latest, one.change)
           ),
-          parts: A.zipWith(patches, rows, (patch, named): Part => ({ patch, rows: named }))
+          parts: A.zipWith(patches, rows, (patch, named) => Part.make({ patch, rows: named }, { disableChecks: true }))
         }))
       )
   )
@@ -405,6 +403,7 @@ export const writesOf = (input: {
     writes.push(
       DraftWrite.make({
         importId: one.key.id,
+        organizationId: isStaged(event) ? O.some(event.organizationId) : O.none(),
         place: InputPlace.make({ stream: one.envelope.stream, seq: one.envelope.seq }),
         facts: added,
         decisions: A.getSomes(A.map(rows, ({ written }) => written)),
@@ -436,14 +435,14 @@ export const writesOf = (input: {
 
 /**
  * `DraftRows` on the store `DraftStore` gives: each batch, one import's inputs in order, is read against the facts the
- * store holds for it and handed to the store as one write. Version 1, the first; raise it when what a row holds
- * changes, after the store is emptied or migrated.
+ * store holds for it and handed to the store as one write. Once the rows are written, each act is appended with its
+ * original projection input so the stream can recognize a redelivery. Version 1, for the empty memory host.
  *
  * **Gotchas**
  *
- * The model's commands take their texts as plain strings, so an act can carry one the model's schemas do not read (a
- * decision's flags, a group's patch or rows, the columns). Its fact is kept as it came and left out of the reading:
- * the row reads as if that act had not been made. Dying instead would hand the same batch again for ever.
+ * Events stored before command decoding can carry unreadable flags, patches, rows or columns. Their facts are kept
+ * and left out of the reading, so the row reads as if the act had not been made. Failing the projection would
+ * retry the same batch indefinitely.
  *
  * @category layers
  * @since 0.0.0
@@ -451,6 +450,7 @@ export const writesOf = (input: {
 export const DraftRowsLive = DraftRows.toLayer(
   Effect.gen(function* () {
     const store = yield* DraftStore
+    const acts = yield* ImportActs
     return Effect.fn("DraftRows.write")(function* (batch: ReadonlyArray<DraftRowsInput>): Effect.fn.Return<void> {
       const first = A.head(batch)
       if (O.isNone(first)) return
@@ -458,6 +458,9 @@ export const DraftRowsLive = DraftRows.toLayer(
       const stored = yield* store.facts(importId)
       const compared = yield* store.compared(importId)
       yield* store.write(writesOf({ stored, compared, batch }))
+      for (const input of batch) {
+        if (!isStaged(input.event)) yield* acts.append(input, input.event)
+      }
     })
   }),
   { version: 1 }

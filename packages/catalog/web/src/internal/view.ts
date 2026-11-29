@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -14,33 +15,63 @@ import { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
 import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import type { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
-const Sort = S.Struct({ id: S.String, desc: S.Boolean })
-export const ViewFilter = S.Struct({
-  id: S.String,
-  value: S.Union([S.String, S.Array(S.String)]).pipe(S.withConstructorDefault(Effect.succeed(""))),
-  variant: S.Literals(["boolean", "date", "number", "select", "text"]).pipe(
-    S.withConstructorDefault(Effect.succeed("text" as const))
-  ),
-  operator: S.Literals([
-    "eq",
-    "gt",
-    "gte",
-    "iLike",
-    "inArray",
-    "isBetween",
-    "isEmpty",
-    "isNotEmpty",
-    "lt",
-    "lte",
-    "ne",
-    "notILike",
-    "notInArray"
-  ]),
-  filterId: S.String
-})
-
-/** A filter as the data table holds it. */
-export type ViewFilter = typeof ViewFilter.Type
+/** One sort as captured by an undo patch. */
+export class Sort extends S.Opaque<Sort, { readonly brand: unique symbol }>()(
+  S.Struct({ id: S.String, desc: S.Boolean })
+) {}
+export declare namespace Sort {
+  export interface Encoded {
+    readonly id: string
+    readonly desc: boolean
+  }
+}
+export class ViewFilter extends S.Opaque<ViewFilter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String,
+    value: S.Union([S.String, S.Array(S.String)]).pipe(S.withConstructorDefault(Effect.succeed(""))),
+    variant: S.Literals(["boolean", "date", "number", "select", "text"]).pipe(
+      S.withConstructorDefault(Effect.succeed("text" as const))
+    ),
+    operator: S.Literals([
+      "eq",
+      "gt",
+      "gte",
+      "iLike",
+      "inArray",
+      "isBetween",
+      "isEmpty",
+      "isNotEmpty",
+      "lt",
+      "lte",
+      "ne",
+      "notILike",
+      "notInArray"
+    ]),
+    filterId: S.String
+  })
+) {}
+export declare namespace ViewFilter {
+  export interface Encoded {
+    readonly id: string
+    readonly value: string | ReadonlyArray<string>
+    readonly variant: "boolean" | "date" | "number" | "select" | "text"
+    readonly operator:
+      | "eq"
+      | "gt"
+      | "gte"
+      | "iLike"
+      | "inArray"
+      | "isBetween"
+      | "isEmpty"
+      | "isNotEmpty"
+      | "lt"
+      | "lte"
+      | "ne"
+      | "notILike"
+      | "notInArray"
+    readonly filterId: string
+  }
+}
 
 /** The parts of a table's state the assistant may change. A column missing from `visibility` is shown. */
 export type ViewState = {
@@ -51,16 +82,29 @@ export type ViewState = {
 }
 
 /** What takes one change back: each part it holds is put back as it was before the change. */
-export const Patch = S.Struct({
-  sorting: Sort.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
-  column: S.String.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
-  columnFilters: ViewFilter.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
-  filters: ViewFilter.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
-  visibility: S.Record(S.String, S.Boolean).pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
-  search: S.String.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
-})
-/** The decoded value of `Patch`. */
-export type Patch = typeof Patch.Type
+export class Patch extends S.Opaque<Patch, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sorting: Sort.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    column: S.String.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    columnFilters: ViewFilter.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    filters: ViewFilter.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    visibility: S.Record(S.String, S.Boolean).pipe(
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    search: S.String.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
+  })
+) {}
+export declare namespace Patch {
+  export interface Encoded {
+    readonly sorting?: ReadonlyArray<Sort.Encoded>
+    readonly column?: string
+    readonly columnFilters?: ReadonlyArray<ViewFilter.Encoded>
+    readonly filters?: ReadonlyArray<ViewFilter.Encoded>
+    readonly visibility?: Readonly<Record<string, boolean>>
+    readonly search?: string
+  }
+}
 
 const operatorWords: Record<ViewOperator, string> = {
   iLike: "contains",
@@ -85,7 +129,7 @@ const labelOf = (columns: ColumnCatalog, id: string) =>
 
 const valueWords = (column: O.Option<CatalogColumn>, values: ReadonlyArray<string>): O.Option<string> => {
   if (O.exists(column, (column) => column.type === "boolean")) return O.some(values[0] === "true" ? "Yes" : "No")
-  if (values.length > 1) return O.some(`${values.slice(0, -1).join(", ")} or ${values[values.length - 1]}`)
+  if (values.length > 1) return O.some(`${A.join(A.dropRight(values, 1), ", ")} or ${values[values.length - 1]}`)
   return A.head(values)
 }
 
@@ -94,7 +138,10 @@ const valueWords = (column: O.Option<CatalogColumn>, values: ReadonlyArray<strin
  *
  * @example describe(columns, { kind: "sort", column: "name", direction: "desc" }) // "Sorted by Name, Z to A"
  */
-export const describe = (columns: ColumnCatalog, change: ViewChange): string =>
+export const describe: {
+  (change: ViewChange): (columns: ColumnCatalog) => string
+  (columns: ColumnCatalog, change: ViewChange): string
+} = dual(2, (columns: ColumnCatalog, change: ViewChange): string =>
   ViewChange.match(change, {
     sort: (change) => {
       const column = A.findFirst(columns, (c) => c.id === change.column)
@@ -126,6 +173,7 @@ export const describe = (columns: ColumnCatalog, change: ViewChange): string =>
           ? "Cleared the order"
           : `Cleared the ${change.what}`
   })
+)
 
 /**
  * Applies one change and returns the view after it, with the patch that takes it back. `opened` is the view as the
@@ -150,7 +198,7 @@ export const applyChange = (input: {
   return ViewChange.match(input.change, {
     sort: (change) => ({
       state: { ...state, sorting: [{ id: change.column, desc: change.direction === "desc" }] },
-      patch: Patch.make({ sorting: O.some(state.sorting) })
+      patch: Patch.make({ sorting: O.some(A.map(state.sorting, (sort) => Sort.make(sort))) })
     }),
     filter: (change) => {
       const column = A.findFirst(columns, (c) => c.id === change.column)
@@ -190,7 +238,10 @@ export const applyChange = (input: {
           visibility: all || change.what === "columns" ? opened.visibility : state.visibility
         },
         patch: Patch.make({
-          sorting: O.liftPredicate(state.sorting, () => all || change.what === "sorting"),
+          sorting: O.map(
+            O.liftPredicate(state.sorting, () => all || change.what === "sorting"),
+            A.map((sort) => Sort.make(sort))
+          ),
           filters: O.liftPredicate(state.filters, () => all || change.what === "filters"),
           search: O.liftPredicate(state.search, () => all || change.what === "search"),
           visibility: O.liftPredicate(state.visibility, () => all || change.what === "columns")
@@ -201,7 +252,10 @@ export const applyChange = (input: {
 }
 
 /** Puts back what one patch holds, leaving every other part of the view as it is now. */
-export const revert = (state: ViewState, patch: Patch): ViewState => ({
+export const revert: {
+  (patch: Patch): (state: ViewState) => ViewState
+  (state: ViewState, patch: Patch): ViewState
+} = dual(2, (state: ViewState, patch: Patch): ViewState => ({
   sorting: O.match(patch.sorting, { onNone: () => state.sorting, onSome: (sorting) => sorting }),
   filters: O.match(patch.filters, {
     onSome: (filters) => filters,
@@ -219,7 +273,7 @@ export const revert = (state: ViewState, patch: Patch): ViewState => ({
     onSome: (visibility) => ({ ...state.visibility, ...visibility })
   }),
   search: O.match(patch.search, { onNone: () => state.search, onSome: (search) => search })
-})
+}))
 
 /** Applies changes in order, returning the view after them and one patch per change. */
 export const applyAll = (input: {
@@ -245,8 +299,12 @@ export const applyAll = (input: {
 }
 
 /** Takes back several changes, the last one first, so the view ends as it was before the first. */
-export const revertAll = (state: ViewState, patches: ReadonlyArray<Patch>): ViewState =>
+export const revertAll: {
+  (patches: ReadonlyArray<Patch>): (state: ViewState) => ViewState
+  (state: ViewState, patches: ReadonlyArray<Patch>): ViewState
+} = dual(2, (state: ViewState, patches: ReadonlyArray<Patch>): ViewState =>
   A.reduceRight(patches, state, (view, patch) => revert(view, patch))
+)
 
 const targets: (change: ViewChange) => ReadonlyArray<string> = ViewChange.match({
   sort: () => ["sorting"],
@@ -266,8 +324,8 @@ const targets: (change: ViewChange) => ReadonlyArray<string> = ViewChange.match(
 
 const touches = (a: string, b: string) => {
   if (a === b) return true
-  const [kindA, nameA] = a.split(":")
-  const [kindB, nameB] = b.split(":")
+  const [kindA, nameA] = Str.split(a, ":")
+  const [kindB, nameB] = Str.split(b, ":")
   return kindA === kindB && (nameA === "*" || nameB === "*")
 }
 
@@ -277,8 +335,12 @@ const touches = (a: string, b: string) => {
  *
  * @example overtaken({ kind: "sort", column: "name", direction: "asc" }, [{ kind: "sort", column: "sku", direction: "asc" }]) // true
  */
-export const overtaken = (change: ViewChange, later: ReadonlyArray<ViewChange>): boolean =>
+export const overtaken: {
+  (later: ReadonlyArray<ViewChange>): (change: ViewChange) => boolean
+  (change: ViewChange, later: ReadonlyArray<ViewChange>): boolean
+} = dual(2, (change: ViewChange, later: ReadonlyArray<ViewChange>): boolean =>
   A.some(later, (next) => A.some(targets(change), (a) => A.some(targets(next), (b) => touches(a, b))))
+)
 
 /** A change as the conversation keeps it: what it was, what takes it back, and whether the person removed it. */
 export type Kept = { readonly change: ViewChange; readonly patch: Patch; readonly removed: boolean }
@@ -287,7 +349,10 @@ export type Kept = { readonly change: ViewChange; readonly patch: Patch; readonl
  * Takes one change back. What it replaced is put back, unless that was itself a change the person removed since:
  * then what that one replaced is put back too, so a removed change never returns.
  */
-export const takeBack = (state: ViewState, kept: Kept, earlier: ReadonlyArray<Kept>): ViewState => {
+export const takeBack: {
+  (kept: Kept, earlier: ReadonlyArray<Kept>): (state: ViewState) => ViewState
+  (state: ViewState, kept: Kept, earlier: ReadonlyArray<Kept>): ViewState
+} = dual(3, (state: ViewState, kept: Kept, earlier: ReadonlyArray<Kept>): ViewState => {
   const patches: Array<Patch> = [kept.patch]
   for (const before of A.reverse(earlier)) {
     if (!overtaken(kept.change, [before.change])) continue
@@ -295,4 +360,4 @@ export const takeBack = (state: ViewState, kept: Kept, earlier: ReadonlyArray<Ke
     patches.unshift(before.patch)
   }
   return revertAll(state, patches)
-}
+})

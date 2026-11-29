@@ -5,14 +5,16 @@
  *
  * @packageDocumentation
  */
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
-import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as A from "effect/Array"
-import { LineSkeleton } from "@inventory/ui/PageHeader"
-import { DataTableFrameSkeleton } from "@inventory/ui/components/data-table/data-table-frame-skeleton"
-import { Skeleton } from "@inventory/ui/components/skeleton"
+import { LineSkeleton } from "./PageHeader.component.tsx"
+import { DataTableFrameSkeleton } from "./components/data-table/data-table-frame-skeleton.tsx"
+import { Skeleton } from "./components/skeleton.tsx"
 import {
   StickyTable,
   StickyTableBody,
@@ -22,9 +24,9 @@ import {
   StickyTableHeader,
   StickyTableRow,
   StickyTableRowHeader
-} from "@inventory/ui/components/sticky-table"
+} from "./components/sticky-table.tsx"
 import { useAtomValue } from "@effect/atom-react"
-import { isNarrow } from "@inventory/ui/ContentWidth"
+import { isNarrow } from "./ContentWidth.atoms.ts"
 
 /** One grey bar of a cell, in one of three widths so the rows do not look stamped; at the right in a number column. */
 function Bar(props: { readonly seed: number; readonly right?: boolean | undefined }) {
@@ -38,7 +40,27 @@ function Bar(props: { readonly seed: number; readonly right?: boolean | undefine
 }
 
 /** A column of a skeleton table: its heading when the page knows it, and its width as the real table has it. */
+class Column extends S.Opaque<Column, { readonly brand: unique symbol }>()(
+  S.Struct({
+    label: S.Option(S.String).annotateKey({ description: "The column heading, if known" }),
+    width: S.declare(P.isNumber).pipe(
+      S.annotateKey({ description: "Fixed width in pixels, when supplied" }),
+      S.OptionFromOptionalKey
+    ),
+    align: S.Literal("right").pipe(
+      S.annotateKey({ description: "Right alignment for numeric cells" }),
+      S.OptionFromOptionalKey
+    )
+  }).annotate({ description: "The heading, width and alignment of a loading table column." })
+) {
+  static minimumWidth(column: Column): number {
+    return O.match(column.width, { onNone: () => 240, onSome: identity })
+  }
+}
+
 export type SkeletonColumn = { readonly label: O.Option<string>; readonly width?: number; readonly align?: "right" }
+const readColumn = S.decodeResult(Column)
+const writeColumn = S.encodeResult(Column)
 
 /**
  * A page's top while the page's code is on its way: its title (a bar when even that depends on data), the grey line
@@ -70,22 +92,24 @@ export function PageHeaderSkeleton(props: {
 function CardsSkeleton(props: { readonly lines: number }) {
   return (
     <div aria-hidden className="relative min-h-0 flex-1 overflow-hidden border-y">
-      {Array.from({ length: 6 }, (_, card) => (
+      {A.makeBy(6, (card) => (
         <div key={card} className="flex flex-col gap-1 border-b px-4 py-3">
           <div className="flex h-6 items-center">
             <Skeleton className={card % 2 === 0 ? "h-4 w-2/3" : "h-4 w-1/2"} />
           </div>
           <div className="grid grid-cols-label-value items-center gap-x-3 gap-y-1">
-            {Array.from({ length: props.lines }, (_, line) => (
-              <div key={line} className="contents">
-                <div className="flex h-5 items-center">
-                  <Skeleton className="h-3 w-16" />
-                </div>
-                <div className="flex h-5 items-center">
-                  <Bar seed={card + line} />
-                </div>
-              </div>
-            ))}
+            {props.lines >= 1
+              ? A.makeBy(props.lines, (line) => (
+                  <div key={line} className="contents">
+                    <div className="flex h-5 items-center">
+                      <Skeleton className="h-3 w-16" />
+                    </div>
+                    <div className="flex h-5 items-center">
+                      <Bar seed={card + line} />
+                    </div>
+                  </div>
+                ))
+              : null}
           </div>
         </div>
       ))}
@@ -107,22 +131,14 @@ export function TableSkeleton(props: {
   return (
     <DataTableFrameSkeleton
       caption={props.caption}
-      columns={props.columns.map(({ label, ...column }) => ({ ...column, ...R.getSomes({ label }) }))}
+      columns={A.map(props.columns, (input) => {
+        const { label, width, align } = Result.getOrThrowWith(readColumn(input), identity)
+        return { ...R.getSomes({ label }), ...R.getSomes({ width }), ...R.getSomes({ align }) }
+      })}
       {...(props.rows === undefined ? {} : { rows: props.rows })}
     />
   )
 }
-
-/** The grid's layout keeps a flexible column distinct from the space it contributes to the minimum width. */
-class GridLayoutColumn extends S.Opaque<GridLayoutColumn, { readonly brand: unique symbol }>()(
-  S.Struct({
-    width: S.Option(S.Finite).annotateKey({ description: "Fixed pixels, or a flexible column" }),
-    minimumWidth: S.Finite.pipe(
-      S.annotateKey({ description: "Pixels contributed to the grid's minimum width, including flexible columns" }),
-      S.withConstructorDefault(Effect.succeed(240))
-    )
-  }).annotate({ description: "A skeleton grid column's fixed or flexible layout and minimum room" })
-) {}
 
 /**
  * The review's grid while its rows are on their way: the review region's own frame (the sticky table it draws, with
@@ -134,28 +150,30 @@ function GridSkeleton({
   rows = 24
 }: {
   readonly caption: string
-  readonly columns: ReadonlyArray<SkeletonColumn>
+  readonly columns: ReadonlyArray<Column>
   readonly rows?: number
 }) {
-  const layout = A.map(columns, (column) => {
-    const width = O.fromUndefinedOr(column.width)
-    return GridLayoutColumn.make({ width, ...R.getSomes({ minimumWidth: width }) })
-  })
-  const minWidth = A.reduce(layout, 0, (total, column) => total + column.minimumWidth)
+  const minWidth = A.reduce(columns, 0, (total, column) => total + Column.minimumWidth(column))
   return (
     <StickyTableFrame label={`${caption}, loading`} aria-busy="true">
       <StickyTable
         caption={caption}
-        widths={A.map(layout, (column) => O.match(column.width, { onNone: () => undefined, onSome: (width) => width }))}
+        widths={A.map(columns, (column) => O.match(column.width, { onNone: () => undefined, onSome: identity }))}
         minWidth={minWidth}
         rowCount={rows + 1}
       >
         <StickyTableHeader>
           <StickyTableRow>
             {A.map(columns, (column, index) => (
-              <StickyTableColumn key={index} pin={index === 0 ? "start" : undefined} align={column.align}>
+              <StickyTableColumn
+                key={index}
+                pin={index === 0 ? "start" : undefined}
+                align={O.match(column.align, { onNone: () => undefined, onSome: identity })}
+              >
                 {O.match(column.label, {
-                  onNone: () => <Skeleton className={column.align === "right" ? "ml-auto h-3 w-16" : "h-3 w-16"} />,
+                  onNone: () => (
+                    <Skeleton className={O.contains(column.align, "right") ? "ml-auto h-3 w-16" : "h-3 w-16"} />
+                  ),
                   onSome: (label) => label
                 })}
               </StickyTableColumn>
@@ -163,21 +181,26 @@ function GridSkeleton({
           </StickyTableRow>
         </StickyTableHeader>
         <StickyTableBody>
-          {Array.from({ length: rows }, (_, row) => (
-            <StickyTableRow key={row} aria-hidden>
-              {A.map(columns, (column, index) =>
-                index === 0 ? (
-                  <StickyTableRowHeader key={index}>
-                    <Bar seed={row + index} />
-                  </StickyTableRowHeader>
-                ) : (
-                  <StickyTableCell key={index} align={column.align}>
-                    <Bar seed={row + index} right={column.align === "right"} />
-                  </StickyTableCell>
-                )
-              )}
-            </StickyTableRow>
-          ))}
+          {rows >= 1
+            ? A.makeBy(rows, (row) => (
+                <StickyTableRow key={row} aria-hidden>
+                  {A.map(columns, (column, index) =>
+                    index === 0 ? (
+                      <StickyTableRowHeader key={index}>
+                        <Bar seed={row + index} />
+                      </StickyTableRowHeader>
+                    ) : (
+                      <StickyTableCell
+                        key={index}
+                        align={O.match(column.align, { onNone: () => undefined, onSome: identity })}
+                      >
+                        <Bar seed={row + index} right={O.contains(column.align, "right")} />
+                      </StickyTableCell>
+                    )
+                  )}
+                </StickyTableRow>
+              ))
+            : null}
         </StickyTableBody>
       </StickyTable>
     </StickyTableFrame>
@@ -210,19 +233,25 @@ export function TablePageSkeleton(props: {
 export function ViewsSkeleton(props: { readonly count: number }) {
   return (
     <div className="flex flex-wrap gap-1 px-4 pb-2 sm:px-8">
-      {Array.from({ length: props.count }, (_, index) => (
-        <Skeleton key={index} className="h-8 w-24" />
-      ))}
+      {props.count >= 1 ? A.makeBy(props.count, (index) => <Skeleton key={index} className="h-8 w-24" />) : null}
     </div>
   )
 }
 
+const loadingColumns = (count: number): ReadonlyArray<Column> =>
+  count >= 1
+    ? A.makeBy(count, (index) =>
+        Column.make({
+          label: O.none(),
+          width: index === count - 1 ? O.none() : O.some(index === 0 ? 240 : 120),
+          align: O.none()
+        })
+      )
+    : []
+
 /** Columns for a table whose page has not loaded yet: widths only, as many as such a table usually has. */
 export const someColumns = (count: number): ReadonlyArray<SkeletonColumn> =>
-  Array.from({ length: count }, (_, index) => ({
-    label: O.none(),
-    ...(index === count - 1 ? {} : { width: index === 0 ? 240 : 120 })
-  }))
+  A.map(loadingColumns(count), (column) => Result.getOrThrowWith(writeColumn(column), identity))
 
 /**
  * The review while its code or its rows are on their way, in the review's own bands: the title row, the filter row,
@@ -273,7 +302,7 @@ export function ReviewSkeleton(props: { readonly title?: string }) {
             <span className="flex-1" />
             <Skeleton className="h-8 w-32" />
           </div>
-          <GridSkeleton caption="Rows of the file" columns={someColumns(10)} rows={20} />
+          <GridSkeleton caption="Rows of the file" columns={loadingColumns(10)} rows={20} />
         </>
       )}
       <div className={`flex h-16 flex-none items-center gap-2 ${gutter}`}>

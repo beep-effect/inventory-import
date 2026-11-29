@@ -21,12 +21,12 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   CI passes on every commit pushed.
 - **Check every Effect API against the Effect 4 source** (`node_modules/effect/src`) before using it; never write
   Effect 3 from memory. Check: `bun run typecheck` passes, and no import names `@effect/platform`.
-- **Effect's collections, never `Map` or `Set`**, in `src` and `test`: `HashMap` and `HashSet` for a value handed on
-  (React state included), `MutableHashMap` and `MutableHashSet` for one a function fills and reads. `WeakMap` and
-  `WeakSet` stay where an entry must go with its key; Effect has no weak collection. A module whose download must
-  hold no Effect code may keep a listener list as an array; none here does, since `web.main.tsx` loads Effect for the
-  API client. The vendored components in `packages/ui/src/components` (`@inventory/ui`) are as published. Check: `bun run check`
-  (oxlint's `no-restricted-globals` refuses `new Map(` and `new Set(`).
+- **Effect's collections, never `Map` or `Set`**, in every code file, as a value or as a type: `HashMap` and `HashSet`
+  for a value handed on (React state included), `MutableHashMap` and `MutableHashSet` for one a function fills and
+  reads. `WeakMap` and `WeakSet` stay where an entry must go with its key; Effect has no weak collection. `HashMap` and
+  `HashSet` keep no insertion order, and all four compare objects by their fields: [the laws](../laws.md) say what to
+  do about each. Check:
+  `bun run check` (`collections:check`).
 - **No deprecated API is used**, a library's or our own ([deprecated APIs](deprecated-apis.md)). Check: `bun run
   check` (`deprecated:check`).
 - **No `try` statement**, in any code file or a doc comment's example: `Effect.try` or `Effect.tryPromise` with a
@@ -75,6 +75,14 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   decision: `vitest.shared.ts` at the root (30 s for a test, 60 s for a hook, 120 s for a `*.slow.test.ts`), which
   every package's `vitest.config.ts` spreads in. A test never asserts how long something took on the clock; a budget
   is held in processor time (`packages/tooling/tool/cli/test/Startup.test.ts`).
+- **A pull request runs what its change can fail** (`goals/change-classification`). Each job asks
+  `bun run beep check profile <job>` and skips its work, green, when the change is documents only or reaches nothing
+  the job runs: Markdown under `docs/`, `goals/`, `explorations/` or at the root is a document, unless a package's
+  task names it as an input; any file the command does not know is code. On documents only, `rest` runs the root
+  laws and no package task, and no preview is deployed. A change to the install, a workflow or the rules themselves
+  runs everything, and so does every push to main. A job added to a workflow is added to the `jobs` table in
+  `CheckProfile.schema.ts`, and a rule that skips more is replayed over merged history first
+  (`bun run beep check replay`).
 - **The check on CI runs two tasks at a time, with one test worker each** (`--concurrency=2`,
   `VITEST_MAX_WORKERS=1` in `.github/workflows/ci.yml`), and `--continue`, so a red run lists everything that is
   wrong. It is three jobs that start at once, each on a runner of its own under that same rule: the catalog's

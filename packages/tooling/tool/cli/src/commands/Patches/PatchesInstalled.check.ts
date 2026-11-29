@@ -19,6 +19,7 @@ import * as S from "effect/Schema"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import type { RepoError } from "../../Cli.errors.ts"
 import { PatchedManifest } from "./Patches.schema.ts"
 import { holdsPatches } from "./PatchesRead.task.ts"
 
@@ -47,6 +48,41 @@ export const PatchesInstalledFinding = S.TaggedUnion({
  * @category models
  */
 export type PatchesInstalledFinding = typeof PatchesInstalledFinding.Type
+
+/** `PatchesInstalledFinding` as it is written, and each of its cases. */
+export declare namespace PatchesInstalledFinding {
+  export type Held = Extract<PatchesInstalledFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly packages: number
+    }
+  }
+  export type NoFile = Extract<PatchesInstalledFinding, { readonly _tag: "NoFile" }>
+  export namespace NoFile {
+    export interface Encoded {
+      readonly _tag: "NoFile"
+      readonly key: string
+      readonly built: string
+    }
+  }
+  export type NotInPlace = Extract<PatchesInstalledFinding, { readonly _tag: "NotInPlace" }>
+  export namespace NotInPlace {
+    export interface Encoded {
+      readonly _tag: "NotInPlace"
+      readonly name: string
+      readonly built: string
+    }
+  }
+  export type Failed = Extract<PatchesInstalledFinding, { readonly _tag: "Failed" }>
+  export namespace Failed {
+    export interface Encoded {
+      readonly _tag: "Failed"
+      readonly problems: number
+    }
+  }
+  export type Encoded = Held.Encoded | NoFile.Encoded | NotInPlace.Encoded | Failed.Encoded
+}
 
 /**
  * The line each finding prints.
@@ -85,14 +121,22 @@ export const packageOf = (key: string): string => O.getOrElse(O.fromNullishOr(/^
  *
  * @category rules
  */
-export const patchesInstalled = Effect.fn("PatchesInstalled.patchesInstalled")(function* () {
+export const patchesInstalled = Effect.fn("PatchesInstalled.patchesInstalled")(function* (): Effect.fn.Return<
+  A.NonEmptyReadonlyArray<PatchesInstalledFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const manifest = yield* repo.json(PatchedManifest)(repo.join(repo.root, "package.json"))
   const registered = R.toEntries(manifest.patchedDependencies)
   const { cases } = PatchesInstalledFinding
   const perPackage = yield* Effect.forEach(
     registered,
-    Effect.fnUntraced(function* ([key, file]) {
+    Effect.fnUntraced(function* ([key, file]): Effect.fn.Return<
+      ReadonlyArray<PatchesInstalledFinding>,
+      RepoError,
+      Repo
+    > {
       if (!(yield* repo.exists(repo.join(repo.root, file)))) {
         return A.of<PatchesInstalledFinding>(cases.NoFile.make({ key, built: file }))
       }

@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4); no longer as its registry has it.
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4), and its native Map of
+ * steps to an ordered list (collections:check, 2026-11-29); no longer as its registry has it.
  * How its state is held. One stepper on screen is one instance, made for its `useId` (`stepperOf`), and so is one
  * list (`listOf`); each is an atom's value, let go a second after nothing reads it, so the time between a draw and its
  * commit never makes a second one. What upstream's store kept (the steps in order, the current value) is one atom of
@@ -36,22 +37,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 // Local change: `Result`, for the `try` statement upstream has here (none in this repository).
 import * as Result from "effect/Result"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
-import {
-  createContext,
-  // oxlint-disable-next-line no-restricted-imports -- each part reads what its stepper, list and item were drawn with (file header)
-  useContext,
-  useId
-} from "react"
-import type {
-  ComponentProps,
-  ComponentRef,
-  FocusEvent,
-  KeyboardEvent,
-  MouseEvent,
-  ReactNode,
-  Ref,
-  RefCallback
-} from "react"
+import * as React from "react"
 
 import { Check } from "lucide-react"
 
@@ -76,15 +62,15 @@ type NavigationDirection = "next" | "prev"
 type ActivationMode = "automatic" | "manual"
 type DataState = "inactive" | "active" | "completed"
 
-interface DivProps extends ComponentProps<"div"> {
+interface DivProps extends React.ComponentProps<"div"> {
   asChild?: boolean
 }
-interface ButtonProps extends ComponentProps<"button"> {
+interface ButtonProps extends React.ComponentProps<"button"> {
   asChild?: boolean
 }
 
-type ListElement = ComponentRef<typeof StepperList>
-type TriggerElement = ComponentRef<typeof StepperTrigger>
+type ListElement = React.ComponentRef<typeof StepperList>
+type TriggerElement = React.ComponentRef<typeof StepperTrigger>
 
 function getId(id: string, variant: "trigger" | "content" | "title" | "description", value: string) {
   return `${id}-${variant}-${value}`
@@ -108,7 +94,7 @@ function getDirectionAwareKey(key: string, dir?: Direction) {
   return key === "ArrowLeft" ? "ArrowRight" : key === "ArrowRight" ? "ArrowLeft" : key
 }
 
-function getFocusIntent(event: KeyboardEvent<TriggerElement>, dir?: Direction, orientation?: Orientation) {
+function getFocusIntent(event: React.KeyboardEvent<TriggerElement>, dir?: Direction, orientation?: Orientation) {
   const key = getDirectionAwareKey(event.key, dir)
   if (orientation === "horizontal" && ["ArrowUp", "ArrowDown"].includes(key)) return undefined
   if (orientation === "vertical" && ["ArrowLeft", "ArrowRight"].includes(key)) return undefined
@@ -149,11 +135,10 @@ function getDataState(
   value: string | undefined,
   itemValue: string,
   stepState: StepState | undefined,
-  steps: Map<string, StepState>,
+  steps: ReadonlyArray<StepState>,
   variant: "item" | "separator" = "item"
 ): DataState {
-  const stepKeys = Array.from(steps.keys())
-  const currentIndex = stepKeys.indexOf(itemValue)
+  const currentIndex = indexOfStep(steps, itemValue)
 
   if (stepState?.completed) return "completed"
 
@@ -162,7 +147,7 @@ function getDataState(
   }
 
   if (value) {
-    const activeIndex = stepKeys.indexOf(value)
+    const activeIndex = indexOfStep(steps, value)
 
     if (activeIndex > currentIndex) return "completed"
   }
@@ -176,16 +161,27 @@ interface StepState {
   disabled: boolean
 }
 
+/** The steps in the order they stand on the page, each value once. */
 interface StoreState {
-  steps: Map<string, StepState>
+  steps: ReadonlyArray<StepState>
   value: string
+}
+
+/** The step whose value is `value`, or undefined when there is none. */
+function stepOf(steps: ReadonlyArray<StepState>, value: string) {
+  return steps.find((step) => step.value === value)
+}
+
+/** Where the step whose value is `value` stands, from 0, or -1 when there is none. */
+function indexOfStep(steps: ReadonlyArray<StepState>, value: string) {
+  return steps.findIndex((step) => step.value === value)
 }
 
 /**
  * Gives `element` to a caller's ref, and returns what takes it back: the cleanup a callback ref returned, or the ref
  * set to null, as React does for a ref it holds itself.
  */
-function attachRef<T>(ref: Ref<T> | undefined, element: T): () => void {
+function attachRef<T>(ref: React.Ref<T> | undefined, element: T): () => void {
   if (typeof ref === "function") {
     const cleanup = ref(element)
     return typeof cleanup === "function" ? cleanup : () => ref(null)
@@ -202,16 +198,16 @@ function attachRef<T>(ref: Ref<T> | undefined, element: T): () => void {
 /** A caller's ref, given an element while it is on screen. */
 interface HeldRef<T> {
   /** Gives `element` to `ref`, and holds both until `detach`. */
-  readonly attach: (ref: Ref<T> | undefined, element: T) => void
+  readonly attach: (ref: React.Ref<T> | undefined, element: T) => void
   /** Takes the element back from the ref it was given to. */
   readonly detach: () => void
   /** Moves the element held to `ref`, when a later draw handed another one (React did that with a new callback). */
-  readonly follow: (ref: Ref<T> | undefined) => void
+  readonly follow: (ref: React.Ref<T> | undefined) => void
 }
 
 function holdRef<T>(): HeldRef<T> {
-  let held: { readonly ref: Ref<T> | undefined; readonly element: T; readonly detach: () => void } | null = null
-  const attach = (ref: Ref<T> | undefined, element: T) => {
+  let held: { readonly ref: React.Ref<T> | undefined; readonly element: T; readonly detach: () => void } | null = null
+  const attach = (ref: React.Ref<T> | undefined, element: T) => {
     held = { ref, element, detach: attachRef(ref, element) }
   }
   const detach = () => {
@@ -266,7 +262,7 @@ interface Store {
 /** What the stepper's latest draw was handed: the value it follows, the caller's ref and the callbacks. */
 interface RootDrawn {
   readonly value: string | undefined
-  readonly userRef: Ref<HTMLDivElement> | undefined
+  readonly userRef: React.Ref<HTMLDivElement> | undefined
   readonly callbacks: Callbacks
 }
 
@@ -275,7 +271,7 @@ interface StepDrawn {
   readonly value: string
   readonly completed: boolean
   readonly disabled: boolean
-  readonly userRef: Ref<HTMLDivElement> | undefined
+  readonly userRef: React.Ref<HTMLDivElement> | undefined
 }
 
 /** One step on screen, made for its `useId`: the box its draw writes, and its element's ref. */
@@ -283,7 +279,7 @@ interface StepPart {
   /** Writes the box, and asks for the settle when the step changed. Nothing else is written during the draw. */
   readonly draw: (drawn: StepDrawn) => void
   /** Files the step with its stepper while the element is on screen; the same function for as long as the part is. */
-  readonly ref: RefCallback<HTMLDivElement>
+  readonly ref: React.RefCallback<HTMLDivElement>
 }
 
 /** A step's element, filed with its stepper while it is on screen, with the box its draws write. */
@@ -308,7 +304,7 @@ interface StepperInstance {
   readonly draw: (drawn: RootDrawn) => void
   readonly store: Store
   /** The stepper's element's ref, the same function for as long as the stepper is on screen. */
-  readonly rootRef: RefCallback<HTMLDivElement>
+  readonly rootRef: React.RefCallback<HTMLDivElement>
   /** One step's part, for the step's `useId`. */
   readonly stepOf: (part: string) => Atom.Atom<StepPart>
 }
@@ -334,7 +330,7 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
 
   const stateAtom = (initial: string): Atom.Writable<StoreState> => {
     if (state !== null) return state
-    const made = Atom.make<StoreState>({ steps: new Map(), value: initial }).pipe(Atom.setIdleTTL("1 second"))
+    const made = Atom.make<StoreState>({ steps: [], value: initial }).pipe(Atom.setIdleTTL("1 second"))
     state = made
     return made
   }
@@ -394,35 +390,30 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
       entry.held.follow(MutableRef.get(entry.drawn).userRef)
     }
     const before = registry.get(state)
-    const steps = new Map<string, StepState>()
+    const steps: StepState[] = []
     for (const entry of byPosition(MutableHashMap.values(filed))) {
       const step = MutableRef.get(entry.drawn)
-      const known = before.steps.get(step.value)
-      steps.set(
-        step.value,
+      const known = stepOf(before.steps, step.value)
+      const next =
         known !== undefined && known.completed === step.completed && known.disabled === step.disabled
           ? known
           : { value: step.value, completed: step.completed, disabled: step.disabled }
-      )
+      // A value drawn twice keeps the place it first took, as a Map's key did.
+      const at = indexOfStep(steps, step.value)
+      if (at >= 0) steps[at] = next
+      else steps.push(next)
     }
-    const beforeKeys = Array.from(before.steps.entries())
-    const nextKeys = Array.from(steps.entries())
-    const same =
-      beforeKeys.length === nextKeys.length &&
-      beforeKeys.every(([key, step], index) => {
-        const next = nextKeys[index]
-        return next !== undefined && next[0] === key && next[1] === step
-      })
+    const same = before.steps.length === steps.length && before.steps.every((step, index) => steps[index] === step)
     if (same) return
     registry.set(state, { ...before, steps })
     const told = callbacks()
-    for (const [key] of beforeKeys) {
-      if (!steps.has(key)) told.onValueRemove?.(key)
+    for (const step of before.steps) {
+      if (stepOf(steps, step.value) === undefined) told.onValueRemove?.(step.value)
     }
-    for (const [key, step] of nextKeys) {
-      const known = before.steps.get(key)
-      if (known === undefined) told.onValueAdd?.(key)
-      else if (known.completed !== step.completed) told.onValueComplete?.(key, step.completed)
+    for (const step of steps) {
+      const known = stepOf(before.steps, step.value)
+      if (known === undefined) told.onValueAdd?.(step.value)
+      else if (known.completed !== step.completed) told.onValueComplete?.(step.value, step.completed)
     }
   })
 
@@ -452,7 +443,7 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
     }
   }
 
-  const rootRef: RefCallback<HTMLDivElement> = (element) => {
+  const rootRef: React.RefCallback<HTMLDivElement> = (element) => {
     if (element === null) return undefined
     rootHeld.attach(MutableRef.get(drawn).userRef, element)
     follow()
@@ -503,7 +494,7 @@ interface TriggerDrawn {
   readonly value: string
   readonly active: boolean
   readonly disabled: boolean
-  readonly userRef: Ref<TriggerElement> | undefined
+  readonly userRef: React.Ref<TriggerElement> | undefined
 }
 
 /** One trigger on screen, made for its `useId`: the box its draw writes, and its element's ref. */
@@ -511,7 +502,7 @@ interface TriggerPart {
   /** Writes the box, and asks for the settle when the trigger changed. Nothing else is written during the draw. */
   readonly draw: (drawn: TriggerDrawn) => void
   /** Files the trigger with its list while the element is on screen; the same function for as long as the part is. */
-  readonly ref: RefCallback<TriggerElement>
+  readonly ref: React.RefCallback<TriggerElement>
 }
 
 /** A trigger's element, filed with its list while it is on screen, with the box its draws write. */
@@ -657,10 +648,11 @@ interface StepperScope {
   readonly item: string | null
 }
 
-const ScopeContext = createContext<StepperScope>({ root: null, list: null, item: null })
+const ScopeContext = React.createContext<StepperScope>({ root: null, list: null, item: null })
 
 function useScope(): StepperScope {
-  return useContext(ScopeContext)
+  // oxlint-disable-next-line no-restricted-properties -- each part reads what its stepper, list and item were drawn with (file header)
+  return React.useContext(ScopeContext)
 }
 
 function rootOf(scope: StepperScope, consumerName: string): RootScope {
@@ -730,7 +722,7 @@ function Stepper(props: StepperProps) {
     ...rootProps
   } = props
 
-  const instanceId = useId()
+  const instanceId = React.useId()
   const instance = useAtomValue(stepperOf(instanceId))
   const callbacks: Callbacks = { onValueChange, onValueComplete, onValueAdd, onValueRemove, onValidate }
   const state = instance.begin(value ?? defaultValue ?? "", value)
@@ -780,20 +772,20 @@ function StepperList(props: DivProps) {
   const scope = useScope()
   const context = rootOf(scope, LIST_NAME)
   const orientation = context.orientation
-  const list = useAtomValue(listOf(useId()))
+  const list = useAtomValue(listOf(React.useId()))
   const currentValue = useAtomValue(context.state, valueOf)
   const tabStopId = useAtomValue(list.tabStopId)
   const isTabbingBackOut = useAtomValue(list.tabbingBackOut)
   const focusableItemCount = useAtomValue(list.focusableItemCount)
 
-  const onBlur = (event: FocusEvent<ListElement>) => {
+  const onBlur = (event: React.FocusEvent<ListElement>) => {
     onBlurProp?.(event)
     if (event.defaultPrevented) return
 
     list.registry.set(list.tabbingBackOut, false)
   }
 
-  const onFocus = (event: FocusEvent<ListElement>) => {
+  const onFocus = (event: React.FocusEvent<ListElement>) => {
     onFocusProp?.(event)
     if (event.defaultPrevented) return
 
@@ -817,7 +809,7 @@ function StepperList(props: DivProps) {
     }
   }
 
-  const onMouseDown = (event: MouseEvent<ListElement>) => {
+  const onMouseDown = (event: React.MouseEvent<ListElement>) => {
     onMouseDownProp?.(event)
 
     if (event.defaultPrevented) return
@@ -875,10 +867,10 @@ function StepperItem(props: StepperItemProps) {
   const context = rootOf(scope, ITEM_NAME)
   const orientation = context.orientation
   const { value, steps } = useAtomValue(context.state)
-  const step = useAtomValue(context.instance.stepOf(useId()))
+  const step = useAtomValue(context.instance.stepOf(React.useId()))
   step.draw({ value: itemValue, completed, disabled, userRef: ref })
 
-  const stepState = steps.get(itemValue)
+  const stepState = stepOf(steps, itemValue)
   const dataState = getDataState(value, itemValue, stepState, steps)
 
   const ItemPrimitive = asChild ? SlotPrimitive.Slot : "div"
@@ -926,17 +918,17 @@ function StepperTrigger(props: ButtonProps) {
   const list = listOfScope(scope, TRIGGER_NAME)
   const { value, steps } = useAtomValue(context.state)
   const tabStopId = useAtomValue(list.tabStopId)
-  const trigger = useAtomValue(list.triggerOf(useId()))
-  const stepState = steps.get(itemValue)
+  const trigger = useAtomValue(list.triggerOf(React.useId()))
+  const stepState = stepOf(steps, itemValue)
 
   const activationMode = context.activationMode
   const orientation = context.orientation
   const loop = context.loop
 
-  const stepIndex = Array.from(steps.keys()).indexOf(itemValue)
+  const stepIndex = indexOfStep(steps, itemValue)
 
   const stepPosition = stepIndex + 1
-  const stepCount = steps.size
+  const stepCount = steps.length
 
   const triggerId = getId(context.rootId, "trigger", itemValue)
   const contentId = getId(context.rootId, "content", itemValue)
@@ -949,20 +941,20 @@ function StepperTrigger(props: ButtonProps) {
   const dataState = getDataState(value, itemValue, stepState, steps)
   trigger.draw({ id: triggerId, value: itemValue, active: isTabStop, disabled: !!isDisabled, userRef: ref })
 
-  const onClick = async (event: MouseEvent<TriggerElement>) => {
+  const onClick = async (event: React.MouseEvent<TriggerElement>) => {
     onClickProp?.(event)
     if (event.defaultPrevented) return
 
     if (!isDisabled && !context.nonInteractive) {
-      const currentStepIndex = Array.from(steps.keys()).indexOf(value ?? "")
-      const targetStepIndex = Array.from(steps.keys()).indexOf(itemValue)
+      const currentStepIndex = indexOfStep(steps, value ?? "")
+      const targetStepIndex = indexOfStep(steps, itemValue)
       const direction = targetStepIndex > currentStepIndex ? "next" : "prev"
 
       await store.setStateWithValidation(itemValue, direction)
     }
   }
 
-  const onFocus = async (event: FocusEvent<TriggerElement>) => {
+  const onFocus = async (event: React.FocusEvent<TriggerElement>) => {
     onFocusProp?.(event)
     if (event.defaultPrevented) return
 
@@ -971,8 +963,8 @@ function StepperTrigger(props: ButtonProps) {
     const isKeyboardFocus = !list.mouse.pressed(triggerId)
 
     if (!isActive && !isDisabled && activationMode !== "manual" && !context.nonInteractive && isKeyboardFocus) {
-      const currentStepIndex = Array.from(steps.keys()).indexOf(value || "")
-      const targetStepIndex = Array.from(steps.keys()).indexOf(itemValue)
+      const currentStepIndex = indexOfStep(steps, value || "")
+      const targetStepIndex = indexOfStep(steps, itemValue)
       const direction = targetStepIndex > currentStepIndex ? "next" : "prev"
 
       await store.setStateWithValidation(itemValue, direction)
@@ -981,7 +973,7 @@ function StepperTrigger(props: ButtonProps) {
     list.mouse.release(triggerId)
   }
 
-  const onKeyDown = async (event: KeyboardEvent<TriggerElement>) => {
+  const onKeyDown = async (event: React.KeyboardEvent<TriggerElement>) => {
     onKeyDownProp?.(event)
     if (event.defaultPrevented) return
 
@@ -1027,8 +1019,8 @@ function StepperTrigger(props: ButtonProps) {
         const nextItem = items.find((item) => item.element === nextElement)
 
         if (nextItem && nextItem.value !== itemValue) {
-          const currentStepIndex = Array.from(steps.keys()).indexOf(value || "")
-          const targetStepIndex = Array.from(steps.keys()).indexOf(nextItem.value)
+          const currentStepIndex = indexOfStep(steps, value || "")
+          const targetStepIndex = indexOfStep(steps, nextItem.value)
           const direction: NavigationDirection = targetStepIndex > currentStepIndex ? "next" : "prev"
 
           if (direction === "next") {
@@ -1047,7 +1039,7 @@ function StepperTrigger(props: ButtonProps) {
     }
   }
 
-  const onMouseDown = (event: MouseEvent<TriggerElement>) => {
+  const onMouseDown = (event: React.MouseEvent<TriggerElement>) => {
     onMouseDownProp?.(event)
     if (event.defaultPrevented) return
 
@@ -1093,7 +1085,7 @@ function StepperTrigger(props: ButtonProps) {
 }
 
 interface StepperIndicatorProps extends Omit<DivProps, "children"> {
-  children?: ReactNode | ((dataState: DataState) => ReactNode)
+  children?: React.ReactNode | ((dataState: DataState) => React.ReactNode)
 }
 
 function StepperIndicator(props: StepperIndicatorProps) {
@@ -1104,9 +1096,9 @@ function StepperIndicator(props: StepperIndicatorProps) {
   const itemValue = itemOf(scope, INDICATOR_NAME)
 
   const { value, steps } = useAtomValue(context.state)
-  const stepState = steps.get(itemValue)
+  const stepState = stepOf(steps, itemValue)
 
-  const stepPosition = Array.from(steps.keys()).indexOf(itemValue) + 1
+  const stepPosition = indexOfStep(steps, itemValue) + 1
 
   const dataState = getDataState(value, itemValue, stepState, steps)
 
@@ -1153,13 +1145,13 @@ function StepperSeparator(props: StepperSeparatorProps) {
 
   const orientation = context.orientation
 
-  const stepIndex = Array.from(steps.keys()).indexOf(itemValue)
+  const stepIndex = indexOfStep(steps, itemValue)
 
-  const isLastStep = stepIndex === steps.size - 1
+  const isLastStep = stepIndex === steps.length - 1
 
   if (isLastStep && !forceMount) return null
 
-  const dataState = getDataState(value, itemValue, steps.get(itemValue), steps, "separator")
+  const dataState = getDataState(value, itemValue, stepOf(steps, itemValue), steps, "separator")
 
   const SeparatorPrimitive = asChild ? SlotPrimitive.Slot : "div"
 
@@ -1185,7 +1177,7 @@ function StepperSeparator(props: StepperSeparatorProps) {
   )
 }
 
-interface StepperTitleProps extends ComponentProps<"span"> {
+interface StepperTitleProps extends React.ComponentProps<"span"> {
   asChild?: boolean
 }
 
@@ -1212,7 +1204,7 @@ function StepperTitle(props: StepperTitleProps) {
   )
 }
 
-interface StepperDescriptionProps extends ComponentProps<"span"> {
+interface StepperDescriptionProps extends React.ComponentProps<"span"> {
   asChild?: boolean
 }
 
@@ -1278,11 +1270,11 @@ function StepperPrev(props: ButtonProps) {
   const store = context.instance.store
   const { value, steps } = useAtomValue(context.state)
 
-  const stepKeys = Array.from(steps.keys())
+  const stepKeys = steps.map((step) => step.value)
   const currentIndex = value ? stepKeys.indexOf(value) : -1
   const isDisabled = disabled || currentIndex <= 0
 
-  const onClick = async (event: MouseEvent<HTMLButtonElement>) => {
+  const onClick = async (event: React.MouseEvent<HTMLButtonElement>) => {
     onClickProp?.(event)
     if (event.defaultPrevented || isDisabled) return
 
@@ -1306,11 +1298,11 @@ function StepperNext(props: ButtonProps) {
   const store = context.instance.store
   const { value, steps } = useAtomValue(context.state)
 
-  const stepKeys = Array.from(steps.keys())
+  const stepKeys = steps.map((step) => step.value)
   const currentIndex = value ? stepKeys.indexOf(value) : -1
   const isDisabled = disabled || currentIndex >= stepKeys.length - 1
 
-  const onClick = async (event: MouseEvent<HTMLButtonElement>) => {
+  const onClick = async (event: React.MouseEvent<HTMLButtonElement>) => {
     onClickProp?.(event)
     if (event.defaultPrevented || isDisabled) return
 

@@ -8,12 +8,10 @@ import { refCallback } from "./internal/browser.ts"
 import { rowName } from "@inventory/review/ReviewDraft"
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
-import { useDeferredValue } from "react"
-import type { ReactNode } from "react"
+import * as React from "react"
 import { TriangleAlertIcon } from "lucide-react"
 import { toast } from "sonner"
 import { ReviewSkeleton } from "@inventory/ui/Skeletons"
@@ -67,7 +65,7 @@ import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
 import { heldBackSentence, notImportedColumn, reviewStepWords } from "./internal/format.tsx"
 import { totalText } from "./internal/itemText.ts"
 import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
-import { toastError } from "@inventory/client/SayError"
+import { toastCause } from "@inventory/client/SayError"
 import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 
 const whole = new Intl.NumberFormat("en-US")
@@ -165,7 +163,7 @@ export function ReviewStep(props: {
   readonly table: StagedTable
   readonly canImport: boolean
 }) {
-  const painted = useDeferredValue(true, false)
+  const painted = React.useDeferredValue(true, false)
   return painted ? <ReviewBody {...props} /> : <ReviewSkeleton title={`Review ${props.view.fileName}`} />
 }
 
@@ -191,7 +189,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
     void matchOne({ id: view.id, field: pick.field, column: O.some(pick.column) }).then((exit) => {
       happened(DraftEvent.MatchEnded())
       done()
-      if (Exit.isFailure(exit)) toastError(exit.cause.pipe(Cause.squash), { lead: O.none() })
+      if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.none() })
     })
   }
   // Asks for suggestions where the rules have none. Nothing it returns changes a row: each waits for the person.
@@ -200,7 +198,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   const suggest = () =>
     void suggestNow(view.id).then((exit) => {
       if (Exit.isSuccess(exit)) setLocal((now) => ({ ...now, suggested: O.some(exit.value) }))
-      else toastError(exit.cause.pipe(Cause.squash), { lead: O.some("No suggestions were made.") })
+      else toastCause(exit.cause, { lead: O.some("No suggestions were made.") })
     })
   const suggested = local.suggested
 
@@ -228,13 +226,14 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   const summary = [
     read,
     ...(fixed.cells === 0 ? [] : [`${fixed.cells} values fixed for you`]),
-    ...current.unusedColumns.map(notImportedColumn)
+    ...A.map(current.unusedColumns, notImportedColumn)
   ]
   // A file column suggested for a field that still has none: offered, matched only when the person presses it.
-  const columnSuggestions = view.suggestions.filter(
+  const columnSuggestions = A.filter(
+    view.suggestions,
     (suggestion): suggestion is Extract<Suggestion, { readonly kind: "column" }> =>
       suggestion.kind === "column" &&
-      current.mapping.some((matched) => matched.field === suggestion.field && O.isNone(matchedColumn(matched)))
+      A.some(current.mapping, (matched) => matched.field === suggestion.field && O.isNone(matchedColumn(matched)))
   )
   // Offered for a row that cannot be imported, and for a heading no field reads while a field has no column.
   const canSuggest = offersSuggestions({
@@ -251,7 +250,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
             {suggesting ? "Suggesting fixes" : "Suggest fixes"}
           </Button>
         )}
-        {columnSuggestions.map((suggestion) => (
+        {A.map(columnSuggestions, (suggestion) => (
           <Button
             key={suggestion.id}
             variant="outline"
@@ -268,13 +267,16 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
             onNone: () => null,
             onSome: (suggested) => (
               <span role="status" className="min-w-0 text-foreground">
-                {[
-                  ...(A.isReadonlyArrayEmpty(suggested.lines) ? ["Suggested nothing new"] : suggested.lines),
-                  AnsweredBy.match(suggested.answeredBy, {
-                    Model: (by) => `Answered by the model ${by.model}.`,
-                    Rules: (by) => `Answered by the fixed rules, not a model: ${by.reason}`
-                  })
-                ].join(". ")}
+                {A.join(
+                  [
+                    ...(A.isReadonlyArrayEmpty(suggested.lines) ? ["Suggested nothing new"] : suggested.lines),
+                    AnsweredBy.match(suggested.answeredBy, {
+                      Model: (by) => `Answered by the model ${by.model}.`,
+                      Rules: (by) => `Answered by the fixed rules, not a model: ${by.reason}`
+                    })
+                  ],
+                  ". "
+                )}
               </span>
             )
           }
@@ -283,9 +285,9 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
     )
   const activity: Activity = Activity.make({
     steps: [
-      ...table.notes.map((note, index) => ({ id: `note-${index}`, by: "read" as const, label: note.message })),
+      ...A.map(table.notes, (note, index) => ({ id: `note-${index}`, by: "read" as const, label: note.message })),
       // A column of the file no field of an item reads: said here, never stored.
-      ...current.unusedColumns.map((column) => ({
+      ...A.map(current.unusedColumns, (column) => ({
         id: `unused-${column.index}`,
         by: "read" as const,
         label: notImportedColumn(column)
@@ -342,7 +344,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         // added). The same value over every row of the file is in the activity.
         totals={[
           { label: "Stock value", value: totalText(sums.readyStockValue) },
-          ...sums.readyQuantities.map((total) => ({ label: total.unit, value: whole.format(total.quantity) }))
+          ...A.map(sums.readyQuantities, (total) => ({ label: total.unit, value: whole.format(total.quantity) }))
         ]}
         activity={activity}
         recheck={given.recheck}
@@ -388,7 +390,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
  * The review with the lines that stand above it, in the step's fixed height: however many lines there are, they scroll
  * in their own part of it and the review takes the rest, so Import never leaves the screen.
  */
-export function AboveReview(props: { readonly lines: ReactNode; readonly children: ReactNode }) {
+export function AboveReview(props: { readonly lines: React.ReactNode; readonly children: React.ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="max-h-2/5 flex-none overflow-y-auto">{props.lines}</div>

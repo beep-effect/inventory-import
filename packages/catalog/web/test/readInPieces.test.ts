@@ -26,7 +26,7 @@ describe("reading CSV text in pieces", () => {
         })
         expect(table.rows.length).toBe(40_000)
         expect(reports.length).toBeGreaterThan(1)
-        for (const [before, after] of A.zip(reports, reports.slice(1))) {
+        for (const [before, after] of A.zip(reports, A.drop(reports, 1))) {
           expect(after.rowsRead).toBeGreaterThanOrEqual(before.rowsRead)
         }
         for (const report of reports) {

@@ -75,8 +75,12 @@ export const simpleCommands = (command: string): ReadonlyArray<Words> =>
 
 const wrappers = ["env", "command", "exec", "time", "nohup"]
 
-/** The words from the program on: assignments and wrappers before it dropped. */
-const program = (words: Words): Words =>
+/**
+ * The words from the program on: assignments and wrappers before it dropped.
+ *
+ * @category parsing
+ */
+export const program = (words: Words): Words =>
   A.dropWhile(words, (word) => A.contains(wrappers, word) || O.isSome(Str.match(/^[A-Za-z_][A-Za-z0-9_]*=/)(word)))
 
 const isGh = (word: string) => word === "gh" || Str.endsWith("/gh")(word)

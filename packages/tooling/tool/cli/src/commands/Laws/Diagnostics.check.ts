@@ -27,17 +27,16 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
-import { ledgerAgainst, ledgersFolder, readLedger, Standing, standingOf, standingWords } from "./internal/ledger.ts"
+import { ledgerAgainst, ledgersFolder, Standing, standingOf, standingWords } from "./internal/ledger.ts"
 import { linesOf } from "./internal/lines.ts"
+import { readLedgerScope } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Diagnostics.rules")
-
-/** A code file, by its name: TypeScript or JavaScript, wherever it is. */
-const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 
 /** What is not read, each from the root, a folder with its closing slash. */
 export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/", `${scratchpadFolder}/`]
@@ -110,6 +109,60 @@ export const DiagnosticsFinding = S.TaggedUnion({
  */
 export type DiagnosticsFinding = typeof DiagnosticsFinding.Type
 
+/** The encoded value of `DiagnosticsFinding`, written out, and each of its cases. */
+export declare namespace DiagnosticsFinding {
+  export type Clean = Extract<DiagnosticsFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<DiagnosticsFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly directive: boolean
+    }
+  }
+  export type Unlisted = Extract<DiagnosticsFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type At = Extract<DiagnosticsFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+    }
+  }
+  export type Standing = Extract<DiagnosticsFinding, { readonly _tag: "Standing" }>
+  export namespace Standing {
+    export interface Encoded {
+      readonly _tag: "Standing"
+      readonly file: string
+      readonly grew: boolean
+      readonly words: string
+    }
+  }
+  export type Ledger = Extract<DiagnosticsFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly said: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Refused.Encoded
+    | Unlisted.Encoded
+    | At.Encoded
+    | Standing.Encoded
+    | Ledger.Encoded
+}
+
 /**
  * The line each finding prints.
  *
@@ -135,40 +188,23 @@ export const diagnosticsSentence: (finding: DiagnosticsFinding) => Line = Diagno
  *
  * @category rules
  */
-export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* () {
+export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* (): Effect.fn.Return<
+  ReadonlyArray<DiagnosticsFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
-  const ledger = yield* readLedger(diagnosticsLedger)
-  if (Result.isFailure(ledger)) {
-    return A.make<[DiagnosticsFinding, DiagnosticsFinding]>(
-      DiagnosticsFinding.cases.Refused.make({ directive: false }),
-      DiagnosticsFinding.cases.Ledger.make({ said: ledger.failure })
-    )
+  const scope = yield* readLedgerScope(diagnosticsLedger, (file) => !isLeftOut(file))
+  if (Result.isFailure(scope)) {
+    return A.make(DiagnosticsFinding.cases.Refused.make({ directive: false }), scope.failure)
   }
-  const listed = yield* repo.run("git", [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--deduplicate"
-  ])
-  if (listed.code !== 0) {
-    return A.make<[DiagnosticsFinding, DiagnosticsFinding]>(
-      DiagnosticsFinding.cases.Refused.make({ directive: false }),
-      DiagnosticsFinding.cases.Unlisted.make({ why: Str.trim(listed.stderr) })
-    )
-  }
-  const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(listed.stdout), (file) => isCode(file) && !isLeftOut(file)),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
+  const { ledger, files } = scope.success
   const found = yield* Effect.forEach(
     files,
     (file) =>
       Effect.map(repo.text(repo.join(repo.root, file)), (text): ReadonlyArray<DiagnosticsFinding> => {
         const lines = directiveLines(text)
-        const standing = standingOf(ledger.success, { file, now: A.length(lines) })
+        const standing = standingOf(ledger, { file, now: A.length(lines) })
         if (O.isSome(standing)) {
           return O.match(standingWords(standing.value, diagnosticsLedger), {
             onNone: () => [],
@@ -180,7 +216,7 @@ export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* () {
       }),
     { concurrency: 1 }
   )
-  const against = yield* ledgerAgainst({ path: diagnosticsLedger, now: ledger.success, files })
+  const against = yield* ledgerAgainst({ path: diagnosticsLedger, now: ledger, files })
   const problems = A.appendAll(
     A.map(against, (said) => DiagnosticsFinding.cases.Ledger.make({ said })),
     A.flatten(found)

@@ -15,10 +15,9 @@ import type { Cell, RowData } from "@tanstack/react-table"
 import { useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
 import * as Atom from "effect/reactivity/Atom"
-import { useId } from "react"
-import type { ComponentProps, CSSProperties, KeyboardEvent, Ref, RefCallback } from "react"
+import * as React from "react"
 // Local change: `flushSync`, for `typesInPlace` below.
-import { flushSync } from "react-dom"
+import * as ReactDOM from "react-dom"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
@@ -34,7 +33,7 @@ import {
 } from "@inventory/ui/components/data-grid/data-grid-utils"
 
 /** One ref callback that hands the node to each ref, and cleans up after each when the node goes. */
-function composeRefs<T>(...refs: ReadonlyArray<Ref<T> | undefined>): RefCallback<T> {
+function composeRefs<T>(...refs: ReadonlyArray<React.Ref<T> | undefined>): React.RefCallback<T> {
   return (node) => {
     const cleanups = refs.map((ref) => {
       if (typeof ref === "function") return ref(node)
@@ -54,7 +53,7 @@ function composeRefs<T>(...refs: ReadonlyArray<Ref<T> | undefined>): RefCallback
 
 /** What one cell on screen keeps between draws: the caller's ref, held on the node across a change of its callback. */
 interface KeptRef {
-  readonly hold: (ref: Ref<HTMLDivElement> | undefined, node: HTMLDivElement) => void
+  readonly hold: (ref: React.Ref<HTMLDivElement> | undefined, node: HTMLDivElement) => void
   readonly release: () => void
 }
 
@@ -64,7 +63,7 @@ const keptCellRef = Atom.family((_instance: string) =>
     // The caller's ref is given the node once, as upstream's composed ref did: a change of focus makes a new ref
     // callback, and React hands the same node from the old callback to the new one within one commit, so the caller's
     // ref is let go a microtask after the old one's cleanup, unless the new callback took the same node back first.
-    let heldRef: Ref<HTMLDivElement> | undefined
+    let heldRef: React.Ref<HTMLDivElement> | undefined
     let heldNode: HTMLDivElement | null = null
     let heldCleanup: (() => void) | undefined
     let releasing = false
@@ -114,7 +113,8 @@ function focusCell(element: HTMLDivElement | null) {
   getCellFocusTarget(element).focus({ preventScroll: true })
 }
 
-interface DataGridCellElementProps<TData extends RowData> extends DataGridCellProps<TData>, ComponentProps<"div"> {
+interface DataGridCellElementProps<TData extends RowData>
+  extends DataGridCellProps<TData>, React.ComponentProps<"div"> {
   onCommit?: (options?: StopEditingOptions) => void
   onCancel?: () => void
   commitOnEnter?: boolean
@@ -158,7 +158,7 @@ export function DataGridCell<TData extends RowData>({
     !getHasCustomCell(cell.column) &&
     (variant === "text" || variant === "number" || variant === "url" || variant === "long-text")
   const takesFocus = isFocused && !isEditing
-  const instance = useId()
+  const instance = React.useId()
   const kept = useAtomValue(keptCellRef(instance))
   // The callback changes when `takesFocus` does, so the focus runs where upstream's layout effect ran again; the
   // caller's ref is held across that change and is not handed the node a second time.
@@ -173,7 +173,7 @@ export function DataGridCell<TData extends RowData>({
   const isSelectionTinted = isSelected && !isEditing
   const isTinted = isSelectionTinted || isSearchMatch || isActiveSearchMatch
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const wasPrevented = event.defaultPrevented
     onKeyDownProp?.(event)
     if (!wasPrevented && event.defaultPrevented) return
@@ -237,7 +237,7 @@ export function DataGridCell<TData extends RowData>({
       // point that begins a number stays, and a second key cannot overtake the first (`bun run grid:keys` in
       // apps/inventory types on each editor and reads what is stored, its Escape and undo too).
       if (isPrintable && typesInPlace) {
-        flushSync(() => cell.startEditing({ pendingChar: event.key }))
+        ReactDOM.flushSync(() => cell.startEditing({ pendingChar: event.key }))
         // Local change: the browser types the key only where the editor has the focus by now. Where it has not (a
         // screen that keeps the editing state itself and applies it later, an editor that did not open), the key
         // would go nowhere and the editor would open afterwards with its value selected, so the next key would
@@ -301,7 +301,7 @@ export function DataGridCell<TData extends RowData>({
           pinned,
           pinnedOffset
         }),
-        ...(presence && !isFocused ? ({ "--tw-ring-color": presence.color } as CSSProperties) : null),
+        ...(presence && !isFocused ? ({ "--tw-ring-color": presence.color } as React.CSSProperties) : null),
         ...style
       }}
       onKeyDown={onKeyDown}

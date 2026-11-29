@@ -84,6 +84,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -145,6 +146,80 @@ export const BlockFilesFinding = S.TaggedUnion({
  * @category models
  */
 export type BlockFilesFinding = typeof BlockFilesFinding.Type
+
+/** The encoded value of `BlockFilesFinding`, written out, and each of its cases. */
+export declare namespace BlockFilesFinding {
+  export type Held = Extract<BlockFilesFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly files: number
+      readonly packages: number
+    }
+  }
+  export type Refused = Extract<BlockFilesFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type Misplaced = Extract<BlockFilesFinding, { readonly _tag: "Misplaced" }>
+  export namespace Misplaced {
+    export interface Encoded {
+      readonly _tag: "Misplaced"
+      readonly file: string
+      readonly line: number
+      readonly name: string
+      readonly block: string
+      readonly write: string
+    }
+  }
+  export type Unfilled = Extract<BlockFilesFinding, { readonly _tag: "Unfilled" }>
+  export namespace Unfilled {
+    export interface Encoded {
+      readonly _tag: "Unfilled"
+      readonly file: string
+      readonly ending: string
+      readonly block: string
+      readonly write: string
+    }
+  }
+  export type Unread = Extract<BlockFilesFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly file: string
+      readonly why: string
+    }
+  }
+  export type Unshaped = Extract<BlockFilesFinding, { readonly _tag: "Unshaped" }>
+  export namespace Unshaped {
+    export interface Encoded {
+      readonly _tag: "Unshaped"
+      readonly file: string
+      readonly line: number
+      readonly says: string
+      readonly write: string
+    }
+  }
+  export type Unkind = Extract<BlockFilesFinding, { readonly _tag: "Unkind" }>
+  export namespace Unkind {
+    export interface Encoded {
+      readonly _tag: "Unkind"
+      readonly file: string
+      readonly says: string
+      readonly write: string
+    }
+  }
+  export type Encoded =
+    | Held.Encoded
+    | Refused.Encoded
+    | Misplaced.Encoded
+    | Unfilled.Encoded
+    | Unread.Encoded
+    | Unshaped.Encoded
+    | Unkind.Encoded
+}
 
 /**
  * The line each finding prints.
@@ -718,7 +793,11 @@ const inContract = (
  *
  * @category rules
  */
-export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
+export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effect.fn.Return<
+  ReadonlyArray<BlockFilesFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const all = yield* repo.workspaces
   const layered = A.filterMap(all, (workspace) =>
@@ -736,7 +815,10 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
   )
   const perPackage = yield* Effect.forEach(
     layered,
-    Effect.fnUntraced(function* (workspace) {
+    Effect.fnUntraced(function* (workspace): Effect.fn.Return<
+      { readonly files: number; readonly findings: ReadonlyArray<BlockFilesFinding> },
+      RepoError
+    > {
       const src = repo.join(workspace.dir, "src")
       const everything = yield* repo.files(src)
       // In the order of their paths, so the refusals come out the same on every machine.
@@ -746,7 +828,10 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
       if (!A.contains(inContext, workspace.layer)) {
         const asked = yield* Effect.forEach(
           files,
-          Effect.fnUntraced(function* (path) {
+          Effect.fnUntraced(function* (path): Effect.fn.Return<
+            { readonly file: string; readonly findings: ReadonlyArray<BlockFilesFinding> },
+            RepoError
+          > {
             const file = repo.relative(path, repo.root)
             const source = workspace.layer === "library" ? yield* repo.text(path) : ""
             return { file, findings: isVendored(source) ? [] : O.toArray(unkind(file, workspace.layer)) }
@@ -762,7 +847,10 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
       const declares = workspace.layer === "domain" || workspace.layer === "contract"
       const read = yield* Effect.forEach(
         files,
-        Effect.fnUntraced(function* (path) {
+        Effect.fnUntraced(function* (path): Effect.fn.Return<
+          { readonly path: string; readonly file: string; readonly blocks: BlocksRead },
+          RepoError
+        > {
           const file = repo.relative(path, repo.root)
           const source = yield* repo.text(path)
           return { path, file, blocks: readBlocks({ file, source }) }
@@ -810,7 +898,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
       const tests = A.sort(A.filter(underTest, isTest), Order.String)
       const inTests = yield* Effect.forEach(
         tests,
-        Effect.fnUntraced(function* (path) {
+        Effect.fnUntraced(function* (path): Effect.fn.Return<ReadonlyArray<BlockFilesFinding>, RepoError> {
           const file = repo.relative(path, repo.root)
           const source = yield* repo.text(path)
           return pickedByName(file, readBlocks({ file, source }), true)

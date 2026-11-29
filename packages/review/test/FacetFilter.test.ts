@@ -15,8 +15,8 @@ import { renderPhaseReactivity } from "@tanstack/table-core/reactivity"
 import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-import { createElement } from "react"
-import { renderToStaticMarkup } from "react-dom/server"
+import * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import { facetColumn } from "../src/internal/facetColumn.ts"
 
@@ -48,8 +48,8 @@ describe("the filter control of a facet", () => {
   const column = table.getColumn("kind")
   assertDefined(column)
   const draw = (handed: typeof column) =>
-    renderToStaticMarkup(
-      createElement(DataTableFacetedFilter<Line, unknown>, {
+    ReactDOMServer.renderToStaticMarkup(
+      React.createElement(DataTableFacetedFilter<Line, unknown>, {
         column: handed,
         title: "Problem",
         options,

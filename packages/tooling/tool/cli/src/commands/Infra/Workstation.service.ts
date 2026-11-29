@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 import { dual } from "effect/Function"
+import * as Formatter from "effect/Formatter"
 import * as P from "effect/Predicate"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
@@ -63,42 +64,42 @@ export const promptChoice = (input: (typeof Choice)["~type.make.in"]) => Choice.
 export type Given = Readonly<Record<string, string>>
 
 const notStarted = (command: string) => (cause: unknown) =>
-  RepoError.make({ path: command, message: `${command} could not be run: ${String(cause)}` })
+  RepoError.make({ path: command, message: `${command} could not be run: ${Formatter.format(cause)}` })
+
+/** What the owner's terminal and tools do for `infra setup`. */
+export interface WorkstationShape {
+  /** Says one line to him. */
+  readonly say: (line: string) => Effect.Effect<void>
+  /** Runs a tool and reads what it says. For tools whose answer holds nothing secret. */
+  readonly ask: {
+    (args: ReadonlyArray<string>): (self: string) => Effect.Effect<Answer, RepoError>
+    (self: string, args: ReadonlyArray<string>): Effect.Effect<Answer, RepoError>
+  }
+  /** Runs a tool with its standard output thrown away unread; what it says on failure and its exit code. */
+  readonly quiet: {
+    (args: ReadonlyArray<string>): (self: string) => Effect.Effect<Pick<Answer, "stderr" | "code">, RepoError>
+    (self: string, args: ReadonlyArray<string>): Effect.Effect<Pick<Answer, "stderr" | "code">, RepoError>
+  }
+  /** Hands his terminal to a tool until it ends: he sees and answers it, this process reads nothing. Its exit code. */
+  readonly hand: {
+    (args: ReadonlyArray<string>, given?: Given): (self: string) => Effect.Effect<number, RepoError>
+    (self: string, args: ReadonlyArray<string>, given?: Given): Effect.Effect<number, RepoError>
+  }
+  /** A yes or no from him. Leaving the question is a no. */
+  readonly confirm: (question: string) => Effect.Effect<boolean>
+  /** One of several, picked by him. Leaving the question is a `RepoError`. */
+  readonly choose: {
+    (choices: A.NonEmptyReadonlyArray<Choice>): (self: string) => Effect.Effect<string, RepoError>
+    (self: string, choices: A.NonEmptyReadonlyArray<Choice>): Effect.Effect<string, RepoError>
+  }
+}
 
 /**
  * The owner's terminal and tools.
  *
  * @category services
  */
-export class Workstation extends Context.Service<
-  Workstation,
-  {
-    /** Says one line to him. */
-    readonly say: (line: string) => Effect.Effect<void>
-    /** Runs a tool and reads what it says. For tools whose answer holds nothing secret. */
-    readonly ask: {
-      (args: ReadonlyArray<string>): (self: string) => Effect.Effect<Answer, RepoError>
-      (self: string, args: ReadonlyArray<string>): Effect.Effect<Answer, RepoError>
-    }
-    /** Runs a tool with its standard output thrown away unread; what it says on failure and its exit code. */
-    readonly quiet: {
-      (args: ReadonlyArray<string>): (self: string) => Effect.Effect<Pick<Answer, "stderr" | "code">, RepoError>
-      (self: string, args: ReadonlyArray<string>): Effect.Effect<Pick<Answer, "stderr" | "code">, RepoError>
-    }
-    /** Hands his terminal to a tool until it ends: he sees and answers it, this process reads nothing. Its exit code. */
-    readonly hand: {
-      (args: ReadonlyArray<string>, given?: Given): (self: string) => Effect.Effect<number, RepoError>
-      (self: string, args: ReadonlyArray<string>, given?: Given): Effect.Effect<number, RepoError>
-    }
-    /** A yes or no from him. Leaving the question is a no. */
-    readonly confirm: (question: string) => Effect.Effect<boolean>
-    /** One of several, picked by him. Leaving the question is a `RepoError`. */
-    readonly choose: {
-      (choices: A.NonEmptyReadonlyArray<Choice>): (self: string) => Effect.Effect<string, RepoError>
-      (self: string, choices: A.NonEmptyReadonlyArray<Choice>): Effect.Effect<string, RepoError>
-    }
-  }
->()($I`Workstation`) {
+export class Workstation extends Context.Service<Workstation, WorkstationShape>()($I`Workstation`) {
   /** The real workstation: the process's own terminal, and tools started from the repository's root. */
   static readonly layer: Layer.Layer<
     Workstation,
@@ -111,7 +112,7 @@ export class Workstation extends Context.Service<
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
       const prompting = yield* Effect.context<Terminal.Terminal | FileSystem.FileSystem | Path.Path>()
 
-      const hand = Effect.fn("Workstation.hand")(
+      const handTerminal = Effect.fn("Workstation.hand")(
         function* ([command, args, given = {}]: readonly [string, ReadonlyArray<string>, Given?]): Effect.fn.Return<
           number,
           PlatformError.PlatformError,
@@ -133,7 +134,7 @@ export class Workstation extends Context.Service<
         (effect, [command]) => Effect.mapError(effect, notStarted(command))
       )
 
-      const quiet = Effect.fn("Workstation.quiet")(
+      const runQuiet = Effect.fn("Workstation.quiet")(
         function* ([command, args]: readonly [string, ReadonlyArray<string>]): Effect.fn.Return<
           Pick<Answer, "stderr" | "code">,
           PlatformError.PlatformError,
@@ -152,34 +153,32 @@ export class Workstation extends Context.Service<
         (effect, [command]) => Effect.mapError(effect, notStarted(command))
       )
 
-      const say = (line: string) => Console.log(line)
-      const ask = (command: string, args: ReadonlyArray<string>) =>
-        repo.run(command, args, { stdin: "" }).pipe(Effect.map(toolAnswer))
+      const say: WorkstationShape["say"] = (line) => Console.log(line)
+      const ask: WorkstationShape["ask"] = dual(2, (self: string, args: ReadonlyArray<string>) =>
+        repo.run(self, args, { stdin: "" })
+      )
+      const quiet: WorkstationShape["quiet"] = dual(2, (self: string, args: ReadonlyArray<string>) =>
+        runQuiet([self, args])
+      )
+      const hand: WorkstationShape["hand"] = dual(
+        (args) => P.isString(args[0]),
+        (self: string, args: ReadonlyArray<string>, given?: Given) => handTerminal([self, args, given ?? {}])
+      )
       // A question left with Ctrl-C or Escape is a no. The prompt then ends without its line, so one is written:
       // what the run says next starts on a line of its own, not after "(y/N)".
-      const confirm = (question: string) =>
+      const confirm: WorkstationShape["confirm"] = (question) =>
         Prompt.run(Prompt.Confirm({ message: question, initial: false })).pipe(
           Effect.provideContext(prompting),
           Effect.catch(() => Console.log("").pipe(Effect.as(false)))
         )
-      const choose = (question: string, choices: A.NonEmptyReadonlyArray<Choice>) =>
-        Prompt.run(Prompt.Select({ message: question, choices: A.map(choices, (one) => ({ ...one })) })).pipe(
+      const choose: WorkstationShape["choose"] = dual(2, (self: string, choices: A.NonEmptyReadonlyArray<Choice>) =>
+        Prompt.run(Prompt.Select({ message: self, choices: A.map(choices, (one) => ({ ...one })) })).pipe(
           Effect.provideContext(prompting),
-          Effect.mapError(() => RepoError.make({ path: "terminal", message: `Stopped: "${question}" was left.` }))
+          Effect.mapError(() => RepoError.make({ path: "terminal", message: `Stopped: "${self}" was left.` }))
         )
+      )
 
-      return {
-        say,
-        ask: dual(2, (self: string, args: ReadonlyArray<string>) => ask(self, args)),
-        quiet: dual(2, (self: string, args: ReadonlyArray<string>) => quiet([self, args])),
-        hand: dual(
-          (args) => P.isString(args[0]),
-          (self: string, args: ReadonlyArray<string>, given?: Given) =>
-            hand(given === undefined ? [self, args] : [self, args, given])
-        ),
-        confirm,
-        choose: dual(2, (self: string, choices: A.NonEmptyReadonlyArray<Choice>) => choose(self, choices))
-      }
+      return Workstation.of({ say, ask, quiet, hand, confirm, choose })
     })
   )
 }

@@ -11,12 +11,12 @@ from: explorations/repository-acceptance
 
 | Step | Owner | Starts when | Finish and record | Status |
 | --- | --- | --- | --- | --- |
-| 1. Quick start | Repository acceptance implementer | Now | Correct the root path, follow the instructions in a fresh clone and record both sample paths, tool versions and the actual messy review counts. | Done at `1cf3bb4d` (below) |
-| 2. Pin rehearsal | Repository acceptance implementer | Now, independent of step 1 | Exercise the documented repin and recovery in isolation. Record the patch retirement signal, original and candidate pin, commands and results. Fix a demonstrated maintenance or documentation gap and rerun the affected step. | Done at `1cf3bb4d`; one gap fixed and the step rerun (below) |
-| 3. Ship collaborative undo | Existing Alchemy domain uptake Move 3 owner | On that goal's schedule | Link its merged implementation and the revision where the ordinary review uses it. [Owning plan](../alchemy-domain-uptake/PLAN.md) | Dependency |
-| 4. Two reviewers, one draft | Repository acceptance implementer | Fixture and test design can start now. Passing acceptance needs step 3. | Exercise both sessions, assert the changed and unchanged group members, reload, and demonstrate the regression fails without the behavior. Wire the test into relevant PRs and exercise the change selection. Update the comparison test and proof guide where the old exception appears. | Control, CI job and selection done; the passing run, the flag's removal and the fold test and Verify edits wait for step 3 |
-| 5. Hosted import and take-back | Repository acceptance implementer with authorized staging test access | Staging has deployed the candidate and the dedicated organization is available | Record the revision, baseline, row accounting, independent inventory read and post-take-back comparison specified in the goal. If staging advances during the journey, verify the revision or repeat. | The organization is made (below); the run waits for step 3's candidate |
-| 6. Re-rate | Reviewing agent | Steps 1–5 have evidence | Run the full gate, inspect exact-revision hosted CI, score each metric with evidence and append the closing note. Keep any unmet row open with its owner and reason. | Open |
+| 1. Quick start | Repository acceptance implementer | Now | Correct the root path, follow the instructions in a fresh clone and record both sample paths, tool versions and the actual messy review counts. | done [notes](history/2026-11-29-status-notes.md) |
+| 2. Pin rehearsal | Repository acceptance implementer | Now, independent of step 1 | Exercise the documented repin and recovery in isolation. Record the patch retirement signal, original and candidate pin, commands and results. Fix a demonstrated maintenance or documentation gap and rerun the affected step. | done [notes](history/2026-11-29-status-notes.md) |
+| 3. Ship collaborative undo | Existing Alchemy domain uptake Move 3 owner | On that goal's schedule | Link its merged implementation and the revision where the ordinary review uses it. [Owning plan](../alchemy-domain-uptake/PLAN.md) | todo [notes](history/2026-11-29-status-notes.md) |
+| 4. Two reviewers, one draft | Repository acceptance implementer | Fixture and test design can start now. Passing acceptance needs step 3. | Exercise both sessions, assert the changed and unchanged group members, reload, and demonstrate the regression fails without the behavior. Wire the test into relevant PRs and exercise the change selection. Update the comparison test and proof guide where the old exception appears. | doing [notes](history/2026-11-29-status-notes.md) |
+| 5. Hosted import and take-back | Repository acceptance implementer with authorized staging test access | Staging has deployed the candidate and the dedicated organization is available | Record the revision, baseline, row accounting, independent inventory read and post-take-back comparison specified in the goal. If staging advances during the journey, verify the revision or repeat. | doing [notes](history/2026-11-29-status-notes.md) |
+| 6. Re-rate | Reviewing agent | Steps 1–5 have evidence | Run the full gate, inspect exact-revision hosted CI, score each metric with evidence and append the closing note. Keep any unmet row open with its owner and reason. | todo [notes](history/2026-11-29-status-notes.md) |
 
 ## Current blocker
 
@@ -24,7 +24,7 @@ Steps 1 and 2 are done, and so is everything in step 4 that does not need the ne
 
 - **Step 3, Move 3's cutover.** At `0e7b6787` [its plan](../alchemy-domain-uptake/PLAN.md) has layer 0 done, layer 1 doing, and layers 2 (D1 behind the ports), 3 (`alchemy dev`) and 4 (the screens, web-23 among them: undo and redo as acts) to do. The review screen still runs today's `act`. Step 4's passing run, step 5's candidate and step 6 all wait for it.
 - **Step 5, the dedicated staging organization.** Benjamin chose a new organization for it ([decision](../../explorations/repository-acceptance/DECISIONS.md), 2026-11-29). It is made by an invited sign-up on staging, Sean's address kept in `SIGN_UP`, the admin's password in its own 1Password item ([decision](../../explorations/repository-acceptance/DECISIONS.md), "How the dedicated organization is made"). The organization exists (below); the run itself waits for Move 3's candidate.
-- **Merges.** This goal's pull request and Move 3's are Benjamin's to merge.
+- **Merges.** Move 3's pull requests are Benjamin's to merge; this goal's (#147 and #149) are merged.
 
 ## Evidence
 
@@ -58,6 +58,36 @@ Steps 1 and 2 are done, and so is everything in step 4 that does not need the ne
 - `SIGN_UP` (the `staging` environment's secret) set at 15:47:48Z to Sean's address, read from "Sean Inventory Login" and never printed, plus `acceptance@inventory-acceptance.test`. Staging's next deploy, of `975628d2` (Deploy run 46280797468, created 15:52:04Z), succeeded; `/api/v1/identity/session` answers `"signUp":"invited"`.
 - The agents' service account cannot write to BEEP_SECRETS ("You do not have permission to perform this action"). Benjamin ran a one-line `op-human` script that made the Login item "Inventory staging acceptance admin" (`yfexk74hau4zxtxrmudjks563q`): that username, the staging address, a generated 32-character password.
 - A browser script given the password by `op run`, never printed, filled staging's own "Create an account" form: name Acceptance Admin, that email, organization "Acceptance (test)". The session then read `status: ready`, role admin, organization "Acceptance (test)" (`A4eUPVnbbm6ns9RwZFkdl9mdDRPCEdys`) and no other. On screen: the organization switcher reads "Acceptance (test)", Admin; the account menu reads Acceptance Admin; the page is "Import items" at Upload, with both sample files offered.
+
+### Step 5, rehearsal of the run (2026-11-29, staging at `c91cca53`; not the acceptance run)
+
+The run itself waits for Move 3's candidate. This rehearsal checks the journey and the reconciliation on today's staging, so the run on the candidate repeats a known procedure.
+
+- **Runner.** A browser runner in the session's worktree (`.scratch/step5-journey.mjs <site> <out> [email]`; the password comes from `op run` and is never printed), plus `.scratch/step5-reconcile.py`. They are throwaway files kept out of the repository, and every file they write goes to `<out>/`. The runner:
+  - signs in;
+  - records every item (`GET /api/v1/items`);
+  - checks that none of the sample's 192 distinct SKUs is there;
+  - presses "Use items_messy.csv", then "Import 155, skip 45", then "Import 155 items";
+  - reads the Result step;
+  - downloads "45 not imported";
+  - reads the stored items again;
+  - takes the import back;
+  - compares the ids and values with the start.
+
+  The reconciliation reads the source file by its own rows: the file has a blank line at row 123, so the app's row numbers are the file's, not a count of records.
+- **Local, fresh database, Dana in Example Works (test).** First from an empty start. Then from a start of 25 items, imported from `items_clean.csv`, so the take-back had others to leave alone. Both times:
+  - Result: Not imported 45, Imported 155, Already there 0, All 200;
+  - 155 new items, each SKU the source's;
+  - "Take back 155 items";
+  - the end equal to the start, ids and values (missing 0, extra 0, changed 0; 25 items the second time).
+- **Staging, "Acceptance (test)", 2026-11-29T17:24Z, staging at `c91cca53` (Deploy run 46286505568), unchanged through the run:**
+  - Signed in as Acceptance Admin, admin.
+  - Start: 0 items, none of the sample's SKUs.
+  - Result: Not imported 45, Imported 155, Already there 0, All 200. Stored: 155 items.
+  - Reconciled with the source by row: the 45 not imported are 45 distinct rows, each with a reason, each SKU the source's. The 155 stored are exactly the other 155 rows' SKUs, with their names. 155 + 45 = 200.
+  - "Take back 155 items". On screen: "Took back items_messy.csv, Acceptance Admin", the toast "Took back 155 items from items_messy.csv", and the tabs Taken back 155, Not imported 45, Imported 0, Already there 0, All 200.
+  - End: 0 items; missing 0, extra 0, changed 0.
+- **For the run.** The organization now holds one import, taken back, in its history. Its inventory is empty again, and the run compares inventories, not histories.
 
 ## Choices and evidence
 

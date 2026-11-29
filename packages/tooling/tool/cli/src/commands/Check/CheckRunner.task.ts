@@ -3,11 +3,14 @@
  *
  * @packageDocumentation
  */
+import * as Formatter from "effect/Formatter"
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Str from "effect/String"
 import * as O from "effect/Option"
 import * as Effect from "effect/Effect"
+import type * as PlatformError from "effect/PlatformError"
+import type * as Scope from "effect/Scope"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
@@ -16,7 +19,13 @@ import { CheckFinding, CheckRunFailed } from "./CheckSummary.schema.ts"
 import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
 
 /** Runs turbo, retaining exactly its exit code even when the summary cannot be read. */
-export const checkRun = Effect.fn("Check.run")(function* (args: ReadonlyArray<string>) {
+export const checkRun = Effect.fn("Check.run")(function* (
+  args: ReadonlyArray<string>
+): Effect.fn.Return<
+  void,
+  RepoError | CheckRunFailed | PlatformError.PlatformError,
+  Repo | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+> {
   const repo = yield* Repo
   const command = A.head(args)
   if (O.isNone(command))
@@ -61,7 +70,9 @@ export const checkRun = Effect.fn("Check.run")(function* (args: ReadonlyArray<st
       )
     )
     .pipe(
-      Effect.mapError((cause) => RepoError.make({ path: "turbo", message: `turbo could not be run: ${String(cause)}` }))
+      Effect.mapError((cause) =>
+        RepoError.make({ path: "turbo", message: `turbo could not be run: ${Formatter.format(cause)}` })
+      )
     )
   const code = yield* handle.exitCode
   const after = yield* checkRuns().pipe(

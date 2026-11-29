@@ -1,8 +1,9 @@
 /**
- * `check affects`: which changes select the two-reviewer job (goals/repository-acceptance, step 4). On a small graph,
- * then on this repository's own workspaces with the subjects the CI job passes, read from `.github/workflows/ci.yml`,
- * so a subject renamed in one place and not the other fails here: a change to the review, to where a draft is kept,
- * to sign-in and to a package they depend on two steps down selects it; a change to the ontology or the docs does not.
+ * `check affects`: which changes reach a set of workspaces. On a small graph, then on this repository's own
+ * workspaces with the subjects of the two-reviewer job (goals/repository-acceptance, step 4), taken from the table of
+ * jobs `check profile` answers from, which is what the CI job asks: a change to the review, to where a draft is
+ * kept, to sign-in and to a package they depend on two steps down selects it; a change to the ontology or the docs
+ * does not.
  *
  * @packageDocumentation
  */
@@ -17,24 +18,24 @@ import * as Command from "effect/cli/Command"
 import { rootCommand } from "@beep/repo-cli/Root"
 import * as S from "effect/Schema"
 import * as Arbitrary from "effect/Arbitrary"
-import { Manifest } from "../src/Repo.schema.ts"
+import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
-import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import {
   AffectsInput,
   AffectsMatch,
   AffectsPackage,
   AffectsVerdict,
-  affectsRun,
-  affectsSentence,
   affectsVerdict
 } from "../src/commands/Check/CheckAffects.schema.ts"
+import { workspacePackages } from "../src/commands/Check/CheckChange.task.ts"
+import { jobs } from "../src/commands/Check/CheckProfile.schema.ts"
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 
@@ -49,9 +50,8 @@ const graph = [leaf, middle, web, nested, other]
 const verdict = (changedFiles: ReadonlyArray<string>, subjects: ReadonlyArray<string> = ["@x/web"]) =>
   affectsVerdict(AffectsInput.make({ base: "1234567890abcdef", subjects, packages: graph, changedFiles }))
 
-const matchesOf = (answer: AffectsVerdict) => (AffectsVerdict.guards.Skipped(answer) ? [] : answer.matches)
-const unknownOf = (answer: AffectsVerdict) =>
-  AffectsVerdict.guards.UnknownSubjects(answer) ? answer.unknownSubjects : []
+const matchesOf = (answer: AffectsVerdict) => answer.matches
+const unknownOf = (answer: AffectsVerdict) => answer.unknownSubjects
 
 describe("check affects, on a small graph", () => {
   it.prop("AffectsPackage generates valid values", [Arbitrary.schema(AffectsPackage)], ([value]) => {
@@ -69,54 +69,58 @@ describe("check affects, on a small graph", () => {
 
   it("selects a subject's own file", () => {
     const answer = verdict(["packages/web/src/Screen.tsx"])
-    expect(affectsRun(answer)).toBe(true)
+    expect(answer.run).toBe(true)
     expect(matchesOf(answer)[0]?.why).toBe("@x/web, a subject")
   })
   it("selects a file of a workspace the subject depends on two steps down, and says so", () => {
     const answer = verdict(["packages/leaf/src/Rule.ts"])
-    expect(affectsRun(answer)).toBe(true)
+    expect(answer.run).toBe(true)
     expect(matchesOf(answer)[0]?.why).toBe("@x/leaf, which a subject depends on")
     expect(answer.reached).toEqual(["@x/web", "@x/middle", "@x/leaf"])
   })
   it("skips a workspace that depends on a subject's dependency but is not one, and a file outside every workspace", () => {
     const answer = verdict(["packages/other/src/Other.ts", "docs/guide.md"])
-    expect(affectsRun(answer)).toBe(false)
-    expect(affectsSentence(answer)).toBe(
-      "skips: none of 2 changed files since 12345678 is in the 3 workspaces it reaches or in what every install reads."
+    expect(answer.run).toBe(false)
+    expect(answer.sentence).toBe(
+      "skips: none of 2 changed files since 12345678 is in the 3 workspaces it reaches or on the always-run list."
     )
   })
   it("reads a file as the innermost workspace's: a nested workspace is not its parent folder's", () => {
-    expect(affectsRun(verdict(["packages/web/nested/src/Deep.ts"]))).toBe(false)
-    expect(affectsRun(verdict(["packages/web/nested/src/Deep.ts"], ["@x/nested"]))).toBe(true)
+    expect(verdict(["packages/web/nested/src/Deep.ts"]).run).toBe(false)
+    expect(verdict(["packages/web/nested/src/Deep.ts"], ["@x/nested"]).run).toBe(true)
   })
-  it("selects what every install reads: the lockfile, a kept package, a patch and the workflow itself", () => {
-    for (const file of ["bun.lock", "vendor/alchemy/a.tgz", "packages/patches/a.patch", ".github/workflows/ci.yml"]) {
-      expect(matchesOf(verdict([file]))[0]?.why).toMatch(/^every install reads /)
+  it("selects what every install reads: the lockfile, a kept package, a patch and bun's settings", () => {
+    for (const file of ["bun.lock", "vendor/alchemy/a.tgz", "packages/patches/a.patch", "bunfig.toml"]) {
+      expect(verdict([file]).matches[0]?.why).toMatch(/^every install reads /)
     }
-    expect(affectsRun(verdict(["vendorish/file"]))).toBe(false)
+    expect(verdict(["vendorish/file"]).run).toBe(false)
+  })
+  it("selects what decides a skip: a workspace's manifest, a workflow and the commands that answer", () => {
+    for (const file of [
+      "packages/other/package.json",
+      ".github/workflows/ci.yml",
+      ".github/workflows/deploy.yml",
+      "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts"
+    ]) {
+      expect(verdict([file]).matches[0]?.why, file).toMatch(/^a skip is decided by /)
+    }
   })
   it("runs and says why when a subject names no workspace, so a rename never turns the job off", () => {
     const answer = verdict(["packages/leaf/src/Rule.ts"], ["@x/web", "@x/renamed"])
-    expect(affectsRun(answer)).toBe(true)
+    expect(answer.run).toBe(true)
     expect(unknownOf(answer)).toEqual(["@x/renamed"])
     expect(matchesOf(answer)[0]?.file).toBe("packages/leaf/src/Rule.ts")
-    expect(affectsSentence(answer)).toContain("no workspace is named @x/renamed")
+    expect(answer.sentence).toContain("no workspace is named @x/renamed")
   })
   it("skips an empty change", () => {
-    expect(affectsRun(verdict([]))).toBe(false)
+    expect(verdict([]).run).toBe(false)
   })
 })
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
-/** The subjects the CI job passes, from the line in ci.yml that runs `check affects`. */
-const ciSubjects = Effect.fn("ciSubjects")(function* (): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  const repo = yield* Repo
-  const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
-  const line = A.findFirst(Str.split("\n")(text), (each) => Str.includes("beep check affects")(each))
-  const words = O.match(line, { onNone: () => [], onSome: (found) => Str.split(/\s+/)(Str.trim(found)) })
-  return A.filter(words, Str.startsWith("@"))
-})
+/** The subjects of the two-reviewer job, from the one table of jobs that `check profile` answers from. */
+const ciSubjects = jobs["two-reviewers"].subjects
 
 /** This repository's workspaces, as the command reads them. */
 const workspaces = Effect.fn("workspaces")(function* (): Effect.fn.Return<
@@ -124,34 +128,22 @@ const workspaces = Effect.fn("workspaces")(function* (): Effect.fn.Return<
   RepoError,
   Repo
 > {
-  const repo = yield* Repo
-  const found = yield* repo.workspaces
-  return A.flatMap(found, ({ dir, manifest }) =>
-    A.map(O.toArray(manifest.name), (name) =>
-      AffectsPackage.make({
-        name,
-        dir: repo.relative(dir, repo.root),
-        dependencies: Manifest.dependencyNames(manifest)
-      })
-    )
-  )
+  const found = yield* workspacePackages()
+  return A.map(found, ({ name, dir, dependencies }) => AffectsPackage.make({ name, dir, dependencies }))
 })
 
 layer(here)("check affects, on this repository with the CI job's subjects", (it) => {
   const decide = Effect.fn("decide")(function* (
     changedFiles: ReadonlyArray<string>
   ): Effect.fn.Return<AffectsVerdict, RepoError, Repo> {
-    const subjects = yield* ciSubjects()
     const packages = yield* workspaces()
-    return affectsVerdict(AffectsInput.make({ base: "1234567890abcdef", subjects, packages, changedFiles }))
+    return affectsVerdict(AffectsInput.make({ base: "1234567890abcdef", subjects: ciSubjects, packages, changedFiles }))
   })
 
   it.effect("names ten subjects, each a workspace here", () =>
     Effect.gen(function* () {
-      const subjects = yield* ciSubjects()
-      expect(subjects).toHaveLength(10)
-      const answer = yield* decide([])
-      expect(unknownOf(answer)).toEqual([])
+      expect(ciSubjects).toHaveLength(10)
+      expect((yield* decide([])).unknownSubjects).toEqual([])
     })
   )
   it.effect("selects a change to the review, to where a draft is kept and to sign-in", () =>
@@ -163,7 +155,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
         "packages/access/host/src/Auth.config.ts"
       ]) {
         const answer = yield* decide([file])
-        expect(affectsRun(answer), file).toBe(true)
+        expect(answer.run, file).toBe(true)
         expect(matchesOf(answer)[0]?.why, file).toMatch(/, a subject$/)
       }
     })
@@ -171,13 +163,12 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
   it.effect("selects a change to a package the subjects reach only through another", () =>
     Effect.gen(function* () {
       const answer = yield* decide(["packages/foundation/primitive/types/src/index.ts"])
-      expect(affectsRun(answer)).toBe(true)
+      expect(answer.run).toBe(true)
       expect(matchesOf(answer)[0]?.why).toBe("@beep/types, which a subject depends on")
       const packages = yield* workspaces()
-      const subjects = yield* ciSubjects()
       // Transitive: no subject names it among its own dependencies.
       const direct = A.flatMap(
-        A.filter(packages, (each) => A.contains(subjects, each.name)),
+        A.filter(packages, (each) => A.contains(ciSubjects, each.name)),
         (each: AffectsPackage): ReadonlyArray<string> => each.dependencies
       )
       expect(A.contains(direct, "@beep/types")).toBe(false)
@@ -190,7 +181,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
         "docs/verify.md",
         "goals/repository-acceptance/PLAN.md"
       ])
-      expect(affectsRun(answer), affectsSentence(answer)).toBe(false)
+      expect(answer.run, answer.sentence).toBe(false)
     })
   )
 })
@@ -198,7 +189,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
 const root = Command.runWith(rootCommand, { version: "0.0.0" })
 const runRoot = Effect.gen(function* () {
   const repo = yield* Repo
-  const services = Layer.mergeAll(Workstation.layer, Vitest.layer, GitHubLive, SessionSourcesLive).pipe(
+  const services = Layer.mergeAll(Workstation.layer, Vitest.layer, GitHubLive, SessionSourcesLive, CheckedOutLive).pipe(
     Layer.provideMerge(Repo.layer({ cwd: repo.root })),
     Layer.provideMerge(NodeServices.layer),
     Layer.provide(Digest.layerWebCrypto)

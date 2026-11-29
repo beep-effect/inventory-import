@@ -73,6 +73,11 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import { stage } from "../server/support/files.ts"
 import { upload } from "../server/support/upload.ts"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { dual } from "effect/Function"
+import type * as Cause from "effect/Cause"
+import type * as HttpClientError from "effect/http/HttpClientError"
+import type * as Scope from "effect/Scope"
 
 // A personal stage: the dev stack's guard lets only `alchemy dev` (here, the harness's `dev: true`) start one.
 const stageName = "dev_stacktest"
@@ -129,66 +134,126 @@ afterAll(
   { timeout: 120_000 }
 )
 
-const Offer = S.Struct({
-  status: S.Literal("signed-out"),
-  features: S.Struct({
-    testAccounts: S.Struct({ password: S.String, accounts: S.Array(S.Struct({ email: S.String })) })
+class Offer extends S.Opaque<Offer, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.Literal("signed-out"),
+    features: S.Struct({
+      testAccounts: S.Struct({ password: S.String, accounts: S.Array(S.Struct({ email: S.String })) })
+    })
+  }).annotate({ description: "The sign-in offer sent by the app." })
+) {}
+class SignInSecret extends S.Opaque<SignInSecret, { readonly brand: unique symbol }>()(
+  S.Struct({ attr: S.Struct({ text: S.Redacted(S.String) }) }).annotate({
+    description: "The redacted sign-in secret persisted by the stack."
   })
-})
-const SignInSecret = S.Struct({ attr: S.Struct({ text: S.Redacted(S.String) }) })
+) {}
 
 /** What the site says of a signed-in session: the member it acts as (ids only are read here). */
-const Ready = S.Struct({
-  status: S.Literal("ready"),
-  actor: S.Struct({ id: S.String, organizationId: S.String })
-})
+class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.Literal("ready"),
+    actor: S.Struct({ id: S.String, organizationId: S.String })
+  }).annotate({ description: "The signed-in member reported by the stack." })
+) {}
 
 /** The model's Worker as the stack's state records it: the address `alchemy dev` serves it on. */
-const ServedAt = S.Struct({ attr: S.Struct({ url: S.String }) })
+class ServedAt extends S.Opaque<ServedAt, { readonly brand: unique symbol }>()(
+  S.Struct({ attr: S.Struct({ url: S.String }) }).annotate({
+    description: "The persisted address where the app is served."
+  })
+) {}
 
 /** What the site says of a signed-in session, the member whole: what the in-memory run's session lookup reads. */
-const ReadyMember = S.Struct({ status: S.Literal("ready"), actor: Member })
+class ReadyMember extends S.Opaque<ReadyMember, { readonly brand: unique symbol }>()(
+  S.Struct({ status: S.Literal("ready"), actor: Member }).annotate({
+    description: "The ready member returned by the session endpoint."
+  })
+) {}
 
 /**
  * A test account signed in on the site over HTTP, as the sign-in page does: the first the page offers, or the one with
  * `email`; the `cookie` header the browser sends back from then on.
  */
-const signInAs = Effect.fnUntraced(function* (url: string, email: O.Option<string>) {
-  const http = yield* HttpClient.HttpClient
-  // Signed out, the page offers the test accounts and their password (a personal stage's are the repository's).
-  const signedOut = yield* http.get(`${url}/api/v1/identity/session`)
-  const signedOutBody = yield* signedOut.json
-  const offer = yield* S.decodeUnknownEffect(Offer)(signedOutBody)
-  const accounts = offer.features.testAccounts.accounts
-  const account = yield* Effect.fromOption(
-    O.match(email, {
-      onNone: () => A.head(accounts),
-      onSome: (wanted) => A.findFirst(accounts, (one) => one.email === wanted)
-    })
-  )
-  const signedIn = yield* http.execute(
-    HttpClientRequest.post(`${url}/api/auth/sign-in/email`).pipe(
-      HttpClientRequest.setHeader("origin", url),
-      HttpClientRequest.bodyJsonUnsafe({ email: account.email, password: offer.features.testAccounts.password })
+const signInAs: {
+  (
+    email: O.Option<string>
+  ): (
+    url: string
+  ) => Effect.Effect<
+    string,
+    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError,
+    HttpClient.HttpClient
+  >
+  (
+    url: string,
+    email: O.Option<string>
+  ): Effect.Effect<
+    string,
+    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError,
+    HttpClient.HttpClient
+  >
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    url: string,
+    email: O.Option<string>
+  ): Effect.fn.Return<
+    string,
+    HttpClientError.HttpClientError | S.SchemaError | Cause.NoSuchElementError,
+    HttpClient.HttpClient
+  > {
+    const http = yield* HttpClient.HttpClient
+    // Signed out, the page offers the test accounts and their password (a personal stage's are the repository's).
+    const signedOut = yield* http.get(`${url}/api/v1/identity/session`)
+    const signedOutBody = yield* signedOut.json
+    const offer = yield* S.decodeUnknownEffect(Offer)(signedOutBody)
+    const accounts = offer.features.testAccounts.accounts
+    const account = yield* Effect.fromOption(
+      O.match(email, {
+        onNone: () => A.head(accounts),
+        onSome: (wanted) => A.findFirst(accounts, (one) => one.email === wanted)
+      })
     )
-  )
-  return yield* Effect.fromOption(
-    O.flatMap(Headers.get(signedIn.headers, "set-cookie"), (header) => A.head(Str.split(";")(header)))
-  )
-})
+    const signedIn = yield* http.execute(
+      HttpClientRequest.post(`${url}/api/auth/sign-in/email`).pipe(
+        HttpClientRequest.setHeader("origin", url),
+        HttpClientRequest.bodyJsonUnsafe({ email: account.email, password: offer.features.testAccounts.password })
+      )
+    )
+    return yield* Effect.fromOption(
+      O.flatMap(Headers.get(signedIn.headers, "set-cookie"), (header) => A.head(Str.split(";")(header)))
+    )
+  })
+)
 
 /** The first test account signed in. */
 const signIn = (url: string) => signInAs(url, O.none())
 
 /** The member the session on `cookie` acts as, as the site says. */
-const memberOf = Effect.fnUntraced(function* (url: string, cookie: string) {
-  const http = yield* HttpClient.HttpClient
-  const response = yield* http.execute(
-    HttpClientRequest.get(`${url}/api/v1/identity/session`).pipe(HttpClientRequest.setHeader("cookie", cookie))
-  )
-  const ready = yield* Effect.flatMap(response.json, S.decodeUnknownEffect(Ready))
-  return ready.actor
-})
+const memberOf: {
+  (
+    cookie: string
+  ): (
+    url: string
+  ) => Effect.Effect<Ready["actor"], HttpClientError.HttpClientError | S.SchemaError, HttpClient.HttpClient>
+  (
+    url: string,
+    cookie: string
+  ): Effect.Effect<Ready["actor"], HttpClientError.HttpClientError | S.SchemaError, HttpClient.HttpClient>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    url: string,
+    cookie: string
+  ): Effect.fn.Return<Ready["actor"], HttpClientError.HttpClientError | S.SchemaError, HttpClient.HttpClient> {
+    const http = yield* HttpClient.HttpClient
+    const response = yield* http.execute(
+      HttpClientRequest.get(`${url}/api/v1/identity/session`).pipe(HttpClientRequest.setHeader("cookie", cookie))
+    )
+    const ready = yield* Effect.flatMap(response.json, S.decodeUnknownEffect(Ready))
+    return ready.actor
+  })
+)
 
 /** The address the model's Worker answers on under `alchemy dev`, read from the stack's state. */
 const modelWorkerUrl = Effect.gen(function* () {
@@ -205,12 +270,16 @@ const modelWorkerUrl = Effect.gen(function* () {
  * A WebSocket that sends `cookie` with its upgrade, as a browser sends the site's cookie with every request to its
  * origin: the library's live read sends no header of its own (`@alchemy.run/domain/src/Api.ts`, `protocolWebSocket`).
  */
-const socketsWithCookie = Effect.fnUntraced(function* (cookie: string) {
+const socketsWithCookie = Effect.fnUntraced(function* (
+  cookie: string
+): Effect.fn.Return<Socket.WebSocketConstructor["Service"], never, Scope.Scope> {
   return yield* socketsWith({ cookie })
 })
 
 /** A WebSocket that sends `headers` with its upgrade: the cookie, and the `Origin` a browser's page sends. */
-const socketsWith = Effect.fnUntraced(function* (headers: Record<string, string>) {
+const socketsWith = Effect.fnUntraced(function* (
+  headers: Record<string, string>
+): Effect.fn.Return<Socket.WebSocketConstructor["Service"], never, Scope.Scope> {
   const node = yield* Layer.build(NodeSocket.layerWebSocketConstructor)
   const open = Context.get(node, Socket.WebSocketConstructor)
   return Socket.WebSocketConstructor.of((address, options) =>
@@ -230,30 +299,33 @@ const sessionsOverSite = (url: string) => {
     SessionLookup,
     Effect.gen(function* () {
       const http = yield* HttpClient.HttpClient
-      return SessionLookup.of({
-        verdictOf: Effect.fn("SessionLookup.verdictOf")(function* (headers: Headers.Headers) {
-          const ready = yield* Effect.fromOption(Headers.get(headers, "cookie")).pipe(
-            Effect.flatMap((cookie) =>
-              http.execute(
-                HttpClientRequest.get(`${url}/api/v1/identity/session`).pipe(
-                  HttpClientRequest.setHeader("cookie", cookie)
-                )
+      const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
+        headers: Headers.Headers
+      ): Effect.fn.Return<SessionVerdict, NotSignedIn> {
+        const ready = yield* Effect.fromOption(Headers.get(headers, "cookie")).pipe(
+          Effect.flatMap((cookie) =>
+            http.execute(
+              HttpClientRequest.get(`${url}/api/v1/identity/session`).pipe(
+                HttpClientRequest.setHeader("cookie", cookie)
               )
-            ),
-            Effect.flatMap((response) => response.json),
-            Effect.flatMap(S.decodeUnknownEffect(ReadyMember)),
-            Effect.mapError(() => NotSignedIn.make({ reason: signInSentence }))
-          )
-          MutableHashMap.set(seen, ready.actor.id, ready.actor)
-          const at = yield* DateTime.now
-          return SessionVerdict.judged({ member: ready.actor, at, sessionEnds: O.none() })
-        }),
-        memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked) {
+            )
+          ),
+          Effect.flatMap((response) => response.json),
+          Effect.flatMap(S.decodeUnknownEffect(ReadyMember)),
+          Effect.mapError(() => NotSignedIn.make({ reason: signInSentence }))
+        )
+        MutableHashMap.set(seen, ready.actor.id, ready.actor)
+        const at = yield* DateTime.now
+        return SessionVerdict.judged({ member: ready.actor, at, sessionEnds: O.none() })
+      })
+      const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
+        function* (asked): Effect.fn.Return<O.Option<Member>, never> {
           return yield* Effect.succeed(
             O.filter(MutableHashMap.get(seen, asked.id), (member) => member.organizationId === asked.organizationId)
           )
-        })
-      })
+        }
+      )
+      return SessionLookup.of({ verdictOf, memberNow })
     })
   )
 }
@@ -392,7 +464,7 @@ test(
       [true, true, true, "accepted"]
     )
     deepStrictEqual(nobody, NotSignedIn.make({ reason: signInSentence }))
-    const lastOf = (run: typeof onObjects) => A.getSuccesses(run[0]).slice(-1)
+    const lastOf = (run: typeof onObjects) => A.takeRight(A.getSuccesses(run[0]), 1)
 
     // The site's forwarding route (host-04), as a page reaches it: the view read through `/api/model/member` with
     // the cookie and the page's own origin, at least as new as the fortieth call, the same as the memory host's.

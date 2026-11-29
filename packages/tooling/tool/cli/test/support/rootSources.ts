@@ -10,7 +10,7 @@
 import { SCHEMA_INDEX_DIRECTORY } from "../../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
 
 /** Claude Code's pull request hook and its registration. */
-export const prHookSource = ".claude/hooks/gh-pr.sh"
+export const prHookSource = ".claude/hooks/bash-guard.sh"
 export const claudeSettingsSource = ".claude/settings.json"
 
 /** The compiler profile copied by the scratch template integration suite. */

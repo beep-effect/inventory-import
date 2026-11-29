@@ -10,16 +10,9 @@ import { regionLayout } from "../parts.tsx"
 import { ReviewText } from "../ReviewText.rules.ts"
 import { TanStackTable } from "../tanstackTable.adapter.ts"
 import { isStopRow, Stop, Wanted } from "./moves.ts"
-import {
-  Action,
-  act,
-  actsOf,
-  entries as entriesOf,
-  nextKind,
-  sections as sectionsOf
-} from "@inventory/review/ReviewDraft"
-import { Entry, Step } from "@inventory/review/ReviewTypes"
-import type { RowView } from "@inventory/review/ReviewTypes"
+import { Action, act, actsOf, entries as entriesOf, nextKind, sections as sectionsOf } from "../../ReviewDraft.rules.ts"
+import { Entry, Step } from "../../ReviewRegion.schema.ts"
+import type { RowView } from "../../ReviewRegion.schema.ts"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { stringify } from "@inventory/ui/Json"
 import type { Table } from "@tanstack/react-table"
@@ -45,7 +38,7 @@ const flip = (set: HashSet.HashSet<string>, id: string): HashSet.HashSet<string>
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable ||
-    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+    A.contains(["INPUT", "TEXTAREA", "SELECT"], target.tagName) ||
     O.isSome(closest("[role=dialog], [role=alertdialog], [role=menu]")(target)))
 
 /**
@@ -106,7 +99,7 @@ export const makeRegionTable: {
       // Between the region working the rows out and the table being given them (the same change), the table still
       // holds the rows before: the order already read is kept, and `given` reads it again a moment later.
       if (core().options.data !== data) return AtomContext.previous<ReadonlyArray<RowView>>(get, A.empty)
-      return table.getPrePaginatedRowModel().rows.map((row) => row.original)
+      return A.map(table.getPrePaginatedRowModel().rows, (row) => row.original)
     })
     const visibility = Atom.readable((get): Readonly<Record<string, boolean>> => {
       const subscription = table.atoms.columnVisibility.subscribe((next) => get.setSelf(next))

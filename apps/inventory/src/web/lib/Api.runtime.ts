@@ -33,7 +33,10 @@ export type Client = HttpApiClient.ForApi<typeof Api>
 const withEarly = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
   HttpClient.transform(
     client,
-    Effect.fnUntraced(function* (response, request) {
+    Effect.fnUntraced(function* (response, request): Effect.fn.Return<
+      HttpClientResponse.HttpClientResponse,
+      HttpClientError.HttpClientError
+    > {
       if (request.method !== "GET") return yield* response
       const answer = takeEarly(Str.replace(/^https?:\/\/[^/]+/, "")(request.url))
       return yield* O.match(answer, {
@@ -48,17 +51,30 @@ const withEarly = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
     })
   )
 
-class ApiClient extends Context.Service<ApiClient, Client>()("@inventory/app/web/lib/Api.runtime/ApiClient") {
+/** The browser's client for all groups of the app's API. */
+export interface ApiClientShape extends Client {}
+
+class ApiClient extends Context.Service<ApiClient, ApiClientShape>()("@inventory/app/web/lib/Api.runtime/ApiClient") {
   static readonly layer = Layer.effect(
     ApiClient,
-    // Same origin: the browser sends the session cookie with every call, so nothing names the actor here.
-    HttpApiClient.make(Api, { transformClient: (client) => client.pipe(withEarly, ofThisPage) })
+    Effect.gen(function* () {
+      // Same origin: the browser sends the session cookie with every call, so nothing names the actor here.
+      const client = yield* HttpApiClient.make(Api, { transformClient: (client) => client.pipe(withEarly, ofThisPage) })
+      const system: ApiClientShape["system"] = client.system
+      const identity: ApiClientShape["identity"] = client.identity
+      const activity: ApiClientShape["activity"] = client.activity
+      const imports: ApiClientShape["imports"] = client.imports
+      const items: ApiClientShape["items"] = client.items
+      const people: ApiClientShape["people"] = client.people
+      const assistant: ApiClientShape["assistant"] = client.assistant
+      return ApiClient.of({ system, identity, activity, imports, items, people, assistant })
+    })
   ).pipe(Layer.provide(FetchHttpClient.layer))
 }
 
 /**
  * The browser's one runtime: the API client, each model's member client and, in development when `VITE_EFFECT_DEVTOOLS=true`, Effect DevTools
- * (`./DevTools.layer.ts`). Reading a file and restoring saved progress run here too (`browserRuntime` in `./Browser.runtime.ts`),
+ * (`./DevTools.layer.ts`). Reading a file and restoring saved progress run here too (`catalogRuntime()`, the catalog screens' binding of it),
  * so DevTools has one connection and a Cancel anywhere interrupts the fiber it started.
  */
 export const appRuntime = ManagedRuntime.make(

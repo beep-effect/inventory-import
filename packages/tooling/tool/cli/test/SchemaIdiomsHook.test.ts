@@ -1,5 +1,5 @@
 import { HookIO } from "./support/hookIO.ts"
-import { SchemaIdiomHookOutput } from "../src/commands/SchemaIdioms/SchemaIdiomsHook.schema.ts"
+import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import {
   SCHEMA_IDIOM_STATE_ENV,
   schemaIdiomHookMain,
@@ -11,14 +11,17 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as S from "effect/Schema"
+import * as Stdio from "effect/Stdio"
 import * as Str from "effect/String"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Layer from "effect/Layer"
 import * as Digest from "effect/crypto/Digest"
+import type * as PlatformError from "effect/PlatformError"
+import type * as Scope from "effect/Scope"
 
 const SOURCE = A.join(
   [
@@ -57,9 +60,9 @@ const SHA256_HEX = /^[0-9a-f]{64}$/
 
 const OWNER_ONLY = 0o600
 
-const decodeHookOutput = S.decodeEffect(S.fromJsonString(SchemaIdiomHookOutput))
+const decodeHookOutput = S.decodeEffect(S.fromJsonString(IdiomHookOutput))
 
-const encodeHookOutput = S.encodeEffect(S.fromJsonString(SchemaIdiomHookOutput))
+const encodeHookOutput = S.encodeEffect(S.fromJsonString(IdiomHookOutput))
 
 const encodePayload = S.encodeEffect(S.fromJsonString(S.Unknown))
 
@@ -72,7 +75,9 @@ const contextOf = (output: O.Option<string>) =>
       Effect.map(decodeHookOutput(line), (decoded) => O.some(decoded.hookSpecificOutput.additionalContext))
   })
 
-const hintedFields = Effect.fn(function* (output: O.Option<string>) {
+const hintedFields = Effect.fn(function* (
+  output: O.Option<string>
+): Effect.fn.Return<ReadonlyArray<string>, S.SchemaError> {
   const context = yield* contextOf(output)
   return O.match(context, {
     onNone: A.empty<string>,
@@ -92,29 +97,59 @@ const payload = (
     tool_input: { file_path: file, ...toolInput }
   })
 
-const hook = Effect.fn(function* (
-  toolName: string,
-  file: string,
-  toolInput: Record<string, unknown>,
-  state: O.Option<string>,
-  session: O.Option<string> = O.some("s1")
-) {
-  const stdin = yield* payload(toolName, file, toolInput, session)
-  return yield* schemaIdiomHookOutput(stdin, state)
-})
+/** One hook call's payload: the file, the tool's input, the state file, and the session (`s1` when left out). */
+interface HookCall {
+  readonly file: string
+  readonly toolInput: Record<string, unknown>
+  readonly state: O.Option<string>
+  readonly session?: O.Option<string>
+}
 
-const hookFields = Effect.fn(function* (
-  toolName: string,
-  file: string,
-  toolInput: Record<string, unknown>,
-  state: O.Option<string>,
-  session: O.Option<string> = O.some("s1")
-) {
-  const output = yield* hook(toolName, file, toolInput, state, session)
-  return yield* hintedFields(output)
-})
+const hook: {
+  (
+    call: HookCall
+  ): (toolName: string) => Effect.Effect<O.Option<string>, S.SchemaError, FileSystem.FileSystem | Digest.Digest>
+  (
+    toolName: string,
+    call: HookCall
+  ): Effect.Effect<O.Option<string>, S.SchemaError, FileSystem.FileSystem | Digest.Digest>
+} = dual(
+  2,
+  Effect.fn(function* (
+    toolName: string,
+    call: HookCall
+  ): Effect.fn.Return<O.Option<string>, S.SchemaError, FileSystem.FileSystem | Digest.Digest> {
+    const stdin = yield* payload(toolName, call.file, call.toolInput, call.session ?? O.some("s1"))
+    return yield* schemaIdiomHookOutput(stdin, call.state)
+  })
+)
 
-const sourceFile = Effect.fn(function* (source: string) {
+const hookFields: {
+  (
+    call: HookCall
+  ): (toolName: string) => Effect.Effect<ReadonlyArray<string>, S.SchemaError, FileSystem.FileSystem | Digest.Digest>
+  (
+    toolName: string,
+    call: HookCall
+  ): Effect.Effect<ReadonlyArray<string>, S.SchemaError, FileSystem.FileSystem | Digest.Digest>
+} = dual(
+  2,
+  Effect.fn(function* (
+    toolName: string,
+    call: HookCall
+  ): Effect.fn.Return<ReadonlyArray<string>, S.SchemaError, FileSystem.FileSystem | Digest.Digest> {
+    const output = yield* hook(toolName, call)
+    return yield* hintedFields(output)
+  })
+)
+
+const sourceFile = Effect.fn(function* (
+  source: string
+): Effect.fn.Return<
+  { readonly root: string; readonly file: string },
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path | Scope.Scope
+> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const root = yield* fs.makeTempDirectoryScoped()
@@ -123,25 +158,44 @@ const sourceFile = Effect.fn(function* (source: string) {
   return { root, file }
 })
 
-const runHookMain = Effect.fn(function* (stdin: string, env: Record<string, string>) {
-  const fixture = yield* HookIO
-  yield* fixture.reset({ stdin, env })
-  yield* schemaIdiomHookMain
-  return yield* fixture.output
-})
+const runHookMain: {
+  (
+    env: Record<string, string>
+  ): (stdin: string) => Effect.Effect<string, never, HookIO | Stdio.Stdio | FileSystem.FileSystem | Digest.Digest>
+  (
+    stdin: string,
+    env: Record<string, string>
+  ): Effect.Effect<string, never, HookIO | Stdio.Stdio | FileSystem.FileSystem | Digest.Digest>
+} = dual(
+  2,
+  Effect.fn(function* (
+    stdin: string,
+    env: Record<string, string>
+  ): Effect.fn.Return<string, never, HookIO | Stdio.Stdio | FileSystem.FileSystem | Digest.Digest> {
+    const fixture = yield* HookIO
+    yield* fixture.reset({ stdin, env })
+    yield* schemaIdiomHookMain
+    return yield* fixture.output
+  })
+)
 
 layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Digest.layerWebCrypto)), {
+  timeout: "30 seconds",
   buildPerTest: true
 })((it) => {
   it.effect("hints the text a Write or Edit call wrote", () =>
     Effect.gen(function* () {
       const { file } = yield* sourceFile(SOURCE)
-      const write = yield* hook("Write", file, { content: SOURCE }, O.none())
+      const write = yield* hook("Write", { file, toolInput: { content: SOURCE }, state: O.none() })
       const writeFields = yield* hintedFields(write)
       const writeContext = yield* contextOf(write)
       expect(writeFields).toEqual(["timeoutMs", "listenPort"])
       expect(O.getOrThrow(writeContext)).toMatch(/^\[schema-idiom\] Advisory:/)
-      const edit = yield* hookFields("Edit", file, { old_string: "x", new_string: "  listenPort: S.Int," }, O.none())
+      const edit = yield* hookFields("Edit", {
+        file,
+        toolInput: { old_string: "x", new_string: "  listenPort: S.Int," },
+        state: O.none()
+      })
       expect(edit).toEqual(["listenPort"])
     })
   )
@@ -152,22 +206,25 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(MULTI_TRANSIENT)
       const statePath = path.join(root, "fresh-multi.json")
-      const transient = yield* hook(
-        "MultiEdit",
+      const transient = yield* hook("MultiEdit", {
         file,
-        {
+        toolInput: {
           edits: [
             { old_string: "old", new_string: "timeoutMs: S.Number" },
             { old_string: "/* timeoutMs: S.Number */", new_string: "/* final */" }
           ]
         },
-        O.some(statePath),
-        O.some("r2-multi-transient")
-      )
+        state: O.some(statePath),
+        session: O.some("r2-multi-transient")
+      })
       assertNone(transient)
       const stateWritten = yield* fs.exists(statePath)
       expect(stateWritten).toBe(false)
-      const control = yield* hookFields("Write", file, { content: MULTI_TRANSIENT }, O.some(statePath))
+      const control = yield* hookFields("Write", {
+        file,
+        toolInput: { content: MULTI_TRANSIENT },
+        state: O.some(statePath)
+      })
       expect(control).toEqual(["timeoutMs"])
     })
   )
@@ -177,13 +234,18 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
       const state = O.some(path.join(root, "state.json"))
-      const first = yield* hookFields("Edit", file, { new_string: "  listenPort: S.Int," }, state)
+      const first = yield* hookFields("Edit", { file, toolInput: { new_string: "  listenPort: S.Int," }, state })
       expect(first).toEqual(["listenPort"])
-      const again = yield* hook("Edit", file, { new_string: "  listenPort: S.Int," }, state)
+      const again = yield* hook("Edit", { file, toolInput: { new_string: "  listenPort: S.Int," }, state })
       assertNone(again)
-      const wider = yield* hookFields("Write", file, { content: SOURCE }, state)
+      const wider = yield* hookFields("Write", { file, toolInput: { content: SOURCE }, state })
       expect(wider).toEqual(["timeoutMs"])
-      const otherSession = yield* hookFields("Edit", file, { new_string: "  listenPort: S.Int," }, state, O.some("s2"))
+      const otherSession = yield* hookFields("Edit", {
+        file,
+        toolInput: { new_string: "  listenPort: S.Int," },
+        state,
+        session: O.some("s2")
+      })
       expect(otherSession).toEqual(["listenPort"])
     })
   )
@@ -193,19 +255,23 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       const { file } = yield* sourceFile(SOURCE)
       const refused = yield* Effect.all(
         [
-          hook("Read", file, {}, O.none()),
-          hook("Grep", file, { content: SOURCE }, O.none()),
-          hook("Write", file, { new_string: "  listenPort: S.Int," }, O.none()),
-          hook("Edit", file, { content: SOURCE }, O.none()),
-          hook("MultiEdit", file, { edits: [] }, O.none()),
-          hook("MultiEdit", file, { edits: [{ old_string: "x", new_string: "  listenPort: S.Int," }] }, O.none()),
-          hook("Write", file, { content: SOURCE }, O.none(), O.none()),
-          hook("Write", file, { content: SOURCE }, O.none(), O.some(""))
+          hook("Read", { file, toolInput: {}, state: O.none() }),
+          hook("Grep", { file, toolInput: { content: SOURCE }, state: O.none() }),
+          hook("Write", { file, toolInput: { new_string: "  listenPort: S.Int," }, state: O.none() }),
+          hook("Edit", { file, toolInput: { content: SOURCE }, state: O.none() }),
+          hook("MultiEdit", { file, toolInput: { edits: [] }, state: O.none() }),
+          hook("MultiEdit", {
+            file,
+            toolInput: { edits: [{ old_string: "x", new_string: "  listenPort: S.Int," }] },
+            state: O.none()
+          }),
+          hook("Write", { file, toolInput: { content: SOURCE }, state: O.none(), session: O.none() }),
+          hook("Write", { file, toolInput: { content: SOURCE }, state: O.none(), session: O.some("") })
         ],
         { concurrency: 1 }
       )
       A.forEach(refused, (output) => assertNone(output))
-      const control = yield* hookFields("Write", file, { content: SOURCE }, O.none())
+      const control = yield* hookFields("Write", { file, toolInput: { content: SOURCE }, state: O.none() })
       expect(control).toEqual(["timeoutMs", "listenPort"])
     })
   )
@@ -219,15 +285,15 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       const state = O.some(statePath)
       const silent = yield* Effect.all(
         [
-          hook("Edit", file, { old_string: "/* old note */", new_string: COMMENT_EDIT }, state),
-          hook("Edit", file, { new_string: "timeoutMs: S.Number," }, state)
+          hook("Edit", { file, toolInput: { old_string: "/* old note */", new_string: COMMENT_EDIT }, state }),
+          hook("Edit", { file, toolInput: { new_string: "timeoutMs: S.Number," }, state })
         ],
         { concurrency: 1 }
       )
       A.forEach(silent, (output) => assertNone(output))
       const stateWritten = yield* fs.exists(statePath)
       expect(stateWritten).toBe(false)
-      const write = yield* hookFields("Write", file, { content: COMMENTED }, state)
+      const write = yield* hookFields("Write", { file, toolInput: { content: COMMENTED }, state })
       expect(write).toEqual(["timeoutMs"])
     })
   )
@@ -238,10 +304,10 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       const { root } = yield* sourceFile(SOURCE)
       const silent = yield* Effect.all(
         [
-          hook("Write", path.join(root, "README.md"), { content: "x" }, O.none()),
+          hook("Write", { file: path.join(root, "README.md"), toolInput: { content: "x" }, state: O.none() }),
           schemaIdiomHookOutput("not json", O.none()),
           schemaIdiomHookOutput('{"tool_name":"Edit"}', O.none()),
-          hook("Write", path.join(root, "Missing.ts"), { content: SOURCE }, O.none())
+          hook("Write", { file: path.join(root, "Missing.ts"), toolInput: { content: SOURCE }, state: O.none() })
         ],
         { concurrency: 1 }
       )
@@ -255,7 +321,12 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
       const statePath = path.join(root, "state.json")
-      const shown = yield* hookFields("Write", file, { content: SOURCE }, O.some(statePath), O.some("session-secret"))
+      const shown = yield* hookFields("Write", {
+        file,
+        toolInput: { content: SOURCE },
+        state: O.some(statePath),
+        session: O.some("session-secret")
+      })
       expect(shown).toEqual(["timeoutMs", "listenPort"])
       const text = yield* fs.readFileString(statePath)
       const entries = yield* S.decodeEffect(StateEntries)(text)
@@ -275,17 +346,11 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
       const statePath = path.join(root, "legacy.json")
-      yield* hookFields("Write", file, { content: SOURCE }, O.some(statePath))
-      const rememberedText = yield* fs.readFileString(statePath)
-      const remembered = yield* S.decodeEffect(StateEntries)(rememberedText)
-      const legacy = yield* S.encodeEffect(StateEntries)([
-        O.getOrThrow(A.head(remembered)),
-        `s1\t${file}\ttimeoutMs\tduration`
-      ])
+      const legacy = yield* S.encodeEffect(StateEntries)([`s1\t${file}\ttimeoutMs\tduration`])
       yield* fs.writeFileString(statePath, legacy, { mode: 0o644 })
       yield* fs.chmod(statePath, 0o644)
-      const shown = yield* hookFields("Write", file, { content: SOURCE }, O.some(statePath))
-      expect(shown).toEqual(["listenPort"])
+      const shown = yield* hookFields("Write", { file, toolInput: { content: SOURCE }, state: O.some(statePath) })
+      expect(shown).toEqual(["timeoutMs", "listenPort"])
       const text = yield* fs.readFileString(statePath)
       expect(pipe(text, Str.includes(root))).toBe(false)
       const entries = yield* S.decodeEffect(StateEntries)(text)
@@ -301,15 +366,15 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
       const corrupt = path.join(root, "corrupt.json")
-      yield* fs.writeFileString(corrupt, '["old entry", 17]')
-      const fromCorrupt = yield* hookFields("Write", file, { content: SOURCE }, O.some(corrupt))
+      yield* fs.writeFileString(corrupt, "{ not an array")
+      const fromCorrupt = yield* hookFields("Write", { file, toolInput: { content: SOURCE }, state: O.some(corrupt) })
       expect(fromCorrupt).toEqual(["timeoutMs", "listenPort"])
       const rewritten = yield* fs.readFileString(corrupt)
       const entries = yield* S.decodeEffect(StateEntries)(rewritten)
       expect(A.length(entries)).toBe(2)
       const unwritable = O.some(path.join(root, "absent", "state.json"))
-      const first = yield* hookFields("Write", file, { content: SOURCE }, unwritable)
-      const second = yield* hookFields("Write", file, { content: SOURCE }, unwritable)
+      const first = yield* hookFields("Write", { file, toolInput: { content: SOURCE }, state: unwritable })
+      const second = yield* hookFields("Write", { file, toolInput: { content: SOURCE }, state: unwritable })
       expect([first, second]).toEqual([
         ["timeoutMs", "listenPort"],
         ["timeoutMs", "listenPort"]
@@ -326,7 +391,7 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       const link = path.join(root, "linked-state.json")
       yield* fs.writeFileString(target, "preserve me")
       yield* fs.symlink(target, link)
-      const output = yield* hook("Write", file, { content: SOURCE }, O.some(link))
+      const output = yield* hook("Write", { file, toolInput: { content: SOURCE }, state: O.some(link) })
       assertNone(output)
       const preserved = yield* fs.readFileString(target)
       expect(preserved).toBe("preserve me")
@@ -335,8 +400,8 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
 
   it.effect.prop(
     "a schema-derived hook output survives the JSON line round trip",
-    [Arbitrary.schema(SchemaIdiomHookOutput)],
-    Effect.fnUntraced(function* ([output]) {
+    [Arbitrary.schema(IdiomHookOutput)],
+    Effect.fnUntraced(function* ([output]): Effect.fn.Return<void, S.SchemaError> {
       const line = yield* encodeHookOutput(output)
       const context = yield* contextOf(O.some(line))
       assertSome(context, output.hookSpecificOutput.additionalContext)

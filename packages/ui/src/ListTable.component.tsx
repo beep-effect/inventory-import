@@ -6,30 +6,31 @@
  * @packageDocumentation
  */
 import { unsafeAssert } from "@beep/unsafe-assert"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as A from "effect/Array"
-import { createColumnHelper } from "@tanstack/react-table"
-import type { ColumnDef, FilterFn, RowData } from "@tanstack/react-table"
+import * as Order from "effect/Order"
 import * as Str from "effect/String"
+import { createColumnHelper } from "@tanstack/react-table"
+import type { ColumnDef, RowData } from "@tanstack/react-table"
 import * as Atom from "effect/reactivity/Atom"
-import type { ReactNode } from "react"
-import { TableSearch } from "@inventory/ui/TableSearch"
-import { Button } from "@inventory/ui/components/button"
-import { DataTable } from "@inventory/ui/components/data-table/data-table"
-import { DataTableCards } from "@inventory/ui/components/data-table/data-table-cards"
-import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"
-import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-import { DataTablePagination } from "@inventory/ui/components/data-table/data-table-pagination"
-import { DataTableToolbar } from "@inventory/ui/components/data-table/data-table-toolbar"
-import type { ColumnSelectOption } from "@inventory/ui/components/data-table/data-table-types"
-import { useDataTable } from "@inventory/ui/hooks/use-data-table"
+import type * as React from "react"
+import { TableSearch } from "./TableSearch.component.tsx"
+import { Button } from "./components/button.tsx"
+import { DataTable } from "./components/data-table/data-table.tsx"
+import { DataTableCards } from "./components/data-table/data-table-cards.tsx"
+import { DataTableColumnHeader } from "./components/data-table/data-table-column-header.tsx"
+import { createDataTableConfig } from "./components/data-table/data-table-config.ts"
+import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
+import { DataTablePagination } from "./components/data-table/data-table-pagination.tsx"
+import { DataTableToolbar } from "./components/data-table/data-table-toolbar.tsx"
+import type { ColumnSelectOption } from "./components/data-table/data-table-types.ts"
+import { useDataTable } from "./hooks/use-data-table.ts"
 import { useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
-import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
+import { contentWidth, isNarrow } from "./ContentWidth.atoms.ts"
+import { everyWord } from "./internal/ListSearch.rules.ts"
 
 /** One column of a held list. The first column is the record's name: semibold, and the card's heading on a phone. */
 export type ListColumn<Row> = {
@@ -44,7 +45,7 @@ export type ListColumn<Row> = {
    */
   readonly value: O.Option<(row: Row) => string | number>
   /** What the cell shows. Left out, the value as text. */
-  readonly cell: O.Option<(row: Row) => ReactNode>
+  readonly cell: O.Option<(row: Row) => React.ReactNode>
   /** Shown on hover. Left out, a cell that is plain text shows its own text: the column may be too narrow for it. */
   readonly title: O.Option<(row: Row) => string>
   /** True when this row has nothing in this column: a phone card then leaves the line out. */
@@ -74,32 +75,6 @@ const leastFlexible = 160
  * The search box's rule for a held list: every word typed, in any order, is somewhere in the row's visible columns
  * that are searched, ignoring case. "rule cost" finds a cost decided by a rule.
  */
-const SearchKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase())).annotate({
-  description: "Case-insensitive list search comparison key."
-})
-const readSearchKey = S.decodeOption(SearchKey)
-
-const everyWord = <Row extends RowData>(...args: Parameters<FilterFn<DataTableFeatures, Row>>): boolean => {
-  const [row, _columnId, filterValue] = args
-  const words = O.map(readSearchKey(typeof filterValue === "string" ? filterValue : ""), (text) =>
-    text.split(/\s+/).filter(Str.isNonEmpty)
-  )
-  if (O.exists(words, A.isReadonlyArrayEmpty)) return true
-  // The row's text is put together each time it is asked for, and nothing of it is kept: these lists are held whole
-  // and are short (the server sends at most a few thousand rows), and the table keeps each cell's value itself.
-  const found = readSearchKey(
-    row.table
-      .getVisibleLeafColumns()
-      .filter((column) => column.getCanGlobalFilter())
-      .map((column) => {
-        const value = row.getValue(column.id)
-        return typeof value === "string" || typeof value === "number" ? String(value) : ""
-      })
-      .join(" ")
-  )
-  return O.exists(words, (words) => O.exists(found, (found) => words.every((word) => found.includes(word))))
-}
-
 /** Every value a column has in these rows, with how many rows have it, for its quick filter. */
 const optionsOf = <Row,>(rows: ReadonlyArray<Row>, value: (row: Row) => string | number): ColumnSelectOption[] => {
   const counts: Record<string, number> = {}
@@ -107,9 +82,15 @@ const optionsOf = <Row,>(rows: ReadonlyArray<Row>, value: (row: Row) => string |
     const text = String(value(row))
     counts[text] = O.match(R.get(counts, text), { onNone: () => 1, onSome: (count) => count + 1 })
   }
-  return Object.entries(counts)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([text, count]) => ({ label: Str.isEmpty(text) ? "Not set" : text, value: text, count }))
+  const byLabel = Order.mapInput(
+    Order.make<string>((a, b) => Str.localeCompare(b)(a)),
+    ([text]: [string, number]) => text
+  )
+  return A.map(A.sort(R.toEntries(counts), byLabel), ([text, count]) => ({
+    label: Str.isEmpty(text) ? "Not set" : text,
+    value: text,
+    count
+  }))
 }
 
 type ListInput<Row extends RowData> = {
@@ -137,7 +118,7 @@ const makeList = <Row extends RowData>(input: ListInput<Row>) => {
   // follow the page's state) keep the table's order, its filters and its page.
   const shape = Atom.withEquality(
     Atom.map(input.columns, (columns) =>
-      columns.map((column) => ({
+      A.map(columns, (column) => ({
         id: column.id,
         sorts: O.isSome(column.value) && column.sortable !== false,
         facet: O.isSome(column.value) && column.facet === true
@@ -145,15 +126,15 @@ const makeList = <Row extends RowData>(input: ListInput<Row>) => {
     ),
     (before, next) =>
       before.length === next.length &&
-      before.every((entry, index) => {
+      A.every(before, (entry, index) => {
         const other = next[index]
         return entry.id === other?.id && entry.sorts === other.sorts && entry.facet === other.facet
       })
   )
   const config = Atom.map(shape, (columns) =>
     createDataTableConfig({
-      columns: Object.fromEntries(
-        columns.map((column) => [
+      columns: R.fromEntries(
+        A.map(columns, (column) => [
           column.id,
           {
             ...(column.sorts ? {} : { enableSorting: false }),
@@ -199,7 +180,7 @@ const makeList = <Row extends RowData>(input: ListInput<Row>) => {
           const content = show(row.original)
           const hover = O.orElse(
             O.map(column.title, (title) => title(row.original)),
-            () => O.liftPredicate(content, (content): content is string => typeof content === "string")
+            () => O.liftPredicate(content, P.isString)
           )
           // The record's name, first, in semibold; numbers at the right in tabular figures.
           const face =
@@ -243,7 +224,7 @@ type ListTableProps<Row extends RowData> = {
   readonly rows: Atom.Atom<ReadonlyArray<Row>>
   readonly rowKey: (row: Row) => string
   /** Shown in place of rows when the list has none at all. */
-  readonly empty: ReactNode
+  readonly empty: React.ReactNode
   /** The search box's label and placeholder ("Search people"). */
   readonly searchLabel: string
   /** The widest the table's column of the page can be, in pixels, when it sits in a narrow column of its own. */
@@ -281,7 +262,10 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
     "ListScope was created from this ListTable<Row> columns; React context erases the shared row generic."
   )
   const pinnedStart = A.map(A.take(columns, 1), (column) => column.id)
-  const ends = columns.filter((column) => column.end === true).map((column) => column.id)
+  const ends = A.map(
+    A.filter(columns, (column) => column.end === true),
+    (column) => column.id
+  )
   const { table } = useDataTable({
     mode: "client",
     data: A.fromIterable(rows),
@@ -293,7 +277,7 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
     initialState: { columnPinning: { start: pinnedStart, end: ends } }
   })
 
-  const searched = typeof table.state.globalFilter === "string" ? table.state.globalFilter : ""
+  const searched = P.isString(table.state.globalFilter) ? table.state.globalFilter : ""
   const showAll = () => {
     table.resetColumnFilters(true)
     table.resetGlobalFilter(true)
@@ -313,7 +297,10 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
   const toolbar = A.isReadonlyArrayEmpty(rows) ? null : (
     <DataTableToolbar
       table={table}
-      quick={columns.filter((column) => column.facet === true).map((column) => column.id)}
+      quick={A.map(
+        A.filter(columns, (column) => column.facet === true),
+        (column) => column.id
+      )}
       search={
         <TableSearch
           table={table}
@@ -328,7 +315,7 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
   )
 
   if (narrow) {
-    const blanks = Object.fromEntries(columns.map((column) => [column.id, column.blank]))
+    const blanks = R.fromEntries(A.map(columns, (column) => [column.id, column.blank]))
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         {A.isReadonlyArrayEmpty(rows) ? null : <div className="px-3 pb-2">{toolbar}</div>}
@@ -336,7 +323,7 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
           table={table}
           label={props.caption}
           empty={empty}
-          blank={(columnId, row) => (Object.hasOwn(blanks, columnId) ? blanks[columnId]?.(row) === true : false)}
+          blank={(columnId, row) => (R.has(blanks, columnId) ? blanks[columnId]?.(row) === true : false)}
         />
         {paged ? (
           <div className="px-4 py-2">

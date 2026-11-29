@@ -21,36 +21,37 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { Session } from "../src/Actor/Session.middleware.ts"
 import { CatalogApi } from "../src/Catalog.api.ts"
-import { Catalog } from "../src/Catalog.model.ts"
-import { AlreadyStaged } from "../src/Import/commands/StageImport.command.ts"
-import { NotClosed } from "../src/Import/commands/ReopenImport.command.ts"
-import { NotImported } from "../src/Import/commands/TakeBackImport.command.ts"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import {
   ImportNotFound,
   MatchedSince,
   NoImportThere,
   NotPermitted,
   ReviewMovedOn
-} from "../src/Import/Import.rejection.ts"
-import { ItemNotFound } from "../src/Item/Item.rejection.ts"
+} from "@inventory/catalog-domain/Import/Import.rejection"
+import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
-import { NotYourStep } from "../src/Review/Review.rejection.ts"
-import { noLevel } from "../src/values/Level.value.ts"
+import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
+import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
-const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const priya: Actor = Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() })
 // An admin of the second organization: a role is no key to another organization's imports.
-const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() }
+const elena: Actor = Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
 
 /** The client of `CatalogApi`, as a caller holds it. */
 type Client = Context.Service.Shape<typeof CatalogApi.Client>
@@ -210,7 +211,16 @@ const hosted = Effect.gen(function* () {
  * Sends every case as `caller`, after `ana` staged the import, and gives each one's answer and how many events were
  * committed once `ana` had staged and once every case had been sent.
  */
-const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>) {
+const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Effect.fn.Return<
+  {
+    readonly answers: Record<string, unknown>
+    readonly items: Record<string, unknown>
+    readonly staged: number
+    readonly after: number
+  },
+  Effect.Error<ReturnType<Client["StageImport"]>>,
+  Scope.Scope
+> {
   const { clientAs, control } = yield* hosted
   const asAna = yield* clientAs(sessionAs(ana))
   yield* asAna.StageImport({ importId, rows: 3, columns: columnsByHeading })
@@ -258,7 +268,7 @@ const named = (said: unknown): string =>
  * The reads the Api serves whose cases are a file of their own, through the member's Api, where a viewer reads and is
  * not refused: `ImportStatus.api.test.ts`. A read served later with no test of its own still fails here by name.
  */
-const readsHeldElsewhere = ["ImportStatus"]
+const readsHeldElsewhere = ["ImportStatus", "ImportActs"]
 
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {

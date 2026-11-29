@@ -9,16 +9,17 @@
 import { CountStart, FacetStart } from "./internal/CountStart.schema.ts"
 import { ReviewText } from "./internal/ReviewText.rules.ts"
 import { AtomContext } from "./internal/atomContext.adapter.ts"
-import { TotalCells } from "@inventory/review/ReviewDraft"
+import { TotalCells } from "./ReviewDraft.rules.ts"
 import { refCallback } from "./internal/browser.ts"
-import { CellMark } from "@inventory/review/ReviewTypes"
-import type { Act, Entry } from "@inventory/review/ReviewTypes"
+import { CellMark } from "./ReviewRegion.schema.ts"
+import type { Act, Entry } from "./ReviewRegion.schema.ts"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import { createColumnHelper } from "@tanstack/react-table"
 import type { Table } from "@tanstack/react-table"
-import * as A from "effect/Array"
 import * as Str from "effect/String"
-import { dual, identity } from "effect/Function"
+import * as A from "effect/Array"
+import * as Order from "effect/Order"
+import { dual, identity, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -41,7 +42,7 @@ import {
   visible,
   waitingGroups,
   workList
-} from "@inventory/review/ReviewDraft"
+} from "./ReviewDraft.rules.ts"
 import type {
   Counts,
   FilterId,
@@ -53,10 +54,10 @@ import type {
   ReviewState,
   ReviewWords,
   RowView
-} from "@inventory/review/ReviewTypes"
-import type { RowAction } from "@inventory/review/ReviewTypes"
-import type { Action } from "@inventory/review/ReviewDraft"
-import { reviewWords } from "@inventory/review/ReviewWords"
+} from "./ReviewRegion.schema.ts"
+import type { RowAction } from "./ReviewRegion.schema.ts"
+import type { Action } from "./ReviewDraft.rules.ts"
+import { reviewWords } from "./ReviewWords.data.ts"
 import { Density, density } from "./Density.atoms.ts"
 import { regionLayout } from "./internal/parts.tsx"
 import type { Layout } from "./internal/parts.tsx"
@@ -155,7 +156,7 @@ const col = createColumnHelper<DataTableFeatures, RowView>()
 /** The table's column definitions for the caller's columns: the first is the record's own and cannot be hidden. */
 const defsOf = (columns: ReadonlyArray<ReviewColumn>) =>
   col.columns(
-    columns.map((column, index) =>
+    A.map(columns, (column, index) =>
       col.accessor((view) => O.match(TotalCells.text(view.cells, column.id), { onNone: () => "", onSome: identity }), {
         id: column.id,
         header: column.label,
@@ -233,7 +234,7 @@ const facetsOf = (
   views: ReadonlyArray<RowView>,
   list: ReadonlyArray<RowView>
 ): ReadonlyArray<Facet> =>
-  facetColumns.map((column) => {
+  A.map(facetColumns, (column) => {
     // Spellings that differ only by spaces around them or by capitals ("Packaging" and "packaging") read the
     // same: one choice that holds both, named by the spelling most rows have.
     const found = MutableHashMap.empty<
@@ -271,21 +272,32 @@ const facetsOf = (
         MutableHashMap.set(found, key, { ...entry, n: entry.n + 1 })
       })
     }
-    const options = [...found]
-      .map(([key, entry]) => ({
+    const options = pipe(
+      A.fromIterable(found),
+      A.map(([key, entry]) => ({
         key,
         label: A.reduce(
-          Object.entries(entry.spellings).sort((a, b) => b[1] - a[1]),
+          A.sort(
+            R.toEntries(entry.spellings),
+            Order.mapInput(Order.flip(Order.Number), ([, count]) => count)
+          ),
           key,
           (label, [spelling], at) => (at === 0 ? spelling : label)
         ),
         values: [...entry.values],
         n: entry.n
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }))
+      })),
+      A.sort(
+        Order.mapInput(
+          (a: string, b: string) => Str.localeCompare(b, [], { sensitivity: "base" })(a),
+          (option: { readonly label: string }) => option.label
+        )
+      )
+    )
     // A choice whose value is no longer in the file (the person fixed the last row that had it) is dropped.
-    const picked = O.match(R.get(facetPicked, column.id), { onNone: A.empty<string>, onSome: identity }).filter((key) =>
-      MutableHashMap.has(found, key)
+    const picked = A.filter(
+      O.match(R.get(facetPicked, column.id), { onNone: A.empty<string>, onSome: identity }),
+      (key) => MutableHashMap.has(found, key)
     )
     return { column, options, picked }
   })
@@ -298,7 +310,7 @@ const makeRegion: {
   const { problemKinds } = input
   const fixable = Atom.map(problemKinds, fixableBy)
   const rejects = Atom.map(input.ruleFixes, (how) => how === "apply")
-  const kinds = Atom.map(problemKinds, (now) => HashMap.fromIterable(now.map((entry) => [entry.id, entry] as const)))
+  const kinds = Atom.map(problemKinds, (now) => HashMap.fromIterable(A.map(now, (entry) => [entry.id, entry] as const)))
   const words = Atom.map(input.words, reviewWords)
   const id = input.id
 
@@ -356,8 +368,8 @@ const makeRegion: {
   const seenKinds: Atom.Atom<HashSet.HashSet<string>> = Atom.readable((get) => {
     const now = get(counts)
     const before = AtomContext.previous(get, () => HashSet.empty<string>())
-    const more = get(problemKinds).filter((entry) => kindCount(now, entry.id) > 0 && !HashSet.has(before, entry.id))
-    return A.isReadonlyArrayEmpty(more) ? before : more.reduce((seen, entry) => HashSet.add(seen, entry.id), before)
+    const more = A.filter(get(problemKinds), (entry) => kindCount(now, entry.id) > 0 && !HashSet.has(before, entry.id))
+    return A.isReadonlyArrayEmpty(more) ? before : A.reduce(more, before, (seen, entry) => HashSet.add(seen, entry.id))
   })
   const work = Atom.readable((get) =>
     workList({ counts: get(counts), problemKinds: get(problemKinds), seen: get(seenKinds) })
@@ -382,17 +394,17 @@ const makeRegion: {
   const columnDefs = Atom.map(input.columns, defsOf)
   // The columns hidden until the person turns them on, as the table is first drawn; later columns do not change it.
   const hiddenAtFirst = Atom.readable((get) => ({
-    columnVisibility: Object.fromEntries(
-      get
-        .once(input.columns)
-        .filter((column) => column.hidden === true)
-        .map((column) => [column.id, false])
+    columnVisibility: R.fromEntries(
+      A.map(
+        A.filter(get.once(input.columns), (column) => column.hidden === true),
+        (column) => [column.id, false]
+      )
     )
   }))
   // -- The Filter panel: for each facet column, the values the file has, as the person reads them. Two spellings
   // that differ only by spaces around them ("Serialized" and "Serialized ") read the same, so they are one choice
   // that shows both. `n` counts rows in the view that is showing (Needs you, Ready, All).
-  const facetColumns = Atom.map(input.columns, (columns) => columns.filter((column) => column.facet === true))
+  const facetColumns = Atom.map(input.columns, (columns) => A.filter(columns, (column) => column.facet === true))
   const facets = Atom.readable((get) => facetsOf(get(facetColumns), get(facetPicked), get(views), get(list)))
   // The ticked choices filter the rows here, before the table is given them: for each facet with a choice ticked,
   // the file's values behind the ticked choices (two spellings of one choice both count).
@@ -432,7 +444,7 @@ const makeRegion: {
         ? A.getSomes(A.map(rows, (view) => O.flatMap(view.problem, (problem) => problem.column)))
         : now === "auto"
           ? // The fixes made for the person are what this view is about: their cells stay in the row.
-            rows.flatMap((view) => Object.keys(view.marks).filter((column) => isCellMarkApplied(view.marks[column])))
+            A.flatMap(rows, (view) => A.filter(R.keys(view.marks), (column) => isCellMarkApplied(view.marks[column])))
           : []
     )
   })

@@ -34,7 +34,7 @@ import {
   VitestReport
 } from "../src/commands/Mutants/Mutants.schema.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
-import type { VitestAnswer } from "../src/commands/Mutants/Vitest.service.ts"
+import type { VitestAnswer, VitestShape } from "../src/commands/Mutants/Vitest.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -214,9 +214,9 @@ const standIn = (
   repo: Repo["Service"],
   seen: MutableRef.MutableRef<Seen>,
   answer: Answer = asVitestDoes
-): Vitest["Service"] => ({
+): VitestShape => ({
   missing: Effect.succeedNone,
-  run: Effect.fn("standIn.run")(function* (request) {
+  run: Effect.fn("standIn.run")(function* (request): Effect.fn.Return<VitestAnswer, RepoError> {
     const proofText = yield* repo.text(repo.join(request.copy, proofFile))
     MutableRef.update(seen, (s) => ({
       copies: [...s.copies, repo.relative(request.copy, repo.root)],
@@ -385,7 +385,7 @@ mutantTests("beep mutants <package>", (it) => {
           "out: sell-negative                        rule         #s  same        NeverNegative (Sell violated)",
           "out: sell-label                           story        #s  same        Shop: a sale is labelled sold"
         ])
-        expect(result.lines.slice(0, 3)).toEqual([
+        expect(A.take(result.lines, 3)).toEqual([
           "out: class:   rule 1, story 1",
           "out: trial:   rule 1, story 1",
           "out:   Shop           2 mutants  rule   1  proof   0  story   1  neither 0  timeout 0  test time      # s  longest     # s"
@@ -484,8 +484,8 @@ mutantTests("beep mutants <package>", (it) => {
       tree,
       Effect.gen(function* () {
         const repo = yield* Repo
-        const expected = RepoError.make({ path: "node", message: "node could not be run" })
-        const breaking: Vitest["Service"] = {
+        const expected = RepoError.make({ path: "vitest", message: "test runner failed" })
+        const breaking: VitestShape = {
           missing: Effect.succeedNone,
           run: () => Effect.fail(expected)
         }

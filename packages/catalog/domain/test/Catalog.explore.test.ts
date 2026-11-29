@@ -20,9 +20,11 @@ import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
 import * as O from "effect/Option"
 import { CatalogApi } from "../src/Catalog.api.ts"
-import { Catalog } from "../src/Catalog.model.ts"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 
 /** How many commands deep every sequence goes, as in `Catalog.verify.test.ts`: an undo takes three to reach. */
 const DEPTH = 3
@@ -31,7 +33,7 @@ const DEPTH = 3
 const WALKS = 5000
 
 /** The day since 1970, which picks the night's walks; `EXPLORE_SEED` picks a night's again. */
-const seedOfTheDay = Effect.fnUntraced(function* () {
+const seedOfTheDay = Effect.fnUntraced(function* (): Effect.fn.Return<number, Config.ConfigError> {
   const now = yield* Clock.currentTimeMillis
   return yield* Config.Int("EXPLORE_SEED").pipe(Config.withDefault(Math.floor(now / 86_400_000)))
 }, Effect.orDie)
@@ -40,7 +42,7 @@ const seedOfTheDay = Effect.fnUntraced(function* () {
 layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (it) => {
   it.effect(
     "no walk of the night breaks a rule over every import, row and group, and every command is reached",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Explore.ExploreError, FileSystem.FileSystem | Path.Path> {
       const seed = yield* seedOfTheDay()
       yield* Effect.log(`Explore seed ${seed}`)
       const report = yield* Explore.report(Catalog, {

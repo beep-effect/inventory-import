@@ -9,11 +9,12 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import type * as Fiber from "effect/Fiber"
+import { dual } from "effect/Function"
 import type * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Schedule from "effect/Schedule"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import { RequestId } from "@inventory/kernel/Ids"
-import { isTransient } from "@inventory/client/SayError"
+import { isTransient } from "./SayError.rules.ts"
 
 /** Runs one program against the API as a Promise, for what runs outside an atom; a typed API error rejects as itself. */
 export type Call<Client> = <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Promise<A>
@@ -33,10 +34,10 @@ export interface Api<Client> {
  * The helpers for one client, run on `runtime`, which must provide `tag`. The app calls it once for the whole
  * contract; a web package calls it with its own tag over the same runtime.
  */
-export const makeApi = <Client, R>(
-  runtime: ManagedRuntime.ManagedRuntime<R, never>,
-  tag: Context.Key<R, Client>
-): Api<Client> => {
+export const makeApi: {
+  <Client, R>(tag: Context.Key<R, Client>): (runtime: ManagedRuntime.ManagedRuntime<R, never>) => Api<Client>
+  <Client, R>(runtime: ManagedRuntime.ManagedRuntime<R, never>, tag: Context.Key<R, Client>): Api<Client>
+} = dual(2, <Client, R>(runtime: ManagedRuntime.ManagedRuntime<R, never>, tag: Context.Key<R, Client>): Api<Client> => {
   const run = <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.flatMap(tag, use)
   // A failure rejects the promise as the squashed cause (`runPromise`): a typed API error as itself.
   const call: Call<Client> = (use) => runtime.runPromise(run(use))
@@ -54,7 +55,7 @@ export const makeApi = <Client, R>(
       ),
     fork: (use) => runtime.runFork(run(use))
   }
-}
+})
 
 /**
  * A key for one thing the person does: make it once per click of a write button (or per Confirm), and send the same

@@ -20,6 +20,7 @@ import {
   unsafeAssertionsLedger,
   unsafeAssertFile
 } from "../src/commands/Laws/Assertions.check.ts"
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -32,7 +33,9 @@ const ledgerPath = "packages/x/ledger.json"
 const ledgerOf = (files: ReadonlyArray<string>) => json(R.fromEntries(A.map(files, (file) => [file, 1] as const)))
 
 /** The law, in a repository whose main holds what `inTree` wrote, with `after` written on the branch. */
-const inRepository = Effect.fn("inRepository")(function* (after: Tree = {}) {
+const inRepository = Effect.fn("inRepository")(function* (
+  after: Tree = {}
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   yield* onMain()
   yield* Effect.forEach(R.toEntries(after), ([file, text]) => repo.write(repo.join(repo.root, file), text), {

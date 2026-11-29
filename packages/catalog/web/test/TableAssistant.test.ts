@@ -12,15 +12,15 @@ import { provideMember } from "@inventory/client/MemberAtoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
-import { conversationKey, emptyConversation, writeConversation } from "../src/Conversation.state.ts"
-import { keptColumns } from "../src/ItemsPage.screen.tsx"
+import { conversationKey, emptyConversation, writeConversation } from "@inventory/catalog-web/Conversation"
+import { keptColumns } from "@inventory/catalog-web/ItemsPage"
 import {
   askingFrom,
   assistantPresent,
   assistantScreen,
   stillAsked,
   useTableView
-} from "../src/TableAssistant.screen.tsx"
+} from "@inventory/catalog-web/TableAssistant"
 
 // The page's module asks how wide the window is when it is first read: a desk-wide page with no sidebar cookie.
 vi.hoisted(() => {

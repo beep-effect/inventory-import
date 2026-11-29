@@ -15,9 +15,10 @@ import { vi } from "vitest"
 import { AlreadyImported, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { draftOf } from "../src/Draft.atoms.ts"
-import { emptyDraft, startAgain } from "../src/Draft.state.ts"
-import type { Draft, Side } from "../src/Draft.state.ts"
-import { importTable, openImports, openWorkbook, removeImport } from "../src/Imports.atoms.ts"
+import { Side, emptyDraft, startAgain } from "../src/Draft.state.ts"
+import type { Draft } from "../src/Draft.state.ts"
+import { importTable, openImports, openWorkbook, removeImport } from "@inventory/catalog-web/Imports"
+import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { importNo, registryWith, viewAt } from "./support/catalog.ts"
 
 // Removing reads the browser's address (it leaves one that names the import: `RemoveImportAddress.test.ts`); here it
@@ -110,7 +111,7 @@ describe("removing an open import", () => {
       const t = world(() => Effect.void)
       yield* settle
       // Both imports have a decision waiting in their draft, and the workbook each was read from is in the tab.
-      const side: Side = {
+      const side = Side.make({
         decision: O.none(),
         madeOn: 1,
         dates: {},
@@ -119,18 +120,18 @@ describe("removing an open import", () => {
         here: true,
         overtaken: false,
         refused: O.none()
-      }
+      })
       const waits: Draft = { ...emptyDraft, unsent: { "row-2": side } }
       const book = O.some({
         file: new File([], "a.xlsx"),
         sheets: [],
-        chosen: {
+        chosen: SheetChoice.make({
           name: "Items",
           position: 1,
           sheetCount: 1,
-          reason: "chosenByPerson" as const,
+          reason: "chosenByPerson",
           explanation: "Chosen sheet"
-        }
+        })
       })
       for (const view of [t.first, t.second]) {
         t.registry.set(draftOf(view.id), waits)

@@ -80,7 +80,7 @@ describe("vendor check", () => {
       expect(lines[0]).toMatch(
         /^err: packages\/kit\/src\/A\.ts: changed since it was vendored \(sha256 [0-9a-f]{64}\)$/
       )
-      expect(lines.slice(1)).toEqual([
+      expect(A.drop(lines, 1)).toEqual([
         "err: packages/kit/src/stray.ts: not vendored and not a local file",
         "err: packages/kit/package.json: exports differ from those recorded in vendor.json",
         "err: vendor:check failed: 3 problems"

@@ -10,14 +10,18 @@ import * as HashMap from "effect/HashMap"
 import * as Str from "effect/String"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import type { Counts, FilterId, Fix, FixGroup, RowView } from "@inventory/review/ReviewTypes"
-import type * as A from "effect/Array"
-import { identity } from "effect/Function"
-import { originText } from "./totalCells.ts"
+import type { Counts, FilterId, Fix, FixGroup, RowView } from "../../ReviewRegion.schema.ts"
+import * as A from "effect/Array"
+import * as Order from "effect/Order"
+import { dual, identity, pipe } from "effect/Function"
+import { originText } from "../schema/totalCells.ts"
 
 /** Undecided rows of one problem kind: none when the kind has no row waiting. */
-export const kindCount = (counts: Counts, kind: string): number =>
-  O.match(HashMap.get(counts.kinds, kind), { onNone: () => CountStart.make({}).value, onSome: identity })
+export const kindCount = dual<(kind: string) => (counts: Counts) => number, (counts: Counts, kind: string) => number>(
+  2,
+  (counts, kind) =>
+    O.match(HashMap.get(counts.kinds, kind), { onNone: () => CountStart.make({}).value, onSome: identity })
+)
 
 /** The rows a filter shows, in file order. A problem kind narrows the needs view only. */
 export function visible(input: {
@@ -26,10 +30,12 @@ export function visible(input: {
   readonly kind: O.Option<string>
 }): ReadonlyArray<RowView> {
   if (input.filter === "all") return input.views
-  if (input.filter === "auto") return input.views.filter((view) => O.contains(view.decided, "auto"))
+  if (input.filter === "auto") return A.filter(input.views, (view) => O.contains(view.decided, "auto"))
   // A row that must have a value typed first is listed under "cannot", though it still takes answers.
-  if (input.filter === "cannot") return input.views.filter((view) => view.status === "cannot" || view.blocked === true)
-  return input.views.filter(
+  if (input.filter === "cannot")
+    return A.filter(input.views, (view) => view.status === "cannot" || view.blocked === true)
+  return A.filter(
+    input.views,
     (view) =>
       view.status === input.filter &&
       view.blocked !== true &&
@@ -83,7 +89,11 @@ export const variantsOf = (
     if (O.isSome(seen)) MutableHashMap.set(tally, from, seen.value + 1)
     else MutableHashMap.set(tally, from, 1)
   }
-  return [...tally].map(([from, n]) => ({ from, count: n })).sort((a, b) => b.count - a.count)
+  return pipe(
+    A.fromIterable(tally),
+    A.map(([from, n]) => ({ from, count: n })),
+    A.sort(Order.mapInput(Order.flip(Order.Number), (variant: { readonly count: number }) => variant.count))
+  )
 }
 
 /**
@@ -108,8 +118,9 @@ export function waitingGroups(input: {
     if (O.isSome(seen)) seen.value.add(view.row.id, from, fix)
     else MutableHashMap.set(found, groupId, gathered({ fix, rowId: view.row.id, from }))
   }
-  return [...found]
-    .map(([id, group]) => ({
+  return pipe(
+    A.fromIterable(found),
+    A.map(([id, group]) => ({
       id,
       kind: group.fix.kind,
       column: group.fix.column,
@@ -121,17 +132,24 @@ export function waitingGroups(input: {
       variants: variantsOf(group.froms),
       rowIds: group.rowIds,
       why: group.fix.why
-    }))
-    .sort((a, b) => b.rowIds.length - a.rowIds.length)
+    })),
+    A.sort(Order.mapInput(Order.flip(Order.Number), (group: FixGroup) => group.rowIds.length))
+  )
 }
 
 /** "ea (6) · each (3)": the spellings in a group with their row counts. */
-export const variantsText = (group: FixGroup, display: (value: string) => string): string =>
-  group.variants
-    .map(
+export const variantsText = dual<
+  (display: (value: string) => string) => (group: FixGroup) => string,
+  (group: FixGroup, display: (value: string) => string) => string
+>(2, (group, display) =>
+  A.join(
+    A.map(
+      group.variants,
       (variant) => `${Str.isEmpty(variant.from) ? spellingOf(variant.from) : display(variant.from)} (${variant.count})`
-    )
-    .join(" · ")
+    ),
+    " · "
+  )
+)
 
 /**
  * A value from the file as the person can tell it apart: "empty" for nothing, and quotation marks around a value

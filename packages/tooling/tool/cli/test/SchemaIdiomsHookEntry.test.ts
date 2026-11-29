@@ -5,7 +5,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { Repo } from "../src/Repo.service.ts"
-import { SeenHintsJson } from "../src/commands/SchemaIdioms/SchemaIdiomsHook.schema.ts"
+import { IdiomSeenHints } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import { SCHEMA_IDIOM_STATE_ENV } from "../src/commands/SchemaIdioms/SchemaIdiomsHook.task.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -42,7 +42,7 @@ it.effect("the Bun entry prints its advisory once and persists the hint digest",
       const second = yield* repo.run("sh", args, options)
       expect([second.code, second.stdout, second.stderr]).toEqual([0, "", ""])
       const stored = yield* repo.text(state)
-      const digests = yield* S.decodeEffect(SeenHintsJson)(stored)
+      const digests = yield* S.decodeEffect(S.fromJsonString(IdiomSeenHints))(stored)
       expect(digests).toHaveLength(1)
       expect(A.head(digests)).toEqual(O.some(expect.stringMatching(/^[0-9a-f]{64}$/)))
     })

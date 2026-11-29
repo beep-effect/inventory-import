@@ -6,16 +6,15 @@
  * @packageDocumentation
  */
 import { HookIO } from "./support/hookIO.ts"
+import { claudeSettingsSource, prHookSource } from "./support/rootSources.ts"
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import { claudeSettingsSource, prHookSource } from "./support/rootSources.ts"
-import * as Result from "effect/Result"
-import { PrHookInput } from "../src/commands/Pr/PrHook.schema.ts"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import { CheckedOut } from "../src/commands/Pr/CheckedOut.service.ts"
 import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
 import { prHookMain, prHookOutput } from "../src/commands/Pr/PrHook.task.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -106,8 +105,16 @@ describe("what the hook says to write", () => {
   })
 })
 
-const payload = (command: string) =>
-  S.encodeResult(S.fromJsonString(PrHookInput))(PrHookInput.make({ tool_input: { command } })).pipe(Result.getOrThrow)
+const payload = (command: string) => json({ tool_name: "Bash", tool_input: { command }, session_id: "s" })
+
+const runHook = prHookMain.pipe(
+  Effect.provideService(
+    CheckedOut,
+    CheckedOut.of({
+      branchIn: () => Effect.succeedNone
+    })
+  )
+)
 
 layer(HookIO.layer, { buildPerTest: true })("the hook program", (it) => {
   it("reads Claude Code's payload and gives the refusal for its command", () => {
@@ -125,10 +132,10 @@ layer(HookIO.layer, { buildPerTest: true })("the hook program", (it) => {
     Effect.gen(function* () {
       const fixture = yield* HookIO
       yield* fixture.reset({ stdin: payload("gh pr create --fill") })
-      yield* prHookMain
+      yield* runHook
       const refusal = yield* fixture.output
       yield* fixture.reset({ stdin: payload("gh pr view 1") })
-      yield* prHookMain
+      yield* runHook
       const quiet = yield* fixture.output
       expect(Str.startsWith("Refused: a pull request's body is written with the repository's command")(refusal)).toBe(
         true
@@ -185,7 +192,7 @@ describe("the hook script, as Claude Code starts it", () => {
         const settings = yield* decodeSettings(text)
         const bash = A.filter(settings.hooks.PreToolUse, (entry) => entry.matcher === "Bash")
         expect(A.flatMap(bash, (entry) => A.map(entry.hooks, (hook) => hook.command))).toContain(
-          '"$CLAUDE_PROJECT_DIR"/.claude/hooks/gh-pr.sh'
+          '"$CLAUDE_PROJECT_DIR"/.claude/hooks/bash-guard.sh'
         )
       })
     )

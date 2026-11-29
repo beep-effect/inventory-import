@@ -60,6 +60,24 @@ export const Layer = LiteralKit([
  */
 export type Layer = typeof Layer.Type
 
+/** The encoded value of `Layer`, written out. */
+export declare namespace Layer {
+  export type Encoded =
+    | "contract"
+    | "domain"
+    | "host"
+    | "web"
+    | "kernel"
+    | "driver"
+    | "client"
+    | "review"
+    | "infra"
+    | "ontology"
+    | "tool"
+    | "app"
+    | "library"
+}
+
 /**
  * Who imports a file from another package: a layer of a context, or the app that composes the contexts.
  *
@@ -75,6 +93,11 @@ export const Importer = LiteralKit(["contract", "domain", "host", "web", "app"])
  * @category models
  */
 export type Importer = typeof Importer.Type
+
+/** The encoded value of `Importer`, written out. */
+export declare namespace Importer {
+  export type Encoded = "contract" | "domain" | "host" | "web" | "app"
+}
 
 const blockKinds = (description: string) =>
   S.Array(S.String).pipe(
@@ -138,6 +161,22 @@ export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
     beside: blockKinds("The kinds of block it may hold only when it declares the block its ending names")
   }).pipe($I.annoteSchema("Kind", { description: "One kind of file: what it declares, who holds it, who imports it" }))
 ) {}
+
+/** The encoded value of `Kind`, written out. */
+export declare namespace Kind {
+  export interface Encoded {
+    readonly declares: string
+    readonly heldBy: ReadonlyArray<Layer.Encoded>
+    readonly importedBy: ReadonlyArray<Importer.Encoded>
+    readonly exportedBy?: ReadonlyArray<Layer.Encoded>
+    readonly block?: string
+    readonly alone?: boolean
+    readonly folder?: string
+    readonly elsewhere?: { readonly [x: string]: string }
+    readonly holds?: ReadonlyArray<string>
+    readonly beside?: ReadonlyArray<string>
+  }
+}
 
 const everyone: ReadonlyArray<Importer> = ["contract", "domain", "host", "web", "app"]
 const serverSide: ReadonlyArray<Importer> = ["domain", "host", "app"]
@@ -568,6 +607,46 @@ export const Placement = S.TaggedUnion({
  * @category models
  */
 export type Placement = typeof Placement.Type
+
+/** The encoded value of `Placement`, written out, and each of its cases. */
+export declare namespace Placement {
+  export type Held = Extract<Placement, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+    }
+  }
+  export type NoEnding = Extract<Placement, { readonly _tag: "NoEnding" }>
+  export namespace NoEnding {
+    export interface Encoded {
+      readonly _tag: "NoEnding"
+    }
+  }
+  export type Unknown = Extract<Placement, { readonly _tag: "Unknown" }>
+  export namespace Unknown {
+    export interface Encoded {
+      readonly _tag: "Unknown"
+      readonly ending: string
+    }
+  }
+  export type Renamed = Extract<Placement, { readonly _tag: "Renamed" }>
+  export namespace Renamed {
+    export interface Encoded {
+      readonly _tag: "Renamed"
+      readonly ending: string
+      readonly to: string
+    }
+  }
+  export type WrongLayer = Extract<Placement, { readonly _tag: "WrongLayer" }>
+  export namespace WrongLayer {
+    export interface Encoded {
+      readonly _tag: "WrongLayer"
+      readonly ending: string
+      readonly heldBy: ReadonlyArray<Layer.Encoded>
+    }
+  }
+  export type Encoded = Held.Encoded | NoEnding.Encoded | Unknown.Encoded | Renamed.Encoded | WrongLayer.Encoded
+}
 
 /**
  * The word before a file's extension, when its name has one: `view` of `Thing.view.ts`, and of `Thing.view.mts`.

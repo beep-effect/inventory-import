@@ -1,6 +1,7 @@
 /** Schemas for name tells and the scan that reports them. @packageDocumentation */
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { SchemaWireType } from "./SchemaIdioms.schema.ts"
 
@@ -27,6 +28,11 @@ export const SchemaIdiomKind = LiteralKit([
  */
 export type SchemaIdiomKind = typeof SchemaIdiomKind.Type
 
+/** `SchemaIdiomKind` as it is written. */
+export declare namespace SchemaIdiomKind {
+  export type Encoded = "instant" | "duration" | "byte-size" | "url" | "network-address" | "port" | "version"
+}
+
 /** An Effect schema that decodes to a primitive. */
 export class SchemaPrimitiveHead extends S.Opaque<SchemaPrimitiveHead, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -40,6 +46,15 @@ export class SchemaPrimitiveHead extends S.Opaque<SchemaPrimitiveHead, { readonl
     })
   )
 ) {}
+
+/** `SchemaPrimitiveHead` as it is written. */
+export declare namespace SchemaPrimitiveHead {
+  export interface Encoded {
+    readonly name: string
+    readonly decodes: SchemaWireType.Encoded
+    readonly wire: SchemaWireType.Encoded
+  }
+}
 
 /** A field-name pattern and the Effect schemas to suggest for it. */
 export class SchemaIdiomTell extends S.Opaque<SchemaIdiomTell, { readonly brand: unique symbol }>()(
@@ -60,6 +75,17 @@ export class SchemaIdiomTell extends S.Opaque<SchemaIdiomTell, { readonly brand:
     })
   )
 ) {}
+
+/** `SchemaIdiomTell` as it is written. */
+export declare namespace SchemaIdiomTell {
+  export interface Encoded {
+    readonly kind: SchemaIdiomKind.Encoded
+    readonly readsAs: string
+    readonly namePattern: globalThis.RegExp
+    readonly decodes: readonly [SchemaWireType.Encoded, ...ReadonlyArray<SchemaWireType.Encoded>]
+    readonly shipped: readonly [string, ...ReadonlyArray<string>]
+  }
+}
 
 /** One advisory about a schema field. */
 export class SchemaIdiomHint extends S.Opaque<SchemaIdiomHint, { readonly brand: unique symbol }>()(
@@ -85,6 +111,19 @@ export class SchemaIdiomHint extends S.Opaque<SchemaIdiomHint, { readonly brand:
   )
 ) {}
 
+/** `SchemaIdiomHint` as it is written. */
+export declare namespace SchemaIdiomHint {
+  export interface Encoded {
+    readonly line: number
+    readonly field: string
+    readonly schemaIdentifier: O.Option<string>
+    readonly kind: SchemaIdiomKind.Encoded
+    readonly readsAs: string
+    readonly wire: SchemaWireType.Encoded
+    readonly shipped: readonly [string, ...ReadonlyArray<string>]
+  }
+}
+
 /** The source and optional written fragments to scan. */
 export class SchemaIdiomHintInput extends S.Opaque<SchemaIdiomHintInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -103,3 +142,12 @@ export class SchemaIdiomHintInput extends S.Opaque<SchemaIdiomHintInput, { reado
     })
   )
 ) {}
+
+/** `SchemaIdiomHintInput` as it is written. */
+export declare namespace SchemaIdiomHintInput {
+  export interface Encoded {
+    readonly file: string
+    readonly text: string
+    readonly written: O.Option<readonly [string, ...ReadonlyArray<string>]>
+  }
+}

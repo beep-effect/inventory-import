@@ -7,9 +7,6 @@
  *
  * @packageDocumentation
  */
-import * as Context from "effect/Context"
-import * as Layer from "effect/Layer"
-import * as Duration from "effect/Duration"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import { describe, expect, it, layer } from "@effect/vitest"
@@ -23,12 +20,15 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Path from "effect/Path"
+import type { PlatformError } from "effect/PlatformError"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 import {
   databaseDump,
   dumpDryRun,
   dumpTables,
+  ListedTable,
   exportMinutes,
   longestStatement,
   tablesQuery,
@@ -83,15 +83,16 @@ interface World {
   readonly onExport: Effect.Effect<void>
 }
 
-const dumpWorld = (over: Partial<World> = {}): World => ({
-  log: [],
-  yes: true,
-  state: toolAnswer({ stdout: record, stderr: "", code: 0 }),
-  tables: toolAnswer({ stdout: listedAsWrangler, stderr: "", code: 0 }),
-  ends: O.some(0),
-  onExport: Effect.void,
-  ...over
-})
+const world = (over: Partial<World> = {}) =>
+  MutableRef.make<World>({
+    log: [],
+    yes: true,
+    state: toolAnswer({ stdout: record, stderr: "", code: 0 }),
+    tables: toolAnswer({ stdout: listedAsWrangler, stderr: "", code: 0 }),
+    ends: O.some(0),
+    onExport: Effect.void,
+    ...over
+  })
 
 const said = (w: MutableRef.MutableRef<World>, entry: string) =>
   MutableRef.update(w, (now) => ({ ...now, log: [...now.log, entry] }))
@@ -101,7 +102,7 @@ const line = (command: string, args: ReadonlyArray<string>) => A.join([command, 
 /** The workstation as a dump uses it; the handed export writes `dumpText` to the path after `--output`. */
 const standIn = (w: MutableRef.MutableRef<World>, fs: FileSystem.FileSystem) =>
   Workstation.of({
-    say: Effect.fnUntraced(function* (text: string) {
+    say: Effect.fnUntraced(function* (text: string): Effect.fn.Return<MutableRef.MutableRef<World>, never> {
       return yield* Effect.sync(() => said(w, `say: ${text}`))
     }),
     ask: dual(2, (self: string, args: ReadonlyArray<string>) =>
@@ -123,7 +124,7 @@ const standIn = (w: MutableRef.MutableRef<World>, fs: FileSystem.FileSystem) =>
           return yield* O.match(w.current.ends, { onNone: () => Effect.never, onSome: Effect.succeed })
         })
     ),
-    confirm: Effect.fnUntraced(function* (question: string) {
+    confirm: Effect.fnUntraced(function* (question: string): Effect.fn.Return<boolean, never> {
       said(w, `confirm: ${question}`)
       return yield* Effect.succeed(w.current.yes)
     }),
@@ -138,45 +139,42 @@ const options = {
 }
 
 /** Runs a dump in a home folder of its own; what stopped it, and the files left in the dumps' folder. */
-export interface DumpFixtureShape {
-  readonly world: MutableRef.MutableRef<World>
+/** What a dump left: what stopped it, its home folder, the dumps' folder, the files in it and whether it is there. */
+interface Dumped {
+  readonly stopped: O.Option<string>
   readonly home: string
   readonly folder: string
+  readonly files: ReadonlyArray<string>
+  readonly there: boolean
 }
 
-class DumpFixture extends Context.Service<DumpFixture, DumpFixtureShape>()(
-  "@beep/repo-cli/test/DatabaseDump.test/DumpFixture"
-) {}
-
-const dumpFixture = Layer.effectContext(
-  Effect.gen(function* () {
+const run: {
+  (
+    over: Partial<typeof options>
+  ): (self: MutableRef.MutableRef<World>) => Effect.Effect<Dumped, PlatformError, FileSystem.FileSystem | Path.Path>
+  (
+    self: MutableRef.MutableRef<World>,
+    over: Partial<typeof options>
+  ): Effect.Effect<Dumped, PlatformError, FileSystem.FileSystem | Path.Path>
+} = dual(
+  2,
+  Effect.fn("run")(function* (
+    w: MutableRef.MutableRef<World>,
+    over: Partial<typeof options>
+  ): Effect.fn.Return<Dumped, PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const home: DumpFixtureShape["home"] = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
-    const world: DumpFixtureShape["world"] = MutableRef.make(dumpWorld())
-    const folder: DumpFixtureShape["folder"] = path.join(home, "inventory-dumps")
-    return Context.make(DumpFixture, DumpFixture.of({ world, home, folder })).pipe(
-      Context.add(Workstation, standIn(world, fs))
+    const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
+    const stopped = yield* databaseDump({ ...options, ...over, home }).pipe(
+      Effect.provideService(Workstation, standIn(w, fs)),
+      Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
     )
-  })
+    const folder = path.join(home, "inventory-dumps")
+    const there = yield* fs.exists(folder)
+    const files = there ? yield* fs.readDirectory(folder) : []
+    return { stopped, home, folder, files, there }
+  }, Effect.scoped)
 )
-
-const configureDump = (over: Partial<World> = {}) =>
-  Effect.map(DumpFixture, (fixture) => {
-    MutableRef.set(fixture.world, dumpWorld(over))
-    return fixture.world
-  })
-
-const run = Effect.fn("run")(function* (over: Partial<typeof options>) {
-  const fs = yield* FileSystem.FileSystem
-  const { home, folder } = yield* DumpFixture
-  const stopped = yield* databaseDump({ ...options, ...over, home }).pipe(
-    Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
-  )
-  const there = yield* fs.exists(folder)
-  const files = there ? yield* fs.readDirectory(folder) : []
-  return { stopped, home, folder, files, there }
-})
 
 const started = (w: MutableRef.MutableRef<World>) =>
   A.filter(w.current.log, (entry) => Str.startsWith("ask: ")(entry) || Str.startsWith("hand: ")(entry))
@@ -185,14 +183,14 @@ describe("the tables a dump names", () => {
   it("are the app's own: not the search index or its tables, SQLite's, Cloudflare's or the migrations' ledger", () => {
     expect(
       dumpTables([
-        { name: "_cf_KV", sql: O.some("CREATE TABLE _cf_KV (key TEXT)") },
-        { name: "d1_migrations", sql: O.some("CREATE TABLE d1_migrations(id INTEGER)") },
-        { name: "item", sql: O.some('CREATE TABLE "item" (id TEXT)') },
-        { name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(name)") },
-        { name: "itemSearch_data", sql: O.some("CREATE TABLE 'itemSearch_data'(id INTEGER)") },
-        { name: "itemSearchLog", sql: O.some("CREATE TABLE itemSearchLog (id TEXT)") },
-        { name: "sqlite_sequence", sql: O.none() },
-        { name: "user", sql: O.some('CREATE TABLE "user" ("id" text)') }
+        ListedTable.make({ name: "_cf_KV", sql: O.some("CREATE TABLE _cf_KV (key TEXT)") }),
+        ListedTable.make({ name: "d1_migrations", sql: O.some("CREATE TABLE d1_migrations(id INTEGER)") }),
+        ListedTable.make({ name: "item", sql: O.some('CREATE TABLE "item" (id TEXT)') }),
+        ListedTable.make({ name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(name)") }),
+        ListedTable.make({ name: "itemSearch_data", sql: O.some("CREATE TABLE 'itemSearch_data'(id INTEGER)") }),
+        ListedTable.make({ name: "itemSearchLog", sql: O.some("CREATE TABLE itemSearchLog (id TEXT)") }),
+        ListedTable.make({ name: "sqlite_sequence", sql: O.none() }),
+        ListedTable.make({ name: "user", sql: O.some('CREATE TABLE "user" ("id" text)') })
       ])
     ).toEqual(["item", "itemSearchLog", "user"])
   })
@@ -207,12 +205,11 @@ describe("the tables a dump names", () => {
   })
 })
 
-const dumpTests = layer(dumpFixture.pipe(Layer.provideMerge(NodeServices.layer)), { buildPerTest: true })
-dumpTests("a dump of a stage's database", (it) => {
+layer(NodeServices.layer)("a dump of a stage's database", (it) => {
   it.effect("a dry run says each step and starts nothing, asks nothing and makes no folder", () =>
     Effect.gen(function* () {
-      const w = yield* configureDump()
-      const result = yield* run({ dryRun: true })
+      const w = world()
+      const result = yield* run(w, { dryRun: true })
       assertNone(result.stopped)
       expect(w.current.log).toEqual(
         A.map(dumpDryRun({ ...options, dryRun: true, home: result.home }), (text) => `say: ${text}`)
@@ -227,8 +224,8 @@ dumpTests("a dump of a stage's database", (it) => {
 
   it.effect("production's database is read with production's profile", () =>
     Effect.gen(function* () {
-      const w = yield* configureDump()
-      yield* run({ stage: "prod" })
+      const w = world()
+      yield* run(w, { stage: "prod" })
       expect(A.head(started(w))).toEqual(
         O.some("ask: bunx alchemy state read inventory/prod/Database --profile inventory-production")
       )
@@ -239,17 +236,20 @@ dumpTests("a dump of a stage's database", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const w = yield* configureDump()
-      const { home, folder } = yield* DumpFixture
-      yield* databaseDump({ ...options, home })
-      const file = path.join(folder, "staging-1970-01-01T000000Z.sql")
-      const result = {
-        file,
-        files: yield* fs.readDirectory(folder),
-        folderMode: (yield* fs.stat(folder)).mode & 0o777,
-        fileMode: (yield* fs.stat(file)).mode & 0o777,
-        text: yield* fs.readFileString(file)
-      }
+      const w = world()
+      const result = yield* Effect.gen(function* () {
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
+        yield* databaseDump({ ...options, home }).pipe(Effect.provideService(Workstation, standIn(w, fs)))
+        const folder = path.join(home, "inventory-dumps")
+        const file = path.join(folder, "staging-1970-01-01T000000Z.sql")
+        return {
+          file,
+          files: yield* fs.readDirectory(folder),
+          folderMode: (yield* fs.stat(folder)).mode & 0o777,
+          fileMode: (yield* fs.stat(file)).mode & 0o777,
+          text: yield* fs.readFileString(file)
+        }
+      }).pipe(Effect.scoped)
 
       expect(A.head(w.current.log)).toEqual(
         O.some(
@@ -276,8 +276,8 @@ dumpTests("a dump of a stage's database", (it) => {
 
   it.effect("a no, which is also what no terminal answers, starts no tool and makes no folder", () =>
     Effect.gen(function* () {
-      const w = yield* configureDump({ yes: false })
-      const result = yield* run({})
+      const w = world({ yes: false })
+      const result = yield* run(w, {})
       assertSome(result.stopped, "No dump was taken: the question was answered no, or there was no terminal to ask at.")
       expect(started(w)).toEqual([])
       expect(result.there).toBe(false)
@@ -286,8 +286,8 @@ dumpTests("a dump of a stage's database", (it) => {
 
   it.effect("a name that is no stage's stops before the question", () =>
     Effect.gen(function* () {
-      const w = yield* configureDump()
-      const result = yield* run({ stage: "staging; rm -rf ~" })
+      const w = world()
+      const result = yield* run(w, { stage: "staging; rm -rf ~" })
       assertTrue(O.exists(result.stopped, Str.includes("is no stage's name")))
       expect(w.current.log).toEqual([])
     })
@@ -295,24 +295,22 @@ dumpTests("a dump of a stage's database", (it) => {
 
   it.effect("a state record that names no database, or one that cannot be read, stops before wrangler", () =>
     Effect.gen(function* () {
-      const failed = yield* configureDump({
-        state: toolAnswer({ stdout: "", stderr: "the profile was not found\n", code: 1 })
-      })
-      const first = yield* run({})
+      const failed = world({ state: toolAnswer({ stdout: "", stderr: "the profile was not found\n", code: 1 }) })
+      const first = yield* run(failed, {})
       assertSome(
         first.stopped,
         "The state store did not answer as expected. Nothing was written. It said: the profile was not found"
       )
-      expect(A.length(started(failed))).toBe(1)
-      const odd = yield* configureDump({
+      const odd = world({
         state: toolAnswer({
           stdout: json({ attr: { databaseName: "x; drop", accountId: account } }),
           stderr: "",
           code: 0
         })
       })
-      const second = yield* run({})
+      const second = yield* run(odd, {})
       assertTrue(O.exists(second.stopped, Str.includes("names no database and account this command can read")))
+      expect(A.length(started(failed))).toBe(1)
       expect(A.length(started(odd))).toBe(1)
       expect(second.there).toBe(false)
     })
@@ -320,17 +318,17 @@ dumpTests("a dump of a stage's database", (it) => {
 
   it.effect("a table list that cannot be read, or holds a name wrangler cannot be given, writes nothing", () =>
     Effect.gen(function* () {
-      yield* configureDump({ tables: toolAnswer({ stdout: "", stderr: "Not logged in.\n", code: 1 }) })
-      const first = yield* run({})
+      const refused = world({ tables: toolAnswer({ stdout: "", stderr: "Not logged in.\n", code: 1 }) })
+      const first = yield* run(refused, {})
       assertTrue(O.exists(first.stopped, Str.includes("bunx wrangler whoami")))
-      yield* configureDump({
+      const odd = world({
         tables: toolAnswer({
           stdout: json([{ results: [{ name: "item --remote", sql: "CREATE TABLE x" }] }]),
           stderr: "",
           code: 0
         })
       })
-      const second = yield* run({})
+      const second = yield* run(odd, {})
       assertSome(second.stopped, "The database lists no table this command can name to wrangler. Nothing was written.")
       expect(first.there).toBe(false)
       expect(second.there).toBe(false)
@@ -339,10 +337,10 @@ dumpTests("a dump of a stage's database", (it) => {
 
   it.effect("a successful Wrangler call with an unreadable table list starts no export", () =>
     Effect.gen(function* () {
-      const w = yield* configureDump({
+      const w = world({
         tables: toolAnswer({ stdout: json([{ results: "invalid" }]), stderr: "", code: 0 })
       })
-      const result = yield* run({})
+      const result = yield* run(w, {})
       assertSome(result.stopped, "wrangler's list of the tables could not be read. Nothing was written.")
       expect(A.some(started(w), Str.includes(" d1 export "))).toBe(false)
       expect(result.there).toBe(false)
@@ -351,8 +349,8 @@ dumpTests("a dump of a stage's database", (it) => {
 
   it.effect("an export that fails leaves no file behind", () =>
     Effect.gen(function* () {
-      yield* configureDump({ ends: O.some(1) })
-      const result = yield* run({})
+      const w = world({ ends: O.some(1) })
+      const result = yield* run(w, {})
       assertSome(result.stopped, "wrangler ended with 1 and the unfinished file was removed. No dump was taken.")
       expect(result.files).toEqual([])
     })
@@ -361,11 +359,11 @@ dumpTests("a dump of a stage's database", (it) => {
   it.effect("an export that never ends is stopped after its minutes and leaves no file behind", () =>
     Effect.gen(function* () {
       const exporting = yield* Deferred.make<void>()
-      yield* configureDump({ ends: O.none(), onExport: Deferred.succeed(exporting, undefined) })
-      const fiber = yield* Effect.forkChild(run({}))
+      const w = world({ ends: O.none(), onExport: Deferred.succeed(exporting, undefined) })
+      const fiber = yield* Effect.forkChild(run(w, {}))
       yield* Deferred.await(exporting)
       yield* Effect.yieldNow
-      yield* TestClock.adjust(Duration.minutes(exportMinutes))
+      yield* TestClock.adjust(`${exportMinutes} minutes`)
       const result = yield* Fiber.join(fiber)
       assertSome(
         result.stopped,

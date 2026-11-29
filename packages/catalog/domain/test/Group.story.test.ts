@@ -13,40 +13,40 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import { CurrentActor } from "../src/Actor/Actor.context.ts"
-import type { Actor } from "../src/Actor/Actor.context.ts"
-import { Catalog } from "../src/Catalog.model.ts"
-import * as ConfirmImport from "../src/Import/commands/ConfirmImport.command.ts"
-import * as MatchColumn from "../src/Import/commands/MatchColumn.command.ts"
-import * as ReopenImport from "../src/Import/commands/ReopenImport.command.ts"
-import * as ActCounted from "../src/Import/events/ActCounted.event.ts"
-import * as ColumnMatched from "../src/Import/events/ColumnMatched.event.ts"
-import * as GroupCounted from "../src/Import/events/GroupCounted.event.ts"
-import * as ImportConfirmed from "../src/Import/events/ImportConfirmed.event.ts"
-import * as ImportReopened from "../src/Import/events/ImportReopened.event.ts"
-import * as ImportStaged from "../src/Import/events/ImportStaged.event.ts"
-import { Import } from "../src/Import/Import.aggregate.ts"
-import { ConfirmedSince, MatchedSince, ReviewMovedOn } from "../src/Import/Import.rejection.ts"
-import * as GroupDecided from "../src/Group/events/GroupDecided.event.ts"
-import * as GroupUndone from "../src/Group/events/GroupUndone.event.ts"
-import * as DecideRow from "../src/Review/commands/DecideRow.command.ts"
-import * as DecideGroup from "../src/Review/commands/DecideGroup.command.ts"
-import * as UndoRowStep from "../src/Review/commands/UndoRowStep.command.ts"
-import * as UndoGroup from "../src/Review/commands/UndoGroup.command.ts"
-import * as RowDecided from "../src/Row/events/RowDecided.event.ts"
-import * as StepUndone from "../src/Row/events/StepUndone.event.ts"
-import { Group } from "../src/Group/Group.aggregate.ts"
-import { StepTaken } from "../src/Review/commands/DecideGroup.command.ts"
-import { DecidedSince, NoLongerThere, PutBackSince } from "../src/Review/commands/DecideRow.command.ts"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
+import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import { ConfirmedSince, MatchedSince, ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+import * as GroupUndone from "@inventory/catalog-domain/Group/events/GroupUndone.event"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
+import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
+import { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import { DecidedSince, NoLongerThere, PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import {
   DecidedBeforeTheConfirm,
   GroupedAfter,
   GroupedSince,
   NotYourStep,
   UndoneSince
-} from "../src/Review/Review.rejection.ts"
-import { noLevel } from "../src/values/Level.value.ts"
-import { Row } from "../src/Row/Row.aggregate.ts"
+} from "@inventory/catalog-domain/Review/Review.rejection"
+import { noLevel } from "@inventory/catalog-domain/values/Level.value"
+import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import { columnsByHeading, uomUnitOfMeasure, uomUoM } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
@@ -60,9 +60,9 @@ const row3 = Row.ref(`${id}/row-3`)
 const row12 = Row.ref(`${id}/row-12`)
 const row14 = Row.ref(`${id}/row-14`)
 
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
-const dana: Actor = { organizationId: "org_prairie", memberId: "dana", role: "editor", agent: O.none() }
-const carl: Actor = { organizationId: "org_prairie", memberId: "carl", role: "editor", agent: O.none() }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "dana", role: "editor", agent: O.none() })
+const carl: Actor = Actor.make({ organizationId: "org_prairie", memberId: "carl", role: "editor", agent: O.none() })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   rows: 50_000,
@@ -251,6 +251,28 @@ const undoneToNothing = (
 const counts = { created: 155, updated: 0, already: 0, notImported: 49_845 }
 const confirm = (seen: number) =>
   ConfirmImport.Command.make({ importId: id, shown: "155", plan: "155", seen, planAt: seen, ...counts })
+
+it.effect("ImportActs records a row act and both parts of a group act once before its undo", () => {
+  const rowAct = { change: 1, step: "d1", by: "ana", flags: leftOut }
+  const count = GroupCounted.Event.make({ change: 2, step: "g1", rows: 2, label: danasLabel, by: "ana", top: 2 })
+  const groupAct = groupDecided({ change: 2, rows: danasRows, count: 2, label: danasLabel })
+  const undoCount = GroupCounted.Event.make({ ...count, change: 3, label: "undo", top: 0 })
+  return story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(act({ step: rowAct.step, saw: 0, sawGroup: 0, covered: false, flags: rowAct.flags })),
+    Story.then(row12, decided(rowAct)),
+    Story.then(life, counted(rowAct)),
+    Story.when(group({ seen: 1, rows: danasRows, count: 2, label: danasLabel })),
+    Story.then(g1, groupAct),
+    Story.then(life, count),
+    Story.when(undoGroup({ undo: 2 })),
+    Story.then(life, undoCount),
+    Story.then(g1, GroupUndone.Event.make({ change: 3 })),
+    Story.streamed(ImportActs, life, counted(rowAct), groupAct, count, undoCount),
+    Story.streamed(ImportActs, life)
+  )
+})
 
 it.effect("a group of 6,000 rows is one act and one change, and a confirm has to have received it", () =>
   story(

@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { RepoError } from "./Cli.errors.ts"
+import type { RepoShape } from "./Repo.service.ts"
 
 const $I = $RepoCliId.create("Sync.rules")
 
@@ -321,3 +322,26 @@ export const renderObject =
           A.map(entries, ([name, value]) => `${indent}  "${name}": "${value}"`),
           ",\n"
         )}\n${indent}}`
+
+/** A file's text with where it is, from the root and on disk. */
+export interface SyncText {
+  readonly file: string
+  readonly absolute: string
+  readonly text: string
+}
+
+/** Build the required and optional file readers for a sync command. */
+export const syncTextReaders = (command: "ConfigSync" | "VersionSync") => (repo: RepoShape) => {
+  const read = Effect.fn(`${command}.read`)(function* (absolute: string): Effect.fn.Return<SyncText, RepoError> {
+    const text = yield* repo.text(absolute)
+    return { file: repo.relative(absolute, repo.root), absolute, text }
+  })
+  const readIfThere = Effect.fn(`${command}.readIfThere`)(function* (
+    absolute: string
+  ): Effect.fn.Return<O.Option<SyncText>, RepoError> {
+    if (!(yield* repo.exists(absolute))) return O.none()
+    const at = yield* read(absolute)
+    return O.some(at)
+  })
+  return { read, readIfThere }
+}

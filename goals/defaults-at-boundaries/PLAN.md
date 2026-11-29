@@ -24,21 +24,21 @@ Places by package on 2026-11-23, from the baseline:
 | # | Package | Places | Owner | Status |
 | --- | --- | --- | --- | --- |
 | 0 | The packet; `emptyWhenLeftOut` in `@inventory/kernel/Wire` | — | this session | done |
-| 1 | `packages/catalog/contract` (src and tests) | 41 | this session, by hand | done: `skuKey` in its own exempt file, `Item/SkuKey.rules.ts` (SPEC, question 3) |
-| 2 | `packages/catalog/model` (src and tests) | 347 | this session, by hand | done: no line of the baseline names it. The text a file cell gives the review is read in `Review/CellRules.rules.ts`; it and five files that compare words are exempt for clean-ups only (SPEC, questions 1, 2 and 4) |
-| 3 | `packages/catalog/host` | 20 | this session, by hand | done: the number filters' trim is `TypedNumberText`'s, a contract schema |
-| 4 | Agent files, `CLAUDE.md`, the skills README, `docs/patterns.md` and `docs/kit.md` examples | — | this session | done: `backend.md` has the boundary shape from `ImportStore.adapter.ts`; the README has the paths that stand in |
-| 5 | The law's new kinds (SPEC, "What the law should count") | — | a lane in `packages/tooling` | done: items 1 to 3 counted (a test's branch on an Option, Result or Exit; a literal `onNone`; an unwrapped `optionalKey`). The 74 places they named in the pilot packages and the ontology's tests are cleared but for `Cell.shown` and `Cell.formula`. Decided 2026-11-25 and in a second lane: `onNone` narrowed to data stand-ins, `getOrThrow` and `runSync` counted, `Spreadsheet.rules.ts` exempt for absence |
-| 6 | `packages/access/{contract,model,host}` | 37 | Codex lane | done in two rounds: the first cleared the law with `Result.getOrThrow` decodes and was refused. Left as on main: the session hook's null context and `undefined` result in `internal/authOptions.ts` (2 places, Better Auth's own API; an exemption candidate for row 15) |
-| 7 | `packages/kernel`, `packages/drivers/*` | 18 | Codex lane | done in two rounds: a model policy and a script's options are stated by every caller; no line of the baseline names them |
-| 8 | `packages/foundation/modeling/{csv,xlsx,vocabulary}` (our own; not the kit) | 186 | Codex lane | partly, in two lanes: 88 places cleared, 81 exempt in eleven files that read bytes and markup (decided 2026-11-26), 17 left in the two codecs and the xlsx schema files (sheet and column names compared without case; a codec's own cell reading) |
-| 9 | `packages/review` | 586 | Codex lane | partly, in four lanes (the fourth made a row's cells total; 110 places left, see the evidence below): the region's optional data are Options from `ReviewRow` to the last step of each screen (321 of 474 source places), the tests narrow with asserts (74 of 94), and the browser's reads are in `internal/browser.ts` (exempt for absence, decided 2026-11-26). Left: about 120 in source, most in `internal/ReviewGrid.tsx` (50) and `ReviewRegion.atoms.ts` (19): sparse cell lookups (`view.cells[id] ?? ""`), counters, and a component's own optional props, which stay counted (decided 2026-11-26); 20 in two test fixtures the gallery imports, which cannot use the test asserts |
-| 10 | `packages/client`, `packages/ui` (our own files) | 127 | Codex lane | partly, in three lanes: every caller states its reactivity keys, `keep`, toast lead and `sayError` fields; the browser's reads are in `client/src/Storage.browser.ts` and `ui/src/internal/browser.ts` (exempt for absence). Left: about 55, named in VERDICTS: `Effect.runSync` in `Json.codec.ts` and `Api.atoms.ts`, `ListTable`'s facet counts and search clean-ups, `SayError`'s path wording, and components' own optional props |
-| 11 | `packages/catalog/web` | 572 | Codex lane | done but for 19 places in its tests and two in source: 292 of 324 source places cleared, the editor is Closed or Open, worker messages cross encoded; five files that show or repair a reviewed cell are exempt for clean-ups and `internal/browser.ts` for absence (decided 2026-11-26). Left in source: the table hook's page count before the first read (`ItemsPage.screen.tsx`) and a ReactNode check in `ImportPage.screen.tsx` |
-| 12 | `packages/access/web` | 37 | Codex lane | done: no line of the baseline names it but the two exempt edges (`Session.atoms.ts`, `internal/authClient.ts`: the browser's and Better Auth's own APIs, decided 2026-11-26). The slug of a new organization is a schema's (`OrganizationSlugStem`), compared with the old helper on five names; not seen on screen, since sign-up is closed in development |
-| 13 | `apps/inventory` (api, server, web, tests) | 142 | Codex lane | partly: tests 95 to 4 (a first round that read `.valueOrUndefined` was refused and redone; the law now counts it), source 51 to 18. Left: the OpenAPI document's JSON (`api/v1/Document.ts`), `SameOrigin`'s header reads, and gallery pages |
-| 14 | `packages/infra` | 7 | Codex lane | done: 15 places under the new reader, all cleared; the stage plan is unchanged and no alchemy command was run. Two `onFailure: () => []` branches stay, which the law does not count |
-| 15 | Edges named in `exemptions`; three files a new feature starts from checked for the boundary shape | — | this session | done: the edges are on `exemptions` as Benjamin decided each (2026-11-25, 2026-11-26 twice): the byte readers, Better Auth's and the browser's APIs, the reviewed cell's display files, four browser-edge modules. The Items example a new feature copies (CLAUDE.md, "Adding a feature") was run through the law: `Item.read.ts`, `ItemQuery.command.ts`, `Items.handler.ts`, `ItemStore.adapter.ts` and `ItemEditor.screen.tsx` hold no counted place; `ItemsPage.screen.tsx` holds one, the page count the vendored table hook wants before the first read |
+| 1 | `packages/catalog/contract` (src and tests) | 41 | this session, by hand | done [notes](history/2026-11-29-status-notes.md) |
+| 2 | `packages/catalog/model` (src and tests) | 347 | this session, by hand | done [notes](history/2026-11-29-status-notes.md) |
+| 3 | `packages/catalog/host` | 20 | this session, by hand | done [notes](history/2026-11-29-status-notes.md) |
+| 4 | Agent files, `CLAUDE.md`, the skills README, `docs/patterns.md` and `docs/kit.md` examples | — | this session | done [notes](history/2026-11-29-status-notes.md) |
+| 5 | The law's new kinds (SPEC, "What the law should count") | — | a lane in `packages/tooling` | done [notes](history/2026-11-29-status-notes.md) |
+| 6 | `packages/access/{contract,model,host}` | 37 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
+| 7 | `packages/kernel`, `packages/drivers/*` | 18 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
+| 8 | `packages/foundation/modeling/{csv,xlsx,vocabulary}` (our own; not the kit) | 186 | Codex lane | doing [notes](history/2026-11-29-status-notes.md) |
+| 9 | `packages/review` | 586 | Codex lane | doing [notes](history/2026-11-29-status-notes.md) |
+| 10 | `packages/client`, `packages/ui` (our own files) | 127 | Codex lane | doing [notes](history/2026-11-29-status-notes.md) |
+| 11 | `packages/catalog/web` | 572 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
+| 12 | `packages/access/web` | 37 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
+| 13 | `apps/inventory` (api, server, web, tests) | 142 | Codex lane | doing [notes](history/2026-11-29-status-notes.md) |
+| 14 | `packages/infra` | 7 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
+| 15 | Edges named in `exemptions`; three files a new feature starts from checked for the boundary shape | — | this session | done [notes](history/2026-11-29-status-notes.md) |
 
 ## Where the pilot stands
 
@@ -75,7 +75,7 @@ change to a schema that the browser sends.
   `withConstructorDefault`), and a file of no bytes is its own maker (`emptyFile`) instead of `noValues` with no
   `where`.
 - **`skuKey` stays a function for now.** As a schema transformation it needs `S.decodeSync` in pure code, which the
-  type-check refuses (`schemaSync`); SPEC, open question 3.
+  type-check refuses (`schemaSync`); SPEC, question 3, answered 2026-11-23: its own file, `Item/SkuKey.rules.ts`, exempt for clean-ups.
 
 - **`emptyWhenLeftOut`** (`@inventory/kernel/Wire`): a key decoded always present, left out of the encoded form while
   it holds its empty value. The kit's `ArrayKeyDefaultEmpty` encodes the key even when empty, which would change what

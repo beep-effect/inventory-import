@@ -6,10 +6,9 @@
  */
 import { TanStackTable } from "./tanstackTable.adapter.ts"
 import { TanStackVirtual } from "./tanstackVirtual.adapter.ts"
-import { ColumnMatch } from "@inventory/review/ReviewTypes"
+import { ColumnMatch } from "../ReviewRegion.schema.ts"
 import type { Table as TanstackTable } from "@tanstack/react-table"
-import { Fragment } from "react"
-import type { ReactNode } from "react"
+import * as React from "react"
 import { useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import { density as keptDensity, RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
 import { cn } from "cn"
@@ -33,9 +32,9 @@ import {
   StickyTableHeader,
   StickyTableRow
 } from "@inventory/ui/components/sticky-table"
-import { choicesOf, rowsWord } from "@inventory/review/ReviewDraft"
-import { ReviewColumn } from "@inventory/review/ReviewTypes"
-import type { ReviewRegionProps, RowView } from "@inventory/review/ReviewTypes"
+import { choicesOf, rowsWord } from "../ReviewDraft.rules.ts"
+import { ReviewColumn } from "../ReviewRegion.schema.ts"
+import type { ReviewRegionProps, RowView } from "../ReviewRegion.schema.ts"
 import { GridScope, lineMatch, reasonColumn } from "./ReviewGrid.atoms.ts"
 import { Row } from "./GridRow.tsx"
 import { Detail, GroupRow, KindRow } from "./GridBands.tsx"
@@ -68,9 +67,9 @@ function MatchSelect(props: {
         <NativeSelectOption value="" disabled>
           Match {props.column.label}
         </NativeSelectOption>
-        {match.candidates.map((candidate) => (
+        {A.map(match.candidates, (candidate) => (
           <NativeSelectOption key={candidate.source} value={candidate.source}>
-            {candidate.source} ({candidate.samples.join(", ")})
+            {candidate.source} ({A.join(candidate.samples, ", ")})
           </NativeSelectOption>
         ))}
       </NativeSelect>
@@ -84,7 +83,7 @@ type GridProps = {
   readonly loading: boolean
   readonly caption: string
   /** One row across the table when the filter has nothing to show. */
-  readonly empty: ReactNode
+  readonly empty: React.ReactNode
   readonly onMatch: ((columnId: string, source: string) => void) | undefined
   /** The caller's own form for a value the person has to give: read when a row is drawn. */
   readonly cellEditor: O.Option<NonNullable<ReviewRegionProps["cellEditor"]>>
@@ -136,11 +135,19 @@ export function ReviewGrid(props: GridProps) {
   const span = columns.length + (showStatus ? 2 : 1)
   // The flex column is drawn without a width and takes what the others leave, so rounding never opens a gap.
   const widthOf = (id: string): number | undefined =>
-    O.contains(plan.flex, id) ? undefined : plan.shown.find((shown) => shown.id === id)?.width
+    O.contains(plan.flex, id)
+      ? undefined
+      : O.match(
+          A.findFirst(plan.shown, (shown) => shown.id === id),
+          {
+            onNone: () => undefined,
+            onSome: (shown) => shown.width
+          }
+        )
   const widths = [
     O.match(A.head(columns), { onNone: () => widthOf(""), onSome: (column) => widthOf(column.id) }),
     ...(showStatus ? [statusWidth] : []),
-    ...columns.slice(1).map((column) => widthOf(column.id)),
+    ...A.map(A.drop(columns, 1), (column) => widthOf(column.id)),
     actionsWidth
   ]
   return (
@@ -154,10 +161,10 @@ export function ReviewGrid(props: GridProps) {
       >
         <StickyTableHeader>
           <StickyTableRow aria-rowindex={1}>
-            {columns.map((column, index) => {
+            {A.map(columns, (column, index) => {
               const sortable = column.id === reasonColumn.id ? O.none() : TanStackTable.column(props.table, column.id)
               return (
-                <Fragment key={column.id}>
+                <React.Fragment key={column.id}>
                   <StickyTableColumn
                     pin={index === 0 ? "start" : undefined}
                     {...R.getSomes({ align: column.align })}
@@ -195,7 +202,7 @@ export function ReviewGrid(props: GridProps) {
                     )}
                   </StickyTableColumn>
                   {index === 0 && showStatus ? <StickyTableColumn>Status</StickyTableColumn> : null}
-                </Fragment>
+                </React.Fragment>
               )
             })}
             <StickyTableColumn pin="end">Resolve</StickyTableColumn>
@@ -203,9 +210,9 @@ export function ReviewGrid(props: GridProps) {
         </StickyTableHeader>
         <StickyTableBody>
           {props.loading ? (
-            Array.from({ length: 14 }, (_, index) => (
+            A.makeBy(14, (index) => (
               <StickyTableRow key={index}>
-                {Array.from({ length: span }, (_, at) => (
+                {A.makeBy(span, (at) => (
                   <StickyTableCell key={at}>
                     {at === span - 1 ? null : (
                       <Skeleton
@@ -227,10 +234,10 @@ export function ReviewGrid(props: GridProps) {
           ) : (
             <>
               {padTop > 0 ? <StickyTableFill span={span} height={padTop} /> : null}
-              {items.map((item) => {
+              {A.map(items, (item) => {
                 const entry = TanStackVirtual.entry(entries, item.index)
                 if (O.isNone(entry)) return null
-                return lineMatch<ReactNode>(entry.value, {
+                return lineMatch<React.ReactNode>(entry.value, {
                   Detail: ({ view }) => (
                     <StickyTableBand
                       key={`detail:${view.row.id}`}
@@ -264,7 +271,13 @@ export function ReviewGrid(props: GridProps) {
                     <GroupRow
                       key={`group:${heading.id}`}
                       group={heading}
-                      display={allColumns.find((column) => column.id === heading.column)?.display}
+                      display={O.match(
+                        A.findFirst(allColumns, (column) => column.id === heading.column),
+                        {
+                          onNone: () => undefined,
+                          onSome: (column) => column.display
+                        }
+                      )}
                       applied={applied}
                       span={span}
                       index={item.index}

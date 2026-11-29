@@ -144,16 +144,18 @@ const permitted = (drifts: ReadonlyArray<Drift>): boolean =>
  * Repairs drawn the way a plan's meet: two files and a dozen offsets, so two repairs of one file often touch the same
  * characters. Each is decoded through `Drift` and the whole through `Plan`, which decide what a plan may hold.
  */
-const Candidate = S.Struct({
-  file: S.Literals(["a.ts", "b/c.ts"]),
-  line: S.Int.check(S.isBetween({ minimum: 1, maximum: 3 })),
-  what: S.Literal("a place"),
-  found: S.Literal("x"),
-  expected: S.Literal("y"),
-  start: S.Int.check(S.isBetween({ minimum: 0, maximum: 12 })),
-  end: S.Int.check(S.isBetween({ minimum: 0, maximum: 12 })),
-  text: S.String.check(S.isMaxLength(3))
-})
+class Candidate extends S.Opaque<Candidate, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: S.Literals(["a.ts", "b/c.ts"]),
+    line: S.Int.check(S.isBetween({ minimum: 1, maximum: 3 })),
+    what: S.Literal("a place"),
+    found: S.Literal("x"),
+    expected: S.Literal("y"),
+    start: S.Int.check(S.isBetween({ minimum: 0, maximum: 12 })),
+    end: S.Int.check(S.isBetween({ minimum: 0, maximum: 12 })),
+    text: S.String.check(S.isMaxLength(3))
+  })
+) {}
 
 describe("a plan's repairs, generated from the schema", () => {
   // Every plan the schema allows writes each file inside the repository, and keeps every character of it that no

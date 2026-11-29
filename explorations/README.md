@@ -13,15 +13,18 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
   open question and keeps a Trail of dated one-liners.
 - `CAPTURE.md` (optional): append-only, Benjamin's words verbatim.
 - `research/NN-<topic>.md`: numbered reports.
-- `DECISIONS.md`: open questions first; each answered one as Question, Answer, Rationale (the options rejected and the
-  recommendation given) and Reverse.
+- `decisions/<date>-<slug>.md`: one file a decision, never numbered. Frontmatter `type: Decision`, `title` (the
+  decision in one line), `date` and `state` (`open`, `answered` or `superseded`); the body is Question, Answer,
+  Rationale (the options rejected and the recommendation given), and how to reverse it. `bun run beep decisions list
+  explorations/<slug>` prints them; no index is committed. A packet begun before 2026-11-29 also has a `DECISIONS.md`,
+  frozen: `bun run check` refuses an edit to it (merge-conflicts, "the eight existing logs are frozen").
 - `BRIEF.md`: Problem, Appetite, Sketch, Rabbit holes, No-gos and a Map (goal slugs, the first slice, "later, when
   <gate>", each part citing existing code or marked NET-NEW).
 
 ## Packets
 
-Every packet has graduated (the last, ideal-architecture, on 2026-11-29). Each stays the home of its research and
-its decisions, and each graduated packet's DECISIONS.md keeps taking the decisions its goals ask for.
+Every packet has graduated (ideal-architecture and observability on 2026-11-29). Each stays the home of its research and
+its decisions, and each graduated packet's `decisions/` folder keeps taking the decisions its goals ask for.
 
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
   packages, shipped with Alchemy. Graduated on 2026-11-29 to eighteen goals, eleven done; every step of its order of
@@ -39,11 +42,19 @@ its decisions, and each graduated packet's DECISIONS.md keeps taking the decisio
   experiments, the whole catalog model tried in the shape, and its decisions, none open. Graduated to the goal
   `module-kinds` (2026-11-27), done on 2026-11-29, and to `module-kinds-everywhere` (2026-11-28), which takes the
   structure to every package.
+- [merge-conflicts](merge-conflicts/README.md): which files conflict when pull requests meet on `main` and the
+  layout that stops it. A census of 461 merges and twelve decisions, each one file in its `decisions/` folder.
+  Graduated to the goal `merge-conflicts` (2026-11-29).
 - [fallow](fallow/README.md): how fallow's dead-code, dependency, cycle, duplication, health and changed-code
   analyses, its agent kit and its GitHub Action are adopted without duplicating the repository's own gates. Graduated
-  to the goal `fallow` (2026-11-29); its pull request 1 is merged (#138).
+  to the goal `fallow` (2026-11-29); its pull request 1 is merged (#138), and pull request 2 (#151) closes it; decision 14 is answered.
 - [repository-acceptance](repository-acceptance/README.md): the five deductions in the inventory importer review.
   Graduated to the goal `repository-acceptance`, which is being built.
+
+- [observability](observability/README.md): where Effect's Cause, Exit, S.Defect, ErrorReporter, Formatter, Logger,
+  observability and devtools modules belong in this repository's failures, logs, spans, metrics and teardown, and
+  how the practice reaches the standards, the laws and the skill. Five reports and thirty-one decisions. Graduated
+  to the goals `failures-said` and `rich-telemetry` (2026-11-29).
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.

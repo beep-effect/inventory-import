@@ -30,36 +30,32 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { CatalogApi } from "../src/Catalog.api.ts"
-import { Catalog, CatalogHandlers } from "../src/Catalog.model.ts"
+import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
-import type { DraftRowsState } from "../src/Draft/DraftStore.memory.ts"
-import { draftRowsMemory, DraftRowsMemory } from "../src/Draft/DraftStore.memory.ts"
-import { DecisionRow, DraftPlace, HistoryRow } from "../src/Draft/DraftStore.port.ts"
-import type { DraftCompared } from "../src/Draft/DraftStore.port.ts"
-import * as GroupDecided from "../src/Group/events/GroupDecided.event.ts"
-import { Group } from "../src/Group/Group.aggregate.ts"
-import * as ActCounted from "../src/Import/events/ActCounted.event.ts"
-import * as ColumnMatched from "../src/Import/events/ColumnMatched.event.ts"
-import * as GroupCounted from "../src/Import/events/GroupCounted.event.ts"
-import * as ImportStaged from "../src/Import/events/ImportStaged.event.ts"
-import { Import } from "../src/Import/Import.aggregate.ts"
-import { TakenBack } from "../src/Import/values/TakenBack.value.ts"
-import { itemRowsMemory } from "../src/Item/ItemRowStore.memory.ts"
+import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
+import type { DraftRowsState } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { draftRowsMemory, DraftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { DecisionRow, DraftPlace, HistoryRow } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import type { DraftCompared } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
+import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { columnsByHeading, unitCostListPrice } from "./columnTexts.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 import { stagedTableOf } from "./support.ts"
 
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const importStream = `Import/${id}`
-const ana: Actor = {
-  organizationId: "org_prairie",
-  memberId: "ana",
-  role: "editor",
-  agent: O.none()
-}
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
 
 // The texts as the screen writes them: a decision's flags, a group's patches and the rows that got each.
 const leftOut = '{"out":true}'
@@ -175,7 +171,12 @@ const handedOver =
   (...batches: ReadonlyArray<ReadonlyArray<DraftRowsInput>>): Effect.Effect<DraftRowsState> =>
     Effect.scoped(
       Effect.gen(function* () {
-        const built = yield* Layer.build(DraftRowsLive.pipe(Layer.provideMerge(draftRowsMemory)))
+        const built = yield* Layer.build(
+          DraftRowsLive.pipe(
+            Layer.provide(Layer.mock(ImportActs, { append: () => Effect.void })),
+            Layer.provideMerge(draftRowsMemory)
+          )
+        )
         const runtime = yield* Layer.build(RuntimeContext.phantom)
         const { ref } = Context.get(built, DraftRowsMemory)
         yield* Ref.update(ref, seeded)
@@ -221,7 +222,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
 
   it.effect("an act whose flags do not read is kept as it came and read as not made, and the batch goes on", () =>
     Effect.gen(function* () {
-      // The commands take a decision's flags as any text; this one is not a decision.
+      // Replay an event stored before the command decoded its flags.
       const unread = ofImport(counted({ change: 1, row: "row-12", by: "ana", flags: "B" }), 2)
       const after = ofImport(counted({ change: 2, row: "row-7", by: "ana", flags: leftOut }), 3)
       const state = yield* handed([ofImport(staged, 1), unread, after])

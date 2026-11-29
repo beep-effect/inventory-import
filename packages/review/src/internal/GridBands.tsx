@@ -4,14 +4,14 @@
  *
  * @packageDocumentation
  */
-import { TotalCells } from "@inventory/review/ReviewDraft"
-import { Entry } from "@inventory/review/ReviewTypes"
+import { TotalCells } from "../ReviewDraft.rules.ts"
+import { Entry } from "../ReviewRegion.schema.ts"
 import { CircleHelpIcon, SparklesIcon } from "lucide-react"
-import type { ReactNode } from "react"
+import type * as React from "react"
 import type { GroupActions } from "../ReviewRegion.atoms.ts"
 import { cn } from "cn"
-import * as HashMap from "effect/HashMap"
 import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -21,10 +21,10 @@ import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { ButtonGroup } from "@inventory/ui/components/button-group"
 import { StickyTableBand } from "@inventory/ui/components/sticky-table"
-import { choicesOf, shownWith, groupUse, inSentence, rowsWord, valueWords } from "@inventory/review/ReviewDraft"
+import { choicesOf, shownWith, groupUse, inSentence, rowsWord, valueWords } from "../ReviewDraft.rules.ts"
 import { CellValue, codeFace, EditForm, GroupChange, Overlay, Reason } from "./parts.tsx"
-import { ReviewColumn } from "@inventory/review/ReviewTypes"
-import type { FixGroup, RowView } from "@inventory/review/ReviewTypes"
+import { ReviewColumn } from "../ReviewRegion.schema.ts"
+import type { FixGroup, RowView } from "../ReviewRegion.schema.ts"
 import { actionsChrome, cellText, xsButton } from "./GridWidths.rules.ts"
 
 /** The columns with no room in the table at this width, under their row: each label and its value, change and all. */
@@ -47,7 +47,7 @@ export function Detail(props: { readonly view: RowView; readonly columns: Readon
   return (
     // Lined up with the row's name: past the expand button and the row number.
     <dl className="flex flex-wrap gap-x-8 gap-y-1.5 py-2 pl-16">
-      {props.columns.map((column) => (
+      {A.map(props.columns, (column) => (
         <div key={column.id} className="flex min-w-0 flex-col">
           <dt className="text-xs text-muted-foreground">
             {column.label}
@@ -136,7 +136,7 @@ export function GroupRow(props: {
   readonly display?: ((value: string) => string) | undefined
 }) {
   const { group } = props
-  const rowIds = group.rowIds.filter((rowId) => !HashSet.has(props.excluded, rowId))
+  const rowIds = A.filter(group.rowIds, (rowId) => !HashSet.has(props.excluded, rowId))
   const n = rowIds.length
   const choices = choicesOf(group)
   const column = O.match(HashMap.get(props.labels, group.column), {
@@ -158,7 +158,7 @@ export function GroupRow(props: {
       }}
     />
   )
-  const answers: ReactNode = props.readOnly ? null : props.applied ? (
+  const answers: React.ReactNode = props.readOnly ? null : props.applied ? (
     <Button variant="outline" size="xs" onClick={() => props.actions.revert(group.id)}>
       Undo {n} {n === 1 ? "fix" : "fixes"}
     </Button>
@@ -183,7 +183,7 @@ export function GroupRow(props: {
             aria-label={`Choose for the ${n} ticked rows`}
             orientation={present.length > 2 ? "vertical" : "horizontal"}
           >
-            {present.map((choice) => (
+            {A.map(present, (choice) => (
               <Button
                 key={choice}
                 variant="outline"
@@ -291,7 +291,11 @@ export function GroupRow(props: {
                       group.mixed === true
                         ? "Why this change?"
                         : `Why ${O.match(group.label, { onNone: () => valueWords(group, group.to), onSome: (label) => label })}?`,
-                    onSome: (present) => `Why ${present.map((choice) => valueWords(group, choice)).join(" or ")}?`
+                    onSome: (present) =>
+                      `Why ${A.join(
+                        A.map(present, (choice) => valueWords(group, choice)),
+                        " or "
+                      )}?`
                   })}
                   card
                   about="What the proposal is based on"

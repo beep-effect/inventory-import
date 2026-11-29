@@ -20,7 +20,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { draftOf } from "../src/Draft.atoms.ts"
 import { DraftEvent } from "../src/Draft.state.ts"
-import { importView, importViewShown } from "../src/Imports.atoms.ts"
+import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import {
   draftEvents,
   followDraft,
@@ -71,12 +71,13 @@ const world = (id: ImportId, network: { readonly down: boolean }, reads: boolean
   const saves: Array<Omit<SaveRequest, "madeOn">> = []
   const revision = { now: 10 }
   const stored: Record<string, SavedDecisions[string]> = {}
-  const at = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
+  const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
   const registry = registryFor({
     ...registryStart,
     endpoints: {
       imports: {
-        get: () => (reads ? Effect.sync(() => at({ revision: revision.now, decisions: { ...stored } })) : Effect.never),
+        get: () =>
+          reads ? Effect.sync(() => atRevision({ revision: revision.now, decisions: { ...stored } })) : Effect.never,
         decide: (request: { readonly payload: SaveRequest }) =>
           Effect.suspend(() => {
             const { madeOn: _madeOn, ...delta } = request.payload
@@ -92,10 +93,10 @@ const world = (id: ImportId, network: { readonly down: boolean }, reads: boolean
     },
     idleTTL: O.some(120)
   })
-  registry.set(importView(id), at({ revision: 10 }))
+  registry.set(importView(id), atRevision({ revision: 10 }))
   return {
     registry,
-    at,
+    atRevision,
     saves,
     /** The Review step is drawn: what it mounts, and the region of the epoch it is drawn at. */
     open: () => {
@@ -148,7 +149,7 @@ describe("the region beside the draft", () => {
       yield* settle
       expect([t.saves, t.region()]).toEqual([[{ over: {}, set: { "row-2": out }, clear: [] }], [["row-2"], 1]])
       // Somebody else left row 5 out.
-      t.give(t.at({ revision: 12, decisions: { "row-2": out, "row-5": out } }))
+      t.give(t.atRevision({ revision: 12, decisions: { "row-2": out, "row-5": out } }))
       yield* settle
       // The region reads both rows now, with a new history: its own state did not go on saying one.
       expect(t.region()).toEqual([["row-2", "row-5"], 0])
@@ -156,7 +157,7 @@ describe("the region beside the draft", () => {
 
       // The person's own match brings a new view too: the region follows it, and nothing is said of another screen.
       t.happened(DraftEvent.MatchStarted())
-      t.give(t.at({ revision: 13, decisions: { "row-5": out } }))
+      t.give(t.atRevision({ revision: 13, decisions: { "row-5": out } }))
       yield* settle
       t.happened(DraftEvent.MatchEnded())
       expect([t.region()[0], page.said.length]).toEqual([["row-5"], 1])
@@ -178,7 +179,7 @@ describe("the region beside the draft", () => {
       // The step is gone (the draft was let go) before anything changes: what follows is not seen by a step on screen.
       yield* settle
       // Away for less than the idle time: somebody else leaves row 5 out, and the tab's view is told.
-      t.give(t.at({ revision: 12, decisions: { "row-2": out, "row-5": out } }))
+      t.give(t.atRevision({ revision: 12, decisions: { "row-2": out, "row-5": out } }))
       yield* settle
       t.open()
       yield* settle

@@ -131,7 +131,7 @@
     // overrides, the README's table and the lockfile agree with it (`vendor/alchemy/repin.py --check`; needs
     // python3). A third of a second, so it runs every time and names no inputs.
     "//#alchemy:check": { "cache": false },
-    // The stage C ceilings of the packages with screens add up to at most 678 (`beep quality ceilings`).
+    // Every stage C ceiling adds up to at most 0: stage C ended on 2026-11-29 (`beep quality ceilings`).
     "//#ceilings:check": {
       // The CLI's source is named below; the kit it imports comes with its `transit`, as for a package's `check`.
       "dependsOn": ["@beep/repo-cli#transit"],
@@ -155,6 +155,12 @@
         "!**/dist/**",
         "!**/.wrangler/**"
       ],
+      "outputs": []
+    },
+    // Every tsconfig that compiles files is named for fallow's type-aware pass, and nothing else is (goals/fallow).
+    "//#fallow-projects:check": {
+      "dependsOn": ["@beep/repo-cli#transit"],
+      "inputs": [".fallowrc.jsonc", "**/tsconfig.json", "**/tsconfig.*.json", "packages/tooling/tool/cli/src/**"],
       "outputs": []
     },
     // Every package with screens is in both lists Tailwind reads class names from (`beep laws screens`).
@@ -249,12 +255,15 @@
       ],
       "outputs": []
     },
-    // Every Effect import from its own path under its own name (`beep laws effect-imports`,
-    // docs/standards/effect-imports.md): code, the examples in its comments, and the standing documents.
+    // Every Effect import from its own path under its own name, and every path and React import as
+    // docs/standards/imports.md writes it (`beep laws imports`, docs/standards/effect-imports.md): code, the examples
+    // in its comments, and the standing documents. A package's exports decide which name a test writes (IM-4).
     "//#imports:check": {
       "inputs": [
         "apps/**/*.{ts,tsx,mts,mjs}",
         "packages/**/*.{ts,tsx,mts,mjs}",
+        "apps/**/package.json",
+        "packages/**/package.json",
         "packages/**/vendor.json",
         "*.md",
         "docs/**/*.md",
@@ -519,6 +528,72 @@
       ],
       "outputs": []
     },
+    // Every array method preferEffectArray leaves alone is an effect/Array call (`beep laws native-arrays`).
+    "//#native-arrays:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // A cause reaches words whole, never through Cause.squash (`beep laws squash`).
+    "//#squash:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // A cause is made text by Formatter.format, never String(cause) (`beep laws cause-string`).
+    "//#cause-string:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // Every collection is Effect's, never the native Map or Set, as a value or a type (`beep laws collections`).
+    "//#collections:check": {
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return (`beep laws fn-return`).
     "//#fn-return:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
@@ -743,9 +818,16 @@
     // Every file git would commit, so its hash is the whole repository's, the scratchpad's experiments included: a
     // key in an experiment is refused like any other, and this is the one root task an edit there re-runs.
     "//#keys:check": { "outputs": [] },
+    // Every runnable thing is a command (`beep laws scripts`): it reads the name of every file git would commit, every
+    // package.json and every workflow, so, as for the key scan, every file is an input. Its ledger is compared with
+    // main's, and main is no file turbo can hash: never replayed from the cache.
+    "//#scripts:check": { "cache": false, "outputs": [] },
     "//#docs:check": {
       "dependsOn": ["@beep/repo-cli#transit"],
       "inputs": [
+        "DECISIONS.md",
+        "VERDICTS.md",
+        "decisions/**",
         "docs/**",
         "explorations/**",
         "goals/**",

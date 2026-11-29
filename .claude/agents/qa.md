@@ -74,7 +74,8 @@ ones the write-up shows; name the one or two screenshots worth that, by path.
 
 **Report.** Append a dated section to `docs/qa/QA.md`: what you did, the values step 6 returned, then a table of
 findings, most harmful first, with the exact steps, what you expected and what happened, and what the page said, in
-its own words. Then a short list of what you did not test. Your final message is that table and that list, then one last
-line the main agent passes on unchanged: "Needs the person: <a decision or a check only he can make>" or "Needs the
-person: nothing". Nothing else. No praise.
+its own words. Then a short list of what you did not test. Your final message is that table and that list, then, for a
+decision or a check only Benjamin can make, a **Needs Benjamin** block (each question with 2 to 4 options, the
+recommended one first with its reason, for the main agent to ask him with its ask tool), or the line "Nothing needs
+Benjamin." Nothing else. No praise.
 Keep the frontmatter block at the top of `QA.md` (between the `---` lines) as it is: `bun run check:full` fails without it.

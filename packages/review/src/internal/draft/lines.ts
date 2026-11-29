@@ -5,12 +5,13 @@
  *
  * @packageDocumentation
  */
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
-import { Fix } from "@inventory/review/ReviewTypes"
-import type { Counts, Entry, FixGroup, ProblemKind, QueueEntry, RowView } from "@inventory/review/ReviewTypes"
+import { Fix } from "../../ReviewRegion.schema.ts"
+import type { Counts, Entry, FixGroup, ProblemKind, QueueEntry, RowView } from "../../ReviewRegion.schema.ts"
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import { kindCount, waitingGroups } from "./groups.ts"
@@ -34,7 +35,7 @@ export function entries(input: {
   readonly applied: boolean
 }): ReadonlyArray<Entry> {
   const rows = (views: ReadonlyArray<RowView>): ReadonlyArray<Entry> =>
-    views.map((view) => ({ type: "row" as const, view }))
+    A.map(views, (view) => ({ type: "row" as const, view }))
   if (A.isReadonlyArrayEmpty(input.groups)) return rows(input.list)
   const owner = MutableHashMap.empty<string, string>()
   for (const group of input.groups) for (const rowId of group.rowIds) MutableHashMap.set(owner, rowId, group.id)
@@ -42,9 +43,9 @@ export function entries(input: {
   const out: Array<Entry> = []
   for (const group of input.groups) {
     out.push({ type: "group" as const, group, applied: input.applied === true })
-    out.push(...rows(input.list.filter((view) => O.contains(ownerOf(view), group.id))))
+    out.push(...rows(A.filter(input.list, (view) => O.contains(ownerOf(view), group.id))))
   }
-  out.push(...rows(input.list.filter((view) => !MutableHashMap.has(owner, view.row.id))))
+  out.push(...rows(A.filter(input.list, (view) => !MutableHashMap.has(owner, view.row.id))))
   return out
 }
 
@@ -61,27 +62,28 @@ export function sections(input: {
 }): ReadonlyArray<Entry> {
   const out: Array<Entry> = []
   for (const kind of input.problemKinds) {
-    const rows = input.list.filter((view) => O.exists(view.problem, (problem) => problem.kind === kind.id))
+    const rows = A.filter(input.list, (view) => O.exists(view.problem, (problem) => problem.kind === kind.id))
     if (A.isReadonlyArrayEmpty(rows)) continue
-    const groups = input.groups.filter((group) => group.kind === kind.id)
+    const groups = A.filter(input.groups, (group) => group.kind === kind.id)
     const collapsed = input.collapsed(kind, A.isReadonlyArrayNonEmpty(groups))
-    const safe = rows
-      .filter((view) =>
+    const safe = A.map(
+      A.filter(rows, (view) =>
         O.exists(
           O.flatMap(view.problem, (problem) => problem.fix),
           (fix) => A.containsWith(sameFix)(view.row.applied, fix)
         )
-      )
-      .map((view) => view.row.id)
-    out.push({ type: "kind" as const, kind, rowIds: rows.map((view) => view.row.id), safe, collapsed })
+      ),
+      (view) => view.row.id
+    )
+    out.push({ type: "kind" as const, kind, rowIds: A.map(rows, (view) => view.row.id), safe, collapsed })
     if (collapsed) continue
     const lines = entries({ applied: false, list: rows, groups })
     // The rows of no group come last. Straight after a group's rows they read as part of it ("1 row" over six),
     // so a line of their own says where the group ends.
-    const grouped = MutableHashSet.fromIterable(groups.flatMap((group) => group.rowIds))
-    const loose = rows.filter((view) => !MutableHashSet.has(grouped, view.row.id)).length
+    const grouped = MutableHashSet.fromIterable(A.flatMap(groups, (group) => group.rowIds))
+    const loose = A.length(A.filter(rows, (view) => !MutableHashSet.has(grouped, view.row.id)))
     if (A.isReadonlyArrayEmpty(groups) || loose === 0) out.push(...lines)
-    else out.push(...lines.slice(0, -loose), { type: "rest" as const, count: loose }, ...lines.slice(-loose))
+    else out.push(...A.dropRight(lines, loose), { type: "rest" as const, count: loose }, ...A.takeRight(lines, loose))
   }
   return out
 }
@@ -97,18 +99,26 @@ export function queue(input: {
   readonly blocked: boolean
 }): ReadonlyArray<QueueEntry> {
   if (input.blocked === true) {
-    return input.views
-      .filter((view) => view.status === "needs" && view.blocked === true)
-      .map((view): QueueEntry => ({ type: "row" as const, view }))
+    return A.map(
+      A.filter(input.views, (view) => view.status === "needs" && view.blocked === true),
+      (view): QueueEntry => ({ type: "row" as const, view })
+    )
   }
   const split = HashSet.fromIterable(input.split)
-  const groups = waitingGroups({ kind: O.none(), views: input.views }).filter((group) => !HashSet.has(split, group.id))
-  const covered = MutableHashSet.fromIterable(groups.flatMap((group) => group.rowIds))
+  const groups = A.filter(
+    waitingGroups({ kind: O.none(), views: input.views }),
+    (group) => !HashSet.has(split, group.id)
+  )
+  const covered = MutableHashSet.fromIterable(A.flatMap(groups, (group) => group.rowIds))
   return [
-    ...groups.map((group): QueueEntry => ({ type: "group" as const, group, applied: false })),
-    ...input.views
-      .filter((view) => view.status === "needs" && view.blocked !== true && !MutableHashSet.has(covered, view.row.id))
-      .map((view): QueueEntry => ({ type: "row" as const, view }))
+    ...A.map(groups, (group): QueueEntry => ({ type: "group" as const, group, applied: false })),
+    ...A.map(
+      A.filter(
+        input.views,
+        (view) => view.status === "needs" && view.blocked !== true && !MutableHashSet.has(covered, view.row.id)
+      ),
+      (view): QueueEntry => ({ type: "row" as const, view })
+    )
   ]
 }
 
@@ -147,7 +157,7 @@ export function workList(input: {
   readonly problemKinds: ReadonlyArray<ProblemKind>
   readonly seen: HashSet.HashSet<string>
 }): ReadonlyArray<WorkItem> {
-  return input.problemKinds.flatMap((kind) => {
+  return A.flatMap(input.problemKinds, (kind) => {
     const left = kindCount(input.counts, kind.id)
     return left > 0 || HashSet.has(input.seen, kind.id) ? [{ kind, left, done: left === 0 }] : []
   })
@@ -161,8 +171,13 @@ export function nextKind(input: {
   readonly list: ReadonlyArray<WorkItem>
   readonly from: O.Option<string>
 }): O.Option<string> {
-  const at = input.list.findIndex((item) => O.contains(input.from, item.kind.id))
-  const order = [...input.list.slice(at + 1), ...input.list.slice(0, at + 1)]
+  const order = O.match(
+    A.findFirstIndex(input.list, (item) => O.contains(input.from, item.kind.id)),
+    {
+      onNone: () => input.list,
+      onSome: (at) => A.appendAll(A.drop(input.list, at + 1), A.take(input.list, at + 1))
+    }
+  )
   return O.map(
     A.findFirst(order, (item) => item.left > 0),
     (item) => item.kind.id
@@ -173,5 +188,7 @@ export function nextKind(input: {
  * How many decisions are left: one per group of identical fixes, one per other row that needs the person. The same
  * number the phone counts its cards by, so "Decision 2 of 60" and "59 decisions left" agree.
  */
-export const decisionsLeft = (views: ReadonlyArray<RowView>, split: Iterable<string>): number =>
-  queue({ blocked: false, views, split }).length
+export const decisionsLeft = dual<
+  (split: Iterable<string>) => (views: ReadonlyArray<RowView>) => number,
+  (views: ReadonlyArray<RowView>, split: Iterable<string>) => number
+>(2, (views, split) => queue({ blocked: false, views, split }).length)

@@ -15,13 +15,15 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
 import { aggregateFailures, whatBroke } from "./proving.ts"
-import { Row } from "../src/Row/Row.aggregate.ts"
+import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 
 layer(NodeServices.layer)("Row", (it) => {
   it.effect(
     "starts in a state its schema and every invariant allow, and folds only what the two decisions record",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Row, { source: new URL("../src/Row/Row.aggregate.ts", import.meta.url) })
       const said = whatBroke(Prove.render(report))
       expect(aggregateFailures(report), said).toEqual([])

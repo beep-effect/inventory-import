@@ -21,7 +21,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack, AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftEvent } from "../src/Draft.state.ts"
-import { importView, importViewShown } from "../src/Imports.atoms.ts"
+import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import {
   confirmHeldBack,
   confirmingImport,
@@ -104,15 +104,15 @@ const world = (id: ImportId) => {
       }
     }
   })
-  const at = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
-  registry.set(importView(id), at({ revision: 10, decisions: { "row-7": kept } }))
+  const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
+  registry.set(importView(id), atRevision({ revision: 10, decisions: { "row-7": kept } }))
   registry.mount(importViewShown(id))
   registry.mount(reviewLocal(id))
   registry.mount(followDraft(id))
   const happened = (event: DraftEvent) => registry.set(draftEvents(id), event)
   return {
     registry,
-    at,
+    atRevision,
     gets,
     saves,
     confirms,
@@ -193,7 +193,10 @@ describe("a confirm", () => {
         // The newer picture: somebody else left row 5 out.
         const expectedSome3 = A.last(t.gets)
         assertTrue(O.isSome(expectedSome3), "expected A.last(t.gets)")
-        yield* Deferred.succeed(expectedSome3.value, t.at({ revision: 11, decisions: { "row-7": kept, "row-5": out } }))
+        yield* Deferred.succeed(
+          expectedSome3.value,
+          t.atRevision({ revision: 11, decisions: { "row-7": kept, "row-5": out } })
+        )
         yield* settle
         expect([t.shown(), t.heldBack(), t.confirming()]).toEqual([
           { "row-7": kept, "row-5": out },
@@ -222,7 +225,7 @@ describe("a confirm", () => {
         )
         const requiredEntry3 = A.get(t.confirms, 1)
         assertTrue(O.isSome(requiredEntry3), "expected t.confirms[1]")
-        yield* Deferred.succeed(requiredEntry3.value.answer, t.at({ revision: 12, status: "imported", result }))
+        yield* Deferred.succeed(requiredEntry3.value.answer, t.atRevision({ revision: 12, status: "imported", result }))
         yield* settle
         expect([t.held().revision, t.held().status]).toEqual([12, "imported"])
         // The draft ends on the confirmed picture: nothing held, nothing left over (every row was in the confirm).
@@ -334,7 +337,7 @@ describe("a confirm", () => {
         expect(page.said).toEqual(["Not saved yet", "An accept was taken back"])
         const expectedSome4 = A.last(t.gets)
         assertTrue(O.isSome(expectedSome4), "expected A.last(t.gets)")
-        yield* Deferred.succeed(expectedSome4.value, t.at({ revision: 11, decisions: { "row-7": kept } }))
+        yield* Deferred.succeed(expectedSome4.value, t.atRevision({ revision: 11, decisions: { "row-7": kept } }))
         yield* settle
         expect([t.heldBack(), t.confirming()]).toEqual([
           O.some({ read: true, apart: 0, accepts: [{ rowId: "row-55", field: "unitCost", kind: "accept" }] }),

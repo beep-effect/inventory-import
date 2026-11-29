@@ -22,12 +22,12 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { settledBeforeOwnSwitch } from "@inventory/client/MemberAtoms"
 import type * as Fiber from "effect/Fiber"
-import { CatalogClient, configureCatalog } from "../src/Catalog.runtime.ts"
+import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
 import { ReadMessage } from "../src/internal/protocol.ts"
 import type { PlainHead } from "../src/internal/protocol.ts"
-import { UploadState } from "../src/Upload.state.ts"
-import { startUpload, UploadEnd, uploadState } from "../src/Upload.atoms.ts"
-import { catalogClientWith, importId, registryFor, viewAt, registryStart } from "./support/catalog.ts"
+import { UploadState } from "@inventory/catalog-web/UploadMachine"
+import { startUpload, UploadEnd, uploadState } from "@inventory/catalog-web/Upload"
+import { catalogClientWith, catalogLayer, importId, registryFor, viewAt, registryStart } from "./support/catalog.ts"
 import { memberStart, memberOf, sessionStandIn } from "./support/session.ts"
 
 // The browser: its window, the reader's worker (the test says what it has read), and what is asked of the server as the
@@ -119,7 +119,7 @@ const world = () => {
     asked: O.some(session.asked)
   })
   configureCatalog({
-    ...makeApi(ManagedRuntime.make(Layer.succeed(CatalogClient, client)), CatalogClient),
+    ...makeApi(ManagedRuntime.make(catalogLayer(client)), CatalogClient),
     runtime: ManagedRuntime.make(Layer.empty),
     apiPrefix: "/api/v1"
   })

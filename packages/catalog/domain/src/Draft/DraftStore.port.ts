@@ -17,6 +17,7 @@ import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { Columns } from "../Import/values/Columns.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
@@ -338,6 +339,10 @@ export declare namespace DraftPlace {
 export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique symbol }>()(
   S.Struct({
     importId: ImportKey.pipe(S.annotateKey({ description: "The import written" })),
+    organizationId: S.String.pipe(
+      S.annotateKey({ description: "The import's organization at staging" }),
+      S.OptionFromOptionalKey
+    ),
     place: InputPlace,
     facts: S.Array(DraftFact).pipe(S.annotateKey({ description: "The facts the input adds" })),
     decisions: S.Array(DecisionRow).pipe(S.annotateKey({ description: "Each touched row's decision as it reads now" })),
@@ -358,6 +363,7 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
 export declare namespace DraftWrite {
   export interface Encoded {
     readonly importId: string
+    readonly organizationId?: string
     readonly place: InputPlace.Encoded
     readonly facts: ReadonlyArray<DraftFact.Encoded>
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>
@@ -389,6 +395,8 @@ export type DraftCompared = {
  * @since 0.0.0
  */
 export interface DraftStoreShape {
+  /** The organization of the staged import, including before any act. */
+  readonly organizationOf: (importId: ImportKey) => Effect.Effect<O.Option<string>>
   /** The facts earlier inputs of the import wrote, in any order. */
   readonly facts: (importId: ImportKey) => Effect.Effect<ReadonlyArray<DraftFact>>
   /** What the import's review is compared against. */

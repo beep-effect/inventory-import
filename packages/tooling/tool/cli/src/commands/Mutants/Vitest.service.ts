@@ -48,39 +48,38 @@ const VitestAnswer = S.TaggedUnion({
 type VitestAnswer = typeof VitestAnswer.Type
 export type { VitestRun, VitestAnswer }
 
+/** What vitest, started in a copy, does. */
+export interface VitestShape {
+  /** Whether vitest is there to be started; its path from the root when it is not. */
+  readonly missing: Effect.Effect<O.Option<string>>
+  /** Runs vitest in a copy and reads its report. */
+  readonly run: (request: VitestRun) => Effect.Effect<VitestAnswer, RepoError>
+}
+
 /**
  * Vitest, started in a copy.
  *
  * @category services
  */
-export class Vitest extends Context.Service<
-  Vitest,
-  {
-    /** Whether vitest is there to be started; its path from the root when it is not. */
-    readonly missing: Effect.Effect<O.Option<string>>
-    /** Runs vitest in a copy and reads its report. */
-    readonly run: (request: VitestRun) => Effect.Effect<VitestAnswer, RepoError>
-  }
->()($I`Vitest`) {
-  /** Constructs a request for the test runner. */
-  static readonly Request = VitestRun
-
-  /** Constructs and discriminates the runner's outcomes. */
-  static readonly Answer = VitestAnswer
-
+export class Vitest extends Context.Service<Vitest, VitestShape>()($I`Vitest`) {
   /**
    * The repository's vitest, started with node in the copy as its root: its own module cache there, its JSON report in
    * `result.json` and what its default reporter and the tests printed in `vitest.log`, written as they print it, both
    * beside the copy's files. A run past its limit is stopped, with every process it started (it leads a process group
    * of its own), before anything is read, and what it printed until then is kept.
    */
+  static readonly Request = VitestRun
+  static readonly Answer = VitestAnswer
+
   static readonly layer: Layer.Layer<Vitest, never, Repo> = Layer.effect(
     Vitest,
     Effect.gen(function* () {
       const repo = yield* Repo
       const entry = repo.join(repo.root, vitestEntry)
 
-      const run = Effect.fn("Vitest.run")(function* (request: VitestRun) {
+      const run: VitestShape["run"] = Effect.fn("Vitest.run")(function* (
+        request: VitestRun
+      ): Effect.fn.Return<VitestAnswer, RepoError> {
         const result = repo.join(request.copy, "result.json")
         const args = [
           entry,
@@ -117,10 +116,11 @@ export class Vitest extends Context.Service<
           : VitestAnswer.cases.Stopped.make(evidence)
       })
 
-      return {
-        missing: Effect.map(repo.exists(entry), (there) => (there ? O.none<string>() : O.some(vitestEntry))),
-        run
-      }
+      const missing: VitestShape["missing"] = Effect.map(repo.exists(entry), (there) =>
+        there ? O.none<string>() : O.some(vitestEntry)
+      )
+
+      return Vitest.of({ missing, run })
     })
   )
 }

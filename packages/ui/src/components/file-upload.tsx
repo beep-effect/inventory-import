@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4); no longer as its registry has it.
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4), and its native Map of
+ * files to an ordered list (collections:check, 2026-11-29); no longer as its registry has it.
  * One `FileUpload` on screen is one instance, made for its `useId` (`fileUploadInstance`) and let go a second after
  * nothing reads it: its store (the files with their progress and status, the drag-over and invalid flags) is an atom
  * the instance holds mounted, and its handlers are made once with it and read, when they run, the props of the latest
@@ -26,22 +27,7 @@ import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
-import {
-  createContext,
-  // oxlint-disable-next-line no-restricted-imports -- the parts read what the root and an item were drawn with (file header)
-  useContext,
-  useId
-} from "react"
-import type {
-  ChangeEvent,
-  ClipboardEvent as ReactClipboardEvent,
-  ComponentProps,
-  DragEvent as ReactDragEvent,
-  KeyboardEvent as ReactKeyboardEvent,
-  MouseEvent as ReactMouseEvent,
-  ReactNode,
-  RefObject
-} from "react"
+import * as React from "react"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as S from "effect/Schema"
@@ -123,9 +109,12 @@ interface FileState {
   readonly status: "idle" | "uploading" | "error" | "success"
 }
 
-/** What a selector of `useFileUpload` reads. The files are a new map at each change, never changed in place. */
+/**
+ * What a selector of `useFileUpload` reads. The files are a new list at each change, never changed in place, in the
+ * order they were added, each `File` held once and found by reference.
+ */
 interface StoreState {
-  readonly files: ReadonlyMap<File, FileState>
+  readonly files: ReadonlyArray<FileState>
   readonly dragOver: boolean
   readonly invalid: boolean
 }
@@ -142,7 +131,7 @@ interface Stored extends StoreState {
   readonly synced: O.Option<Synced>
 }
 
-const nothingStored: Stored = { files: new Map(), dragOver: false, invalid: false, synced: O.none() }
+const nothingStored: Stored = { files: [], dragOver: false, invalid: false, synced: O.none() }
 
 // Local change: the store's actions as a tagged union, so the reducer branches with `StoreAction.match` (every action
 // named, checked by the compiler), not a `switch`. An action is still written as a plain object.
@@ -174,26 +163,30 @@ type StoreAction = typeof StoreAction.Type
 const ProgressVariant = LiteralKit(["linear", "circular", "fill"])
 
 /** The files in the order they were added. */
-function fileListOf(files: ReadonlyMap<File, FileState>) {
-  return Array.from(files.keys())
+function fileListOf(files: ReadonlyArray<FileState>) {
+  return files.map((fileState) => fileState.file)
+}
+
+/** The state of one file, found by reference, or undefined when it is not held. */
+function stateOf(files: ReadonlyArray<FileState>, file: File) {
+  return files.find((fileState) => fileState.file === file)
 }
 
 /** `files` with one file's state put in, at its place or at the end. */
-function withFileState(files: ReadonlyMap<File, FileState>, next: FileState): ReadonlyMap<File, FileState> {
-  return new Map(files).set(next.file, next)
+function withFileState(files: ReadonlyArray<FileState>, next: FileState): ReadonlyArray<FileState> {
+  return files.some((fileState) => fileState.file === next.file)
+    ? files.map((fileState) => (fileState.file === next.file ? next : fileState))
+    : [...files, next]
 }
 
 /**
  * `files` made to hold exactly `list`, as upstream's `SET_FILES` did: a file kept keeps its state and its place, a
  * file not held yet comes after them, ready to upload.
  */
-function withFilesSetTo(files: ReadonlyMap<File, FileState>, list: ReadonlyArray<File>): ReadonlyMap<File, FileState> {
-  const next = new Map<File, FileState>()
-  for (const [file, fileState] of files) {
-    if (list.includes(file)) next.set(file, fileState)
-  }
+function withFilesSetTo(files: ReadonlyArray<FileState>, list: ReadonlyArray<File>): ReadonlyArray<FileState> {
+  const next = files.filter((fileState) => list.includes(fileState.file))
   for (const file of list) {
-    if (!next.has(file)) next.set(file, { file, progress: 0, status: "idle" })
+    if (stateOf(next, file) === undefined) next.push({ file, progress: 0, status: "idle" })
   }
   return next
 }
@@ -212,7 +205,7 @@ function settle(stored: Stored, drawn: Drawn): Stored {
   let files = stored.files
   if (drawn.value !== undefined) {
     files = withFilesSetTo(files, drawn.value)
-  } else if (drawn.defaultValue && A.isReadonlyArrayNonEmpty(drawn.defaultValue) && !files.size) {
+  } else if (drawn.defaultValue && A.isReadonlyArrayNonEmpty(drawn.defaultValue) && A.isReadonlyArrayEmpty(files)) {
     files = withFilesSetTo(files, drawn.defaultValue)
   }
   return {
@@ -223,7 +216,7 @@ function settle(stored: Stored, drawn: Drawn): Stored {
   }
 }
 
-interface FileUploadProps extends Omit<ComponentProps<"div">, "defaultValue" | "onChange"> {
+interface FileUploadProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
   value?: File[]
   defaultValue?: File[]
   onValueChange?: (files: File[]) => void
@@ -296,13 +289,13 @@ interface Instance {
   readonly listId: string
   readonly labelId: string
   /** The hidden file input, a DOM node. */
-  readonly inputRef: RefObject<HTMLInputElement | null>
+  readonly inputRef: React.RefObject<HTMLInputElement | null>
   /** What the latest draw was given, which the handlers read when they run, as upstream's refs. */
-  readonly drawn: RefObject<Drawn>
+  readonly drawn: React.RefObject<Drawn>
   /** The store as `drawn` would have it, kept while the store and those props are the same. */
   readonly keepSettled: Keep<Stored>
   readonly dispatch: (action: StoreAction) => void
-  readonly onInputChange: (event: ChangeEvent<HTMLInputElement>) => void
+  readonly onInputChange: (event: React.ChangeEvent<HTMLInputElement>) => void
   /** The object URL of an image's preview, made the first time it is asked for. */
   readonly previewUrlOf: (file: File) => string
   /** Lets go what the instance made: its URLs, the invalid flag's timers and a waiting progress frame. */
@@ -311,8 +304,8 @@ interface Instance {
 
 function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance {
   const state = Atom.make<Stored>(nothingStored)
-  const inputRef: RefObject<HTMLInputElement | null> = { current: null }
-  const drawn: RefObject<Drawn> = { current: notDrawnYet }
+  const inputRef: React.RefObject<HTMLInputElement | null> = { current: null }
+  const drawn: React.RefObject<Drawn> = { current: notDrawnYet }
   const keepSettled = keepOne<Stored>()
   const urlCache = new WeakMap<File, string>()
   const madeUrls = MutableHashSet.empty<string>()
@@ -343,13 +336,12 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
     return StoreAction.match(action, {
       ADD_FILES: (action) => {
         // One copy for the batch, so a picker given many files copies its list once, not once a file.
-        const files = new Map(state.files)
+        const files = [...state.files]
         for (const file of action.files) {
-          files.set(file, {
-            file,
-            progress: 0,
-            status: "idle"
-          })
+          const fresh: FileState = { file, progress: 0, status: "idle" }
+          const at = files.findIndex((fileState) => fileState.file === file)
+          if (at >= 0) files[at] = fresh
+          else files.push(fresh)
         }
 
         if (props.onValueChange) {
@@ -363,7 +355,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
       },
 
       SET_PROGRESS: (action) => {
-        const fileState = state.files.get(action.file)
+        const fileState = stateOf(state.files, action.file)
         if (!fileState) return state
         return {
           ...state,
@@ -376,7 +368,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
       },
 
       SET_SUCCESS: (action) => {
-        const fileState = state.files.get(action.file)
+        const fileState = stateOf(state.files, action.file)
         if (!fileState) return state
         return {
           ...state,
@@ -389,7 +381,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
       },
 
       SET_ERROR: (action) => {
-        const fileState = state.files.get(action.file)
+        const fileState = stateOf(state.files, action.file)
         if (!fileState) return state
         return {
           ...state,
@@ -404,8 +396,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
       REMOVE_FILE: (action) => {
         revokeUrlOf(action.file)
 
-        const files = new Map(state.files)
-        files.delete(action.file)
+        const files = state.files.filter((fileState) => fileState.file !== action.file)
 
         if (props.onValueChange) {
           props.onValueChange(fileListOf(files))
@@ -422,14 +413,14 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
       },
 
       CLEAR: () => {
-        for (const file of state.files.keys()) {
-          revokeUrlOf(file)
+        for (const fileState of state.files) {
+          revokeUrlOf(fileState.file)
         }
 
         if (props.onValueChange) {
           props.onValueChange([])
         }
-        return { ...state, files: new Map(), invalid: false }
+        return { ...state, files: [], invalid: false }
       }
     })
   }
@@ -511,7 +502,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
     let invalid = false
 
     if (maxFiles) {
-      const currentCount = current().files.size
+      const currentCount = current().files.length
       const remainingSlotCount = Math.max(0, maxFiles - currentCount)
 
       if (remainingSlotCount < filesToProcess.length) {
@@ -626,7 +617,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
     }
   }
 
-  const onInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const onInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? [])
     onFilesChange(files)
     event.target.value = ""
@@ -702,10 +693,11 @@ interface Drawing {
   readonly item: O.Option<ItemDrawing>
 }
 
-const FileUploadContext = createContext<Drawing | null>(null)
+const FileUploadContext = React.createContext<Drawing | null>(null)
 
 function useFileUploadContext(consumerName: string) {
-  const context = useContext(FileUploadContext)
+  // oxlint-disable-next-line no-restricted-properties -- the parts read what the root and an item were drawn with (file header)
+  const context = React.useContext(FileUploadContext)
   if (!context) {
     throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
   }
@@ -761,7 +753,7 @@ function FileUpload(props: FileUploadProps) {
     ...rootProps
   } = props
 
-  const id = useId()
+  const id = React.useId()
   const dir = DirectionPrimitive.useDirection(dirProp)
   const instance = useAtomValue(fileUploadInstance(id))
 
@@ -831,7 +823,7 @@ const setInputFiles: {
   input.dispatchEvent(new Event("change", { bubbles: true }))
 })
 
-interface FileUploadDropzoneProps extends ComponentProps<"div"> {
+interface FileUploadDropzoneProps extends React.ComponentProps<"div"> {
   asChild?: boolean
 }
 
@@ -854,7 +846,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
   const dragOver = useSelected(context, (state) => state.dragOver)
   const invalid = useSelected(context, (state) => state.invalid)
 
-  const onClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+  const onClick = (event: React.MouseEvent<HTMLDivElement>) => {
     onClickProp?.(event)
 
     if (event.defaultPrevented) return
@@ -868,7 +860,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     }
   }
 
-  const onDragOver = (event: ReactDragEvent<HTMLDivElement>) => {
+  const onDragOver = (event: React.DragEvent<HTMLDivElement>) => {
     onDragOverProp?.(event)
 
     if (event.defaultPrevented) return
@@ -877,7 +869,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     instance.dispatch({ type: "SET_DRAG_OVER", dragOver: true })
   }
 
-  const onDragEnter = (event: ReactDragEvent<HTMLDivElement>) => {
+  const onDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
     onDragEnterProp?.(event)
 
     if (event.defaultPrevented) return
@@ -886,7 +878,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     instance.dispatch({ type: "SET_DRAG_OVER", dragOver: true })
   }
 
-  const onDragLeave = (event: ReactDragEvent<HTMLDivElement>) => {
+  const onDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
     onDragLeaveProp?.(event)
 
     if (event.defaultPrevented) return
@@ -900,7 +892,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     instance.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
   }
 
-  const onDrop = (event: ReactDragEvent<HTMLDivElement>) => {
+  const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
     onDropProp?.(event)
 
     if (event.defaultPrevented) return
@@ -915,7 +907,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     setInputFiles(inputElement, files)
   }
 
-  const onPaste = (event: ReactClipboardEvent<HTMLDivElement>) => {
+  const onPaste = (event: React.ClipboardEvent<HTMLDivElement>) => {
     onPasteProp?.(event)
 
     if (event.defaultPrevented) return
@@ -945,7 +937,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     setInputFiles(inputElement, files)
   }
 
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     onKeyDownProp?.(event)
 
     if (!event.defaultPrevented && (event.key === "Enter" || event.key === " ")) {
@@ -985,7 +977,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
   )
 }
 
-interface FileUploadTriggerProps extends ComponentProps<"button"> {
+interface FileUploadTriggerProps extends React.ComponentProps<"button"> {
   asChild?: boolean
 }
 
@@ -994,7 +986,7 @@ function FileUploadTrigger(props: FileUploadTriggerProps) {
 
   const { instance, drawn } = useFileUploadContext(TRIGGER_NAME)
 
-  const onClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+  const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClickProp?.(event)
 
     if (event.defaultPrevented) return
@@ -1017,7 +1009,7 @@ function FileUploadTrigger(props: FileUploadTriggerProps) {
   )
 }
 
-interface FileUploadListProps extends ComponentProps<"div"> {
+interface FileUploadListProps extends React.ComponentProps<"div"> {
   orientation?: "horizontal" | "vertical"
   asChild?: boolean
   forceMount?: boolean
@@ -1027,7 +1019,7 @@ function FileUploadList(props: FileUploadListProps) {
   const { className, orientation = "vertical", asChild, forceMount, ...listProps } = props
 
   const context = useFileUploadContext(LIST_NAME)
-  const fileCount = useSelected(context, (state) => state.files.size)
+  const fileCount = useSelected(context, (state) => state.files.length)
   const shouldRender = forceMount || fileCount > 0
 
   if (!shouldRender) return null
@@ -1053,7 +1045,7 @@ function FileUploadList(props: FileUploadListProps) {
   )
 }
 
-interface FileUploadItemProps extends ComponentProps<"div"> {
+interface FileUploadItemProps extends React.ComponentProps<"div"> {
   value: File
   asChild?: boolean
 }
@@ -1061,19 +1053,16 @@ interface FileUploadItemProps extends ComponentProps<"div"> {
 function FileUploadItem(props: FileUploadItemProps) {
   const { value, asChild, className, ...itemProps } = props
 
-  const id = useId()
+  const id = React.useId()
   const statusId = `${id}-status`
   const nameId = `${id}-name`
   const sizeId = `${id}-size`
   const messageId = `${id}-message`
 
   const context = useFileUploadContext(ITEM_NAME)
-  const fileState = useSelected(context, (state) => state.files.get(value))
-  const fileCount = useSelected(context, (state) => state.files.size)
-  const fileIndex = useSelected(context, (state) => {
-    const files = Array.from(state.files.keys())
-    return files.indexOf(value) + 1
-  })
+  const fileState = useSelected(context, (state) => stateOf(state.files, value))
+  const fileCount = useSelected(context, (state) => state.files.length)
+  const fileIndex = useSelected(context, (state) => state.files.findIndex((fileState) => fileState.file === value) + 1)
 
   if (!fileState) return null
 
@@ -1119,8 +1108,8 @@ function FileUploadItem(props: FileUploadItemProps) {
   )
 }
 
-interface FileUploadItemPreviewProps extends ComponentProps<"div"> {
-  render?: (file: File, fallback: () => ReactNode) => ReactNode
+interface FileUploadItemPreviewProps extends React.ComponentProps<"div"> {
+  render?: (file: File, fallback: () => React.ReactNode) => React.ReactNode
   asChild?: boolean
 }
 
@@ -1168,7 +1157,7 @@ function FileUploadItemPreview(props: FileUploadItemPreviewProps) {
   )
 }
 
-interface FileUploadItemMetadataProps extends ComponentProps<"div"> {
+interface FileUploadItemMetadataProps extends React.ComponentProps<"div"> {
   asChild?: boolean
   size?: "default" | "sm"
 }
@@ -1214,7 +1203,7 @@ function FileUploadItemMetadata(props: FileUploadItemMetadataProps) {
     </ItemMetadataPrimitive>
   )
 }
-interface FileUploadItemProgressProps extends ComponentProps<"div"> {
+interface FileUploadItemProgressProps extends React.ComponentProps<"div"> {
   variant?: "linear" | "circular" | "fill"
   size?: number
   asChild?: boolean
@@ -1323,7 +1312,7 @@ function FileUploadItemProgress(props: FileUploadItemProgressProps) {
   })
 }
 
-interface FileUploadItemDeleteProps extends ComponentProps<"button"> {
+interface FileUploadItemDeleteProps extends React.ComponentProps<"button"> {
   asChild?: boolean
 }
 
@@ -1333,7 +1322,7 @@ function FileUploadItemDelete(props: FileUploadItemDeleteProps) {
   const context = useFileUploadContext(ITEM_DELETE_NAME)
   const itemContext = itemOf(context, ITEM_DELETE_NAME)
 
-  const onClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+  const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClickProp?.(event)
 
     if (!itemContext.fileState || event.defaultPrevented) return
@@ -1360,7 +1349,7 @@ function FileUploadItemDelete(props: FileUploadItemDeleteProps) {
   )
 }
 
-interface FileUploadClearProps extends ComponentProps<"button"> {
+interface FileUploadClearProps extends React.ComponentProps<"button"> {
   forceMount?: boolean
   asChild?: boolean
 }
@@ -1369,11 +1358,11 @@ function FileUploadClear(props: FileUploadClearProps) {
   const { asChild, forceMount, disabled, onClick: onClickProp, ...clearProps } = props
 
   const context = useFileUploadContext(CLEAR_NAME)
-  const fileCount = useSelected(context, (state) => state.files.size)
+  const fileCount = useSelected(context, (state) => state.files.length)
 
   const isDisabled = disabled || context.drawn.disabled
 
-  const onClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+  const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClickProp?.(event)
 
     if (event.defaultPrevented) return

@@ -40,7 +40,8 @@ import {
   resolutionsOf,
   unpack
 } from "./PatchesRead.task.ts"
-import type { PatchFile, PatchSet } from "./PatchesRead.task.ts"
+import type { PatchFile, PatchSet, Refused } from "./PatchesRead.task.ts"
+import type { RepoError } from "../../Cli.errors.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesCheck.rules")
 
@@ -112,6 +113,171 @@ export const PatchesCheckFinding = S.TaggedUnion({
  * @category models
  */
 export type PatchesCheckFinding = typeof PatchesCheckFinding.Type
+
+/** `PatchesCheckFinding` as it is written, and each of its cases. */
+export declare namespace PatchesCheckFinding {
+  export type Held = Extract<PatchesCheckFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly patches: number
+      readonly packages: number
+    }
+  }
+  export type BadName = Extract<PatchesCheckFinding, { readonly _tag: "BadName" }>
+  export namespace BadName {
+    export interface Encoded {
+      readonly _tag: "BadName"
+      readonly patch: string
+    }
+  }
+  export type NoHeader = Extract<PatchesCheckFinding, { readonly _tag: "NoHeader" }>
+  export namespace NoHeader {
+    export interface Encoded {
+      readonly _tag: "NoHeader"
+      readonly patch: string
+    }
+  }
+  export type MissingField = Extract<PatchesCheckFinding, { readonly _tag: "MissingField" }>
+  export namespace MissingField {
+    export interface Encoded {
+      readonly _tag: "MissingField"
+      readonly patch: string
+      readonly field: string
+    }
+  }
+  export type NoDiff = Extract<PatchesCheckFinding, { readonly _tag: "NoDiff" }>
+  export namespace NoDiff {
+    export interface Encoded {
+      readonly _tag: "NoDiff"
+      readonly patch: string
+    }
+  }
+  export type UpstreamUnclear = Extract<PatchesCheckFinding, { readonly _tag: "UpstreamUnclear" }>
+  export namespace UpstreamUnclear {
+    export interface Encoded {
+      readonly _tag: "UpstreamUnclear"
+      readonly patch: string
+      readonly upstream: string
+    }
+  }
+  export type NoTest = Extract<PatchesCheckFinding, { readonly _tag: "NoTest" }>
+  export namespace NoTest {
+    export interface Encoded {
+      readonly _tag: "NoTest"
+      readonly patch: string
+      readonly test: string
+    }
+  }
+  export type SharedTest = Extract<PatchesCheckFinding, { readonly _tag: "SharedTest" }>
+  export namespace SharedTest {
+    export interface Encoded {
+      readonly _tag: "SharedTest"
+      readonly patch: string
+      readonly test: string
+      readonly first: string
+    }
+  }
+  export type Mixed = Extract<PatchesCheckFinding, { readonly _tag: "Mixed" }>
+  export namespace Mixed {
+    export interface Encoded {
+      readonly _tag: "Mixed"
+      readonly folder: string
+    }
+  }
+  export type BuiltDiffers = Extract<PatchesCheckFinding, { readonly _tag: "BuiltDiffers" }>
+  export namespace BuiltDiffers {
+    export interface Encoded {
+      readonly _tag: "BuiltDiffers"
+      readonly built: string
+      readonly folder: string
+    }
+  }
+  export type NotRegistered = Extract<PatchesCheckFinding, { readonly _tag: "NotRegistered" }>
+  export namespace NotRegistered {
+    export interface Encoded {
+      readonly _tag: "NotRegistered"
+      readonly key: string
+      readonly built: string
+    }
+  }
+  export type Unexpected = Extract<PatchesCheckFinding, { readonly _tag: "Unexpected" }>
+  export namespace Unexpected {
+    export interface Encoded {
+      readonly _tag: "Unexpected"
+      readonly key: string
+      readonly path: string
+    }
+  }
+  export type StrayBuilt = Extract<PatchesCheckFinding, { readonly _tag: "StrayBuilt" }>
+  export namespace StrayBuilt {
+    export interface Encoded {
+      readonly _tag: "StrayBuilt"
+      readonly built: string
+    }
+  }
+  export type NotInstalledVersion = Extract<PatchesCheckFinding, { readonly _tag: "NotInstalledVersion" }>
+  export namespace NotInstalledVersion {
+    export interface Encoded {
+      readonly _tag: "NotInstalledVersion"
+      readonly folder: string
+      readonly name: string
+      readonly appliesTo: string
+      readonly holds: ReadonlyArray<string>
+    }
+  }
+  export type DoesNotApply = Extract<PatchesCheckFinding, { readonly _tag: "DoesNotApply" }>
+  export namespace DoesNotApply {
+    export interface Encoded {
+      readonly _tag: "DoesNotApply"
+      readonly patch: string
+      readonly to: string
+      readonly said: string
+    }
+  }
+  export type NotInPlace = Extract<PatchesCheckFinding, { readonly _tag: "NotInPlace" }>
+  export namespace NotInPlace {
+    export interface Encoded {
+      readonly _tag: "NotInPlace"
+      readonly name: string
+      readonly built: string
+    }
+  }
+  export type NotWaiting = Extract<PatchesCheckFinding, { readonly _tag: "NotWaiting" }>
+  export namespace NotWaiting {
+    export interface Encoded {
+      readonly _tag: "NotWaiting"
+      readonly file: string
+      readonly task: string
+    }
+  }
+  export type Failed = Extract<PatchesCheckFinding, { readonly _tag: "Failed" }>
+  export namespace Failed {
+    export interface Encoded {
+      readonly _tag: "Failed"
+      readonly problems: number
+    }
+  }
+  export type Encoded =
+    | Held.Encoded
+    | BadName.Encoded
+    | NoHeader.Encoded
+    | MissingField.Encoded
+    | NoDiff.Encoded
+    | UpstreamUnclear.Encoded
+    | NoTest.Encoded
+    | SharedTest.Encoded
+    | Mixed.Encoded
+    | BuiltDiffers.Encoded
+    | NotRegistered.Encoded
+    | Unexpected.Encoded
+    | StrayBuilt.Encoded
+    | NotInstalledVersion.Encoded
+    | DoesNotApply.Encoded
+    | NotInPlace.Encoded
+    | NotWaiting.Encoded
+    | Failed.Encoded
+}
 
 /**
  * The root task every run of code waits for: what is installed holds what the patches write (`patches installed`).
@@ -198,7 +364,9 @@ const none = A.empty<PatchesCheckFinding>()
 const { cases } = PatchesCheckFinding
 
 /** What a patch file says of itself: its name, its header and its test. */
-const ofItself = Effect.fn("PatchesCheck.ofItself")(function* (file: PatchFile) {
+const ofItself = Effect.fn("PatchesCheck.ofItself")(function* (
+  file: PatchFile
+): Effect.fn.Return<ReadonlyArray<PatchesCheckFinding>, never, Repo> {
   const repo = yield* Repo
   const test = O.map(patchHeader(file.read), (header) => `${patchesFolder}/${header.test}`)
   const testThere = yield* O.match(test, {
@@ -277,11 +445,17 @@ export const waits =
  * that is not a root task, and in a package's own `turbo.json` each task that states what it waits for, which
  * replaces what the root says for it. With no `turbo.json` at the root there is nothing to hold.
  */
-const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* () {
+const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* (): Effect.fn.Return<
+  ReadonlyArray<PatchesCheckFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const rootFile = repo.join(repo.root, "turbo.json")
   if (!(yield* repo.exists(rootFile))) return none
-  const read = Effect.fnUntraced(function* (absolute: string) {
+  const read = Effect.fnUntraced(function* (
+    absolute: string
+  ): Effect.fn.Return<Record<string, ReadonlyArray<string>>, RepoError> {
     const text = yield* repo.text(absolute)
     const config = yield* decodeJsonc(TurboTasks)(repo.relative(absolute, repo.root), text)
     return R.map(config.tasks, (task) => O.getOrElse(task.dependsOn, A.empty<string>))
@@ -294,7 +468,7 @@ const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* () {
   const workspaces = yield* repo.workspaces
   const perPackage = yield* Effect.forEach(
     workspaces,
-    Effect.fnUntraced(function* (workspace) {
+    Effect.fnUntraced(function* (workspace): Effect.fn.Return<ReadonlyArray<PatchesCheckFinding>, RepoError> {
       const absolute = repo.join(workspace.dir, "turbo.json")
       if (!(yield* repo.exists(absolute))) return none
       const text = yield* repo.text(absolute)
@@ -317,7 +491,11 @@ const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* () {
  *
  * @category rules
  */
-export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* () {
+export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* (): Effect.fn.Return<
+  A.NonEmptyReadonlyArray<PatchesCheckFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const { sets, builtFiles } = yield* readPatches()
   const manifest = yield* repo.json(PatchedManifest)(repo.join(repo.root, "package.json"))
@@ -325,7 +503,9 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* () 
   const lockFile = repo.join(repo.root, "bun.lock")
   const lock = (yield* repo.exists(lockFile)) ? yield* repo.text(lockFile) : ""
 
-  const checkSet = Effect.fnUntraced(function* (set: PatchSet) {
+  const checkSet = Effect.fnUntraced(function* (
+    set: PatchSet
+  ): Effect.fn.Return<ReadonlyArray<PatchesCheckFinding>, RepoError, Repo> {
     const folder = `${patchesFolder}/${set.name}`
     const perPatch = yield* Effect.forEach(set.patches, ofItself, { concurrency: 1 })
     const themselves = A.flatten(perPatch)
@@ -350,7 +530,7 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* () 
     const kept = isKeptFile(header.appliesTo) && (yield* repo.exists(repo.join(repo.root, header.appliesTo)))
     const refused = kept
       ? yield* inTempFolder(
-          Effect.fnUntraced(function* (dir) {
+          Effect.fnUntraced(function* (dir): Effect.fn.Return<O.Option<Refused>, RepoError, Repo> {
             yield* unpack(header.appliesTo, dir)
             return yield* applyEach(set, dir)
           })
