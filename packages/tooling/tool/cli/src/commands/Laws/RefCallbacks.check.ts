@@ -155,7 +155,7 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* () 
     )
   }
   const files = yield* Effect.filter(
-    A.filter(Str.split("\n")(listed.stdout), (file) => file !== ""),
+    A.filter(Str.split("\n")(listed.stdout), Str.isNonEmpty),
     (file) => repo.exists(repo.join(repo.root, file)),
     { concurrency: 1 }
   )

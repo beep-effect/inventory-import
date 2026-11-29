@@ -282,7 +282,9 @@ export const scratchSentence: (finding: ScratchFinding) => Line = ScratchFinding
   Over: ({ ended, files, libraries }) =>
     out(
       `scratch  ${ended.name} ${endingWords(ended.ending)}: ${plural(files, "file", "files")} deleted${
-        libraries.length === 0 ? "" : `, ${A.join(libraries, ", ")} removed from the scratchpad's package.json`
+        A.isReadonlyArrayEmpty(libraries)
+          ? ""
+          : `, ${A.join(libraries, ", ")} removed from the scratchpad's package.json`
       }, one line added to ${scratchpad}/LOG.md`
     )
 })
@@ -319,7 +321,7 @@ export const readNote = (text: string): O.Option<Note> => {
       template: O.getOrUndefined(R.get(found, "template")),
       libraries: A.filter(
         A.map(Str.split(",")(O.getOrElse(R.get(found, "libraries"), () => "")), Str.trim),
-        (library) => library !== ""
+        Str.isNonEmpty
       )
     })
   )
@@ -342,7 +344,7 @@ export const noteText = (options: { readonly name: string; readonly note: Note; 
       "",
       `# ${options.name}`,
       "",
-      options.question === "" ? "What is this experiment trying to find out? One sentence." : options.question,
+      Str.isEmpty(options.question) ? "What is this experiment trying to find out? One sentence." : options.question,
       "",
       "## What was tried",
       "",
@@ -400,7 +402,7 @@ export const scratchTest = Effect.fn("Scratch.scratchTest")(function* (name: O.O
     return yield* refuse(
       `${scratchpad}/experiments/${name.value}`,
       `${scratchpad}/experiments/${name.value} is not there. Open: ${
-        state.experiments.length === 0
+        A.isReadonlyArrayEmpty(state.experiments)
           ? "none"
           : A.join(
               A.map(state.experiments, (one) => one.slug),
@@ -607,10 +609,9 @@ export const scratchList = Effect.fn("Scratch.scratchList")(function* () {
     A.flatMap(Str.split("\n")(log), (line) => O.toArray(readLogLine(line))),
     (ended): ScratchFinding => ScratchFinding.cases.Learned.make({ ended })
   )
-  const header =
-    state.experiments.length === 0
-      ? ScratchFinding.cases.None.make({})
-      : ScratchFinding.cases.Listed.make({ open: state.experiments.length })
+  const header = A.isReadonlyArrayEmpty(state.experiments)
+    ? ScratchFinding.cases.None.make({})
+    : ScratchFinding.cases.Listed.make({ open: state.experiments.length })
   return A.flatten<ReadonlyArray<ReadonlyArray<ScratchFinding>>>([[header], open, learned])
 })
 
@@ -801,7 +802,7 @@ export const scratchCheck = Effect.fn("Scratch.scratchCheck")(function* (types: 
   const lockfile = repo.join(state.dir, "bun.lock")
   const hasLockfile = yield* repo.exists(lockfile)
   const unlocked =
-    declared.length > 0 && !hasLockfile
+    A.isReadonlyArrayNonEmpty(declared) && !hasLockfile
       ? [
           problem(
             `${scratchpad}/package.json`,
@@ -918,7 +919,7 @@ export const scratchEnd = Effect.fn("Scratch.scratchEnd")(function* (
     return yield* refuse(
       where,
       `${where} is not there. Open: ${
-        state.experiments.length === 0
+        A.isReadonlyArrayEmpty(state.experiments)
           ? "none"
           : A.join(
               A.map(state.experiments, (one) => one.slug),
@@ -928,7 +929,7 @@ export const scratchEnd = Effect.fn("Scratch.scratchEnd")(function* (
     )
   }
   const learned = Str.trim(Str.replace(/\s+/g, " ")(options.learned))
-  if (learned === "") {
+  if (Str.isEmpty(learned)) {
     return yield* refuse(where, "say what was learned, in one line (--learned): it is all that stays of the experiment")
   }
   const to = O.map(options.to, (path) => repo.relative(repo.resolve(path), repo.root))

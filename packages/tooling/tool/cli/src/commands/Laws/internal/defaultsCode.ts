@@ -183,7 +183,10 @@ const optionalIsWrapped = (node: Node, ancestors: ReadonlyArray<Node>): boolean 
 const literalFallback = (node: Node): boolean => {
   const value = bare(node)
   return (
-    (value.type === "Literal" && (P.isNumber(value["value"]) || value["value"] === "" || value["value"] === null)) ||
+    (value.type === "Literal" &&
+      (P.isNumber(value["value"]) ||
+        (P.isString(value["value"]) && Str.isEmpty(value["value"])) ||
+        value["value"] === null)) ||
     named(value, "undefined") ||
     (value.type === "ArrayExpression" && A.isArray(value["elements"]) && A.isArrayEmpty(value["elements"])) ||
     (value.type === "ObjectExpression" && A.isArray(value["properties"]) && A.isArrayEmpty(value["properties"])) ||
