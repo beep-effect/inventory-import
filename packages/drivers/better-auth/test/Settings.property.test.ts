@@ -1,43 +1,86 @@
 /**
- * Which secret signs the sessions: a set one exactly when it has 32 characters, so none anyone could guess in a few
- * tries; otherwise production stops and development makes its own. Which addresses the service trusts is held where
- * they are read (packages/access/host/test/AuthSettings.property.test.ts), and both schemas' arbitraries in
- * BetterAuth.test.ts.
+ * Which secret signs the sessions in each environment, including the exact signing threshold.
  *
  * @packageDocumentation
  */
+import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
+import { BetterAuthConfigError } from "@beep/better-auth/BetterAuthError"
+import { AuthSecret, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
 import { describe, expect, it } from "@effect/vitest"
-import { resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
-const runs = { arbitrary: { runs: 300 } }
-
-/** A secret as it may be set: any text, or one long enough, so both sides of the rule are drawn. */
-const SecretText = S.Union([S.String, S.String.check(S.isMinLength(32))])
+// Validation can rebuild a Redacted wrapper. Compare the protected value without printing it.
+const sameSecret = S.toEquivalence(AuthSecret.cases.configured.fields.secret)
 
 describe("the sign-in settings", () => {
   it.prop(
-    "a set secret is used exactly when it has 32 characters; otherwise production stops and development makes its own",
-    [SecretText.pipe(S.Option, Arbitrary.schema), Arbitrary.schema(S.Boolean)],
-    ([text, production]) => {
-      const chosen = resolveAuthSecret({ secret: O.map(text, Redacted.make), production })
-      const long = O.exists(text, (secret) => secret.length >= 32)
-      const kind = Result.match(chosen, {
-        onSuccess: (secret) => secret.kind,
-        onFailure: (error) => error.problem
+    "uses the exact configured secret when long enough and follows the environment policy otherwise",
+    [Arbitrary.schema(BetterAuthSettings)],
+    ([settings]) => {
+      const chosen = resolveAuthSecret(settings)
+      Result.match(chosen, {
+        onSuccess: AuthSecret.match({
+          configured: ({ secret }) => {
+            expect(sameSecret(O.getOrThrow(settings.secret), secret)).toBe(true)
+            expect(secret.pipe(Redacted.value, Str.length)).toBeGreaterThanOrEqual(32)
+          },
+          ephemeral: () => {
+            expect(settings.production).toBe(false)
+            expect(O.exists(settings.secret, (secret) => secret.pipe(Redacted.value, Str.length) >= 32)).toBe(false)
+          }
+        }),
+        onFailure: ({ problem }) => {
+          expect(settings.production).toBe(true)
+          O.match(settings.secret, {
+            onNone: () => expect(problem).toBe("missingSecret"),
+            onSome: (secret) => {
+              expect(problem).toBe("shortSecret")
+              expect(secret.pipe(Redacted.value, Str.length)).toBeLessThan(32)
+            }
+          })
+        }
       })
-      expect(kind).toBe(
-        long
-          ? "configured"
-          : !production
-            ? "ephemeral"
-            : O.match(text, { onNone: () => "missingSecret", onSome: () => "shortSecret" })
-      )
     },
-    runs
+    { arbitrary: { runs: 300 } }
   )
+
+  it("rejects a missing production secret and allows an ephemeral development key", () => {
+    assertFailure(
+      resolveAuthSecret(BetterAuthSettings.make({ production: true })),
+      BetterAuthConfigError.make({ problem: "missingSecret" })
+    )
+    const chosen = resolveAuthSecret(BetterAuthSettings.make({ production: false }))
+    assertSuccess(chosen, AuthSecret.cases.ephemeral.make({}))
+  })
+
+  it("rejects 31 characters in production with instructions and falls back in development", () => {
+    const secret = Redacted.make(Str.repeat(31)("x"))
+    const configured = O.some(secret)
+    const production = resolveAuthSecret(BetterAuthSettings.make({ secret: configured, production: true }))
+    assertFailure(production, BetterAuthConfigError.make({ problem: "shortSecret" }))
+    expect(production.failure.message).toContain(
+      "BETTER_AUTH_SECRET is shorter than 32 characters. Set it with `wrangler secret put BETTER_AUTH_SECRET`"
+    )
+    assertSuccess(
+      resolveAuthSecret(BetterAuthSettings.make({ secret: configured, production: false })),
+      AuthSecret.cases.ephemeral.make({})
+    )
+  })
+
+  it.each([32, 33])("retains the configured %i-character secret in either environment", (length) => {
+    const secret = Redacted.make(Str.repeat(length)("x"))
+    const expected = AuthSecret.cases.configured.make({ secret })
+    for (const production of [true, false]) {
+      const chosen = resolveAuthSecret(BetterAuthSettings.make({ secret: O.some(secret), production }))
+      assertSuccess(chosen, expected)
+      const configured = O.liftPredicate(AuthSecret.guards.configured)(chosen.success).pipe(O.getOrThrow)
+      expect(sameSecret(configured.secret, secret)).toBe(true)
+    }
+  })
 })

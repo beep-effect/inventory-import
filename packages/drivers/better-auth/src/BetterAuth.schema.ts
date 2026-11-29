@@ -150,7 +150,7 @@ export const AuthSessionAnswer = S.OptionFromNullOr(
   S.Struct({
     session: S.Struct({
       userId: AuthUserId,
-      activeOrganizationId: AuthOrganizationId.pipe(S.OptionFromOptionalNullOr),
+      activeOrganizationId: AuthSession.fields.activeOrganizationId,
       expiresAt: S.DateTimeUtcFromDate
     }),
     user: S.Struct({ email: AuthEmail })
@@ -200,13 +200,15 @@ export const authSessionOf = (answer: unknown) =>
     )
   )
 
+const maximumEndpointLength = 200
+
 /**
  * The endpoint a Better Auth request is for, relative to its base path (`/sign-in/email`): the one request detail a
  * span carries. Never its query or body.
  *
  * @category schemas
  */
-export const AuthEndpoint = S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
+export const AuthEndpoint = S.String.check(S.isMinLength(1), S.isMaxLength(maximumEndpointLength)).pipe(
   $I.annoteSchema("AuthEndpoint", { description: "The Better Auth endpoint a request is for, under the base path" })
 )
 
@@ -243,16 +245,16 @@ export const authEndpointOf = (request: { readonly url: string; readonly basePat
   const basePath = request.basePath
   const path = new URL(request.url).pathname
   const endpoint = Str.startsWith(basePath)(path) ? Str.slice(basePath.length)(path) : path
-  return Str.isEmpty(endpoint) ? "/" : Str.slice(0, 200)(endpoint)
+  return Str.isEmpty(endpoint) ? "/" : Str.slice(0, maximumEndpointLength)(endpoint)
 }
 
 /** The shortest secret accepted: Better Auth's own warning threshold. */
 const minimumSecretLength = 32
 
 /** A secret long enough to sign sessions with: 32 characters or more. */
-const SigningSecret = S.String.check(S.isMinLength(minimumSecretLength)).annotate({
-  description: "A secret of 32 characters or more"
-})
+const SigningSecret = S.String.check(S.isMinLength(minimumSecretLength)).pipe(
+  $I.annoteSchema("SigningSecret", { description: "A secret of 32 characters or more" })
+)
 
 class ConfiguredSecret extends S.Opaque<ConfiguredSecret, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -321,15 +323,17 @@ export declare namespace AuthSecret {
 export const resolveAuthSecret = (
   settings: Pick<BetterAuthSettings, "secret" | "production">
 ): Result.Result<AuthSecret, BetterAuthConfigError> => {
-  const configured = O.flatMap(settings.secret, (secret) => ConfiguredSecret.makeOption({ kind: "configured", secret }))
+  const configured = O.flatMap(settings.secret, (secret) => ConfiguredSecret.makeOption({ secret }))
   if (O.isSome(configured)) return Result.succeed(configured.value)
   if (settings.production) {
     return Result.fail(
       BetterAuthConfigError.make({ problem: O.isNone(settings.secret) ? "missingSecret" : "shortSecret" })
     )
   }
-  return Result.succeed(EphemeralSecret.make({ kind: "ephemeral" }))
+  return Result.succeed(EphemeralSecret.make({}))
 }
+
+const defaultBasePath = Effect.succeed("/api/auth")
 
 /** The library's resolved options read by this driver.
  * @category schemas
@@ -340,11 +344,12 @@ export class AuthDriverOptions extends S.Opaque<AuthDriverOptions, { readonly br
       S.annotateKey({ description: "The path under which Better Auth serves its endpoints" }),
       S.decodeTo(S.String, {
         decode: SchemaGetter.transformOptional<string, string | null | undefined>(O.flatMap(O.fromNullishOr)).pipe(
-          SchemaGetter.compose(SchemaGetter.withDefault(Effect.succeed("/api/auth")))
+          SchemaGetter.compose(SchemaGetter.withDefault(defaultBasePath))
         ),
         encode: SchemaGetter.passthrough()
       }),
-      S.withDecodingDefaultType(Effect.succeed("/api/auth"))
+      S.withDecodingDefaultTypeKey(defaultBasePath),
+      S.withConstructorDefault(defaultBasePath)
     )
   }).pipe($I.annoteSchema("AuthDriverOptions", { description: "Better Auth options read by the driver" }))
 ) {}

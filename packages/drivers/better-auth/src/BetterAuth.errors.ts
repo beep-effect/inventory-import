@@ -73,13 +73,15 @@ export class BetterAuthError extends S.TaggedError<BetterAuthError, { readonly b
     operation: BetterAuthOperation.pipe(
       S.annotateKey({ description: "Answering an /api/auth request, or looking a session up" })
     ),
-    cause: S.Defect().pipe(S.annotateKey({ description: "What Better Auth threw or rejected with" }))
+    cause: S.Defect({ includeStack: true }).pipe(
+      S.annotateKey({ description: "What Better Auth threw or rejected with" })
+    )
   },
   $I.annoteError<BetterAuthError>("BetterAuthError", { description: "A call into Better Auth failed" })
 ) {}
 
 /**
- * `BetterAuthError` on the wire.
+ * The encoded `BetterAuthError` for diagnostics.
  *
  * @category errors
  */

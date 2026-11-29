@@ -8,6 +8,11 @@ import { describe, expect, it } from "@effect/vitest"
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
 import { APIError } from "better-auth/api"
 import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+class HookRejection extends S.TaggedError<HookRejection, { readonly brand: unique symbol }>()("HookRejection", {
+  cause: S.Defect({ includeStack: true })
+}) {}
 
 describe("a Better Auth hook as an Effect", () => {
   it.effect("answers with the Effect's value", () =>
@@ -20,9 +25,11 @@ describe("a Better Auth hook as an Effect", () => {
   it.effect("rejects a refusal as Better Auth's FORBIDDEN with the sentence", () =>
     Effect.gen(function* () {
       const refusal = HookRefused.make({ message: "New accounts are closed." })
-      const rejected = yield* Effect.promise(() => hook(refusal.pipe(Effect.fail))).pipe(
-        Effect.as(undefined),
-        Effect.catchDefect((defect) => Effect.succeed(defect))
+      const { cause: rejected } = yield* Effect.flip(
+        Effect.tryPromise({
+          try: () => hook(refusal.pipe(Effect.fail)),
+          catch: (cause) => HookRejection.make({ cause })
+        })
       )
       expect(rejected).toBeInstanceOf(APIError)
       expect(rejected).toMatchObject({ status: "FORBIDDEN", statusCode: 403, message: "New accounts are closed." })

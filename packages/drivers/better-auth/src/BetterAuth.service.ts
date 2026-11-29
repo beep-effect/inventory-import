@@ -14,12 +14,17 @@
  */
 import { betterAuth } from "better-auth"
 import type { BetterAuthOptions } from "better-auth"
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64 from "effect/encoding/Base64"
 import * as HttpRouter from "effect/http/HttpRouter"
@@ -27,7 +32,8 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import { BetterAuthConfigError, BetterAuthError } from "./BetterAuth.errors.ts"
-import { AuthDriverOptions, AuthSecret, authEndpointOf, authSessionOf, resolveAuthSecret } from "./BetterAuth.schema.ts"
+import type { BetterAuthOperation } from "./BetterAuth.errors.ts"
+import { AuthDriverOptions, AuthEndpoint, AuthSecret, authSessionOf, resolveAuthSecret } from "./BetterAuth.schema.ts"
 import type { AuthSession } from "./BetterAuth.schema.ts"
 import { $BetterAuthId } from "./internal/identity.ts"
 
@@ -46,7 +52,11 @@ export interface ResolvedAuth {
 }
 
 /** A random secret for a development process: 32 bytes from the platform's crypto, with a warning. */
-const ephemeralSecret = Effect.gen(function* () {
+const ephemeralSecret = Effect.fn("BetterAuth.ephemeralSecret")(function* (): Effect.fn.Return<
+  string,
+  never,
+  SecureRandom.SecureRandom
+> {
   const random = yield* SecureRandom.SecureRandom
   const bytes = yield* random.randomBytes(32)
   yield* Effect.logWarning(
@@ -55,7 +65,35 @@ const ephemeralSecret = Effect.gen(function* () {
   return Base64.encode(bytes)
 })
 
-const failedAt = (operation: "handle" | "session") => (cause: unknown) => BetterAuthError.make({ operation, cause })
+const failedAt = (operation: BetterAuthOperation) => (cause: unknown) => BetterAuthError.make({ operation, cause })
+
+const parseUrl = S.decodeUnknownOption(S.URLFromString)
+
+/** Match only SDK-supplied templates. The request suffix is used for matching and never emitted. */
+const endpointTemplate = (templates: ReadonlyArray<string>, basePath: string, url: string): AuthEndpoint => {
+  const prefix = Str.replace(/\/+$/, "")(basePath)
+  return parseUrl(url).pipe(
+    O.filter(({ pathname }) => Str.startsWith(`${prefix}/`)(pathname)),
+    O.map(({ pathname }) => Str.slice(Str.length(prefix))(pathname)),
+    O.flatMap((path) => {
+      const segments = Str.split("/")(path)
+      return A.findFirst(templates, (template) => template === path).pipe(
+        O.orElse(() =>
+          A.findFirst(templates, (template) => {
+            const parts = Str.split("/")(template)
+            return (
+              A.length(parts) === A.length(segments) &&
+              A.every(A.zip(parts, segments), ([part, segment]) =>
+                Str.startsWith(":")(part) ? Str.isNonEmpty(segment) : part === segment
+              )
+            )
+          })
+        )
+      )
+    }),
+    O.match({ onNone: () => "unknown", onSome: identity })
+  )
+}
 
 /**
  * What Better Auth does for one isolate: its HTTP handler, a session lookup, and the public origin.
@@ -94,7 +132,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
         const choice = yield* Effect.fromResult(resolveAuthSecret(settings))
         const secret = yield* AuthSecret.match(choice, {
           configured: ({ secret }) => Effect.sync(() => Redacted.value(secret)),
-          ephemeral: () => ephemeralSecret
+          ephemeral: ephemeralSecret
         })
         const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
         const auth = betterAuth(
@@ -109,11 +147,15 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
         )
         const { basePath } = yield* S.decodeEffect(AuthDriverOptions)(auth.options).pipe(Effect.orDie)
 
+        const templates = A.flatMap(R.values(auth.api), (endpoint) =>
+          P.hasProperty(endpoint, "path") && S.is(AuthEndpoint)(endpoint.path) ? [endpoint.path] : []
+        )
+
         const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (
           request: Request
         ): Effect.fn.Return<Response, BetterAuthError> {
           yield* Effect.annotateCurrentSpan({
-            "auth.endpoint": authEndpointOf({ url: request.url, basePath }),
+            "auth.endpoint": endpointTemplate(templates, basePath, request.url),
             "http.method": request.method
           })
           const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("handle") })

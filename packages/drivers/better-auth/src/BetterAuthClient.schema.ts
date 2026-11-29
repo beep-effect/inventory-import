@@ -4,8 +4,9 @@
  *
  * @packageDocumentation
  */
-import type * as O from "effect/Option"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import { $BetterAuthId } from "./internal/identity.ts"
 
 const $I = $BetterAuthId.create("BetterAuthClient")
@@ -101,9 +102,13 @@ export class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: uniqu
     error: S.OptionFromNullOr(
       S.Struct({
         status: S.Int.pipe(S.annotateKey({ description: "The HTTP status of the refusal (429: too many attempts)" })),
-        message: S.String.pipe(
+        message: S.UndefinedOr(S.String).pipe(
           S.annotateKey({ description: "Better Auth's sentence for the person, when it has one" }),
-          S.OptionFromOptional
+          S.optionalKey,
+          S.decodeTo(S.Option(S.String), {
+            decode: SchemaGetter.transformOptional((message) => O.some(O.flatMap(message, O.fromUndefinedOr))),
+            encode: SchemaGetter.transformOptional(O.flatten)
+          })
         )
       })
     ).pipe(S.annotateKey({ description: "None when Better Auth did what was asked" }))

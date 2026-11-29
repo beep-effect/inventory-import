@@ -1,0 +1,98 @@
+/**
+ * Real sign-up, sign-in and organization changes through the browser adapter, confirmed by the server.
+ *
+ * @packageDocumentation
+ */
+import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { AuthOrganizationId, authSessionOf } from "@beep/better-auth/BetterAuthSession"
+import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+import { describe, expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import { authServer, browser } from "./support/browser.ts"
+
+const sessionError = (cause: unknown) => BetterAuthError.make({ operation: "session", cause })
+
+const dana = NewAccount.make({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
+
+describe("Better Auth's signed-in browser client", () => {
+  it.effect("creates the named account and signs the same account in from a fresh browser", () =>
+    Effect.gen(function* () {
+      const server = authServer()
+      const first = browser(server)
+      yield* first.client.preload
+      yield* first.client.signUp(dana)
+      const created = yield* Effect.tryPromise({ try: () => first.getSession(), catch: sessionError })
+      expect(created.data?.user).toMatchObject({ email: dana.email, name: dana.name })
+
+      const fresh = browser(server)
+      yield* fresh.client.signIn(Credentials.make({ email: dana.email, password: dana.password }))
+      const signedIn = yield* Effect.tryPromise({ try: () => fresh.getSession(), catch: sessionError })
+      expect(signedIn.data?.user).toMatchObject({ id: created.data?.user.id, email: dana.email, name: dana.name })
+    })
+  )
+
+  it.effect("fails a wrong password with Better Auth's status and sentence", () =>
+    Effect.gen(function* () {
+      const server = authServer()
+      yield* browser(server).client.signUp(dana)
+      const refused = yield* Effect.flip(
+        browser(server).client.signIn(Credentials.make({ email: dana.email, password: "not-the-one" }))
+      )
+      assertSome(refused.status, 401)
+      assertSome(refused.sentence, "Invalid email or password")
+    })
+  )
+
+  it.effect("stores the organizations, switches to the other one, and revokes the former session cookie", () =>
+    Effect.gen(function* () {
+      const server = authServer()
+      const page = browser(server)
+      yield* page.client.signUp(dana)
+      const prairie = NewOrganization.make({ name: "Prairie Works", slug: "prairie-works" })
+      const meadow = NewOrganization.make({ name: "Meadow Works", slug: "meadow-works" })
+      yield* page.client.createOrganization(prairie)
+      yield* page.client.createOrganization(meadow)
+
+      const organizations = yield* Effect.tryPromise({
+        try: () => server.api.listOrganizations({ headers: page.headers() }),
+        catch: sessionError
+      })
+      const first = A.findFirst(organizations, ({ slug }) => slug === prairie.slug).pipe(O.getOrThrow)
+      const second = A.findFirst(organizations, ({ slug }) => slug === meadow.slug).pipe(O.getOrThrow)
+      expect(organizations).toHaveLength(2)
+      expect(first).toMatchObject(prairie)
+      expect(second).toMatchObject(meadow)
+      const before = yield* Effect.tryPromise({
+        try: () => server.api.getSession({ headers: page.headers() }),
+        catch: sessionError
+      })
+      const current = yield* authSessionOf(before)
+      assertSome(
+        O.flatMap(current, (session) => session.activeOrganizationId),
+        AuthOrganizationId.make(second.id)
+      )
+
+      yield* page.client.setActiveOrganization(first.id)
+      const formerCookie = page.headers()
+      const after = yield* Effect.tryPromise({
+        try: () => server.api.getSession({ headers: formerCookie }),
+        catch: sessionError
+      })
+      const switched = yield* authSessionOf(after)
+      assertSome(
+        O.flatMap(switched, (session) => session.activeOrganizationId),
+        AuthOrganizationId.make(first.id)
+      )
+
+      yield* page.client.signOut
+      const revoked = yield* Effect.tryPromise({
+        try: () => server.api.getSession({ headers: formerCookie }),
+        catch: sessionError
+      })
+      expect(revoked).toBeNull()
+    })
+  )
+})
