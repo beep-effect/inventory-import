@@ -34,8 +34,8 @@ are written, not derived.
 
 ## Current blocker
 
-None. Step 5's next lanes: catalog contract, access, usage, review and infra; then catalog model; then catalog host,
-catalog web and `apps/model`; then `apps/inventory`; tooling last.
+None. Step 5's next lanes: catalog contract, access, usage, review and infra; then catalog model; then catalog host
+and catalog web; then `apps/inventory`; tooling last. (`apps/model` is done: #150.)
 
 ## Where step 5 stands
 
