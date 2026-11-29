@@ -10,8 +10,10 @@ from: explorations/ideal-architecture
 [SPEC](SPEC.md) has the rules, the objective and the acceptance. A step's status is `todo`, `doing` or `done`.
 Progress shows as each law's ledger shrinking. A package is done when no ledger names it.
 
-This packet is on branch `docs/idiom-rules-goal`, cut from `main` at `62379396`. Each later step gets its own
-branch.
+This packet was on branch `docs/idiom-rules-goal`, cut from `main` at `62379396`. Each later step gets its own
+branch. Steps 2 and 3 are on `idiom-rules/standards-and-laws`, cut from `main` at `0845825a` (pull request #120).
+Step 4 is on `idiom-rules/worked-example`, built on that branch; each later step is built on the one before it, so
+none waits for a merge.
 
 ## Order
 
@@ -19,9 +21,9 @@ branch.
 | --- | --- | --- | --- |
 | 0 | This packet | agent | done |
 | 1 | Open questions answered and written in the decision log (round one, all three, 2026-11-29) | Benjamin | done |
-| 2 | Standards: I1 to I3 with their checks, I1 beside SF-3 to SF-5 in `schema-first.md`; `building.md`'s "Comments and documentation" amended for I3; `docs/laws.md` and `docs/commands.md` name each law | agent | todo |
-| 3 | Laws, each with today's ledger and tests: `empty-checks:check` (I2, `.length` and `""`) and `module-headers:check` (I3), both `listedLaw`s over `oxc-parser`'s tree, as the shape-rules laws are | agent | todo |
-| 4 | Worked example by hand: Benjamin's three files (`PeopleStore.adapter.ts`, `data-table-state.ts`, `Imports.handler.ts`), then the rest of `packages/access` | agent | todo |
+| 2 | Standards: I1 to I3 with their checks, I1 beside SF-3 to SF-5 in `schema-first.md`; `building.md`'s "Comments and documentation" amended for I3; `docs/laws.md` and `docs/commands.md` name each law | agent | done |
+| 3 | Laws, each with today's ledger and tests: `empty-checks:check` (I2, `.length` and `""`) and `module-headers:check` (I3), both `listedLaw`s over `oxc-parser`'s tree, as the shape-rules laws are | agent | done |
+| 4 | Worked example by hand: Benjamin's three files (`PeopleStore.adapter.ts`, `data-table-state.ts`, `Imports.handler.ts`), then the rest of `packages/access` | agent | done |
 | 5 | Header script: every `//` header becomes JSDoc, one package for each commit, then the script is deleted | agent | todo |
 | 6 | Lanes, one package each, for I2 read against I1 and for the 101 missing headers: catalog model, contract, host and web; review; ui (its own pieces, then the vendored components); foundation outside the hashed kit; ontology; client; usage; drivers; kernel; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | todo |
 | 7 | Agents and hooks: `backend.md`, `frontend.md` and `domain.md` told the rules; the edit hook names a new break | agent | todo |
@@ -34,7 +36,67 @@ writing a missing header does not also convert one: after step 5, every header t
 
 ## Current blocker
 
-None. Step 2 is next.
+None. Step 5 is next.
+
+## Where steps 2 and 3 stand
+
+Both are on branch `idiom-rules/standards-and-laws`, one pull request, since a standard that names a law which does
+not exist yet would say what is not so. I1 is SF-10 in [schema-first.md](../../docs/standards/schema-first.md),
+written after SF-5 and numbered last so SF-6 to SF-9 keep their numbers; I2 and I3 are
+[idioms.md](../../docs/standards/idioms.md) (ID-1, ID-2). `docs/building.md`, "Comments and documentation", says JSDoc
+where it said a file opens with its decision, and points at `PeopleStore.adapter.ts`, since the file it named
+(`AccessTest.test-layer.ts`) has no header today. `docs/laws.md` and `docs/commands.md` name each law.
+
+The ledgers, as the laws first counted them on `0845825a` with `main` at `3c16d138` merged in (in
+`packages/tooling/tool/cli/ledgers/`), over 1,271 files:
+
+| Law | Rule | Places | Files |
+| --- | --- | --- | --- |
+| `empty-checks:check` | I2 | 635 | 210 |
+| `module-headers:check` | I3 | 810 | 810 |
+
+Of the 810 header files, 691 open with a `//` comment, 102 source modules have none, 15 open with a JSDoc block that
+has no `@packageDocumentation`, 1 with a `/* */` block, and 1 vendored component has its `//` header after
+`"use client"` (`data-grid.tsx`). These agree with SPEC's counts on `62379396` within what main gained since. The
+six files main gained after that count (by #112 and #119, merged in at `e3ab24c9`) are not ledgered: each had a `//`
+header, now the same words as JSDoc with `@packageDocumentation`, so no new file starts in a ledger.
+
+Checked: each law's test (`packages/tooling/tool/cli/test/IdiomRules.test.ts`) refuses a broken case and passes a
+good one, for each case the acceptance names (a `.length` compared with zero, negated and used as a condition,
+`A.length`, `""`, a `//` header, a missing header in `src`, and a header after `"use client"`), and over a repository
+refuses a file its ledger does not name with the line to write; each law passes over the tree with its ledger. The
+throwaway script that wrote the ledgers ran from the scratchpad and was not committed. `bun run check` passed (126 of 126 tasks), `bun run docs:check` passed, and `bun run check:full`
+passed (137 of 137 tasks). Not checked: anything on screen, since nothing a person sees changed.
+
+## Where step 4 stands
+
+On `idiom-rules/worked-example`. Every place in Benjamin's three files and in `packages/access` was read against I1
+first, and none was a rule on data that comes in, so each became I2's predicate:
+
+- `PeopleStore.adapter.ts`: the three tests branch on the rows a write returned (`inserted`, `updated`, `unlinked`).
+- `data-table-state.ts`: the parsed items, a single empty value in the address (`values.length === 1` stays, as a
+  count of one by `===` is outside I2) and the built query string.
+- `Imports.handler.ts`: the labels before the last one, and the empty keys dropped before the stored items are
+  looked up.
+- `packages/access`: a blank address setting read as none (`Auth.config.ts`, whose value is `"" | URL`, so the test
+  is `P.isString`: the one text the union holds is the blank), the empty invited list read as closed
+  (`SignUp.rules.ts`), blank words dropped from the SIGN_UP setting, the stored tab key, the slug stem, the empty
+  test-accounts list (which shows a message, so a schema check would change what a person sees) and a test's
+  address parts.
+
+Every module in those files and in `packages/access` opens with a JSDoc header: 33 `//` headers turned into JSDoc in
+the same words (three of them moved up from below the imports, where they had been written), and four written by
+hand (`AuditEvents.screen.tsx`, `People.screen.tsx`, `internal/Session.decode.ts`, `internal/authWords.ts`). The
+`encoded` law writes its drift tests' header, so its generator (`Encoded.check.ts`) now writes JSDoc and the five
+drift tests were written again (seven, after main brought those of `catalog/host` and `review`).
+
+| Law | Before | After step 4 |
+| --- | --- | --- |
+| `empty-checks:check` | 635 places in 210 files | 617 in 201 |
+| `module-headers:check` | 810 files | 765 |
+
+Checked: `bun run check:changed` passed (126 of 126 tasks), with the type-check confirming each predicate's pick.
+Not checked on screen: nothing a person sees was meant to change, and step 8 looks at the messy sample.
 
 ## What the laws read
 
@@ -49,8 +111,14 @@ None. Step 2 is next.
 - **`module-headers:check`.** The first comment in the file, past a hashbang and the directive comments I3 lets
   through. In any file, a `//` or a `/* */` there is a break. In a source module (not a test, not a config, not a
   vendored ui component), having no comment there is a break too, and so is a JSDoc block with no
-  `@packageDocumentation` that documents the first declaration. Which paths count as tests and configs is fixed in
-  step 3 and written here.
+  `@packageDocumentation`, whether it is a header missing its tag or the doc of the first declaration. Outside source
+  modules such a block passes, as the first declaration's doc. A comment after an opening `"use client"` is a header
+  in the wrong place and a break in any file. Fixed in step 3: a **test** is a file under a `test/`, `tests/` or
+  `__tests__/` folder or named `*.test.*` or `*.spec.*`; a **configuration file** is one named `*.config.*`; the
+  **vendored ui components** are `packages/ui/src/components/` and `packages/ui/src/hooks/`. Everything else is a
+  source module, `vitest.shared.ts`, the `.d.ts` files and the scripts among them. The directives that may come
+  before a header are `// @ts-…`, `// oxlint-…`, `// eslint-…` and `/// <reference …>`. Benjamin confirmed this scope, and I1 as SF-10
+  after SF-5, on 2026-11-29 ("idiom rules, round two" in the decision log).
 
 ## How the sweep reads a place
 
@@ -77,5 +145,15 @@ None yet.
   would flag the wrong places. I2's law makes the sweep look at each test once, and PLAN.md records what it decided.
 - One law reads both arrays and strings. The fix depends on the type, which a syntactic reader does not have, and
   the type-check catches a wrong pick.
+- The laws' `offsets` reader is given the file's path, text and comments beside its tree (`ListedSource` in
+  `internal/listed.ts`), since I3 needs the comments and the path. The laws already there ignore them.
+- `A.length` and `Str.length` are read by those names only, the ones `imports:check` fixes.
+- Three places are in the source of a model's rules, which `packages/catalog/model/test/Catalog.lock.json` holds
+  (two comparisons with `""` on `row.below`, and `events.length === 0`). Changing them changes the lock, which is
+  Benjamin's (SPEC, Non-goals), so the sweep leaves them in the ledger and step 8 puts them to him.
+- A `//` header written below the imports is moved up and turned into JSDoc in the same words: it is the module's
+  header in the wrong place, not a new one.
+- The volume pool (Junie, JetBrains AI Pro) needs a fresh sign-in (`bun run beep accounts`, 2026-11-29: "JetBrains
+  rotated the refresh token"), so step 6's lanes go to Codex `gpt-6.2-sol` medium, the next route.
 - The counts in SPEC.md came from a throwaway `oxc-parser` reader run from the scratchpad, never committed. Step 3's
   laws count again and their ledgers are the record.

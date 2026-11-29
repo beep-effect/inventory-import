@@ -1,5 +1,9 @@
-// Who may make an account: anyone, or only the emails named in the SIGN_UP setting (Benjamin's decision "infra
-// I8"). A union and its two cases.
+/**
+ * Who may make an account: anyone, or only the emails named in the SIGN_UP setting (Benjamin's decision "infra
+ * I8"). A union and its two cases.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"

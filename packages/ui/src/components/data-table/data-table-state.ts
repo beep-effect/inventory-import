@@ -1,19 +1,25 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
-// Replaces the part of nuqs the Dice UI data table used. Not part of the upstream component.
-// The parsers keep nuqs's names and shapes, so data-table-config.ts and data-table-parsers.ts only change their
-// import line, and `config.parse(search)` still reads a query string for a server that wants one. The table state
-// lives in an atom of the table's own by default. Given `urlKeys` it lives in the address instead, as it does
-// upstream, through the app's own router (`@inventory/ui/Route`): a refresh, a copied link or the back button then
-// land on the same page, order and filters, and a server-side table can read its query from the same address.
-//
-// The rule this file protects: a value worked out from the state keeps its identity while what it was worked out from
-// does (the table compares its state by identity, and a new array for an unchanged sort would read as a change), and
-// a handler reads the state as it is now, not as the last draw saw it, so two changes in one tick both land.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Replaces the part of nuqs the Dice UI data table used. Not part of the upstream component.
+ * The parsers keep nuqs's names and shapes, so data-table-config.ts and data-table-parsers.ts only change their
+ * import line, and `config.parse(search)` still reads a query string for a server that wants one. The table state
+ * lives in an atom of the table's own by default. Given `urlKeys` it lives in the address instead, as it does
+ * upstream, through the app's own router (`@inventory/ui/Route`): a refresh, a copied link or the back button then
+ * land on the same page, order and filters, and a server-side table can read its query from the same address.
+ *
+ * The rule this file protects: a value worked out from the state keeps its identity while what it was worked out from
+ * does (the table compares its state by identity, and a new array for an unchanged sort would read as a change), and
+ * a handler reads the state as it is now, not as the last draw saw it, so two changes in one tick both land.
+ *
+ * @packageDocumentation
+ */
 import { useAtom, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as Str from "effect/String"
 import { useId } from "react"
 
 import { stringify } from "@inventory/ui/Json"
@@ -101,8 +107,8 @@ export function parseAsNativeArrayOf<T>(item: SingleParser<T>) {
         const parsed = item.parse(value)
         return parsed === null ? [] : [parsed]
       })
-      if (items.length > 0) return items
-      return values.length === 1 && values[0] === "" ? [] : null
+      if (A.isReadonlyArrayNonEmpty(items)) return items
+      return values.length === 1 && O.exists(A.head(values), Str.isEmpty) ? [] : null
     },
     serialize: (value) => value.map(item.serialize),
     eq,
@@ -325,7 +331,7 @@ export function writeTableState<P extends Record<string, AnyParser>>(
     for (const item of Array.isArray(text) ? text : [text]) next.append(name, item)
   }
   const query = next.toString()
-  navigate(`${window.location.pathname}${query === "" ? "" : `?${query}`}`, { replace: true })
+  navigate(`${window.location.pathname}${Str.isEmpty(query) ? "" : `?${query}`}`, { replace: true })
 }
 
 /**

@@ -1,4 +1,8 @@
-// Who a request acts as, and what the browser is told, over the in-memory directory.
+/**
+ * Who a request acts as, and what the browser is told, over the in-memory directory.
+ *
+ * @packageDocumentation
+ */
 import { expect, layer } from "@effect/vitest"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"

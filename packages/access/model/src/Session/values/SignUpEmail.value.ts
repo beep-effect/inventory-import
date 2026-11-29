@@ -1,4 +1,8 @@
-// An email as sign-up compares it: edges dropped and case folded.
+/**
+ * An email as sign-up compares it: edges dropped and case folded.
+ *
+ * @packageDocumentation
+ */
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as S from "effect/Schema"
 import { $AccessModelId } from "../../internal/identity.ts"

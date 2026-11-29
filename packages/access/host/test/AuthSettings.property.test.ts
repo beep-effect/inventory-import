@@ -1,6 +1,10 @@
-// The sign-in settings as the host reads them from its environment. A stage's password for its test accounts is
-// never the one written in the repository, so that one opens nothing on a deployed stage; a blank one is none; and the
-// public address is read only as an http(s) origin, all of it.
+/**
+ * The sign-in settings as the host reads them from its environment. A stage's password for its test accounts is
+ * never the one written in the repository, so that one opens nothing on a deployed stage; a blank one is none; and the
+ * public address is read only as an http(s) origin, all of it.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { authSettings } from "@inventory/access-host/Config"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
@@ -14,6 +18,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 const runs = { arbitrary: { runs: 200 } }
 
@@ -56,10 +61,10 @@ const written = (parts: AddressParts): string =>
 /** An origin on the web and nothing more: http or https, no user, and no path, query or fragment past the root. */
 const onlyAnOrigin = (parts: AddressParts): boolean =>
   (parts.scheme === "http" || parts.scheme === "https") &&
-  parts.credentials === "" &&
-  (parts.path === "" || parts.path === "/") &&
-  parts.query === "" &&
-  parts.fragment === ""
+  Str.isEmpty(parts.credentials) &&
+  (Str.isEmpty(parts.path) || parts.path === "/") &&
+  Str.isEmpty(parts.query) &&
+  Str.isEmpty(parts.fragment)
 
 /** What follows `data:` in a data address: a media type, then a comma and the data. */
 const DataBody = S.String.check(S.isPattern(/^[a-z/;=]*,[A-Za-z0-9%.]*$/))
