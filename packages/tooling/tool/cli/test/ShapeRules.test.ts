@@ -46,6 +46,25 @@ export const plain = Layer.sync(Store, () => {
     expect(lines(source, servicesUnshaped)).toEqual([])
   })
 
+  it("reads the member named in its own layer, not one of the same name in another", () => {
+    const source = `import * as Context from "effect/Context"
+import * as Layer from "effect/Layer"
+export interface AShape { readonly rows: number }
+export class A extends Context.Service<A, AShape>()("A") {}
+export interface BShape { readonly rows: number }
+export class B extends Context.Service<B, BShape>()("B") {}
+export const a = Layer.sync(A, () => {
+  const rows: AShape["rows"] = 1
+  return A.of({ rows })
+})
+export const b = Layer.sync(B, () => {
+  const rows: BShape["rows"] = 2
+  return B.of({ rows })
+})
+`
+    expect(lines(source, servicesUnshaped)).toEqual([])
+  })
+
   it("refuses an inline shape, a shape of another name, logic in X.of and an object with no X.of", () => {
     const source = `import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
