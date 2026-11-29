@@ -5,14 +5,10 @@ import { dual } from "effect/Function"
 // The comparison and the write are one thing, whatever lands in between. Over the in-memory twins; the same on D1 is in
 // the app's WaitedRows and MatchAtomic slow tests.
 import { describe, expect, layer } from "@effect/vitest"
-import {
-  decisionFromFlags,
-  RowDecisionFlags,
-  ConfirmRequest,
-  SaveRequest,
-  DecisionDelta
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import type { DecidedSince } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import {
   AlreadyImported,
@@ -22,7 +18,7 @@ import {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
+import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { decisionsMoved, draftTries, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"

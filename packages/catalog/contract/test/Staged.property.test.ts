@@ -7,15 +7,11 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  maxColumns,
-  maxNotes,
-  maxStagedRows,
-  StagedHead,
-  StagedHeadJson,
-  StagedRow,
-  UploadHead
-} from "@inventory/catalog-contract/Staging/Staged.read"
+import { maxColumns, StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { maxNotes, UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
+import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
 import { chunkRows, UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
 import * as A from "effect/Array"

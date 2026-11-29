@@ -15,12 +15,9 @@ import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
-import {
-  ChangedItem,
-  ImportEvent,
-  changedItemsShown,
-  TakeBackState
-} from "@inventory/catalog-contract/Import/Import.read"
+import { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { changedItemsShown, TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { nothingInForce, tookBack } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ImportStore, TakeBackWrite, TookBack } from "@inventory/catalog-domain/Import/ImportStore.port"

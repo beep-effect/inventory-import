@@ -10,8 +10,8 @@ import {
   SearchChange,
   ShowChange,
   SortChange
-} from "@inventory/catalog-contract/Assistant/View.read"
-import type { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
+} from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+import type { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import {

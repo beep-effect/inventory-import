@@ -7,20 +7,17 @@ import { dual } from "effect/Function"
 // is not read; and an item stocked or a suggestion stored between a judgement and its write makes it be worked out
 // again, never adding a take-back. The D1 side of the same rules is in the app's Rematch and MatchAtomic slow tests.
 import { describe, expect, it, layer } from "@effect/vitest"
-import {
-  decisionFromFlags,
-  ConfirmRequest,
-  SaveRequest,
-  StaleAccept
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import {
   confirmItemsChanged,

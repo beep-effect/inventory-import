@@ -7,20 +7,17 @@
  */
 import { dual } from "effect/Function"
 import type { ImportListQuery } from "../Import/ImportStore.port.ts"
-import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
+import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import {
-  ChangedItem,
-  ChangeRecord,
-  changedItemsShown,
-  ImportEvent,
-  PastImport,
-  TakeBackState
-} from "@inventory/catalog-contract/Import/Import.read"
+import { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
+import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
+import { changedItemsShown, TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import * as A from "effect/Array"

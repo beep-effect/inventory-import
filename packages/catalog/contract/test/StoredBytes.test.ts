@@ -6,10 +6,11 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { discontinuedOn, isActive, Stocking, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"

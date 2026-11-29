@@ -7,7 +7,7 @@
  */
 import { expect, layer } from "@effect/vitest"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { abandonedAfterMinutes } from "@inventory/catalog-domain/Staging/Upload.rules"

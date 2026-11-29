@@ -11,7 +11,7 @@ import * as O from "effect/Option"
 import { vi } from "vitest"
 import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
 import type { UseDataTableProps } from "@inventory/ui/hooks/use-data-table"
-import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { itemColumns, itemFacets, itemsTableConfig, quickFilterOptions } from "../src/ItemsPage.screen.tsx"
 import { registryWith } from "./support/catalog.ts"
 

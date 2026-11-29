@@ -13,13 +13,11 @@ import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import {
-  decisionFromFlags,
-  DecisionDelta,
-  StaleAccept,
-  DecidedSince
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { DraftEffect, DraftEvent, decisionsIn, emptyDraft, Keep, shown, step, waiting } from "../src/Draft.state.ts"
 import type { Draft, LineShown, Side, Stepped, Waiting } from "../src/Draft.state.ts"
 import { lineGroups, linesAsk, lineWords } from "../src/internal/leftOver.ts"

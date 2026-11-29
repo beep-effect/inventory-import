@@ -16,7 +16,7 @@ import { ListTable } from "@inventory/ui/ListTable"
 import type { ListColumn } from "@inventory/ui/ListTable"
 import { whenShort } from "@inventory/ui/Dates"
 import { importAddress } from "./internal/route.ts"
-import type { PastImport } from "@inventory/catalog-contract/Import/Import.read"
+import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { when } from "./internal/format.tsx"
 
 const statusWords: Readonly<Record<PastImport["status"], { readonly words: string; readonly tone: Tone }>> = {

@@ -1,5 +1,5 @@
 import * as DateTime from "effect/DateTime"
-import { ImportResult } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 // The Result step's rows when the import is asked again (every return to the tab asks). The read is a new object when

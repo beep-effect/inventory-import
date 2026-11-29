@@ -14,12 +14,12 @@ import * as S from "effect/Schema"
 import { checkCommand, readByRules } from "../src/Assistant/TableView.rules.ts"
 import {
   ViewChange,
-  ViewCommand,
   FilterChange,
   HideChange,
   SearchChange,
   SortChange
-} from "@inventory/catalog-contract/Assistant/View.read"
+} from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "label" | "type">): CatalogColumn =>

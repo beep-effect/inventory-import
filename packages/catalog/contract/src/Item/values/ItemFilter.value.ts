@@ -1,0 +1,41 @@
+/**
+ * One filter of the Items table as the data table kit holds it. The one thing not to break: a column is named only by
+ * an id from `ItemFilterColumn`, and a filter whose operator does not suit its column is ignored, never an error.
+ *
+ * @packageDocumentation
+ */
+import * as S from "effect/Schema"
+import { FilterOperator } from "./FilterOperator.value.ts"
+import { FilterVariant } from "./FilterVariant.value.ts"
+import { ItemFilterColumn } from "./ItemFilterColumn.value.ts"
+
+const FilterText = S.String.check(S.isMaxLength(200))
+
+/**
+ * One filter as the data table kit holds it. `value` is one text, or a list for "any of these" and for a range
+ * (two entries, either of which may be empty for an open end). A filter whose operator does not suit its column is
+ * ignored, never an error: the table can hold a half-typed filter.
+ */
+export class ItemFilter extends S.Opaque<ItemFilter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: ItemFilterColumn,
+    value: S.Union([FilterText, S.Array(FilterText).check(S.isMaxLength(50))]).annotateKey({
+      description: "One text, or a list: any of these, or the two ends of a range (either may be empty for an open end)"
+    }),
+    variant: FilterVariant,
+    operator: FilterOperator,
+    filterId: S.optional(S.String.check(S.isMaxLength(64))).annotateKey({
+      description: "The table's own name for this filter. The server does not read it"
+    })
+  }).annotate({ identifier: "ItemFilter", description: "One filter as the data table kit holds it" })
+) {}
+/** `ItemFilter` on the wire. */
+export declare namespace ItemFilter {
+  export interface Encoded {
+    readonly id: ItemFilterColumn.Encoded
+    readonly value: string | ReadonlyArray<string>
+    readonly variant: FilterVariant.Encoded
+    readonly operator: FilterOperator.Encoded
+    readonly filterId?: string | undefined
+  }
+}

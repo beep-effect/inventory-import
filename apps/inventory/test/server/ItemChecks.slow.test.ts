@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import { expect, layer } from "@effect/vitest"
-import { ItemFields, skuPattern } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemFields, skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { decimalPattern, UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import * as Arbitrary from "effect/Arbitrary"

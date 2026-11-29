@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
+import { changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"

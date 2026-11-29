@@ -10,7 +10,9 @@
  */
 import { SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
 import { shownOf } from "../Reading/Spreadsheet.rules.ts"
-import { StagedTable, maxColumns, maxNotes, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { maxColumns } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { maxNotes } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"

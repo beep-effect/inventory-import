@@ -9,7 +9,10 @@
  * @packageDocumentation
  */
 import { dual } from "effect/Function"
-import { ItemSort, ItemFilter, itemFilterVariants, ItemQuery } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
+import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { itemFilterVariants } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
 import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
@@ -30,7 +33,8 @@ import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import * as S from "effect/Schema"
 import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
-import { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { Stocking, discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
 
 // Whether two stockings say the same: the same case, and the same day for a discontinued one.
@@ -73,7 +77,7 @@ const sortColumns: {
 }
 
 // With no order chosen the page is by code, as the full list is.
-const bySku: ReadonlyArray<ItemSort> = [ItemSort.make({ id: "sku", desc: false })]
+const bySku: ReadonlyArray<ItemSort> = [ItemSort.make({ id: "sku", desc: false }, { disableChecks: true })]
 // What narrows the items: the search and the filters' group, either of which may be absent.
 type Narrowed = {
   readonly search: O.Option<Statement.Fragment>

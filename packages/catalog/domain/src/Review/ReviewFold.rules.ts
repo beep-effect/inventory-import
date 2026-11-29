@@ -9,8 +9,8 @@
  *
  * @packageDocumentation
  */
-import { decisionOf, nothingDecided, RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionOf, nothingDecided, RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import {
   hasKeep,
   placeKept,

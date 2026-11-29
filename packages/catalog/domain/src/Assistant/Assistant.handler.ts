@@ -9,7 +9,8 @@
 /** What an answer says when there is no key; the panel says once what the rules read (`rulesRead`). */
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
-import { ViewOutcome, ViewCommand, ViewAnswer, ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
+import { ViewOutcome, ViewAnswer, ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
+import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
 import { readByRules, checkCommand } from "./TableView.rules.ts"
 import * as Str from "effect/String"
 import { identity } from "effect/Function"

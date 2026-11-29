@@ -10,13 +10,16 @@ import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import * as OpenApi from "effect/http-api/OpenApi"
-import { ConfirmRequest, DecidedSince, SaveRequest, StaleAccept } from "./Import/Decision.payload.ts"
+import { ConfirmRequest, SaveRequest } from "./Import/Decision.payload.ts"
+import { DecidedSince } from "./Import/values/DecidedSince.value.ts"
+import { StaleAccept } from "./Import/values/StaleAccept.value.ts"
 import { reasonForPerson } from "./internal/Described.ts"
 import { StagingOutcome } from "./Staging/FileProblem.read.ts"
 import { ConfirmId } from "./values/ConfirmId.id.ts"
 import { ImportId } from "./values/ImportId.id.ts"
 import { ItemId } from "./values/ItemId.id.ts"
-import { ChangeRecord, ImportView, OpenImports, PastImports, SuggestOutcome } from "./Import/Import.read.ts"
+import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
+import { ImportView, OpenImports, PastImports, SuggestOutcome } from "./Import/Import.read.ts"
 import {
   AlreadyImported,
   ColumnNotFound,
@@ -28,8 +31,10 @@ import {
   RevisionAhead,
   UploadNotFound
 } from "./Import/Import.rejection.ts"
-import { ItemEdit, StoredItem } from "./Item/Item.read.ts"
-import { ItemFacets, ItemPage, ItemQuery } from "./Item/ItemQuery.payload.ts"
+import { ItemEdit } from "./Item/Item.read.ts"
+import { StoredItem } from "./Item/values/StoredItem.value.ts"
+import { ItemFacets, ItemPage } from "./Item/ItemQuery.payload.ts"
+import { ItemQuery } from "./Item/values/ItemQuery.value.ts"
 import { StagedTable } from "./Staging/Staged.read.ts"
 import { Field } from "./values/Field.value.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"

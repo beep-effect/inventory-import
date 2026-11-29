@@ -1,0 +1,66 @@
+/**
+ * What changed in the draft since the last save: the rows decided again and the rows taken back. The one thing not
+ * to break: no row is in both.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import { decisionOf } from "./RowDecision.value.ts"
+import { RowKey } from "./RowKey.value.ts"
+import { SavedDecisions } from "./SavedDecisions.value.ts"
+
+/**
+ * A row is either decided again or taken back in one change, never both: the screens make a change from one record
+ * of rows, so a row that is in both names two things at once.
+ */
+export const clearsNoRowItSets = S.makeFilter(
+  (delta: { readonly set: SavedDecisions; readonly clear: ReadonlyArray<string> }) =>
+    A.every(delta.clear, (row) => !R.has(delta.set, row)),
+  { expected: "no row both in `set` and in `clear`" }
+)
+
+/**
+ * What changed in the draft since the last save: the rows whose decision is new or different, and the rows whose
+ * decision was taken back. Only the difference travels, so two screens deciding different rows do not collide.
+ */
+export class DecisionDelta extends S.Opaque<DecisionDelta, { readonly brand: unique symbol }>()(
+  S.Struct({
+    set: SavedDecisions.annotate({
+      description: "Decisions that are new or different, by row id (`row-7`)",
+      examples: [
+        {
+          "row-55": decisionOf({ accepted: ["unitCost"] }),
+          "row-142": decisionOf({ edits: { name: "Steel Tube 1in" } })
+        }
+      ]
+    }).annotateKey({
+      description: "The rows decided since the last save, each with its whole decision",
+      messageMissingKey: "Send `set`: the decisions that are new, by row id, or {} for none."
+    }),
+    clear: S.Array(RowKey)
+      .check(S.isUnique(), S.isMaxLength(50000))
+      .annotate({
+        description: "Row ids (`row-7`) whose decision was taken back: they go back to what the file says",
+        examples: [["row-18"]]
+      })
+      .annotateKey({
+        description: "The rows whose decision was undone since the last save",
+        messageMissingKey: "Send `clear`: the row ids whose decision was taken back, or [] for none."
+      })
+  })
+    .check(clearsNoRowItSets)
+    .annotate({
+      identifier: "DecisionDelta",
+      description:
+        "What changed in the draft since the last save: the rows whose decision is new or different, and the rows whose decision was taken back"
+    })
+) {}
+/** `DecisionDelta` on the wire. */
+export declare namespace DecisionDelta {
+  export interface Encoded {
+    readonly set: SavedDecisions.Encoded
+    readonly clear: ReadonlyArray<string>
+  }
+}

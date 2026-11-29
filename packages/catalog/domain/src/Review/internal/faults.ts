@@ -5,10 +5,10 @@
  * @packageDocumentation
  */
 import { Field, fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
-import { skuPattern, maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
+import { skuPattern, maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
-import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import * as Str from "effect/String"
 import * as A from "effect/Array"
 import * as O from "effect/Option"

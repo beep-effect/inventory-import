@@ -6,7 +6,7 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"

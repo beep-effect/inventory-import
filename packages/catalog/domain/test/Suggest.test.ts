@@ -9,7 +9,7 @@ import { digest, offersSuggestions, questions } from "@inventory/catalog-domain/
 import { review, noHistory } from "@inventory/catalog-domain/Review/Review.rules"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
-import { matchedByHeading } from "@inventory/catalog-contract/Import/Mapping.read"
+import { matchedByHeading } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { fiveLines, tableOf } from "./support.ts"

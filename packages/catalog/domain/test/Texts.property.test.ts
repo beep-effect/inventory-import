@@ -6,9 +6,13 @@
  * @packageDocumentation
  */
 import { expect, it } from "@effect/vitest"
-import { decisionOf, nothingDecided, RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
-import { matchedByHeading, matchedByPerson, notMatched } from "@inventory/catalog-contract/Import/Mapping.read"
+import { decisionOf, nothingDecided, RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import {
+  matchedByHeading,
+  matchedByPerson,
+  notMatched
+} from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import * as A from "effect/Array"

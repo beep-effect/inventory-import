@@ -11,7 +11,7 @@ import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ItemQueryParams, ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import { ItemQuery } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 
 /**
  * What each endpoint of the items group does. Any member may read them, and only their own organization's: the

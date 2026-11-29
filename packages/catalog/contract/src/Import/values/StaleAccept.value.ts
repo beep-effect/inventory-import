@@ -1,0 +1,39 @@
+/**
+ * A decision the server did not apply because a column it rests on was matched again after it was made. The one
+ * thing not to break: a stored answer from before `kind` existed reads as an accept.
+ *
+ * @packageDocumentation
+ */
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import { TakenBackKind } from "./TakenBackKind.value.ts"
+
+/**
+ * A decision the server did not apply because a column it rests on was matched again after it was made (Benjamin,
+ * 2026-11-20, group 3: "Server refuses, says so"). An accept or an undone fix rests on its field's column; a Replace,
+ * a Keep-stored and a keep-one-of-two rest on the SKU's column, and a Replace or Keep-stored also on another field's
+ * column when the re-match changed how the row compares with the stored item. `field` is the field whose column was
+ * matched again. Stored answers from before `kind` existed decode as accepts.
+ */
+export class StaleAccept extends S.Opaque<StaleAccept, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowId: S.String.annotateKey({ description: "The row (`row-7`)" }),
+    field: S.String.annotateKey({
+      description: "The field whose column was matched again (`unitCost`); for an accept, the field accepted"
+    }),
+    kind: TakenBackKind.pipe(S.withDecodingDefaultKey(Effect.succeed("accept" as const))).annotateKey({
+      description: "What was taken back: an accept, a Replace or Keep-stored, a keep-one-of-two, or an undone fix"
+    })
+  }).annotate({
+    identifier: "StaleAccept",
+    description: "A decision made before a column it rests on was matched again: not applied"
+  })
+) {}
+/** `StaleAccept` on the wire. */
+export declare namespace StaleAccept {
+  export interface Encoded {
+    readonly rowId: string
+    readonly field: string
+    readonly kind?: TakenBackKind.Encoded
+  }
+}

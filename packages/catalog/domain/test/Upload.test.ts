@@ -11,7 +11,7 @@ import * as S from "effect/Schema"
 import { chunkProblem, uploadChunks } from "../src/Staging/Upload.rules.ts"
 import { chunkRows, piecesCarry } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 describe("pieces", () => {
   const rows = A.makeBy(1_201, (i) =>
     StagedRow.make({

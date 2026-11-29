@@ -4,7 +4,8 @@
  * @packageDocumentation
  */
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"

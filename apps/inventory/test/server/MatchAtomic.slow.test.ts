@@ -23,17 +23,14 @@ import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
-import {
-  decisionFromFlags,
-  ConfirmRequest,
-  DecisionDelta,
-  SaveRequest
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { AlreadyImported, DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"

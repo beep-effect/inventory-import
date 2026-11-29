@@ -1,0 +1,79 @@
+/**
+ * One thing that happened to a confirmed import, for its history: a confirm, or the take-back of one. The one thing
+ * not to break: every number is read from what the confirm and the take-back stored.
+ *
+ * @packageDocumentation
+ */
+import * as S from "effect/Schema"
+import { personName } from "../../internal/Described.ts"
+import { ConfirmId } from "../../values/ConfirmId.id.ts"
+import { Instant } from "@inventory/kernel/Text"
+
+/**
+ * One thing that happened to a confirmed import, for its history: a confirm, with what it did, or the take-back of
+ * one, with how many of its items it removed, how many items it had replaced it put back as they were, and how many
+ * it kept because they had changed since. Every number is
+ * read from what the confirm and the take-back stored.
+ */
+export const ImportEvent = S.TaggedUnion({
+  Confirmed: {
+    batchId: ConfirmId.annotateKey({ description: "The confirm's id: what a take-back names in `confirms`" }),
+    by: personName("Who confirmed"),
+    at: Instant.pipe(S.annotateKey({ description: "When" })),
+    created: S.Int.annotateKey({ description: "Items this confirm created" }),
+    updated: S.Int.annotateKey({ description: "Stored items this confirm replaced, as the person chose" }),
+    already: S.Int.annotateKey({ description: "Rows it found already there" }),
+    notImported: S.Int.annotateKey({ description: "Rows it left out" })
+  },
+  TakenBack: {
+    batchId: ConfirmId.annotateKey({
+      description: "The first confirm the take-back reversed; one take-back of several confirms is one event"
+    }),
+    by: personName("Who took it back"),
+    at: Instant.pipe(S.annotateKey({ description: "When" })),
+    removed: S.Int.annotateKey({
+      description: "Every item the take-back removed, across all the confirms it reversed"
+    }),
+    restored: S.Int.annotateKey({
+      description:
+        "Every stored item those confirms had replaced that the take-back put back to its values from before the replace"
+    }),
+    kept: S.Int.annotateKey({
+      description:
+        "Every item it kept because someone had changed it since (one it created, or one it replaced), across all the confirms it reversed"
+    })
+  }
+}).annotate({ identifier: "ImportEvent", description: "A confirm of an import, or the take-back of one" })
+/** The decoded value of `ImportEvent`: one thing that happened to a confirmed import, for its history. */
+export type ImportEvent = typeof ImportEvent.Type
+/** `ImportEvent` on the wire. */
+export declare namespace ImportEvent {
+  /** A confirm, with what it did. */
+  export type Confirmed = Extract<ImportEvent, { readonly _tag: "Confirmed" }>
+  /** A take-back of one or more confirms. */
+  export type TakenBack = Extract<ImportEvent, { readonly _tag: "TakenBack" }>
+  export type Encoded = Confirmed.Encoded | TakenBack.Encoded
+  export namespace Confirmed {
+    export interface Encoded {
+      readonly _tag: "Confirmed"
+      readonly batchId: string
+      readonly by: string
+      readonly at: string
+      readonly created: number
+      readonly updated: number
+      readonly already: number
+      readonly notImported: number
+    }
+  }
+  export namespace TakenBack {
+    export interface Encoded {
+      readonly _tag: "TakenBack"
+      readonly batchId: string
+      readonly by: string
+      readonly at: string
+      readonly removed: number
+      readonly restored: number
+      readonly kept: number
+    }
+  }
+}

@@ -11,18 +11,22 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import { maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
+import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
 import { isCategory } from "../Review/CellReading.rules.ts"
 import { plural } from "../Words.rules.ts"
 import type { Review, ReviewedRow } from "../Review/Review.rules.ts"
-import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { cellValue, filledAt, isBlank, nameFromDescription, wordsIn } from "../Review/CellRules.rules.ts"
-import { Suggestion, suggestionField, suggestionFits } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import type { NewSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import {
+  Suggestion,
+  suggestionField,
+  suggestionFits
+} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import type { NewSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SuggestionBy, SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import type { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"

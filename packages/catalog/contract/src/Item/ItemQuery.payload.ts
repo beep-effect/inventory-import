@@ -16,14 +16,9 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import { StoredItem } from "./Item.read.ts"
+import { StoredItem } from "./values/StoredItem.value.ts"
 import { categories, Category } from "../values/Category.value.ts"
 import { maxCount } from "./values/Count.value.ts"
-import { FilterOperator } from "./values/FilterOperator.value.ts"
-import { FilterVariant } from "./values/FilterVariant.value.ts"
-import { ItemFilterColumn } from "./values/ItemFilterColumn.value.ts"
-import { ItemSearchText } from "./values/ItemSearchText.value.ts"
-import { ItemSortColumn } from "./values/ItemSortColumn.value.ts"
 import { UnitCost } from "./values/UnitCost.value.ts"
 import { Uom, uoms } from "./values/Uom.value.ts"
 import { nullAsNone } from "@inventory/kernel/Wire"
@@ -45,89 +40,8 @@ export const itemFilterVariants = {
   unitCost: "number"
 } as const
 
-const FilterText = S.String.check(S.isMaxLength(200))
-
-/** One column of the order: its id, and whether it runs from high to low. */
-export class ItemSort extends S.Opaque<ItemSort, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: ItemSortColumn,
-    desc: S.Boolean.annotateKey({ description: "True: from high to low, Z to A" })
-  }).annotate({
-    identifier: "ItemSort",
-    description: "One column of the order: its id, and whether it runs from high to low"
-  })
-) {}
-/** `ItemSort` on the wire. */
-export declare namespace ItemSort {
-  export interface Encoded {
-    readonly id: ItemSortColumn.Encoded
-    readonly desc: boolean
-  }
-}
-
-/**
- * One filter as the data table kit holds it. `value` is one text, or a list for "any of these" and for a range
- * (two entries, either of which may be empty for an open end). A filter whose operator does not suit its column is
- * ignored, never an error: the table can hold a half-typed filter.
- */
-export class ItemFilter extends S.Opaque<ItemFilter, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: ItemFilterColumn,
-    value: S.Union([FilterText, S.Array(FilterText).check(S.isMaxLength(50))]).annotateKey({
-      description: "One text, or a list: any of these, or the two ends of a range (either may be empty for an open end)"
-    }),
-    variant: FilterVariant,
-    operator: FilterOperator,
-    filterId: S.optional(S.String.check(S.isMaxLength(64))).annotateKey({
-      description: "The table's own name for this filter. The server does not read it"
-    })
-  }).annotate({ identifier: "ItemFilter", description: "One filter as the data table kit holds it" })
-) {}
-/** `ItemFilter` on the wire. */
-export declare namespace ItemFilter {
-  export interface Encoded {
-    readonly id: ItemFilterColumn.Encoded
-    readonly value: string | ReadonlyArray<string>
-    readonly variant: FilterVariant.Encoded
-    readonly operator: FilterOperator.Encoded
-    readonly filterId?: string | undefined
-  }
-}
-
 /** The page sizes the table offers. The largest is the most rows one answer carries. */
 export const itemPageSizes = [10, 20, 30, 40, 50] as const
-
-/** Which page of the items, in what order, narrowed how. */
-export class ItemQuery extends S.Opaque<ItemQuery, { readonly brand: unique symbol }>()(
-  S.Struct({
-    page: S.Int.check(S.isBetween({ minimum: 1, maximum: 100000 })).annotateKey({
-      description: "Counted from 1"
-    }),
-    perPage: S.Int.check(S.isBetween({ minimum: 1, maximum: 50 })),
-    sorting: S.Array(ItemSort).check(S.isMaxLength(5)).annotate({
-      description: "First entry first. Empty means by SKU, as the full list is, or best match first while searching"
-    }),
-    filters: S.Array(ItemFilter).check(S.isMaxLength(20)),
-    joinOperator: S.Literals(["and", "or"]).annotateKey({
-      description: "Whether a row must pass every filter or any one of them"
-    }),
-    search: ItemSearchText.annotateKey({
-      description:
-        "Words every item shown must hold in its name, SKU or description, in any order, whatever the filters' join. With no order chosen, the best matches come first"
-    })
-  }).annotate({ description: "Which page of the items, in what order, narrowed how" })
-) {}
-/** `ItemQuery` on the wire. */
-export declare namespace ItemQuery {
-  export interface Encoded {
-    readonly page: number
-    readonly perPage: number
-    readonly sorting: ReadonlyArray<ItemSort.Encoded>
-    readonly filters: ReadonlyArray<ItemFilter.Encoded>
-    readonly joinOperator: "and" | "or"
-    readonly search: string
-  }
-}
 
 /** One page of items, and how many pages and items the same filters give in all. */
 export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol }>()(

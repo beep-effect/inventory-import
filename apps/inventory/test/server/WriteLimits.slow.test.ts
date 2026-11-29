@@ -19,18 +19,18 @@ import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import {
-  decisionFromFlags,
-  ConfirmRequest,
-  DecisionDelta,
-  SaveRequest
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { maxStagedRows, StagedHead, StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
+import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { ConfirmWrite, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"

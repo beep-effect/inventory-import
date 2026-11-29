@@ -1,0 +1,158 @@
+/**
+ * What a confirmed import did, row by row, counted from the stored rows: its wire form, its five counts and how a
+ * generated result is drawn so that it adds up. The one thing not to break: a result whose counts are not the rows of
+ * each outcome is refused, never shown.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import { personName } from "../../internal/Described.ts"
+import { RowOutcome } from "./RowOutcome.value.ts"
+import { Instant } from "@inventory/kernel/Text"
+
+// A count of rows: never negative.
+const RowCount = S.Natural
+
+/**
+ * The five counts of a result, each the rows that have its outcome: what `ImportResult` must say, and how its
+ * generator says it.
+ *
+ * @example resultCounts([]) // { created: 0, updated: 0, already: 0, notImported: 0, takenBack: 0 }
+ */
+export const resultCounts = (rows: ReadonlyArray<RowOutcome>) => ({
+  created: A.filter(rows, RowOutcome.isAnyOf(["created"])).length,
+  updated: A.filter(rows, RowOutcome.isAnyOf(["updated"])).length,
+  already: A.filter(rows, RowOutcome.isAnyOf(["already"])).length,
+  notImported: A.filter(rows, RowOutcome.isAnyOf(["notImported"])).length,
+  takenBack: A.filter(rows, RowOutcome.isAnyOf(["takenBack"])).length
+})
+
+const resultFields = {
+  importedBy: personName("Who confirmed the import"),
+  importedAt: Instant.pipe(S.annotateKey({ description: "When it was confirmed" })),
+  rows: S.Array(RowOutcome).annotateKey({
+    description: "Every row of the file with what happened to it; the five counts add up to these"
+  })
+}
+
+const fixedRows = RowCount.annotateKey({ description: "Rows written with at least one value a form-only rule changed" })
+
+// The wire's form of a result: every count sent, so a reader of the document need not count.
+class ImportResultWire extends S.Opaque<ImportResultWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    importedBy: resultFields.importedBy,
+    importedAt: resultFields.importedAt,
+    created: RowCount.annotateKey({ description: "Rows whose item this import created and still has", examples: [11] }),
+    updated: RowCount.annotateKey({
+      description: "Rows that replaced a stored item with the same SKU, because the person chose to",
+      examples: [1]
+    }),
+    already: RowCount.annotateKey({
+      description: "Rows whose SKU the organization already had: nothing was written for them",
+      examples: [154]
+    }),
+    notImported: RowCount.annotateKey({
+      description: "Rows left out, by a person or because nobody had settled them",
+      examples: [45]
+    }),
+    takenBack: RowCount.annotateKey({
+      description:
+        "Rows whose item this import created and a take-back removed, or whose replace of a stored item a take-back undid",
+      examples: [0]
+    }),
+    fixed: S.Struct({
+      rows: fixedRows,
+      cells: RowCount.annotateKey({
+        description: "Values a form-only rule changed, in all: never fewer than the rows they are in"
+      })
+    }).annotateKey({
+      description:
+        'What the form-only rules changed without the person, counted from the changed values the confirms stored (`how` "applied by a rule")'
+    }),
+    rows: resultFields.rows
+  })
+) {}
+// A result as plain values, not the wire class: what `ImportResult` decodes to, so a store builds one as it is.
+type ImportResultShape = S.Struct.Type<typeof ImportResultWire.fields>
+
+const isWire: (input: unknown) => input is ImportResultShape = S.is(ImportResultWire)
+
+/** True when the counts are the rows of their outcomes, and the values a rule changed fill at least their rows. */
+const addsUp = (result: ImportResultShape): boolean => {
+  const counted = resultCounts(result.rows)
+  return (
+    result.created === counted.created &&
+    result.updated === counted.updated &&
+    result.already === counted.already &&
+    result.notImported === counted.notImported &&
+    result.takenBack === counted.takenBack &&
+    result.fixed.rows <= result.fixed.cells
+  )
+}
+
+// What a generated result is drawn from: the rows, and how many more changed values there are than rows that hold
+// them. The counts are then counted, so every result generated adds up.
+class ImportResultSource extends S.Opaque<ImportResultSource, { readonly brand: unique symbol }>()(
+  S.Struct({
+    importedBy: resultFields.importedBy,
+    importedAt: resultFields.importedAt,
+    fixedRows,
+    moreCells: RowCount,
+    rows: resultFields.rows
+  })
+) {}
+
+const CountedResult = S.declare((input: unknown): input is ImportResultShape => isWire(input) && addsUp(input), {
+  identifier: "CountedResult",
+  description: "A result whose five counts are the rows of their outcomes",
+  expected: "a result whose counts are the rows of each outcome, and whose fixed cells are at least its fixed rows",
+  toCodecArbitrary: () =>
+    S.link<ImportResultShape>()(
+      ImportResultSource,
+      SchemaTransformation.transform({
+        decode: (source) => ({
+          importedBy: source.importedBy,
+          importedAt: source.importedAt,
+          ...resultCounts(source.rows),
+          fixed: { rows: source.fixedRows, cells: source.fixedRows + source.moreCells },
+          rows: source.rows
+        }),
+        encode: (result) =>
+          ImportResultSource.make({
+            importedBy: result.importedBy,
+            importedAt: result.importedAt,
+            fixedRows: result.fixed.rows,
+            moreCells: result.fixed.cells - result.fixed.rows,
+            rows: result.rows
+          })
+      })
+    )
+})
+
+/**
+ * What a confirmed import did, row by row, counted from the stored rows. Kept with the import, so it survives a
+ * reload. The five counts are the Result screen's numbers, so they must be the rows of each outcome and add up to the
+ * rows of the file (the import rules: "the outcomes add up"); a result that says otherwise is refused, never shown.
+ */
+export const ImportResult = ImportResultWire.pipe(S.decodeTo(CountedResult)).annotate({
+  identifier: "ImportResult",
+  description: "What the confirms of an import did with each row of its file"
+})
+/** The decoded value of `ImportResult`: what a confirmed import did, row by row, counted from the stored rows. */
+export type ImportResult = typeof ImportResult.Type
+/** `ImportResult` on the wire. */
+export declare namespace ImportResult {
+  export interface Encoded {
+    readonly importedBy: string
+    readonly importedAt: string
+    readonly created: number
+    readonly updated: number
+    readonly already: number
+    readonly notImported: number
+    readonly takenBack: number
+    readonly fixed: { readonly rows: number; readonly cells: number }
+    readonly rows: ReadonlyArray<RowOutcome.Encoded>
+  }
+}

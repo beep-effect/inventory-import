@@ -13,7 +13,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { Named, Side } from "../Draft.state.ts"
 import type { Line, Waiting } from "../Draft.state.ts"
 

@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 
 /**

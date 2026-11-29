@@ -13,25 +13,29 @@
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { Field, fields, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
-import { StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
-import { Change, typedChange, acceptedProposal, appliedByRule } from "@inventory/catalog-contract/Import/Change.read"
+import {
+  Change,
+  typedChange,
+  acceptedProposal,
+  appliedByRule
+} from "@inventory/catalog-contract/Import/values/Change.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { ItemFields, skuPattern, maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemFields, skuPattern, maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { unitsToDecimal, decimalUnits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { ColumnMatch, UnusedColumn, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import type { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import {
-  RowDecision,
-  decisionOf,
-  nothingDecided,
-  SavedDecisions
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { isLeftOut, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import * as A from "effect/Array"

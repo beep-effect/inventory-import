@@ -9,7 +9,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import { decisionOf, RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionOf, RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { placeKept, placeLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { storedKeep } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import {

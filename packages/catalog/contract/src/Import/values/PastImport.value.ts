@@ -1,0 +1,49 @@
+/**
+ * One import that was confirmed at least once, as a list shows it so the person can open its result again. The one
+ * thing not to break: `items` is counted from the stored items themselves.
+ *
+ * @packageDocumentation
+ */
+import * as S from "effect/Schema"
+import { personName } from "../../internal/Described.ts"
+import { ImportId } from "../../values/ImportId.id.ts"
+import { Instant } from "@inventory/kernel/Text"
+
+/**
+ * One import that was confirmed at least once, as a list shows it so the person can open its result again: the file,
+ * who confirmed it last and when, and how many of its items are stored now, counted from the items themselves.
+ */
+export class PastImport extends S.Opaque<PastImport, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: ImportId.annotateKey({ description: "The import's id: its result is at `/?import=<id>&step=result`" }),
+    fileName: S.String.annotateKey({ description: "The file it came from", examples: ["items_messy.csv"] }),
+    rowCount: S.Int.annotateKey({ description: "The rows of the file", examples: [200] }),
+    status: S.Literals(["open", "imported", "takenBack"]).annotateKey({
+      description:
+        "imported: confirmed and in force; takenBack: its last confirm was taken back; open: confirmed once, then opened again to finish the rows it left out"
+    }),
+    confirmedByName: personName("Who confirmed it last"),
+    confirmedAt: Instant.pipe(S.annotateKey({ description: "When it was confirmed last" })),
+    items: S.Int.annotateKey({
+      description: "How many items in the system came from this import now, counted from the stored items",
+      examples: [155]
+    }),
+    notImported: S.Int.annotateKey({ description: "Rows its last confirm did not import", examples: [45] })
+  }).annotate({
+    identifier: "PastImport",
+    description: "One import that was confirmed at least once, so its result can be opened again"
+  })
+) {}
+/** `PastImport` on the wire. */
+export declare namespace PastImport {
+  export interface Encoded {
+    readonly id: string
+    readonly fileName: string
+    readonly rowCount: number
+    readonly status: "open" | "imported" | "takenBack"
+    readonly confirmedByName: string
+    readonly confirmedAt: string
+    readonly items: number
+    readonly notImported: number
+  }
+}

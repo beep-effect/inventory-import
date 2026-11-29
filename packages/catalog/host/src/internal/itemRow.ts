@@ -5,7 +5,7 @@
  */
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
-import { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"

@@ -9,9 +9,9 @@ import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { Field } from "../values/Field.value.ts"
-import { ChangeSource } from "./values/ChangeSource.value.ts"
-import { Confidence } from "./values/Confidence.value.ts"
+import { Field } from "../../values/Field.value.ts"
+import { ChangeSource } from "./ChangeSource.value.ts"
+import { Confidence } from "./Confidence.value.ts"
 
 /** The three ways a value that differs from the file came to stand. */
 export const ChangeHow = LiteralKit(["appliedByRule", "acceptedProposal", "typed"]).annotate({

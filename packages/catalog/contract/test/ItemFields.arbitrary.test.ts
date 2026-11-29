@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { calendarDayPattern, isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"

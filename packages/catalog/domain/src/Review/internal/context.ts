@@ -5,18 +5,16 @@
  * @packageDocumentation
  */
 import { Field, fields, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
-import { StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import {
-  ColumnMatch,
-  UnusedColumn,
-  MappingChoice,
-  matchedColumn
-} from "@inventory/catalog-contract/Import/Mapping.read"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"

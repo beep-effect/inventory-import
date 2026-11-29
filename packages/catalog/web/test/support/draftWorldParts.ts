@@ -14,8 +14,10 @@ import { identity, dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { DecidedSince, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import {
   DraftEffect,
   DraftEvent,

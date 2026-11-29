@@ -1,0 +1,110 @@
+/**
+ * What one item needs before it can be stored, with the SKU's form and the longest name it may have. The one thing
+ * not to break: a row of the file becomes this only when every value was read without a doubt.
+ *
+ * @packageDocumentation
+ */
+import * as S from "effect/Schema"
+import { Category } from "../../values/Category.value.ts"
+import { Count } from "./Count.value.ts"
+import { Dimensions } from "./Dimensions.value.ts"
+import { IsoDate } from "./IsoDate.value.ts"
+import { Stocking } from "./Stocking.value.ts"
+import { UnitCost } from "./UnitCost.value.ts"
+import { Uom } from "./Uom.value.ts"
+import { Vendor } from "./Vendor.value.ts"
+import { nullAsNone } from "@inventory/kernel/Wire"
+
+/** The SKU's form: three capital letters, a hyphen, four digits. */
+export const skuPattern = /^[A-Z]{3}-[0-9]{4}$/
+
+/** The longest name an item may have, after trimming. */
+export const maxNameLength = 120
+
+/**
+ * What one item needs before it can be stored. A row of the file becomes this only when every value was read without
+ * a doubt; the server decodes each row through it again before writing.
+ */
+export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sku: S.String.check(S.isPattern(skuPattern))
+      .annotate({
+        description: "The item's SKU, unique in its organization: three capitals, a hyphen, four digits",
+        examples: ["SHH-9574"]
+      })
+      .annotateKey({
+        description: "The code the item is known by. No two items of one organization share it, and it never changes",
+        messageMissingKey: "Give the item's SKU: three capital letters, a hyphen and four digits, like SHH-9574."
+      }),
+    name: S.NonEmptyString.check(
+      S.isMaxLength(maxNameLength),
+      // A name of only spaces is no name.
+      S.isPattern(/\S/, { expected: "a name with at least one character that is not a space" })
+    ).annotateKey({
+      description: "The item's name, 1 to 120 characters, trimmed",
+      examples: ["Oak Foam Insert"]
+    }),
+    description: S.String.annotate({
+      description: "Free text; null for none",
+      examples: ["Oak foam insert for general use."]
+    }).pipe(nullAsNone({ description: "What the item is, in a sentence or two; null when the file gives none" })),
+    category: Category.annotateKey({
+      description:
+        "What kind of stock the item is: one of raw-materials, components, finished-goods, packaging, supplies",
+      messageMissingKey: "Choose the category."
+    }),
+    uom: Uom.annotateKey({
+      description: "The unit the item is counted and costed in: EA (each), BX (box), KG, M or L",
+      messageMissingKey: "Choose the unit of measure."
+    }),
+    unitCost: UnitCost.annotateKey({
+      description: "The cost of one unit in US dollars, a decimal string read from the digits, up to 4 decimals"
+    }),
+    quantityOnHand: Count.annotateKey({
+      description: "How many are in stock; 0 when the file gives none",
+      examples: [3845]
+    }),
+    reorderPoint: Count.annotate({ description: "The stock level to reorder at; null for none", examples: [402] }).pipe(
+      nullAsNone({ description: "Reorder when the quantity on hand falls to this number; null when nobody set one" })
+    ),
+    // Whether the item is in use; active when the file does not say.
+    stocking: Stocking,
+    lotTracked: S.Boolean.annotateKey({
+      description: "Whether stock is tracked by lot; false when the file does not say"
+    }),
+    tags: S.Array(S.String)
+      .annotate({ description: "Lower-case tags, each once", examples: [["fragile"]] })
+      .annotateKey({ description: "Words the item is filed under; the file writes them in one cell with | between" }),
+    firstReceivedOn: IsoDate.annotate({
+      description: "ISO date first received; null for none",
+      examples: ["2019-03-18"]
+    }).pipe(
+      nullAsNone({ description: "The day the item first came into stock, as year-month-day; null when not known" })
+    ),
+    dimensions: Dimensions.pipe(
+      nullAsNone({ description: "The item's length, width and height with their unit, all together; null for none" })
+    ),
+    vendors: S.Array(Vendor).check(S.isMaxLength(3)).annotate({ description: "Up to three vendors" }).annotateKey({
+      description: "Who the item can be bought from: up to three, at most one of them preferred; empty for none"
+    })
+  }).annotate({ identifier: "ItemFields", description: "What one item needs before it can be stored" })
+) {}
+/** `ItemFields` on the wire. */
+export declare namespace ItemFields {
+  export interface Encoded {
+    readonly sku: string
+    readonly name: string
+    readonly description: string | null
+    readonly category: Category.Encoded
+    readonly uom: Uom.Encoded
+    readonly unitCost: string
+    readonly quantityOnHand: number
+    readonly reorderPoint: number | null
+    readonly stocking: Stocking.Encoded
+    readonly lotTracked: boolean
+    readonly tags: ReadonlyArray<string>
+    readonly firstReceivedOn: string | null
+    readonly dimensions: Dimensions.Encoded | null
+    readonly vendors: ReadonlyArray<Vendor.Encoded>
+  }
+}

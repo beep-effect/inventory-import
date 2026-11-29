@@ -6,8 +6,8 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"

@@ -15,14 +15,14 @@ import { ProposedValue } from "@inventory/ui/ProposedValue"
 import { ListTable } from "@inventory/ui/ListTable"
 import type { ListColumn } from "@inventory/ui/ListTable"
 import { whenShort } from "@inventory/ui/Dates"
-import type { ChangeRecord } from "@inventory/catalog-contract/Import/Import.read"
+import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import {
   changeBasis,
   changeConfidence,
   changeDecidedBy,
   changeHowWords,
   changeSource
-} from "@inventory/catalog-contract/Import/Change.read"
+} from "@inventory/catalog-contract/Import/values/Change.value"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import { catalogApi } from "./Catalog.runtime.ts"
 import { catalogKeys } from "./Catalog.data.ts"

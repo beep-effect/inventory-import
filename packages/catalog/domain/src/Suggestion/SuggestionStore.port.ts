@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { ImportId as ImportIdSchema } from "@inventory/catalog-contract/values/ImportId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"

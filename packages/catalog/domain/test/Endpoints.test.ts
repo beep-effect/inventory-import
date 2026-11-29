@@ -14,12 +14,9 @@ import type { ConfirmWrite } from "@inventory/catalog-domain/Import/ImportStore.
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
-import {
-  decisionFromFlags,
-  ConfirmRequest,
-  DecisionDelta,
-  SaveRequest
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import {
   AcceptsTakenBack,
   AlreadyImported,
@@ -32,7 +29,7 @@ import { Forbidden } from "@inventory/kernel/AccessError"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"

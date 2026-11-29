@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 import * as S from "effect/Schema"
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
-import { ItemQuery } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import {
   closeMatches,

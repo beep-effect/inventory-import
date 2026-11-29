@@ -12,7 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 
 const Chunk = S.Array(StagedRow)

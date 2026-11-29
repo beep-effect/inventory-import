@@ -5,7 +5,7 @@
  */
 import * as S from "effect/Schema"
 import { reasonForPerson } from "../internal/Described.ts"
-import { StaleAccept } from "./Decision.payload.ts"
+import { StaleAccept } from "./values/StaleAccept.value.ts"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
 /**

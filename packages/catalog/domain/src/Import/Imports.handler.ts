@@ -32,21 +32,20 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as DateTime from "effect/DateTime"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import { Member } from "@inventory/kernel/Member"
-import { StagedTable, StagedHead, StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
-import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { ColumnMove } from "@inventory/catalog-contract/Import/Mapping.read"
-import {
-  SavedDecisions,
-  rowId,
-  DecisionDelta,
-  ConfirmRequest,
-  RowDecision,
-  SaveRequest
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import type { DecidedSince, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { rowId, ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { review, carryDecisions, ruleFixes, firstDecisions, noHistory } from "../Review/Review.rules.ts"
-import { fieldsOf } from "@inventory/catalog-contract/Item/Item.read"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import {
   ImportView,
@@ -56,7 +55,7 @@ import {
   PastImports,
   SuggestOutcome
 } from "@inventory/catalog-contract/Import/Import.read"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import {
   ImportNotFound,
   UploadNotFound,

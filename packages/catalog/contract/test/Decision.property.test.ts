@@ -8,18 +8,16 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
+import { ConfirmRequest, rowId, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
-  ConfirmRequest,
   decisionFromFlags,
   decisionToFlags,
-  DecisionDelta,
   editsInFieldOrder,
   RowDecision,
-  RowDecisionFlags,
-  rowId,
-  SaveRequest,
-  SavedDecisions
-} from "@inventory/catalog-contract/Import/Decision.payload"
+  RowDecisionFlags
+} from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"

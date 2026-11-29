@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"

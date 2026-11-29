@@ -8,7 +8,7 @@ import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import type { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import {
   DraftEffect,
   HeldBack,

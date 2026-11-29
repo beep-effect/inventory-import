@@ -17,7 +17,7 @@ import {
   suggestionFromStored,
   suggestionToStored,
   Suggestion
-} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
 import { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
