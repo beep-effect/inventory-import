@@ -65,7 +65,7 @@ const $I = $RepoCliId.create("commands/ConfigSync/ConfigSync.rules")
  *
  * @category schemas
  */
-export class PackageFile extends S.Class<PackageFile, { readonly brand: unique symbol }>($I`PackageFile`)(
+export class PackageManifest extends S.Class<PackageManifest, { readonly brand: unique symbol }>($I`PackageManifest`)(
   {
     name: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The package's name" })),
     workspaces: S.String.pipe(
@@ -78,10 +78,10 @@ export class PackageFile extends S.Class<PackageFile, { readonly brand: unique s
       S.annotateKey({ description: "The package's scripts, name to command" })
     )
   },
-  $I.annote("PackageFile", { description: "A package.json's name, workspace patterns and scripts" })
+  $I.annote("PackageManifest", { description: "A package.json's name, workspace patterns and scripts" })
 ) {}
-/** `PackageFile` on the wire. */
-export declare namespace PackageFile {
+/** `PackageManifest` on the wire. */
+export declare namespace PackageManifest {
   export interface Encoded {
     readonly name?: string
     readonly workspaces?: ReadonlyArray<string>
@@ -206,7 +206,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
   }
 
   const rootPackage = yield* read(repo.join(repo.root, "package.json"))
-  const rootManifest = yield* decodeJsonc(PackageFile)(rootPackage.file, rootPackage.text)
+  const rootManifest = yield* decodeJsonc(PackageManifest)(rootPackage.file, rootPackage.text)
   const patterns = rootManifest.workspaces ?? []
   const byFolder = Order.mapInput(Order.String, (workspace: Workspace) => workspace.dir)
   const unsorted = yield* repo.workspaces
@@ -552,7 +552,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     workspaces,
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<Plan, RepoError> {
       const at = yield* read(repo.join(workspace.dir, "package.json"))
-      const manifest = yield* decodeJsonc(PackageFile)(at.file, at.text)
+      const manifest = yield* decodeJsonc(PackageManifest)(at.file, at.text)
       const has = (name: string) => repo.exists(repo.join(workspace.dir, name))
       const solution = yield* solutionOf(workspace.dir)
       const hasMain = yield* has("tsconfig.json")

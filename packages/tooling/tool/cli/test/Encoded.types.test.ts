@@ -99,7 +99,7 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M6.TurboRun.Encoded>().toEqualTypeOf<typeof M6.TurboRun.Encoded>()
     expectTypeOf<M6.TurboRunExecution.Encoded>().toEqualTypeOf<typeof M6.TurboRunExecution.Encoded>()
     expectTypeOf<M6.TurboTask.Encoded>().toEqualTypeOf<typeof M6.TurboTask.Encoded>()
-    expectTypeOf<M7.PackageFile.Encoded>().toEqualTypeOf<typeof M7.PackageFile.Encoded>()
+    expectTypeOf<M7.PackageManifest.Encoded>().toEqualTypeOf<typeof M7.PackageManifest.Encoded>()
     expectTypeOf<M7.TsconfigFile.Encoded>().toEqualTypeOf<typeof M7.TsconfigFile.Encoded>()
     expectTypeOf<M7.TurboFile.Encoded>().toEqualTypeOf<typeof M7.TurboFile.Encoded>()
     expectTypeOf<M8.DepsFinding.Encoded>().toEqualTypeOf<typeof M8.DepsFinding.Encoded>()
