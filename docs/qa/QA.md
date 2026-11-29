@@ -499,3 +499,74 @@ Not tested: the whole Stepper (numbers, ticks, `aria-posinset`, clicks, address,
 case), the whole FileUpload (click, keyboard, drag-over, drop, .png refusal, two files, same file twice, progress),
 step 6 measures, dark theme, and the tour and bar against main side by side (the gallery page exists only in this
 worktree; the comparisons above were made against the pre-change source, `git show HEAD~1`).
+
+## 2026-11-29: kit batch 4 again, Stepper and FileUpload after the fix (commit 239ac5df, branch chore/atoms-batch-4)
+
+Fresh database (`bun run db:reset`), dev server on 5174 from the worktree, signed in as Dana Whitfield (admin,
+Example Works (test)), the qa agent's own headless browser. The fix is 64179a10 (`stepper.tsx` files steps by value and
+triggers by id). Main (0e22a1e0, the same main this branch merged) ran on 5175 from the primary checkout with its
+own database for one comparison, read only, then stopped.
+
+**Stepper.**
+
+1. `/` at 1440 × 900: the page draws in under 1 s. The band reads 1 Upload, 2, 3, 4 with three lines between;
+   Upload `aria-selected=true`, the other three disabled; `aria-posinset`/`aria-setsize` 1/4, 2/4, 3/4, 4/4. At
+   390 × 844: the same four, Upload 16,62, the others 28 × 28 at 121, 225, 330, lines visible, nothing past the
+   right edge (`[]`).
+2. Dropped items_messy.csv (with items_clean.csv as a second file, see FileUpload): "Reading", "Saving 0 of 200
+   rows", then `?import=…&step=review`. Band: Upload and Match show a tick (`data-state=completed`), Review fills
+   with 3 (active), Result 4 disabled; positions still 1–4 of 4. At 390 the same, in order.
+3. Clicked Upload: `step=upload`, "Import items". Clicked Review: `step=review`. Clicked Match: `step=match`,
+   "Match columns". Back: review; Back: upload; Forward: review.
+4. Keyboard: from the header's Toggle Sidebar, Tab: breadcrumb "Import", Tab: the Review step (the current one, though
+   Match held `tabindex=0` from the earlier click), Tab: "Switch to dark theme". On Review: ArrowRight stays on Review
+   (Result disabled, no wrap); ArrowLeft: Match, `step=match`; ArrowLeft: Upload, `step=upload`; ArrowLeft: stays; End:
+   Review (the last step that can be opened); Home: Upload; End: Review. Shift+Tab: "Import" link; Tab: back on
+   Review. Focus ring seen on Review (green ring, screenshot at 1440).
+5. Confirm with nothing answered: "Import 155, skip 45", the dialog "Import 155 items? 45 items won't be imported
+   (Needs a decision 24, Cannot import 21)", "Import 155 items". Result: `step=result`, "Imported items_messy.csv",
+   Not imported 45, Imported 155, Already there 0, All 200. Band: three ticks, Result 4 active, posinset 1–4 of 4.
+   **Three numbers: 200 rows in the file, 155 imported on the result, 155 stored** (Items reads "155 items";
+   `GET /api/v1/items` returns 155).
+6. `/?import=<that id>` with no step: the Result step shows (Result selected). The address stays
+   `?import=<id>`, with no `&step=result`, on 4 of 4 loads. Main does the same with one of its own confirmed imports
+   (`?import=75e81a67…`: Result shown, address unchanged). The one load where the address gained `&step=result` was
+   while the session cookie was briefly not this server's (401 on the import, from signing in on 5175 in the same
+   browser): the band started on Review and moved.
+
+Step 6 measures on the review at 1440 (not part of this change): page does not scroll `true`; filled buttons
+`["Accept for the 2 ticked"]`; words 88, sentences 0; data rows wholly in view 2 (the SKU group shows 2 rows); table
+does not scroll sideways `true`. At 390: edges `[]`.
+
+**FileUpload** (`/`, first step).
+
+1. Clicks on the dropzone away from "Choose file" (top-left corner, bottom-right corner), on "Choose file", Enter on
+   the focused dropzone, Space on it, Enter again: six file-chooser events for six actions, one each.
+2. Drag-over (dragenter + dragover with a .csv): `data-dragging` set, the border turns to the primary colour;
+   dragleave: removed.
+3. Dropped an 8 × 8 .png: "The file was not read" / "\"picture.png\" is not a spreadsheet. Choose a .csv or .xlsx
+   file." `aria-invalid=true`, border `oklch(0.47 0.19 27)` (red) at 1.1 s; at 2.6 s `aria-invalid=false` and
+   the border back to normal. The message stays.
+4. Dropped items_messy.csv and items_clean.csv together: the first was read and saved (200 rows, review); the second
+   was left out without a word. The kit's "Maximum 1 files allowed" reaches the page's `onFileReject`, but the
+   `onAccept` that follows clears the message. The pre-change kit calls the two in the same order.
+5. Same file twice: chose items_clean.csv, went back to Upload, chose it again, and once more: three imports, each to
+   its own review (`c282da67…`, `e8387c3c…`, `753e081b…`); the input's value is "" between.
+6. "Use items_messy.csv": "Rows of the file", then "Review items_messy.csv 200 rows read".
+
+**Tour and ActionBar** (`/gallery/kit`) re-check: Enter on "Show me around" opens "1 / 3" with focus on Close tour;
+Next: "2 / 3"; Escape: "tour open: false", focus on "Show me around". Enter on "Open the bar": "open: true"; Enter
+on Export: "Last action: Export · open: true"; Escape: "open: false".
+
+Console over the whole pass: 0 warnings; 2 errors, both `401 (Unauthorized)` on `/api/v1/imports/<id>` and
+`/table`, from my own sign-in on the main server in the same browser (cookies are shared across localhost ports),
+not from the app.
+
+| # | Harm | Steps | Expected | What happened |
+| --- | --- | --- | --- | --- |
+| 1 | Low, same on main | Drop two .csv files at once on the dropzone | The first is used and the person is told the second was not | The first is used; nothing says the second was left out (the "Maximum 1 files allowed" rejection is cleared by the accept that follows). |
+| 2 | Brief not met, same on main | Open `/?import=<confirmed id>` with no step | The Result step, and the address gains `&step=result` | The Result step shows; the address keeps no step (4 of 4 loads; main the same). |
+
+Not tested: a real OS drag (drag events were dispatched in the page), dark theme, the stepper with a Match step
+that needs answers (both files matched every column), a viewer's account, and the Tour and ActionBar in full again
+(only opened and closed).
