@@ -26,6 +26,7 @@ import {
   folderFor,
   folderOf,
   isDecisionFile,
+  rowEntry,
   slugOf
 } from "./Decisions.rules.ts"
 import type { Entry } from "./Decisions.rules.ts"
@@ -82,7 +83,7 @@ export const moveSentence: (finding: MoveFinding) => Line = MoveFinding.match({
   Moved: ({ from, to }) => out(`decisions move  ${from}: an entry is now ${to}`),
   Unmovable: ({ file, text }) =>
     err(
-      `decisions move FAIL  ${file}: this branch changed more than it added whole entries, at "${text}". A frozen log\n` +
+      `decisions move FAIL  ${file}: this branch changed more than it added whole entries or rows of a table, at "${text}". A frozen log\n` +
         "    takes no edit: write the change as a new decision file that names the entry it corrects, and put the log back\n" +
         "    with `git checkout origin/main -- <file>`. Nothing was written for this log."
     ),
@@ -136,15 +137,26 @@ export const moveDecisions = Effect.fn("Decisions.move")(function* (
     const diff = yield* repo.run("git", ["diff", "--no-color", "-U0", base, "--", log], { cwd: repo.root })
     const changed = diffLines(diff.stdout)
     const added = entriesOf(changed.added)
-    const stray = O.orElse(changed.removed, () => added.stray)
-    if (O.isSome(stray) || A.isReadonlyArrayEmpty(added.entries))
+    // A row added to a table of the log (the root log's decisions are rows) is an entry too, read under its heading.
+    const fromRows = A.map(added.rows, (row) => ({ row, entry: rowEntry(now)(row) }))
+    const unread = pipe(
+      A.findFirst(fromRows, ({ entry }) => O.isNone(entry)),
+      O.map(({ row }) => row)
+    )
+    const stray = pipe(
+      changed.removed,
+      O.orElse(() => added.stray),
+      O.orElse(() => unread)
+    )
+    const entries = A.appendAll(A.getSomes(A.map(fromRows, ({ entry }) => entry)), added.entries)
+    if (O.isSome(stray) || A.isReadonlyArrayEmpty(entries))
       return A.of<MoveFinding>(
         MoveFinding.cases.Unmovable.make({ file: log, text: O.getOrElse(stray, () => "(no whole entry)") })
       )
     const folder = folderFor(log)
     const type = baseName(log) === "VERDICTS.md" ? "Verdict" : "Decision"
     const moved = yield* Effect.forEach(
-      added.entries,
+      entries,
       Effect.fnUntraced(function* (entry: Entry): Effect.fn.Return<MoveFinding, RepoError, Repo> {
         const date = O.getOrElse(entry.date, () => today)
         const to = yield* freeName({ folder, stem: `${date}-${slugOf(entry.title)}` })
