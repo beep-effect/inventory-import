@@ -1,4 +1,8 @@
-// The access model's identity composer: identifiers read `@beep/inventory/access/model/...`.
+/**
+ * The access model's identity composer: identifiers read `@beep/inventory/access/model/...`.
+ *
+ * @packageDocumentation
+ */
 import * as Id from "@beep/identity/Id"
 
 /** Identity composer for `@inventory/access-model`. */

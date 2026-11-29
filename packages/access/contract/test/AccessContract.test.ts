@@ -1,6 +1,10 @@
-// The access contract's schemas generate only values they accept (schema-first rule SF-7), and the three shapes the
-// wire changed for keep the bytes the brief promises: a signed-out session has no null keys, a person's absent email
-// is null on the wire and none in code, and the email an admin types is the lookup key.
+/**
+ * The access contract's schemas generate only values they accept (schema-first rule SF-7), and the three shapes the
+ * wire changed for keep the bytes the brief promises: a signed-out session has no null keys, a person's absent email
+ * is null on the wire and none in code, and the email an admin types is the lookup key.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { AddPerson, AddPersonProblem, ChangeRole } from "@inventory/access-contract/People/People.payload"

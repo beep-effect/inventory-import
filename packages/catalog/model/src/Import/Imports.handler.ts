@@ -1,6 +1,10 @@
-// The import and item endpoints. The one thing a reader must not break: the browser never sends a row to write. `commit`
-// reads the staged file back from storage and runs the same pure `review` the screen ran, so a row the screen
-// refused cannot be written by a crafted request.
+/**
+ * The import and item endpoints. The one thing a reader must not break: the browser never sends a row to write.
+ * `commit` reads the staged file back from storage and runs the same pure `review` the screen ran, so a row the screen
+ * refused cannot be written by a crafted request.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
@@ -8,6 +12,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
 import { Confirmed, ConfirmWrite, Decided, ImportStore, Draft, draftTries, TakeBackWrite } from "./ImportStore.port.ts"
 import { DraftStatus } from "./values/DraftStatus.value.ts"
@@ -96,7 +101,7 @@ const fieldsSaid = (named: ReadonlyArray<string>): string => {
   )
   return A.matchRight(labels, {
     onEmpty: () => "A column",
-    onNonEmpty: (init, last) => (init.length === 0 ? last : `${A.join(init, ", ")} and ${last}`)
+    onNonEmpty: (init, last) => (A.isReadonlyArrayEmpty(init) ? last : `${A.join(init, ", ")} and ${last}`)
   })
 }
 
@@ -218,7 +223,7 @@ export const importsEndpoints = Effect.gen(function* () {
     const keys = A.dedupe(
       A.filter(
         [...A.map(blank.rows, (row) => skuKey({ sku: row.file.sku })), ...A.map(typed, (sku) => skuKey({ sku }))],
-        (key) => key !== ""
+        Str.isNonEmpty
       )
     )
     const found = yield* imports.storedAmong(keys, actor.organizationId)

@@ -1,5 +1,9 @@
-// Who may add, promote and remove people, over the in-memory twins: the rules the People page relies on. The same
-// scenario runs on D1 through HTTP in the app's People.slow.test.ts.
+/**
+ * Who may add, promote and remove people, over the in-memory twins: the rules the People page relies on. The same
+ * scenario runs on D1 through HTTP in the app's People.slow.test.ts.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, layer } from "@effect/vitest"
 import { AddPerson, AddPersonProblem, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"

@@ -1,4 +1,8 @@
-// The last-admin rule, by property and by case, and the purity type that keeps handlers on the ports.
+/**
+ * The last-admin rule, by property and by case, and the purity type that keeps handlers on the ports.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { handlersOf } from "@inventory/access-model/Access.ports"
 import { type AdminCandidate, keepsAnAdmin } from "@inventory/access-model/People/LastAdmin.rules"

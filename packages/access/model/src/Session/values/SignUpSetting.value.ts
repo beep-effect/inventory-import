@@ -1,4 +1,8 @@
-// The SIGN_UP setting, decoded from its words into who may make an account.
+/**
+ * The SIGN_UP setting, decoded from its words into who may make an account.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as S from "effect/Schema"
@@ -14,7 +18,7 @@ const SignUpWords = S.Trim.pipe(
   S.decodeTo(
     S.Array(S.String),
     SchemaTransformation.transform({
-      decode: (setting): ReadonlyArray<string> => A.filter(Str.split(/[\s,]+/)(setting), (word) => word !== ""),
+      decode: (setting): ReadonlyArray<string> => A.filter(Str.split(/[\s,]+/)(setting), Str.isNonEmpty),
       encode: (words: ReadonlyArray<string>) => A.join(words, ",")
     })
   ),
