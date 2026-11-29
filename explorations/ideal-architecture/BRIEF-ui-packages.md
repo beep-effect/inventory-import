@@ -6,6 +6,9 @@ description: The goal ui-packages, step 6 of the order of work. The vendored com
 
 # Brief: `ui-packages`
 
+Status, 2026-11-29: signed; the goal [ui-packages](../../goals/ui-packages/SPEC.md) is done, and the packet
+graduated ([DECISIONS.md](DECISIONS.md), "graduation"; "the briefs signed as written"). The text below is as signed.
+
 Step 6 of the order of work in [README.md](README.md). It rests on the answered decisions "packages", "file naming",
 "strictness", "schema form" and "client state" in [DECISIONS.md](DECISIONS.md), on sections 1, 2, 4 and 8 of
 [research/04-beep-direction.md](research/04-beep-direction.md), and on the closing note of

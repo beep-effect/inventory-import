@@ -37,10 +37,11 @@
       "mcp__ccd_session_mgmt__list_events",
       "mcp__terminal__read_terminal"
     ],
-    "ask": [
-      "Bash(git push:*)"
-    ],
     "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push --mirror:*)",
       "Bash(bunx wrangler deploy:*)",
       "Bash(bunx wrangler secret:*)",
       "Bash(npx wrangler deploy:*)",
@@ -69,7 +70,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/gh-pr.sh",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/bash-guard.sh",
             "timeout": 10
           }
         ]

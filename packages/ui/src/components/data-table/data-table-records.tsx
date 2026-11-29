@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1), and its native Map to Effect's
+ * collections (collections:check, 2026-11-29); no longer as its registry has it.
  *
  * @packageDocumentation
  */
@@ -10,6 +11,7 @@ import { createColumnHelper } from "@tanstack/react-table"
 import type { ColumnDef, RowData } from "@tanstack/react-table"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as Tuple from "effect/Tuple"
 import type { ReactNode } from "react"
 
 import { DataTable } from "@inventory/ui/components/data-table/data-table"
@@ -156,14 +158,14 @@ export function RecordsTable<Row extends RowData>(props: {
   })
 
   if (narrow) {
-    const blanks = new Map(columns.map((column) => [column.id, column.blank]))
+    const blanks = MutableHashMap.fromIterable(columns.map((column) => Tuple.make(column.id, column.blank)))
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <DataTableCards
           table={table}
           label={props.caption}
           empty={props.empty}
-          blank={(columnId, row) => blanks.get(columnId)?.(row) === true}
+          blank={(columnId, row) => O.exists(MutableHashMap.get(blanks, columnId), (blank) => blank?.(row) === true)}
         />
         {props.rows.length > pageSizes[0] ? (
           <div className="px-4 py-2">

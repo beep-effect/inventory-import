@@ -1,15 +1,12 @@
 {
-  // The design system's profile: the repository profile (../../tsconfig.base.json, beep-effect's) with the two recorded
-  // exceptions the app's web code has (decision "ui-packages brief", (d)).
+  // The design system's profile: the repository profile (../../tsconfig.base.json, beep-effect's) with one recorded
+  // exception (decision "ui-packages brief", (d)).
   // `plugins` replaces the inherited plugin list as a whole, so the block below repeats the root's options;
   // the check (../../bun run beep quality strict) fails when it differs from the root's anywhere but `overrides`.
   //
   // `paths` lets the shadcn CLI resolve components.json's aliases when it adds a component here.
-  // Stage C, own code (src outside components and hooks): beep-effect's profile has no per-file overrides; this one is
-  // deliberate. Four style rules are off here: preferEffectArray, preferEffectString, preferEffectRecord and
-  // missingPipeableSignature. Every other rule is at its root severity. Their findings are still counted by
-  // `bun run check:strict`, against the ceiling in strict-ceiling.json, which may only fall; remove the override
-  // when the count reaches zero.
+  // Own code (src outside components and hooks) has every rule at its root severity: its stage C override was removed
+  // when its count reached zero (2026-11-29), and strict-ceiling.json holds it at 0.
   //
   // Stage D, the vendored components and hooks (src/components, src/hooks): every rule off, a permanent exception. They are shadcn,
   // Dice UI and tablecn components as published plus local edits; regenerating them would undo the edits and rewriting
@@ -65,17 +62,6 @@
         "pipeableMinArgCount": 2,
         "allowedDuplicatedPackages": [],
         "overrides": [
-          {
-            "include": ["src/**/*.ts", "src/**/*.tsx"],
-            "options": {
-              "diagnosticSeverity": {
-                "preferEffectArray": "off",
-                "preferEffectString": "off",
-                "preferEffectRecord": "off",
-                "missingPipeableSignature": "off"
-              }
-            }
-          },
           {
             "include": ["src/components/**/*.ts", "src/components/**/*.tsx", "src/hooks/**/*.ts", "src/hooks/**/*.tsx"],
             "options": {

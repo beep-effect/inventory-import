@@ -21,7 +21,15 @@ import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
-import { emptyChecks, emptyChecksSentence, moduleHeaders, moduleHeadersSentence } from "./IdiomRules.check.ts"
+import { collections, collectionsSentence } from "./Collections.check.ts"
+import {
+  emptyChecks,
+  emptyChecksSentence,
+  moduleHeaders,
+  moduleHeadersSentence,
+  nativeArrays,
+  nativeArraysSentence
+} from "./IdiomRules.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
@@ -45,6 +53,7 @@ import {
 import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
+import { throwStatements, throwSentence } from "./Throw.check.ts"
 import { tryStatements, trySentence } from "./Try.check.ts"
 
 /** `laws exports`: the package in the current folder has exact exports, one per component and hook. */
@@ -119,6 +128,15 @@ export const tryCommand = Command.make("try", {}, () => Effect.flatMap(tryStatem
   )
 )
 
+/** `laws throw`: no `throw` statement in any code file git would commit, its doc comments' examples included. */
+export const throwCommand = Command.make("throw", {}, () =>
+  Effect.flatMap(throwStatements(), emit(throwSentence))
+).pipe(
+  Command.withDescription(
+    "No throw statement is written, in any code file git would commit or its doc comments' examples"
+  )
+)
+
 /** `laws assertions`: the type-assertion ban's lists only shrink, and no comment turns its rule off. */
 export const assertionsCommand = Command.make("assertions", {}, () =>
   Effect.flatMap(assertions(assertionsLedger), emit(assertionsSentence))
@@ -189,6 +207,18 @@ export const lowerCommand = Command.make("lower", {}, () => Effect.flatMap(sweep
 )
 
 /**
+ * `laws collections [file...]`: every collection is Effect's, never the native Map or Set, as a value or a type. Given
+ * files it reads only those, which is how an edit is answered at once.
+ */
+export const collectionsCommand = Command.make("collections", { files }, (flags) =>
+  Effect.flatMap(collections(flags.files), emit(collectionsSentence))
+).pipe(
+  Command.withDescription(
+    "Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set"
+  )
+)
+
+/**
  * `laws empty-checks [file...]`: every emptiness test is a predicate of effect/Array or effect/String (I2). Given files
  * it reads only those, which is how an edit is answered at once.
  */
@@ -209,6 +239,18 @@ export const moduleHeadersCommand = Command.make("module-headers", { files }, (f
 ).pipe(
   Command.withDescription(
     "Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one"
+  )
+)
+
+/**
+ * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
+ * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
+ */
+export const nativeArraysCommand = Command.make("native-arrays", { files }, (flags) =>
+  Effect.flatMap(nativeArrays(flags.files), emit(nativeArraysSentence))
+).pipe(
+  Command.withDescription(
+    "Every .includes, .slice, .at, .indexOf, .lastIndexOf, .sort, .reverse, .concat and Array.from is an effect/Array call"
   )
 )
 
@@ -282,6 +324,7 @@ export const lawsCommand = Command.make("laws").pipe(
     assertionsCommand,
     blockFilesCommand,
     boundariesCommand,
+    collectionsCommand,
     defaultsCommand,
     deprecatedApisCommand,
     diagnosticsCommand,
@@ -296,6 +339,7 @@ export const lawsCommand = Command.make("laws").pipe(
     lowerCommand,
     modelInputsCommand,
     moduleHeadersCommand,
+    nativeArraysCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,
@@ -308,6 +352,7 @@ export const lawsCommand = Command.make("laws").pipe(
     screensCommand,
     serviceShapeCommand,
     tagsCommand,
+    throwCommand,
     tryCommand
   ])
 )

@@ -6,6 +6,11 @@ description: The goal infra, step 9 of the order of work. @beep/infra at package
 
 # Brief: `infra`
 
+Status, 2026-11-29: signed; the goal [infra](../../goals/infra/SPEC.md) is open and built as far as this machine
+allows; the first deploy waits on Benjamin's Cloudflare login and `alchemy state bootstrap`. The packet graduated
+([DECISIONS.md](DECISIONS.md), "graduation"; "the briefs signed as written"). Its Map has no NET-NEW marks or first-slice sentence and stands as
+signed. The text below is as signed, "Nothing here is built" and "No goal is open" included.
+
 Step 9 of the order of work in [README.md](README.md), the last. It rests on
 [research/02-alchemy-infra.md](research/02-alchemy-infra.md) (cited below as "the report") and on the README's table
 "Where the research disagrees with the request". It turns round four of [DECISIONS.md](DECISIONS.md) (18 to 24) into

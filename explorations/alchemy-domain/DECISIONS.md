@@ -1156,3 +1156,15 @@ telemetry address), and `scripts/migrate-local.mjs` goes; where the passphrase l
 Rejected: a restart that empties the database and signs everyone out; a Vite server whose models forget an open
 import while D1 keeps its rows. Reverse: a new decision by me, or Alchemy sealing a Worker's binding records, which
 changes only the price.
+
+### 2026-11-29 — Move 3: a text a command carries that does not read (catalog-09)
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| The commands take their texts (a row's flags, a group's patch and rows, the columns) as any string. Should a command refuse one it cannot read? | Refuse at the command, each field typed by its one encoder; record it and read it as an act never made; the server's handler only | "Refuse at the command" |
+
+I chose; the agent recommended the same. Each command's text field is typed by catalog-02's encoder (`ColumnsText`,
+`Flags`, `Patch`, `Rows`), so a text that does not read fails before the rule runs and nothing is recorded. No screen
+sends one, so no sentence changes. Built after catalog-09 as its own pull request, with one relock. Until then
+`DraftRows` keeps reading an unreadable text as an act not made. Rejected: an event that holds a text nobody can read;
+a model that a test or a tool can still feed one. Reverse: a new decision by him.

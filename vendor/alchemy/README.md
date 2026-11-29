@@ -76,7 +76,9 @@ address that compares the pinned commit with the new one, then does all of this,
 fails:
 
 1. Downloads that commit's builds, checks each against the hash in its address, rewrites the addresses, replaces the
-   files and `sources.json`, and says which packages are new or gone since the last pin.
+   files and `sources.json`, and says which packages are new or gone since the last pin. A registry answer of 500,
+   502, 503 or 504, or none at all, is asked again, three tries in all; one that stays, or any other refusal, stops
+   the move with the package, the address and the answer.
 2. Rewrites the `overrides` in the root `package.json` and the version each workspace asks for.
 3. Carries the repository's patches to these packages to the new files (below), or stops on the first that does not
    apply and names it.

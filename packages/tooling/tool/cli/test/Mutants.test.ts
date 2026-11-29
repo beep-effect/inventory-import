@@ -311,7 +311,7 @@ describe("beep mutants <package>", () => {
           "out: sell-negative                        rule         #s  same        NeverNegative (Sell violated)",
           "out: sell-label                           story        #s  same        Shop: a sale is labelled sold"
         ])
-        expect(result.lines.slice(0, 3)).toEqual([
+        expect(A.take(result.lines, 3)).toEqual([
           "out: class:   rule 1, story 1",
           "out: trial:   rule 1, story 1",
           "out:   Shop           2 mutants  rule   1  proof   0  story   1  neither 0  timeout 0  test time      # s  longest     # s"

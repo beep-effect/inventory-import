@@ -109,7 +109,8 @@ function UploadProgress(props: { readonly state: UploadState; readonly onCancel:
   )
 }
 
-const carriesFiles = (event: DragEvent): boolean => event.dataTransfer?.types.includes("Files") === true
+const carriesFiles = (event: DragEvent): boolean =>
+  O.exists(O.fromNullishOr(event.dataTransfer), (transfer) => A.contains(transfer.types, "Files"))
 
 /**
  * The Upload step's frame while it is on the page (`data-upload-step`), found at the moment of a drop: the page hands
@@ -398,16 +399,17 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
 
   const takeSample = (sample: (typeof samples)[number]) => {
     setProblem(O.none())
+    // An answer that is not the file, or no answer at all, says the same: the link beside it still works.
+    const unloaded = () => {
+      setProblem(
+        O.some(`The sample ${sample.name} could not be loaded. Download it with the link beside it and choose it.`)
+      )
+    }
     return request(sample.href)
-      .then((response) => {
-        if (!response.ok) throw new Error(String(response.status))
-        return response.blob().then((blob) => send(new File([blob], sample.name)))
-      })
-      .catch(() => {
-        setProblem(
-          O.some(`The sample ${sample.name} could not be loaded. Download it with the link beside it and choose it.`)
-        )
-      })
+      .then((response) =>
+        response.ok ? response.blob().then((blob) => send(new File([blob], sample.name))) : unloaded()
+      )
+      .catch(unloaded)
   }
 
   const fileInput = () => inputInPicker(picker)
@@ -471,7 +473,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
           )}
           {A.isReadonlyArrayEmpty(views) ? null : (
             <ul aria-label="Files not imported yet" className="flex flex-col gap-2">
-              {views.map((view, index) => (
+              {A.map(views, (view, index) => (
                 <li key={view.id}>
                   <OpenImport view={view} lead={index === 0 && !offered} canImport={props.canImport} />
                 </li>
@@ -564,7 +566,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
             <span className="text-muted-foreground max-sm:w-full">Sample files</span>
-            {samples.map((sample) => (
+            {A.map(samples, (sample) => (
               <span key={sample.name} className="flex items-center gap-2">
                 {props.viewOnly ? null : (
                   <Button

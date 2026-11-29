@@ -31,6 +31,7 @@
  *
  * @packageDocumentation
  */
+import * as O from "effect/Option"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { ledgersFolder } from "./internal/ledger.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
@@ -46,7 +47,7 @@ export const dualSpec: ListedSpec = {
   rule: "helpers naming their subject and multi-value service methods are dual, with self first and data-last calls",
   instead:
     "a helper or multi-value service method is not dual: put the subject first (self for a service), declare matching data-first and data-last signatures, and implement with dual from effect/Function. Write: readonly method: { (query: Query): (self: Self) => Effect.Effect<Result>; (self: Self, query: Query): Effect.Effect<Result> }; method: dual(2, (self: Self, query: Query) => body)",
-  ledger: `${ledgersFolder}/dual.json`,
+  ledger: O.some(`${ledgersFolder}/dual.json`),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: helpersNotDual,
@@ -59,7 +60,7 @@ export const readonlySpec: ListedSpec = {
   rule: "every property, index signature, class field and mapped property is readonly, with readonly arrays",
   instead:
     "a property that is not readonly, or a mutable array in one: write readonly (ReadonlyArray for an array), and keep a value that must change in a Ref or a MutableRef",
-  ledger: `${ledgersFolder}/readonly.json`,
+  ledger: O.some(`${ledgersFolder}/readonly.json`),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: mutableProperties,

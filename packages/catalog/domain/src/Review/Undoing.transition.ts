@@ -6,6 +6,7 @@
  */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Str from "effect/String"
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as ActCounted from "../Import/events/ActCounted.event.ts"
 import * as ImportState from "../Import/Import.state.ts"
@@ -239,8 +240,8 @@ export const UnderItsStepAsItWas: Rule = ({ before, after }) =>
 export const NothingIsBelowWhatWasTheLastKept: Rule = ({ before, after }) =>
   !RowState.guards.Decided(before.row) ||
   !RowState.guards.Decided(after.row) ||
-  (before.row.below !== "" && before.row.below !== CUT) ||
-  after.row.below === ""
+  (Str.isNonEmpty(before.row.below) && before.row.below !== CUT) ||
+  Str.isEmpty(after.row.below)
 
 /**
  * What lies under it afterwards seals to exactly the text the row held: nothing its sender wrote can stand there.
@@ -252,7 +253,7 @@ export const WhatLiesUnderIsWhatWasRecorded: Rule = ({ before, after }) =>
   !RowState.guards.Decided(before.row) ||
   before.row.under.change === 0 ||
   !RowState.guards.Decided(after.row) ||
-  (before.row.below === ""
+  (Str.isEmpty(before.row.below)
     ? after.row.under.change === 0
     : before.row.below === CUT
       ? after.row.under.change === -1

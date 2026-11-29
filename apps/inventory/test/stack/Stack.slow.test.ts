@@ -392,7 +392,7 @@ test(
       [true, true, true, "accepted"]
     )
     deepStrictEqual(nobody, NotSignedIn.make({ reason: signInSentence }))
-    const lastOf = (run: typeof onObjects) => A.getSuccesses(run[0]).slice(-1)
+    const lastOf = (run: typeof onObjects) => A.takeRight(A.getSuccesses(run[0]), 1)
 
     // The site's forwarding route (host-04), as a page reaches it: the view read through `/api/model/member` with
     // the cookie and the page's own origin, at least as new as the fortieth call, the same as the memory host's.

@@ -291,6 +291,26 @@ describe("the orderings that lost or hid a decision", () => {
     run(world, Command.cases.ReadArrives.make({}))
     expect(shown(world.current.draft)).toEqual({ b: kept })
   })
+
+  it("a row somebody else accepted, taken up from a closed tab and matched again, still shows what the server took", () => {
+    const C = Command.cases
+    expect(
+      broken([
+        C.Decide.make({ row: "a", to: "kept" }),
+        C.ServerTakesSave.make({ which: "last" }),
+        C.SomeoneElse.make({ row: "b", to: "accepted" }),
+        C.Decide.make({ row: "b", to: "accepted" }),
+        C.Match.make({}),
+        C.Decide.make({ row: "a", to: "out" }),
+        C.SaveAnswers.make({ which: "last" }),
+        C.ServerTakesSave.make({ which: "last" }),
+        C.TakeUp.make({ row: "b", to: "accepted", beside: "refused", as: "landed" }),
+        C.OtherAnswerSent.make({}),
+        C.OtherAnswerArrives.make({}),
+        C.Match.make({})
+      ])
+    ).toEqual(O.none())
+  })
 })
 
 describe("a confirm", () => {

@@ -40,6 +40,7 @@ import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import { ModelAllowanceOverUsage, Models } from "../../src/server/Models.service.ts"
 import type { ModelBinding } from "../../src/server/Models.service.ts"
+import { throwInTest } from "@beep/test-throw"
 
 const ana = Member.make({
   id: MemberId.make("mem_ana"),
@@ -105,9 +106,7 @@ const answeredBy = <E>(
 
 /** A binding whose every fetch fails at once, as the platform's does when the Worker it names cannot be reached. */
 const unreachable: ModelBinding = {
-  fetch: () => {
-    throw new TypeError("Network connection lost.")
-  }
+  fetch: () => throwInTest(new TypeError("Network connection lost."))
 }
 
 /** The gateway's Layer over `binding`, as the site's Worker composes it. */

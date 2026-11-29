@@ -349,7 +349,17 @@ export const runIn: {
             for (const [row, value] of R.toEntries(rowsOf(save.delta))) {
               const taken = A.some(answer.notApplied, (one) => one.rowId === row)
               const stored = taken ? withoutAccept(value) : value
-              const same = sameDecision(R.get(world.current.server.decisions, row), stored)
+              const now = R.get(world.current.server.decisions, row)
+              // What the server took is the row as the answer's revision left it, and only while no revision since
+              // has changed it: a row changed and changed back (a closed tab's accept landed, then somebody matched)
+              // is not what this save stored, and the screen may hold the revision in between.
+              const unmoved = A.every(A.range(answer.revision, world.current.server.revision), (revision) =>
+                sameDecision(
+                  O.flatMap(O.fromUndefinedOr(world.current.history[revision]), (one) => R.get(one.decisions, row)),
+                  now
+                )
+              )
+              const same = unmoved && sameDecision(now, stored)
               if (
                 !A.contains(since, row) &&
                 latestIs(world, row, value) &&

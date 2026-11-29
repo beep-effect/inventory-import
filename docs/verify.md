@@ -29,7 +29,7 @@ the lock (`test/Proving.test.ts`).
 
 | | Rules | How far each is known to hold |
 | --- | --- | --- |
-| The import's own (`Import`) | 27 | Proved for every state and every input, for each of its seven commands and for all four decisions |
+| The import's own (`Import`) | 29 | Proved for every state and every input, for each of its seven commands and for all four decisions |
 | The row's own (`Row`) | 6 | Proved, for both decisions that record on a row |
 | An act on a group's own (`Group`) | 9 | Proved, for both decisions that record on a group |
 | The item's own (`Item`) | 12 | Proved for every state and every input, for each of its four commands |
@@ -44,9 +44,9 @@ the lock (`test/Proving.test.ts`).
 **A proved rule says what never happens.** It is proved from the code of `decide` and `evolve`, for every state the
 schemas and the invariants allow and every input, not sampled by a test.
 
-**No rule says that a valid act is taken.** A `decide` that refused everything would keep all 146. That an act is
+**No rule says that a valid act is taken.** A `decide` that refused everything would keep all 148. That an act is
 recorded, with the events it should record, is held by tests: the stories (`test/Review.story.test.ts`,
-`test/Group.story.test.ts` and `test/Item.story.test.ts`, 79 of them, one at least for each of the fifteen commands),
+`test/Group.story.test.ts` and `test/Item.story.test.ts`, 81 of them, one at least for each of the fifteen commands),
 and the property that drives the model with the review region's own presses
 (`packages/catalog/web/test/ReviewModelFold.fold.test.ts`). The fifteen "can be taken" rules close part of the gap inside Verify: a command no sequence reaches fails the search. They are a
 search three commands deep.
@@ -381,7 +381,7 @@ stands. Shown on this model: with the line of `UndoingGroup` that refuses an und
 deleted, `OnlyTheLastGroupInForceIsTakenBack` is only `checked`, nothing is left undone, the report is verified,
 and the lock, whose text of the rule has not changed, is silent. So the test also gives Verify the library's list of
 rules that must stay proved (`require: { proved }`, Benjamin, 2026-11-22: "Lock plus the library's proved list"):
-the names the lock keeps of the kinds a proof covers, 146 of them (the Verify test states the number, so it cannot drift from this page unseen). The same deletion then fails by name:
+the names the lock keeps of the kinds a proof covers, 148 of them (the Verify test states the number, so it cannot drift from this page unseen). The same deletion then fails by name:
 
 ```text
 Not done

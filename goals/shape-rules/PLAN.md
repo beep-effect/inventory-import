@@ -34,8 +34,8 @@ are written, not derived.
 
 ## Current blocker
 
-None. Step 5's next lanes: catalog contract, access, usage, review and infra; then catalog model; then catalog host,
-catalog web and `apps/model`; then `apps/inventory`; tooling last.
+None. Step 5's next lanes: catalog contract, access, usage, review and infra; then catalog model; then catalog host
+and catalog web; then `apps/inventory`; tooling last. (`apps/model` is done: #150.)
 
 ## Where step 5 stands
 
@@ -54,7 +54,10 @@ middleware layers (access's `Identity` and usage's `Session` twins) and `InfraSt
 rules of `Allowance.transition.ts` whose source `Usage.lock.json` stores are R2 exceptions.
 
 Wave C1 (catalog contract, access, usage, review, infra) is on branch `shape-rules/wave-c1`, each at none. Wave C2
-(catalog model, `apps/model`, and the tooling CLI in three lanes) is next.
+(catalog model, `apps/model`, and the tooling CLI in three lanes) is next. Its `apps/model` lane is a pull request of
+its own, branch `shape-rules/c2-apps-model-pr`: every law at none there but service-shape's two `Session` middleware
+layers (`src/Session.layer.ts`, `test/support/binding.ts`), the kind round five made exceptions. That lane merged as
+#150, and "shape rules, round six" made the two layers R1 exceptions too, so `apps/model` is at none in every law.
 
 ## Where steps 2 and 3 stand
 

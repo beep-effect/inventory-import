@@ -47,10 +47,10 @@ import { noLevel } from "../src/values/Level.value.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer" }
+const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
+const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() }
 // An admin of the second organization: a role is no key to another organization's imports.
-const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin" }
+const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() }
 
 /** The client of `CatalogApi`, as a caller holds it. */
 type Client = Context.Service.Shape<typeof CatalogApi.Client>
@@ -138,8 +138,8 @@ const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>
         opening: 0,
         seen: 0,
         madeOn: 0,
-        patch: '{"accept":"unit"}',
-        rows: "row-2,row-3",
+        patch: '[{"kind":"accept","column":"unitCost","lift":false}]',
+        rows: '[["row-2","row-3"]]',
         count: 2,
         label: "2 fixes accepted"
       })
