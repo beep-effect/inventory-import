@@ -1,4 +1,8 @@
-// Which sheet a workbook's table came from and why, so the choice is never silent.
+/**
+ * Which sheet a workbook's table came from and why, so the choice is never silent.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { SheetChoiceReason } from "./SheetChoiceReason.value.ts"
 

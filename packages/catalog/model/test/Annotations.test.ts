@@ -1,7 +1,11 @@
-// Every declaration of the review's model, and every one an Api serves, says in words what it is: an Api's tool list,
-// its command line and its OpenAPI document are written from those words (the brief's row "Annotations"). The walk
-// starts from what each Api serves, so a view, a stream or a query added later is held the day it is served. The one
-// thing not to break: a new Api of this package is added to `apis` below, or what it serves is never read.
+/**
+ * Every declaration of the review's model, and every one an Api serves, says in words what it is: an Api's tool list,
+ * its command line and its OpenAPI document are written from those words (the brief's row "Annotations"). The walk
+ * starts from what each Api serves, so a view, a stream or a query added later is held the day it is served. The one
+ * thing not to break: a new Api of this package is added to `apis` below, or what it serves is never read.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import type { Servable } from "@alchemy.run/domain/Api"
 import type * as Rejection from "@alchemy.run/domain/Rejection"

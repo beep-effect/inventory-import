@@ -1,12 +1,16 @@
-// `CatalogApi` served in process, through the `Session` middleware every command names, on the memory host: each
-// command it serves is sent by nobody, by a viewer, and by a member of another organization, and each is refused, with
-// nothing committed. Verify assumes the middleware lets every caller in and the stories provide `CurrentActor`
-// themselves, so this is where `Session` runs and where "another organization starts from nothing" is held for every
-// call a client can send. The item's four commands, which name an organization and no import, have their own cases
-// and their own refusal for another organization. Said plainly: a test of each served call, not a proof.
-//
-// The one thing not to break: the cases are the Api's own list. An entry the Api serves with no case here fails by
-// name, so a command served later cannot join untested.
+/**
+ * `CatalogApi` served in process, through the `Session` middleware every command names, on the memory host: each
+ * command it serves is sent by nobody, by a viewer, and by a member of another organization, and each is refused, with
+ * nothing committed. Verify assumes the middleware lets every caller in and the stories provide `CurrentActor`
+ * themselves, so this is where `Session` runs and where "another organization starts from nothing" is held for every
+ * call a client can send. The item's four commands, which name an organization and no import, have their own cases
+ * and their own refusal for another organization. Said plainly: a test of each served call, not a proof.
+ *
+ * The one thing not to break: the cases are the Api's own list. An entry the Api serves with no case here fails by
+ * name, so a command served later cannot join untested.
+ *
+ * @packageDocumentation
+ */
 import type * as Api from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { describe, expect, it } from "@effect/vitest"

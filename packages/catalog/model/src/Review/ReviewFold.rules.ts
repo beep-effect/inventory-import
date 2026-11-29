@@ -1,10 +1,14 @@
-// What a row's decision is now, read from the review's instances. The model holds no such thing: a row's own instance
-// holds only its own acts, and an act on a group of rows is one instance of its own. A row reads as its own decision,
-// then the patch of every group in force that names it and came after that decision, oldest first. A group's two
-// texts are its rows split by the exact patch each row got: `patch` is the list of distinct patches as JSON, `rows`
-// the list of row ids that got each one, in the same order. The fold judges no row: `review` stays the one function
-// that does, and is run on what the fold gives. The one thing not to break: every reader of a group (a screen, the
-// projection that writes a group's rows) lays the same patch, this one.
+/**
+ * What a row's decision is now, read from the review's instances. The model holds no such thing: a row's own instance
+ * holds only its own acts, and an act on a group of rows is one instance of its own. A row reads as its own decision,
+ * then the patch of every group in force that names it and came after that decision, oldest first. A group's two
+ * texts are its rows split by the exact patch each row got: `patch` is the list of distinct patches as JSON, `rows`
+ * the list of row ids that got each one, in the same order. The fold judges no row: `review` stays the one function
+ * that does, and is run on what the fold gives. The one thing not to break: every reader of a group (a screen, the
+ * projection that writes a group's rows) lays the same patch, this one.
+ *
+ * @packageDocumentation
+ */
 import {
   decisionOf,
   nothingDecided,

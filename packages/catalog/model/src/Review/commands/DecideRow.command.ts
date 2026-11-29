@@ -1,5 +1,9 @@
-// One command of the review: the rejections only it returns, what its decision decides of it, and what the decision's
-// rules ask of an act of it (`changesNothing`).
+/**
+ * One command of the review: the rejections only it returns, what its decision decides of it, and what the decision's
+ * rules ask of an act of it (`changesNothing`).
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"

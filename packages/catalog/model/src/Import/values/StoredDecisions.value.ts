@@ -1,4 +1,8 @@
-// The saved draft of a review as the store holds it, and the draft with nothing stored.
+/**
+ * The saved draft of a review as the store holds it, and the draft with nothing stored.
+ *
+ * @packageDocumentation
+ */
 import { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"

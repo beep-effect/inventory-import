@@ -1,5 +1,9 @@
-// One command of the item: the rejection only it returns, and what the item decides of it. Only the server sends it,
-// for a row of a confirmed import whose stored item the person chose to replace.
+/**
+ * One command of the item: the rejection only it returns, and what the item decides of it. Only the server sends it,
+ * for a row of a confirmed import whose stored item the person chose to replace.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"

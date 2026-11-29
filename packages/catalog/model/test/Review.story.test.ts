@@ -1,5 +1,9 @@
-// The orderings that decide whether the review's model holds Benjamin's answers, as stories on the model in memory:
-// who may act, an import that is not open, the confirm, the take-back, a match, an opening, and every depth of an
+/**
+ * The orderings that decide whether the review's model holds Benjamin's answers, as stories on the model in memory:
+ * who may act, an import that is not open, the confirm, the take-back, a match, an opening, and every depth of an
+ *
+ * @packageDocumentation
+ */
 import { dual } from "effect/Function"
 // undo. Acts on groups of rows are in `Group.story.test.ts`. No rule of the model holds that a valid act is taken (a
 // `sometimes` rule only finds one sequence that takes it); these stories do (Benjamin, 2026-11-22: "Yes, one per

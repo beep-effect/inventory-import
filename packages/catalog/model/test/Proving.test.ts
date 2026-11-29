@@ -1,5 +1,9 @@
-// The check of ours that a decision recording on a row or a group says whose act it records (`missingRules`): what
-// it asks is taken from the decision's own class, so the list of rules by event cannot fall behind an event.
+/**
+ * The check of ours that a decision recording on a row or a group says whose act it records (`missingRules`): what
+ * it asks is taken from the decision's own class, so the list of rules by event cannot fall behind an event.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"

@@ -1,5 +1,9 @@
-// A reason says a value back without carrying it: however long a cell is, the reasons of its row, joined, are what a
-// store can write. Cells are drawn from the staged cell's own schema, in every band of length up to its bound.
+/**
+ * A reason says a value back without carrying it: however long a cell is, the reasons of its row, joined, are what a
+ * store can write. Cells are drawn from the staged cell's own schema, in every band of length up to its bound.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"

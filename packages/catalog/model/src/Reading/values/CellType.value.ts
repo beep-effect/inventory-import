@@ -1,4 +1,8 @@
-// What a cell was in the file, as the reader found it.
+/**
+ * What a cell was in the file, as the reader found it.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**

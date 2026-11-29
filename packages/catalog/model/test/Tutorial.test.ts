@@ -1,10 +1,14 @@
-// The library's tutorial (https://alchemy.run/domain/tutorial/part-1), followed part by part on this app's nouns, so
-// whoever learns the library from it finds each part here (the brief's row "The tutorial"). Part 1, model an
-// aggregate, is the import: a story stages a file on it and states the event. Part 2 reads it with a view: the
-// import's status and place, `ImportStatus`, declared at move 3. Part 3 reacts to it with a policy; the review's model
-// has none yet (the first comes with move 5). Its test is written as expected to fail while the model has none, so
-// `bun run check` stays green and the day the first policy is declared it fails: that is the day it becomes a real
-// story of that part, in this file. The one thing not to break: a part's test is never deleted to make the check pass.
+/**
+ * The library's tutorial (https://alchemy.run/domain/tutorial/part-1), followed part by part on this app's nouns, so
+ * whoever learns the library from it finds each part here (the brief's row "The tutorial"). Part 1, model an
+ * aggregate, is the import: a story stages a file on it and states the event. Part 2 reads it with a view: the
+ * import's status and place, `ImportStatus`, declared at move 3. Part 3 reacts to it with a policy; the review's model
+ * has none yet (the first comes with move 5). Its test is written as expected to fail while the model has none, so
+ * `bun run check` stays green and the day the first policy is declared it fails: that is the day it becomes a real
+ * story of that part, in this file. The one thing not to break: a part's test is never deleted to make the check pass.
+ *
+ * @packageDocumentation
+ */
 import { Story } from "@alchemy.run/domain/Story"
 import { expect, it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"

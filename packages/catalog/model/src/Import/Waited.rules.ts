@@ -1,13 +1,17 @@
-// Which rows of a save that waited are written, and which were decided otherwise since (Benjamin, 2026-11-20: "Hold it,
-// show both, ask"). A row that waited (its first save failed, it was kept across a reload, a closed tab kept it) names
-// the decisions the sender knows the server may hold of it (`SaveRequest.over`). The one thing not to break: nothing is
-// written unasked over what somebody else decided. Such a row is written only while what is stored of it is one of
-// those as named, or is the stored decision one of those became, with only what the matches since took from that very
-// decision removed. Which stored decision a match took from is read from what it recorded (the revision that decision
-// was saved at, which a match never changes and every other save does), never worked out again from the items as they
-// are now. A decision a colleague made or last saved since is never the sender's own and never what one she named
-// became, whatever it reads, only one she named as it is: a save that sends exactly what is stored changes nothing of
-// it but is his decision of the row too. Where the record does not say, the row is not written.
+/**
+ * Which rows of a save that waited are written, and which were decided otherwise since (Benjamin, 2026-11-20: "Hold it,
+ * show both, ask"). A row that waited (its first save failed, it was kept across a reload, a closed tab kept it) names
+ * the decisions the sender knows the server may hold of it (`SaveRequest.over`). The one thing not to break: nothing is
+ * written unasked over what somebody else decided. Such a row is written only while what is stored of it is one of
+ * those as named, or is the stored decision one of those became, with only what the matches since took from that very
+ * decision removed. Which stored decision a match took from is read from what it recorded (the revision that decision
+ * was saved at, which a match never changes and every other save does), never worked out again from the items as they
+ * are now. A decision a colleague made or last saved since is never the sender's own and never what one she named
+ * became, whatever it reads, only one she named as it is: a save that sends exactly what is stored changes nothing of
+ * it but is his decision of the row too. Where the record does not say, the row is not written.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"

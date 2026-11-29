@@ -1,4 +1,8 @@
-// A column of a read file, named by its header row.
+/**
+ * A column of a read file, named by its header row.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** A column of the table, named by the header row. Columns are positions; two may share a name. */

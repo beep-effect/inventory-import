@@ -1,5 +1,9 @@
-// The confirm and the take-back in memory, each as one pure step from a state to the next, as each is one atomic
-// batch on D1. Its package's own: `Catalog.memory.ts`'s import store runs them.
+/**
+ * The confirm and the take-back in memory, each as one pure step from a state to the next, as each is one atomic
+ * batch on D1. Its package's own: `Catalog.memory.ts`'s import store runs them.
+ *
+ * @packageDocumentation
+ */
 import { dual } from "effect/Function"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"

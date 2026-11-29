@@ -1,4 +1,8 @@
-// One sheet of a workbook, as the sheet chooser lists it.
+/**
+ * One sheet of a workbook, as the sheet chooser lists it.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** A sheet of a workbook, for the sheet chooser. */

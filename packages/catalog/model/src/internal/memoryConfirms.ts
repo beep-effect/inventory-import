@@ -1,6 +1,10 @@
-// The import store in memory, what its confirms left: the confirm and the take-back themselves, and what is read
-// back of them (the past imports, the outcomes, the changes, the history). Its package's own: `ImportStoreMemory` in
-// `Catalog.memory.ts` is built from it.
+/**
+ * The import store in memory, what its confirms left: the confirm and the take-back themselves, and what is read
+ * back of them (the past imports, the outcomes, the changes, the history). Its package's own: `ImportStoreMemory` in
+ * `Catalog.memory.ts` is built from it.
+ *
+ * @packageDocumentation
+ */
 import { dual } from "effect/Function"
 import type { ImportListQuery } from "../Import/ImportStore.port.ts"
 import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"

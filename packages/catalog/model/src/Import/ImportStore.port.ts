@@ -1,6 +1,10 @@
-// What the catalog keeps about imports, as its handlers ask for it: uploads and their pieces, drafts and their
-// decisions, the confirm and the take-back (each one atomic write), and what is read back from what they stored.
-// The one thing not to break: nothing here says how it is stored. The D1 adapter is in `catalog-host`.
+/**
+ * What the catalog keeps about imports, as its handlers ask for it: uploads and their pieces, drafts and their
+ * decisions, the confirm and the take-back (each one atomic write), and what is read back from what they stored.
+ * The one thing not to break: nothing here says how it is stored. The D1 adapter is in `catalog-host`.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"

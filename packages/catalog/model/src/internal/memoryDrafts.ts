@@ -1,5 +1,9 @@
-// The import store in memory, its drafts: an import being reviewed, its decisions, its matches, and its reopening
-// and removal. Its package's own: `ImportStoreMemory` in `Catalog.memory.ts` is built from it.
+/**
+ * The import store in memory, its drafts: an import being reviewed, its decisions, its matches, and its reopening
+ * and removal. Its package's own: `ImportStoreMemory` in `Catalog.memory.ts` is built from it.
+ *
+ * @packageDocumentation
+ */
 import { dual } from "effect/Function"
 import type { ImportListQuery } from "../Import/ImportStore.port.ts"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"

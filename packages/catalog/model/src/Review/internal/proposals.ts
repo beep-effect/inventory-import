@@ -1,5 +1,9 @@
-// What the review proposes for a cell that could be read another way: a stored suggestion, or a rule's one reading.
-// Its package's own: `Review.rules.ts` asks `proposeFor`, and `review` decides what a proposal does to a row.
+/**
+ * What the review proposes for a cell that could be read another way: a stored suggestion, or a rule's one reading.
+ * Its package's own: `Review.rules.ts` asks `proposeFor`, and `review` decides what a proposal does to a row.
+ *
+ * @packageDocumentation
+ */
 import { Field, fieldWords } from "@inventory/catalog-contract/values/Field.value"
 import { skuPattern } from "@inventory/catalog-contract/Item/Item.read"
 import { categories } from "@inventory/catalog-contract/values/Category.value"

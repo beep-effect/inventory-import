@@ -1,21 +1,25 @@
-// Where one import is in its life and how far its review has come, kept per import and pushed live to every open
-// screen of its organization: its status, the number of its last change (its place), its matching and columns, and
-// the counts its events carry. It is the import's own state, folded by each event's own `evolve`, so the view and the
-// aggregate cannot come to read an event differently; an Api never serves an aggregate, and this is the one read of
-// it a browser has. It holds only what the import's events say: the four counts of a confirmed import are the numbers
-// its confirm stated, and the Result step's numbers stay read back from what is stored. A change number's 0 for
-// "none" stays as the state holds it (Benjamin, 2026-11-25), and a screen reads it by name through the view's two
-// `computed` readers, never by comparing a number with 0. They are not served: a client calls
-// `ImportStatus.computed.confirmStands(state)` on the state it read or watches. No count of rows is among them:
-// "Needs you N" stays what `review` gives.
-//
-// Who may read it: every member of the import's organization, whatever their role, as `GET /imports/:id` lets them
-// today, while the organization's record still holds them (decision 22). The organization is in the state, never in
-// the key, so `validate` compares the state's with the actor's. Anybody else is answered `ImportNotFound`, the same
-// for another organization's import, for one never staged and for a member removed since their session was read
-// (Benjamin, 2026-11-27: today's not-found sentence, and "Same 404"). The one thing not to break: a filter never
-// grants access, so every read of a key goes through `validate`, and it tells nothing of an import to whoever is not
-// in its organization.
+/**
+ * Where one import is in its life and how far its review has come, kept per import and pushed live to every open
+ * screen of its organization: its status, the number of its last change (its place), its matching and columns, and
+ * the counts its events carry. It is the import's own state, folded by each event's own `evolve`, so the view and the
+ * aggregate cannot come to read an event differently; an Api never serves an aggregate, and this is the one read of
+ * it a browser has. It holds only what the import's events say: the four counts of a confirmed import are the numbers
+ * its confirm stated, and the Result step's numbers stay read back from what is stored. A change number's 0 for
+ * "none" stays as the state holds it (Benjamin, 2026-11-25), and a screen reads it by name through the view's two
+ * `computed` readers, never by comparing a number with 0. They are not served: a client calls
+ * `ImportStatus.computed.confirmStands(state)` on the state it read or watches. No count of rows is among them:
+ * "Needs you N" stays what `review` gives.
+ *
+ * Who may read it: every member of the import's organization, whatever their role, as `GET /imports/:id` lets them
+ * today, while the organization's record still holds them (decision 22). The organization is in the state, never in
+ * the key, so `validate` compares the state's with the actor's. Anybody else is answered `ImportNotFound`, the same
+ * for another organization's import, for one never staged and for a member removed since their session was read
+ * (Benjamin, 2026-11-27: today's not-found sentence, and "Same 404"). The one thing not to break: a filter never
+ * grants access, so every read of a key goes through `validate`, and it tells nothing of an import to whoever is not
+ * in its organization.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"

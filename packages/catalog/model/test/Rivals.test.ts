@@ -1,6 +1,10 @@
-// Rows that share a SKU (decision 14 of the alchemy-domain brief): a keep is one decision, on the kept row, and
-// `review` leaves the others out by rule. Nothing is written on a rival, so each case here gives the review only the
-// decisions people made and reads what every row then is. Held by tests: no proof reads `review`.
+/**
+ * Rows that share a SKU (decision 14 of the alchemy-domain brief): a keep is one decision, on the kept row, and
+ * `review` leaves the others out by rule. Nothing is written on a rival, so each case here gives the review only the
+ * decisions people made and reads what every row then is. Held by tests: no proof reads `review`.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"

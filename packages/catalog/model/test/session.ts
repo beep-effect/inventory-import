@@ -1,8 +1,12 @@
-// The catalog's `Session` middleware for a test that sends through an Api: who is signed in, named by the test, or
-// nobody. It stays in this package's tests: a host may not import another context's model, and the Layer of the real
-// session (one lookup, through the kernel's port) is built by the model's Worker. The one thing not to break: this
-// file is a test's only, so no Worker's bundle may hold `sessionAs`: the site's build looks for `givenByATest`
-// (apps/inventory/scripts/production-identity-markers.mjs).
+/**
+ * The catalog's `Session` middleware for a test that sends through an Api: who is signed in, named by the test, or
+ * nobody. It stays in this package's tests: a host may not import another context's model, and the Layer of the real
+ * session (one lookup, through the kernel's port) is built by the model's Worker. The one thing not to break: this
+ * file is a test's only, so no Worker's bundle may hold `sessionAs`: the site's build looks for `givenByATest`
+ * (apps/inventory/scripts/production-identity-markers.mjs).
+ *
+ * @packageDocumentation
+ */
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"

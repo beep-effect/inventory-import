@@ -1,7 +1,11 @@
-// THE TEXT A FILE CELL GIVES: what the review, the match's examples, the suggester and the download of the rows not
-// imported read from a cell of the file. A cell's spaces are the person's to keep or take off (a trim is a proposal
-// shown as before and after), so the clean-ups here are a reader's, never a decode. This file is on the defaults law's
-// `exemptions` for clean-ups only (Benjamin, 2026-11-23); an absence or a fallback here counts as anywhere else.
+/**
+ * THE TEXT A FILE CELL GIVES: what the review, the match's examples, the suggester and the download of the rows not
+ * imported read from a cell of the file. A cell's spaces are the person's to keep or take off (a trim is a proposal
+ * shown as before and after), so the clean-ups here are a reader's, never a decode. This file is on the defaults law's
+ * `exemptions` for clean-ups only (Benjamin, 2026-11-23); an absence or a fallback here counts as anywhere else.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"

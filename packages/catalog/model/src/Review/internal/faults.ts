@@ -1,5 +1,9 @@
-// What is wrong with one cell of a row, if anything: the one check behind every kind of problem.
-// Its package's own: `Review.rules.ts` asks `fault` for each field of each row.
+/**
+ * What is wrong with one cell of a row, if anything: the one check behind every kind of problem.
+ * Its package's own: `Review.rules.ts` asks `fault` for each field of each row.
+ *
+ * @packageDocumentation
+ */
 import { Field, fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { skuPattern, maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
 import { categories } from "@inventory/catalog-contract/values/Category.value"

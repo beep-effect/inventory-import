@@ -1,5 +1,9 @@
-// The plan of a confirm is the review's verdict and nothing else: whatever a file holds and whatever was decided,
-// the plan has one row per item of the file, in the review's order, and its statuses add up to the review's.
+/**
+ * The plan of a confirm is the review's verdict and nothing else: whatever a file holds and whatever was decided,
+ * the plan has one row per item of the file, in the review's order, and its statuses add up to the review's.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { decisionFromFlags, rowId, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
