@@ -331,44 +331,54 @@ const item = {
 /** A Replace on row 2. */
 const replace = flags({ "row-2": { stored: "replace" } })
 
+interface SuggestionPlacement {
+  readonly importId: ImportId
+  readonly ids: { readonly suggestion: string; readonly line: string }
+}
+
 /** A suggestion for row 2 of the import, stored through the suggestion store with its audit line. */
-const suggestionStored = Effect.fn("suggestionStored")(function* (
-  suggestions: SuggestionStore["Service"],
-  importId: ImportId,
-  ids: { readonly suggestion: string; readonly line: string }
-) {
-  const at = yield* DateTime.now
-  yield* suggestions.store(
-    StoreSuggestions.make({
-      draft: importId,
-      suggestions: [
-        storedSuggestion({
-          id: SuggestionId.make(ids.suggestion),
-          made: {
-            kind: "name",
-            rowId: RowId.make("row-2"),
-            rowNumber: 2,
-            from: "Brass Hinge",
-            to: "Brass Hinge M6",
-            by: suggestedByRule,
-            confidence: "low",
-            basis: "A suggestion stored while the request was worked out"
-          }
+const suggestionStored: {
+  (options: SuggestionPlacement): (suggestions: SuggestionStore["Service"]) => Effect.Effect<void>
+  (suggestions: SuggestionStore["Service"], options: SuggestionPlacement): Effect.Effect<void>
+} = dual(
+  2,
+  Effect.fn("suggestionStored")(function* (
+    suggestions: SuggestionStore["Service"],
+    { importId, ids }: SuggestionPlacement
+  ): Effect.fn.Return<void, never> {
+    const at = yield* DateTime.now
+    yield* suggestions.store(
+      StoreSuggestions.make({
+        draft: importId,
+        suggestions: [
+          storedSuggestion({
+            id: SuggestionId.make(ids.suggestion),
+            made: {
+              kind: "name",
+              rowId: RowId.make("row-2"),
+              rowNumber: 2,
+              from: "Brass Hinge",
+              to: "Brass Hinge M6",
+              by: suggestedByRule,
+              confidence: "low",
+              basis: "A suggestion stored while the request was worked out"
+            }
+          })
+        ],
+        audit: Activity.make({
+          id: ActivityId.make(ids.line),
+          organizationId: prairie,
+          actorId: MemberId.make("mem_marcus"),
+          actorName: "Marcus Oyelaran",
+          action: "Asked for suggestions",
+          detail: "",
+          agent: O.none(),
+          createdAt: at
         })
-      ],
-      audit: Activity.make({
-        id: ActivityId.make(ids.line),
-        organizationId: prairie,
-        actorId: MemberId.make("mem_marcus"),
-        actorName: "Marcus Oyelaran",
-        action: "Asked for suggestions",
-        detail: "",
-        agent: O.none(),
-        createdAt: at
       })
-    })
-  )
-})
+    )
+  })
+)
 
 /**
  * A file whose row 2 (under `sku`) costs 9.00 under "unit_cost" and 3 under "List cost", staged with its cost matched to
@@ -974,9 +984,12 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       Effect.gen(function* () {
         const { client, view, params } = yield* judgedAgainst("EEE-0003")
         const suggestions = yield* SuggestionStore
-        const stored = suggestionStored(suggestions, view.id, {
-          suggestion: "00000000-0000-4000-8000-000000000301",
-          line: "00000000-0000-4000-8000-000000000302"
+        const stored = suggestionStored(suggestions, {
+          importId: view.id,
+          ids: {
+            suggestion: "00000000-0000-4000-8000-000000000301",
+            line: "00000000-0000-4000-8000-000000000302"
+          }
         })
         yield* around([
           { after: O.none(), before: O.some(stored) },
@@ -1005,9 +1018,12 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const look = Effect.orDie(
           Effect.map(client.imports.get({ params }).pipe(as("mem_marcus")), (now) => MutableRef.set(seen, now.status))
         )
-        const stored = suggestionStored(suggestions, view.id, {
-          suggestion: "00000000-0000-4000-8000-000000000303",
-          line: "00000000-0000-4000-8000-000000000304"
+        const stored = suggestionStored(suggestions, {
+          importId: view.id,
+          ids: {
+            suggestion: "00000000-0000-4000-8000-000000000303",
+            line: "00000000-0000-4000-8000-000000000304"
+          }
         })
         yield* around([{ before: O.some(stored), after: O.some(look) }])
         const confirmed = yield* client.imports
@@ -1125,9 +1141,12 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         yield* around([
           {
             before: O.some(
-              suggestionStored(suggestions, view.id, {
-                suggestion: "00000000-0000-4000-8000-000000000305",
-                line: "00000000-0000-4000-8000-000000000306"
+              suggestionStored(suggestions, {
+                importId: view.id,
+                ids: {
+                  suggestion: "00000000-0000-4000-8000-000000000305",
+                  line: "00000000-0000-4000-8000-000000000306"
+                }
               })
             ),
             after: match("Net cost").pipe(Effect.orDie, O.some)

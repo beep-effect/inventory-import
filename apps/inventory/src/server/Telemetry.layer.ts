@@ -49,6 +49,7 @@ import { Collector } from "./RequestTelemetry.service.ts"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 import { relay } from "alchemy/TelemetryRelay"
 import { logSettings, telemetrySettings } from "./Settings.config.ts"
+import { dual } from "effect/Function"
 
 /** Where the browser posts its telemetry: `${otlpPrefix}/v1/traces`, `/v1/logs`, `/v1/metrics`. */
 export const otlpPrefix = "/api/otlp"
@@ -232,39 +233,52 @@ const collectorRefused = Effect.fnUntraced(function* (response: HttpClientRespon
  * is read here first, after the page's own check, at most `maxBatch` even when the post declares no length (the relay
  * reads it whole before it measures it); the relay then reads the same body again.
  */
-const forwardBatch = Effect.fnUntraced(function* (
-  provider: ConfigProvider.ConfigProvider,
-  client: HttpClient.HttpClient
-) {
-  const request = yield* HttpServerRequest.HttpServerRequest
-  if (!(yield* fromOurPage)) return HttpServerResponse.empty({ status: 403 })
-  const unread = yield* request.arrayBuffer.pipe(
-    Effect.provideService(HttpIncomingMessage.MaxBodySize, maxBatch),
-    Effect.as(O.none<HttpServerResponse.HttpServerResponse>()),
-    Effect.catch((error) => error.pipe(HttpServerRespondable.toResponse, Effect.asSome))
-  )
-  if (O.isSome(unread)) return unread.value
-  const refused = yield* Ref.make(O.none<HttpServerResponse.HttpServerResponse>())
-  const keeping = client.pipe(
-    HttpClient.tap((response) =>
-      response.status >= 200 && response.status < 300
-        ? Effect.void
-        : Effect.flatMap(collectorRefused(response), (answer) => Ref.set(refused, O.some(answer)))
-    ),
-    HttpClient.timeout(collectorWaits)
-  )
-  const forwarded = yield* relayed.pipe(
-    Effect.provideService(ConfigProvider.ConfigProvider, provider),
-    Effect.provideService(HttpClient.HttpClient, keeping)
-  )
-  if (forwarded.status !== 502) return forwarded
-  const answer = yield* Ref.get(refused)
-  if (O.isSome(answer)) return answer.value
-  // The collector is configured but not running (the stack is stopped): the page's batch is dropped quietly, as an
-  // exporter drops what it cannot send, instead of a failed request in its console every few seconds.
-  yield* Effect.logDebug("Telemetry: the collector did not answer; the browser's batch was dropped")
-  return HttpServerResponse.empty({ status: 204 })
-})
+const forwardBatch: {
+  (
+    provider: ConfigProvider.ConfigProvider
+  ): (
+    client: HttpClient.HttpClient
+  ) => Effect.Effect<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest>
+  (
+    client: HttpClient.HttpClient,
+    provider: ConfigProvider.ConfigProvider
+  ): Effect.Effect<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    client: HttpClient.HttpClient,
+    provider: ConfigProvider.ConfigProvider
+  ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest> {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    if (!(yield* fromOurPage)) return HttpServerResponse.empty({ status: 403 })
+    const unread = yield* request.arrayBuffer.pipe(
+      Effect.provideService(HttpIncomingMessage.MaxBodySize, maxBatch),
+      Effect.as(O.none<HttpServerResponse.HttpServerResponse>()),
+      Effect.catch((error) => error.pipe(HttpServerRespondable.toResponse, Effect.asSome))
+    )
+    if (O.isSome(unread)) return unread.value
+    const refused = yield* Ref.make(O.none<HttpServerResponse.HttpServerResponse>())
+    const keeping = client.pipe(
+      HttpClient.tap((response) =>
+        response.status >= 200 && response.status < 300
+          ? Effect.void
+          : Effect.flatMap(collectorRefused(response), (answer) => Ref.set(refused, O.some(answer)))
+      ),
+      HttpClient.timeout(collectorWaits)
+    )
+    const forwarded = yield* relayed.pipe(
+      Effect.provideService(ConfigProvider.ConfigProvider, provider),
+      Effect.provideService(HttpClient.HttpClient, keeping)
+    )
+    if (forwarded.status !== 502) return forwarded
+    const answer = yield* Ref.get(refused)
+    if (O.isSome(answer)) return answer.value
+    // The collector is configured but not running (the stack is stopped): the page's batch is dropped quietly, as an
+    // exporter drops what it cannot send, instead of a failed request in its console every few seconds.
+    yield* Effect.logDebug("Telemetry: the collector did not answer; the browser's batch was dropped")
+    return HttpServerResponse.empty({ status: 204 })
+  })
+)
 
 /**
  * The browser's telemetry. `GET /api/otlp/status` says whether it is on (always answered, so the page asks once with
@@ -289,7 +303,7 @@ export const OtlpProxyRoute = withRouter(
       yield* router.add(
         "POST",
         `${otlpPrefix}/v1/${signal}`,
-        forwardBatch(provider, client).pipe(HttpMiddleware.withLoggerDisabled, Effect.withTracerEnabled(false))
+        forwardBatch(client, provider).pipe(HttpMiddleware.withLoggerDisabled, Effect.withTracerEnabled(false))
       )
     }
   })

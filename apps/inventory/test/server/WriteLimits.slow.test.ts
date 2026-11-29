@@ -43,6 +43,8 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import type { D1Shape } from "@beep/d1/D1"
+import type * as SqlError from "effect/sql/SqlError"
+import { dual } from "effect/Function"
 
 /** The most values a statement of a save, a match or a confirm binds (the store's own arithmetic, beside its lists). */
 const mostBound = 31
@@ -136,34 +138,43 @@ const counted = <A>(n: number, each: (index: number) => A): ReadonlyArray<A> => 
  * A file of 50,000 rows staged as `id` (row 2 is `AAA-0000`), its unit cost matched by hand to "List cost" at
  * revision 1 (each row reads the same cost there), and the first `stored` of its SKUs in the organization already.
  */
-const seeded = Effect.fn("seeded")(function* (id: ImportId, stored: number) {
-  const sql = yield* SqlClient.SqlClient
-  const json = yield* S.encodeEffect(Stored)(Stored.make({ head, choices, moves }, { disableChecks: true }))
-  yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
+const seeded: {
+  (stored: number): (id: ImportId) => Effect.Effect<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient>
+  (id: ImportId, stored: number): Effect.Effect<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient>
+} = dual(
+  2,
+  Effect.fn("seeded")(function* (
+    id: ImportId,
+    stored: number
+  ): Effect.fn.Return<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
+    const sql = yield* SqlClient.SqlClient
+    const json = yield* S.encodeEffect(Stored)(Stored.make({ head, choices, moves }, { disableChecks: true }))
+    yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
       createdAt, revision, choicesJson, movesJson)
     VALUES (${id}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'large.csv', ${json.head}, ${maxStagedRows}, 'open', ${at},
       1, ${json.choices}, ${json.moves})`
-  yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows})
+    yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows})
     INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
     SELECT ${org}, ${id}, i / 500, json_group_array(json_object('rowNumber', i + 2, 'cells', json_array(
       json_object('text', 'AA' || char(65 + i / 10000) || printf('-%04d', i % 10000)),
       json_object('text', 'Oak Crate'), json_object('text', 'packaging'),
       json_object('text', 'EA'), json_object('text', '2'), json_object('text', '10'), json_object('text', '2'))))
     FROM n GROUP BY i / 500`
-  // The import the stored items came from, and its confirm.
-  const from = `${Str.slice(0, 35)(id)}f`
-  yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
+    // The import the stored items came from, and its confirm.
+    const from = `${Str.slice(0, 35)(id)}f`
+    yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
       createdAt)
     VALUES (${from}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'stocked.csv', ${json.head}, 0, 'imported', ${at})`
-  yield* sql`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName, confirmedAt)
+    yield* sql`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName, confirmedAt)
     VALUES (${from}, ${org}, ${from}, 'mem_marcus', 'Marcus Oyelaran', ${at})`
-  yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 WHERE ${stored} > 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${stored})
+    yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 WHERE ${stored} > 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${stored})
     INSERT INTO item (id, organizationId, sku, skuKey, name, category, uom, unitCost, quantityOnHand, importId, batchId,
       sourceRow, createdById, createdBy, createdAt)
     SELECT printf('00000000-0000-4000-8000-%012d', i), ${org}, 'AA' || char(65 + i / 10000) || printf('-%04d', i % 10000),
       'AA' || char(65 + i / 10000) || printf('-%04d', i % 10000),
       'Oak Crate', 'packaging', 'EA', '1', 10, ${from}, ${from}, i + 2, 'mem_marcus', 'Marcus Oyelaran', ${at} FROM n`
-})
+  })
+)
 
 /** How many of the import's decisions are stored, and how many pieces of a write's lists are left behind. */
 const savedFor = Effect.fn("savedFor")(function* (id: ImportId) {

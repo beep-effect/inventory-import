@@ -30,22 +30,21 @@ layer(signInApp({ ...signInStart, limit: RefusesOne }), { timeout: "60 seconds" 
     it.effect("refuses a sign-in and a sign-up from the address before Better Auth sees them", () =>
       Effect.gen(function* () {
         const refused = browser(refusedAddress)
-        const signIn = yield* refused.send("POST", "/api/auth/sign-in/email", O.some(dana), {})
+        const signIn = yield* refused.send("/api/auth/sign-in/email", { method: "POST", body: O.some(dana), extra: {} })
         expect(signIn.status).toBe(429)
         // The app's own refusal, not Better Auth's: it decodes as one, or the test stops here.
         const refusal = yield* S.decodeUnknownEffect(TooManyRequests)(signIn.json)
         expect(refusal.reason).toBe("Too many attempts from this address. Wait a minute, then try again.")
         // The right password signed nobody in.
         expect(refused.cookie()).toBe("")
-        const signUp = yield* refused.send(
-          "POST",
-          "/api/auth/sign-up/email",
-          O.some({ name: "Ada Park", email: "ada@example.test", password: "a long enough password" }),
-          {}
-        )
+        const signUp = yield* refused.send("/api/auth/sign-up/email", {
+          method: "POST",
+          body: O.some({ name: "Ada Park", email: "ada@example.test", password: "a long enough password" }),
+          extra: {}
+        })
         expect(signUp.status).toBe(429)
         // A read of the session is not counted, so the refused address still learns it is signed out.
-        const session = yield* refused.send("GET", "/api/auth/get-session", O.none(), {})
+        const session = yield* refused.send("/api/auth/get-session", { method: "GET", body: O.none(), extra: {} })
         expect(session.status).toBe(200)
       })
     )
@@ -53,7 +52,7 @@ layer(signInApp({ ...signInStart, limit: RefusesOne }), { timeout: "60 seconds" 
     it.effect("another address signs in", () =>
       Effect.gen(function* () {
         const other = browser("10.0.0.67")
-        const signIn = yield* other.send("POST", "/api/auth/sign-in/email", O.some(dana), {})
+        const signIn = yield* other.send("/api/auth/sign-in/email", { method: "POST", body: O.some(dana), extra: {} })
         expect(signIn.status).toBe(200)
         expect(other.cookie()).not.toBe("")
       })

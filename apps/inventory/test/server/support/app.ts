@@ -66,6 +66,7 @@ import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
 import { ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
+import { dual } from "effect/Function"
 
 const migrations = new URL("../../../migrations/", import.meta.url)
 // The two test organizations and their people: a seed, not a migration, so a production database starts empty.
@@ -487,6 +488,18 @@ export const signInApp = (options: {
 const decodeAny = S.decodeUnknownEffect(S.fromJsonString(S.Any))
 const encodeAny = S.encodeUnknownEffect(S.fromJsonString(S.Any))
 
+interface BrowserRequest {
+  readonly method: "GET" | "POST" | "PUT" | "DELETE"
+  readonly body: O.Option<unknown>
+  readonly extra: Record<string, string>
+}
+
+interface BrowserAnswer {
+  readonly status: number
+  readonly json: Effect.Success<ReturnType<typeof decodeAny>>
+  readonly setCookie: O.Option<string>
+}
+
 /**
  * One browser on the app's own page: keeps the session cookie between requests and sends the headers such a page
  * sends (`Origin`, `Sec-Fetch-Site`), from its own address (`cf-connecting-ip`, which rate limits count by). An empty
@@ -494,46 +507,54 @@ const encodeAny = S.encodeUnknownEffect(S.fromJsonString(S.Any))
  */
 export const browser = (address: string) => {
   let cookie = ""
-  const send = Effect.fn("browser.send")(function* (
-    method: "GET" | "POST" | "PUT" | "DELETE",
-    path: string,
-    body: O.Option<unknown>,
-    extra: Record<string, string>
-  ) {
-    const { handle } = yield* TestFetch
-    const headers: Record<string, string> = {
-      origin: testOrigin,
-      "sec-fetch-site": "same-origin",
-      "cf-connecting-ip": address,
-      ...(Str.isEmpty(cookie) ? {} : { cookie }),
-      ...O.match(body, { onNone: () => ({}), onSome: () => ({ "content-type": "application/json" }) }),
-      ...extra
-    }
-    const payload = yield* O.match(body, {
-      onNone: () => Effect.succeed(O.none<string>()),
-      onSome: (value) => encodeAny(value).pipe(Effect.orDie, Effect.asSome)
-    })
-    const response = yield* handle(
-      new Request(`${testOrigin}${path}`, {
-        method,
-        headers: R.filter(headers, Str.isNonEmpty),
-        ...O.match(payload, { onNone: () => ({}), onSome: (body) => ({ body }) })
+  const send: {
+    (options: BrowserRequest): (path: string) => Effect.Effect<BrowserAnswer, never, TestFetch>
+    (path: string, options: BrowserRequest): Effect.Effect<BrowserAnswer, never, TestFetch>
+  } = dual(
+    2,
+    Effect.fn("browser.send")(function* (
+      path: string,
+      { method, body, extra }: BrowserRequest
+    ): Effect.fn.Return<BrowserAnswer, never, TestFetch> {
+      const { handle } = yield* TestFetch
+      const headers: Record<string, string> = {
+        origin: testOrigin,
+        "sec-fetch-site": "same-origin",
+        "cf-connecting-ip": address,
+        ...(Str.isEmpty(cookie) ? {} : { cookie }),
+        ...O.match(body, { onNone: () => ({}), onSome: () => ({ "content-type": "application/json" }) }),
+        ...extra
+      }
+      const payload = yield* O.match(body, {
+        onNone: () => Effect.succeed(O.none<string>()),
+        onSome: (value) => encodeAny(value).pipe(Effect.orDie, Effect.asSome)
       })
-    )
-    const setCookie = A.findFirst(response.headers.getSetCookie(), (line) =>
-      Str.includes("inventory.session_token=")(line)
-    )
-    O.map(setCookie, (value) => {
-      cookie = A.headNonEmpty(Str.split(value, ";"))
+      const response = yield* handle(
+        new Request(`${testOrigin}${path}`, {
+          method,
+          headers: R.filter(headers, Str.isNonEmpty),
+          ...O.match(payload, { onNone: () => ({}), onSome: (body) => ({ body }) })
+        })
+      )
+      const setCookie = A.findFirst(response.headers.getSetCookie(), (line) =>
+        Str.includes("inventory.session_token=")(line)
+      )
+      O.map(setCookie, (value) => {
+        cookie = A.headNonEmpty(Str.split(value, ";"))
+      })
+      const text = yield* textOf(response)
+      const json = Str.isEmpty(text) ? undefined : yield* decodeAny(text).pipe(Effect.orElseSucceed(() => text))
+      return { status: response.status, json, setCookie }
     })
-    const text = yield* textOf(response)
-    const json = Str.isEmpty(text) ? undefined : yield* decodeAny(text).pipe(Effect.orElseSucceed(() => text))
-    return { status: response.status, json, setCookie }
-  })
+  )
   return {
     send,
     cookie: () => cookie,
     signIn: (email: string) =>
-      send("POST", "/api/auth/sign-in/email", O.some({ email, password: testAccountPassword }), {})
+      send("/api/auth/sign-in/email", {
+        method: "POST",
+        body: O.some({ email, password: testAccountPassword }),
+        extra: {}
+      })
   }
 }

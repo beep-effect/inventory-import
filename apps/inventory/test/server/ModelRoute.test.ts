@@ -27,6 +27,7 @@ import { ModelRoute } from "../../src/server/Model.route.ts"
 import { jsonOf, TestFetch, testOrigin } from "./support/app.ts"
 import type { ModelsShape } from "../../src/server/Models.service.ts"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { dual } from "effect/Function"
 
 const signedIn = Member.make({
   id: MemberId.make("mem_dana"),
@@ -73,28 +74,55 @@ const from = (site: "own" | "other") =>
 
 const upgrade = { upgrade: "websocket", connection: "Upgrade" }
 
-const sent = Effect.fn("sent")(function* (path: string, method: "GET" | "POST", headers: Record<string, string>) {
-  MutableRef.set(forwarded, [])
-  MutableRef.set(lookups, 0)
-  const { handle } = yield* TestFetch
-  const response = yield* handle(new Request(`${testOrigin}${path}`, { method, headers }))
-  return {
-    status: response.status,
-    body: response.status === 204 ? undefined : yield* jsonOf(response),
-    forwarded: MutableRef.get(forwarded),
-    lookups: MutableRef.get(lookups)
-  }
-})
+interface RouteAnswer {
+  readonly status: number
+  readonly body: Effect.Success<ReturnType<typeof jsonOf>>
+  readonly forwarded: ReadonlyArray<{ readonly path: string; readonly pageMember: O.Option<string> }>
+  readonly lookups: number
+}
+
+interface RouteRequest {
+  readonly method: "GET" | "POST"
+  readonly headers: Record<string, string>
+}
+
+const sent: {
+  (options: RouteRequest): (path: string) => Effect.Effect<RouteAnswer, never, TestFetch>
+  (path: string, options: RouteRequest): Effect.Effect<RouteAnswer, never, TestFetch>
+} = dual(
+  2,
+  Effect.fn("sent")(function* (
+    path: string,
+    { method, headers }: RouteRequest
+  ): Effect.fn.Return<RouteAnswer, never, TestFetch> {
+    MutableRef.set(forwarded, [])
+    MutableRef.set(lookups, 0)
+    const { handle } = yield* TestFetch
+    const response = yield* handle(new Request(`${testOrigin}${path}`, { method, headers }))
+    return {
+      status: response.status,
+      body: response.status === 204 ? undefined : yield* jsonOf(response),
+      forwarded: MutableRef.get(forwarded),
+      lookups: MutableRef.get(lookups)
+    }
+  })
+)
 
 layer(App)("the route a page reaches the models by", (it) => {
   it.effect("refuses a call and a live read from another site, before any session is read, and forwards neither", () =>
     Effect.gen(function* () {
-      const call = yield* sent("/api/model/member", "POST", from("other"))
-      const read = yield* sent("/api/model/member/mem_dana", "GET", { ...from("other"), ...upgrade })
+      const call = yield* sent("/api/model/member", { method: "POST", headers: from("other") })
+      const read = yield* sent("/api/model/member/mem_dana", {
+        method: "GET",
+        headers: { ...from("other"), ...upgrade }
+      })
       // A browser too old to send Sec-Fetch-Site: its Origin decides.
-      const oldBrowser = yield* sent("/api/model/member/mem_dana", "GET", {
-        origin: "https://elsewhere.example",
-        ...upgrade
+      const oldBrowser = yield* sent("/api/model/member/mem_dana", {
+        method: "GET",
+        headers: {
+          origin: "https://elsewhere.example",
+          ...upgrade
+        }
       })
       for (const refused of [call, read, oldBrowser]) {
         expect([refused.status, refused.forwarded, refused.lookups]).toEqual([403, [], 0])
@@ -110,8 +138,8 @@ layer(App)("the route a page reaches the models by", (it) => {
 
   it.effect("forwards the app's own call and live read to the member Api, and nowhere else", () =>
     Effect.gen(function* () {
-      const call = yield* sent("/api/model/member", "POST", from("own"))
-      const read = yield* sent("/api/model/member/mem_dana", "GET", { ...from("own"), ...upgrade })
+      const call = yield* sent("/api/model/member", { method: "POST", headers: from("own") })
+      const read = yield* sent("/api/model/member/mem_dana", { method: "GET", headers: { ...from("own"), ...upgrade } })
       expect([call.status, call.forwarded, call.lookups]).toEqual([
         204,
         [{ path: "/api/model/member", pageMember: O.none() }],
@@ -123,8 +151,8 @@ layer(App)("the route a page reaches the models by", (it) => {
         1
       ])
       // The server Api has no address here, and a plain GET is no call.
-      const server = yield* sent("/api/model/server", "POST", from("own"))
-      const plainGet = yield* sent("/api/model/member", "GET", from("own"))
+      const server = yield* sent("/api/model/server", { method: "POST", headers: from("own") })
+      const plainGet = yield* sent("/api/model/member", { method: "GET", headers: from("own") })
       expect([server.status, server.forwarded]).toEqual([404, []])
       expect([plainGet.status, plainGet.forwarded]).toEqual([405, []])
     })
@@ -134,12 +162,15 @@ layer(App)("the route a page reaches the models by", (it) => {
     "sends a live read for somebody else on with their name in the page's header, and one for nobody not at all",
     () =>
       Effect.gen(function* () {
-        const elsewhere = yield* sent("/api/model/member/mem_marcus", "GET", { ...from("own"), ...upgrade })
+        const elsewhere = yield* sent("/api/model/member/mem_marcus", {
+          method: "GET",
+          headers: { ...from("own"), ...upgrade }
+        })
         expect([elsewhere.status, elsewhere.forwarded]).toEqual([
           204,
           [{ path: "/api/model/member/mem_marcus", pageMember: O.some("mem_marcus") }]
         ])
-        const nobody = yield* sent("/api/model/member", "GET", { ...from("own"), ...upgrade })
+        const nobody = yield* sent("/api/model/member", { method: "GET", headers: { ...from("own"), ...upgrade } })
         expect([nobody.status, nobody.forwarded]).toEqual([404, []])
       })
   )
