@@ -40,7 +40,7 @@ export type FileRow = {
   readonly rowNumber: number
   readonly part: O.Option<RowPart>
   readonly id: RowId
-  /** Its position among the file's items, so "the first one kept" follows the file's order. */
+  /** Its position among the file's items. */
   readonly order: number
   readonly file: Readonly<Record<Field, string>>
 }
