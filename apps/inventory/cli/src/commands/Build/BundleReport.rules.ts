@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -106,10 +107,13 @@ const largestFirst = <K>() =>
 
 const nothing: Sizes = { rendered: 0, brotli: 0 }
 
-const added = (sizes: Sizes, part: Sizes): Sizes => ({
+const added: {
+  (part: Sizes): (sizes: Sizes) => Sizes
+  (sizes: Sizes, part: Sizes): Sizes
+} = dual(2, (sizes: Sizes, part: Sizes): Sizes => ({
   rendered: sizes.rendered + part.rendered,
   brotli: sizes.brotli + part.brotli
-})
+}))
 
 /**
  * The report's lines from the visualizer's data: the chunks whose name holds `filter` and that are over 2 kB, largest

@@ -12,6 +12,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -28,8 +29,12 @@ import { FieldColumn, columnRead } from "../Import/values/FieldColumns.value.ts"
 const byMatching = Order.mapInput(Order.Number, (entry: MatchingColumns) => entry.matching)
 
 /** The column a field reads at one matching, in a file of `columnCount` columns. */
-const readIn = (entry: MatchingColumns, field: Field, columnCount: number): O.Option<number> =>
+const readIn: {
+  (field: Field, columnCount: number): (entry: MatchingColumns) => O.Option<number>
+  (entry: MatchingColumns, field: Field, columnCount: number): O.Option<number>
+} = dual(3, (entry: MatchingColumns, field: Field, columnCount: number): O.Option<number> =>
   columnRead(entry.columns, { field, columnCount })
+)
 
 /**
  * **Details**

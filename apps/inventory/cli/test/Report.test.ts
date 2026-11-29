@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -20,7 +21,10 @@ import { inFolder } from "./support/folder.ts"
 const json = (value: unknown): string =>
   S.encodeUnknownResult(S.fromJsonString(S.Unknown))(value).pipe(Result.getOrThrow)
 
-const part = (renderedLength: number, brotliLength: number) => ({ renderedLength, brotliLength })
+const part: {
+  (brotliLength: number): (renderedLength: number) => { readonly renderedLength: number; readonly brotliLength: number }
+  (renderedLength: number, brotliLength: number): { readonly renderedLength: number; readonly brotliLength: number }
+} = dual(2, (renderedLength: number, brotliLength: number) => ({ renderedLength, brotliLength }))
 
 const visualizer = json({
   nodeMetas: {

@@ -335,7 +335,10 @@ interface ScanAt {
   readonly lastWord: string
 }
 
-const charAt = (code: string, offset: number): string => code[offset] ?? ""
+const charAt: {
+  (offset: number): (code: string) => string
+  (code: string, offset: number): string
+} = dual(2, (code: string, offset: number): string => code[offset] ?? "")
 
 /** The first offset from `at` where `stop` holds, or the code's end. */
 const forwardTo = (code: string, at: number, stop: (offset: number) => boolean): number => {
