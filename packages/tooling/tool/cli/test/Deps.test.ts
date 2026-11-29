@@ -312,14 +312,19 @@ describe("deps update", () => {
   })
 
   const { parts: Version } = dependencyVersion
-  it.prop("generates only valid comparable version parts", [Arbitrary.schema(Version)], ([version]) => {
-    expect(S.is(Version)(version)).toBe(true)
-    expect(A.every(version.numbers, (number) => number >= 0 && (Number.isInteger(number) || number === Infinity))).toBe(
-      true
-    )
-  })
+  it.effect.prop("round-trips generated comparable version parts", [Arbitrary.schema(Version)], ([version]) =>
+    Effect.gen(function* () {
+      const encoded = yield* S.encodeEffect(dependencyVersion.fromString)(version)
+      const decoded = yield* S.decodeEffect(dependencyVersion.fromString)(encoded)
+      expect(decoded).toEqual(version)
+      expect(
+        A.every(version.numbers, (number) => number >= 0 && (Number.isInteger(number) || number === Infinity))
+      ).toBe(true)
+    })
+  )
 
   it("preserves leading zeros, prerelease text, and positive overflow in parsed versions", () => {
+    expect(() => Version.make({ numbers: [1, 2, 3], pre: O.some("") })).toThrow()
     expect(versionOf("001.02.3-beta.04")).toMatchObject(O.some({ numbers: [1, 2, 3], pre: O.some("beta.04") }))
     expect(versionOf(`${Str.repeat(310)("9")}.0.0`)).toMatchObject(O.some({ numbers: [Infinity, 0, 0], pre: O.none() }))
   })

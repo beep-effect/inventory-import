@@ -9,6 +9,7 @@
  */
 import * as Effect from "effect/Effect"
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -33,12 +34,16 @@ export const patchesFolder = "packages/patches"
  */
 export const notYetReported = "not yet reported"
 
+const HeaderField = LiteralKit(["Package", "Applies-to", "Upstream", "Why", "Remove-when", "Test"]).pipe(
+  $I.annoteSchema("HeaderField", { description: "One recognized field of a patch header" })
+)
+
 /**
  * The fields every patch's header has, in the order they are written.
  *
  * @category models
  */
-export const headerFields = ["Package", "Applies-to", "Upstream", "Why", "Remove-when", "Test"] as const
+export const headerFields = HeaderField.literals
 
 const HeaderText = S.Trim.check(S.isNonEmpty())
 
@@ -80,7 +85,9 @@ const PatchRead = S.TaggedUnion({
     touched: touchedPaths
   },
   Incomplete: {
-    missing: S.NonEmptyArray(S.String).pipe(S.annotateKey({ description: "Missing or blank header fields in order" })),
+    missing: S.NonEmptyArray(HeaderField).pipe(
+      S.annotateKey({ description: "Missing or blank header fields in order" })
+    ),
     touched: touchedPaths
   },
   Absent: { touched: touchedPaths }

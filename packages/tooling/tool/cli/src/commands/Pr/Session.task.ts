@@ -11,6 +11,7 @@
  *
  * @packageDocumentation
  */
+import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Duration from "effect/Duration"
@@ -22,7 +23,7 @@ import * as Str from "effect/String"
 import { SessionFacts, SessionKey, Slug, Title } from "./Provenance.schema.ts"
 import type { Harness } from "./Provenance.schema.ts"
 import type { LookupFailed, T3Thread } from "./Sources.schema.ts"
-import { SessionSources } from "./SessionSources.service.ts"
+import { SessionSources, t3Lookup } from "./SessionSources.service.ts"
 
 /** How long one source may take: the T3 CLI starts in about a second, and a sub-agent's thread needs two calls. */
 export const LOOKUP_BUDGET = Duration.seconds(3)
@@ -31,12 +32,19 @@ export const LOOKUP_BUDGET = Duration.seconds(3)
 const T3_DEPTH = 8
 
 /** What detection found, and what it could not read, one sentence each. */
-export interface Detected {
-  readonly facts: SessionFacts
-  /** Whether this clone publishes titles: `git config beep.provenance.titles off` says it does not. */
-  readonly titles: boolean
-  readonly notes: ReadonlyArray<string>
-}
+class Detected extends S.Opaque<Detected, { readonly brand: unique symbol }>()(
+  S.Struct({
+    facts: SessionFacts,
+    titles: S.Boolean.pipe(S.annotateKey({ description: "Whether this clone publishes session titles" })),
+    notes: S.Array(S.String).pipe(S.annotateKey({ description: "Session lookup diagnostics in reporting order" }))
+  }).pipe(
+    $RepoCliId.create("commands/Pr/Session.task").annoteSchema("Detected", {
+      description: "The detected session facts, title setting and lookup diagnostics"
+    })
+  )
+) {}
+
+export type { Detected }
 
 /** One source's part: what it found and what it says. */
 interface Part<A> {
@@ -86,7 +94,7 @@ const rootThread = Effect.fn("Session.rootThread")(function* (lookup: {
   readonly depth: number
 }): Effect.fn.Return<T3Thread, LookupFailed, SessionSources> {
   const sources = yield* SessionSources
-  const thread = yield* sources.t3Thread({ cli: lookup.cli, threadId: lookup.threadId })
+  const thread = yield* sources.t3Thread(t3Lookup({ cli: lookup.cli, threadId: lookup.threadId }))
   return yield* O.match(thread.parentThreadId, {
     onNone: () => Effect.succeed(thread),
     onSome: (parent) =>
@@ -294,5 +302,5 @@ export const detectSession: Effect.Effect<Detected, never, SessionSources> = Eff
     titles && O.isNone(threadTitle) && O.isNone(sessionName)
       ? ['provenance: no title was found for this session: its line reads "untitled" until a later stamp finds one']
       : []
-  return { facts, titles, notes: [...setting.notes, ...t3.notes, ...own.notes, ...untitled] }
+  return Detected.make({ facts, titles, notes: [...setting.notes, ...t3.notes, ...own.notes, ...untitled] })
 }).pipe(Effect.withSpan("Session.detectSession"))

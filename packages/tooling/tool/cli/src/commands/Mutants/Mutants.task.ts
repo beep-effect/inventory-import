@@ -39,7 +39,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Entry } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
-import { classOf, noteOf, rulesOf, storiesOf, tookOf, whyOf } from "./Mutants.schema.ts"
+import { classOf, noteOf, passThroughTrial, rulesOf, storiesOf, tookOf, whyOf } from "./Mutants.schema.ts"
 export { classOf } from "./Mutants.schema.ts"
 import {
   FailingVerdict,
@@ -525,10 +525,7 @@ export const verdictOf: {
   (mutant: Mutant, trial: Trial): Verdict
 } = dual(2, (mutant: Mutant, trial: Trial): Verdict =>
   Trial.match(trial, {
-    NotApplied: (): Verdict => "notapplied",
-    NoResult: (): Verdict => "error",
-    Neither: (): Verdict => "neither",
-    TimedOut: (): Verdict => "timeout",
+    ...passThroughTrial,
     Rule: (): Verdict =>
       mutant.expect === "rule"
         ? A.isReadonlyArrayEmpty(weakerRules(mutant, trial))

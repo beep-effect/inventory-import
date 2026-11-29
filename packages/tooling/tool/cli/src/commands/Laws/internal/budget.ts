@@ -76,6 +76,7 @@ export type Unread = UnreadCause
 
 /** Constructors and matcher derived from the scan evidence schema. */
 export const Unread = {
+  schema: UnreadCause,
   Names: () => UnreadCause.cases.Names.make({}),
   Nested: () => UnreadCause.cases.Nested.make({}),
   Large: () => UnreadCause.cases.Large.make({}),

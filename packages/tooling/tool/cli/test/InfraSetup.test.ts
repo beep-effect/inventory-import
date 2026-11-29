@@ -6,10 +6,12 @@ import * as P from "effect/Predicate"
 // or handed the terminal is written down in order. No real `op-human`, `cf`, `gh` or `alchemy` is started, so what
 // these tests show is what the command would start, in which order and with which words, never that the tools
 // themselves do what their help says.
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { beforeEach, vi } from "vitest"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as Context from "effect/Context"
+import * as Layer from "effect/Layer"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -391,6 +393,24 @@ const standIn = (w: MutableRef.MutableRef<World>): Workstation["Service"] => {
   }
 }
 
+interface WorkstationWorldShape {
+  readonly current: MutableRef.MutableRef<World>
+}
+
+class WorkstationWorld extends Context.Service<WorkstationWorld, WorkstationWorldShape>()(
+  "@beep/repo-cli/test/InfraSetup.test/WorkstationWorld"
+) {}
+
+const workstationTests = layer(
+  Layer.effectContext(
+    Effect.sync(() => {
+      const current = world()
+      return Context.make(WorkstationWorld, { current }).pipe(Context.add(Workstation, standIn(current)))
+    })
+  ),
+  { buildPerTest: true }
+)
+
 const options = (over: Partial<SetupOptions> = {}): SetupOptions =>
   setupOptions({
     sizes: ["test-stage"],
@@ -447,9 +467,19 @@ const run = (
     },
     Effect.gen(function* () {
       const repo = yield* Repo
-      const stopped = yield* setup(given).pipe(
-        Effect.provideService(Workstation, standIn(w)),
-        Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
+      const { current } = yield* WorkstationWorld
+      const stopped = yield* Effect.acquireUseRelease(
+        Effect.sync(() => {
+          current.current = w.current
+        }),
+        () =>
+          setup(given).pipe(
+            Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
+          ),
+        () =>
+          Effect.sync(() => {
+            w.current = current.current
+          })
       )
       return { stopped, env: yield* repo.text(repo.join(repo.root, opEnvFile)) }
     })
@@ -483,7 +513,7 @@ beforeEach(() => {
   A.forEach(outranking(["test-stage", "staging", "production"]), (name) => vi.stubEnv(name, undefined))
 })
 
-describe("infra setup: the steps", () => {
+workstationTests("infra setup: the steps", (it) => {
   it("a test stage needs one account and no 1Password; each size adds its own steps, smallest first", () => {
     const tags = (sizes: SetupOptions["sizes"]) =>
       A.map(
@@ -557,7 +587,7 @@ describe("infra setup: the steps", () => {
   )
 })
 
-describe("infra setup: a test stage", () => {
+workstationTests("infra setup: a test stage", (it) => {
   it.effect("first run: profile made and connected, store asked about, plan shown, then asked, then deployed", () =>
     Effect.gen(function* () {
       const w = world()
@@ -645,7 +675,7 @@ describe("infra setup: a test stage", () => {
   )
 })
 
-describe("infra setup: the previews' password", () => {
+workstationTests("infra setup: the previews' password", (it) => {
   it.effect("no item: 1Password makes one unseen, and only its reference is written", () =>
     Effect.gen(function* () {
       const w = world({ accounts: twoAccounts, profiles: connected })
@@ -737,7 +767,7 @@ describe("infra setup: the previews' password", () => {
   )
 })
 
-describe("infra setup: the repository's stack and production", () => {
+workstationTests("infra setup: the repository's stack and production", (it) => {
   it.effect("one Cloudflare account for both roles stops it: decision I4 is not decided here", () =>
     Effect.gen(function* () {
       // A test stage and production in one run, with no token of his own for a second account: both roles are cf's.
@@ -1201,7 +1231,7 @@ describe("infra setup: the repository's stack and production", () => {
   )
 })
 
-describe("infra setup: what is set outside it", () => {
+workstationTests("infra setup: what is set outside it", (it) => {
   const tools = (w: MutableRef.MutableRef<World>) =>
     A.filter(w.current.log, (entry) => /^(ask|quiet|hand): /.test(entry))
 
@@ -1310,7 +1340,7 @@ describe("infra setup: what is set outside it", () => {
   )
 })
 
-describe("infra setup: the two accounts told apart", () => {
+workstationTests("infra setup: the two accounts told apart", (it) => {
   it.effect("the other profile's account unread stops it: it does not pass as a different account", () =>
     Effect.gen(function* () {
       // The previews' profile is connected, and the tool cannot say to which account (its login ran out).
@@ -1373,7 +1403,7 @@ describe("infra setup: the two accounts told apart", () => {
   )
 })
 
-describe("infra setup: the second account by its token", () => {
+workstationTests("infra setup: the second account by its token", (it) => {
   const underOwn = "op-human run --env-file packages/infra/env/op.env.local --"
   const asCf =
     'sh -c CLOUDFLARE_API_TOKEN="$PREVIEW_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$PREVIEW_CLOUDFLARE_ACCOUNT_ID" cf accounts tokens'
@@ -1613,7 +1643,7 @@ describe("infra setup: the second account by its token", () => {
   )
 })
 
-describe("infra setup: what a run says it will do", () => {
+workstationTests("infra setup: what a run says it will do", (it) => {
   it.effect("a run opens with a map: what its size reaches, then every step by the title its heading carries", () =>
     Effect.gen(function* () {
       const w = world({ accounts: productionOnly, profiles: connected })
@@ -1644,7 +1674,7 @@ describe("infra setup: what a run says it will do", () => {
   })
 })
 
-describe("infra setup: the dry run", () => {
+workstationTests("infra setup: the dry run", (it) => {
   it.effect("with his own file, it prints the token's commands; without it, that a run of the stack stops", () =>
     Effect.gen(function* () {
       const withFile = world({ terminal: false })
@@ -1681,7 +1711,7 @@ describe("infra setup: the dry run", () => {
   )
 })
 
-describe("infra setup: what it reads", () => {
+workstationTests("infra setup: what it reads", (it) => {
   it("a variable of op.env is missing, a reference, or something else", () => {
     const name = "PREVIEW_TEST_ACCOUNT_PASSWORD"
     expect(referenceState({ text: untouched, name })).toBe("missing")
@@ -1770,7 +1800,7 @@ describe("infra setup: what it reads", () => {
   })
 })
 
-describe("infra setup: who did not answer", () => {
+workstationTests("infra setup: who did not answer", (it) => {
   it.effect("1Password not answering is said as that, with op's words, and nothing is said of the token", () =>
     Effect.gen(function* () {
       const w = world({ opDown: O.some("cf accounts tokens verify") })
@@ -1832,7 +1862,7 @@ describe("infra setup: who did not answer", () => {
   })
 })
 
-describe("infra setup: the previews' workers.dev subdomain", () => {
+workstationTests("infra setup: the previews' workers.dev subdomain", (it) => {
   it.effect("an account with none stops the run before the state store, and says where he picks one", () =>
     Effect.gen(function* () {
       const w = world({ subdomainError: O.some(10007) })
@@ -1893,7 +1923,7 @@ describe("infra setup: the previews' workers.dev subdomain", () => {
   )
 })
 
-describe("infra setup: failures named for what failed", () => {
+workstationTests("infra setup: failures named for what failed", (it) => {
   it.effect("a zone listing that fails is said in cf's words, not as a zone in no account", () =>
     Effect.gen(function* () {
       const w = world({ zoneFails: O.some("zones: rate limited") })
@@ -2085,7 +2115,7 @@ describe("infra setup: failures named for what failed", () => {
   )
 })
 
-describe("infra setup: the dry run says what a run would", () => {
+workstationTests("infra setup: the dry run says what a run would", (it) => {
   it.effect("with no size it needs no user: one this machine's user does not make is shown as the placeholder", () =>
     Effect.gen(function* () {
       for (const user of ["", "Benjamin", "b.smith"]) {

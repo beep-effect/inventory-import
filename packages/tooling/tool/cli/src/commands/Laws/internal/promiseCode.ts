@@ -41,19 +41,30 @@ export const useField = {
   use: PromiseUse.pipe(S.annotateKey({ description: "What the use of a Promise is" }))
 }
 
+const $I = $RepoCliId.create("commands/Laws/internal/promiseCode")
+
 /** One use of a Promise: its line, from 1, and what it is. */
-export interface PromiseAt {
-  readonly line: number
-  readonly use: PromiseUse
-}
+class PromiseAt extends S.Opaque<PromiseAt, { readonly brand: unique symbol }>()(
+  S.Struct({
+    line: S.Int.pipe(S.annotateKey({ description: "The line of the occurrence, starting at one" })),
+    ...useField
+  }).pipe($I.annoteSchema("PromiseAt", { description: "One occurrence of a Promise use" }))
+) {}
+export type { PromiseAt }
 
 /** What reading one file gives: the uses, or where and why the law stopped. */
-export interface PromiseRead {
-  /** The uses, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<PromiseAt>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+const PromiseRead = S.TaggedUnion({
+  Read: { found: S.Array(PromiseAt).pipe(S.annotateKey({ description: "Promise uses ordered by line" })) },
+  Unread: {
+    line: S.Int.pipe(S.annotateKey({ description: "The line where the scan stopped" })),
+    unread: Unread.schema.pipe(S.annotateKey({ description: "Why the scan stopped" }))
+  }
+}).pipe($I.annoteSchema("PromiseRead", { description: "The outcome of scanning a source file for Promise uses" }))
+type PromiseRead = typeof PromiseRead.Type
+export type { PromiseRead }
+
+/** Identifies whether the scanner read the file or stopped early. */
+export const promiseReadIs = PromiseRead.guards
 
 const promiseNames = ["Promise", "PromiseLike"]
 const chained = ["then", "catch", "finally"]
@@ -224,15 +235,13 @@ const byLine: Order.Order<PromiseAt> = Order.mapInput(Order.Number, (found: Prom
 /**
  * Every use of a Promise in `source`, or where and why it was not read.
  *
- * @example readPromises({ file: "a.ts", source: "export const f = async () => 1" }).found // [{ line: 1, use: "async" }]
+ * For `export const f = async () => 1`, the read case holds one async occurrence on line 1.
  */
 export const readPromises = (input: { readonly file: string; readonly source: string }): PromiseRead => {
   const { file, source } = input
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): PromiseRead => ({
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-  })
+  const unreadAt = (stopped: Stopped): PromiseRead =>
+    PromiseRead.cases.Unread.make({ line: lineAt(stopped.at), unread: stopped.unread })
   // The scan before parsing answers at its own edge: a place it stopped, or nothing.
   const refused = O.fromUndefinedOr(unreadable(source))
   if (O.isSome(refused)) return unreadAt(refused.value)
@@ -248,8 +257,8 @@ export const readPromises = (input: { readonly file: string; readonly source: st
     const placed = A.lastNonEmpty(left)
     left.splice(-1, 1)
     const use = useOf(placed, imported)
-    if (O.isSome(use)) found.push({ line: lineAt(placed.node.start), use: use.value })
+    if (O.isSome(use)) found.push(PromiseAt.make({ line: lineAt(placed.node.start), use: use.value }))
     for (const next of A.reverse(placedUnder(placed.node))) left.push(next)
   }
-  return { found: A.sort(found, byLine), unread: O.none() }
+  return PromiseRead.cases.Read.make({ found: A.sort(found, byLine) })
 }

@@ -69,7 +69,7 @@ import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
 import { ledgerAgainst, ledgersFolder, readLedger, Standing, standingOf, standingWords } from "./internal/ledger.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
-import { readPromises } from "./internal/promiseCode.ts"
+import { promiseReadIs, readPromises } from "./internal/promiseCode.ts"
 import { useField } from "./internal/promiseCode.ts"
 import type { PromiseUse } from "./internal/promiseCode.ts"
 
@@ -355,11 +355,11 @@ export const promises = Effect.fn("Promises.promises")(function* () {
     (file) =>
       Effect.map(repo.text(repo.join(repo.root, file)), (source): ReadonlyArray<PromiseFinding> => {
         const read = readPromises({ file, source })
-        if (O.isSome(read.unread)) {
+        if (promiseReadIs.Unread(read)) {
           return A.of(
             PromiseFinding.cases.Unread.make({
-              place: `${file}:${read.unread.value.line}`,
-              why: unreadSentence(read.unread.value.unread)
+              place: `${file}:${read.line}`,
+              why: unreadSentence(read.unread)
             })
           )
         }

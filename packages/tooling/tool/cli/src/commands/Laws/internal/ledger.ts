@@ -29,6 +29,7 @@
  *
  * @packageDocumentation
  */
+import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -220,21 +221,34 @@ const renamedSince = Effect.fn("ledger.renamedSince")(function* (base: string) {
 })
 
 /** What a file held where this branch's base is, or why that could not be read. */
-export interface AtBase {
-  /** Why the file could not be compared with its base, when it could not: then nothing else is said of it. */
-  readonly problem: O.Option<string>
-  /** The file's text at the base; none when the base holds no such file yet (the first one comes in whole). */
-  readonly text: O.Option<string>
-  /** Each file renamed since the base, by its name now, with the name it had there. */
-  readonly renamed: Readonly<Record<string, string>>
-  /**
-   * Each file moved since the base whose old name a file the law lists holds again, by its name now, with that old
-   * name: the file at the old name keeps its number, so the moved one starts from nothing.
-   */
-  readonly retaken: Readonly<Record<string, string>>
-  /** The base commit itself, when there is one, so a law can read other files as they stood there. */
-  readonly commit: O.Option<string>
-}
+const AtBase = S.TaggedUnion({
+  Refused: { problem: S.String.pipe(S.annotateKey({ description: "Why the comparison was refused" })) },
+  NoBase: {},
+  Found: {
+    text: S.OptionFromOptionalKey(
+      S.String.pipe(S.annotateKey({ description: "Ledger text when present in the base commit" }))
+    ),
+    renamed: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "Current paths mapped to their old names" })
+    ),
+    retaken: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "Moved paths whose old names are in use again" })
+    ),
+    commit: S.String.pipe(S.annotateKey({ description: "The base commit used for comparison" }))
+  }
+}).pipe(
+  $RepoCliId.create("commands/Laws/internal/ledger").annoteSchema("AtBase", {
+    description: "The result of looking up a ledger and rename information at the comparison base"
+  })
+)
+type AtBase = typeof AtBase.Type
+export type { AtBase }
+
+/** Identifies each comparison outcome. */
+export const atBaseIs = AtBase.guards
+
+/** A comparison with no base commit. */
+export const noBase = AtBase.cases.NoBase.make({})
 
 /**
  * The file at `path` as it stood at this branch's base (where it left main; on a push, the commit CI names), with
@@ -251,13 +265,7 @@ export const atBase: {
   2,
   Effect.fn("ledger.atBase")(function* (path: string, listed: ReadonlyArray<string>) {
     const repo = yield* Repo
-    const problem = (said: string): AtBase => ({
-      problem: O.some(said),
-      text: O.none(),
-      renamed: {},
-      retaken: {},
-      commit: O.none()
-    })
+    const problem = (said: string) => AtBase.cases.Refused.make({ problem: said })
     const main = yield* mainCommit()
     if (O.isNone(main)) {
       return problem(
@@ -275,7 +283,7 @@ export const atBase: {
     const base = yield* baseCommit(main.value)
     // HEAD with no main in its history and no parent of its own: there is nothing to compare with.
     if (O.isNone(base)) {
-      return { problem: O.none(), text: O.none(), renamed: {}, retaken: {}, commit: O.none() } satisfies AtBase
+      return noBase
     }
     const shown = yield* repo.run("git", ["show", `${base.value}:${path}`])
     // A move lends its old name's number only while nothing is at the old name: a file there (new, or the old one kept)
@@ -286,13 +294,12 @@ export const atBase: {
     // on a disk that ignores case, is no file of the law's and takes nothing.
     const found = yield* renamedSince(base.value)
     const isRetaken = (was: string) => A.contains(listed, was)
-    return {
-      problem: O.none(),
+    return AtBase.cases.Found.make({
       text: shown.code === 0 ? O.some(shown.stdout) : O.none(),
       renamed: R.filter(found, (was) => !isRetaken(was)),
       retaken: R.filter(found, isRetaken),
-      commit: base
-    } satisfies AtBase
+      commit: base.value
+    })
   })
 )
 
@@ -311,7 +318,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   const base = yield* atBase(input.path, input.files)
   // A line whose file git sees moved to one the law reads goes with it: the moved file is held to it by its old name.
   const movedTo = R.fromEntries(
-    A.filterMap(R.toEntries(base.renamed), ([to, from]) =>
+    A.filterMap(atBaseIs.Found(base) ? R.toEntries(base.renamed) : [], ([to, from]) =>
       A.contains(input.files, to) ? Result.succeed([from, to] as const) : Result.failVoid
     )
   )
@@ -328,9 +335,9 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
             : `${file}  is in ${input.path} but was moved to ${to}: move its line to ${to}, or take it off if ${to} breaks the rule no more`
       })
   )
-  if (O.isSome(base.problem)) return A.append(missing, base.problem.value)
+  if (atBaseIs.Refused(base)) return A.append(missing, base.problem)
   // A base with no such ledger yet: the first one comes in whole, and nothing is compared.
-  if (O.isNone(base.text)) return missing
+  if (atBaseIs.NoBase(base) || O.isNone(base.text)) return missing
   const before = S.decodeOption(LedgerJson)(base.text.value)
   if (O.isNone(before)) return A.append(missing, `${input.path} on main is not a ledger, so nothing could be compared`)
   const moved = A.flatMap(ledgerFiles(input.now), (file) => {

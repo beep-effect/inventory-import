@@ -26,6 +26,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -102,6 +103,29 @@ export class Note extends S.Class<Note, { readonly brand: unique symbol }>($I`No
   },
   $I.annote("Note", { description: "What an experiment is, when it started and the libraries only it needs" })
 ) {}
+
+class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...Note.fields,
+    libraries: S.String.pipe(
+      S.annotateKey({ description: "Comma-separated package names from the note header" }),
+      S.decodeTo(
+        S.Array(S.String),
+        SchemaTransformation.transform<ReadonlyArray<string>, string>({
+          decode: (text) => A.filter(A.map(Str.split(",")(text), Str.trim), Str.isNonEmpty),
+          encode: A.join(", ")
+        })
+      ),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    )
+  }).pipe(
+    $I.annoteSchema("NoteFrontmatter", {
+      description: "An experiment note with comma-separated libraries in its header"
+    })
+  )
+) {}
+
+const NoteFromFrontmatter = NoteFrontmatter.pipe(S.decodeTo(Note))
 
 /**
  * How an experiment ended.
@@ -314,17 +338,7 @@ export const readNote = (text: string): O.Option<Note> => {
       )
     )
   )
-  return O.flatMap(fields, (found) =>
-    S.decodeUnknownOption(Note)({
-      status: O.getOrUndefined(R.get(found, "status")),
-      started: O.getOrUndefined(R.get(found, "started")),
-      template: O.getOrUndefined(R.get(found, "template")),
-      libraries: A.filter(
-        A.map(Str.split(",")(O.getOrElse(R.get(found, "libraries"), () => "")), Str.trim),
-        Str.isNonEmpty
-      )
-    })
-  )
+  return O.flatMap(fields, S.decodeUnknownOption(NoteFromFrontmatter))
 }
 
 /**

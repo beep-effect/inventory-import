@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import * as NodeServices from "@effect/platform-node/NodeServices"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -17,7 +18,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Digest from "effect/crypto/Digest"
-import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import type * as Scope from "effect/Scope"
 import type { RepoError } from "../../src/Cli.errors.ts"
 import { Repo } from "../../src/Repo.service.ts"
 
@@ -32,30 +33,27 @@ export const json = (value: unknown): string =>
   S.encodeUnknownResult(S.fromJsonString(S.Unknown))(value).pipe(Result.getOrThrow)
 
 /** What a rule may ask for: the repository, and a process of its own. */
-type Rule<A, E> = Effect.Effect<A, E, Repo | ChildProcessSpawner.ChildProcessSpawner>
-
-/** Gives `effect` what `layer` makes, built for this run and let go when it ends. */
-const built =
-  <ROut, E2, R2>(layer: Layer.Layer<ROut, E2, R2>) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    Layer.build(layer).pipe(
-      Effect.flatMap((context) => Effect.provideContext(effect, context)),
-      Effect.scoped
-    )
+type Rule<A, E, R> = Effect.Effect<A, E, R>
+type TreeResult<A, E, R> = Effect.Effect<
+  A,
+  E | RepoError,
+  Exclude<Exclude<R, Repo | NodeServices.NodeServices>, Scope.Scope>
+>
 
 /**
  * Runs `rule` in a repository holding `tree`, started in `cwd` (a path from its root; the root by default). A rule may
  * start a process of its own too.
  */
 export const inTree: {
-  <A, E>(rule: Rule<A, E>, cwd?: string): (tree: Tree) => Effect.Effect<A, E | RepoError>
-  <A, E>(tree: Tree, rule: Rule<A, E>, cwd?: string): Effect.Effect<A, E | RepoError>
+  <A, E, R>(rule: Rule<A, E, R>, cwd?: string): (tree: Tree) => TreeResult<A, E, R>
+  <A, E, R>(tree: Tree, rule: Rule<A, E, R>, cwd?: string): TreeResult<A, E, R>
 } = dual(
   (args) => !Effect.isEffect(args[0]),
-  <A, E>(tree: Tree, rule: Rule<A, E>, cwd = "."): Effect.Effect<A, E | RepoError> =>
+  <A, E, R>(tree: Tree, rule: Rule<A, E, R>, cwd = "."): TreeResult<A, E, R> =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
+      const platform = yield* Layer.build(NodeServices.layer)
+      const fs = Context.get(platform, FileSystem.FileSystem)
+      const path = Context.get(platform, Path.Path)
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "repo-cli-" }).pipe(Effect.orDie)
       const files = { "package.json": json({ name: "root", workspaces: ["packages/*"] }), ...tree }
       yield* Effect.forEach(
@@ -66,10 +64,11 @@ export const inTree: {
             .pipe(Effect.andThen(fs.writeFileString(path.join(root, file), content)), Effect.orDie),
         { concurrency: 1, discard: true }
       )
-      return yield* rule.pipe(
-        built(Repo.layer({ cwd: path.join(root, cwd) }).pipe(Layer.provide(Digest.layerWebCrypto)))
-      )
-    }).pipe(Effect.scoped, built(NodeServices.layer))
+      const repository = yield* Layer.build(
+        Repo.layer({ cwd: path.join(root, cwd) }).pipe(Layer.provide(Digest.layerWebCrypto))
+      ).pipe(Effect.provideContext(platform))
+      return yield* Effect.provideContext(rule, Context.merge(platform, repository))
+    }).pipe(Effect.scoped)
 )
 
 /** A report's lines as plain text, each with the stream it goes to. */

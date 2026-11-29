@@ -145,13 +145,20 @@ const versionNumber = S.declare(
   $I.annoteSchema("VersionNumber", { description: "An integer from a digit sequence, including numeric overflow" })
 )
 
+const prereleasePattern = /[0-9A-Za-z.-]+/
+const Prerelease = S.String.check(S.isPattern(new RegExp(`^${prereleasePattern.source}$`))).pipe(
+  $I.annoteSchema("Prerelease", {
+    description: "A nonempty prerelease suffix made of ASCII letters, digits, dots and hyphens"
+  })
+)
+
 /** A version's numbers, and what follows a hyphen when it is a pre-release. */
 class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
   S.Struct({
     numbers: S.Tuple([versionNumber, versionNumber, versionNumber]).pipe(
       S.annotateKey({ description: "The numeric version, including overflow as in JavaScript number conversion" })
     ),
-    pre: S.Option(S.String).pipe(S.annotateKey({ description: "The prerelease text after the first hyphen" }))
+    pre: S.Option(Prerelease).pipe(S.annotateKey({ description: "The prerelease text after the first hyphen" }))
   }).pipe(
     $I.annoteSchema("Version", { description: "The comparable numeric and prerelease parts of a dependency version" })
   )
@@ -164,7 +171,7 @@ class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
  */
 export const versionOf = (text: string): O.Option<Version> => S.decodeOption(dependencyVersion.fromString)(text)
 
-const versionPattern = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/
+const versionPattern = new RegExp(String.raw`^(\d+)\.(\d+)\.(\d+)(?:-(${prereleasePattern.source}))?$`)
 const VersionText = S.String.check(S.isPattern(versionPattern))
 const RegistryVersion = S.Trim.pipe(S.decodeTo(VersionText))
 const plainDigits = new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: 0 })

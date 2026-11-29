@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
@@ -22,19 +22,25 @@ import { detectSession, LOOKUP_BUDGET } from "../src/commands/Pr/Session.task.ts
 import type { Detected } from "../src/commands/Pr/Session.task.ts"
 import { codexRootQuery, SessionSources, SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
 import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
-import { ClaudeIndex, CodexThreadRow } from "../src/commands/Pr/Sources.schema.ts"
+import {
+  ClaudeIndex,
+  ClaudeTranscriptLine,
+  CodexIndexLine,
+  CodexThreadRow,
+  T3Thread
+} from "../src/commands/Pr/Sources.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { standInSources, thread, withEnv } from "./support/pr.ts"
-import type { SourceTable } from "./support/pr.ts"
+import { seedSources, sessionFixtureLayer, thread, withEnv } from "./support/pr.ts"
+import type { SessionFixture, SourceTable } from "./support/pr.ts"
 import { inTree, json } from "./support/tree.ts"
 
 /** Detection with these variables over stand-in sources; what it found, and which lookups it made. */
 const detectingCase = Effect.fn("test.detecting")(function* (found: {
   readonly env: Readonly<Record<string, string>>
   readonly table: SourceTable
-}): Effect.fn.Return<Detected & { readonly asked: ReadonlyArray<string> }> {
-  const sources = yield* standInSources(found.table)
-  const detected = yield* detectSession.pipe(Effect.provideService(SessionSources, sources.service), withEnv(found.env))
+}): Effect.fn.Return<Detected & { readonly asked: ReadonlyArray<string> }, never, SessionFixture | SessionSources> {
+  const sources = yield* seedSources(found.table)
+  const detected = yield* detectSession.pipe(withEnv(found.env))
   const asked = yield* Ref.get(sources.asked)
   return { ...detected, asked }
 })
@@ -60,7 +66,7 @@ const CLAUDE = { CLAUDE_CODE_SESSION_ID: "claude-1", CLAUDE_PID: "4242", CLAUDE_
 const ROW_JSON =
   '[{"id":"codex-root","name":null,"model":"gpt-6.2-sol","source":"exec","title":"RAW PROMPT: fix the secret thing","first_user_message":"RAW PROMPT: fix the secret thing"}]'
 
-describe("detection over stand-in sources", () => {
+layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sources", (it) => {
   it.effect("a sub-agent under T3 is named by its root thread: the root's id and title, never its own task", () =>
     Effect.gen(function* () {
       const found = yield* detecting(
@@ -88,6 +94,7 @@ describe("detection over stand-in sources", () => {
       assertSome(found.facts.threadTitle, "Session Title in PR Provenance Footer")
       assertSome(found.facts.sessionName, "quality-5")
       assertSome(found.facts.sessionId, "claude-1")
+      expect(A.filter(found.asked, Str.startsWith("t3 "))).toEqual(["t3 child-thread", "t3 root-thread"])
       expect(found.facts.harness).toBe("claude-code")
       expect(found.facts.entrypoint).toBe("t3-code")
       expect(found.facts.model).toBe("claude-opus-5-5")
@@ -243,6 +250,35 @@ describe("detection over stand-in sources", () => {
   )
 })
 
+describe("optional fields in session JSON", () => {
+  it("decodes omitted, null and populated values and omits None when encoding", () => {
+    const decode = S.decodeUnknownOption(T3Thread)
+    const base = { threadId: "thread" }
+    assertSome(decode(base), T3Thread.make({ ...base, title: O.none(), parentThreadId: O.none(), model: O.none() }))
+    assertSome(
+      decode({ ...base, title: null }),
+      T3Thread.make({ ...base, title: O.none(), parentThreadId: O.none(), model: O.none() })
+    )
+    assertSome(
+      decode({ ...base, title: "Title" }),
+      T3Thread.make({ ...base, title: O.some("Title"), parentThreadId: O.none(), model: O.none() })
+    )
+    assertNone(decode({ ...base, title: undefined }))
+    assertSome(
+      S.encodeOption(T3Thread)(T3Thread.make({ ...base, title: O.none(), parentThreadId: O.none(), model: O.none() })),
+      base
+    )
+  })
+
+  it("rejects explicit undefined in Claude and Codex projections", () => {
+    assertNone(S.decodeUnknownOption(ClaudeIndex)({ sessionId: "id", name: undefined }))
+    assertNone(S.decodeUnknownOption(ClaudeTranscriptLine)({ type: "assistant", message: undefined }))
+    assertNone(S.decodeUnknownOption(ClaudeTranscriptLine)({ type: "assistant", message: { model: undefined } }))
+    assertNone(S.decodeUnknownOption(CodexThreadRow)({ id: "id", model: undefined }))
+    assertNone(S.decodeUnknownOption(CodexIndexLine)({ id: "id", thread_name: undefined }))
+  })
+})
+
 describe("the Codex query", () => {
   it("selects the root's id, name, model and source, never its title or first message", () => {
     const query = codexRootQuery("019c3796-0ec2-7452-8905-55927c9a0000")
@@ -257,6 +293,7 @@ const script = (body: string) => `#!/bin/sh\n${body}\n`
 const T3_ANSWERS = script(
   A.join(
     [
+      '[ "$#" -eq 6 ] && [ "$1" = thread ] && [ "$2" = show ] && [ "$4" = --json ] && [ "$5" = --messages ] && [ "$6" = 0 ] || exit 4',
       'case "$3" in',
       `  child) printf '%s' '{"thread":{"threadId":"child","title":"Sub-agent task","parentThreadId":"root","model":"claude-opus-5-5"},"messages":[]}' ;;`,
       `  root) printf '%s' '{"thread":{"threadId":"root","title":"Owning thread title","parentThreadId":null,"model":"claude-fable-5-2"},"messages":[]}' ;;`,

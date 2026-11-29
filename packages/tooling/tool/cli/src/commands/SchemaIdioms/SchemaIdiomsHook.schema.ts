@@ -48,10 +48,7 @@ const HookToolName = LiteralKit(["Edit", "Write"]).pipe(
 
 /** The PostToolUse payloads accepted by the hook. */
 export const SchemaIdiomHookInput = HookToolName.mapMembers(() =>
-  Tuple.make(
-    SchemaIdiomEditHookInput.annotateKey({ description: "An Edit payload" }),
-    SchemaIdiomWriteHookInput.annotateKey({ description: "A Write payload" })
-  )
+  Tuple.make(SchemaIdiomEditHookInput, SchemaIdiomWriteHookInput)
 ).pipe(
   S.toTaggedUnion("tool_name"),
   $I.annoteSchema("SchemaIdiomHookInput", {

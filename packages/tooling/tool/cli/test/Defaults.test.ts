@@ -459,6 +459,22 @@ describe("the baseline", () => {
 })
 
 describe("new places still only fall", () => {
+  it.effect("uses the first two moved duplicates as credit and prints only the third current place", () => {
+    const file = "packages/a/src/Repeated.ts"
+    const twice = "export const a = (x?: number) => x ?? 0\nexport const b = (x?: number) => x ?? 0\n"
+    return inTree(
+      { [file]: twice, [baselineFile]: baseline({ [file]: [2, 0, 0, 0] }) },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        yield* repo.write(repo.join(repo.root, file), "\n\n" + twice + "export const c = (x?: number) => x ?? 0\n")
+        const findings = yield* defaults(false, [], [])
+        const lines = printed(render(defaultsSentence)(findings))
+        deepStrictEqual(A.filter(lines, Str.startsWith(`err:   ${file}:`)), [`err:   ${file}:5  x ?? 0`])
+      })
+    )
+  })
+
   it.effect("records the fuller reader once, refuses growth for every addition, and permits reductions", () =>
     Effect.gen(function* () {
       const optional = "packages/a/contract/src/Optional.ts"

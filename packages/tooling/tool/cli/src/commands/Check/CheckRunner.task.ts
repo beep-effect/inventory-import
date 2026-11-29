@@ -32,7 +32,7 @@ export const checkRun = Effect.fn("Check.run")(function* (args: ReadonlyArray<st
     () => ".turbo/check-output.json"
   )
   if (ownsLog) yield* repo.remove(repo.resolve(repo.root, structuredPath))
-  const before = yield* checkRuns
+  const before = yield* checkRuns()
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner
     .spawn(
@@ -64,7 +64,7 @@ export const checkRun = Effect.fn("Check.run")(function* (args: ReadonlyArray<st
       Effect.mapError((cause) => RepoError.make({ path: "turbo", message: `turbo could not be run: ${String(cause)}` }))
     )
   const code = yield* handle.exitCode
-  const after = yield* checkRuns.pipe(
+  const after = yield* checkRuns().pipe(
     Effect.catchTag("RepoError", (error) =>
       Console.error(`Check summary unavailable: ${error.message}`).pipe(Effect.as([]))
     )

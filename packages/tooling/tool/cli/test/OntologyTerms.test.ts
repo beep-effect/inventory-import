@@ -723,6 +723,32 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
     })
   )
 
+  it.effect(
+    "reads scalar exports and runtime conditional arrays, with empty maps for omitted or unsupported targets",
+    () =>
+      Effect.gen(function* () {
+        const source = 'import { vocabulary } from "@inventory/kernel"'
+        const manifests = [
+          { name: "@inventory/kernel", exports: "./src/Terms.vocab.ts" },
+          { name: "@inventory/kernel", exports: { ".": { default: ["./src/Other.ts", "./src/Terms.vocab.ts"] } } },
+          { name: "@inventory/kernel" },
+          { name: "@inventory/kernel", exports: false, imports: null }
+        ]
+        const findings = yield* Effect.forEach(
+          manifests,
+          (manifest) => leak(source, { "packages/kernel/package.json": json(manifest) }),
+          { concurrency: 1 }
+        )
+        const unexportedMark = "packages/kernel/src/Member.schema.ts:4 rule 1"
+        expect(findings).toStrictEqual([
+          [`${web}:1 rule 7`, unexportedMark],
+          [`${web}:1 rule 7`, unexportedMark],
+          [unexportedMark],
+          [unexportedMark]
+        ])
+      })
+  )
+
   it.effect("passes an entry whose types alone are the vocabulary's: the file loaded is another", () =>
     Effect.gen(function* () {
       const found = yield* leak('import { other } from "@inventory/kernel/Terms"', {

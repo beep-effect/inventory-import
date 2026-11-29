@@ -103,12 +103,6 @@ const isWorkspaceSource = (file: string): boolean => O.isSome(Str.match(/^(?:app
 const Enrolled = S.Struct({ file: S.String, export: S.String, as: S.String })
 const EnrolmentList = S.Array(Enrolled)
 
-/** The parts of a `package.json` and a tsconfig that say where a specifier leads. */
-const PackageJson = S.Struct({
-  name: S.OptionFromOptionalKey(S.String),
-  exports: S.optionalKey(S.Unknown),
-  imports: S.optionalKey(S.Unknown)
-})
 const TsConfig = S.Struct({
   extends: S.Union([S.String, S.Array(S.String)]).pipe(
     S.decodeTo(
@@ -239,6 +233,25 @@ const targetsOf = (map: Readonly<Record<string, ReadonlyArray<string>>>, name: s
 const asMap = (value: unknown): Readonly<Record<string, ReadonlyArray<string>>> =>
   P.isObject(value) ? R.map(value, leaves) : {}
 
+const ManifestTargets = S.Record(S.String, S.Array(S.String))
+const targetMap = (project: (input: unknown) => Readonly<Record<string, ReadonlyArray<string>>>) =>
+  S.Unknown.pipe(
+    S.decodeTo(
+      ManifestTargets,
+      SchemaTransformation.transform({ decode: project, encode: (targets): unknown => targets })
+    ),
+    S.withDecodingDefaultKey(Effect.succeed({}))
+  )
+
+/** The parts of a package manifest that say where a specifier leads. */
+class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.OptionFromOptionalKey(S.String.pipe(S.annotateKey({ description: "The workspace package name" }))),
+    exports: targetMap((value) => (P.isString(value) ? { ".": [value] } : asMap(value))),
+    imports: targetMap(asMap)
+  }).pipe($I.annoteSchema("PackageJson", { description: "The runtime target maps of a package manifest" }))
+) {}
+
 /** The files a path may name: itself, with a TypeScript ending, with `.js` read as `.ts`, or its `index`. */
 const candidates = (path: string): ReadonlyArray<string> => [
   path,
@@ -294,8 +307,8 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
         O.map(decoded, (manifest) => ({
           folder: folderOf(file),
           name: manifest.name,
-          exports: P.isString(manifest.exports) ? { ".": [manifest.exports] } : asMap(manifest.exports),
-          imports: asMap(manifest.imports)
+          exports: manifest.exports,
+          imports: manifest.imports
         }))
       ),
     { concurrency: 1 }

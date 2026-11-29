@@ -40,11 +40,17 @@ const $I = $RepoCliId.create("commands/Pr/SessionSources.service")
 const TRANSCRIPT_TAIL = 1024 * 1024
 
 /** Which thread to show, through which T3 CLI. */
-export interface T3Lookup {
-  /** The T3 CLI, `$T3CODE_CLI_PATH`. */
-  readonly cli: string
-  readonly threadId: string
-}
+class T3Lookup extends S.Opaque<T3Lookup, { readonly brand: unique symbol }>()(
+  S.Struct({
+    cli: S.String.pipe(S.annotateKey({ description: "The T3 CLI from T3CODE_CLI_PATH" })),
+    threadId: S.String.pipe(S.annotateKey({ description: "The thread identifier to read" }))
+  }).pipe($I.annoteSchema("T3Lookup", { description: "A request to read a T3 thread" }))
+) {}
+
+export type { T3Lookup }
+
+/** Build a request with the CLI and thread identifier used by the parent walk. */
+export const t3Lookup = (input: { readonly cli: string; readonly threadId: string }): T3Lookup => T3Lookup.make(input)
 
 /**
  * The outside tools a session's facts come from.

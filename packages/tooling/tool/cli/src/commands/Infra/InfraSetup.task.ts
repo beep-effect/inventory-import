@@ -495,8 +495,13 @@ const SubdomainAnswer = Answered.pipe(
 )
 
 const saySubdomain = Subdomain.match({
-  Named: ({ subdomain }) =>
-    Result.succeed(`Cloudflare: the previews' account has its workers.dev subdomain, ${subdomain}.workers.dev.`),
+  Named: ({ subdomain }) => {
+    const hostname = `${subdomain}.workers.dev`
+    return Result.succeed({
+      sentence: `Cloudflare: the previews' account has its workers.dev subdomain, ${hostname}.`,
+      hostname
+    })
+  },
   Missing: () =>
     Result.fail(
       "The previews' account has no workers.dev subdomain yet, and Alchemy's state store and every preview and test stage live on one; without it the state store says only that the account cannot be accessed. Pick one in the Cloudflare dashboard: open the previews' account, Workers & Pages, and choose its workers.dev subdomain. Then run this again. Nothing was changed."
@@ -517,7 +522,8 @@ const saySubdomain = Subdomain.match({
 export const subdomainSaid = (answer: typeof Answered.Type): Result.Result<string, string> =>
   S.decodeResult(SubdomainAnswer)(answer).pipe(
     Result.mapError((cause) => cause.message),
-    Result.flatMap(saySubdomain)
+    Result.flatMap(saySubdomain),
+    Result.map(({ sentence }) => sentence)
   )
 
 /**
@@ -570,8 +576,8 @@ const tokenChecked = Effect.gen(function* () {
   }
   const said = saySubdomain(subdomain.success)
   if (Result.isFailure(said)) return yield* stop(said.failure)
-  yield* workstation.say(said.success)
-  return Subdomain.guards.Named(subdomain.success) ? O.some(`${subdomain.success.subdomain}.workers.dev`) : O.none()
+  yield* workstation.say(said.success.sentence)
+  return O.some(said.success.hostname)
 })
 
 const opFailed = (what: string, said: string) =>

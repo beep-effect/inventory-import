@@ -23,7 +23,15 @@ import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
 import { blankComments } from "../../Sync.rules.ts"
 import { silencings } from "./internal/directives.ts"
-import { atBase, ledgerAgainst, ledgersFolder, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
+import {
+  atBase,
+  atBaseIs,
+  ledgerAgainst,
+  ledgersFolder,
+  readLedger,
+  standingOf,
+  standingWords
+} from "./internal/ledger.ts"
 import { children, isNode, parsedAs } from "./internal/tryCode.ts"
 import type { Node } from "./internal/tryCode.ts"
 
@@ -486,8 +494,8 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
     }
   }
   const base = yield* atBase(unsafeAssertionsLedger, files)
-  if (O.isSome(base.problem)) problems.push(base.problem.value)
-  if (O.isSome(base.text)) {
+  if (atBaseIs.Refused(base)) problems.push(base.problem)
+  if (atBaseIs.Found(base) && O.isSome(base.text)) {
     const before = S.decodeOption(UnsafeLedger)(base.text.value)
     if (O.isNone(before)) problems.push(`${unsafeAssertionsLedger} at base could not be read`)
     else

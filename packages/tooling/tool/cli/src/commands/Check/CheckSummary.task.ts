@@ -10,13 +10,14 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Entry } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CheckFinding, FixLine, TurboLogLine, TurboRun } from "./CheckSummary.schema.ts"
 
 /** The newest turbo run names sort in creation order; only JSON run records count. */
-export const checkRuns = Effect.gen(function* () {
+export const checkRuns = Effect.fn("Check.runs")(function* (): Effect.fn.Return<ReadonlyArray<Entry>, RepoError, Repo> {
   const repo = yield* Repo
   const entries = yield* repo.entries(repo.join(repo.root, ".turbo/runs"))
   return A.sort(
@@ -51,7 +52,7 @@ const diagnostic = (text: string) =>
 /** Reads the newest record, or an explicitly selected fresh record, and gathers failures without reading passing logs. */
 export const checkSummary = Effect.fn("Check.summary")(function* (run?: string) {
   const repo = yield* Repo
-  const runs = yield* checkRuns
+  const runs = yield* checkRuns()
   const selected = run === undefined ? O.map(A.head(runs), (entry) => entry.path) : O.some(run)
   if (O.isNone(selected)) return [CheckFinding.cases.NoRun.make({ runs: ".turbo/runs" })]
   const record = yield* repo.json(TurboRun)(selected.value)

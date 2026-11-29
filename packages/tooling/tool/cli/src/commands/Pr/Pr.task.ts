@@ -93,7 +93,7 @@ const packetsAgainst = Effect.fn("Pr.packetsAgainst")(function* (
 const $I = $RepoCliId.create("commands/Pr/Pr.task")
 const outcomeEvidence = {
   number: PrNumber,
-  url: S.String.pipe(S.annotateKey({ description: "The pull request URL" })),
+  url: S.URLFromString.pipe(S.annotateKey({ description: "The pull request URL" })),
   twin: twinState.schema,
   notes: S.Array(S.String).pipe(S.annotateKey({ description: "The session and branch diagnostics" }))
 }
@@ -117,13 +117,13 @@ export type { PrOutcome }
 export const prOutcomeIs = PrOutcome.guards
 
 const outcomeSentence = PrOutcome.match({
-  Opened: ({ number, url }) => `Opened #${number} with its provenance footer: ${url}`,
-  Replaced: ({ number, url }) => `Replaced the body of #${number}, footer kept: ${url}`,
-  Stamped: ({ number, url }) => `Stamped the provenance footer of #${number}: ${url}`,
+  Opened: ({ number, url }) => `Opened #${number} with its provenance footer: ${url.href}`,
+  Replaced: ({ number, url }) => `Replaced the body of #${number}, footer kept: ${url.href}`,
+  Stamped: ({ number, url }) => `Stamped the provenance footer of #${number}: ${url.href}`,
   Current: ({ number, url }) =>
-    `The provenance footer of #${number} already names this session; nothing written: ${url}`,
+    `The provenance footer of #${number} already names this session; nothing written: ${url.href}`,
   BodyCurrent: ({ number, url }) =>
-    `The provenance footer of #${number} already names this session; nothing written: ${url}`
+    `The provenance footer of #${number} already names this session; nothing written: ${url.href}`
 })
 
 /** The lines a command prints for what it did, the detection's sentences first. */
@@ -260,7 +260,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
     const result = yield* stampLive({ pr: open.value, role: "pushed", replacement: O.none() })
     const evidence = {
       number: open.value.number,
-      url: open.value.url.href,
+      url: open.value.url,
       twin: result.twin,
       ignored: O.isSome(request.title) || O.isSome(request.bodyFile),
       notes: result.notes
@@ -288,7 +288,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
   const result = yield* stampLive({ pr: created, role: "opened", replacement: O.none() })
   return PrOutcome.cases.Opened.make({
     number,
-    url: created.url.href,
+    url: created.url,
     twin: result.twin,
     notes: result.notes
   })
@@ -309,7 +309,7 @@ export const replaceBody = Effect.fn("Pr.body")(function* (request: {
   const result = yield* stampLive({ pr: live, role: "pushed", replacement: O.some(text) })
   const evidence = {
     number: live.number,
-    url: live.url.href,
+    url: live.url,
     twin: result.twin,
     notes: result.notes
   }

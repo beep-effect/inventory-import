@@ -231,6 +231,44 @@ layer(TestConsole.layer)("check affects through the root command", (it) => {
     )
   )
 
+  it.effect("skips a subject dependency edit committed only on origin/main", () => {
+    const dependency = "packages/leaf/tracked.ts"
+    const unrelated = "unrelated.txt"
+    return inTree(
+      { ...commandTree, [dependency]: "export const value = 1\n", [unrelated]: "before\n" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const git = (args: ReadonlyArray<string>) =>
+          Effect.tap(repo.run("git", args), (answer) => Effect.sync(() => expect(answer.code, answer.stderr).toBe(0)))
+        const commit = (file: string) =>
+          git([
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.test",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "edit fixture",
+            "--",
+            file
+          ])
+        yield* onMain()
+        yield* git(["switch", "-q", "main"])
+        yield* repo.write(repo.join(repo.root, dependency), "export const value = 2\n")
+        yield* commit(dependency)
+        yield* git(["update-ref", "refs/remotes/origin/main", "main"])
+        yield* git(["switch", "-q", "work"])
+        yield* repo.write(repo.join(repo.root, unrelated), "after\n")
+        yield* commit(unrelated)
+        yield* runRoot
+        const logs = yield* TestConsole.logLines
+        expect(A.last(logs)).toEqual(O.some("run=false"))
+      })
+    )
+  })
+
   it.effect("prints the dependency file changed in a commit after the base", () => {
     const file = "packages/leaf/tracked.ts"
     return inTree(

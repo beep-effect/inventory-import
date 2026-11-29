@@ -256,13 +256,25 @@ export const Trial = S.TaggedUnion({
  */
 export type Trial = typeof Trial.Type
 
+const PassThrough = LiteralKit(["neither", "timeout", "notapplied", "error"]).pipe(
+  $I.annoteSchema("PassThrough", { description: "A trial classification that also serves as its verdict" })
+)
+
+/** The trial cases whose verdict is the same as their classification. */
+export const passThroughTrial = {
+  Neither: () => PassThrough.Enum.neither,
+  TimedOut: () => PassThrough.Enum.timeout,
+  NotApplied: () => PassThrough.Enum.notapplied,
+  NoResult: () => PassThrough.Enum.error
+}
+
 /**
  * How a run compares with the mutant's first run: as it was, held by less, held by a rule where a story held it, or
  * not held at all.
  *
  * @category schemas
  */
-export const Verdict = LiteralKit(["same", "weaker", "improvement", "neither", "timeout", "notapplied", "error"]).pipe(
+export const Verdict = LiteralKit(["same", "weaker", "improvement", ...PassThrough.literals]).pipe(
   $I.annoteSchema("Verdict", { description: "A mutant's run compared with what its first run found" })
 )
 export type Verdict = typeof Verdict.Type
@@ -283,7 +295,7 @@ export type FailingVerdict = typeof FailingVerdict.Type
  *
  * @category schemas
  */
-export const TrialClass = LiteralKit(["rule", "proof", "story", "neither", "timeout", "notapplied", "error"]).pipe(
+export const TrialClass = LiteralKit(["rule", "proof", "story", ...PassThrough.literals]).pipe(
   $I.annoteSchema("TrialClass", { description: "What one run of a mutant found, as a run prints it" })
 )
 export type TrialClass = typeof TrialClass.Type
@@ -293,10 +305,7 @@ export const classOf: (trial: Trial) => TrialClass = Trial.match({
   Rule: () => TrialClass.Enum.rule,
   Proof: () => TrialClass.Enum.proof,
   Story: () => TrialClass.Enum.story,
-  Neither: () => TrialClass.Enum.neither,
-  TimedOut: () => TrialClass.Enum.timeout,
-  NotApplied: () => TrialClass.Enum.notapplied,
-  NoResult: () => TrialClass.Enum.error
+  ...passThroughTrial
 })
 
 export const whyOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
