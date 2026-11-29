@@ -232,8 +232,38 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
   }
   ```
 
-  A tagged union's namespace also exports a type for each case and each case's encoded type, so code writes
-  `AnsweredBy.Model`, never `typeof AnsweredBy.cases.Model.Type`.
+  A tagged union with inline cases (`S.TaggedUnion({ … })`) also names each case in its namespace, and each case's
+  encoded type in a namespace of the case, so every encoded type anywhere is `X.Encoded`. The case's type is the
+  union's narrowed by its tag (`Extract`), so no `typeof` is written for it. Code writes `AnsweredBy.Model` and
+  `AnsweredBy.Model.Encoded`, never `typeof AnsweredBy.cases.Model.Type`.
+
+  ```ts
+  export declare namespace AnsweredBy {
+    export type Model = Extract<AnsweredBy, { readonly _tag: "Model" }>
+    export namespace Model {
+      export interface Encoded {
+        readonly _tag: "Model"
+        readonly provider: AiProvider.Encoded
+        readonly model: string
+        readonly fallback: boolean
+      }
+    }
+    export type Rules = Extract<AnsweredBy, { readonly _tag: "Rules" }>
+    export namespace Rules {
+      export interface Encoded {
+        readonly _tag: "Rules"
+        readonly reason: string
+      }
+    }
+    export type Encoded = Model.Encoded | Rules.Encoded
+  }
+  ```
+
+  A union whose case is its own class (SF-6's `Detect` and `Fixed`) names that case by its class (`Fixed`,
+  `Fixed.Encoded`); the union's namespace holds only its own `Encoded`.
+- **Only an exported schema** follows R4 and R5. A schema its file does not export writes `type X = typeof X.Type`,
+  unexported and with no namespace, when its type is named; if its `Encoded` is needed elsewhere, the schema is
+  exported, since the drift test can only reach an exported schema.
 - **A class or `S.Opaque` schema exports only its encoded type** (R5): the class already names the decoded type.
 
   ```ts
@@ -248,7 +278,7 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
   ```
 
 - **Code that uses a schema's type writes `Sku`, `Sku.Encoded` or `Supplier.Encoded`**, never `typeof Sku.Type` or
-  `typeof Supplier.Encoded`. The one place `typeof X.Type` stays is R4's own `export type X` line.
+  `typeof Supplier.Encoded`. The one place `typeof X.Type` stays is R4's own `export type X` line, or a private schema's `type X`.
 - **A written-out `Encoded` cannot drift.** Each package whose schemas write it out holds a generated
   `test/Encoded.types.test.ts` that compares each with the schema's own (`expectTypeOf<X.Encoded>().toEqualTypeOf<typeof X.Encoded>()`,
   the one other place `typeof X.Encoded` is written), so a field changed on one side fails the package's type-check.
