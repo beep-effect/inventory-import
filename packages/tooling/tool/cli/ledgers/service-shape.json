@@ -16,17 +16,5 @@
   "apps/inventory/test/server/support/app.ts": 1,
   "apps/inventory/test/stack/Stack.slow.test.ts": 2,
   "apps/inventory/test/web/session.test.ts": 4,
-  "apps/inventory/test/web/traceContext.test.ts": 2,
-  "packages/catalog/host/src/AssistantLog.adapter.ts": 1,
-  "packages/catalog/host/src/ImportStore.adapter.ts": 28,
-  "packages/catalog/host/src/ItemStore.adapter.ts": 3,
-  "packages/catalog/host/src/ModelAllowance.adapter.ts": 1,
-  "packages/catalog/host/src/SuggestionStore.adapter.ts": 2,
-  "packages/catalog/web/src/Catalog.runtime.ts": 1,
-  "packages/catalog/web/test/ReviewModelFold.fold.test.ts": 2,
-  "packages/catalog/web/test/UploadOwner.test.ts": 1,
-  "packages/catalog/web/test/support/catalog.ts": 1,
-  "packages/tooling/tool/cli/src/Repo.service.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Infra/Workstation.service.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Mutants/Vitest.service.ts": 2
+  "apps/inventory/test/web/traceContext.test.ts": 2
 }

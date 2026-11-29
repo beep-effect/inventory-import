@@ -37,8 +37,18 @@ export type CatalogApiClient = HttpApiClient.Client<
 /** The name the screens that moved here call the client by. */
 export type Client = CatalogApiClient
 
+/** The groups available to the catalog screens. */
+export interface CatalogClientShape {
+  /** The import history, staging and review endpoints. */
+  readonly imports: CatalogApiClient["imports"]
+  /** The stored catalog and item editor endpoints. */
+  readonly items: CatalogApiClient["items"]
+  /** The endpoint that interprets requests about the table's view. */
+  readonly assistant: CatalogApiClient["assistant"]
+}
+
 /** The catalog client, as the app's runtime provides it (from its one client for the whole API). */
-export class CatalogClient extends Context.Service<CatalogClient, CatalogApiClient>()(
+export class CatalogClient extends Context.Service<CatalogClient, CatalogClientShape>()(
   "@inventory/catalog-web/Catalog.runtime/CatalogClient"
 ) {}
 

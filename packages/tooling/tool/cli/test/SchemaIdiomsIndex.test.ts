@@ -29,6 +29,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Layer from "effect/Layer"
 import * as Digest from "effect/crypto/Digest"
 import type { IdiomIndexDrift } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
+import type * as PlatformError from "effect/PlatformError"
+import { dual } from "effect/Function"
 
 const STUB_MANIFEST = A.join(
   [
@@ -110,24 +112,38 @@ const STUB_SOURCES: ReadonlyArray<readonly [string, string]> = [
   ["SchemaTransformation", "export const durationFromMillis = 1;\n"]
 ]
 
-const writeStub = Effect.fn(function* (root: string, withSources: boolean) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const effectRoot = path.join(root, "node_modules", "effect")
-  yield* fs.makeDirectory(path.join(effectRoot, "dist"), { recursive: true })
-  yield* fs.makeDirectory(path.join(effectRoot, "src"), { recursive: true })
-  yield* fs.writeFileString(path.join(effectRoot, "package.json"), STUB_MANIFEST)
-  yield* Effect.forEach(
-    STUB_DECLARATIONS,
-    ([module, text]) => fs.writeFileString(path.join(effectRoot, "dist", `${module}.d.ts`), text),
-    { concurrency: 1, discard: true }
-  )
-  yield* Effect.forEach(
-    withSources ? STUB_SOURCES : [],
-    ([module, text]) => fs.writeFileString(path.join(effectRoot, "src", `${module}.ts`), text),
-    { concurrency: 1, discard: true }
-  )
-})
+const writeStub: {
+  (
+    withSources: boolean
+  ): (root: string) => Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path>
+  (
+    root: string,
+    withSources: boolean
+  ): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path>
+} = dual(
+  2,
+  Effect.fn(function* (
+    root: string,
+    withSources: boolean
+  ): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const effectRoot = path.join(root, "node_modules", "effect")
+    yield* fs.makeDirectory(path.join(effectRoot, "dist"), { recursive: true })
+    yield* fs.makeDirectory(path.join(effectRoot, "src"), { recursive: true })
+    yield* fs.writeFileString(path.join(effectRoot, "package.json"), STUB_MANIFEST)
+    yield* Effect.forEach(
+      STUB_DECLARATIONS,
+      ([module, text]) => fs.writeFileString(path.join(effectRoot, "dist", `${module}.d.ts`), text),
+      { concurrency: 1, discard: true }
+    )
+    yield* Effect.forEach(
+      withSources ? STUB_SOURCES : [],
+      ([module, text]) => fs.writeFileString(path.join(effectRoot, "src", `${module}.ts`), text),
+      { concurrency: 1, discard: true }
+    )
+  })
+)
 
 const entryView = (entry: SchemaIndexEntry): string =>
   SchemaIndexEntry.match(entry, {

@@ -67,6 +67,18 @@ export class PatchHeader extends S.Class<PatchHeader, { readonly brand: unique s
   $I.annote("PatchHeader", { description: "What a patch applies to, where it is reported, why and until when" })
 ) {}
 
+/** `PatchHeader` as it is written. */
+export declare namespace PatchHeader {
+  export interface Encoded {
+    readonly package: string
+    readonly appliesTo: string
+    readonly upstream: string
+    readonly why: string
+    readonly removeWhen: string
+    readonly test: string
+  }
+}
+
 /** A patch file read: its header when every field is there, the fields that are not, and the files its diff changes. */
 export interface PatchRead {
   readonly header: O.Option<PatchHeader>
@@ -155,6 +167,14 @@ export class PatchedManifest extends S.Class<PatchedManifest, { readonly brand: 
   $I.annote("PatchedManifest", { description: "The root package.json's patched and redirected dependencies" })
 ) {}
 
+/** `PatchedManifest` as it is written. */
+export declare namespace PatchedManifest {
+  export interface Encoded {
+    readonly patchedDependencies?: { readonly [x: string]: string }
+    readonly overrides?: { readonly [x: string]: string }
+  }
+}
+
 /**
  * What vitest's JSON reporter says of a run, as far as a proof reads it.
  *
@@ -168,3 +188,12 @@ export class TestRun extends S.Class<TestRun, { readonly brand: unique symbol }>
   },
   $I.annote("TestRun", { description: "The counts of a vitest run, from its JSON report" })
 ) {}
+
+/** `TestRun` as it is written. */
+export declare namespace TestRun {
+  export interface Encoded {
+    readonly numTotalTests: number
+    readonly numPassedTests: number
+    readonly numFailedTests: number
+  }
+}

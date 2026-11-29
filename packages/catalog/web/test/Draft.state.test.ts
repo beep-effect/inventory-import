@@ -10,8 +10,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import { DecisionDelta, decisionFromFlags, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DraftEffect, DraftEvent, emptyDraft, Keep, notSaved, Said } from "../src/Draft.state.ts"
-import type { Draft, Side, Waiting } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, Keep, Named, Said, Side, emptyDraft, notSaved } from "../src/Draft.state.ts"
+import type { Draft, Waiting } from "../src/Draft.state.ts"
 import { step } from "../src/Draft.rules.ts"
 import { shown } from "../src/internal/draftHolds.ts"
 import { waiting } from "../src/internal/draftSends.ts"
@@ -26,16 +26,17 @@ const waits = (
   decision: O.Option<SavedDecisions[string]>,
   madeOn: number,
   seen: ReadonlyArray<O.Option<SavedDecisions[string]>>
-): Side => ({
-  decision,
-  madeOn,
-  dates: {},
-  seen,
-  live: false,
-  here: true,
-  overtaken: false,
-  refused: O.none()
-})
+): Side =>
+  Side.make({
+    decision,
+    madeOn,
+    dates: {},
+    seen,
+    live: false,
+    here: true,
+    overtaken: false,
+    refused: O.none()
+  })
 
 /** What the server holds once the import is closed: none while it is open. */
 const closedAs = (world: World): O.Option<SavedDecisions> =>
@@ -727,7 +728,7 @@ describe("a confirm and the rows around it (his answers 4 and 5)", () => {
     )
     expect(A.some(arrived.effects, DraftEffect.$is("Send"))).toBe(false)
     expect(A.filter(arrived.effects, DraftEffect.$is("Say"))).toEqual([
-      DraftEffect.Say({ what: Said.Outlived({ rows: { a: O.some(out) }, beside: {}, theirs: {} }) })
+      DraftEffect.Say({ what: Said.Outlived(Named.make({ rows: { a: O.some(out) }, beside: {}, theirs: {} })) })
     ])
     expect([arrived.draft.unsent, waiting(arrived.draft)]).toEqual([{}, O.none()])
   })
@@ -1455,6 +1456,28 @@ describe("orderings the properties met, pinned", () => {
       ])
     ).toEqual(O.none())
   })
+
+  it("her save whose answer was lost, kept only on a refused decision of the row that leaves its line as held, is never said as somebody else's", () => {
+    // Found on CI of #161: she clears row a and the server writes it, but the answer is lost; her next decision of the
+    // row, sent with another, is refused, and an older picture that holds the same as the refused one takes it off the
+    // line. What she cleared went with it, so when she decided the row again the line said "decided since by someone
+    // else or another tab: no decision", which was her own.
+    expect(
+      broken([
+        Command.cases.SomeoneElse.make({ row: "a", to: "out" }),
+        Command.cases.OtherAnswerSent.make({}),
+        Command.cases.Decide.make({ row: "a", to: "empty" }),
+        Command.cases.ServerTakesSave.make({ which: "last" }),
+        Command.cases.Decide.make({ row: "a", to: "out" }),
+        Command.cases.SaveFails.make({ which: "last" }),
+        Command.cases.Decide.make({ row: "c", to: "empty" }),
+        Command.cases.SaveRefused.make({ which: "last" }),
+        Command.cases.Decide.make({ row: "b", to: "accepted" }),
+        Command.cases.OtherAnswerArrives.make({}),
+        Command.cases.Decide.make({ row: "a", to: "kept" })
+      ])
+    ).toEqual(O.none())
+  })
 })
 
 describe("a save's answer that comes after its draft closed", () => {
@@ -1717,7 +1740,7 @@ describe("a save's answer that comes after its draft closed", () => {
         here: false,
         kept: {
           rows: {
-            a: {
+            a: Side.make({
               decision: O.some(kept),
               madeOn: 7,
               dates: {},
@@ -1726,7 +1749,7 @@ describe("a save's answer that comes after its draft closed", () => {
               here: false,
               overtaken: false,
               refused: O.none()
-            }
+            })
           },
           lines: {},
           confirms: O.some(1),

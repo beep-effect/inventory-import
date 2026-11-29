@@ -39,16 +39,18 @@ const runs = { arbitrary: { runs: 300 } }
  * reason of any form the result reads whole (a longer one is the last property's), and who decided and their name in
  * any combination the columns allow, drawn as Options and written as the columns hold them (`NULL` for none).
  */
-const StoredByAnyVersion = S.Struct({
-  rowNumber: RowNumber,
-  part: Part,
-  sku: S.String,
-  name: S.String,
-  outcome: S.Literals(["created", "updated", "already", "notImported", "takenBack"]),
-  reason: S.Union([S.Literal(""), S.Literal("  "), S.String.check(S.isMaxLength(maxReason))]),
-  decidedBy: S.OptionFromNullOr(S.Literals(["person", "nobody"])),
-  decidedByName: S.OptionFromNullOr(S.Union([DisplayName, S.Literal(""), S.Literal(" "), S.String]))
-})
+class StoredByAnyVersion extends S.Opaque<StoredByAnyVersion, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowNumber: RowNumber,
+    part: Part,
+    sku: S.String,
+    name: S.String,
+    outcome: S.Literals(["created", "updated", "already", "notImported", "takenBack"]),
+    reason: S.Union([S.Literal(""), S.Literal("  "), S.String.check(S.isMaxLength(maxReason))]),
+    decidedBy: S.OptionFromNullOr(S.Literals(["person", "nobody"])),
+    decidedByName: S.OptionFromNullOr(S.Union([DisplayName, S.Literal(""), S.Literal(" "), S.String]))
+  })
+) {}
 
 /**
  * A name a person can read, as the result shows one: some character that is not a space, and at most 200. Written by
@@ -205,10 +207,12 @@ const AnyProblem = S.Union([
 ]).pipe(S.toTaggedUnion("kind"))
 type AnyProblem = typeof AnyProblem.Type
 
-const Unquoted = S.Struct({
-  character: S.Literals(["x", "é", "😀"]),
-  times: S.Int.check(S.isBetween({ minimum: 4001, maximum: 6000 }))
-})
+class Unquoted extends S.Opaque<Unquoted, { readonly brand: unique symbol }>()(
+  S.Struct({
+    character: S.Literals(["x", "é", "😀"]),
+    times: S.Int.check(S.isBetween({ minimum: 4001, maximum: 6000 }))
+  })
+) {}
 
 const readReason = S.decodeEffect(StoredReason)
 const thousands = new Intl.NumberFormat("en-US")
