@@ -156,11 +156,18 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
 }
 
 /**
- * Runs `spec`'s law over every code file git would commit, from the repository's root.
+ * Runs `law.spec`'s law over the code files git would commit that `law.only` names (paths from the working directory or
+ * absolute), or over every one when it names none, from the repository's root. Given files, it is how an edit is
+ * answered at once: it refuses a place in a file its ledger does not name and a listed file that gained one, and
+ * leaves a number that fell, and the ledger against main, to the run over the whole tree.
  *
  * @category rules
  */
-export const listedLaw = Effect.fn("listed.listedLaw")(function* (spec: ListedSpec) {
+export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
+  readonly spec: ListedSpec
+  readonly only: ReadonlyArray<string>
+}) {
+  const { spec, only } = law
   const repo = yield* Repo
   const refused = (problems: ReadonlyArray<ListedFinding>) =>
     A.prepend<ListedFinding, ListedFinding>(
@@ -177,10 +184,16 @@ export const listedLaw = Effect.fn("listed.listedLaw")(function* (spec: ListedSp
   const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
   if (git.code !== 0) return refused([ListedFinding.cases.Unlisted.make({ why: Str.trim(git.stderr) })])
   const hashed = spec.leavesHashedKit ? yield* hashedKitFiles() : []
+  const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
+  const named = A.isReadonlyArrayNonEmpty(asked)
   const files = yield* Effect.filter(
     A.filter(
       Str.split("\0")(git.stdout),
-      (file) => isCode(file) && !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
+      (file) =>
+        isCode(file) &&
+        !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) &&
+        !A.contains(hashed, file) &&
+        (!named || A.contains(asked, file))
     ),
     (file) => repo.exists(repo.join(repo.root, file)),
     { concurrency: 1 }
@@ -202,16 +215,18 @@ export const listedLaw = Effect.fn("listed.listedLaw")(function* (spec: ListedSp
           onNone: () =>
             A.map(A.dedupe(read.found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` })),
           onSome: (standing) =>
-            O.match(standingWords(standing, spec.ledger), {
-              onNone: () => [],
-              onSome: (words) =>
-                A.of(ListedFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) }))
-            })
+            named && !Standing.$is("Grew")(standing)
+              ? []
+              : O.match(standingWords(standing, spec.ledger), {
+                  onNone: () => [],
+                  onSome: (words) =>
+                    A.of(ListedFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) }))
+                })
         })
       }),
     { concurrency: 1 }
   )
-  const against = yield* ledgerAgainst({ path: spec.ledger, now: ledger.success, files })
+  const against = named ? [] : yield* ledgerAgainst({ path: spec.ledger, now: ledger.success, files })
   const problems = A.appendAll(
     A.map(against, (said) => ListedFinding.cases.Ledger.make({ said })),
     A.flatten(found)
@@ -220,3 +235,10 @@ export const listedLaw = Effect.fn("listed.listedLaw")(function* (spec: ListedSp
     ? refused(problems)
     : A.of<ListedFinding>(ListedFinding.cases.Clean.make({}))
 })
+
+/**
+ * Runs `spec`'s law over every code file git would commit, from the repository's root.
+ *
+ * @category rules
+ */
+export const listedLaw = (spec: ListedSpec) => listedLawOf({ spec, only: [] })

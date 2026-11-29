@@ -160,18 +160,37 @@ export const encodedCommand = Command.make(
   (flags) => Effect.flatMap(encodedTests(flags.write), emit(encodedSentence))
 ).pipe(Command.withDescription("Each schema's written-out Encoded is compared with its own by a generated type test"))
 
-/** `laws empty-checks`: every emptiness test is a predicate of effect/Array or effect/String (I2). */
-export const emptyChecksCommand = Command.make("empty-checks", {}, () =>
-  Effect.flatMap(emptyChecks, emit(emptyChecksSentence))
+const write = Flag.Boolean("write").pipe(
+  Flag.withDescription("Repair the code that can be repaired mechanically, then check"),
+  Flag.withDefault(false)
+)
+const check = Flag.Boolean("check").pipe(
+  Flag.withDescription("Check only: what the command does without --write, said aloud as beep-effect's does"),
+  Flag.withDefault(false)
+)
+const files = Argument.String("file").pipe(
+  Argument.withDescription("Only these files; every file when none is named"),
+  Argument.variadic()
+)
+
+/**
+ * `laws empty-checks [file...]`: every emptiness test is a predicate of effect/Array or effect/String (I2). Given files
+ * it reads only those, which is how an edit is answered at once.
+ */
+export const emptyChecksCommand = Command.make("empty-checks", { files }, (flags) =>
+  Effect.flatMap(emptyChecks(flags.files), emit(emptyChecksSentence))
 ).pipe(
   Command.withDescription(
     'Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or ""'
   )
 )
 
-/** `laws module-headers`: every module opens with a JSDoc header, and every source module has one (I3). */
-export const moduleHeadersCommand = Command.make("module-headers", {}, () =>
-  Effect.flatMap(moduleHeaders, emit(moduleHeadersSentence))
+/**
+ * `laws module-headers [file...]`: every module opens with a JSDoc header, and every source module has one (I3).
+ * Given files it reads only those, which is how an edit is answered at once.
+ */
+export const moduleHeadersCommand = Command.make("module-headers", { files }, (flags) =>
+  Effect.flatMap(moduleHeaders(flags.files), emit(moduleHeadersSentence))
 ).pipe(
   Command.withDescription(
     "Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one"
@@ -211,19 +230,6 @@ export const readonlyCommand = Command.make("readonly", {}, () =>
 export const fastRefreshCommand = Command.make("fast-refresh", {}, () =>
   Effect.flatMap(fastRefresh(), emit(fastRefreshSentence))
 ).pipe(Command.withDescription("Every file of screens exports components only, so fast refresh keeps its state"))
-
-const write = Flag.Boolean("write").pipe(
-  Flag.withDescription("Repair the code that can be repaired mechanically, then check"),
-  Flag.withDefault(false)
-)
-const check = Flag.Boolean("check").pipe(
-  Flag.withDescription("Check only: what the command does without --write, said aloud as beep-effect's does"),
-  Flag.withDefault(false)
-)
-const files = Argument.String("file").pipe(
-  Argument.withDescription("Only these files; every file when none is named"),
-  Argument.variadic()
-)
 
 /** `laws effect-imports [--write] [files]`: every Effect import from its own path under its own name. */
 export const effectImportsCommand = Command.make("effect-imports", { write, check, files }, (flags) =>

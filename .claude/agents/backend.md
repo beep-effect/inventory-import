@@ -62,13 +62,21 @@ Write these correctly the first time. Each one costs a fix cycle.
    S.OptionFromNullOr(S.String)` in the read's `Result`, and the code after it reads `A.fromOption(row.lastSavedById)`;
    a bind that may be none is `S.OptionFromNullOr(S.Int)` in the `Request`, and the SQL says what none means
    (`revision = coalesce(${r.expected}, revision)`), so no `=== null` is written on either side.
-4. **Optional properties and indexing.** Never pass `undefined`: our own fields are Options; for another library's
+4. **Emptiness tests and module headers** (`docs/standards/idioms.md`, `schema-first.md` SF-10). A list or a text
+   that must not be empty says so in the schema where it comes in (`S.NonEmptyArray`, `S.NonEmptyString`,
+   `.check(S.isNonEmpty())`), and the code trusts the type after that line. Every other emptiness test is a predicate:
+   `A.isReadonlyArrayEmpty(xs)` or `A.isReadonlyArrayNonEmpty(xs)` for a list, `Str.isEmpty(s)` or `Str.isNonEmpty(s)`
+   for a text, never `.length` against zero or one, `.length` as a condition or a comparison with `""`. Every module
+   opens with a JSDoc header, a lead on what it is for and the one thing a reader must not break, then
+   `@packageDocumentation`, with no `@since`, never a `//` comment. `empty-checks:check` and `module-headers:check`
+   refuse a new break, and the edit hook says so at once with the line.
+5. **Optional properties and indexing.** Never pass `undefined`: our own fields are Options; for another library's
    optional property, `...O.match(x, { onNone: () => ({}), onSome: (x) => ({ x }) })`. `rows[0]` may miss: take
    `A.head(rows)`, an Option. `if (count > 0)`, not `if (count)`.
-5. **An Effect that never runs.** Every Effect is yielded, returned or assigned; `return yield*` a failure.
-6. **Untyped failures.** No `throw`, no `try/catch` in a generator, no `async` function, no bare `fetch` or
+6. **An Effect that never runs.** Every Effect is yielded, returned or assigned; `return yield*` a failure.
+7. **Untyped failures.** No `throw`, no `try/catch` in a generator, no `async` function, no bare `fetch` or
    `JSON.parse`. Errors a caller can act on are `Schema.TaggedError`s in the contract; everything else is a defect.
-7. **Numbers in Schemas** are `Schema.Finite` or `Schema.Int`, never `Schema.Number`.
+8. **Numbers in Schemas** are `Schema.Finite` or `Schema.Int`, never `Schema.Number`.
 
 Before using an Effect API you have not seen in this repository, read it in `node_modules/effect/src/`. Models write
 Effect 3 from memory; this is Effect 4.

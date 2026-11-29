@@ -456,6 +456,14 @@ and `docs/verify.md`, "Before changing the model". Run `bun run --cwd packages/c
 to such a file and `verify` before you hand back; state the path counts the proof tests print. `bun run check` before
 you say done.
 
+Emptiness and headers (`docs/standards/idioms.md`, `schema-first.md` SF-10): a command's input, a state or an
+event field that must not be empty says so in its schema (`S.NonEmptyArray`, `S.NonEmptyString`,
+`.check(S.isNonEmpty())`); every other emptiness test is `A.isReadonlyArrayEmpty`, `A.isReadonlyArrayNonEmpty`,
+`Str.isEmpty` or `Str.isNonEmpty`, never `.length` against zero or one or a comparison with `""`. Every block file
+opens with a JSDoc header closed by `@packageDocumentation`. `empty-checks:check` and `module-headers:check` refuse a
+new break, and the edit hook says so at once. A rule's body is in the model's lock file, so changing a test inside an
+existing rule is a lock change, which is Benjamin's.
+
 ## Hand-back
 
 Inventory: the file you wrote, how many items by kind and by size, the three you would build first and why, and each

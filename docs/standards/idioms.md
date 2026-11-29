@@ -80,3 +80,8 @@ beep-effect's kit holds by their hashes, and reads the vendored ui components as
 `packages/tooling/tool/cli/ledgers/` (`empty-checks.json`, `module-headers.json`) naming a file with its number of
 places, which only falls and is compared with main's (`docs/laws.md`). An old place in a file you are changing is not
 yours to clean unless the task says so; a new one is refused. The sweep that empties the ledgers is goals/idiom-rules.
+
+Given files (`bun run beep laws empty-checks <file>…`, `laws module-headers <file>…`), each law reads only those and
+refuses only a new place: one in a file its ledger does not name, or one more than the number it names. That is how
+the Claude Code edit hook (`.claude/hooks/idioms.sh`) answers an edit at once, with the line and what to write; a
+number that fell, and the ledger against main's, are the run over the whole tree's.
