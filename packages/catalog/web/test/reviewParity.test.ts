@@ -13,7 +13,9 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import { firstDecisions, itemsOfRow, noHistory, recheckRow, review } from "@inventory/catalog-model/Review/Review.rules"
 import { changeToStored } from "@inventory/catalog-contract/Import/Change.read"
 import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -93,7 +95,7 @@ const screen = (table: StagedTable, mode: "propose" | "apply", storedItems: Read
     /** One action of the person's, then what the screen does next: keep the decisions and derive the rows again. */
     press(action: Action) {
       const { rows } = derive()
-      state = act({
+      const outcome = act({
         columns: reviewColumns,
         fixable: fixableBy([]),
         rejects: false,
@@ -101,8 +103,10 @@ const screen = (table: StagedTable, mode: "propose" | "apply", storedItems: Read
         state,
         action,
         recheck: O.some(recheck)
-      }).state
+      })
+      state = outcome.state
       decisions = toServerDecisions(saved(state))
+      return outcome
     },
     /** Every row stands the same in the region and in the domain. */
     agree() {
@@ -186,17 +190,103 @@ describe("the screen and the server apply decisions the same way", () => {
         O.match(rivals, {
           onNone: () => {},
           onSome: (rivals) => {
-            s.press({ type: "keep" as const, rowId: rivals.row.id })
-            s.agree()
-            // Only the first kept row may win: keeping its rival too must not make both ready.
+            const before = s.decisions
+            const kept = s.press({ type: "keep" as const, rowId: rivals.row.id })
+            const after = s.agree()
+            // The keep is the kept row's decision alone: no rival's decision changed, and the rule leaves them out.
+            expect(kept.changed).toEqual([rivals.row.id])
+            expect(R.remove(s.decisions, rivals.row.id)).toEqual(R.remove(before, rivals.row.id))
+            const leftOut = A.filter(after.current.rows, (row) => O.contains(row.leftOutFor, rivals.row.id))
+            expect(leftOut.length).toBeGreaterThan(0)
+            // The toast counts the rows the screen then shows left out for the kept row.
+            expect(kept.label).toBe(
+              `Row kept, ${leftOut.length} ${leftOut.length === 1 ? "other row" : "other rows"} left out`
+            )
+            // Each says the review's own sentence, which names the kept row, on the screen as on the server.
+            for (const row of leftOut) {
+              expect(O.exists(row.reason, Str.includes(`row ${rivals.row.line}`))).toBe(true)
+              expect(
+                O.flatMap(
+                  A.findFirst(after.views, (view) => view.row.id === row.id),
+                  (view) => view.leftOut
+                )
+              ).toEqual(row.reason)
+            }
+            // Each still offers the kept row side by side and another SKU, in the words the kept row's own
+            // question had ("Type another SKU"), and holds no question of its own.
+            for (const row of leftOut) {
+              const view = A.findFirst(after.views, (view) => view.row.id === row.id)
+              expect(O.map(view, (view) => [view.status, view.problem])).toEqual(O.some(["out", O.none()]))
+              const offer = O.flatMap(view, (view) => view.rival)
+              expect(O.map(offer, (offer) => [offer.rivals, offer.column])).toEqual(
+                O.some([O.some([rivals.row.id]), O.some("sku")])
+              )
+              expect(O.flatMap(offer, (offer) => offer.ask)).toEqual(
+                O.flatMap(rivals.problem, (problem) => problem.ask)
+              )
+            }
+            // Another SKU typed on one of them makes it its own row again, here and on the server; the kept row
+            // stays kept and nothing is dropped. Undo leaves it out again.
+            O.map(A.head(leftOut), (row) => {
+              const typed = s.press({ type: "edit" as const, rowId: row.id, column: "sku", value: "PARITY-NEW-1" })
+              expect(typed.changed).toEqual([row.id])
+              const own = s.agree()
+              const standing = (id: string) =>
+                O.map(
+                  A.findFirst(own.views, (view) => view.row.id === id),
+                  (view) => [view.status === "out", view.leftOut, view.rival]
+                )
+              // Its own row: whatever else it still asks, it is no longer left out, and the kept row is not either.
+              expect(standing(row.id)).toEqual(O.some([false, O.none(), O.none()]))
+              expect(standing(rivals.row.id)).toEqual(O.some([false, O.none(), O.none()]))
+              expect(
+                A.map(
+                  A.filter(own.current.rows, (other) => other.id === rivals.row.id),
+                  (other) => [other.status, other.kept]
+                )
+              ).toEqual([["ready", true]])
+              expect(own.current.rows.length).toBe(after.current.rows.length)
+              s.press({ type: "undo" as const })
+              const back = s.agree()
+              expect(
+                O.map(
+                  A.findFirst(back.views, (view) => view.row.id === row.id),
+                  (view) => view.status
+                )
+              ).toEqual(O.some("out"))
+            })
+            // Two keeps of one SKU are a clash on both rows: neither is ready, here or on the server.
             O.map(
               O.flatMap(
                 O.flatMap(rivals.problem, (problem) => problem.rivals),
                 A.head
               ),
               (rival) => {
-                s.press({ type: "keep" as const, rowId: rival })
-                s.agree()
+                // The rival holds no decision, so the screen offers it no keep: the second keep is another person's.
+                const both = { ...s.decisions, [rival]: decisionFromFlags({ kept: true }) }
+                const clash = review({ ...noHistory, table, choices: [], storedItems: [], decisions: both })
+                expect(
+                  A.map(
+                    A.filter(clash.rows, (row) => row.id === rival || row.id === rivals.row.id),
+                    (row) => row.status
+                  )
+                ).toEqual(["needs", "needs"])
+                expect(
+                  A.map(
+                    A.filter(
+                      viewRows({
+                        columns: reviewColumns,
+                        fixable: fixableBy([]),
+                        rejects: false,
+                        rows: toRegionRows(clash, both),
+                        state: restored(toRegionDecisions(both)),
+                        recheck: O.none()
+                      }),
+                      (view) => view.row.id === rival || view.row.id === rivals.row.id
+                    ),
+                    (view) => view.status
+                  )
+                ).toEqual(["needs", "needs"])
               }
             )
           }

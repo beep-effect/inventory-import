@@ -34,7 +34,7 @@ import {
   type RowView,
   Step
 } from "@inventory/review/ReviewTypes"
-import { gridAtom } from "../src/internal/ReviewGrid.tsx"
+import { gridAtom, reasonColumn } from "../src/internal/ReviewGrid.tsx"
 import { regionAtom, regionTableAtom, Wanted } from "../src/ReviewRegion.atoms.ts"
 import { columns, makeRows, problemKinds, recheck } from "./fixtures/fabrication.ts"
 
@@ -784,6 +784,33 @@ describe("the review grid's atoms", () => {
     expect(drawn.items.length).toBeGreaterThan(0)
     expect(A.every(drawn.items, (item) => item.index < lines().length)).toBe(true)
     setOptions.mockRestore()
+  })
+
+  it("says why under Left out as under All, and gives a row left out for a kept row room for its two answers", () => {
+    const at = onPage(startWorld)
+    at.release.push(at.registry.mount(at.grid.parts), at.registry.mount(at.grid.actionsWidth))
+    const shown = () => {
+      const parts = at.registry.get(at.grid.parts)
+      return A.map([...parts.columns, ...parts.under, ...parts.folded], (column) => column.id)
+    }
+    const ready = A.findFirst(at.registry.get(at.region.views), (view) => view.status === "ready")
+    assertTrue(O.isSome(ready), "expected a present test value")
+    at.regionTable.actions.leaveOut(ready.value.row.id)
+    at.region.change(() => ({ picked: O.some("out") }))
+    expect(A.map(at.registry.get(at.region.list), (view) => view.status)).toEqual(["out"])
+    // A row the person left out: the Reason column is there, and "Put back" needs only the quiet width.
+    expect(shown()).toContain(reasonColumn.id)
+    const quiet = at.registry.get(at.grid.actionsWidth)
+    // A row left out for a kept row: its two answers ("see row N", the question's own typing button) take more.
+    const asks = A.findFirst(at.registry.get(at.region.views), (view) =>
+      O.exists(view.problem, (problem) => O.isSome(problem.rivals))
+    )
+    assertTrue(O.isSome(asks), "expected a present test value")
+    at.regionTable.actions.keep(asks.value.row.id)
+    expect(A.map(at.registry.get(at.region.list), (view) => view.status)).toEqual(["out", "out"])
+    expect(A.filter(at.registry.get(at.region.list), (view) => O.isSome(view.rival)).length).toBe(1)
+    expect(shown()).toContain(reasonColumn.id)
+    expect(at.registry.get(at.grid.actionsWidth)).toBeGreaterThan(quiet)
   })
 
   it("scrolls the list to the row the region asks to see, with one function for the grid's life", () => {

@@ -145,6 +145,21 @@ export const toRegionProblem = (problem: Problem, options: { readonly withoutRiv
 export const reasonShown = (first: string, count: number): string =>
   count > 1 ? `${first} And ${count - 1} more.` : first
 
+/**
+ * What a row left out for a kept row offers, as the region takes it: the SKU the two share and the kept row as its
+ * one rival. The button's words are the review's own for two rows with one SKU (`problemsOf`'s `ask`), which the
+ * review no longer hands over once the row is left out; `reviewParity.test.ts` holds the two to the same words.
+ *
+ * @example leftOutOffer("row-4").rivals // some(["row-4"])
+ */
+export const leftOutOffer = (kept: string): RegionProblem =>
+  RegionProblem.make({
+    kind: "clash",
+    column: O.some("sku"),
+    ask: O.some("Type another SKU"),
+    rivals: O.some([kept])
+  })
+
 const toRegionRow = (row: ReviewedRow, decisions: SavedDecisions): ReviewRow => {
   // One of several items on its line is named with the file's word for it ("8 · Feb") in the region's sentences.
   const where = {
@@ -170,9 +185,10 @@ const toRegionRow = (row: ReviewedRow, decisions: SavedDecisions): ReviewRow => 
     }
   )
   const open = A.findFirst(row.problems, (problem) => !O.exists(problem.proposal, (proposal) => proposal.lossless))
-  // The region settles a row with rivals by itself once the row is kept or a rival's SKU was typed. The server is
-  // stricter (only the first kept row wins, and a typed SKU can collide again), so where the two would differ the
-  // problem is handed over without its rivals and stays open until the domain says it is settled.
+  // The region settles a row with rivals by itself once a rival's SKU was typed, and reads a kept row from its
+  // rivals' decisions. The server knows more (a typed SKU can collide again, and it sees every row that shares the
+  // SKU), so on a kept row and beside a typed SKU the problem is handed over without its rivals and stays open until
+  // the domain says it is settled.
   const stricter = O.exists(
     open,
     (open) => hasKeep(decided) || A.some(open.rivals, (id) => R.has(decisionOfRow(decisions, id).edits, "sku"))
@@ -182,11 +198,18 @@ const toRegionRow = (row: ReviewedRow, decisions: SavedDecisions): ReviewRow => 
     cells: row.file,
     // Where the domain counts the row: Cannot import when any problem needs a typed value, however the first reads.
     blocked: row.status === "needs" ? O.some(row.outcome === "cannot") : O.none(),
+    // Left out because another row with its SKU was kept: the review's own sentence, which names the kept row.
+    leftOut: O.flatMap(row.leftOutFor, () => row.reason),
     ...(applied.length === 0 ? {} : { applied }),
-    problem: O.map(open, (open) => ({
-      ...toRegionProblem(open, { withoutRivals: stricter }),
-      reason: O.some(reasonShown(open.message, row.reasons.length))
-    }))
+    problem: O.orElse(
+      O.map(open, (open) => ({
+        ...toRegionProblem(open, { withoutRivals: stricter }),
+        reason: O.some(reasonShown(open.message, row.reasons.length))
+      })),
+      // What such a row still offers (Benjamin, 2026-11-29: "Type another SKU, see row N"): the kept row side by
+      // side, and another SKU, which makes it its own row again. The region does not ask it or count it.
+      () => O.map(row.leftOutFor, leftOutOffer)
+    )
   })
 }
 

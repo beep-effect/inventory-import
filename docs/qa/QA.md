@@ -239,3 +239,77 @@ back; the same file twice; a viewer; 390 wide, dark theme, keyboard only.
 
 Screenshots (in this worktree's `.scratch/shots/`): `508649ce-01-review-after-presses-1440.png`,
 `508649ce-02-result-1440.png`.
+
+## 2026-11-29: a keep is the kept row's decision alone (commit 29aa32a5, the change is its parent a321d8be)
+
+Tested 29aa32a5 on the dev server of this worktree, http://localhost:5174, on a fresh local database (the one found
+there was set aside as `apps/inventory/.wrangler/state.before-qa-29aa32a5`), in the qa agent's own headless browser,
+1440 × 900, as Dana Whitfield (admin, Example Works (test)), then Elena Sokolova (admin, Sample Supply Co. (test)).
+"Use items_messy.csv" each time.
+
+**The sample has no exact copy.** Six pairs of rows share a SKU (4/10, 15/89, 43/148, 56/151, 152/193, 171/195) and
+every pair differs in other values, so "This row is a copy of row N, which was kept. It is left out." was not seen.
+
+**Opening.** "200 rows read"; Needs a decision 24, Cannot import 21, Ready 155, All 200; button "Import 155, skip 45".
+SKU clash group 7 rows, each "SKU YDR-8742 is also on row 10 with different values. Keep one row, or leave one out."
+with "see row 10", "Type another SKU", "Leave out". Keep is inside "see row N": a dialog "Rows 4 and 10" with
+"Keep row 4" and "Keep row 10".
+
+**Each press.**
+
+| Press | Message | Kept row | Rival | Counts (Needs / Cannot / Ready / Left out), button |
+| --- | --- | --- | --- | --- |
+| Keep row 4 | "Row kept, 1 copy left out" | 4: "Kept", "Leave out" | 10: "Left out", "SKU YDR-8742 is also on row 4 with different values. Row 4 was kept, so this row is left out."; no Put back, no button but the row's expander | 22 / 21 / 156 / 1, "Import 156, skip 44" |
+| Ctrl+Z | "Undone: Row kept, 1 copy left out" | 4: "SKU clash", asking again | 10: "SKU clash", asking again | 24 / 21 / 155 / none, "Import 155, skip 45" |
+| Ctrl+Y | "Redone: Row kept, 1 copy left out" | as after Keep | as after Keep | 22 / 21 / 156 / 1 |
+| Leave out row 4 (the kept row) | "1 row left out" | 4: "Left out", "Put back" | 10: "Ready", "Leave out" | 22 / 21 / 156 / 1 |
+| Put back row 4 | "Row put back" | 4: "Kept" | 10: "Left out", the same sentence naming row 4 | 22 / 21 / 156 / 1 |
+| Keep row 43 (rival 148, written "awp-1853", was in the SKU group with a proposal) | "Row kept, 1 copy left out" | 43: "Kept" | 148: "Left out", "SKU AWP-1853 is also on row 43 with different values. Row 43 was kept, so this row is left out."; no button; SKU group 2 to 1 | 20 / 21 / 157 / 2, "Import 157, skip 43" |
+| Keep row 89 (opened from row 15) | "Row kept, 1 copy left out" | 89: "Kept" | 15: "Left out", "SKU AGW-1386 is also on row 89 with different values. Row 89 was kept, so this row is left out." | 18 / 21 / 158 / 3, "Import 158, skip 42" |
+| Undo button ("Undo: Row kept, 1 copy left out"), then Redo | "Undone: ...", "Redone: ..." | both rows "SKU clash" again, then as before | | 20 / 21 / 157 / 2, then 18 / 21 / 158 / 3 |
+| Reload | none | 4, 43, 89 "Kept" | 10, 15, 148 "Left out", same sentences | 18 / 21 / 158 / 3, "Import 158, skip 42"; Undo still offered |
+
+Every set of counts adds up to 200.
+
+**Confirm.** Dialog "Import 158 items?": "42 items won't be imported (Needs a decision 18, Cannot import 21, Left out
+3)", "Kept over a row with the same key 3, Fixed by a rule 17, Unchanged from the file 138" (158). "Download the 42
+rows not imported (CSV)": 42 rows, no empty Reason, rows 10, 15 and 148 carry the sentences above. Result: "Not
+imported 42, Imported 158, Already there 0, All 200"; rows 10, 15, 148 read the same sentence followed by "(Dana
+Whitfield)"; "Download 42 not imported": 42 rows, "Why it was not imported" never empty, the same three sentences.
+Items: "158 items"; the stored YDR-8742, AGW-1386 and AWP-1853 are Oak Cutting Oil, Rubber Bearing 608 and Rubber Zip
+Ties (100), the kept rows. Button 158, Result 158, stored 158: they agree. "Fix 42 not imported" opens Needs a
+decision 21, Cannot import 21, Ready 0, Already there 158; rows 10 and 15 now read "Stored differs ... Keep the stored
+item, or replace it with this row.", row 148 its SKU proposal again.
+
+**Three numbers, second organization, nothing pressed but Confirm.** Items before: "0 items" (Dana's 158 are not
+there). File 200 rows; button "Import 155, skip 45"; Result "Not imported 45, Imported 155, Already there 0, All 200";
+Items "155 items", API 155.
+
+Console: no error and no warning (28 messages). Server log: two "NotSignedIn" for the status request made before a
+session, and one "[vite] (client) [Unhandled error] Error: ResizeObserver loop completed with undelivered
+notifications." at the time of the keep, undo and redo on rows 15/89.
+
+Step 6 values, review just opened. 1440 × 900: page does not scroll true; filled buttons ["Accept for the 2 ticked"];
+words 88, sentences 0; data rows in view 2 (the opening group holds 2); table does not scroll sideways true. 390 × 844:
+page does not scroll true; filled ["Accept for 2"]; table does not scroll sideways true; edges []. Keyboard: Enter on
+"see row 10" opens the dialog, Tab reaches "Keep row 4" then "Keep row 10", Escape closes it with the counts unchanged.
+
+| # | Harm | Steps | Expected | Happened |
+| --- | --- | --- | --- | --- |
+| 1 | The Left out view gives no reason for a rival | Keep row 4, press the view "Left out" | Row 10 with the sentence that names row 4 | Columns are Row, Name, Status, SKU, Category, Unit of measure, Unit cost, Quantity on hand, Vendors, Resolve: "Left out", no Reason column and nothing under Resolve. The sentence is shown only in the view All (and at Confirm) |
+| 2 | "copy" said of a row that is not a copy | Keep row 4 | Words that fit a row with the same SKU and other values | "Row kept, 1 copy left out", while the rival's own reason says "with different values" |
+| 3 | A second keep, or a typed SKU, on a rival cannot be tried | Keep row 43, look at rows 148, 10, 15 | A way to keep the rival too, or to type another SKU on it | The rival has no button but its expander: "see row N", "Type another SKU" and row 148's "Use AWP-1853" are gone. The only ways back are Undo and leaving the kept row out, as intended; whether a typed SKU should stay offered is the person's call |
+| 4 | Put back changes another row without a word | Leave out kept row 4 (row 10 turns "Ready"), Put back row 4 | The message names what happened to row 10 | "Row put back"; row 4 is "Kept" again and row 10 goes from "Ready" to "Left out" unannounced |
+| 5 | The Result does not split what was not imported | Confirm with 3 rivals left out | Named parts with counts (Needs a decision 18, Cannot import 21, Left out 3) | "Not imported 42" alone; the parts are only in the dialog before Confirm. Not known to be new |
+| 6 | An unhandled error in the dev server's log | Keep row 89, Undo, Redo | None | "ResizeObserver loop completed with undelivered notifications." once; nothing on screen went wrong |
+| 7 | More words than the standard allows | Review just opened, 1440 | At most 40 words outside the table | 88 (as in the pass before) |
+
+Noticed, not chased: row 4 has an empty Qty On Hand in the file and its stored item reads "0 L".
+
+Not tested: an exact copy (the sample has none; no file was made by hand); Keep A then Keep B and a value typed on a
+rival of a kept row (the screen offers neither, finding 3); three rows sharing one SKU; the same presses on the commit
+before a321d8be; take back; the same file a second time; a wrong file; a viewer; dark theme; the 390 width beyond the
+measurements; a press while offline or from a second tab.
+
+Screenshots (in the primary clone's `.scratch/shots/`, where the qa browser writes): `29aa32a5-01-review-kept-1440.png`
+(worth keeping), `29aa32a5-02-result-1440.png`, `29aa32a5-03-review-390.png`.
