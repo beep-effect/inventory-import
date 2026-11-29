@@ -200,8 +200,14 @@ request that added this sentence changes this file only, so its own run is the f
 | Fallow audit | "What the change is"; the audit and the security candidates skipped | 24 s |
 | `rest` | the root laws alone, as on #198 | 2 min 12 s |
 
-Seen for a documents-only change. Not seen yet: a code change that reaches some jobs and not others (SPEC's
-`@inventory/ui` and tooling runs), and a red part with a `goals/` change. Those are step 7.
+**A tooling change, read from another session's pull request**, #201, which changes files under
+`packages/tooling/tool/cli` only ([run 46305016277](https://github.com/kriegcloud/inventory-import/actions/runs/46305016277),
+green): `rest` and `slow` ran their work (the CLI has a `test:slow`), and `web`, the proofs' three parts, `reason`
+and `two-reviewers` skipped theirs. That is what `check profile` says for one law of the CLI in its tests. Two
+other pull requests, #203 and #178, ran every job in the same hour; what each changed was not read.
+
+Not seen yet: a change to `@inventory/ui` alone, which should skip `reason` only, and a red part with a `goals/`
+change. Those are what is left of step 7.
 
 - **`web`, `slow`, the proofs' three parts and `reason`** skip their work on `run != 'false'`, where step 4 had
   `documents != 'true'`. `run=false` covers both: documents only, and a code change that reaches nothing the job
