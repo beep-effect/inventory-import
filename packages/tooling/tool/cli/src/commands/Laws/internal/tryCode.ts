@@ -45,7 +45,10 @@ export const child: {
 /** The `name` of a node (an identifier's), or "" when it has none. */
 export const nameOf = (node: Node): string => O.getOrElse(O.liftPredicate(node["name"], P.isString), () => "")
 /** Whether a node is of one of these types. */
-export const typeIs = (node: Node, ...types: ReadonlyArray<string>): boolean => A.contains(types, node.type)
+export const typeIs: {
+  (types: ReadonlyArray<string>): (node: Node) => boolean
+  (node: Node, types: ReadonlyArray<string>): boolean
+} = dual(2, (node: Node, types: ReadonlyArray<string>): boolean => A.contains(types, node.type))
 /** A node's children, each node of its fields, its parent left out. */
 export const children = (node: Node): ReadonlyArray<Node> =>
   A.flatMap(R.toEntries(node), ([key, value]) =>
