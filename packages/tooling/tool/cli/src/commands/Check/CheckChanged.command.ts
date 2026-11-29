@@ -6,14 +6,13 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import { ChangedCheckInput, CheckPackage, TurboPackages, changedCheckPlan } from "./CheckChanged.schema.ts"
 import { rootLaws } from "./CheckLaws.command.ts"
 import { installChanged } from "./CheckProfile.schema.ts"
@@ -47,27 +46,12 @@ export const checkChanged = Effect.fn("Check.changed")(function* (
   const selected = yield* S.decodeEffect(S.fromJsonString(TurboPackages))(listed.stdout).pipe(
     Effect.mapError((cause) => RepoError.make({ path: "turbo ls", message: cause.message }))
   )
-  const diff = yield* repo.run("git", ["diff", "--name-only", "-z", base, "--"])
-  const untracked = yield* repo.run("git", ["ls-files", "--others", "--exclude-standard", "-z"])
-  if (diff.code !== 0 || untracked.code !== 0)
-    return yield* RepoError.make({
-      path: "git",
-      message: `Cannot read changed files: ${diff.stderr}${untracked.stderr}`
-    })
-  const globalChange = installChanged(Str.split("\0")(`${diff.stdout}${untracked.stdout}`))
+  const changedFiles = yield* changedSince(base)
+  const globalChange = installChanged(changedFiles)
   const rootTasks = yield* rootLaws()
-  const workspaces = yield* repo.workspaces
-  const packages = A.flatMap(workspaces, ({ manifest }) =>
-    A.map(O.toArray(O.fromUndefinedOr(manifest.name)), (name) =>
-      CheckPackage.make({
-        name,
-        scripts: R.keys(manifest.scripts),
-        dependencies: A.flatMap(
-          [manifest.dependencies, manifest.devDependencies, manifest.peerDependencies],
-          (dependencies) => A.flatMap(O.toArray(O.fromUndefinedOr(dependencies)), R.keys)
-        )
-      })
-    )
+  const workspaces = yield* workspacePackages()
+  const packages = A.map(workspaces, ({ name, scripts, dependencies }) =>
+    CheckPackage.make({ name, scripts, dependencies })
   )
   const plan = changedCheckPlan(
     ChangedCheckInput.make({
