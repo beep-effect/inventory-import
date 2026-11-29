@@ -28,6 +28,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import { D1 } from "@beep/d1/D1"
+import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { auditLine, lineOf } from "./internal/auditLine.ts"
 import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
@@ -130,7 +131,9 @@ export const SuggestionStoreD1 = Layer.effect(
       }, Effect.orDie)
     )
 
-    const store: SuggestionStoreShape["store"] = Effect.fn("Suggestions.store")(function* (write: StoreSuggestions) {
+    const store: SuggestionStoreShape["store"] = Effect.fn("Suggestions.store")(function* (
+      write: StoreSuggestions
+    ): Effect.fn.Return<ReadonlyArray<Suggestion>, D1Error> {
       const audit = lineOf(write.audit)
       // One batch: the audit line and every suggestion land together or not at all.
       const answers = yield* batch([

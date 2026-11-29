@@ -9,6 +9,7 @@ import { AssistantLog } from "@inventory/catalog-domain/Assistant/AssistantLog.p
 import type { AssistantLogShape } from "@inventory/catalog-domain/Assistant/AssistantLog.port"
 import * as SqlClient from "effect/sql/SqlClient"
 import { D1 } from "@beep/d1/D1"
+import type { D1Error } from "@beep/d1/D1Error"
 import { auditLine, lineOf } from "./internal/auditLine.ts"
 import { Activity } from "@inventory/kernel/Activity"
 
@@ -19,7 +20,9 @@ export const AssistantLogD1 = Layer.effect(
     const sql = yield* SqlClient.SqlClient
     const { run } = yield* D1
     const line = auditLine(sql)
-    const record: AssistantLogShape["record"] = Effect.fn("TableAssistant.item")(function* (activity: Activity) {
+    const record: AssistantLogShape["record"] = Effect.fn("TableAssistant.item")(function* (
+      activity: Activity
+    ): Effect.fn.Return<void, D1Error> {
       yield* run(line(lineOf(activity)))
     }, Effect.orDie)
     return AssistantLog.of({ record })

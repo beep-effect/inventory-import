@@ -16,6 +16,7 @@ import {
   ItemPage,
   ItemQuery
 } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
 import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
@@ -449,7 +450,9 @@ export const ItemStoreD1 = Layer.effect(
     }
 
     // A filter is read by its column's variant, never by the variant the request claims for it.
-    const condition = Effect.fn("Items.condition")(function* (filter: ItemFilter) {
+    const condition = Effect.fn("Items.condition")(function* (
+      filter: ItemFilter
+    ): Effect.fn.Return<O.Option<Statement.Fragment>, never> {
       const stored = sql(filterColumns[filter.id])
       // The cost is exact text in the table and a number in a comparison.
       const column = filter.id === "unitCost" ? sql`CAST(${stored} AS REAL)` : sql`${stored}`
@@ -559,7 +562,9 @@ export const ItemStoreD1 = Layer.effect(
       }, Effect.orDie)
     )
 
-    const facets: ItemStoreShape["facets"] = Effect.fn("Items.facets")(function* (organizationId: OrganizationId) {
+    const facets: ItemStoreShape["facets"] = Effect.fn("Items.facets")(function* (
+      organizationId: OrganizationId
+    ): Effect.fn.Return<ItemFacets, D1Error> {
       const [category, uom, isActive, lotTracked, summaries] = yield* batch([
         countsOf("category")(organizationId),
         countsOf("uom")(organizationId),
@@ -588,8 +593,8 @@ export const ItemStoreD1 = Layer.effect(
       execute: ({ org, id }) => sql`SELECT ${itemColumns(sql)} FROM item WHERE organizationId = ${org} AND id = ${id}`
     })
     // The edit's stocking as the two columns that store it: the active bit, and the discontinued day or NULL.
-    const activeBit = (edit: (typeof ItemEdit)["Encoded"]): number => (Stocking.guards.active(edit.stocking) ? 1 : 0)
-    const discontinuedDay = (edit: (typeof ItemEdit)["Encoded"]): string | null =>
+    const activeBit = (edit: ItemEdit.Encoded): number => (Stocking.guards.active(edit.stocking) ? 1 : 0)
+    const discontinuedDay = (edit: ItemEdit.Encoded): string | null =>
       Stocking.guards.discontinued(edit.stocking) ? edit.stocking.on : null
     // True while the item is at the revision the edit was made on and holds something other than the edit says.
     const editable = (r: EditRequest.Encoded) => sql`EXISTS (SELECT 1 FROM item

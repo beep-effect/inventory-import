@@ -38,8 +38,10 @@ import type { Upload } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as SqlClient from "effect/sql/SqlClient"
 import { D1 } from "@beep/d1/D1"
+import type { D1Shape } from "@beep/d1/D1"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import { Member } from "@inventory/kernel/Member"
+import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { storedItem } from "./internal/itemRow.ts"
 import { columnsOf } from "./internal/importColumns.ts"
 import { confirmOf } from "./internal/importConfirm.ts"
@@ -289,8 +291,8 @@ const shared = {
 /** What a part of the store is handed: the shared schemas and the layer's clients. */
 export type ImportStoreKit = typeof shared & {
   readonly sql: SqlClient.SqlClient
-  readonly batch: D1["Service"]["batch"]
-  readonly run: D1["Service"]["run"]
+  readonly batch: D1Shape["batch"]
+  readonly run: D1Shape["run"]
   readonly random: SecureRandom.SecureRandom["Service"]
 }
 
@@ -365,7 +367,7 @@ export const ImportStoreD1 = Layer.effect(
     const createdRows: ImportStoreShape["createdRows"] = columns.createdRows
     const changes: ImportStoreShape["changes"] = Effect.fn("Imports.changes")(function* (
       organizationId: OrganizationId
-    ) {
+    ): Effect.fn.Return<ReadonlyArray<ChangeRecord>, never> {
       const rows = yield* findChanges(organizationId).pipe(Effect.orDie)
       return A.map(rows, (row): ChangeRecord =>
         ChangeRecord.make({
@@ -405,7 +407,9 @@ export const ImportStoreD1 = Layer.effect(
         return A.map(rows, storedOutcome)
       })
     )
-    const items: ImportStoreShape["items"] = Effect.fn("Imports.items")(function* (organizationId: OrganizationId) {
+    const items: ImportStoreShape["items"] = Effect.fn("Imports.items")(function* (
+      organizationId: OrganizationId
+    ): Effect.fn.Return<ReadonlyArray<StoredItem>, never> {
       return yield* findItems(organizationId).pipe(Effect.map(A.map(storedItem)), Effect.orDie)
     })
 
