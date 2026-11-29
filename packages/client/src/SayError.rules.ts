@@ -199,7 +199,10 @@ export const sayError: {
   })
 })
 
-const said = (title: string, sentence: string): Said => ({ title, sentence, problems: [] })
+const said: {
+  (sentence: string): (title: string) => Said
+  (title: string, sentence: string): Said
+} = dual(2, (title: string, sentence: string): Said => ({ title, sentence, problems: [] }))
 
 /** The words a failure has of its own, and none for one that would read "Something went wrong". */
 const worded: {
