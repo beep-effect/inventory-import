@@ -45,6 +45,7 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { rulesRead } from "@inventory/catalog-model/Assistant/TableView.rules"
 import { maxPrompt } from "@inventory/catalog-contract/Assistant/View.read"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 /** What a submitted table request says after its surrounding spaces are removed. */
 const TablePrompt = S.Trim.check(S.isMinLength(1)).annotate({
   description: "Words asking for a table view, with no surrounding spaces"
@@ -235,7 +236,8 @@ interface Asked {
 
 /** One request to the assistant, sent once: a model's answer is not asked for twice. */
 const askAssistant = apiRuntime.fn<Asked>()((asked: Asked) =>
-  catalogApi.ask((api) => api.assistant.view({ payload: asked }))
+  // The person's words, as typed: their bounds are checked as the request is encoded, as before.
+  catalogApi.ask((api) => api.assistant.view({ payload: ViewRequest.make(asked, { disableChecks: true }) }))
 )
 
 /** Where one table's conversation ends now: a new value when it has a new last line. */

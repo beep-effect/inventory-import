@@ -1,9 +1,17 @@
 /**
  * Which decisions a re-match of a column takes back (Benjamin, 2026-11-20: "Server refuses, says so" for an accept, an
  * undone fix, and for a SKU re-match a Replace, a Keep-stored and a keep-one-of-two; "Refuse if it changes the row" for
- * a Replace or a Keep-stored across a re-match of another column). The one thing not to break: the match, the save and
- * the confirm judge every decision by these functions, so a decision a match dropped is never applied by a save or a
- * confirm that was on its way, and the two stores agree.
+ * a Replace or a Keep-stored across a re-match of another column; 2026-11-29, "Out of force, named", for the parts of
+ * a group in force). The model's reader is `outOfForce`: from the columns at each matching (`columnsAtOf`, folded from
+ * the import's events) and every decision with the matching it was made on, the parts each match put out of force and
+ * what each row then reads as. The screen and the projection that writes the decisions both call it; it asks `review`
+ * whether a comparison changed, and judges no row itself.
+ *
+ * The rest reads the draft's revisions and stored moves, for the D1 store's one optimistic write and the in-memory
+ * twin's copy of it (the match, the save and the confirm judge every decision by these functions, so a decision a
+ * match dropped is never applied by a save or a confirm that was on its way, and the two stores agree), and the tries
+ * that write is worked out again across. The handler, both stores and the app's slow tests read them; they go with
+ * that write. The two readers share `judgeRow` and one judgement of a comparison (`changedComparisons`).
  *
  * @packageDocumentation
  */
@@ -14,18 +22,26 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import type { StagedHead, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
+import { StagedHead, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ColumnMove, MappingChoice, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SavedDecisions, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { RowDecisionFlags, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ImportEvent } from "./events/ImportEvent.union.ts"
+import { applyPatch, Part, Patch as GroupPatch } from "../Review/ReviewFold.rules.ts"
+import { Change } from "../values/Change.value.ts"
+import { MatchingColumns } from "./values/ColumnsAt.value.ts"
+import type { ColumnsAt } from "./values/ColumnsAt.value.ts"
+import { columnRead, ColumnsText } from "./values/FieldColumns.value.ts"
+import { OutOfForce } from "./values/OutOfForce.value.ts"
+import { TakenBack } from "./values/TakenBack.value.ts"
 import { hasKeep, isLeftOut, placeLeftOut, placeOpen } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { StoredChoice, storedUndecided } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
@@ -47,7 +63,7 @@ export const columnsOf = (input: {
   readonly head: StagedHead
   readonly choices: ReadonlyArray<MappingChoice>
 }): ((field: Field) => O.Option<number>) => {
-  const mapping = matchColumns({ table: { ...input.head, rows: [] }, choices: input.choices })
+  const mapping = matchColumns({ table: StagedTable.make({ ...input.head, rows: [] }), choices: input.choices })
   return (field) =>
     O.map(
       O.flatMap(
@@ -107,7 +123,8 @@ export const movesOfMatch = (input: {
   const unkept = matchedUnkept({ choices: input.before, moves: input.kept })
   return A.map(
     A.filter(fields, (field) => !sameColumn(was(field), now(field))),
-    (field): ColumnMove => ({ field, at: input.at, was: was(field), column: now(field), knownFrom: unkept(field) })
+    (field): ColumnMove =>
+      ColumnMove.make({ field, at: input.at, was: was(field), column: now(field), knownFrom: unkept(field) })
   )
 }
 
@@ -219,13 +236,13 @@ const judgeRow = (input: {
       : A.findFirst(otherFields, (field) => stale(field) && input.changed(field))
   const twin = skuMoved && hasKeep(decision)
   const taken: ReadonlyArray<StaleAccept> = [
-    ...A.map(A.filter(decision.accepted, stale), (field) => ({ rowId, field, kind: "accept" as const })),
-    ...A.map(A.filter(decision.reverted, stale), (field) => ({ rowId, field, kind: "undo" as const })),
+    ...A.map(A.filter(decision.accepted, stale), (field) => StaleAccept.make({ rowId, field, kind: "accept" })),
+    ...A.map(A.filter(decision.reverted, stale), (field) => StaleAccept.make({ rowId, field, kind: "undo" })),
     ...O.match(storedBy, {
       onNone: A.empty,
-      onSome: (field) => [{ rowId, field, kind: "stored" as const }]
+      onSome: (field) => [StaleAccept.make({ rowId, field, kind: "stored" })]
     }),
-    ...(twin ? [{ rowId, field: "sku", kind: "twin" as const }] : [])
+    ...(twin ? [StaleAccept.make({ rowId, field: "sku", kind: "twin" })] : [])
   ]
   return {
     decision: {
@@ -373,8 +390,30 @@ export const comparisonsChanged = (input: {
   readonly itemsOf: ItemsOfRow
   readonly questions: ReadonlyArray<ComparisonQuestion>
 }): ReadonlyArray<ComparisonChanged> => {
-  const now = columnsOf({ head: input.table, choices: input.choices })
-  const then = columnAt({ choices: input.choices, moves: input.moves, now })
+  const now = columnsOf({ head: StagedHead.make(input.table), choices: input.choices })
+  return changedComparisons({ ...input, now, then: columnAt({ choices: input.choices, moves: input.moves, now }) })
+}
+
+/** What a comparison with the stored items is worked out from: the file, and what the review reads beside it. */
+type ComparedWith = {
+  readonly table: StagedTable
+  readonly storedItems: ReadonlyArray<ItemFields>
+  readonly createdIds: ReadonlyArray<string>
+  readonly suggestions: ReadonlyArray<Suggestion>
+  readonly itemsOf: ItemsOfRow
+}
+
+// The one judgement of a comparison, whichever way the columns are known: `choices` and `now` say what every field
+// reads after the match, `then` the column a field read on a past revision or matching (none when it is not known).
+const changedComparisons = (
+  input: ComparedWith & {
+    readonly choices: ReadonlyArray<MappingChoice>
+    readonly now: (field: Field) => O.Option<number>
+    readonly then: (field: Field, made: number) => O.Option<O.Option<number>>
+    readonly questions: ReadonlyArray<ComparisonQuestion>
+  }
+): ReadonlyArray<ComparisonChanged> => {
+  const { now, then } = input
   const read = A.map(input.questions, (question) => ({
     question,
     moved: A.filter(
@@ -419,15 +458,17 @@ export const comparisonsChanged = (input: {
   }
   // Every field on the column it reads now, but those pinned to the column they read then.
   const pinned = (pins: ReadonlyArray<Pin>): ReadonlyArray<MappingChoice> =>
-    A.map(fields, (field): MappingChoice => ({
-      field,
-      column: O.match(
-        A.findFirst(pins, (pin) => pin.field === field),
-        { onNone: () => now(field), onSome: (pin) => pin.column }
-      ),
-      by: "person",
-      at: 0
-    }))
+    A.map(fields, (field): MappingChoice =>
+      MappingChoice.make({
+        field,
+        column: O.match(
+          A.findFirst(pins, (pin) => pin.field === field),
+          { onNone: () => now(field), onSome: (pin) => pin.column }
+        ),
+        by: "person",
+        at: 0
+      })
+    )
   const nowComparison = comparisonOf(
     input.choices,
     R.fromEntries(A.map(asked, ({ question }) => [question.rowId, question.now] as const))
@@ -474,6 +515,397 @@ export const comparisonsChanged = (input: {
   )
   return [...unknown, ...named]
 }
+
+/**
+ * Every matching of an import, read from its events: the staging's columns as matching 0, then each match's columns
+ * with its matching and change. Each text is read by the one encoder of `Columns` (`ColumnsText`); a text it does not
+ * read fails the read, so no column is guessed.
+ *
+ * @example columnsAtOf([staged, matched]) // [{ matching: 0, change: 0, columns }, { matching: 1, change: 4, columns }]
+ * @category rules
+ * @since 0.0.0
+ */
+export const columnsAtOf = Effect.fn("columnsAtOf")(function* (
+  events: ReadonlyArray<ImportEvent>
+): Effect.fn.Return<ColumnsAt, S.SchemaError> {
+  const said = A.flatMap(events, (event) =>
+    ImportEvent.guards.ImportStaged(event)
+      ? [{ matching: 0, change: 0, text: event.columns }]
+      : ImportEvent.guards.ColumnMatched(event)
+        ? [{ matching: event.matching, change: event.change, text: event.columns }]
+        : []
+  )
+  const read = yield* Effect.forEach(
+    said,
+    ({ matching, change, text }) =>
+      Effect.map(S.decodeEffect(ColumnsText)(text), (columns) => MatchingColumns.make({ matching, change, columns })),
+    { concurrency: 1 }
+  )
+  // A staging starts the list again: the import's columns before it are no columns of this file.
+  return A.reduce(read, A.empty<MatchingColumns>(), (list, entry) =>
+    entry.matching === 0 ? [entry] : [...list, entry]
+  )
+})
+
+// Every decision of one import's review with the matching it was made on: each row's own decision and every act on a
+// group, as their instances hold them. A decision is made whole on one matching (an act is taken only on the matching
+// now, or refused `MatchedSince`), so each part of it was made on that matching and none needs a number of its own.
+const matchingMadeOn = S.Int.check(S.isGreaterThanOrEqualTo(0))
+
+/**
+ * **Details**
+ *
+ * `own`: each decided row's own decision, the change that recorded it and the matching it was made on. `groups`: every
+ * act on a group, its change, the change that took it back (0 while it is in force), the matching it was made on and
+ * its rows split by the exact patch each got.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class DecisionsMade extends S.Opaque<DecisionsMade, { readonly brand: unique symbol }>()(
+  S.Struct({
+    own: S.Record(
+      S.String,
+      S.Struct({
+        change: Change.pipe(S.annotateKey({ description: "The change that recorded the decision" })),
+        madeOn: matchingMadeOn.pipe(S.annotateKey({ description: "The import's matching it was made on" })),
+        decision: RowDecision.pipe(S.annotateKey({ description: "The row's own decision, as its instance holds it" }))
+      }).annotate({ description: "One row's own decision and the matching it was made on" })
+    ).pipe(S.annotateKey({ description: "Each decided row's own decision, by row id" })),
+    groups: S.Array(
+      S.Struct({
+        change: Change.pipe(S.annotateKey({ description: "The group act's own change" })),
+        undoneAt: Change.pipe(S.annotateKey({ description: "The change that took it back; 0 while it is in force" })),
+        madeOn: matchingMadeOn.pipe(S.annotateKey({ description: "The import's matching it was made on" })),
+        parts: S.Array(Part.pipe(S.annotateKey({ description: "Some rows and their one patch" }))).pipe(
+          S.annotateKey({ description: "The group's rows, split by the exact patch each got" })
+        )
+      }).annotate({ description: "One act on a group and the matching it was made on" })
+    ).pipe(S.annotateKey({ description: "Every act on a group of the import, in any order" }))
+  }).annotate({ description: "Every decision of one import's review, with the matching it was made on" })
+) {}
+/**
+ * The encoded side of `DecisionsMade`: the same fields, each decision and patch encoded.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace DecisionsMade {
+  export interface Encoded {
+    readonly own: {
+      readonly [row: string]: {
+        readonly change: number
+        readonly madeOn: number
+        readonly decision: RowDecisionFlags.Encoded
+      }
+    }
+    readonly groups: ReadonlyArray<{
+      readonly change: number
+      readonly undoneAt: number
+      readonly madeOn: number
+      readonly parts: ReadonlyArray<{
+        readonly patch:
+          | { readonly kind: "accept"; readonly column: string; readonly lift: boolean }
+          | { readonly kind: "edit"; readonly column: string; readonly value: string }
+          | { readonly kind: "leaveOut" }
+          | { readonly kind: "keep" }
+          | { readonly kind: "putBack" }
+          | { readonly kind: "revert"; readonly column: string }
+          | { readonly kind: "stored"; readonly choice: "keep" | "replace" }
+        readonly rows: ReadonlyArray<string>
+      }>
+    }>
+  }
+}
+/**
+ * One row's own decision, as `DecisionsMade` holds it.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type OwnMade = DecisionsMade["own"][string]
+/**
+ * One act on a group, as `DecisionsMade` holds it.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type GroupMade = DecisionsMade["groups"][number]
+
+// Every field on the column it reads under these columns, as a person's choice: what the review is asked with.
+const choicesOf = (read: (field: Field) => O.Option<number>): ReadonlyArray<MappingChoice> =>
+  A.map(fields, (field): MappingChoice => MappingChoice.make({ field, column: read(field), by: "person", at: 0 }))
+
+// One part an act on a group laid on one row, and that act.
+type Laid = { readonly group: GroupMade; readonly patch: GroupPatch }
+// One row's decisions as they stand while the matches are read: its own, and each group part laid over it, oldest
+// first, each without what an earlier match took back.
+type RowMade = { readonly own: O.Option<OwnMade>; readonly laid: ReadonlyArray<Laid> }
+
+const byChange = Order.mapInput(Order.Number, (group: GroupMade) => group.change)
+const byMatching = Order.mapInput(Order.Number, (entry: MatchingColumns) => entry.matching)
+
+// Each row's own decision and the parts of every group laid over it: a group whose change is not after the row's own
+// decision is not laid over it, as the fold reads it. Groups taken back are kept: one may have been in force when a
+// match landed.
+const rowsMade = (made: DecisionsMade): Readonly<Record<string, RowMade>> => {
+  // Each row a part names once, in the order the groups were decided and their parts listed.
+  const laid = A.groupBy(
+    A.flatMap(A.sort(made.groups, byChange), (group: GroupMade) =>
+      A.flatMap(group.parts, (part) =>
+        A.filterMap(A.fromIterable(HashSet.fromIterable(part.rows)), (row) =>
+          O.exists(R.get(made.own, row), (own) => group.change <= own.change)
+            ? Result.failVoid
+            : Result.succeed({ row, part: { group, patch: part.patch } })
+        )
+      )
+    ),
+    ({ row }) => row
+  )
+  const partsOf = (row: string): ReadonlyArray<Laid> =>
+    O.match(R.get(laid, row), { onNone: A.empty, onSome: A.map(({ part }) => part) })
+  const ownRows = R.map(made.own, (own, row): RowMade => ({ own: O.some(own), laid: partsOf(row) }))
+  const groupRows = R.map(
+    R.filter(laid, (_parts, row) => !R.has(made.own, row)),
+    (_parts, row): RowMade => ({ own: O.none(), laid: partsOf(row) })
+  )
+  return { ...ownRows, ...groupRows }
+}
+
+// What a row reads as through these sources: its own decision, then each part laid, in order. None: nothing said.
+const readThrough = (own: O.Option<RowDecision>, laid: ReadonlyArray<Laid>): O.Option<RowDecision> =>
+  A.reduce(laid, own, (decision, part) => O.some(applyPatch(decision, part.patch)))
+
+const fieldNamed = (name: string): O.Option<Field> => A.findFirst(fields, (field) => field === name)
+
+// What a match takes from one group part by its columns alone: an accept or an undone fix of a field it moved, and a
+// Replace, a Keep-stored or a keep that rests on the SKU when it moved the SKU.
+const partTaken = (patch: GroupPatch, moved: (field: string) => boolean): O.Option<readonly [Field, TakenBackKind]> =>
+  GroupPatch.match(patch, {
+    accept: ({ column }) =>
+      moved(column) ? O.map(fieldNamed(column), (field) => [field, "accept"] as const) : O.none(),
+    revert: ({ column }) => (moved(column) ? O.map(fieldNamed(column), (field) => [field, "undo"] as const) : O.none()),
+    stored: () => (moved("sku") ? O.some(["sku", "stored"] as const) : O.none()),
+    keep: () => (moved("sku") ? O.some(["sku", "twin"] as const) : O.none()),
+    edit: () => O.none(),
+    leaveOut: () => O.none(),
+    putBack: () => O.none()
+  })
+
+// One match read over every row: the columns before it and after it, the decisions as they stood, and what it took.
+const atMatch = (
+  input: ComparedWith & {
+    readonly before: MatchingColumns
+    readonly after: MatchingColumns
+    readonly rows: Readonly<Record<string, RowMade>>
+  }
+): { readonly rows: Readonly<Record<string, RowMade>>; readonly taken: ReadonlyArray<TakenBack> } => {
+  const { before, after } = input
+  const columnCount = input.table.columns.length
+  const was = (field: Field) => columnRead(before.columns, { field, columnCount })
+  const now = (field: Field) => columnRead(after.columns, { field, columnCount })
+  const moved = A.filter(fields, (field) => !sameColumn(was(field), now(field)))
+  if (A.isReadonlyArrayEmpty(moved) || after.matching <= before.matching) return { rows: input.rows, taken: [] }
+  const movedNames = HashSet.fromIterable<string>(moved)
+  const isMoved = (field: string): boolean => HashSet.has(movedNames, field)
+  const others = A.filter(moved, (field) => field !== "sku")
+  // Only what was made before the match and stood when it landed is judged by it.
+  const ownJudged = (own: OwnMade): boolean => own.madeOn < after.matching
+  const groupJudged = (group: GroupMade): boolean =>
+    group.madeOn < after.matching &&
+    group.change < after.change &&
+    (group.undoneAt === 0 || group.undoneAt > after.change)
+  const taken = (rowId: string, field: Field, kind: TakenBackKind, group: O.Option<number>): TakenBack =>
+    TakenBack.make({ rowId, field, kind, matching: after.matching, group })
+
+  // First what the moved columns take alone, from the row's own decision and from each group part.
+  const byColumns = R.map(input.rows, (row, rowId) => {
+    const own = O.map(
+      O.filter(row.own, ownJudged),
+      (own) => [own, judgeRow({ rowId, decision: own.decision, stale: isMoved, changed: () => false })] as const
+    )
+    const parts = A.map(row.laid, (part) => ({
+      part,
+      taken: groupJudged(part.group) ? partTaken(part.patch, isMoved) : O.none()
+    }))
+    const judgedLaid = A.filter(row.laid, (part) => groupJudged(part.group))
+    return {
+      row: {
+        own: O.match(own, {
+          onNone: () => row.own,
+          onSome: ([made, judged]) => O.some({ ...made, decision: judged.decision })
+        }),
+        laid: A.filterMap(parts, ({ part, taken }) => (O.isSome(taken) ? Result.failVoid : Result.succeed(part)))
+      },
+      taken: [
+        ...A.flatMap(A.fromOption(own), ([, judged]) =>
+          A.getSomes(
+            A.map(judged.taken, (one) =>
+              O.map(fieldNamed(one.field), (field) => taken(rowId, field, one.kind, O.none()))
+            )
+          )
+        ),
+        ...A.getSomes(
+          A.map(parts, ({ part, taken: one }) =>
+            O.map(one, ([field, kind]) => taken(rowId, field, kind, O.some(part.group.change)))
+          )
+        )
+      ],
+      // What the row read as when the match landed, from what stood then.
+      then: readThrough(
+        O.map(O.filter(row.own, ownJudged), (own) => own.decision),
+        judgedLaid
+      )
+    }
+  })
+
+  // Then a Replace or Keep-stored the SKU's move did not take: taken back where the row's comparison with its stored
+  // item changed because another field moved (Benjamin, 2026-11-20, "Refuse if it changes the row").
+  const storedJudged = (row: RowMade): boolean =>
+    O.exists(O.filter(row.own, ownJudged), (own) => !StoredChoice.guards.undecided(own.decision.stored)) ||
+    A.some(row.laid, (part) => groupJudged(part.group) && GroupPatch.guards.stored(part.patch))
+  const questions =
+    isMoved("sku") || A.isReadonlyArrayEmpty(others)
+      ? []
+      : A.flatMap(R.toEntries(byColumns), ([rowId, judged]): ReadonlyArray<ComparisonQuestion> =>
+          // A row with a Replace or Keep-stored judged has a decision judged, so it reads as one on both sides.
+          storedJudged(judged.row)
+            ? A.fromOption(
+                O.zipWith(
+                  judged.then,
+                  readThrough(
+                    O.map(O.filter(judged.row.own, ownJudged), (own) => own.decision),
+                    A.filter(judged.row.laid, (part) => groupJudged(part.group))
+                  ),
+                  (then, now): ComparisonQuestion => ({
+                    rowId,
+                    fields: A.map(others, (field) => ({ field, made: before.matching })),
+                    decided: before.matching,
+                    then,
+                    now
+                  })
+                )
+              )
+            : []
+        )
+  const changed: Readonly<Record<string, Field>> = A.isReadonlyArrayEmpty(questions)
+    ? {}
+    : R.fromEntries(
+        A.map(
+          changedComparisons({
+            ...input,
+            choices: choicesOf(now),
+            now,
+            then: (field) => O.some(was(field)),
+            questions
+          }),
+          (row) => [row.rowId, row.field] as const
+        )
+      )
+  const judged = R.map(byColumns, (judged, rowId) =>
+    O.match(R.get(changed, rowId), {
+      onNone: () => judged,
+      onSome: (field) => ({
+        row: {
+          own: O.map(judged.row.own, (own) =>
+            ownJudged(own) ? { ...own, decision: { ...own.decision, stored: storedUndecided } } : own
+          ),
+          laid: A.filter(judged.row.laid, (part) => !(groupJudged(part.group) && GroupPatch.guards.stored(part.patch)))
+        },
+        taken: [
+          ...judged.taken,
+          ...A.flatMap(A.fromOption(O.filter(judged.row.own, ownJudged)), (own) =>
+            StoredChoice.guards.undecided(own.decision.stored) ? [] : [taken(rowId, field, "stored", O.none())]
+          ),
+          ...A.filterMap(judged.row.laid, (part) =>
+            groupJudged(part.group) && GroupPatch.guards.stored(part.patch)
+              ? Result.succeed(taken(rowId, field, "stored", O.some(part.group.change)))
+              : Result.failVoid
+          )
+        ],
+        then: judged.then
+      })
+    })
+  )
+  return { rows: R.map(judged, ({ row }) => row), taken: A.flatMap(R.values(judged), ({ taken }) => taken) }
+}
+
+/**
+ * **Details**
+ *
+ * What the matches of one import put out of force, read from the columns at each matching (`columnsAt`, as
+ * `columnsAtOf` folds them from the import's events), every decision with the matching it was made on (`made`), and the
+ * file with what its review compares against (the stored items, the import's created rows and its suggestions). Each
+ * match is read in turn, against the decisions that stood when it landed and were made before it, so a part taken back
+ * stays taken back whatever a later match does. A match takes back, from a row's own decision and from each part a
+ * group in force laid on the row alike (Benjamin, 2026-11-20 for a row's own; 2026-11-29, "Out of force, named", for a
+ * group's, whose other parts stand):
+ *
+ * - an accept or an undone fix of a field whose column it moved ("accept", "undo");
+ * - a Replace or a Keep-stored, and a keep of one of two, when it moved the SKU ("stored" and "twin", field "sku"); a
+ *   row's own keep leaves it open again, a row left out stays left out;
+ * - a Replace or a Keep-stored when it moved another field and the row's comparison with its stored item changed
+ *   ("stored", that field), asked of the file's review as `comparisonsChanged` asks it: no row is judged here.
+ *
+ * Never a `decide` and never a second review: the screen and the projection that writes each row's decision both read
+ * it. `reads` is what each row then reads as; `takenBack` names every part, oldest match first.
+ *
+ * **Gotchas**
+ *
+ * It reads the decisions that stand now: a row's own decision replaced since a match is not there to be judged, so what
+ * one match took back is read when it lands, of the decisions then.
+ *
+ * @example
+ * // Unit cost matched again at matching 2; row 55 accepted its proposal on matching 1.
+ * outOfForce({ columnsAt, made, table, storedItems, createdIds: [], suggestions: [], itemsOf: itemsOfRow }).takenBack
+ * // [{ rowId: "row-55", field: "unitCost", kind: "accept", matching: 2, group: O.none() }]
+ * @category rules
+ * @since 0.0.0
+ */
+export const outOfForce = (
+  input: ComparedWith & { readonly columnsAt: ColumnsAt; readonly made: DecisionsMade }
+): OutOfForce => {
+  const matchings = A.sort(input.columnsAt, byMatching)
+  const read = A.reduce(
+    A.zip(matchings, A.drop(matchings, 1)),
+    { rows: rowsMade(input.made), taken: A.empty<TakenBack>() },
+    (sofar, [before, after]) => {
+      const one = atMatch({ ...input, before, after, rows: sofar.rows })
+      return { rows: one.rows, taken: [...sofar.taken, ...one.taken] }
+    }
+  )
+  const reads = R.filterMap(read.rows, (row) =>
+    O.match(
+      readThrough(
+        O.map(row.own, (own) => own.decision),
+        A.filter(row.laid, (part) => part.group.undoneAt === 0)
+      ),
+      { onNone: () => Result.failVoid, onSome: Result.succeed }
+    )
+  )
+  return OutOfForce.make({ reads, takenBack: read.taken })
+}
+
+/**
+ * What one match took back, as `takenBackOfMatch` names it: each part of that matching by row, field and kind, a part
+ * that several of a row's decisions held named once.
+ *
+ * @example takenBackOfMatch({ revision, by, matched, reads, savedAt, notApplied: takenBackAt(found, 2) })
+ * @category rules
+ * @since 0.0.0
+ */
+export const takenBackAt: {
+  (matching: number): (found: OutOfForce) => ReadonlyArray<StaleAccept>
+  (found: OutOfForce, matching: number): ReadonlyArray<StaleAccept>
+} = dual(2, (found: OutOfForce, matching: number): ReadonlyArray<StaleAccept> =>
+  A.dedupeWith(
+    A.map(
+      A.filter(found.takenBack, (part) => part.matching === matching),
+      (part): StaleAccept => StaleAccept.make({ rowId: part.rowId, field: part.field, kind: part.kind })
+    ),
+    (a, b) => a.rowId === b.rowId && a.field === b.field && a.kind === b.kind
+  )
+)
 
 /**
  * Whether what a judgement read is still so: the organization's items (`items`, every one it has) under its keys are
@@ -685,23 +1117,27 @@ export const takenBackOfMatch = (input: {
         return A.isReadonlyArrayEmpty(rows)
           ? []
           : [
-              {
-                revision: input.revision,
-                by: input.by,
-                field,
-                matched: O.some(input.matched),
-                reads: O.some(input.reads(field)),
-                kind,
-                count: rows.length,
-                rows: named,
-                saved: O.some(
-                  R.fromEntries(
-                    A.getSomes(
-                      A.map(named, (rowId) => O.map(R.get(input.savedAt, rowId), (at) => [rowId, at] as const))
+              // Its rows are the ones the match took back, as named: not checked again.
+              MatchTakeBack.make(
+                {
+                  revision: input.revision,
+                  by: input.by,
+                  field,
+                  matched: O.some(input.matched),
+                  reads: O.some(input.reads(field)),
+                  kind,
+                  count: rows.length,
+                  rows: named,
+                  saved: O.some(
+                    R.fromEntries(
+                      A.getSomes(
+                        A.map(named, (rowId) => O.map(R.get(input.savedAt, rowId), (at) => [rowId, at] as const))
+                      )
                     )
                   )
-                )
-              }
+                },
+                { disableChecks: true }
+              )
             ]
       })
     )
@@ -781,7 +1217,7 @@ export const planMatch = Effect.fnUntraced(function* (input: {
   const at = input.revision + 1
   const leaving = (stamp: number): ReadonlyArray<MappingChoice> => [
     ...A.filter(input.choices, (old) => old.field !== field),
-    { field, column, by: "person", at: stamp }
+    MappingChoice.make({ field, column, by: "person", at: stamp })
   ]
   const added = movesOfMatch({ head: input.head, before: input.choices, after: leaving(at), kept: input.moves, at })
   const stamp = A.some(added, (move) => move.field === field)

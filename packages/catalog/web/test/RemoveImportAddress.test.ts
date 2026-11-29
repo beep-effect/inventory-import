@@ -12,6 +12,7 @@ import { vi } from "vitest"
 import { openImports, removeImport } from "../src/Imports.atoms.ts"
 import { importAddress } from "../src/internal/route.ts"
 import { importNo, registryWith, viewAt } from "./support/catalog.ts"
+import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 
 // The browser's address and history, as the app's navigation uses them.
 const browser = vi.hoisted(() => {
@@ -40,7 +41,10 @@ const world = () => {
   const first = viewAt({ id: importNo(31), revision: 1, fileName: "a.csv" })
   const second = viewAt({ id: importNo(32), revision: 1, fileName: "b.csv" })
   const registry = registryWith({
-    imports: { open: () => Effect.succeed({ views: [first, second], older: 0 }), remove: () => Effect.void }
+    imports: {
+      open: () => Effect.succeed(OpenImports.make({ views: [first, second], older: 0 })),
+      remove: () => Effect.void
+    }
   })
   registry.mount(openImports)
   const press = (view: typeof first) => {

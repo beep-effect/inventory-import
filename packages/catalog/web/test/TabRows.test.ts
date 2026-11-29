@@ -25,6 +25,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import * as Order from "effect/Order"
@@ -229,7 +230,7 @@ const tab = (own: Record<string, string>, signedIn: O.Option<Member>) =>
                 saves.push(request.payload)
                 return Deferred.await(Deferred.makeUnsafe<never>())
               }),
-            open: () => Effect.succeed({ views: [], older: 0 }),
+            open: () => Effect.succeed(OpenImports.make({ views: [], older: 0 })),
             remove: () => Effect.void
           }
         },

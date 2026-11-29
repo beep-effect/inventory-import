@@ -3,6 +3,14 @@ import { assertDefined } from "@effect/vitest/utils"
 // change takes back only that change, and undoing the request puts the view back as it was before it.
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import {
+  ClearChange,
+  FilterChange,
+  HideChange,
+  SearchChange,
+  ShowChange,
+  SortChange
+} from "@inventory/catalog-contract/Assistant/View.read"
 import type { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
@@ -21,25 +29,46 @@ const column = (input: (typeof CatalogColumn)["~type.make.in"]): CatalogColumn =
 
 /** The Records table's columns, as the page hands them over. */
 const records: ColumnCatalog = [
-  column({
-    ...columnStart,
-    id: "name",
-    label: "Name",
-    type: "text",
-    hideable: false,
-    operators: ["iLike", "notILike"]
-  }),
-  column({ ...columnStart, id: "code", label: "Code", type: "text", operators: ["iLike"] }),
-  column({
-    ...columnStart,
-    id: "unit",
-    label: "Unit",
-    type: "select",
-    operators: ["inArray", "notInArray"],
-    values: ["Each", "Box"]
-  }),
-  column({ ...columnStart, id: "price", label: "Price", type: "number", operators: ["lt", "gt", "isEmpty"] }),
-  column({ ...columnStart, id: "note", label: "Note", type: "text", sortable: false, operators: ["iLike"] })
+  column(
+    CatalogColumn.make({
+      ...columnStart,
+      id: "name",
+      label: "Name",
+      type: "text",
+      hideable: false,
+      operators: ["iLike", "notILike"]
+    })
+  ),
+  column(CatalogColumn.make({ ...columnStart, id: "code", label: "Code", type: "text", operators: ["iLike"] })),
+  column(
+    CatalogColumn.make({
+      ...columnStart,
+      id: "unit",
+      label: "Unit",
+      type: "select",
+      operators: ["inArray", "notInArray"],
+      values: ["Each", "Box"]
+    })
+  ),
+  column(
+    CatalogColumn.make({
+      ...columnStart,
+      id: "price",
+      label: "Price",
+      type: "number",
+      operators: ["lt", "gt", "isEmpty"]
+    })
+  ),
+  column(
+    CatalogColumn.make({
+      ...columnStart,
+      id: "note",
+      label: "Note",
+      type: "text",
+      sortable: false,
+      operators: ["iLike"]
+    })
+  )
 ]
 
 const opened: ViewState = { sorting: [], filters: [], visibility: { note: false }, search: "" }
@@ -50,9 +79,9 @@ const before: ViewState = {
   search: ""
 }
 const changes: ReadonlyArray<ViewChange> = [
-  { kind: "sort", column: "name", direction: "desc" },
-  { kind: "filter", column: "unit", operator: "inArray", values: ["Box"] },
-  { kind: "show", column: "note" }
+  SortChange.make({ kind: "sort", column: "name", direction: "desc" }),
+  FilterChange.make({ kind: "filter", column: "unit", operator: "inArray", values: ["Box"] }),
+  ShowChange.make({ kind: "show", column: "note" })
 ]
 
 describe("applying an answer to a table's view", () => {
@@ -88,7 +117,7 @@ describe("applying an answer to a table's view", () => {
   it("clear returns to the view the table opens with, and its undo brings back what was cleared", () => {
     const after = applyAll({
       state: before,
-      changes: [{ kind: "clear", what: "everything" }],
+      changes: [ClearChange.make({ kind: "clear", what: "everything" })],
       columns: records,
       opened
     })
@@ -100,7 +129,7 @@ describe("applying an answer to a table's view", () => {
 describe("a search the assistant puts in the box", () => {
   it("is listed, and removing it gives the box back what it held before", () => {
     const searching: ViewState = { ...before, search: "bracket" }
-    const search: ViewChange = { kind: "search", text: "steel brackets" }
+    const search: ViewChange = SearchChange.make({ kind: "search", text: "steel brackets" })
     const after = applyAll({ state: searching, changes: [search], columns: records, opened })
     expect(after.state.search).toBe("steel brackets")
     expect(say(records, search)).toBe("Searched for “steel brackets”")
@@ -109,31 +138,37 @@ describe("a search the assistant puts in the box", () => {
     expect(revert(after.state, searchPatch)).toEqual(searching)
     const cleared = applyAll({
       state: after.state,
-      changes: [{ kind: "clear", what: "everything" }],
+      changes: [ClearChange.make({ kind: "clear", what: "everything" })],
       columns: records,
       opened
     })
     expect(cleared.state.search).toBe("")
-    expect(overtaken(search, [{ kind: "clear", what: "search" }])).toBe(true)
+    expect(overtaken(search, [ClearChange.make({ kind: "clear", what: "search" })])).toBe(true)
   })
 })
 
 describe("a change a later one overtook", () => {
   it("is overtaken by a later change to the same part of the view, and only by that", () => {
-    const sortByName: ViewChange = { kind: "sort", column: "name", direction: "asc" }
-    expect(overtaken(sortByName, [{ kind: "sort", column: "code", direction: "desc" }])).toBe(true)
-    expect(overtaken(sortByName, [{ kind: "hide", column: "code" }])).toBe(false)
-    const unit: ViewChange = { kind: "filter", column: "unit", operator: "inArray", values: ["Box"] }
-    expect(overtaken(unit, [{ kind: "filter", column: "price", operator: "lt", values: ["10"] }])).toBe(false)
-    expect(overtaken(unit, [{ kind: "clear", what: "filters" }])).toBe(true)
-    expect(overtaken({ kind: "clear", what: "everything" }, [{ kind: "show", column: "code" }])).toBe(true)
+    const sortByName: ViewChange = SortChange.make({ kind: "sort", column: "name", direction: "asc" })
+    expect(overtaken(sortByName, [SortChange.make({ kind: "sort", column: "code", direction: "desc" })])).toBe(true)
+    expect(overtaken(sortByName, [HideChange.make({ kind: "hide", column: "code" })])).toBe(false)
+    const unit: ViewChange = FilterChange.make({ kind: "filter", column: "unit", operator: "inArray", values: ["Box"] })
+    expect(
+      overtaken(unit, [FilterChange.make({ kind: "filter", column: "price", operator: "lt", values: ["10"] })])
+    ).toBe(false)
+    expect(overtaken(unit, [ClearChange.make({ kind: "clear", what: "filters" })])).toBe(true)
+    expect(
+      overtaken(ClearChange.make({ kind: "clear", what: "everything" }), [
+        ShowChange.make({ kind: "show", column: "code" })
+      ])
+    ).toBe(true)
   })
 })
 
 describe("taking a change back", () => {
   it("never brings back a change the person removed since", () => {
-    const byName: ViewChange = { kind: "sort", column: "name", direction: "asc" }
-    const byCode: ViewChange = { kind: "sort", column: "code", direction: "desc" }
+    const byName: ViewChange = SortChange.make({ kind: "sort", column: "name", direction: "asc" })
+    const byCode: ViewChange = SortChange.make({ kind: "sort", column: "code", direction: "desc" })
     const first = applyAll({ state: opened, changes: [byName], columns: records, opened })
     const second = applyAll({ state: first.state, changes: [byCode], columns: records, opened })
     const firstPatch = first.patches[0]

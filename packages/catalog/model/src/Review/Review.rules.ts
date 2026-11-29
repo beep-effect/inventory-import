@@ -544,22 +544,28 @@ const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> =
   ) {
     return O.none()
   }
-  return O.some({
-    sku: values.sku,
-    name: values.name,
-    description: blank("description") ? O.none() : O.some(values.description),
-    category: category.value,
-    uom: uom.value,
-    unitCost: cost.value,
-    quantityOnHand: quantity.value,
-    reorderPoint: reorder.value,
-    stocking: stockingOf({ isActive: active.value, discontinuedOn: discontinued.value }),
-    lotTracked: lot.value,
-    tags: tagsOf(values.tags),
-    firstReceivedOn: received.value,
-    dimensions: dimensions.value,
-    vendors: vendors.value
-  })
+  // Read from the file and checked above; the schema's checks are not run again for each row.
+  return O.some(
+    ItemFields.make(
+      {
+        sku: values.sku,
+        name: values.name,
+        description: blank("description") ? O.none() : O.some(values.description),
+        category: category.value,
+        uom: uom.value,
+        unitCost: cost.value,
+        quantityOnHand: quantity.value,
+        reorderPoint: reorder.value,
+        stocking: stockingOf({ isActive: active.value, discontinuedOn: discontinued.value }),
+        lotTracked: lot.value,
+        tags: tagsOf(values.tags),
+        firstReceivedOn: received.value,
+        dimensions: dimensions.value,
+        vendors: vendors.value
+      },
+      { disableChecks: true }
+    )
+  )
 }
 
 /** Where a stored item and the file's row differ, field by field, as cell text. */

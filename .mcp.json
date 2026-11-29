@@ -19,6 +19,14 @@
     "better-auth": {
       "type": "http",
       "url": "https://mcp.better-auth.com/mcp"
+    },
+    "fallow": {
+      "command": "sh",
+      "args": ["-c", "cd \"$(git rev-parse --show-toplevel)\" && exec node_modules/.bin/fallow-mcp"],
+      "env": {
+        "FALLOW_TELEMETRY_DISABLED": "1",
+        "FALLOW_UPDATE_CHECK": "off"
+      }
     }
   }
 }

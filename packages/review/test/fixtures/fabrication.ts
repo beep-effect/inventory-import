@@ -13,7 +13,16 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { Activity, Fix, Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import {
+  Activity,
+  ColumnCandidate,
+  ColumnMatch,
+  Fix,
+  Problem,
+  ProblemKind,
+  ReviewColumn,
+  ReviewRow
+} from "@inventory/review/ReviewTypes"
 
 export const problemKinds: ReadonlyArray<ProblemKind> = [
   ProblemKind.make({
@@ -56,7 +65,7 @@ export const problemKinds: ReadonlyArray<ProblemKind> = [
 const units = ["pcs", "kg", "m", "L"] as const
 
 const matched = (source: string, samples: ReadonlyArray<string>, by: "name" | "model") =>
-  ({ state: "matched", source, by, samples }) as const
+  ColumnMatch.cases.matched.make({ source, by, samples })
 
 export const columns: ReadonlyArray<ReviewColumn> = [
   ReviewColumn.make({
@@ -150,13 +159,14 @@ export const columnsUnmatched: ReadonlyArray<ReviewColumn> = columns.map((column
   column.id === "unit"
     ? {
         ...column,
-        match: O.some({
-          state: "unmatched" as const,
-          candidates: [
-            { source: "UOM", samples: ["m", "PCS", "kg"] },
-            { source: "Pack", samples: ["bundle", "box 100", "spool"] }
-          ]
-        })
+        match: O.some(
+          ColumnMatch.cases.unmatched.make({
+            candidates: [
+              ColumnCandidate.make({ source: "UOM", samples: ["m", "PCS", "kg"] }),
+              ColumnCandidate.make({ source: "Pack", samples: ["bundle", "box 100", "spool"] })
+            ]
+          })
+        )
       }
     : column
 )

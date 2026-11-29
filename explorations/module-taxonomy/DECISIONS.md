@@ -14,10 +14,38 @@ agent's, made from his answers beside it, and his to overturn.
 ## Open
 
 None. Decisions 6 and 7 and the home of a model's merged Live were answered on 2026-11-27, after the review loop,
-decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, the same day, and decisions 24 to 35 on
+decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, the same day, and decisions 24 to 36 on
 2026-11-29.
 
 ## Answered
+
+### 2026-11-29: decision 36, the scratchpad's four open experiments end with the goal
+
+Raised by him: once the goal is finished, a session removes the experiments in `scratchpad/`. Asked by dialog, four
+questions, the recommended option first. He chose the recommended option in each.
+
+- **36a. When.** Question: which goal finishing starts it? Three of the four open experiments (`catalog-model`,
+  `kind-registry`, `pattern-keys`) were asked by this exploration and `module-kinds-everywhere`; `agent-context` by
+  `alchemy-domain-uptake` (access-05 and catalog-28). Answer: "module-kinds-everywhere". I chose; the agent
+  recommended the same. The lane starts when that goal's status is set to done, after step 23 merges, and ends
+  `agent-context` too: research 10 of the alchemy-domain exploration holds its answer. Rejected: waiting for both
+  goals; starting now. Reverse: start it at another goal's end.
+- **36b. What.** Question: the four folders, or the whole scratchpad? Answer: "The four folders only". I chose; the
+  agent recommended the same. The scratchpad stays for the next idea: `scratch:*`, its templates,
+  `docs/scratchpad.md` and `LOG.md`. Rejected: deleting the scratchpad, its commands and every law's `scratchpad/`
+  exclusion. Reverse: `scratch:new` from history for a folder; the scratchpad's removal is its own question.
+- **36c. How each ends.** Question: graduate or drop? Answer: "Graduate one, drop three". I chose; the agent
+  recommended the same. `kind-registry` ends by `bun run scratch:graduate kind-registry --to
+  packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`, where its table went in `module-kinds` step 1;
+  `catalog-model`, `pattern-keys` and `agent-context` by `bun run scratch:drop`, each `--learned` line naming where
+  its finding lives (this log's decisions 25 and 31, research 03, the alchemy-domain exploration's research 10).
+  Rejected: dropping all four. Reverse: the LOG lines are text; edit one.
+- **36d. The links to them.** Question: about fifteen dated documents link to the four folders (this exploration's
+  BRIEF, README and DECISIONS, research 03 and 10, the plans of `module-kinds`, `module-kinds-everywhere` and
+  `alchemy-domain-uptake`); what happens to them? Answer: "Keep, name the commit". I chose; the agent recommended
+  the same. Dated records stay as written, and each `--learned` line names the commit whose history holds the
+  files, as `command-file`'s did ("in history at ba3ac17f"). Rejected: rewriting each link to a permalink; turning
+  each into plain text. Reverse: rewrite the links in one pull request.
 
 ### 2026-11-29: decision 35, after the second reading of the values
 

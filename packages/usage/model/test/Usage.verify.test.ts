@@ -19,9 +19,11 @@ import * as Verify from "@alchemy.run/domain/Verify"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
+import type { BadArgument, PlatformError } from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import { AllowanceTodayAnyone } from "./session.ts"
@@ -54,7 +56,11 @@ const LockFile = S.fromJsonString(
 const provedKinds = ["invariant", "transition", "relation"]
 
 /** The rules the lock keeps that must stay proved, by the names the report gives them. */
-const lockedProved = Effect.fnUntraced(function* () {
+const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
+  ReadonlyArray<string>,
+  BadArgument | PlatformError | S.SchemaError | Cause.NoSuchElementError,
+  FileSystem.FileSystem | Path.Path
+> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const file = yield* path.fromFileUrl(new URL("./Usage.lock.json", import.meta.url))
@@ -71,7 +77,7 @@ const lockedProved = Effect.fnUntraced(function* () {
 layer(NodeServices.layer)("Usage", (it) => {
   it.effect(
     "every rule the lock keeps of a kind a proof covers is proved, the others hold in every sequence of up to three commands, and every command can be taken",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
       const proved = yield* lockedProved()
       // The allowance's eight rules: one invariant and seven transitions. A rule added or taken out on purpose changes
       // this number, with the lock.
