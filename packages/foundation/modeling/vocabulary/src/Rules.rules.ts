@@ -22,6 +22,7 @@ import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
@@ -35,11 +36,15 @@ import {
   IdentityCriterion,
   ParentLink,
   Ratification,
-  RangeTarget
+  RangeTarget,
+  XsdDatatype
 } from "./Model.schema.ts"
 import type { ClassTerm, KindTag, Vocabulary } from "./Model.schema.ts"
 
 const $I = $VocabularyId.create("Rules")
+
+const equivalentDefinition = S.toEquivalence(Definition)
+const equivalentDatatype = S.toEquivalence(XsdDatatype)
 
 // ---------------------------------------------------------------------------------------------------------------
 // The inputs and the finding
@@ -199,10 +204,10 @@ const headingPattern = /^### ([1-9][0-9]*)\. /
  */
 export const decisionHeadings = (text: string): HashSet.HashSet<number> =>
   HashSet.fromIterable(
-    A.flatMap(Str.split(text, /\r?\n/), (line) =>
-      O.match(
-        O.flatMap(Str.match(headingPattern)(line), (found) => O.flatMap(O.fromNullishOr(found[1]), Num.parse)),
-        { onNone: () => [], onSome: (n) => [n] }
+    A.filterMap(Str.split(text, /\r?\n/), (line) =>
+      Str.match(headingPattern)(line).pipe(
+        O.flatMap((found) => O.flatMap(A.get(found, 1), Num.parse)),
+        Result.fromOption(() => undefined)
       )
     )
   )
@@ -318,7 +323,7 @@ const c4 = (vocabulary: Vocabulary, exceptions: ExceptionList): ReadonlyArray<Fi
           {
             onNone: () => [finding("C4", "class", key, "It has no parent and no entry on the exception list.")],
             onSome: (entry) =>
-              entry.reason === reason
+              equivalentDefinition(entry.reason, reason)
                 ? []
                 : [finding("C4", "class", key, "Its reason differs from its entry on the exception list.")]
           }
@@ -579,7 +584,10 @@ const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
                 ],
                 datatype: (attribute) => [
                   ...domainCheck(vocabulary, "datatypeProperty", key, term.domain, attribute),
-                  ...(O.match(attribute.range, { onNone: () => true, onSome: (datatype) => datatype === term.datatype })
+                  ...(O.match(attribute.range, {
+                    onNone: () => true,
+                    onSome: (datatype) => equivalentDatatype(datatype, term.datatype)
+                  })
                     ? []
                     : [
                         finding(

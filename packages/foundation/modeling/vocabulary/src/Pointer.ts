@@ -71,7 +71,7 @@ export const pointerFor =
   <const C extends Curie<V>>(term: C): TermMark<C> => ({ term })
 
 /** A concept a lift fixes on the node it makes: one more triple, the node, `property`, the concept. */
-export interface FixedConcept<P extends string, K extends string> {
+export interface FixedConcept<P extends string, K extends string> extends FixedConceptRead.Encoded {
   readonly property: P
   readonly concept: K
 }
@@ -80,9 +80,8 @@ export interface FixedConcept<P extends string, K extends string> {
  * A step of a lift that makes a node of class `node`, joined to the node before it by `property`. With `reverse`, the
  * new node is the subject of that triple and the node before it the object.
  */
-export interface NodeStep<C extends string, P extends string, K extends string> {
+export interface NodeStep<C extends string, P extends string, K extends string> extends NodeStepRead.Encoded {
   readonly property: P
-  readonly reverse?: true
   readonly node: C
   readonly fixed?: ReadonlyArray<FixedConcept<P, K>>
 }
@@ -91,7 +90,7 @@ export interface NodeStep<C extends string, P extends string, K extends string> 
  * The last step of a lift: the field's value is the object of `property` on the last node. It makes no node, so it
  * can hold no class, no direction and no fixed concept; a node step in its place is a type error.
  */
-export interface ValueStep<P extends string> {
+export interface ValueStep<P extends string> extends ValueStepRead.Encoded {
   readonly property: P
   readonly node?: never
   readonly reverse?: never
@@ -123,12 +122,12 @@ export const pathFor =
 
 /** A mark that says the position stands for no term, for one of the closed reasons. */
 export type ClosedNoTermMark = {
-  readonly noTerm: { readonly reason: NoTermReason }
+  readonly noTerm: Exclude<NoTermRead.Encoded, DeferredNoTermRead.Encoded>
 }
 
 /** A mark that says the vocabulary will place the position in a later slice, which it names. */
 export type DeferredNoTermMark<Slice extends string> = {
-  readonly noTerm: { readonly reason: "deferred"; readonly slice: Slice }
+  readonly noTerm: Extract<NoTermRead.Encoded, { readonly reason: "deferred" }> & { readonly slice: Slice }
 }
 
 /** The no-term helper: a closed reason alone, or `deferred` with the slice that will place the position. */
@@ -153,9 +152,9 @@ export const noTermFor = <Slice extends string>(): NoTermMaker<Slice> => {
   function noTerm(reason: NoTermReason): ClosedNoTermMark
   function noTerm(reason: "deferred", slice: Slice): DeferredNoTermMark<Slice>
   function noTerm(
-    reason: NoTermReason | "deferred",
+    reason: NoTermRead.Encoded["reason"],
     ...slice: ReadonlyArray<Slice>
-  ): { readonly noTerm: { readonly reason: NoTermReason | "deferred"; readonly slice?: Slice } } {
+  ): { readonly noTerm: { readonly reason: NoTermRead.Encoded["reason"]; readonly slice?: Slice } } {
     return O.match(A.head(slice), {
       onNone: () => ({ noTerm: { reason } }),
       onSome: (named) => ({ noTerm: { reason, slice: named } })
@@ -227,7 +226,10 @@ export class NodeStepRead extends S.Opaque<NodeStepRead, { readonly brand: uniqu
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
-    fixed: S.Array(FixedConceptRead).pipe(
+    // Rewrap the annotated member because Opaque rebuilds as its underlying struct.
+    fixed: S.Array(
+      FixedConceptRead.annotateKey({ description: "One concept fixed on the node" }).pipe(S.Opaque<FixedConceptRead>())
+    ).pipe(
       S.annotateKey({ description: "The concepts the new node always has" }),
       S.withConstructorDefault(Effect.succeed([])),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
@@ -263,9 +265,12 @@ export declare namespace ValueStepRead {
  * A lift path as read: node steps, then exactly one value step. A node step in last place, or a value step before it,
  * does not decode, since a key the step does not have is refused.
  */
-export const LiftPathRead = S.TupleWithRest(S.Tuple([]), [NodeStepRead, ValueStepRead]).pipe(
-  $I.annoteSchema("LiftPathRead", { description: "Node steps, then one value step" })
-)
+export const LiftPathRead = S.TupleWithRest(S.Tuple([]), [
+  NodeStepRead.annotateKey({ description: "A step that makes a node" }).pipe(S.Opaque<NodeStepRead>()),
+  ValueStepRead.annotateKey({ description: "The last step, which gives the field's value" }).pipe(
+    S.Opaque<ValueStepRead>()
+  )
+]).pipe($I.annoteSchema("LiftPathRead", { description: "Node steps, then one value step" }))
 /** Runtime type of {@link LiftPathRead}. */
 export type LiftPathRead = typeof LiftPathRead.Type
 
@@ -476,7 +481,8 @@ export declare namespace NoTermReading {
 export class SeveralMarks extends S.Opaque<SeveralMarks, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("several"),
-    keys: S.Array(MarkKey).pipe(
+    keys: S.Array(MarkKey.annotateKey({ description: "One annotation key found at the position" })).pipe(
+      S.check(S.isMinLength(2), S.isUnique()),
       S.annotateKey({ description: "The keys found together, in the order term, path, noTerm" })
     )
   }).pipe($I.annoteSchema("SeveralMarks", { description: "A position with more than one mark" }))
@@ -550,7 +556,7 @@ export declare namespace FieldMark {
 export class SchemaMarks extends S.Opaque<SchemaMarks, { readonly brand: unique symbol }>()(
   S.Struct({
     mark: MarkReading.pipe(S.annotateKey({ description: "The mark in the schema's own annotations" })),
-    fields: S.Array(FieldMark).pipe(
+    fields: S.Array(FieldMark.annotateKey({ description: "One field and its mark" }).pipe(S.Opaque<FieldMark>())).pipe(
       S.annotateKey({ description: "Each field and its mark; absent when the schema is not a struct" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
@@ -571,9 +577,6 @@ export declare namespace SchemaMarks {
 // ---------------------------------------------------------------------------------------------------------------
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
-const decodeTerm = S.decodeUnknownResult(MarkedName, strict)
-const decodePath = S.decodeUnknownResult(LiftPathRead, strict)
-const decodeNoTerm = S.decodeUnknownResult(NoTermRead, strict)
 
 const malformed: {
   (key: MarkKey): (error: S.SchemaError) => MarkReading
@@ -583,17 +586,17 @@ const malformed: {
 const readOne = (key: MarkKey, value: unknown): MarkReading =>
   MarkKey.match(key, {
     term: () =>
-      Result.match(decodeTerm(value), {
+      Result.match(S.decodeUnknownResult(MarkedName, strict)(value), {
         onFailure: malformed(key),
         onSuccess: (term) => TermReading.make({ term })
       }),
     path: () =>
-      Result.match(decodePath(value), {
+      Result.match(S.decodeUnknownResult(LiftPathRead, strict)(value), {
         onFailure: malformed(key),
         onSuccess: (path) => PathReading.make({ path })
       }),
     noTerm: () =>
-      Result.match(decodeNoTerm(value), {
+      Result.match(S.decodeUnknownResult(NoTermRead, strict)(value), {
         onFailure: malformed(key),
         onSuccess: (noTerm) => NoTermReading.make({ noTerm })
       })
@@ -625,13 +628,7 @@ const readStore = (store: S.Annotations.Annotations | undefined): MarkReading =>
  *
  * @example readSchemaMark(Book.ast) // TermReading { term: "lib:Book" }
  */
-export const readSchemaMark = (ast: SchemaAST.AST): MarkReading =>
-  readStore(
-    O.match(O.fromUndefinedOr(ast.checks), {
-      onNone: () => ast.annotations,
-      onSome: (checks) => A.lastNonEmpty(checks).annotations
-    })
-  )
+export const readSchemaMark = (ast: SchemaAST.AST): MarkReading => readStore(SchemaAST.resolve(ast))
 
 /**
  * Reads the mark in a node's key annotations, where `S.annotateKey` writes it, as `S.resolveAnnotationsKey` reads
