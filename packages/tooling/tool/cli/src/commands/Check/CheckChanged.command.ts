@@ -13,9 +13,9 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
-import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { ChangedCheckInput, CheckPackage, TurboPackages, changedCheckPlan } from "./CheckChanged.schema.ts"
+import { rootLaws } from "./CheckLaws.command.ts"
 import { installChanged } from "./CheckProfile.schema.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
@@ -55,10 +55,7 @@ export const checkChanged = Effect.fn("Check.changed")(function* (
       message: `Cannot read changed files: ${diff.stderr}${untracked.stderr}`
     })
   const globalChange = installChanged(Str.split("\0")(`${diff.stdout}${untracked.stdout}`))
-  const root = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
-  const check = R.get(root.scripts, "check")
-  if (O.isNone(check))
-    return yield* RepoError.make({ path: "package.json", message: "The root check script is missing" })
+  const rootTasks = yield* rootLaws()
   const workspaces = yield* repo.workspaces
   const packages = A.flatMap(workspaces, ({ manifest }) =>
     A.map(O.toArray(O.fromUndefinedOr(manifest.name)), (name) =>
@@ -77,7 +74,7 @@ export const checkChanged = Effect.fn("Check.changed")(function* (
       base,
       changedPackages: A.map(selected.packages.items, (pkg) => pkg.name),
       packages,
-      rootTasks: A.filter(Str.split(/\s+/)(check.value), Str.startsWith("//#")),
+      rootTasks,
       globalChange
     })
   )

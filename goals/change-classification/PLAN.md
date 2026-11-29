@@ -15,7 +15,7 @@ and passing `bun run check`, and not yet seen on a run of CI. Benjamin said to b
 | 1 | The schema: `ChangeProfile` (the job, `documentsOnly`, `run`, the first file that decided it, the reason when everything runs), the documents table and the one always-run list, in `commands/Check/`; `check affects` and `check changed` read the shared list | closes `check changed`'s gap; nothing on CI yet | nothing | done ("Step 1" below) |
 | 2 | The pure classifier and `beep check profile <job> <base>`, each job's subjects in one table, the inputs a task reads outside its workspace counted as its own, with the tests in SPEC | the command every later step asks | step 1 | done ("Step 2" below) |
 | 3 | `beep check replay`: every merged pull request classified and compared with its run's job results; the table written below | the evidence; no skip is enforced before it reads 0 | step 2 | done ("Step 3" below) |
-| 4 | Documents only in `ci.yml`: `rest` runs the root laws alone, every other job skips its work | about 9 of 11 minutes on 14 of the last 60 pull requests | step 3 | todo |
+| 4 | Documents only in `ci.yml`: `rest` runs the root laws alone, every other job skips its work | about 9 of 11 minutes on 14 of the last 60 pull requests | step 3 | built ("Step 4" below) |
 | 5 | Per-job relevance in `ci.yml`: `web`, `slow`, `prove`, `verify`, `fold`, `reason`; `two-reviewers` moves from `check affects` to `check profile` | the jobs a tooling-only or one-package change cannot reach | step 4 seen on CI | todo |
 | 6 | `deploy.yml`'s preview and `fallow.yml`'s audit ask the profile and say why they skipped | a deploy and an audit on documents-only pull requests | step 4 seen on CI | todo |
 | 7 | The acceptance runs (a `goals/` change, a `@inventory/ui` change, a tooling change, a change to the table, a red part), the documents, and ci-speed's pointer | the goal's closing note | steps 5 and 6 | todo |
@@ -145,6 +145,26 @@ Run it when the documents table or a job's rule changes, not in CI.
 
 Checked: the two logs above were read with `gh run view --log-failed`; `CheckReplay.test.ts` holds the counting and
 that each job's check name is a job's name in a workflow.
+
+## Step 4
+
+Built on the branch `goal/change-classification-ci`, not pushed: it waits with the two pull requests before it.
+
+- **`bun run beep check laws`** runs the `//#` words of the root's `check` script and nothing else, through the
+  same runner as `bun run check`. `check changed` reads the same words from the same place.
+- **In `ci.yml`**, `rest`, `web`, `slow`, the three parts of the proofs and `reason` each ask
+  `beep check profile <job>` after the install, on a pull request only. A push asks nothing, so main and a release
+  branch run everything. The command's answer goes to a file first, so the step fails when the command fails;
+  `two-reviewers`' older step pipes into `tee`, which would hide that, and step 5 replaces it.
+- **On `documents=true`** `rest` runs "The root laws, for a change to documents only" in place of "Check, test and
+  build", and the other jobs skip their work. Every condition skips on `documents != 'true'`, so a step is skipped
+  only by an answer that says so; an answer that is missing runs it.
+- **`run=false` is not acted on yet**: a code change still runs every job. That is step 5, after this is seen on CI.
+- `web`, the proofs and `reason` now fetch the whole history, which the comparison needs.
+
+Checked: `bun run check:changed`, 47 of 47; `bun run beep check laws` here, 44 root laws passed. Not seen on CI:
+this pull request changes `ci.yml`, which is on the always-run list, so its own run runs everything. The first
+documents-only pull request after it merges is where the skip is seen.
 
 ## What the design left unchecked
 

@@ -361,4 +361,31 @@ layer(here)("on this repository", (it) => {
       }
     })
   )
+  it.effect("each job a workflow asks a profile for is one the command knows, the proofs' three parts among them", () =>
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
+      const lines = Str.split("\n")(text)
+      const asked = A.flatMap(lines, (line) =>
+        A.flatMap(O.toArray(O.fromNullishOr(/beep check profile (\S+) /.exec(line))), (found) =>
+          O.toArray(A.get(found, 1))
+        )
+      )
+      const parts = A.flatMap(lines, (line) =>
+        A.flatMap(O.toArray(O.fromNullishOr(/^\s+- part: (\S+)$/.exec(line))), (found) => O.toArray(A.get(found, 1)))
+      )
+      const words = A.flatMap(asked, (word): ReadonlyArray<string> => (word === "${{" ? parts : A.of(word)))
+      expect(asked.length).toBeGreaterThanOrEqual(5)
+      expect(parts).toEqual(["prove", "verify", "fold"])
+      for (const word of words) expect(S.is(ProfileJob)(word), word).toBe(true)
+    })
+  )
+  it.effect("a workflow skips work only on an answer that says so: no step runs on `== 'true'` of `run`", () =>
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
+      expect(Str.includes("steps.profile.outputs.run == 'true'")(text)).toBe(false)
+      expect(Str.includes("steps.profile.outputs.documents != 'false'")(text)).toBe(false)
+    })
+  )
 })
