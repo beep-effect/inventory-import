@@ -9,6 +9,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -18,6 +19,7 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+
 import type { ItemInstance, ItemRowStoreShape, WritePlace } from "./ItemRowStore.port.ts"
 import { ItemRow, ItemRowStore, ItemRowWrite, ReplacedCopy } from "./ItemRowStore.port.ts"
 

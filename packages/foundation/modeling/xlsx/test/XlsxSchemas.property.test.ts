@@ -4,15 +4,17 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as Str from "effect/String"
+
 import {
   MAX_COLUMN,
   XlsxAddress,
@@ -32,7 +34,43 @@ import {
   XlsxText,
   XlsxValue
 } from "@beep/xlsx/XlsxCell"
+import {
+  XlsxBlank,
+  XlsxBoolean,
+  XlsxDateFormat,
+  XlsxError,
+  XlsxFixedFormat,
+  XlsxGeneralFormat,
+  XlsxOtherFormat,
+  XlsxUnreadable,
+  XlsxZeroPaddedFormat
+} from "@beep/xlsx/XlsxCell"
 import { XlsxDiagnostic } from "@beep/xlsx/XlsxDiagnostic"
+import {
+  BadAddress,
+  DamagedArchive,
+  DamagedXml,
+  DeclaredExtentWrong,
+  DuplicatePart,
+  FictitiousLeapDay,
+  FormatNotShown,
+  FormulaWithoutResult,
+  LimitExceeded,
+  MissingPart,
+  NoSheets,
+  NotAWorkbook,
+  RowOutOfOrder,
+  UnknownStyle,
+  UnreadableCell,
+  XlsxArchiveDamage,
+  XlsxFatal,
+  XlsxFatalFinding,
+  XlsxLimit,
+  XlsxUnreadableReason,
+  XlsxWarning,
+  XlsxWarningFinding
+} from "@beep/xlsx/XlsxDiagnostic"
+import { XlsxParseError, XlsxStringifyError } from "@beep/xlsx/XlsxError"
 import {
   XlsxCodecOptions,
   XlsxLimits,
@@ -40,6 +78,7 @@ import {
   XlsxSheetChoice,
   XlsxWriteOptions
 } from "@beep/xlsx/XlsxOptions"
+import { XlsxAllSheets, XlsxCompression, XlsxFirstSheet, XlsxNamedSheets } from "@beep/xlsx/XlsxOptions"
 import { XlsxContainer, XlsxOutline, XlsxRead, XlsxSheetOutline } from "@beep/xlsx/XlsxRead"
 import { MAX_SERIAL, XlsxCalendar, XlsxDateSystem, XlsxSerial } from "@beep/xlsx/XlsxSerial"
 import {
@@ -52,49 +91,7 @@ import {
   XlsxWorkbook,
   XlsxWorksheet
 } from "@beep/xlsx/XlsxWorkbook"
-
-import {
-  XlsxGeneralFormat,
-  XlsxDateFormat,
-  XlsxZeroPaddedFormat,
-  XlsxFixedFormat,
-  XlsxOtherFormat,
-  XlsxBlank,
-  XlsxBoolean,
-  XlsxError,
-  XlsxUnreadable
-} from "@beep/xlsx/XlsxCell"
-
-import {
-  NotAWorkbook,
-  MissingPart,
-  DuplicatePart,
-  XlsxArchiveDamage,
-  DamagedArchive,
-  DamagedXml,
-  XlsxLimit,
-  LimitExceeded,
-  NoSheets,
-  XlsxUnreadableReason,
-  UnreadableCell,
-  BadAddress,
-  RowOutOfOrder,
-  UnknownStyle,
-  FormatNotShown,
-  FormulaWithoutResult,
-  FictitiousLeapDay,
-  DeclaredExtentWrong,
-  XlsxWarningFinding,
-  XlsxFatalFinding,
-  XlsxWarning,
-  XlsxFatal
-} from "@beep/xlsx/XlsxDiagnostic"
-
-import { XlsxSheetNameKey, XlsxDroppedKind } from "@beep/xlsx/XlsxWorkbook"
-
-import { XlsxAllSheets, XlsxNamedSheets, XlsxFirstSheet, XlsxCompression } from "@beep/xlsx/XlsxOptions"
-
-import { XlsxParseError, XlsxStringifyError } from "@beep/xlsx/XlsxError"
+import { XlsxDroppedKind, XlsxSheetNameKey } from "@beep/xlsx/XlsxWorkbook"
 
 const runs = { arbitrary: { runs: 50 } }
 const schemas: Record<string, S.Top> = {

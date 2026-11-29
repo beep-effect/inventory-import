@@ -4,14 +4,17 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
 import type { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import { hasKeep, isLeftOut, placeLeftOut, placeOpen } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { StoredChoice, storedUndecided } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
+
 import type { Draft, RowDecision, Side } from "../Draft.state.ts"
 
 // -- The parts of a decision a match takes back, and when each was made ----------------------------------------------

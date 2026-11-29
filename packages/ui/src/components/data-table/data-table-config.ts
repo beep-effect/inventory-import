@@ -4,10 +4,20 @@
  *
  * @packageDocumentation
  */
+
 import * as HashSet from "effect/HashSet"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
+
 import type { ColumnDef, RowData } from "@tanstack/react-table"
+
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import {
+  getColumnFilterParser,
+  getColumnFilters,
+  getSortingStateParser
+} from "@inventory/ui/components/data-table/data-table-parsers"
+import type { LoaderInput } from "@inventory/ui/components/data-table/data-table-state"
 import {
   createLoader,
   createParser,
@@ -15,30 +25,21 @@ import {
   parseAsString,
   parseAsStringEnum
 } from "@inventory/ui/components/data-table/data-table-state"
-import type { LoaderInput } from "@inventory/ui/components/data-table/data-table-state"
-
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import type {
   ColumnSortItem,
   DataTableColumnConfig,
   DataTableColumnConfigs,
   DataTableQuery,
-  FilterableColumnId,
   FilterVariant,
+  FilterableColumnId,
   JoinOperator,
   SortableColumnId
 } from "@inventory/ui/components/data-table/data-table-types"
-
-import {
-  getColumnFilterParser,
-  getColumnFilters,
-  getSortingStateParser
-} from "@inventory/ui/components/data-table/data-table-parsers"
 import {
   DEFAULT_PAGE_SIZE_OPTIONS,
+  JOIN_OPERATORS,
   getColumnId,
-  getFilterVariant,
-  JOIN_OPERATORS
+  getFilterVariant
 } from "@inventory/ui/components/data-table/data-table-utils"
 
 const DEFAULT_PAGE_SIZE = 10

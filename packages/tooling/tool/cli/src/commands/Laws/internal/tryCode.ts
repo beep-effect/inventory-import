@@ -10,6 +10,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
@@ -17,9 +18,11 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { parseSync } from "oxc-parser"
-import { parseFailure, Unread, unreadable } from "./budget.ts"
+
 import type { Stopped } from "./budget.ts"
+import { Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 
 /** A node of the syntax tree. */

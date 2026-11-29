@@ -7,15 +7,22 @@
  *
  * @packageDocumentation
  */
-import { Story } from "@alchemy.run/domain/Story"
+
 import { it } from "@effect/vitest"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+
+import { Story } from "@alchemy.run/domain/Story"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
-import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
+import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
+import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+import * as GroupUndone from "@inventory/catalog-domain/Group/events/GroupUndone.event"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import { ConfirmedSince, MatchedSince, ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
@@ -25,19 +32,6 @@ import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCoun
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
-import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
-import { ConfirmedSince, MatchedSince, ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
-import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
-import * as GroupUndone from "@inventory/catalog-domain/Group/events/GroupUndone.event"
-import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
-import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
-import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
-import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
-import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
-import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
-import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
-import { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
-import { DecidedSince, NoLongerThere, PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import {
   DecidedBeforeTheConfirm,
   GroupedAfter,
@@ -45,8 +39,18 @@ import {
   NotYourStep,
   UndoneSince
 } from "@inventory/catalog-domain/Review/Review.rejection"
-import { noLevel } from "@inventory/catalog-domain/values/Level.value"
+import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { DecidedSince, NoLongerThere, PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
+import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
+import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { noLevel } from "@inventory/catalog-domain/values/Level.value"
+
+import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
 import { columnsByHeading, uomUnitOfMeasure, uomUoM } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 

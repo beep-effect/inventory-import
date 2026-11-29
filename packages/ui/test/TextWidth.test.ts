@@ -1,7 +1,9 @@
-import { textWidth } from "@inventory/ui/TextWidth"
-import * as R from "effect/Record"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+
 import { afterEach, expect, it, vi } from "vitest"
+
+import { textWidth } from "@inventory/ui/TextWidth"
 
 afterEach(() => vi.unstubAllGlobals())
 

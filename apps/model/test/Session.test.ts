@@ -8,22 +8,26 @@
  *
  * @packageDocumentation
  */
-import { CurrentExpiry } from "@alchemy.run/domain/RequestContext"
-import type { Expiry } from "@alchemy.run/domain/RequestContext"
+
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+import * as References from "effect/References"
+import * as Headers from "effect/http/Headers"
+
+import type { Expiry } from "@alchemy.run/domain/RequestContext"
+import { CurrentExpiry } from "@alchemy.run/domain/RequestContext"
+
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
-import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
-import * as Effect from "effect/Effect"
-import * as Headers from "effect/http/Headers"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as Ref from "effect/Ref"
-import * as References from "effect/References"
+
 import { asSessionMember, verdictOn } from "../src/Session.layer.ts"
 
 const ana = Member.make({

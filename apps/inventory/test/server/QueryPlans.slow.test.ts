@@ -3,8 +3,9 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
-import { TestDatabase } from "./support/app.ts"
 import type * as SqlError from "effect/sql/SqlError"
+
+import { TestDatabase } from "./support/app.ts"
 
 // The statements whose speed depends on an index, asked of SQLite's own planner on the real migrations, in D1 itself.
 // A page of items in its default order is read off `item_org_sku` in both directions, with no sort; removing an

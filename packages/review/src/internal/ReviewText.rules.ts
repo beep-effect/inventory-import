@@ -4,10 +4,12 @@
  *
  * @packageDocumentation
  */
+
+import { identity } from "effect/Function"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import * as Result from "effect/Result"
-import { identity } from "effect/Function"
+
 import { $ReviewId } from "./identity.ts"
 const $I = $ReviewId.create("internal/ReviewText")
 

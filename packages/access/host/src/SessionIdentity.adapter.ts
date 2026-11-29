@@ -8,31 +8,35 @@
  *
  * @packageDocumentation
  */
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
-import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
-import { accessHandlers } from "@inventory/access-domain/Access.handlers"
-import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import type { NotSignedIn } from "@inventory/kernel/AccessError"
-import { CurrentActor } from "@inventory/kernel/Actor"
-import { Identity } from "@inventory/kernel/Identity"
-import { UserId } from "@inventory/kernel/Ids"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as Types from "effect/Types"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import type * as HttpServerResponse from "effect/http/HttpServerResponse"
-import type * as Types from "effect/Types"
+
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+
+import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
+import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
+import { accessHandlers } from "@inventory/access-domain/Access.handlers"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { signUpOfferOf } from "@inventory/access-domain/Session/SignUp.rules"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { CurrentActor } from "@inventory/kernel/Actor"
+import { Identity } from "@inventory/kernel/Identity"
+import { UserId } from "@inventory/kernel/Ids"
+import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+
 import { authSettings } from "./Auth.config.ts"
+import { SessionLookupLive } from "./SessionLookup.adapter.ts"
+import { seededAccounts, testAccountPassword } from "./internal/TestAccounts.ts"
 import { $AccessHostId } from "./internal/identity.ts"
 import { signedIn } from "./internal/signedIn.ts"
-import { seededAccounts, testAccountPassword } from "./internal/TestAccounts.ts"
-import { SessionLookupLive } from "./SessionLookup.adapter.ts"
 
 const $I = $AccessHostId.create("SessionIdentity")
 

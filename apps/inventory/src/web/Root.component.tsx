@@ -5,12 +5,16 @@
  *
  * @packageDocumentation
  */
+
 import { RegistryContext } from "@effect/atom-react"
+
+import { ThemeProvider } from "@inventory/ui/Theme"
 import { Toaster } from "@inventory/ui/components/sonner"
 import { TooltipProvider } from "@inventory/ui/components/tooltip"
-import { ThemeProvider } from "@inventory/ui/Theme"
+
 import { appLayer } from "@/lib/Api.runtime"
 import { rootRegistry } from "@/lib/Root.atoms"
+
 import App from "./App.component.tsx"
 
 /**

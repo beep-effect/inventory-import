@@ -3,8 +3,9 @@
  *
  * @packageDocumentation
  */
-import { assertSome, assertNone, assertTrue } from "@effect/vitest/utils"
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -12,14 +13,15 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+
 import {
   AuthDriverOptions,
   AuthEmail,
   AuthOrganizationId,
   AuthSession,
   AuthSessionAnswer,
-  authSessionOf,
-  AuthUserId
+  AuthUserId,
+  authSessionOf
 } from "@beep/better-auth/BetterAuthSession"
 
 describe("driver options", () => {

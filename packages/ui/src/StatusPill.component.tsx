@@ -4,8 +4,9 @@
  *
  * @packageDocumentation
  */
-import type * as React from "react"
+
 import { cn } from "cn"
+import type * as React from "react"
 
 const tones = {
   success: "bg-success text-success-foreground",

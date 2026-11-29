@@ -4,25 +4,28 @@
  *
  * @packageDocumentation
  */
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { Activity } from "@inventory/kernel/Activity"
-import { ActivityId } from "@inventory/kernel/Ids"
-import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
-import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
 import * as DateTime from "effect/DateTime"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as S from "effect/Schema"
-import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { Activity } from "@inventory/kernel/Activity"
+import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { ActivityId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
+
 import type { CatalogState } from "../Catalog.memory.ts"
+import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { MemConfirm, MemDraft } from "./memoryRows.ts"
 
 /** What each part of the import store in memory is built on: the state the twins share, and where an id comes from. */

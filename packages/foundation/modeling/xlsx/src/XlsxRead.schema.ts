@@ -3,14 +3,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { XlsxColumn, XlsxRange } from "./XlsxAddress.schema.ts"
 import { XlsxWarning } from "./XlsxDiagnostic.schema.ts"
-import { XlsxRange, XlsxColumn } from "./XlsxAddress.schema.ts"
 import { XlsxDateSystem } from "./XlsxSerial.schema.ts"
-import { XlsxSheetCount, XlsxWorkbook } from "./XlsxWorkbook.schema.ts"
 import type { XlsxDroppedKind } from "./XlsxWorkbook.schema.ts"
+import { XlsxSheetCount, XlsxWorkbook } from "./XlsxWorkbook.schema.ts"
 import { $XlsxId } from "./internal/identity.ts"
 
 export { XlsxContainer } from "./XlsxDiagnostic.schema.ts"

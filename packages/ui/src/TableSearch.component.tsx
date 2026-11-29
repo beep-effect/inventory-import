@@ -4,19 +4,22 @@
  *
  * @packageDocumentation
  */
-import { Search, X } from "lucide-react"
-import type { RowData, Table } from "@tanstack/react-table"
+
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
+
+import type { RowData, Table } from "@tanstack/react-table"
+import { Search, X } from "lucide-react"
 import * as React from "react"
+
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./components/input-group.tsx"
 import { Kbd } from "./components/kbd.tsx"
 import { Spinner } from "./components/spinner.tsx"
-import { makeBox } from "./internal/TableSearch.atoms.ts"
 import type { Searched } from "./internal/TableSearch.atoms.ts"
+import { makeBox } from "./internal/TableSearch.atoms.ts"
 
 /**
  * One box's own, made when the box is first drawn from the id of its field and the table it searches: what was typed,

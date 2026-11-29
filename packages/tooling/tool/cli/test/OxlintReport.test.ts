@@ -4,12 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import { fromRoot, oxlintReport } from "../src/commands/Laws/internal/oxlintReport.ts"
+
 import { Repo } from "../src/Repo.service.ts"
+import { fromRoot, oxlintReport } from "../src/commands/Laws/internal/oxlintReport.ts"
 import { inTree, json } from "./support/tree.ts"
 
 /** A report of one finding in `filename`, as oxlint writes it. */
