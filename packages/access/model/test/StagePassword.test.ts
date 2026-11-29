@@ -1,5 +1,9 @@
-// The test accounts' password on a deployed stage (decision "infra, the test accounts' password"): the stage's own
-// opens them, and the one written in the repository opens nothing there.
+/**
+ * The test accounts' password on a deployed stage (decision "infra, the test accounts' password"): the stage's own
+ * opens them, and the one written in the repository opens nothing there.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import * as Arbitrary from "effect/Arbitrary"

@@ -97,7 +97,7 @@ interface Written {
 /**
  * The drift test for one package: each file's written-out `Encoded` against its schema's, or none when there is none.
  *
- * @example driftTest([{ file: "src/Sku.ts", names: ["Sku"] }]) // O.some("// Generated …")
+ * @example driftTest([{ file: "src/Sku.ts", names: ["Sku"] }]) // O.some("/**\n * Generated …")
  */
 export const driftTest = (written: ReadonlyArray<Written>): O.Option<string> => {
   const files = A.filter(

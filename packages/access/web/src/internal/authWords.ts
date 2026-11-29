@@ -1,3 +1,9 @@
+/**
+ * The person's sentence for a Better Auth refusal. The one thing a reader must not break: Better Auth's own sentence
+ * is used where it has one, since it is already written for people, and ours only where it has none worth reading.
+ *
+ * @packageDocumentation
+ */
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import * as O from "effect/Option"
 

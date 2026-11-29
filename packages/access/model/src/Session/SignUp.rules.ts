@@ -25,7 +25,7 @@ export const mayCreateAccount: {
  * emails) or `closed` (do not offer it). The emails themselves never leave the server.
  */
 export const signUpOfferOf = (rule: SignUpRule): "open" | "invited" | "closed" =>
-  rule.kind === "open" ? "open" : rule.emails.length === 0 ? "closed" : "invited"
+  rule.kind === "open" ? "open" : A.isReadonlyArrayEmpty(rule.emails) ? "closed" : "invited"
 
 /** What a refused sign-up is told. */
 export const signUpClosedMessage =

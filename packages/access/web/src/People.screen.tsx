@@ -1,3 +1,11 @@
+/**
+ * Who is in the organization and with what role. An admin adds people, changes roles and removes members here. The
+ * one thing a reader must not break: a role change and a removal show at once and are put back, with the server's
+ * reason, when the server refuses (an organization keeps an admin); adding a person is not optimistic, since only the
+ * server knows whose email it is.
+ *
+ * @packageDocumentation
+ */
 import { useAtom, useAtomMount, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"

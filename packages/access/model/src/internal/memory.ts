@@ -1,5 +1,9 @@
-// The one in-memory state the twins of the three ports share, so a person added through the people store can sign in
-// through the directory and their audit line reads back from the audit trail, as on D1.
+/**
+ * The one in-memory state the twins of the three ports share, so a person added through the people store can sign in
+ * through the directory and their audit line reads back from the audit trail, as on D1.
+ *
+ * @packageDocumentation
+ */
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { UserId } from "@inventory/kernel/Ids"

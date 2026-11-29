@@ -1,6 +1,10 @@
-// What the one session lookup and the `/api/v1` `Identity` middleware put on their spans about who acts: the ids and
-// the role, never a name or an email. Sent through a real HttpApi in memory with one endpoint behind `Identity`, over
-// the in-memory twins and a Better Auth with Dana signed in, and a tracer that records every span.
+/**
+ * What the one session lookup and the `/api/v1` `Identity` middleware put on their spans about who acts: the ids and
+ * the role, never a name or an email. Sent through a real HttpApi in memory with one endpoint behind `Identity`, over
+ * the in-memory twins and a Better Auth with Dana signed in, and a tracer that records every span.
+ *
+ * @packageDocumentation
+ */
 import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import { expect, layer } from "@effect/vitest"

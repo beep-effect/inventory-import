@@ -1,5 +1,9 @@
-// The session answer as the host builds it, over the in-memory twins and a Better Auth that has nobody signed in:
-// what the settings turn on is what the sign-in page is told, and a production build offers no test accounts.
+/**
+ * The session answer as the host builds it, over the in-memory twins and a Better Auth that has nobody signed in:
+ * what the settings turn on is what the sign-in page is told, and a production build offers no test accounts.
+ *
+ * @packageDocumentation
+ */
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import { expect, layer } from "@effect/vitest"
 import { accessServices } from "@inventory/access-host/Host"
