@@ -54,15 +54,15 @@
       "packages/access/contract/tsconfig.test.json",
       "packages/access/host/tsconfig.json",
       "packages/access/host/tsconfig.test.json",
-      "packages/access/model/tsconfig.json",
-      "packages/access/model/tsconfig.test.json",
+      "packages/access/domain/tsconfig.json",
+      "packages/access/domain/tsconfig.test.json",
       "packages/access/web/tsconfig.json",
       "packages/catalog/contract/tsconfig.json",
       "packages/catalog/contract/tsconfig.test.json",
       "packages/catalog/host/tsconfig.json",
       "packages/catalog/host/tsconfig.test.json",
-      "packages/catalog/model/tsconfig.json",
-      "packages/catalog/model/tsconfig.test.json",
+      "packages/catalog/domain/tsconfig.json",
+      "packages/catalog/domain/tsconfig.test.json",
       "packages/catalog/web/tsconfig.json",
       "packages/catalog/web/tsconfig.test.json",
       "packages/client/tsconfig.json",
@@ -102,8 +102,8 @@
       "packages/ui/tsconfig.json",
       "packages/usage/contract/tsconfig.json",
       "packages/usage/contract/tsconfig.test.json",
-      "packages/usage/model/tsconfig.json",
-      "packages/usage/model/tsconfig.test.json",
+      "packages/usage/domain/tsconfig.json",
+      "packages/usage/domain/tsconfig.test.json",
       "tsconfig.config.json"
     ]
   },
@@ -113,7 +113,15 @@
     "boundary-violation": "off",
     "policy-violation": "off",
     // Decision 9: off until its warnings are triaged.
-    "private-type-leaks": "off"
+    "private-type-leaks": "off",
+    // Decision 2: the audit fails a pull request on new dead code, dependency and cycle findings only. Complexity and
+    // clones it introduces are reported as warnings, since `bun run check` and `beep quality ceilings` already hold
+    // those numbers.
+    "complexity-cyclomatic": "warn",
+    "complexity-cognitive": "warn",
+    "complexity-crap": "warn",
+    "complexity-file-lines": "warn",
+    "introduced-clone-group": "warn"
   },
   "duplicates": { "ignore": ["packages/ui/src/components/**"] },
   "health": { "ignore": ["packages/ui/src/components/**"] }
