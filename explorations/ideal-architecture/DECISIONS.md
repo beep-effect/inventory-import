@@ -18,7 +18,12 @@ Answered decisions move below with the date, the answer and how to reverse it.
 | 13 | A second vendor for confidence scores? | Not until a labelled calibration run shows a gain (at odds with "ai-typesafe confidence" on his list of wanted items; see "core, reversed"; asked again as decisions 45 to 47 of the alchemy-domain brief) | 03 §7.3 |
 | 16 | MCP for agents? | Own tools: reads plus proposal-only writes that need approval (asked again as decisions 50 and 51 of the alchemy-domain brief) | 01 §3 |
 
-### Round four: shipping (answered 2026-11-19, entries "infra I1" to "infra I9" below)
+Both are deferred, not open here: each was handed to the alchemy-domain brief (13 as its decisions 45 to 47, 16 as
+50 and 51), which asks it when its move opens. No goal of this packet waits on either (2026-11-29, "graduation").
+
+## Answered
+
+### Round four: shipping (answered 2026-11-19, entries "infra I1" to "infra I9" below; moved out of Open on 2026-11-29)
 
 | # | Question | Recommendation | Source |
 | --- | --- | --- | --- |
@@ -29,8 +34,6 @@ Answered decisions move below with the date, the answer and how to reverse it.
 | 22 | Model keys outside production? | None | 02 §10.8 |
 | 23 | Email through Resend now? | Not now | 02 §10.9 |
 | 24 | Repository rules as code? | Yes, in a workstation-only stack | 02 §10.12 |
-
-## Answered
 
 ### 2026-11-18 — core (reversed 2026-11-19 by "core, reversed")
 
@@ -86,6 +89,40 @@ Question: where do packets live and what gates a goal? Answer: `explorations/` a
 checked by `docs:check`. `goals/workspace-and-strictness` is accepted as opened; every later goal needs a `BRIEF.md`
 and Benjamin's "the brief matches" first. Rejected were no sign-off gate and moving packets under `docs/`. Reverse:
 move the folders and the check's roots.
+
+### 2026-11-29 — graduation
+
+"lets graduate all exploration packets." Question: what does graduating this packet mean, when every step of its
+order of work has a goal and its DECISIONS.md is where every architecture-wide round is logged? Answer: graduated,
+and the log stays. I chose; the agent recommended the same. Status and stage are `graduated`; `goals:` lists the
+eighteen goals whose `from:` names this packet; this file stays the binding architecture log, where the rounds of
+those goals and new repository-wide rules keep being logged, as alchemy-domain's does after its graduation. Nothing
+is moved, so no link breaks. Rejected: graduating and freezing this log, with a new exploration for later direction
+questions; keeping the packet `active` and letting goals open under an active packet. Reverse: set `status: active`
+and `stage: shape` again.
+
+### 2026-11-29 — goals without a brief
+
+Question: ten of this packet's goals (alchemy-uptake, ci-speed, defaults-at-boundaries, defaults-closeout,
+focus-and-friction, person-session, shape-rules, idiom-rules, import-organization, and steps 0 to 2's
+workspace-and-strictness, accepted by "packets") have no brief and no "the brief matches", and so do
+module-kinds-everywhere, party-slice, quality and package-quality-loop elsewhere. Each was opened by a request of mine
+or by a logged decision. Answer: the rule is amended. I chose; the agent recommended the same. A goal I ask for by
+name, or that a logged decision opens, is valid without a brief when its SPEC cites that request or decision. A
+packet's `goals:` lists every goal whose `from:` names it, and its README says which came from a brief.
+`goals/README.md` and the Graduation section of `explorations/README.md` say so. This amends "packets" (2026-11-18),
+which asked a brief of every goal after workspace-and-strictness. Rejected: writing briefs after the fact for each;
+exempting only the goals that are done and stopping the active ones for a brief. Reverse: remove the sentence from
+both READMEs; the goals opened under it stand.
+
+### 2026-11-29 — the briefs signed as written
+
+Question: two briefs I signed lack parts the Graduation rule names (BRIEF-atoms.md has no Appetite, Sketch or Map;
+BRIEF-tooling-cli.md no Sketch, Rabbit holes, No-gos or Map), and the Maps of BRIEF-xlsx.md and BRIEF-infra.md have
+no NET-NEW marks or first-slice sentence; all four goals are built or being built. Answer: they stand as signed. I
+chose; the agent recommended the same. Each brief gets one dated status line at its top and nothing else; the goal
+is the proof. A signed brief is not rewritten after the fact. Rejected: backfilling the missing parts from the goals'
+PLANs, which would ask me to sign each again. Reverse: write the missing parts and ask for "the brief matches" again.
 
 ### 2026-11-18 — CSV scope
 
@@ -2441,9 +2478,9 @@ to R6. His words:
 - "Also all Struct schemas should use the S.Opaque standard" (R6).
 
 Rationale: the agent recommended the same. It added a check against a hand-written `Encoded` drifting from its
-schema, which is open question 1 of the goal. Rejected: nothing was put to him as an alternative. Open: the goal's
+schema, which is open question 1 of the goal. Rejected: nothing was put to him as an alternative. The goal's
 questions 1 to 5 (how `Encoded` is written, static twins under R1, R3's exceptions, a tagged union's cases,
-R6's reach).
+R6's reach) were answered in rounds one and two, below.
 Reverse: delete a law and its ledger, and take its rule out of the standards. Code already written to a rule stays
 valid.
 

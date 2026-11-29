@@ -6,6 +6,10 @@ description: The goal atoms. The front end's state moves from React hooks and Ta
 
 # Brief: `atoms`
 
+Status, 2026-11-29: signed; the goal [atoms](../../goals/atoms/SPEC.md) is done, and the packet graduated
+([DECISIONS.md](DECISIONS.md), "graduation"; "the briefs signed as written"). It has no Appetite, Sketch or Map and stands as signed; the goal is
+the proof. The text below is as signed, "Nothing here is built" included.
+
 Benjamin's rule, in two messages: "Also no react hooks where effect/reactivity + @effect/react-atom should can be
 used." and then "useEffect banned with no exceptions." The package he named is published as `@effect/atom-react`;
 there is no `@effect/react-atom`. This brief uses the real name.
