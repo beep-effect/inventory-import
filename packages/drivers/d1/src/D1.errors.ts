@@ -36,8 +36,9 @@ export declare namespace D1Stage {
 }
 
 /**
- * One statement could not be encoded, run or decoded. `statement` is its position in its batch (0 for a statement
- * run alone); `cause` keeps the `SqlError` or `SchemaError` underneath for the log. A service maps it to its own error
+ * One statement could not be encoded, run or decoded. `statement` is its zero-based position for encode and decode
+ * failures. It is 0 for a statement run alone and for batch-wide execute failures, where the adapter has no index.
+ * `cause` keeps the underlying error for the log. A service maps it to its own error
  * or dies; it never reaches a person as itself.
  *
  * @category errors
@@ -46,13 +47,21 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
   "D1Error",
   {
     stage: D1Stage.pipe(S.annotateKey({ description: "Encoding a request, running SQL, or decoding its rows" })),
-    statement: S.Int.check(S.isBetween({ minimum: 0, maximum: 9999 })).pipe(
-      S.annotateKey({ description: "The statement's position in its batch; 0 for a statement run alone" })
+    statement: S.Natural.pipe(
+      S.annotateKey({
+        description: "Zero-based position, or 0 for a standalone statement or batch-wide execute failure"
+      })
     ),
-    cause: S.Defect().pipe(S.annotateKey({ description: "The SqlError or SchemaError underneath" }))
+    cause: S.Defect({ includeStack: true }).pipe(S.annotateKey({ description: "The underlying error" }))
   },
   $I.annoteError<D1Error>("D1Error", { description: "One D1 statement could not be encoded, run or decoded" })
 ) {
+  /** Builds a cause mapper for a known stage and statement index. */
+  static readonly at =
+    (stage: D1Stage, statement: number) =>
+    (cause: unknown): D1Error =>
+      D1Error.make({ stage, statement, cause })
+
   /** A short sentence for the log: the stage and the statement's position. */
   override get message(): string {
     return `D1 statement ${this.statement} ${D1Stage.match(this.stage, {

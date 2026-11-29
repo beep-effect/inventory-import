@@ -7,7 +7,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
 import { NoRows } from "@beep/d1/D1"
-import { D1Stage } from "@beep/d1/D1Error"
+import { D1Error, D1Stage } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { D1TestOptions } from "@beep/d1/D1Test"
 
@@ -27,6 +27,7 @@ const generatesOnlyValid = <Schema extends S.Top>(name: string, schema: Schema) 
 describe("every schema generates only valid values", () => {
   generatesOnlyValid("NoRows", NoRows)
   generatesOnlyValid("D1Stage", D1Stage)
+  generatesOnlyValid("D1Error", D1Error)
   generatesOnlyValid("D1TestOptions", D1TestOptions)
   generatesOnlyValid("D1Instant", D1Instant)
 })

@@ -6,13 +6,16 @@
  */
 import type { D1Database } from "@cloudflare/workers-types"
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
-import * as D1Client from "@effect/sql-d1/D1Client"
+import * as NodePath from "@effect/platform-node/NodePath"
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Order from "effect/Order"
+import * as Path from "effect/Path"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type * as SqlClient from "effect/sql/SqlClient"
@@ -55,28 +58,33 @@ export declare namespace D1TestOptions {
 /** The wrangler configuration the proxy reads: one D1 binding, nothing else. */
 const wranglerConfig = new URL("../wrangler.d1-test.jsonc", import.meta.url)
 
-/** Runs the statements of one SQL text against `self`, as one batch. */
-const runSqlText: {
-  (text: string): (self: D1Database) => Effect.Effect<void, D1Error>
-  (self: D1Database, text: string): Effect.Effect<void, D1Error>
-} = dual(
-  2,
-  Effect.fnUntraced(function* (self: D1Database, text: string): Effect.fn.Return<void, D1Error> {
-    const statements = A.map(unstable_splitSqlQuery(text), (sql) => self.prepare(sql))
-    if (A.isReadonlyArrayNonEmpty(statements)) {
-      yield* Effect.tryPromise({
-        try: () => self.batch(statements),
-        catch: (cause) => D1Error.make({ stage: "execute", statement: 0, cause })
-      })
-    }
-  })
-)
-
-const readSql = Effect.fnUntraced(function* (file: URL): Effect.fn.Return<string, D1Error, FileSystem.FileSystem> {
+/** Runs one fixture file as a batch. Migration paths are already resolved by the directory traversal. */
+const runSqlFile = Effect.fnUntraced(function* ({
+  db,
+  file
+}: {
+  readonly db: D1Database
+  readonly file: URL | string
+}): Effect.fn.Return<void, D1Error, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
-  return yield* fs
-    .readFileString(file.pathname)
-    .pipe(Effect.mapError((cause) => D1Error.make({ stage: "execute", statement: 0, cause })))
+  const path = yield* Path.Path
+  const filename = P.isString(file)
+    ? file
+    : yield* path.fromFileUrl(file).pipe(Effect.mapError(D1Error.at("execute", 0)))
+  const text = yield* fs.readFileString(filename).pipe(Effect.mapError(D1Error.at("execute", 0)))
+  const statements = yield* Effect.try({
+    try: () => {
+      const queries = Str.isEmpty(text) ? [] : unstable_splitSqlQuery(text)
+      return A.map(queries, (sql) => db.prepare(sql))
+    },
+    catch: D1Error.at("execute", 0)
+  })
+  if (A.isReadonlyArrayNonEmpty(statements)) {
+    yield* Effect.tryPromise({
+      try: () => db.batch(statements),
+      catch: D1Error.at("execute", 0)
+    })
+  }
 })
 
 /**
@@ -92,10 +100,9 @@ export class D1Test {
     Layer.effectDiscard(
       Effect.gen(function* () {
         const db = yield* D1Binding
-        const text = yield* readSql(file)
-        yield* runSqlText(db, text)
+        yield* runSqlFile({ db, file })
       }).pipe(Effect.withSpan("D1Test.seed"))
-    ).pipe(Layer.provide(NodeFileSystem.layer))
+    ).pipe(Layer.provide([NodeFileSystem.layer, NodePath.layer]))
 
   /** A fresh in-memory D1 with every migration and seed applied: `D1`, `D1Client`, `SqlClient` and `D1Binding`. */
   static readonly layer = (
@@ -104,36 +111,33 @@ export class D1Test {
     const binding = Layer.effect(
       D1Binding,
       Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const configPath = yield* path.fromFileUrl(wranglerConfig).pipe(Effect.mapError(D1Error.at("execute", 0)))
         const proxy = yield* Effect.acquireRelease(
           Effect.tryPromise({
-            try: () =>
-              getPlatformProxy<{ readonly DB: D1Database }>({ configPath: wranglerConfig.pathname, persist: false }),
-            catch: (cause) => D1Error.make({ stage: "execute", statement: 0, cause })
+            try: () => getPlatformProxy<{ readonly DB: D1Database }>({ configPath, persist: false }),
+            catch: D1Error.at("execute", 0)
           }),
-          (open) => Effect.promise(() => open.dispose())
+          (open) =>
+            Effect.tryPromise({
+              try: () => open.dispose(),
+              catch: (cause) => new Cause.UnknownError(cause, "Failed to dispose the D1 test proxy")
+            }).pipe(Effect.orDie)
         )
         const db = proxy.env.DB
-        const fs = yield* FileSystem.FileSystem
-        const names = yield* fs
-          .readDirectory(options.migrations.pathname)
-          .pipe(Effect.mapError((cause) => D1Error.make({ stage: "execute", statement: 0, cause })))
-        const files = A.map(
-          A.sort(A.filter(names, Str.endsWith(".sql")), Order.String),
-          (name) => new URL(name, options.migrations)
+        const directory = yield* path.fromFileUrl(options.migrations).pipe(Effect.mapError(D1Error.at("execute", 0)))
+        const names = yield* fs.readDirectory(directory).pipe(Effect.mapError(D1Error.at("execute", 0)))
+        const migrations = A.map(A.sort(A.filter(names, Str.endsWith(".sql")), Order.String), (name) =>
+          path.join(directory, name)
         )
-        for (const file of [...files, ...options.seeds]) {
-          const text = yield* readSql(file)
-          yield* runSqlText(db, text)
-        }
+        yield* Effect.forEach([...migrations, ...options.seeds], (file) => runSqlFile({ db, file }), {
+          concurrency: 1,
+          discard: true
+        })
         return db
       })
-    ).pipe(Layer.provide(NodeFileSystem.layer))
-    return Layer.unwrap(
-      Effect.map(D1Binding, (db) =>
-        Layer.mergeAll(D1.layerFromClient, Layer.succeed(D1Binding, db)).pipe(
-          Layer.provideMerge(D1Client.layer({ db }).pipe(Layer.orDie))
-        )
-      )
-    ).pipe(Layer.provide(binding))
+    ).pipe(Layer.provide([NodeFileSystem.layer, NodePath.layer]))
+    return Layer.unwrap(Effect.map(D1Binding, (db) => D1.layer({ db }))).pipe(Layer.provide(binding))
   }
 }
