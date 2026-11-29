@@ -24,7 +24,7 @@ Steps 1 and 2 are done, and so is everything in step 4 that does not need the ne
 
 - **Step 3, Move 3's cutover.** At `0e7b6787` [its plan](../alchemy-domain-uptake/PLAN.md) has layer 0 done, layer 1 doing, and layers 2 (D1 behind the ports), 3 (`alchemy dev`) and 4 (the screens, web-23 among them: undo and redo as acts) to do. The review screen still runs today's `act`. Step 4's passing run, step 5's candidate and step 6 all wait for it.
 - **Step 5, the dedicated staging organization.** Benjamin chose a new organization for it ([decision](../../explorations/repository-acceptance/DECISIONS.md), 2026-11-29). It is made by an invited sign-up on staging, Sean's address kept in `SIGN_UP`, the admin's password in its own 1Password item ([decision](../../explorations/repository-acceptance/DECISIONS.md), "How the dedicated organization is made"). The organization exists (below); the run itself waits for Move 3's candidate.
-- **Merges.** This goal's pull request and Move 3's are Benjamin's to merge.
+- **Merges.** Move 3's pull requests are Benjamin's to merge; this goal's (#147 and #149) are merged.
 
 ## Evidence
 

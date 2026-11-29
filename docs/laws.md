@@ -82,7 +82,9 @@ profile, its copied tests included, with no override.
   override must hold zero assertions. The vendored kit and registry lists retain their existing accounting.
 - **Failures stay typed**: errors a caller can act on are `Schema.TaggedError`s (no class extending `Error`); no
   `try/catch` in a generator, no `async` function, no `new Promise`; `Effect.try` and `Effect.tryPromise` always have
-  a `catch` that returns a typed error.
+  a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
+  callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
+  so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)).
 - **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
@@ -110,10 +112,20 @@ profile, its copied tests included, with no override.
 - **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with
   the Effect decoders, not `decodeSync`.
 - **Effect 4 only**: an API that Effect 4 removed or renamed is an error.
-- **Effect's collections, never `Map` or `Set`**, anywhere in `src` and `test` (oxlint refuses them): `HashMap` and
-  `HashSet` for a value handed on (React state included), `MutableHashMap` and `MutableHashSet` for one a function
-  fills, or a `Record` or `A.dedupe`. `WeakMap` and `WeakSet` stay where an entry must go with its key. Only
-  `packages/ui/src/components` (`@inventory/ui`) (vendored, as published) keeps its own.
+- **Effect's collections, never `Map` or `Set`** (Benjamin, 2026-11-29; `collections:check`, `bun run beep laws
+  collections [file…]`): in every code file git would commit, scripts, `.mjs` and the vendored kit included, as a value
+  (`new Map`, `Set(…)`, `Map.groupBy`, `x instanceof Set`, `globalThis.Map`) or as a type (`Map`, `Set`, `ReadonlyMap`,
+  `ReadonlySet`). `HashMap` and `HashSet` for a value handed on (React state and atoms included), `MutableHashMap` and
+  `MutableHashSet` for one a function fills, or a `Record` keyed by text, or `A.dedupe`. `WeakMap` and `WeakSet` stay
+  where an entry must go with its key (Effect has no weak collection), holding no native collection. Two differences
+  bite when one is moved: `HashMap` and `HashSet` keep **no insertion order** (`MutableHashMap` and `MutableHashSet`
+  do, as they iterate a native `Map` inside), so where a value handed on is shown in order (files in the order added,
+  steps on the page) keep an ordered `ReadonlyArray` and look up in it, or keep the order beside the lookup; and Effect's `Equal` and `Hash` are **structural for every object** that does not
+  implement `Equal`, so two distinct objects with the same fields (two `File`s, two empty sets of listeners) are one
+  key: key by a primitive id, or mark the object with `Equal.byReferenceUnsafe`. The law has no ledger; its one named
+  exception (`collectionsSpec` in `Laws/Collections.check.ts`) is Oxigraph's solutions, which the library returns as a
+  native `Map`. Adding one is Benjamin's decision. In a Claude Code session it reads each file as it is edited
+  (`.claude/hooks/idioms.sh`).
 
 **Also enforced, beyond the list above** (the full profile): the Effect modules for strings, arrays and records
 (`A`, `Str` and `R`, imported as `docs/standards/effect-imports.md` says: `A.map(xs, f)`, `A.findFirst` (an Option),

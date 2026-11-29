@@ -3034,6 +3034,78 @@ a syntactic law cannot tell apart: `CellReading.rules.ts:260` (an item's measure
 Reverse: lock, write the four comparisons back and the lock again. Exceptions, remove them from `emptyChecksSpec` in
 `packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts` and give the two files back to a ledger.
 
+### 2026-11-29 — Effect's collections, round one: one law over every file, the kit included, types too
+
+Question: the ban on the native `Map` and `Set` lived in five nested oxlint configs (`.oxlintrc.web.jsonc`, csv,
+xlsx, infra, the cli) as `no-restricted-globals`. Every domain, contract, host, driver, the kernel, `apps/model`, the
+ontology, patches and every `scripts/` folder was unguarded, no rule saw a type (`ReadonlyMap<K, V>`), and the vendored
+kit (`packages/ui/src/components`, ten files, about thirty places) and two `.mjs` scripts still used them. Answer: I
+chose each; the agent recommended the same each time.
+
+- One law, `collections:check` (`bun run beep laws collections [file…]`), on the listed-law frame of the idiom laws:
+  it reads every code file git would commit, scripts and `.mjs` included, with no ledger and only named exceptions,
+  each mine to add. The five oxlint blocks are removed, so the rule has one home. Rejected: keeping oxlint beside it
+  (two places to keep in step); one root oxlint config over the tree (it cannot see a type).
+- It refuses values and types: `new Map` and `new Set`, `Map(…)` and `Set(…)`, `Map.groupBy`, `globalThis.Map`, and
+  the types `Map`, `Set`, `ReadonlyMap` and `ReadonlySet` anywhere. `WeakMap` and `WeakSet` stay: Effect has no weak
+  collection. Rejected: values only.
+- The vendored kit is held and migrated, as it was for atoms; each changed file says so on its first line. Rejected:
+  leaving the kit exempt.
+
+Reverse: give the kit back to `leftOut` in `CollectionsSpec`, or delete the law and restore the five oxlint blocks
+from this commit's parent.
+
+### 2026-11-29 — Effect's collections, round two: Oxigraph's solutions
+
+Question: `packages/ontology/test/support/ask.ts:33` guards a query result from Oxigraph, which returns each SPARQL
+solution as a native `Map`; the guard names `ReadonlyMap<string, { value: string }>`. It is the one place a library
+hands us a native collection. Answer: I chose a named exception in `collectionsSpec`, one place with its reason; the
+agent recommended the same. Rejected: a structural type in the guard and a copy into a `HashMap`, which meets the law
+without saying what Oxigraph returns (as round three of the idiom rules rejected dodging the syntax).
+
+Reverse: remove the exception from `collectionsSpec` in `packages/tooling/tool/cli/src/commands/Laws/Collections.check.ts`
+and convert the solution at the edge.
+### 2026-11-29 — no `throw` statement, repository wide
+
+"I thought we had configured @effect/tsgo correctly but it appears we have not as I found
+packages/catalog/web/src/Catalog.runtime.ts#L58 [`throw new Error("configureCatalog was not called …")`]. @effect/tsgo
+has a diagnostic which bans global error. Do an audit of our configuration and ensure that we have @effect/tsgo
+properly configured so that such things are caught in every package in the application."
+
+The audit: the profile is right and runs everywhere. A probe (`Effect.fail(new Error("probe"))`) was refused as
+`globalErrorInEffectFailure` in all 66 TypeScript projects: every package's `tsconfig.json` and `tsconfig.test.json`,
+the app's `tsrs -b --fast` build and `tsconfig.config.json`. What is off is recorded: stage D of the kit, the four
+style rules of six web packages, and the two plain JavaScript projects. The throw passed because @effect/tsgo 0.74.1,
+the newest, has no rule for it: `globalErrorInEffectFailure` reads an Effect's failure channel and
+`globalErrorInEffectCatch` a `catch` callback, and nothing reads a `throw` in plain code (no pair like `globalDate` and
+`globalDateInEffect`, and none in its oxlint presets). Four questions followed. I chose; the agent recommended the
+same each time.
+
+- What is refused? Options: "Every throw (Recommended)"; "Only a thrown global Error"; "Global Error built anywhere".
+  Answer: every `throw` statement, whatever it throws: the twin of the `try` rule above, since a throw hides what can
+  fail from the type as a `try` does. Building an `Error` without throwing it (a test's `Effect.die(new Error("boom"))`)
+  passes.
+- Where does it run? Options: "A repo law, like try (Recommended)"; "An oxlint JS-plugin rule"; "Law now, and ask
+  upstream". Answer: a law, `bun run beep laws throw` (`throw:check`, part of `bun run check`), built like `laws try`:
+  every code file git would commit, the examples of doc comments, and no comment that turns it off.
+- The kit's 27 throws (`useX must be used within <Provider>`, in `packages/ui/src/components` and `hooks`)? Options:
+  "Leave them out by name (Recommended)"; "Rewrite them". Answer: left out by name, as stage D leaves them out of every
+  Effect rule: published code whose throw fires only on a mistake the first render shows.
+- Test doubles that copy a platform's throw (a storage that refuses, a fetch that fails at once)? Options: "One
+  helper, one named exception (Recommended)"; "Tests are left out". Answer: one helper, `throwInTest` of
+  `@beep/test-throw`, holds the one allowed throw and is named by the law; only a test imports it. Every other throw
+  is rewritten.
+
+A fifth followed, when the law's first run found more than the agent had counted: 23 throws in the four kit packages
+vendored from beep-effect (`@beep/types`, `@beep/identity`, `@beep/schema`, `@beep/utils`), 19 in their sources and 4
+in their copied tests, several thrown by public functions whose copied tests expect the throw. Options: "Leave the kit
+out by name (Recommended)"; "Patch them here"; "Change beep-effect first". Answer: left out by name, the folders read
+from the vendored list (`VendorSubset.data.ts`): beep-effect owns that code and its READMEs say not to edit it here,
+so the ban there is a change to beep-effect, which a later `vendor sync` brings in. I chose; the agent recommended the
+same.
+
+Reverse: delete `throw:check` from the check lists and the law; the throws it replaced need not come back.
+
 ### 2026-11-29 — effect idioms: beep-effect's shared idiom core, `beep effect-idioms` and its module index
 
 beep-effect's #3671 (`9c1076987b4`) moved the schema-idiom hook's payloads, seen-hint state and print program into a

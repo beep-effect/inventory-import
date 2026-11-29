@@ -444,9 +444,13 @@ const start = (input: {
   // Leaving the page mid-upload: ask the server to delete what arrived, in a request that outlives the page.
   const onHide = () => {
     O.map(
-      O.flatMap(mine(), (now) => now.uploadId),
-      (id) => {
-        void request(`${apiPrefixOf()}/imports/uploads/${encodeURIComponent(id)}`, {
+      O.zipWith(
+        apiPrefixOf(),
+        O.flatMap(mine(), (now) => now.uploadId),
+        (prefix, id) => ({ prefix, id })
+      ),
+      ({ id, prefix }) => {
+        void request(`${prefix}/imports/uploads/${encodeURIComponent(id)}`, {
           method: "DELETE",
           keepalive: true
         }).catch(() => {})

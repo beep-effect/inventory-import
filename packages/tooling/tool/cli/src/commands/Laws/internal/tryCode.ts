@@ -1,7 +1,8 @@
 /**
  * The `try` statements of one file: in its code, read from the syntax tree, and in the code examples of its doc
  * comments (an `@example`, or a fenced block of code), each parsed on its own, or, when it does not parse as a
- * module, scanned with the code's strings, regular expressions and comments skipped. It ends on any input: the scan
+ * module, scanned with the code's strings, regular expressions and comments skipped. The reading is shared
+ * (`readStatements`): the `throw` law (`throwCode.ts`) reads its statements the same way. It ends on any input: the scan
  * before parsing (`budget.ts`) refuses what the parser cannot survive; the walk keeps its own list, so no file nests
  * it past the stack, and visits each node once; the fragment scan moves forward at every turn. So it takes no step
  * budget: its work grows with the file's length and no faster. A file, or an example, that the scan or the parser
@@ -10,6 +11,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -39,41 +41,67 @@ export const children = (node: Node): ReadonlyArray<Node> =>
 /** What a `try` statement has beside its block: a `catch`, a `finally`, or both. */
 export type TryForm = "catch" | "finally" | "both"
 
-/** One `try` statement: its line, from 1, its form, and whether it is in a doc comment's example. */
-export interface TryAt {
+/** One statement a law looks for: its line, from 1, its form, and whether it is in a doc comment's example. */
+export interface StatementAt<Form> {
   readonly line: number
-  readonly form: TryForm
+  readonly form: Form
   readonly inExample: boolean
 }
 
 /** What reading one file gives: the statements, or where and why the law stopped. */
-export interface TryRead {
+export interface StatementsRead<Form> {
   /** The statements, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<TryAt>
+  readonly found: ReadonlyArray<StatementAt<Form>>
   /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
   readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
 }
 
 /** One statement found in a piece of code: its offset there, and its form. */
-interface Statement {
+export interface Statement<Form> {
   readonly at: number
-  readonly form: TryForm
+  readonly form: Form
 }
 
-const formOf = (caught: boolean, final: boolean): TryForm => (caught && final ? "both" : final ? "finally" : "catch")
+/**
+ * How a law finds its statements: in a syntax tree, and in example code that does not parse, scanned. Each visits a
+ * node, or moves forward a character, at every turn, so neither needs a step budget.
+ */
+export interface Finder<Form> {
+  readonly inTree: (program: Node) => ReadonlyArray<Statement<Form>>
+  readonly inScan: (code: string) => ReadonlyArray<Statement<Form>>
+}
 
-/** Every `try` statement under `program`, each node visited once, from a list of its own rather than the stack. */
-const statementsIn = (program: Node): ReadonlyArray<Statement> => {
-  const found: Array<Statement> = []
+/** What reading one file for `try` gives: the statements, or where and why the law stopped. */
+export type TryRead = StatementsRead<TryForm>
+
+/**
+ * Every node under `program` that `pick` answers for, each node visited once, from a list of its own rather than the
+ * stack, in the order of the source.
+ */
+export const nodesIn = <Form>(input: {
+  readonly program: Node
+  readonly pick: (node: Node) => O.Option<Form>
+}): ReadonlyArray<Statement<Form>> => {
+  const { pick, program } = input
+  const found: Array<Statement<Form>> = []
   const left: Array<Node> = [program]
   for (let node = left.pop(); node !== undefined; node = left.pop()) {
-    if (node.type === "TryStatement") {
-      found.push({ at: node.start, form: formOf(isNode(node["handler"]), isNode(node["finalizer"])) })
-    }
+    const form = pick(node)
+    if (O.isSome(form)) found.push({ at: node.start, form: form.value })
     for (const next of A.reverse(children(node))) left.push(next)
   }
   return found
 }
+
+const formOf = (caught: boolean, final: boolean): TryForm => (caught && final ? "both" : final ? "finally" : "catch")
+
+/** Every `try` statement under `program`. */
+const statementsIn = (program: Node): ReadonlyArray<Statement<TryForm>> =>
+  nodesIn({
+    program,
+    pick: (node) =>
+      node.type === "TryStatement" ? O.some(formOf(isNode(node["handler"]), isNode(node["finalizer"]))) : O.none()
+  })
 
 /** The languages a fenced block is code in, by its first word; a fence with none is code too. */
 const codeFences = ["", "ts", "tsx", "js", "jsx", "mts", "mjs", "cts", "cjs", "typescript", "javascript"]
@@ -278,84 +306,133 @@ const wordsBeforeRegex = [
   "await"
 ]
 
+/** One word of scanned code: the word, its offset, what came before it ("." for a member), and its end. */
+export interface Word {
+  readonly word: string
+  readonly at: number
+  readonly before: string
+  readonly after: number
+}
+
+/** Where a scan stands: its offset, the mark before it ("w" after a word), and the last word it passed. */
+interface ScanAt {
+  readonly at: number
+  readonly before: string
+  readonly lastWord: string
+}
+
+const charAt = (code: string, offset: number): string => code[offset] ?? ""
+
+/** The first offset from `at` where `stop` holds, or the code's end. */
+const forwardTo = (code: string, at: number, stop: (offset: number) => boolean): number => {
+  let offset = at
+  while (offset < code.length && !stop(offset)) offset += 1
+  return offset
+}
+
+/** Past a block comment that opens at `at`, its closing star and slash included. */
+const pastBlock = (code: string, at: number): number =>
+  forwardTo(code, at + 2, (offset) => charAt(code, offset) === "*" && charAt(code, offset + 1) === "/") + 2
+
+/**
+ * Past a regular expression that opens at `at`: to its closing `/` outside a class (`[/]`), never past its line, so a
+ * quote or a `try` in it is neither a string nor a statement.
+ */
+const pastRegex = (code: string, at: number): number => {
+  let offset = at + 1
+  let inClass = false
+  while (offset < code.length && charAt(code, offset) !== "\n" && (inClass || charAt(code, offset) !== "/")) {
+    const char = charAt(code, offset)
+    inClass = char === "[" || (inClass && char !== "]")
+    offset += char === "\\" ? 2 : 1
+  }
+  return offset + 1
+}
+
+/** Past a string or template that opens at `at`: to its closing quote, a plain string never past its line. */
+const pastString = (code: string, at: number): number => {
+  const quote = charAt(code, at)
+  let offset = at + 1
+  while (offset < code.length && charAt(code, offset) !== quote && (quote === "`" || charAt(code, offset) !== "\n")) {
+    offset += charAt(code, offset) === "\\" ? 2 : 1
+  }
+  return offset + 1
+}
+
+/** Whether a `/` where the scan stands opens a regular expression, not a division. */
+const opensRegex = (state: ScanAt): boolean =>
+  A.contains(marksBeforeRegex, state.before) || (state.before === "w" && A.contains(wordsBeforeRegex, state.lastWord))
+
+/** Where the scan stands past a comment, a regular expression, a string or a spread at its offset; none for other code. */
+const skipped = (code: string, state: ScanAt): O.Option<ScanAt> => {
+  const { at } = state
+  const char = charAt(code, at)
+  const opening = Str.slice(at, at + 2)(code)
+  if (opening === "//") return O.some({ ...state, at: forwardTo(code, at, (offset) => charAt(code, offset) === "\n") })
+  if (opening === "/*") return O.some({ ...state, at: pastBlock(code, at) })
+  if (char === "/" && opensRegex(state)) return O.some({ ...state, at: pastRegex(code, at), before: ")" })
+  if (A.contains(["'", '"', "`"], char)) return O.some({ ...state, at: pastString(code, at), before: char })
+  // A spread, or the `...` an example writes for what it leaves out, is no member's dot.
+  if (Str.slice(at, at + 3)(code) === "...") return O.some({ ...state, at: at + 3, before: "…" })
+  return O.none()
+}
+
+/** One turn of the scan, which moves forward by a character at least: a word is handed to `visit`. */
+const step = (code: string, state: ScanAt, visit: (word: Word) => void): ScanAt => {
+  const { at, before } = state
+  const char = charAt(code, at)
+  if (!isWordChar(char)) return { ...state, at: at + 1, before: isSpace(char) ? before : char }
+  const after = forwardTo(code, at, (offset) => !isWordChar(charAt(code, offset)))
+  const word = Str.slice(at, after)(code)
+  visit({ word, at, before, after })
+  return { at: after, before: "w", lastWord: word }
+}
+
+/**
+ * Hands `visit` each word of example code that does not parse as a module, outside strings, templates, regular
+ * expressions and comments. Each turn moves forward by a character at least.
+ */
+export const scanWords = (input: { readonly code: string; readonly visit: (word: Word) => void }): void => {
+  const { code, visit } = input
+  let state: ScanAt = { at: 0, before: "", lastWord: "" }
+  while (state.at < code.length) {
+    const now = state
+    state = O.match(skipped(code, now), { onNone: () => step(code, now, visit), onSome: identity })
+  }
+}
+
+/** A `try` found by the scan: its offset, and whether a `catch` and a `finally` followed it. */
+interface Scanned {
+  readonly at: number
+  readonly caught: boolean
+  readonly final: boolean
+}
+
+/** Notes one scanned word: a `try` with a `{` next opens a statement, a `catch` or `finally` after it gives its form. */
+const noteTry = (code: string, found: Array<Scanned>, { after, at, before, word }: Word): void => {
+  if (before === ".") return
+  const last = found[found.length - 1]
+  if (word === "try") {
+    if (
+      charAt(
+        code,
+        forwardTo(code, after, (offset) => !isSpace(charAt(code, offset)))
+      ) === "{"
+    ) {
+      found.push({ at, caught: false, final: false })
+    }
+  } else if (last !== undefined && (word === "catch" || word === "finally")) {
+    found[found.length - 1] = { ...last, ...(word === "catch" ? { caught: true } : { final: true }) }
+  }
+}
+
 /**
  * Each `try` statement in example code that does not parse as a module: the word `try`, not a member's name
- * (`Effect.try`), with a `{` next, outside strings, templates, regular expressions and comments. Its form is told by
- * the `catch` and `finally` that follow it, before the next `try`. Each turn moves forward by a character at least.
+ * (`Effect.try`), with a `{` next. Its form is told by the `catch` and `finally` that follow it, before the next `try`.
  */
-const scanned = (code: string): ReadonlyArray<Statement> => {
-  const found: Array<{ readonly at: number; readonly caught: boolean; readonly final: boolean }> = []
-  const length = code.length
-  const charAt = (offset: number): string => code[offset] ?? ""
-  let at = 0
-  let before = ""
-  let lastWord = ""
-  while (at < length) {
-    const char = charAt(at)
-    const next = charAt(at + 1)
-    if (char === "/" && next === "/") {
-      while (at < length && charAt(at) !== "\n") at += 1
-      continue
-    }
-    if (char === "/" && next === "*") {
-      at += 2
-      while (at < length && !(charAt(at) === "*" && charAt(at + 1) === "/")) at += 1
-      at += 2
-      continue
-    }
-    // A regular expression, read to its closing `/` outside a class (`[/]`), never past its line: a quote or a `try`
-    // in it is neither a string nor a statement.
-    if (
-      char === "/" &&
-      (A.contains(marksBeforeRegex, before) || (before === "w" && A.contains(wordsBeforeRegex, lastWord)))
-    ) {
-      at += 1
-      let inClass = false
-      while (at < length && charAt(at) !== "\n" && (inClass || charAt(at) !== "/")) {
-        if (charAt(at) === "\\") at += 1
-        else if (charAt(at) === "[") inClass = true
-        else if (charAt(at) === "]") inClass = false
-        at += 1
-      }
-      at += 1
-      before = ")"
-      continue
-    }
-    if (char === "'" || char === '"' || char === "`") {
-      at += 1
-      while (at < length && charAt(at) !== char && (char === "`" || charAt(at) !== "\n")) {
-        at += charAt(at) === "\\" ? 2 : 1
-      }
-      at += 1
-      before = char
-      continue
-    }
-    if (isWordChar(char)) {
-      let after = at
-      while (after < length && isWordChar(charAt(after))) after += 1
-      const word = Str.slice(at, after)(code)
-      const last = found[found.length - 1]
-      if (word === "try" && before !== ".") {
-        let ahead = after
-        while (ahead < length && isSpace(charAt(ahead))) ahead += 1
-        if (charAt(ahead) === "{") found.push({ at, caught: false, final: false })
-      } else if (last !== undefined && before !== "." && (word === "catch" || word === "finally")) {
-        found[found.length - 1] = { ...last, ...(word === "catch" ? { caught: true } : { final: true }) }
-      }
-      before = "w"
-      lastWord = word
-      at = after
-      continue
-    }
-    // A spread, or the `...` an example writes for what it leaves out, is no member's dot.
-    if (char === "." && next === "." && charAt(at + 2) === ".") {
-      before = "…"
-      at += 3
-      continue
-    }
-    if (!isSpace(char)) before = char
-    at += 1
-  }
+const scanned = (code: string): ReadonlyArray<Statement<TryForm>> => {
+  const found: Array<Scanned> = []
+  scanWords({ code, visit: (word) => noteTry(code, found, word) })
   return A.map(found, ({ at: offset, caught, final }) => ({ at: offset, form: formOf(caught, final) }))
 }
 
@@ -388,17 +465,21 @@ const docComment = (comment: unknown): O.Option<{ readonly value: string; readon
     ? O.some({ value: comment["value"], start: comment["start"] })
     : O.none()
 
-const byLine: Order.Order<TryAt> = Order.mapInput(Order.Number, (found: TryAt) => found.line)
+const byLine = <Form>(): Order.Order<StatementAt<Form>> =>
+  Order.mapInput(Order.Number, (found: StatementAt<Form>) => found.line)
 
 /**
- * Every `try` statement of `source`, in its code and in its doc comments' examples, or where and why it was not read.
- *
- * @example readTry({ file: "Tab.atoms.ts", source: "try {\n  go()\n} catch {}" }).found // [{ line: 1, form: "catch", inExample: false }]
+ * Every statement `find` looks for in `source`, in its code and in its doc comments' examples, or where and why it was
+ * not read.
  */
-export const readTry = (input: { readonly file: string; readonly source: string }): TryRead => {
-  const { file, source } = input
+export const readStatements = <Form>(input: {
+  readonly file: string
+  readonly source: string
+  readonly find: Finder<Form>
+}): StatementsRead<Form> => {
+  const { file, find, source } = input
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped, line = lineAt(stopped.at)): TryRead => ({
+  const unreadAt = (stopped: Stopped, line = lineAt(stopped.at)): StatementsRead<Form> => ({
     found: [],
     unread: O.some({ line, unread: stopped.unread })
   })
@@ -408,7 +489,7 @@ export const readTry = (input: { readonly file: string; readonly source: string 
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
   // The parser gives a program for any text; were it ever to give none, the file is refused, not passed.
   if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
-  const found: Array<TryAt> = A.map(statementsIn(whole.program.value), ({ at, form }) => ({
+  const found: Array<StatementAt<Form>> = A.map(find.inTree(whole.program.value), ({ at, form }) => ({
     line: lineAt(at),
     form,
     inExample: false
@@ -428,12 +509,20 @@ export const readTry = (input: { readonly file: string; readonly source: string 
       const statements = O.match(
         O.flatMap(module, (read) => read.program),
         {
-          onNone: () => scanned(example.code),
-          onSome: (program) => statementsIn(program)
+          onNone: () => find.inScan(example.code),
+          onSome: (program) => find.inTree(program)
         }
       )
       for (const { at, form } of statements) found.push({ line: lineOf(at), form, inExample: true })
     }
   }
-  return { found: A.sort(found, byLine), unread: O.none() }
+  return { found: A.sort(found, byLine<Form>()), unread: O.none() }
 }
+
+/**
+ * Every `try` statement of `source`, in its code and in its doc comments' examples, or where and why it was not read.
+ *
+ * @example readTry({ file: "Tab.atoms.ts", source: "try {\n  go()\n} catch {}" }).found // [{ line: 1, form: "catch", inExample: false }]
+ */
+export const readTry = (input: { readonly file: string; readonly source: string }): TryRead =>
+  readStatements({ ...input, find: { inTree: statementsIn, inScan: scanned } })
