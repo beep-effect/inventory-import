@@ -78,6 +78,221 @@ export const Command = S.TaggedUnion({
   Removed: {}
 })
 export type Command = typeof Command.Type
+export declare namespace Command {
+  export type Decide = Extract<Command, { readonly _tag: "Decide" }>
+  export namespace Decide {
+    export interface Encoded {
+      readonly _tag: "Decide"
+      readonly row: "a" | "b" | "c"
+      readonly to: To
+    }
+  }
+  export type SomeoneElse = Extract<Command, { readonly _tag: "SomeoneElse" }>
+  export namespace SomeoneElse {
+    export interface Encoded {
+      readonly _tag: "SomeoneElse"
+      readonly row: "a" | "b" | "c"
+      readonly to: To
+    }
+  }
+  export type Match = Extract<Command, { readonly _tag: "Match" }>
+  export namespace Match {
+    export interface Encoded {
+      readonly _tag: "Match"
+    }
+  }
+  export type ServerTakesSave = Extract<Command, { readonly _tag: "ServerTakesSave" }>
+  export namespace ServerTakesSave {
+    export interface Encoded {
+      readonly _tag: "ServerTakesSave"
+      readonly which: "first" | "last"
+    }
+  }
+  export type SaveAnswers = Extract<Command, { readonly _tag: "SaveAnswers" }>
+  export namespace SaveAnswers {
+    export interface Encoded {
+      readonly _tag: "SaveAnswers"
+      readonly which: "first" | "last"
+    }
+  }
+  export type SaveFails = Extract<Command, { readonly _tag: "SaveFails" }>
+  export namespace SaveFails {
+    export interface Encoded {
+      readonly _tag: "SaveFails"
+      readonly which: "first" | "last"
+    }
+  }
+  export type SaveSignedOut = Extract<Command, { readonly _tag: "SaveSignedOut" }>
+  export namespace SaveSignedOut {
+    export interface Encoded {
+      readonly _tag: "SaveSignedOut"
+      readonly which: "first" | "last"
+    }
+  }
+  export type SaveRefused = Extract<Command, { readonly _tag: "SaveRefused" }>
+  export namespace SaveRefused {
+    export interface Encoded {
+      readonly _tag: "SaveRefused"
+      readonly which: "first" | "last"
+    }
+  }
+  export type SaveAgain = Extract<Command, { readonly _tag: "SaveAgain" }>
+  export namespace SaveAgain {
+    export interface Encoded {
+      readonly _tag: "SaveAgain"
+    }
+  }
+  export type ReturnToTab = Extract<Command, { readonly _tag: "ReturnToTab" }>
+  export namespace ReturnToTab {
+    export interface Encoded {
+      readonly _tag: "ReturnToTab"
+    }
+  }
+  export type ServerTakesRead = Extract<Command, { readonly _tag: "ServerTakesRead" }>
+  export namespace ServerTakesRead {
+    export interface Encoded {
+      readonly _tag: "ServerTakesRead"
+    }
+  }
+  export type ReadArrives = Extract<Command, { readonly _tag: "ReadArrives" }>
+  export namespace ReadArrives {
+    export interface Encoded {
+      readonly _tag: "ReadArrives"
+    }
+  }
+  export type OtherAnswerSent = Extract<Command, { readonly _tag: "OtherAnswerSent" }>
+  export namespace OtherAnswerSent {
+    export interface Encoded {
+      readonly _tag: "OtherAnswerSent"
+    }
+  }
+  export type OtherAnswerArrives = Extract<Command, { readonly _tag: "OtherAnswerArrives" }>
+  export namespace OtherAnswerArrives {
+    export interface Encoded {
+      readonly _tag: "OtherAnswerArrives"
+    }
+  }
+  export type Leave = Extract<Command, { readonly _tag: "Leave" }>
+  export namespace Leave {
+    export interface Encoded {
+      readonly _tag: "Leave"
+    }
+  }
+  export type ComeBack = Extract<Command, { readonly _tag: "ComeBack" }>
+  export namespace ComeBack {
+    export interface Encoded {
+      readonly _tag: "ComeBack"
+    }
+  }
+  export type ComeBackQuickly = Extract<Command, { readonly _tag: "ComeBackQuickly" }>
+  export namespace ComeBackQuickly {
+    export interface Encoded {
+      readonly _tag: "ComeBackQuickly"
+    }
+  }
+  export type Reload = Extract<Command, { readonly _tag: "Reload" }>
+  export namespace Reload {
+    export interface Encoded {
+      readonly _tag: "Reload"
+    }
+  }
+  export type TakeUp = Extract<Command, { readonly _tag: "TakeUp" }>
+  export namespace TakeUp {
+    export interface Encoded {
+      readonly _tag: "TakeUp"
+      readonly row: "a" | "b" | "c"
+      readonly to: To
+      readonly beside: "no" | "refused" | "another"
+      readonly as: "waiting" | "landed" | "refused"
+    }
+  }
+  export type Settle = Extract<Command, { readonly _tag: "Settle" }>
+  export namespace Settle {
+    export interface Encoded {
+      readonly _tag: "Settle"
+      readonly row: "a" | "b" | "c"
+      readonly which: "theirs" | "first" | "second"
+    }
+  }
+  export type SettleAll = Extract<Command, { readonly _tag: "SettleAll" }>
+  export namespace SettleAll {
+    export interface Encoded {
+      readonly _tag: "SettleAll"
+      readonly which: "theirs" | "first"
+    }
+  }
+  export type SomeoneConfirms = Extract<Command, { readonly _tag: "SomeoneConfirms" }>
+  export namespace SomeoneConfirms {
+    export interface Encoded {
+      readonly _tag: "SomeoneConfirms"
+    }
+  }
+  export type SomeoneReopens = Extract<Command, { readonly _tag: "SomeoneReopens" }>
+  export namespace SomeoneReopens {
+    export interface Encoded {
+      readonly _tag: "SomeoneReopens"
+    }
+  }
+  export type PressConfirm = Extract<Command, { readonly _tag: "PressConfirm" }>
+  export namespace PressConfirm {
+    export interface Encoded {
+      readonly _tag: "PressConfirm"
+    }
+  }
+  export type ServerTakesConfirm = Extract<Command, { readonly _tag: "ServerTakesConfirm" }>
+  export namespace ServerTakesConfirm {
+    export interface Encoded {
+      readonly _tag: "ServerTakesConfirm"
+    }
+  }
+  export type ConfirmAnswers = Extract<Command, { readonly _tag: "ConfirmAnswers" }>
+  export namespace ConfirmAnswers {
+    export interface Encoded {
+      readonly _tag: "ConfirmAnswers"
+    }
+  }
+  export type ConfirmFails = Extract<Command, { readonly _tag: "ConfirmFails" }>
+  export namespace ConfirmFails {
+    export interface Encoded {
+      readonly _tag: "ConfirmFails"
+    }
+  }
+  export type Removed = Extract<Command, { readonly _tag: "Removed" }>
+  export namespace Removed {
+    export interface Encoded {
+      readonly _tag: "Removed"
+    }
+  }
+  export type Encoded =
+    | Decide.Encoded
+    | SomeoneElse.Encoded
+    | Match.Encoded
+    | ServerTakesSave.Encoded
+    | SaveAnswers.Encoded
+    | SaveFails.Encoded
+    | SaveSignedOut.Encoded
+    | SaveRefused.Encoded
+    | SaveAgain.Encoded
+    | ReturnToTab.Encoded
+    | ServerTakesRead.Encoded
+    | ReadArrives.Encoded
+    | OtherAnswerSent.Encoded
+    | OtherAnswerArrives.Encoded
+    | Leave.Encoded
+    | ComeBack.Encoded
+    | ComeBackQuickly.Encoded
+    | Reload.Encoded
+    | TakeUp.Encoded
+    | Settle.Encoded
+    | SettleAll.Encoded
+    | SomeoneConfirms.Encoded
+    | SomeoneReopens.Encoded
+    | PressConfirm.Encoded
+    | ServerTakesConfirm.Encoded
+    | ConfirmAnswers.Encoded
+    | ConfirmFails.Encoded
+    | Removed.Encoded
+}
 
 export const valueOf = (to: To): Value => {
   const values: Record<To, Value> = {
@@ -584,12 +799,16 @@ const shortest = (commands: ReadonlyArray<Command>): ReadonlyArray<Command> => {
 const Choice = S.Int.check(S.isBetween({ minimum: 0, maximum: 999 }))
 /** Which kind of thing happens next, and which of that kind: each drawn from what is enabled when its turn comes. */
 export const Choices = S.Array(S.Tuple([Choice, Choice])).check(S.isMinLength(30), S.isMaxLength(60))
+export type Choices = typeof Choices.Type
+export declare namespace Choices {
+  export type Encoded = ReadonlyArray<readonly [number, number]>
+}
 
 /**
  * Draws each command from what is enabled when its turn comes, then checks the whole ordering. A failure is thrown
  * under its shortest ordering, as words, with what did not hold.
  */
-const playIn = (choices: typeof Choices.Type, may: Play): void => {
+const playIn = (choices: Choices, may: Play): void => {
   const world = opened({})
   const commands: Array<Command> = []
   for (const [kind, which] of choices) {
@@ -640,6 +859,6 @@ export const enabled: {
 
 /** One generated ordering played and checked; a failure is thrown under its shortest ordering. */
 export const play: {
-  (may: Play): (choices: typeof Choices.Type) => void
-  (choices: typeof Choices.Type, may: Play): void
+  (may: Play): (choices: Choices) => void
+  (choices: Choices, may: Play): void
 } = dual(2, playIn)

@@ -6,7 +6,7 @@
  */
 import { query } from "./internal/browser.ts"
 import * as Match from "effect/Match"
-import { EditorState, formOf } from "./ItemEditor.state.ts"
+import { EditorForm, EditorState, formOf } from "./ItemEditor.state.ts"
 import type { OpenEditor } from "./ItemEditor.state.ts"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -45,6 +45,7 @@ import { invalidate } from "@inventory/client/Api"
 import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
 import { catalogApi } from "./Catalog.runtime.ts"
+import type { CatalogClient, Client } from "./Catalog.runtime.ts"
 import { itemsPage } from "./ItemsPage.screen.tsx"
 import { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
@@ -187,7 +188,7 @@ export const saveOut = Atom.family((id: string) => Atom.map(savesOut, HashMap.ha
 export interface ItemSave {
   readonly base: StoredItem
   readonly edit: ItemEdit
-  readonly form: ItemForm
+  readonly form: EditorForm
 }
 
 /** Where the Items table is, and how its address names a search. */
@@ -230,7 +231,13 @@ const editAgain = (input: {
 
 /** The request that saves one item, counted as out from when it is sent until it has answered or failed. */
 const sendEdit = (id: StoredItem["id"]) =>
-  Effect.fnUntraced(function* (save: ItemSave) {
+  Effect.fnUntraced(function* (
+    save: ItemSave
+  ): Effect.fn.Return<
+    StoredItem,
+    Effect.Error<ReturnType<Client["items"]["edit"]>>,
+    AtomRegistry.AtomRegistry | CatalogClient
+  > {
     const registry = yield* AtomRegistry.AtomRegistry
     const count = (by: number) =>
       registry.update(savesOut, (out) => {
@@ -334,7 +341,11 @@ export function ItemEditor(props: {
       setEditor((now) =>
         EditorState.match(now, {
           Closed: () => now,
-          Open: (current) => EditorState.cases.Open.make({ ...current, form: { ...current.form, [key]: value } })
+          Open: (current) =>
+            EditorState.cases.Open.make({
+              ...current,
+              form: EditorForm.make({ ...current.form, [key]: value }, { disableChecks: true })
+            })
         })
       )
     const submit = () => {

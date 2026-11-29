@@ -10,7 +10,18 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import { DecisionDelta, decisionFromFlags, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DraftEffect, DraftEvent, emptyDraft, Keep, notSaved, Said, shown, step, waiting } from "../src/Draft.state.ts"
+import {
+  DraftEffect,
+  DraftEvent,
+  emptyDraft,
+  Keep,
+  Named,
+  notSaved,
+  Said,
+  shown,
+  step,
+  waiting
+} from "../src/Draft.state.ts"
 import type { Draft, Side, Waiting } from "../src/Draft.state.ts"
 import {
   accepted,
@@ -717,7 +728,7 @@ describe("a confirm and the rows around it (his answers 4 and 5)", () => {
     )
     expect(A.some(arrived.effects, DraftEffect.$is("Send"))).toBe(false)
     expect(A.filter(arrived.effects, DraftEffect.$is("Say"))).toEqual([
-      DraftEffect.Say({ what: Said.Outlived({ rows: { a: O.some(out) }, beside: {}, theirs: {} }) })
+      DraftEffect.Say({ what: Said.Outlived(Named.make({ rows: { a: O.some(out) }, beside: {}, theirs: {} })) })
     ])
     expect([arrived.draft.unsent, waiting(arrived.draft)]).toEqual([{}, O.none()])
   })
