@@ -20,8 +20,6 @@ import { inFolder } from "./support/folder.ts"
 const json = (value: unknown): string =>
   S.encodeUnknownResult(S.fromJsonString(S.Unknown))(value).pipe(Result.getOrThrow)
 
-const part = (renderedLength: number, brotliLength: number) => ({ renderedLength, brotliLength })
-
 const visualizer = json({
   nodeMetas: {
     a: {
@@ -33,11 +31,11 @@ const visualizer = json({
     d: { id: "\0vite/preload-helper", moduleParts: { "assets/items.js": "p4" } }
   },
   nodeParts: {
-    p1: part(4096, 1024),
-    p2: part(2048, 512),
-    p3: part(3072, 700),
-    p4: part(0, 0),
-    p5: part(100, 50)
+    p1: { renderedLength: 4096, brotliLength: 1024 },
+    p2: { renderedLength: 2048, brotliLength: 512 },
+    p3: { renderedLength: 3072, brotliLength: 700 },
+    p4: { renderedLength: 0, brotliLength: 0 },
+    p5: { renderedLength: 100, brotliLength: 50 }
   }
 })
 
