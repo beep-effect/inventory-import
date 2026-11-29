@@ -10,24 +10,14 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import { DecisionDelta, decisionFromFlags, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DraftEffect, DraftEvent, emptyDraft, Keep, notSaved, Said, shown, step, waiting } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, emptyDraft, Keep, notSaved, Said } from "../src/Draft.state.ts"
 import type { Draft, Side, Waiting } from "../src/Draft.state.ts"
-import {
-  accepted,
-  broken,
-  Choices,
-  Command,
-  dispatch,
-  holds,
-  kept,
-  opened,
-  out,
-  play,
-  quiet,
-  regionShows,
-  run
-} from "./support/draftWorld.ts"
+import { step } from "../src/Draft.rules.ts"
+import { shown } from "../src/internal/draftHolds.ts"
+import { waiting } from "../src/internal/draftSends.ts"
+import { accepted, Choices, Command, kept, out, regionShows } from "./support/draftWorld.ts"
 import type { World } from "./support/draftWorld.ts"
+import { broken, dispatch, holds, opened, play, quiet, run } from "./support/draftWorldPlay.ts"
 
 const sentRows = (delta: DecisionDelta): ReadonlyArray<string> => [...R.keys(delta.set), ...delta.clear]
 
@@ -61,7 +51,7 @@ const runs = 1000
  */
 const limit = runs * 120
 
-// Each run draws 30 to 60 picks, each one enabled when it is drawn (`enabled`). A run ends early when nothing is enabled
+// Each run draws 30 to 60 picks, each one enabled when it is drawn (`enabledIn` in support/draftWorldPlay.ts). A run ends early when nothing is enabled
 // any more. The seed is new on every run: a failure is printed under its shortest ordering, which plays it again.
 // That ordering is what is kept, pinned by name below ("orderings the properties met, pinned"), never the seed: a
 // seed replays a thousand runs to reach one ordering, and draws another once the world's commands change.

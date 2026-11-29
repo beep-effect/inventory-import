@@ -1,6 +1,6 @@
 /**
  * The pictures of the import a draft follows: one that arrives, one that closes the import, and letting go.
- * Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) follow a picture through it.
+ * Its package's own: the events of the draft (`draftEvents.ts`) follow a picture through it.
  *
  * @packageDocumentation
  */
@@ -14,21 +14,18 @@ import {
   DraftEffect,
   Said,
   changesBetween,
-  decisionsIn,
   eachDecision,
   only,
   sameDecision,
-  shown,
   startAgain,
   thenStep as then,
-  typedSkus,
-  waiting
+  typedSkus
 } from "../Draft.state.ts"
 import type { Draft, DraftEvent, Named, Picture, Side, Stepped, TakenBackAt } from "../Draft.state.ts"
-import { editing, heldAt, holdsNothing, known, latest, noneLiveSince } from "./draftHolds.ts"
+import { editing, heldAt, holdsNothing, known, latest, noneLiveSince, overBound, shown } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"
-import { againstImport, joined, leaving, saidByImport } from "./draftNaming.ts"
-import { overBound, sending } from "./draftSaves.ts"
+import { againstImport, decisionsIn, joined, leaving, saidByImport } from "./draftNaming.ts"
+import { sending, waiting } from "./draftSends.ts"
 import { holdingBack, reached } from "./draftConfirm.ts"
 
 // -- Pictures --------------------------------------------------------------------------------------------------------
