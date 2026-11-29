@@ -4,7 +4,7 @@ title: Module taxonomy
 description: Whether the per-unit module shape tried on RPCs in beep-effect (one unit, role-named files, a contract door and a handler door) gives @alchemy.run/domain blocks, and the rest of this repository, one consistent structure. A reading from source and experiments run: the whole catalog model written to the shape verifies against the package's lock, with one trial block of each kind to come, and a registry of kinds refuses sixteen of the two contexts' 173 files.
 status: graduated
 stage: graduated
-next: the goal `module-kinds-everywhere` takes the structure to every package, its usage split and its census first; `module-kinds` has its step 4 left
+next: the goal `module-kinds-everywhere` takes the structure to every package, its usage split and its census first; `module-kinds` is done
 goals: [module-kinds, module-kinds-everywhere]
 ---
 
@@ -389,10 +389,16 @@ rest of 6, and 7, are open.
 - 2026-11-28: [research 01](research/01-the-values-of-the-models.md) counted 153 values in the models and contracts
   where decision 22 had been asked with four files. He answered decision 23: a single-reader value stays in its
   file, the models' values move first, an id keeps `.id.ts` one to a file, a record of fields is no value.
+- 2026-11-29: he took the agent's six changes to the structure as decision 25: a kind's folder whatever the count
+  (replacing 8a and 8c), a pattern export key per kind once an experiment proves it (replacing 5, answering 23b),
+  upstream notes for patches `04` and `05`, a check that no module imports `Review/` for a value, a kind that earns
+  its row, and tests under the laws.
 - 2026-11-29: [research 02](research/02-the-census.md) counted every code file of the 31 packages by layer and kind,
   read the 74 `.rules.ts` files into three groups, and proposed a kind for each of the 19 endings the registry does
   not know.
-- 2026-11-29: he answered decisions 25 to 32 from it, the recommended option in each: ten new kinds (`service`,
+- 2026-11-29: he answered decisions 26 to 33 from it, the recommended option in each: ten new kinds (`service`,
   `errors`, `stack`, `browser`, `hook`, `data`, `component`, `vocab`, `layer`, `main`), a library's file named for its
   module and a vendored one not asked, the CLI's checks as `.check.ts` and its commands' bodies as `.task.ts`,
   `.rules.ts` as functions that ask for no service, and six barrels removed.
+- 2026-11-29: decision 34, from the census' reading for 25e: `machine` merges into `state`, `controller`'s three
+  files become `.atoms.ts` and `.rules.ts`, `keys` merges into `data`.

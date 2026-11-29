@@ -8,6 +8,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
+import * as SqlSchema from "effect/sql/SqlSchema"
 import { Api } from "../../src/api/v1/Api.ts"
 import { AddPerson, ChangeRole } from "@inventory/access-contract/PeoplePayload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/PeopleRejection"
@@ -104,8 +105,11 @@ layer(TypedApp)("people", (it) => {
       const left = yield* client.people.list().pipe(samIs)
       expect(A.map(left, (person) => person.name)).toEqual(["Priya Raman", "Sam Okafor"])
       const sql = yield* SqlClient.SqlClient
-      const gone = yield* sql<{ readonly userId: string | null; readonly removedAt: string | null }>`
-        SELECT userId, removedAt FROM member WHERE id = 'mem_dana'`.pipe(Effect.orDie)
+      const gone = yield* SqlSchema.findAll({
+        Request: S.Void,
+        Result: S.Struct({ userId: S.NullOr(S.String), removedAt: S.NullOr(S.String) }),
+        execute: () => sql`SELECT userId, removedAt FROM member WHERE id = 'mem_dana'`
+      })(undefined).pipe(Effect.orDie)
       expect(gone[0]?.userId).toBeNull()
       expect(gone[0]?.removedAt).not.toBeNull()
       // A removed member cannot be removed twice, and the last admin still cannot remove themselves.

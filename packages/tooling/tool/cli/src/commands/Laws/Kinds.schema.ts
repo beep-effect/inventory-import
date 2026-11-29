@@ -7,10 +7,10 @@
  * imports a kind, of each import of a context's package. An ending that says what another
  * kind says is listed under `renamed`, so the refusal names the ending to write.
  *
- * Every package of the workspace has a layer (goals/module-kinds-everywhere, step 5; decisions 14 and 25 to 30): the
+ * Every package of the workspace has a layer (goals/module-kinds-everywhere, step 5; decisions 14 and 26 to 31): the
  * four of a context, and one each for the kernel, a driver, the client, the review kit, the infrastructure, the
  * ontology, a tool, an app and a library. A library's file may be named for its module, with no ending (decision 15),
- * and one vendored from beep-effect is not asked (decision 28). A file that waits for the step that renames it is
+ * and one vendored from beep-effect is not asked (decision 29). A file that waits for the step that renames it is
  * listed by its path under `waiting`.
  *
  * @packageDocumentation
@@ -196,7 +196,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     holds: ["rejection"]
   }),
   // A command and an external system are kept for their block in a contract as in a model (decision 32). A tool's
-  // `.command.ts` is a command of the terminal, which the same word names (decision 26).
+  // `.command.ts` is a command of the terminal, which the same word names (decision 27).
   command: Kind.make({
     declares: "one Domain.Command, its events and its rejections",
     heldBy: [...words, "tool"],
@@ -227,7 +227,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
   sealed: Kind.make({ declares: "one Domain.Sealed value", heldBy: ["model"], importedBy: everyone }),
   // Deciders: pure, run by the screen and the server alike.
   // An Effect that needs nothing provided, and a tagged error beside the function that returns it, are both a rule's
-  // (decision 31).
+  // (decision 32).
   rules: Kind.make({ declares: "functions that ask for no service", heldBy: plain, importedBy: everyone }),
   aggregate: Kind.make({
     declares: "one Domain.Aggregate",
@@ -342,7 +342,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: ["web", "client", "app"],
     importedBy: screens
   }),
-  // The kinds of the packages outside a context (decisions 25 to 30). No package of a context holds one, so
+  // The kinds of the packages outside a context (decisions 26 to 31). No package of a context holds one, so
   // `boundaries` asks no import of them.
   service: Kind.make({
     declares: "one Context.Service and the Layer that makes it",
@@ -447,7 +447,7 @@ export const layerOf = ({
 
 /**
  * The first line of a file vendored from beep-effect, which `vendor check` holds to its upstream name and text. Such
- * a file is not asked (decision 28).
+ * a file is not asked (decision 29).
  *
  * @category rules
  */
