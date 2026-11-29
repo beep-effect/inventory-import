@@ -11,10 +11,10 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { Change } from "@inventory/catalog-contract/Import/Change.read"
+import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 import { RowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
 

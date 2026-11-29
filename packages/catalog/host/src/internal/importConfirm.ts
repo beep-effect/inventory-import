@@ -13,15 +13,16 @@ import * as S from "effect/Schema"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 
-import { changeToStored } from "@inventory/catalog-contract/Import/Change.read"
+import { changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
-import type { ConfirmWrite, Confirmed } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import {
   confirmClosed,
   confirmItemsChanged,
   confirmMoved,
   confirmWritten
-} from "@inventory/catalog-domain/Import/ImportStore.port"
+} from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"

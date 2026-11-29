@@ -13,16 +13,16 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import {
   FilterChange,
   HideChange,
   SearchChange,
   SortChange,
-  ViewChange,
-  ViewCommand
-} from "@inventory/catalog-contract/Assistant/View.read"
-import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
-import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+  ViewChange
+} from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
 import { checkCommand, readByRules } from "@inventory/catalog-domain/Assistant/TableView.rules"
 const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "label" | "type">): CatalogColumn =>
   CatalogColumn.make({

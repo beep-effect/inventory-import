@@ -9,8 +9,9 @@ import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
-import type { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { Stocking, discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
 const sameStocking = S.toEquivalence(Stocking)
 

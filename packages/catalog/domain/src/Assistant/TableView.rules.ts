@@ -14,6 +14,9 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import {
   ClearChange,
   FilterChange,
@@ -22,11 +25,8 @@ import {
   ShowChange,
   SortChange,
   ViewChange,
-  maxSearchText,
-  operatorsFor
-} from "@inventory/catalog-contract/Assistant/View.read"
-import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
-import { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+  maxSearchText
+} from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 const nothing = "so nothing was changed."
 const quoted = (text: string) => `“${text}”`
 
