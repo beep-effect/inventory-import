@@ -24,7 +24,7 @@ import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { ImportNotFound, NoImportThere, NotPermitted } from "../src/Import/Import.rejection.ts"
 import { noLevel } from "../src/Row/Level.schema.ts"
-import { noSession, sessionAs } from "./session.ts"
+import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")
@@ -140,7 +140,7 @@ const tagsOf = (commands: ReadonlyArray<{ readonly tag: string }>): ReadonlyArra
  */
 const hosted = Effect.gen(function* () {
   const memory = InMemory.make()
-  const model = yield* Layer.build(Catalog.layer(Layer.empty).pipe(Layer.provide(memory.layer)))
+  const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(memory.layer)))
   const clientsAs = Effect.fnUntraced(function* (session: Layer.Layer<Session>) {
     const over = Layer.merge(session, Layer.succeedContext(model))
     const member = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
@@ -182,14 +182,14 @@ const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>) {
 }, Effect.scoped)
 
 describe("CatalogMemberApi and CatalogServerApi, served in process through Session", () => {
-  it("each command of the model is on exactly one of the two, and neither serves a read yet", () => {
+  it("each command of the model is on exactly one of the two, and only a member's serves a read", () => {
     expect(tagsOf(CatalogMemberApi.commands)).toEqual(A.sort(R.keys(memberCases), Order.String))
     expect(tagsOf(CatalogServerApi.commands)).toEqual(A.sort(R.keys(serverCases), Order.String))
     expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(CatalogServerApi.commands))).toEqual([])
     expect(tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands])).toEqual(tagsOf(Catalog.commands))
-    expect(A.dedupe(A.map([...CatalogMemberApi.serves, ...CatalogServerApi.serves], (served) => served.kind))).toEqual([
-      "Command"
-    ])
+    // The one read is the member's view of an import's status (`ImportStatus.api.test.ts`).
+    expect(A.dedupe(A.map(CatalogMemberApi.serves, (served) => served.kind))).toEqual(["Command", "View"])
+    expect(A.dedupe(A.map(CatalogServerApi.serves, (served) => served.kind))).toEqual(["Command"])
   })
 
   it.effect("a member's client has no call for a command only the server sends, and the server's has it", () =>

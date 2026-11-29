@@ -14,6 +14,7 @@ import { GroupEvent } from "./Group/GroupEvent.union.ts"
 import { Import } from "./Import/Import.aggregate.ts"
 import { ImportEvent } from "./Import/events/ImportEvent.union.ts"
 import * as ImportState from "./Import/Import.state.ts"
+import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
 import { Deciding } from "./Review/Deciding.decision.ts"
 import { DecidingGroup } from "./Review/DecidingGroup.decision.ts"
 import { Undoing } from "./Review/Undoing.decision.ts"
@@ -22,6 +23,7 @@ import { Row } from "./Row/Row.aggregate.ts"
 import * as RowState from "./Row/Row.state.ts"
 import { RowEvent } from "./Row/RowEvent.union.ts"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 
 // What the invariants below are said in. An invariant of the model is searched, never proved: Verify runs it as it is
 // written and does not read its code, so it may call these. A relation is proved, so the two relations call nothing.
@@ -144,6 +146,7 @@ export class Catalog extends Domain.Model(
   {
     aggregates: [Import, Row, Group],
     decisions: [Deciding, Undoing, DecidingGroup, UndoingGroup],
+    views: [ImportStatus],
     relations: {
       // A row that was decided belongs to the organization of its import.
       ARowBelongsToItsImportsOrganization: Domain.Relation({
@@ -233,3 +236,13 @@ export class Catalog extends Domain.Model(
   },
   { description: "The catalog: the review of an import, its rows, the acts on groups of them, and the acts on each" }
 ) {}
+
+/**
+ * What the model's blocks need to be hosted, merged: today the `validate` of its one guarded read, `ImportStatus`.
+ * A host gives it to `Catalog.layer` with the kernel's `SessionLookup`; without it the model's Layer dies
+ * `UnvalidatedRead`.
+ *
+ * @category layers
+ * @since 0.0.0
+ */
+export const CatalogHandlers = Layer.mergeAll(ImportStatusLive)
