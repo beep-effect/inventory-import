@@ -161,4 +161,19 @@ Benjamin chose; the agent recommended the same each time.
   draft of `goals/forms` (the package, the five forms smallest first, then the kit's react-hook-form `form.tsx`
   removed). No real screen changes before Benjamin has read it.
 
+### Round four, 2026-11-29, after the first build
+
+- **Where one box's rule lives.** A codec for each field (`CountField`, `CostField`, `DateField`, a wrapper for a
+  box that may be empty), read once and shared between forms; a rule over two fields in `across`, a schema of the
+  typed values. The layer runs both and says every problem at once. This replaces finding 2's shape (every rule a
+  check of the whole form, each box read twice). Not chosen: whole-form checks, as first built; a codec for each
+  field with the rule across fields said second.
+- **The file.** `<Name>.form.ts` is a new kind, `form`: decision 37 of `explorations/module-taxonomy`. Not chosen:
+  the form split over `.state.ts` and `.atoms.ts`; the form inside `.atoms.ts`.
+- **When the kit moves.** After pull request 156, which rewrites 52 files under `packages/ui`. Not chosen: now,
+  with 156 merging main; the form package first and the kit later.
+- **The words.** Field in code, as TanStack and the kit say it (`TextField`, `SwitchField`, `FieldProblem`); box
+  in what a person reads and in comments. `use` becomes `useForm`: the hooks lint refuses a hook called in a
+  function named `use`. Not chosen: box everywhere; values and controls.
+
 This replaces decision A4 of `explorations/ideal-architecture/DECISIONS.md` for react-hook-form, recorded there.

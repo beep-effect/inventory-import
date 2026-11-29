@@ -13,7 +13,8 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { Problems, noProblems } from "./Form.ts"
 import { makeForms } from "./Form.screen.tsx"
-import { ItemBoxes, ItemEditForm } from "./ItemEdit.form.ts"
+import { ItemEditForm, itemAcross } from "./ItemEdit.form.ts"
+import type { ItemValues } from "./ItemEdit.form.ts"
 
 export class NameTaken extends S.TaggedError<NameTaken, { readonly brand: unique symbol }>()("NameTaken", {
   taken: S.String
@@ -52,14 +53,14 @@ const forms = makeForms({
 export const Editor = S.TaggedUnion({
   Closed: {},
   Open: {
-    initial: ItemBoxes.annotateKey({ description: "What the boxes open with" }),
+    initial: S.toEncoded(ItemEditForm).annotateKey({ description: "What the boxes open with" }),
     problems: Problems.annotateKey({ description: "What a refused save said, put on the boxes when the form opens" })
   }
 }).annotate({ description: "The item editor is closed, or open on typed values" })
 export type Editor = typeof Editor.Type
 
 /** The stored item, as its boxes would show it. */
-export const stored = Atom.make<ItemBoxes>({
+export const stored = Atom.make<ItemValues>({
   revision: 3,
   name: "Oak Foam Insert",
   category: "packaging",
@@ -80,7 +81,7 @@ export const editor = Atom.make<Editor>(Editor.cases.Closed.make({}))
 export const saving = Atom.make(false)
 
 /** A save the server refused: what was typed, and why. */
-export const refused = Atom.make<O.Option<{ readonly typed: ItemBoxes; readonly cause: Cause.Cause<SaveRefused> }>>(
+export const refused = Atom.make<O.Option<{ readonly typed: ItemValues; readonly cause: Cause.Cause<SaveRefused> }>>(
   O.none()
 )
 
@@ -88,8 +89,8 @@ const shown = (edit: ItemEdit) => Effect.orDie(S.encodeEffect(ItemEditForm)(edit
 
 /** The item editor's form: its boxes, the codec that reads them, and the save, shown at once. */
 export const itemForm = forms.make({
-  boxes: ItemBoxes,
   schema: ItemEditForm,
+  across: itemAcross,
   submit: (edit, { values }): Effect.Effect<void, SaveRefused, AtomRegistry.AtomRegistry> =>
     Effect.gen(function* () {
       const registry = yield* AtomRegistry.AtomRegistry
@@ -119,4 +120,4 @@ export const itemForm = forms.make({
 })
 
 /** Opens the editor on the stored item. */
-export const openOn = (item: ItemBoxes): Editor => Editor.cases.Open.make({ initial: item, problems: noProblems })
+export const openOn = (item: ItemValues): Editor => Editor.cases.Open.make({ initial: item, problems: noProblems })

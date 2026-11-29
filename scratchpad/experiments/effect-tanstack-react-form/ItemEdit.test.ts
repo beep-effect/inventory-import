@@ -11,7 +11,8 @@ import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { formState, makeForms } from "./Form.ts"
-import { ItemBoxes, ItemEditForm } from "./ItemEdit.form.ts"
+import { ItemEditForm, itemAcross } from "./ItemEdit.form.ts"
+import type { ItemValues } from "./ItemEdit.form.ts"
 
 class NameTaken extends S.TaggedError<NameTaken, { readonly brand: unique symbol }>()("NameTaken", { taken: S.String }) {}
 class BadRequest extends S.TaggedError<BadRequest, { readonly brand: unique symbol }>()("BadRequest", {
@@ -27,8 +28,8 @@ const forms = makeForms({
 const sent: Array<string> = []
 
 const itemForm = forms.make({
-  boxes: ItemBoxes,
   schema: ItemEditForm,
+  across: itemAcross,
   submit: (edit, { values }): Effect.Effect<string, NameTaken | BadRequest | Offline> =>
     values.name === "Taken"
       ? Effect.fail(NameTaken.make({ taken: values.name }))
@@ -56,7 +57,7 @@ const bad = itemForm.blank({
   discontinuedOn: "2026-03-04"
 })
 
-const byHand = (form: ItemBoxes) => readItemForm({ form, revision: form.revision })
+const byHand = (form: ItemValues) => readItemForm({ form, revision: form.revision })
 
 describe("a form opens from its schema", () => {
   it("fills every blank from the constructor defaults", () => {
@@ -69,6 +70,14 @@ describe("a form opens from its schema", () => {
       firstReceivedOn: "",
       discontinuedOn: ""
     })
+  })
+})
+
+describe("what a form is opened with", () => {
+  it("must give every field that has no blank of its own: leaving one out does not compile", () => {
+    // @ts-expect-error `name`, `category`, `uom`, `unitCost` and `quantityOnHand` have no blank.
+    const opened = itemForm.blank({ revision: 3 })
+    expect(opened.description).toBe("")
   })
 })
 
@@ -101,7 +110,7 @@ describe("the codec against readItemForm, the rule written by hand", () => {
   )
 })
 
-const mounted = (values: ItemBoxes) => {
+const mounted = (values: ItemValues) => {
   const form = new FormApi({
     ...itemForm.options(values),
     onSubmit: itemForm.onSubmit((typed) =>
@@ -117,7 +126,7 @@ const mounted = (values: ItemBoxes) => {
   return form
 }
 
-const submitted = Effect.fn("submitted")(function* (values: ItemBoxes) {
+const submitted = Effect.fn("submitted")(function* (values: ItemValues) {
   const form = mounted(values)
   yield* Effect.promise(() => form.handleSubmit())
   return form

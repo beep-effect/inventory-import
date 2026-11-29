@@ -2,7 +2,7 @@
  * The layer between `@tanstack/react-form` and Effect: a form is declared once, from the schema of what its boxes hold
  * and the codec that reads them into what is sent. Nothing here renders; `Form.screen.tsx` holds the React half.
  *
- * - The boxes' blanks are the schema's constructor defaults, so a form opens from what differs.
+ * - A box's blank is its codec's constructor default, so a form opens from what differs.
  * - TanStack Form validates with the codec as a Standard Schema, and puts each issue on its box.
  * - The submit is an atom: it decodes what was typed, once, and runs the Effect it was given.
  * - A refusal becomes `Problems`: the server's own paths, a tag the definition mapped, or the form's sentence.
@@ -10,7 +10,7 @@
  * @packageDocumentation
  */
 import { formOptions, revalidateLogic } from "@tanstack/react-form"
-import type { DeepKeys } from "@tanstack/react-form"
+import type { DeepKeys, StandardSchemaV1 } from "@tanstack/react-form"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -21,6 +21,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Scope from "effect/Scope"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -73,9 +74,6 @@ export const problemsOf = (issues: ReadonlyArray<PathIssue>): Problems =>
 
 const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
 
-/** What a schema refused, as `Problems`. */
-export const problemsOfSchemaError = (error: S.SchemaError): Problems => problemsOf(formatIssue(error.issue).issues)
-
 /**
  * What the layer cannot know and is handed once, by the package that owns the words: the sentence for any failure
  * (`sayError` in the app), and the issues a failure carries when the server refused the request box by box.
@@ -85,37 +83,70 @@ export interface Words {
   readonly issues: (error: unknown) => O.Option<ReadonlyArray<PathIssue>>
 }
 
-/** A problem a definition puts on one box of its own form: the path is checked against the form's boxes. */
-export interface BoxProblem<Values> {
+/** A problem a definition puts on one field of its own form: the path is checked against the form's fields. */
+export interface FieldProblem<Values> {
   readonly path: DeepKeys<Values>
   readonly message: string
 }
 
 type Tagged = { readonly _tag: string }
 
-/** For each tagged failure of a submit, optionally, the boxes it is about. A tag left out is the form's sentence. */
+/** For each tagged failure of a submit, optionally, the fields it is about. A tag left out is the form's sentence. */
 export type Refused<Values, E> = {
   readonly [Tag in Extract<E, Tagged>["_tag"]]?: (
     error: Extract<E, { readonly _tag: Tag }>
-  ) => ReadonlyArray<BoxProblem<Values>>
+  ) => ReadonlyArray<FieldProblem<Values>>
 }
 
-/** The schema of what a form's boxes hold: its `make` fills each blank from the constructor defaults. */
-export interface BoxesSchema<Values, Make> extends S.Codec<Values, Values> {
-  make(input: Make, options?: { readonly disableChecks?: boolean }): Values
+type HasBlank<Field> = Field extends { readonly from: infer From }
+  ? HasBlank<From>
+  : Field extends { readonly "~type.constructor.default": "with-default" }
+    ? true
+    : false
+
+type Typed<Field> = Field extends { readonly Encoded: infer Encoded } ? Encoded : never
+
+/**
+ * What a form is opened with: every field that has no blank of its own, and any other to open it on a value. Read
+ * from the schema's typed side: a codec's `from` holds what is typed, and a struct's fields say which have a
+ * constructor default. So a field given no blank and no value is a compile error, not an empty box.
+ */
+export type Opening<Schema> = Schema extends { readonly from: infer From }
+  ? Opening<From>
+  : Schema extends { readonly fields: infer Fields }
+    ? { readonly [Key in keyof Fields as HasBlank<Fields[Key]> extends true ? never : Key]: Typed<Fields[Key]> } & {
+        readonly [Key in keyof Fields as HasBlank<Fields[Key]> extends true ? Key : never]?: Typed<Fields[Key]>
+      }
+    : Typed<Schema>
+
+/** A rule over more than one field: the field its sentence is shown on, and the sentence when it is broken. */
+export interface Across<Values> {
+  readonly path: DeepKeys<Values>
+  readonly problem: (values: Values) => O.Option<string>
 }
 
-export interface FormSpec<Values, Make, Payload, A, E> {
-  /** What the boxes hold as typed, each blank a constructor default (SF-5). */
-  readonly boxes: BoxesSchema<Values, Make>
-  /** Reads the boxes into what is sent; its issues are the boxes' problems. */
-  readonly schema: S.Codec<Payload, Values>
+/**
+ * What was typed could not be read: the problems, each on its field. The failure of a submit that never reached
+ * its Effect. A screen does not meet it: TanStack Form validates before it submits.
+ */
+export class Unreadable extends S.TaggedError<Unreadable, { readonly brand: unique symbol }>()("Unreadable", {
+  problems: Problems
+}) {}
+
+export interface FormSpec<Schema extends S.ConstraintDecoder<unknown>, A, E> {
+  /**
+   * Reads what was typed into what is sent, one codec for each field. Its encoded side is what the form holds, each
+   * blank a constructor default (SF-5), and its issues are the fields' problems.
+   */
+  readonly schema: Schema
+  /** The rules over more than one field. Read from what was typed, so they are said with the fields' own. */
+  readonly across?: ReadonlyArray<Across<Schema["Encoded"]>>
   /** Sends what was read. `values` is what was typed, for a write that may be offered again. */
   readonly submit: (
-    payload: Payload,
-    context: { readonly values: Values }
+    payload: Schema["Type"],
+    context: { readonly values: Schema["Encoded"] }
   ) => Effect.Effect<A, E, Scope.Scope | AtomRegistry.AtomRegistry>
-  readonly refused?: Refused<Values, E>
+  readonly refused?: Refused<Schema["Encoded"], E>
 }
 
 const isTagged = (error: unknown): error is Tagged => P.hasProperty(error, "_tag") && P.isString(error._tag)
@@ -123,18 +154,50 @@ const isTagged = (error: unknown): error is Tagged => P.hasProperty(error, "_tag
 /**
  * One form, defined: everything about it that is not drawn. `words` is the app's; `spec` is the form's.
  *
- * @example makeForms(words).make({ boxes: ItemBoxes, schema: ItemEditForm, submit: (edit) => save(edit) })
+ * @example makeForms(words).make({ schema: ItemEditForm, across: [activeRule], submit: (edit) => save(edit) })
  */
-const define = <Values, Make, Payload, A, E>(words: Words, spec: FormSpec<Values, Make, Payload, A, E>) => {
+const define = <Schema extends S.ConstraintDecoder<unknown>, A, E>(words: Words, spec: FormSpec<Schema, A, E>) => {
+  type Values = Schema["Encoded"]
+  type Payload = Schema["Type"]
+  const typed = S.toEncoded(spec.schema)
   const decode = S.decodeUnknownResult(spec.schema, { errors: "all" })
-  const validator = S.toStandardSchemaV1(spec.schema)
 
-  /** The boxes a form opens with: every blank, then what the caller gave. No check runs: a blank is not valid. */
-  const blank = (initial: Make): Values => spec.boxes.make(initial, { disableChecks: true })
+  /** The values a form opens with: every blank, then what the caller gave. No check runs: a blank is not valid. */
+  // `Opening` is the type of this `make`'s input, read from the schema: Effect's own type for it does not carry the
+  // typed side's constructor defaults through a codec.
+  const blank = (initial: Opening<Schema>): Values => typed.make(initial as never, { disableChecks: true })
 
-  /** What was typed, read: what is sent, or every problem at once. */
-  const read = (values: Values): Result.Result<Payload, Problems> =>
-    Result.mapError(decode(values), problemsOfSchemaError)
+  const brokenAcross = (values: Values): ReadonlyArray<PathIssue> =>
+    A.getSomes(
+      A.map(spec.across ?? [], (rule) => O.map(rule.problem(values), (message) => ({ path: [rule.path], message })))
+    )
+
+  /** What was typed, read: what is sent, or every problem at once, a rule over two fields with the fields' own. */
+  const read = (values: Values): Result.Result<Payload, Problems> => {
+    const across = brokenAcross(values)
+    return Result.match(decode(values), {
+      onFailure: (error) => Result.fail(problemsOf([...formatIssue(error.issue).issues, ...across])),
+      onSuccess: (payload) => (A.isReadonlyArrayNonEmpty(across) ? Result.fail(problemsOf(across)) : Result.succeed(payload))
+    })
+  }
+
+  /**
+   * `read` as the Standard Schema TanStack Form validates with. A rule's path is a field's whole path, as TanStack
+   * names it, so it is one segment here.
+   */
+  const validator: StandardSchemaV1<Values, Payload> = {
+    "~standard": {
+      version: 1,
+      vendor: "inventory-form",
+      validate: (values) => {
+        const across = brokenAcross(values as Values)
+        return Result.match(decode(values), {
+          onFailure: (error) => ({ issues: [...formatIssue(error.issue).issues, ...across] }),
+          onSuccess: (value) => (A.isReadonlyArrayNonEmpty(across) ? { issues: across } : { value })
+        })
+      }
+    }
+  }
 
   // The one place a tag picks its function: the table's type ties each tag to its own failure, which a lookup by
   // the tag read at run time cannot show the compiler.
@@ -143,22 +206,22 @@ const define = <Values, Make, Payload, A, E>(words: Words, spec: FormSpec<Values
   >
   const mapped = (error: unknown): O.Option<Problems> =>
     isTagged(error)
-      ? O.map(O.fromNullishOr(table[error._tag]), (boxes) => ({
+      ? O.map(O.fromNullishOr(table[error._tag]), (fields) => ({
           form: O.none(),
-          fields: R.fromEntries(A.map(boxes(error), (box) => [box.path, box.message] as const))
+          fields: R.fromEntries(A.map(fields(error), (field) => [field.path, field.message] as const))
         }))
       : O.none()
 
   /**
-   * A failed submit as `Problems`: what the schema refused, else the server's own issues by path, else the boxes
+   * A failed submit as `Problems`: what could not be read, else the server's own issues by path, else the fields
    * the definition mapped the failure's tag to, else the app's sentence for it, said of the form.
    */
-  const refusal = (cause: Cause.Cause<E | S.SchemaError>): Problems =>
+  const refusal = (cause: Cause.Cause<E | Unreadable>): Problems =>
     O.match(Cause.findErrorOption(cause), {
       onNone: () => saidOfForm(words.say(Cause.squash(cause))),
       onSome: (error) =>
-        S.isSchemaError(error)
-          ? problemsOfSchemaError(error)
+        S.is(Unreadable)(error)
+          ? error.problems
           : words.issues(error).pipe(
               O.map(problemsOf),
               O.orElse(() => mapped(error)),
@@ -167,10 +230,11 @@ const define = <Values, Make, Payload, A, E>(words: Words, spec: FormSpec<Values
     })
 
   /** What a submit does with what was typed: reads it, once, and sends what was read. */
-  const run = (values: Values): Effect.Effect<A, E | S.SchemaError, Scope.Scope | AtomRegistry.AtomRegistry> =>
-    Effect.flatMap(S.decodeEffect(spec.schema, { errors: "all" })(values), (payload) =>
-      spec.submit(payload, { values })
-    )
+  const run = (values: Values): Effect.Effect<A, E | Unreadable, Scope.Scope | AtomRegistry.AtomRegistry> =>
+    Result.match(read(values), {
+      onFailure: (problems) => Effect.fail(Unreadable.make({ problems })),
+      onSuccess: (payload) => spec.submit(payload, { values })
+    })
 
   /** The submit as an atom: `waiting` while it runs, its typed failure kept. Written with what was typed. */
   const submit = Atom.fn<Values>()(run)
@@ -178,20 +242,20 @@ const define = <Values, Make, Payload, A, E>(words: Words, spec: FormSpec<Values
   /**
    * TanStack Form's `onSubmit`, over whatever runs the submit to an `Exit`: the atom above from a screen
    * (`useAtomSet(form.submit, { mode: "promiseExit" })`), `Effect.runPromiseExit(form.run(values))` from a test.
-   * A failure is put on the form, each problem on its box.
+   * A failure is put on the form, each problem on its field.
    */
   const onSubmit =
-    (send: (values: Values) => Promise<Exit.Exit<A, E | S.SchemaError>>) =>
+    (send: (values: Values) => Promise<Exit.Exit<A, E | Unreadable>>) =>
     (props: { readonly value: Values; readonly formApi: ErrorsHolder }): Promise<void> =>
       send(props.value).then((exit) => {
         if (Exit.isFailure(exit)) putProblems(props.formApi, "onSubmit", refusal(exit.cause))
       })
 
   /**
-   * TanStack Form's options for this form: the boxes it opens with, and the house rule for when a box shows its
+   * TanStack Form's options for this form: the values it opens with, and the house rule for when a field shows its
    * problem (on Save, every problem at once; after that, as the person types).
    */
-  const options = (initial: Make) =>
+  const options = (initial: Opening<Schema>) =>
     formOptions({
       defaultValues: blank(initial),
       validationLogic: revalidateLogic({ mode: "submit", modeAfterSubmission: "change" }),
@@ -203,11 +267,48 @@ const define = <Values, Make, Payload, A, E>(words: Words, spec: FormSpec<Values
 
 /** Builds the `make` of every form of one app, from the app's words. */
 export const makeForms = (words: Words) => ({
-  make: <Values, Make, Payload, A, E>(spec: FormSpec<Values, Make, Payload, A, E>) => define(words, spec)
+  make: <Schema extends S.ConstraintDecoder<unknown>, A, E>(spec: FormSpec<Schema, A, E>) => define(words, spec)
 })
 
 /** A defined form. */
-export type FormDefinition<Values, Make, Payload, A, E> = ReturnType<typeof define<Values, Make, Payload, A, E>>
+export type FormDefinition<Schema extends S.ConstraintDecoder<unknown>, A, E> = ReturnType<
+  typeof define<Schema, A, E>
+>
+
+/**
+ * A rule over more than one field, said on one of them.
+ *
+ * @example across<ItemValues>()("isActive", (typed) => ...)
+ */
+export const across =
+  <Values>() =>
+  (path: DeepKeys<Values>, problem: (values: Values) => O.Option<string>): Across<Values> => ({ path, problem })
+
+/**
+ * A field's codec from a reader: the text typed, read once into a value or refused with the reader's sentence.
+ *
+ * @example fieldCodec(S.Number)({ read: (text) => ..., show: (count) => `${count}` })
+ */
+export const fieldCodec =
+  <To extends S.Top>(to: To) =>
+  (reading: {
+    readonly read: (text: string) => Result.Result<To["Encoded"], string>
+    readonly show: (value: To["Encoded"]) => string
+  }) =>
+  S.String.pipe(
+    S.withConstructorDefault(Effect.succeed("")),
+    S.decodeTo(
+      to,
+      SchemaTransformation.transformEffect({
+        decode: (text: string) =>
+          Result.match(reading.read(text), {
+            onFailure: (message) => Effect.fail(new SchemaIssue.InvalidValue({ message }, O.some(text))),
+            onSuccess: (value) => Effect.succeed(value)
+          }),
+        encode: (value: To["Encoded"]) => Effect.succeed(reading.show(value))
+      })
+    )
+  )
 
 /** The part of a form the layer writes problems to: its registered boxes, and its error map. */
 export interface ErrorsHolder {

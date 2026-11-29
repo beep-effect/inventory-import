@@ -1,5 +1,5 @@
 /**
- * The layer's React half: TanStack's form hook bound to the design system's boxes, and `use`, which opens a defined
+ * The layer's React half: TanStack's form hook bound to the design system's fields, and `useForm`, which opens a defined
  * form on a screen. TanStack owns the form's state; the submit goes through the definition's atom.
  */
 import { useAtomSet } from "@effect/atom-react"
@@ -14,10 +14,11 @@ import { createFormHook, createFormHookContexts, useSelector } from "@tanstack/r
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as S from "effect/Schema"
 import { useId } from "react"
 import * as Form from "./Form.ts"
 import { noProblems } from "./Form.ts"
-import type { FormSpec, Problems, Words } from "./Form.ts"
+import type { FormSpec, Opening, Problems, Words } from "./Form.ts"
 
 export const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts()
 
@@ -41,7 +42,7 @@ const Said = (props: { readonly problem: O.Option<string> }) =>
   O.match(props.problem, { onNone: () => null, onSome: (said) => <FieldError>{said}</FieldError> })
 
 /** A box of text: a name, digits, a date. */
-const TextBox = (props: { readonly label: string; readonly hint?: string; readonly inputMode?: "decimal" | "numeric" }) => {
+const TextField = (props: { readonly label: string; readonly hint?: string; readonly inputMode?: "decimal" | "numeric" }) => {
   const field = useFieldContext<string>()
   const problem = useProblem()
   const id = useId()
@@ -64,7 +65,7 @@ const TextBox = (props: { readonly label: string; readonly hint?: string; readon
 }
 
 /** A box of longer text. */
-const LongTextBox = (props: { readonly label: string }) => {
+const LongTextField = (props: { readonly label: string }) => {
   const field = useFieldContext<string>()
   const problem = useProblem()
   const id = useId()
@@ -85,7 +86,7 @@ const LongTextBox = (props: { readonly label: string }) => {
 }
 
 /** One of a listed set. The list is the schema's literals, so a choice outside it cannot be made. */
-const ChoiceBox = <Choice extends string>(props: { readonly label: string; readonly choices: ReadonlyArray<Choice> }) => {
+const ChoiceField = <Choice extends string>(props: { readonly label: string; readonly choices: ReadonlyArray<Choice> }) => {
   const field = useFieldContext<Choice>()
   const id = useId()
   return (
@@ -113,7 +114,7 @@ const ChoiceBox = <Choice extends string>(props: { readonly label: string; reado
 }
 
 /** A yes or a no. */
-const SwitchBox = (props: { readonly label: string }) => {
+const SwitchField = (props: { readonly label: string }) => {
   const field = useFieldContext<boolean>()
   const problem = useProblem()
   const id = useId()
@@ -157,25 +158,23 @@ const SubmitButton = (props: { readonly children: string }) => {
 export const { useAppForm, withForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { TextBox, LongTextBox, ChoiceBox, SwitchBox },
+  fieldComponents: { TextField, LongTextField, ChoiceField, SwitchField },
   formComponents: { FormProblem, SubmitButton }
 })
 
-/** How a form is opened on a screen: what differs from its blanks, and the problems it opens with, if any. */
-export interface Opening<Make> {
-  readonly initial: Make
-  readonly problems?: Problems
-}
-
-/** Builds the `make` of every form of one app, from the app's words. A made form opens with `use`. */
+/** Builds the `make` of every form of one app, from the app's words. A made form opens with `useForm`. */
 export const makeForms = (words: Words) => ({
-  make: <Values, Make, Payload, A, E>(spec: FormSpec<Values, Make, Payload, A, E>) => {
+  make: <Schema extends S.ConstraintDecoder<unknown>, A, E>(spec: FormSpec<Schema, A, E>) => {
     const definition = Form.makeForms(words).make(spec)
     /**
-     * Opens the form on a screen. The submit runs through the definition's atom, so its `waiting` and its failure
-     * are read from atoms; a form opened on a refusal shows each reason on its box from the first draw.
+     * Opens the form on a screen: `initial` is what differs from its blanks, `problems` what it opens marked with.
+     * The submit runs through the definition's atom, so its `waiting` and its failure are read from atoms; a form
+     * opened on a refusal shows each reason on its field from the first draw.
      */
-    const use = (opening: Opening<Make>) => {
+    const useForm = (opening: {
+      readonly initial: Opening<Schema>
+      readonly problems?: Problems
+    }) => {
       const send = useAtomSet(definition.submit, { mode: "promiseExit" })
       return useAppForm({
         ...definition.options(opening.initial),
@@ -185,6 +184,6 @@ export const makeForms = (words: Words) => ({
         }
       })
     }
-    return { ...definition, use }
+    return { ...definition, useForm }
   }
 })
