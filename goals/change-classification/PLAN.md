@@ -1,0 +1,42 @@
+---
+type: Plan
+title: "change-classification, plan"
+description: The steps of the change-classification goal in order, what each waits on and what it returns.
+from: explorations/ideal-architecture
+---
+
+# Plan
+
+[SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`; `built` is written
+and passing `bun run check`, and not yet seen on a run of CI. No step is started: Benjamin has answered the
+decisions and has not yet said to build.
+
+| # | Step | Returns | Waits on | Status |
+| --- | --- | --- | --- | --- |
+| 1 | The schema: `ChangeProfile` (the job, `documentsOnly`, `run`, the first file that decided it, the reason when everything runs), the documents table and the one always-run list, in `commands/Check/`; `check affects` and `check changed` read the shared list | closes `check changed`'s gap; nothing on CI yet | nothing | todo |
+| 2 | The pure classifier and `beep check profile <job> <base>`, each job's subjects in one table, the inputs a task reads outside its workspace counted as its own, with the tests in SPEC | the command every later step asks | step 1 | todo |
+| 3 | `beep check replay`: every merged pull request classified and compared with its run's job results; the table written below | the evidence; no skip is enforced before it reads 0 | step 2 | todo |
+| 4 | Documents only in `ci.yml`: `rest` runs the root laws alone, every other job skips its work | about 9 of 11 minutes on 14 of the last 60 pull requests | step 3 | todo |
+| 5 | Per-job relevance in `ci.yml`: `web`, `slow`, `prove`, `verify`, `fold`, `reason`; `two-reviewers` moves from `check affects` to `check profile` | the jobs a tooling-only or one-package change cannot reach | step 4 seen on CI | todo |
+| 6 | `deploy.yml`'s preview and `fallow.yml`'s audit ask the profile and say why they skipped | a deploy and an audit on documents-only pull requests | step 4 seen on CI | todo |
+| 7 | The acceptance runs (a `goals/` change, a `@inventory/ui` change, a tooling change, a change to the table, a red part), the documents, and ci-speed's pointer | the goal's closing note | steps 5 and 6 | todo |
+
+## Blocker
+
+None. Step 4 on waits on pull request #160 (`goal/commands-only`) merging or on being rebased over it: it edits
+`ci.yml` and refuses a `run:` block over five lines.
+
+## Choices made along the way
+
+- **Each job asks, and ends `success`.** The other shape, one classify job with an `if:` on the rest, was set aside
+  because both required gates would have to tell a wanted `skipped` from an unwanted one.
+- **`two-reviewers`' step is the pattern**: `check profile` is `check affects` with the documents rule and the
+  job's subjects moved out of the workflow into the CLI.
+
+## What the design left unchecked
+
+- How long checkout and install take in each job when its work is skipped: about 20 s is read from
+  `two-reviewers` on #164 (21 s), not from the others.
+- Whether GitHub's API still holds job results for the oldest merged pull requests; the replay says how many it
+  could read.
+- Nothing here was run: the figures are from CI's records and from reading the workflows and the CLI.
