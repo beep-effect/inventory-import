@@ -1,9 +1,11 @@
+/**
+ * This worker runs the shared spreadsheet reader away from the page and returns the chunks the server will
+ * stage. Keep it as a same-origin module emitted by the build so the page's content security policy permits it.
+ *
+ * @packageDocumentation
+ */
 import * as Match from "effect/Match"
 import { stringify } from "@inventory/ui/Json"
-// The spreadsheet reader, off the page's thread. A module worker that the build emits as its own file on our origin,
-// so the content security policy's `script-src 'self'` covers it; never a blob: worker, which the policy blocks (a
-// library that made one hung here). It runs the same `readSpreadsheet` the tests run, then trims the table to what
-// the server stages and hands it to the page in the chunks the server stores. Every file takes this path.
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"

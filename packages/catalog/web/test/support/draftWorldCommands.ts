@@ -274,8 +274,9 @@ export const runIn: {
       moves(world, {
         decisions,
         matchedAt: revision,
-        takenBack:
-          rows.length === 0 ? world.current.server.takenBack : [...world.current.server.takenBack, { revision, rows }]
+        takenBack: A.isReadonlyArrayEmpty(rows)
+          ? world.current.server.takenBack
+          : [...world.current.server.takenBack, { revision, rows }]
       })
     },
     // Somebody else confirms the import as the server holds it: it is closed, one revision on.
@@ -509,7 +510,7 @@ export const runIn: {
       const onLine = as === "refused" ? [own, ...sides] : beside === "another" ? [own, ...sides] : sides
       const entry: Waiting = {
         rows: A.contains(onLine, own) ? {} : { [row]: own },
-        lines: onLine.length === 0 ? {} : { [row]: { sides: onLine, theirs: O.none() } },
+        lines: A.isReadonlyArrayEmpty(onLine) ? {} : { [row]: { sides: onLine, theirs: O.none() } },
         confirms: O.some(then.confirms),
         leftOver: O.none()
       }

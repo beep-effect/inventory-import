@@ -1,3 +1,9 @@
+/**
+ * This step shows what happened to each row and lets the person download the rows left out or take back
+ * an import. Use the server's result for counts and keep the review's decisions when a take-back reopens it.
+ *
+ * @packageDocumentation
+ */
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { followDraft, namingLeftOver, rowsLeftOver } from "./ReviewDraft.atoms.ts"
 import { leftOverLines } from "./internal/leftOver.ts"
@@ -5,6 +11,7 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import { toast } from "sonner"
 import { Code } from "@inventory/ui/Code"
@@ -56,7 +63,7 @@ const columns: ReadonlyArray<RecordColumn<RowOutcome>> = [
   {
     id: "reason",
     label: "Reason",
-    blank: (row) => O.match(outcomeReasonOf(row), { onNone: () => true, onSome: (reason) => reason === "" }),
+    blank: (row) => O.match(outcomeReasonOf(row), { onNone: () => true, onSome: Str.isEmpty }),
     // Why, for a row that was already there or not imported; and who left it out, when someone did.
     cell: (row) =>
       row.outcome === "notImported" && row.decidedBy.kind === "person"
@@ -228,8 +235,10 @@ export function ResultStep(props: {
   const takenBack = view.status === "takenBack"
   const lastTakeBack = A.findLast(view.history, ImportEvent.guards.TakenBack)
   // A take-back is possible while a confirm is in force and one of its items is as it created or replaced it.
-  const canTakeBack = props.canImport && !takenBack && confirms.length > 0 && (removable > 0 || restorable > 0)
-  const noLonger = !takenBack && confirms.length > 0 && removable === 0 && restorable === 0 && changedCount > 0
+  const canTakeBack =
+    props.canImport && !takenBack && A.isReadonlyArrayNonEmpty(confirms) && (removable > 0 || restorable > 0)
+  const noLonger =
+    !takenBack && A.isReadonlyArrayNonEmpty(confirms) && removable === 0 && restorable === 0 && changedCount > 0
   // What a take-back does now: removes the items the import created and puts back the ones it replaced.
   const undoes = [
     ...(removable === 0 ? [] : [`removes the ${items(removable)} that ${view.fileName} created`]),
@@ -405,7 +414,7 @@ export function ResultStep(props: {
           </Alert>
         </div>
       ) : null}
-      {omitted.length === 0 ? null : (
+      {A.isReadonlyArrayEmpty(omitted) ? null : (
         <p className="px-4 pb-2 text-sm text-muted-foreground sm:px-9">{A.join(omitted, " · ")}</p>
       )}
       {view.history.length > 1 ? (

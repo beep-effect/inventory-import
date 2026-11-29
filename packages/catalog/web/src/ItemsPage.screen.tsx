@@ -1,3 +1,9 @@
+/**
+ * This page shows the catalog and its search, filters and sorting. Keep the table and server query in step
+ * with the address so opening a saved link asks for the same view.
+ *
+ * @packageDocumentation
+ */
 import { VendoredTable } from "./internal/dataTable.adapter.ts"
 import { parameter } from "./internal/browser.ts"
 import * as A from "effect/Array"
@@ -346,7 +352,7 @@ const ReorderPointCell = ({ row }: CellProps) => (
 const ActiveCell = ({ row }: CellProps) => yesNo(isActive(row.original.stocking))
 const LotTrackedCell = ({ row }: CellProps) => yesNo(row.original.lotTracked)
 const TagsCell = ({ row }: CellProps) =>
-  row.original.tags.length === 0 ? (
+  A.isReadonlyArrayEmpty(row.original.tags) ? (
     <NotSet />
   ) : (
     <span className="block truncate" title={row.original.tags.join(", ")}>
@@ -371,7 +377,7 @@ const DimensionsCell = ({ row }: CellProps) =>
 // How many, and the preferred one by name; every vendor with its cost and lead time is in the editor.
 const VendorsCell = ({ row }: CellProps) => {
   const vendors = row.original.vendors.map((vendor) => ({ name: vendor.vendorName, preferred: vendor.isPreferred }))
-  if (vendors.length === 0) return <NotSet />
+  if (A.isReadonlyArrayEmpty(vendors)) return <NotSet />
   return (
     <span className="block truncate" title={vendors.map((vendor) => vendor.name).join(", ")}>
       {vendorsText(vendors)}
@@ -549,7 +555,8 @@ const correctAddress = (asked: ItemsQuestion["query"], pageCount: O.Option<numbe
     }
   )
   const after = next.toString()
-  if (after !== before) navigate(`${window.location.pathname}${after === "" ? "" : `?${after}`}`, { replace: true })
+  if (after !== before)
+    navigate(`${window.location.pathname}${Str.isEmpty(after) ? "" : `?${after}`}`, { replace: true })
 }
 
 /**
@@ -743,7 +750,7 @@ export function ItemsPage() {
   const searched = query.globalFilter
   const leftOut = wordsLeftOut(searched)
   // While searching with no order chosen, the line says how the rows are ordered: no heading shows it.
-  const order = searching && query.sorting.length === 0 ? ", best matches first" : ""
+  const order = searching && A.isReadonlyArrayEmpty(query.sorting) ? ", best matches first" : ""
   const line = O.match(total, {
     onNone: () => O.match(page.error, { onNone: () => O.some<"loading">("loading"), onSome: () => O.none() }),
     onSome: (total) => {
@@ -761,7 +768,7 @@ export function ItemsPage() {
   })
 
   const clearSearch = () => table.setGlobalFilter("")
-  const filtered = query.filters.length > 0
+  const filtered = A.isReadonlyArrayNonEmpty(query.filters)
   // The table stays with its header; one row says what found nothing and offers the way back.
   const empty = searching ? (
     <span>
@@ -808,11 +815,11 @@ export function ItemsPage() {
   // A card has no empty lines: a value the item does not have is left off it.
   const blank = (columnId: string, item: StoredItem) =>
     (columnId === "reorderPoint" && O.isNone(item.reorderPoint)) ||
-    (columnId === "tags" && item.tags.length === 0) ||
+    (columnId === "tags" && A.isReadonlyArrayEmpty(item.tags)) ||
     (columnId === "firstReceivedOn" && O.isNone(item.firstReceivedOn)) ||
     (columnId === "discontinuedOn" && O.isNone(discontinuedOn(item.stocking))) ||
     (columnId === "dimensions" && O.isNone(item.dimensions)) ||
-    (columnId === "vendors" && item.vendors.length === 0)
+    (columnId === "vendors" && A.isReadonlyArrayEmpty(item.vendors))
 
   return (
     <div className="flex h-full flex-col">

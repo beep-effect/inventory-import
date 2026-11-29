@@ -1,4 +1,11 @@
+/**
+ * These formatters supply the row outcomes, counts and column messages shown during an import.
+ * Keep the outcome words shared between review and result.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
+import * as Str from "effect/String"
 import { NotSet } from "@inventory/ui/NotSet"
 import { StatusPill } from "@inventory/ui/StatusPill"
 import type { Tone } from "@inventory/ui/StatusPill"
@@ -6,7 +13,7 @@ import type { ReviewWords } from "@inventory/review/ReviewTypes"
 
 /** A cell's text, or "Not set" in grey when the file left it empty. */
 export function Text(props: { readonly value: string }) {
-  return props.value.trim() === "" ? <NotSet /> : <>{props.value}</>
+  return Str.isEmpty(props.value.trim()) ? <NotSet /> : <>{props.value}</>
 }
 
 /**
@@ -81,12 +88,11 @@ export const heldBackSentence = (input: {
         ? "1 row is decided otherwise since you pressed Import."
         : `${why.apart} rows are decided otherwise since you pressed Import.`
   const one = why.accepts.length === 1
-  const taken =
-    why.accepts.length === 0
-      ? ""
-      : A.every(why.accepts, (taken) => taken.kind === "accept")
-        ? ` A column was matched again after you accepted its proposal, so ${one ? "that accept was" : "those accepts were"} taken back: ${accepts}.`
-        : ` A column was matched again after you decided, so ${one ? "that decision was" : "those decisions were"} taken back: ${accepts}.`
+  const taken = A.isReadonlyArrayEmpty(why.accepts)
+    ? ""
+    : A.every(why.accepts, (taken) => taken.kind === "accept")
+      ? ` A column was matched again after you accepted its proposal, so ${one ? "that accept was" : "those accepts were"} taken back: ${accepts}.`
+      : ` A column was matched again after you decided, so ${one ? "that decision was" : "those decisions were"} taken back: ${accepts}.`
   return `Nothing was imported: ${rows}${taken} The review and its totals below show the import as it is now. Check them, then import again.`
 }
 

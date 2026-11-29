@@ -1,8 +1,15 @@
+/**
+ * This step lets the person choose which file column fills each item field and shows examples.
+ * Keep Review unavailable while any required field lacks a column.
+ *
+ * @packageDocumentation
+ */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as A from "effect/Array"
+import * as Str from "effect/String"
 import { PageHeader } from "@inventory/ui/PageHeader"
 import { NotSet } from "@inventory/ui/NotSet"
 import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
@@ -74,7 +81,7 @@ export function MatchStep(props: {
           onChange={(event) =>
             match({
               field: entry.field,
-              column: event.target.value === "" ? O.none() : O.some(Number(event.target.value))
+              column: Str.isEmpty(event.target.value) ? O.none() : O.some(Number(event.target.value))
             })
           }
         >
@@ -93,7 +100,7 @@ export function MatchStep(props: {
       label: "Examples",
       cell: ({ match: entry }) => {
         const examples = O.match(matchedColumn(entry), { onNone: () => [], onSome: (column) => column.examples })
-        return examples.length === 0 ? <NotSet /> : examples.join(" · ")
+        return A.isReadonlyArrayEmpty(examples) ? <NotSet /> : examples.join(" · ")
       }
     }
   ]
@@ -103,7 +110,7 @@ export function MatchStep(props: {
     .filter((entry) => O.isNone(matchedColumn(entry)) && requiredFields.includes(entry.field))
     .map((entry) => fieldLabels[entry.field])
   // Not one column found by its heading or chosen: most likely another kind of file than the one this screen takes.
-  const wrongFile = matched === 0 && view.mapping.length > 0
+  const wrongFile = matched === 0 && A.isReadonlyArrayNonEmpty(view.mapping)
   return (
     <div className="flex h-full flex-col">
       <PageHeader
@@ -118,7 +125,7 @@ export function MatchStep(props: {
             ) : null}
             <Button
               variant={wrongFile ? "outline" : "default"}
-              disabled={missing.length > 0}
+              disabled={A.isReadonlyArrayNonEmpty(missing)}
               onClick={() => navigate(importAddress(view.id, "review"), { replace: false })}
             >
               Review {view.progress.rows} rows
@@ -142,7 +149,7 @@ export function MatchStep(props: {
           )
         }
       })}
-      {view.unusedColumns.length === 0 ? null : (
+      {A.isReadonlyArrayEmpty(view.unusedColumns) ? null : (
         <p className="px-4 pb-2 text-sm text-muted-foreground sm:px-9">
           {view.unusedColumns.map(notImportedColumn).join(" · ")}
         </p>
