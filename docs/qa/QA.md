@@ -170,3 +170,72 @@ same file twice; whether finding 1 is meant (the same person, last decision wins
 Screenshots: `.scratch/shots/763ba8b5-04-review-line-after-reload-1440.png`,
 `.scratch/shots/763ba8b5-05-result-left-over-1440.png` (both in the primary clone's `.scratch/shots/`, where the
 browser server writes).
+
+## 2026-11-29: the review region hands a press on as an act (508649ce), a regression look
+
+Commit tested: 508649ce (worktree `alchemy-domain-uptake`), own dev server on port 5184, an empty local database (the
+one that was there, 3 items from the pass above, was set aside as `apps/inventory/.wrangler/state.before-qa-508649ce`),
+own headless browser (`playwright-qa`), 1440 × 900. The tree was clean until 02:34 local time, when three uncommitted
+files appeared (`Import.state.ts`, `ImportStatus.view.ts`, a test): the Review step, the confirm of 161 and the first
+gallery presses were on 508649ce alone; the last gallery presses and the 155 run may have been served with those edits.
+
+What was done, as Dana (admin, Example Works), "Use items_messy.csv". Counts read as Needs a decision / Cannot import /
+Ready (/ Left out) = All, and the confirm button's label.
+
+| # | Pressed | Row or group read | Counts | Confirm button |
+| --- | --- | --- | --- | --- |
+| 0 | Review just opened | "200 rows read · 20 values fixed for you" | 24 / 21 / 155 = 200 | "Import 155, skip 45" |
+| 1 | Category, "Use finished-goods for the 2 ticked" (rows 135, 172) | Category chip 3 left to 1 left; "2 fixes accepted" | 22 / 21 / 157 = 200 | "Import 157, skip 43" |
+| 2 | Undo | "Undone: 2 fixes accepted"; rows 135, 172 back with "was Finished Good, proposed finished-goods"; Redo reads "Redo: 2 fixes accepted" | 24 / 21 / 155 | "Import 155, skip 45" |
+| 3 | Redo | "Redone: 2 fixes accepted"; Undo reads "Undo: 2 fixes accepted" | 22 / 21 / 157 | "Import 157, skip 43" |
+| 4 | Cost: unticked row 191, "Accept for the 1 ticked" (row 55, 35,82 to $35.82) | "1 fix accepted"; Cost chip 2 left to 1 left | 21 / 21 / 158 | "Import 158, skip 42" |
+| 5 | True or false: "Leave out" on row 175 (Brass Label Roll, "maybe") | "1 row left out"; chip "True or false: done"; a view "Left out 1" appears | 20 / 21 / 158 / 1 = 200 | "Import 158, skip 42" |
+| 6 | Reload | same counts, same footer line, Undo still "Undo: 1 row left out"; the "True or false: done" chip is gone | 20 / 21 / 158 / 1 | "Import 158, skip 42" |
+| 7 | SKU clash: "Type another SKU" on row 4, typed YDR-8743, Enter | row 4 "was YDR-8742 now YDR-8743, Edited"; row 10 (the other half of the clash) "Ready"; chip 7 left to 5 left; "Value changed" | 18 / 21 / 160 / 1 = 200 | "Import 160, skip 40" |
+| 8 | Date: "Use 2024-06-04 (day first)" for row 44 | row 44 "Edited"; chip 3 left to 2 left | 17 / 21 / 161 / 1 = 200 | "Import 161, skip 39" |
+| 9 | Undo | "Undone: Value changed"; Date chip 3 left | 18 / 21 / 160 / 1 | "Import 160, skip 40" |
+| 10 | Redo | "Redone: Value changed" | 17 / 21 / 161 / 1 | "Import 161, skip 39" |
+
+Footer after press 10: "39 won't be imported: Needs a decision 17, Cannot import 21, Left out 1 · 161 to import: Stock
+value $42,260,464.26, EA 147,161, BX 87,424, KG 32,687, M 33,705, L 8,804". Every count added up to 200 after every
+press.
+
+Three numbers, with the decisions: the dialog said "Import 161 items? 39 items won't be imported (Needs a decision 17,
+Cannot import 21, Left out 1)" with "With a fix you accepted 3, With a value you typed or chose 2, Fixed by a rule 17,
+Unchanged from the file 139" (161); Result said "Not imported 39, Imported 161, Already there 0, All 200"; Items said
+"161 items" and `GET /api/v1/items` returned 161. They agree. Stored rows read back: YDR-8743 Oak Cutting Oil (typed),
+YDR-8742 Nylon Label Roll (row 10), BGP-3307 first received 2024-06-04 (the day-first answer), CWB-5404 cost 35.82,
+XEF-3241 and FJK-4550 finished-goods; EGK-4656 (left out), ETU-6105 (unticked, not accepted) and NFV-5604 (never
+accepted) are absent.
+
+Three numbers, nothing decided (Elena, admin of Sample Supply Co., whose Items read "0 items" first, so Dana's 161 were
+not there): file 200 rows; button "Import 155, skip 45"; dialog "Fixed by a rule 17, Unchanged from the file 138";
+Result "Not imported 45, Imported 155, Already there 0, All 200"; Items "155 items", API 155.
+
+Gallery, `/gallery/review`: "Use pcs for the 9 ticked" took Needs a decision 59 / Ready 119 to 50 / 128 and the button
+from "Import 119, skip 59" to "Import 128, skip 50"; Undo put back 59 / 119. `/gallery/review?state=parent` (the jobs
+review): Questions, Decimal comma, "Use a decimal point for all 3" took Questions 9 to 6, Answered 0 to 3, "16 jobs
+ready, 8 won't be imported · 123 of 132 lines" to "19 jobs ready, 5 won't be imported · 126 of 132 lines"; Undo put all
+of it back.
+
+Console: no error and no warning in the whole session (57 messages). Server log: no error but two "NotSignedIn" for the
+status request made before a session.
+
+Step 6 values, review just opened at 1440 × 900: page does not scroll true; filled buttons ["Accept for the 2
+ticked"]; words 88, sentences 0; data rows in view 2 (the opening group holds 2 rows); table does not scroll sideways
+true. 390 × 844 not measured.
+
+| # | Harm | Steps | Expected | Happened |
+| --- | --- | --- | --- | --- |
+| 1 | A button that names nothing | Cost group, untick row 191, "Accept for the 1 ticked" | The remaining proposal ready for its one row | The group that is left reads "Use 30.46 for the 0 ticked" and "Leave out 0", both disabled, row 191 still unticked, until it is ticked again or the page reloaded (after a reload: "Use 30.46 for the 1 ticked"). Not compared with the commit before, so not known to be new |
+| 2 | A notice offers an Undo that is already done (gallery only) | `/gallery/review`: accept a group, press the toolbar's Undo | The notice goes, or says "Undone" as the import's status line does | "9 fixes accepted · Undo" stays for some seconds beside counts that are already back; pressed then, it closes and changes nothing. Pressed first, it undoes as it should. Not known to be new |
+| 3 | A settled group's chip differs across a reload | Press 5, then reload | The same chips | "True or false: done" before the reload, no chip after it |
+| 4 | More words than the standard allows | Review just opened, 1440 | At most 40 words outside the table | 88 |
+
+Not tested: the same presses on the commit before (d09ff250), so nothing above is shown to be caused by 508649ce;
+"reject" beyond Leave out ("Other ..." answers, "More answers", "Put back"); Ctrl+Z and Ctrl+Y; "20 auto-fixed" and
+its undo; "Suggest fixes"; a press while offline or from a second tab; the months and the other gallery states; take
+back; the same file twice; a viewer; 390 wide, dark theme, keyboard only.
+
+Screenshots (in this worktree's `.scratch/shots/`): `508649ce-01-review-after-presses-1440.png`,
+`508649ce-02-result-1440.png`.
