@@ -7,7 +7,7 @@ status: draft
 ---
 
 My rules, 2026-11-29 (decision log: `explorations/ideal-architecture/DECISIONS.md`, "import organization", rounds
-one to seven; the work is `goals/import-organization`). A reader sees what a file depends on, layer by layer, before
+one to six, and round seven in its `decisions/` folder; the work is `goals/import-organization`). A reader sees what a file depends on, layer by layer, before
 reading a line of it, and a path says whether it stays inside its package. The Effect rules (one path, one name) are
 [effect-imports.md](effect-imports.md), EI-1 to EI-5; these sit beside them.
 
