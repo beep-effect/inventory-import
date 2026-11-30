@@ -44,7 +44,7 @@ export const ofEachField = <V>(of: (field: Field) => V): Record<Field, V> =>
   R.map(fieldLabels, (_label, field) => of(field))
 
 /** One item of the file before any decision: where it is, and its values by field. */
-export class FileRow extends S.Opaque<FileRow, { readonly brand: unique symbol }>()(
+class FileRowSchema extends S.Opaque<FileRowSchema, { readonly brand: unique symbol }>()(
   S.Struct({
     rowNumber: S.Finite,
     part: S.Option(RowPart),
@@ -53,16 +53,7 @@ export class FileRow extends S.Opaque<FileRow, { readonly brand: unique symbol }
     file: S.Record(Field, S.String)
   }).annotate({ identifier: "FileRow", description: "One item read from the file before decisions." })
 ) {}
-/** A file row on the wire. */
-export declare namespace FileRow {
-  export interface Encoded {
-    readonly rowNumber: number
-    readonly part: O.Option<RowPart.Encoded>
-    readonly id: RowId.Encoded
-    readonly order: number
-    readonly file: Readonly<Record<Field.Encoded, string>>
-  }
-}
+export type FileRow = FileRowSchema
 
 /** What the review knows about the file before any decision: the items by field, and counts to quote as evidence. */
 export type Context = {
@@ -121,7 +112,7 @@ export const makeContext = (input: {
     return A.map(held, (item) => ({ row, item }))
   })
   const rows = A.map(parts, ({ row, item }, order): FileRow =>
-    FileRow.make({
+    FileRowSchema.make({
       rowNumber: row.rowNumber,
       part: item.part,
       id: rowId({ rowNumber: row.rowNumber, part: O.map(item.part, (part) => part.number) }),

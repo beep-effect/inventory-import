@@ -31,7 +31,6 @@ import {
   typedChange
 } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { hasKeep, isLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"
@@ -46,7 +45,6 @@ import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -74,9 +72,13 @@ import { makeContext, ofEachField, preferredOf } from "./internal/context.ts"
 import { fault } from "./internal/faults.ts"
 import { proposeFor } from "./internal/proposals.ts"
 import { DateField } from "./values/DateField.value.ts"
+import { ProblemKindId } from "./values/ProblemKindId.value.ts"
+import { Proposal } from "./values/Proposal.value.ts"
 import { RowItem } from "./values/RowItem.value.ts"
 import { RowPart } from "./values/RowPart.value.ts"
 
+export { ProblemKindId, problemKinds } from "./values/ProblemKindId.value.ts"
+export { Proposal } from "./values/Proposal.value.ts"
 export { RowItem } from "./values/RowItem.value.ts"
 export { RowPart } from "./values/RowPart.value.ts"
 
@@ -135,122 +137,7 @@ export const noHistory: {
   readonly suggestions: ReadonlyArray<Suggestion>
 } = { createdIds: [], itemsOf: itemsOfRow, suggestions: [] }
 
-/**
- * The kinds of problem a row can have. The label is the tag on screen: one or two words, because every kind with
- * rows is a filter above the table and the screen has a budget of words. The full sentence is `Problem.message`.
- * `tone` is the kind's usual one; each problem carries its own (`Problem.tone`), since a SKU in lower case is a
- * decision and a SKU "ab-12" is a blocker.
- */
-export const problemKinds = [
-  { id: "missing", label: "Missing", tone: "blocker" },
-  { id: "column", label: "No column", tone: "blocker" },
-  { id: "stored", label: "SKU in use", tone: "blocker" },
-  { id: "sku", label: "SKU", tone: "blocker" },
-  { id: "name", label: "Name", tone: "blocker" },
-  { id: "category", label: "Category", tone: "blocker" },
-  { id: "uom", label: "Unit", tone: "blocker" },
-  { id: "cost", label: "Cost", tone: "blocker" },
-  { id: "number", label: "Number", tone: "blocker" },
-  { id: "dimensions", label: "Dimensions", tone: "blocker" },
-  { id: "vendors", label: "Vendors", tone: "blocker" },
-  { id: "boolean", label: "True or false", tone: "decision" },
-  { id: "date", label: "Date", tone: "decision" },
-  { id: "discontinued", label: "Discontinued", tone: "decision" },
-  { id: "tags", label: "Tags", tone: "decision" },
-  { id: "spaces", label: "Spaces", tone: "decision" },
-  { id: "changed", label: "Stored differs", tone: "decision" },
-  { id: "clash", label: "SKU clash", tone: "decision" },
-  { id: "duplicate", label: "Copy", tone: "decision" }
-] as const
-/** The id of one kind of problem (`problemKinds`): what a row's problem is filed under on the screen and in the API. */
-export const ProblemKindId = LiteralKit(A.map(problemKinds, (kind) => kind.id)).annotate({
-  identifier: "ProblemKindId",
-  description: "The kind under which a row problem or proposal is filed."
-})
-/** The decoded kind of a row problem or proposal. */
-export type ProblemKindId = typeof ProblemKindId.Type
-/** A problem kind on the wire. */
-export declare namespace ProblemKindId {
-  export type Encoded =
-    | "missing"
-    | "column"
-    | "stored"
-    | "sku"
-    | "name"
-    | "category"
-    | "uom"
-    | "cost"
-    | "number"
-    | "dimensions"
-    | "vendors"
-    | "boolean"
-    | "date"
-    | "discontinued"
-    | "tags"
-    | "spaces"
-    | "changed"
-    | "clash"
-    | "duplicate"
-}
 const isItemName = S.is(ItemFields.fields.name)
-
-/** A change to one cell that a rule proposes, with who proposes it, how sure it is and the evidence. */
-export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol }>()(
-  S.Struct({
-    field: Field,
-    kind: ProblemKindId,
-    to: S.String,
-    by: SuggestionByKind,
-    suggestionId: S.Option(S.String),
-    lossless: S.Boolean,
-    confidence: Confidence,
-    basis: S.String,
-    alternatives: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
-    labels: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
-    targets: S.Array(Field).pipe(S.withConstructorDefault(Effect.succeed([]))),
-    group: S.String
-  }).annotate({ identifier: "Proposal", description: "The review's Proposal record." })
-) {}
-/** The Proposal record on the wire. */
-export declare namespace Proposal {
-  export interface Encoded {
-    readonly field: Field.Encoded
-    /** The kind of problem this change settles. */
-    readonly kind: ProblemKindId.Encoded
-    readonly to: string
-    /** Who proposes it: a fixed rule, or a language model whose suggestion the guard checked and stored. */
-    readonly by: SuggestionByKind.Encoded
-    /**
-     * The id of the stored suggestion behind it (`Suggestion.id`), when it came from one. Such a proposal is a guess
-     * at a value the file does not hold: it never changes the row's outcome until the person accepts it.
-     */
-    readonly suggestionId: O.Option<string>
-    /**
-     * True when the change is one of form only and has one reading: another way of writing the same value. Only these
-     * are in force without the person (with `ruleFixes` "apply"), and only these are "safe" to take all at once.
-     */
-    readonly lossless: boolean
-    /** high: form only, one reading. medium: a likely reading to accept or reject. low: a question, nothing preselected. */
-    readonly confidence: Confidence.Encoded
-    /** One sentence of evidence, with counts from the file's rows. */
-    readonly basis: string
-    /** The other values the person may pick when the proposal is a question (`confidence` low). */
-    readonly alternatives: ReadonlyArray<string>
-    /**
-     * Words for `to` and then each of `alternatives`, in that order, when the values do not speak for themselves
-     * ("2024-04-06 (month first)", "Acme Industrial preferred"); empty when they do.
-     */
-    readonly labels: ReadonlyArray<string>
-    /**
-     * The field each pick writes, for `to` and then each of `alternatives`, in that order, when a question's readings
-     * are not all values of `field`: a row discontinued yet active is settled by Active false or by an empty
-     * Discontinued on. Empty when every pick is a value of `field`.
-     */
-    readonly targets: ReadonlyArray<Field.Encoded>
-    /** Changes of one kind share a group, so one accept can settle them all. */
-    readonly group: string
-  }
-}
 
 /** Why a row is not ready, in words for the person. */
 export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }>()(

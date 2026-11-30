@@ -45,8 +45,8 @@ import {
   ruleFor
 } from "../CellRules.rules.ts"
 import { keepSome } from "../Mapping.rules.ts"
-import type { ProblemKindId } from "../Review.rules.ts"
-import { Proposal } from "../Review.rules.ts"
+import type { ProblemKindId } from "../values/ProblemKindId.value.ts"
+import { Proposal } from "../values/Proposal.value.ts"
 import type { Context, FileRow } from "./context.ts"
 import { preferredOf } from "./context.ts"
 

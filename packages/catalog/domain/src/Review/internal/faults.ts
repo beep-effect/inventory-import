@@ -41,7 +41,7 @@ import {
   isDateField,
   isSku
 } from "../CellRules.rules.ts"
-import type { ProblemKindId } from "../Review.rules.ts"
+import type { ProblemKindId } from "../values/ProblemKindId.value.ts"
 import type { Context } from "./context.ts"
 import { preferredOf } from "./context.ts"
 
