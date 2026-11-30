@@ -136,7 +136,10 @@ const sku = (n: number): string => {
   assertTrue(O.isSome(prefix), "expected a prefix for the generated SKU")
   return `${prefix.value}-${Str.padStart(4, "0")(`${n % 10_000}`)}`
 }
-const counted = <A>(n: number, each: (index: number) => A): ReadonlyArray<A> => (n === 0 ? [] : A.makeBy(n, each))
+const counted: {
+  <A>(each: (index: number) => A): (n: number) => ReadonlyArray<A>
+  <A>(n: number, each: (index: number) => A): ReadonlyArray<A>
+} = dual(2, <A>(n: number, each: (index: number) => A): ReadonlyArray<A> => (n === 0 ? [] : A.makeBy(n, each)))
 
 /**
  * A file of 50,000 rows staged as `id` (row 2 is `AAA-0000`), its unit cost matched by hand to "List cost" at
