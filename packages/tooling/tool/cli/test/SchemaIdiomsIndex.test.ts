@@ -9,13 +9,16 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import type { Scope } from "effect/Scope"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { IdiomIndexDrift } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
 import { IdiomIndexFile } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
+import type { SchemaIndex } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
 import { SchemaIndexEntry } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
 import {
   diffSchemaIndexFiles,
@@ -175,8 +178,9 @@ describe("schema index text helpers", () => {
 layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Digest.layerWebCrypto)), {
   timeout: "120 seconds"
 })((it) => {
-  it.effect("indexes the installed effect with the type checker and matches the committed index", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "indexes the installed effect with the type checker and matches the committed index",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo | FileSystem.FileSystem | Path.Path> {
       const repoRoot = (yield* Repo).root
       const index = yield* extractSchemaIndex(repoRoot)
       const views = A.map(index.entries, entryView)
@@ -191,8 +195,13 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
     })
   )
 
-  it.effect("indexes a stub effect and reads its source docs", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "indexes a stub effect and reads its source docs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | PlatformError.PlatformError,
+      Scope | FileSystem.FileSystem | Path.Path
+    > {
       const fs = yield* FileSystem.FileSystem
       const root = yield* fs.makeTempDirectoryScoped()
       yield* writeStub(root, true)
@@ -223,8 +232,13 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
     })
   )
 
-  it.effect("names what is missing when effect cannot be read", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names what is missing when effect cannot be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | SchemaIndex,
+      Scope | FileSystem.FileSystem | Path.Path
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const empty = yield* fs.makeTempDirectoryScoped()
@@ -242,8 +256,13 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
     })
   )
 
-  it.effect("writes missing and changed slices, removes extra ones, then reports none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes missing and changed slices, removes extra ones, then reports none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | PlatformError.PlatformError,
+      Scope | FileSystem.FileSystem | Path.Path
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const root = yield* fs.makeTempDirectoryScoped()
@@ -270,8 +289,13 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
     })
   )
 
-  it.effect("reads a lookup slice and names the regenerate command when it is missing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a lookup slice and names the regenerate command when it is missing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | RepoError | PlatformError.PlatformError,
+      Scope | FileSystem.FileSystem | Path.Path
+    > {
       const fs = yield* FileSystem.FileSystem
       const root = yield* fs.makeTempDirectoryScoped()
       const missing = yield* failureMessage(readSchemaIndexSlice(root, "number"))
@@ -288,8 +312,13 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
     })
   )
 
-  it.effect("hints a file on disk and fails on a missing one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "hints a file on disk and fails on a missing one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | PlatformError.PlatformError | O.Option<string>,
+      Scope | Repo | FileSystem.FileSystem | Path.Path
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const root = yield* fs.makeTempDirectoryScoped()

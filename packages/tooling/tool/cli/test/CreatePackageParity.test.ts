@@ -19,6 +19,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { filesOf, manifestOf } from "../src/commands/CreatePackage/CreatePackage.data.ts"
 import { targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
@@ -179,8 +180,9 @@ const real = Repo.layer({ cwd: here }).pipe(
 
 layer(real)("create-package parity", (it) => {
   for (const each of cases) {
-    it.effect(`${each.label} has the files and keys of ${each.sibling}`, () =>
-      Effect.gen(function* () {
+    it.effect(
+      `${each.label} has the files and keys of ${each.sibling}`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string | RepoError | S.SchemaError, Repo> {
         const repo = yield* Repo
         const target = yield* Effect.fromResult(
           targetOf(

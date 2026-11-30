@@ -7,6 +7,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type { PlatformError } from "effect/PlatformError"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
@@ -811,8 +812,9 @@ describe("schema idiom hints", () => {
 layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Digest.layerWebCrypto)), {
   timeout: "30 seconds"
 })((it) => {
-  it.effect("every suggested schema and primitive head exists in the generated index", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "every suggested schema and primitive head exists in the generated index",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, Repo | FileSystem.FileSystem | Path.Path> {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const repoRoot = (yield* Repo).root
