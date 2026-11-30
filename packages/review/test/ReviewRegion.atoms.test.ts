@@ -665,30 +665,41 @@ describe("the review region's atoms", () => {
     expect([...reset.registry.get(reset.region.excluded)]).toEqual([])
   })
 
-  it("drops saved unticks for absent groups and rows that leave their group", () => {
+  it("hides saved unticks for absent groups and rows, and never writes the pruned answer back", () => {
     const first = world(startWorld)
     const group = firstGroup(first)
     const [rowId] = group.rowIds
     assertDefined(rowId)
-    const unticked = Atom.make<UntickedRows>({
+    const saved = {
       [group.id]: [rowId, "missing-row"],
       "missing-group": [rowId]
-    })
+    }
+    const unticked = Atom.make<UntickedRows>(saved)
     const at = onPage({ ...startWorld, unticked })
-    expect(at.registry.get(unticked)).toEqual({ [group.id]: [rowId] })
-    at.region.change(() => ({ picked: O.some("all") }))
-    expect(at.registry.get(unticked)).toEqual({ [group.id]: [rowId] })
+    // Read: only the row still in its group counts as unticked.
+    expect(at.registry.get(at.region.unticked)).toEqual({ [group.id]: [rowId] })
+    expect([...at.registry.get(at.region.excluded)]).toEqual([rowId])
+    // Stored: what the person saved, untouched.
+    expect(at.registry.get(unticked)).toEqual(saved)
 
+    // While the rows load there is no group: nothing is unticked on screen, and nothing saved is lost.
+    at.registry.set(at.rowSource, [])
+    expect(at.registry.get(at.region.unticked)).toEqual({})
+    expect(at.registry.get(unticked)).toEqual(saved)
+    at.registry.set(at.rowSource, at.rows)
+    expect([...at.registry.get(at.region.excluded)]).toEqual([rowId])
+
+    // A row that leaves its group and comes back is still the one the person refused.
     at.registry.set(
       at.rowSource,
       A.filter(at.rows, (row) => row.id !== rowId)
     )
-    expect(at.registry.get(unticked)).toEqual({})
-    at.registry.set(at.rowSource, at.rows)
     expect([...at.registry.get(at.region.excluded)]).toEqual([])
+    at.registry.set(at.rowSource, at.rows)
+    expect([...at.registry.get(at.region.excluded)]).toEqual([rowId])
 
+    // Ticking it again writes the read answer, which leaves the stale entries behind.
     at.regionTable.groupActions.toggle(rowId)
-    at.registry.set(at.rowSource, [])
     expect(at.registry.get(unticked)).toEqual({})
   })
 

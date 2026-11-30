@@ -238,7 +238,10 @@ export interface Region {
   readonly rejects: Atom.Atom<boolean>
   readonly facets: Atom.Atom<ReadonlyArray<Facet>>
   readonly groups: Atom.Atom<ReadonlyArray<FixGroup>>
-  /** The unticked rows still in their original fix group. */
+  /**
+   * The unticked rows still in their original fix group. Pruned as it is read, never written back: while the rows
+   * load there are no groups yet, and writing that empty answer would lose what the person unticked.
+   */
   readonly unticked: Atom.Atom<UntickedRows>
   readonly excluded: Atom.Atom<HashSet.HashSet<string>>
   readonly toggleGroupRow: (rowId: string) => void
@@ -539,15 +542,7 @@ const makeRegion: {
   const attach = refCallback((node: O.Option<HTMLElement>) => {
     if (O.isNone(node)) return undefined
     registry.set(present, true)
-    const stopPruning = registry.subscribe(
-      unticked,
-      (current) => {
-        if (current !== registry.get(keptUnticked)) registry.set(keptUnticked, current)
-      },
-      { immediate: true }
-    )
     return () => {
-      stopPruning()
       registry.set(present, false)
       // A toast outlives the screen that put it up: the region takes its own with it, so no Undo is left standing
       // on the next screen (the result of the import, the region drawn again from a newer draft).
