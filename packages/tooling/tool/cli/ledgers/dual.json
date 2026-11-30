@@ -1,8 +1,4 @@
 {
-  "packages/catalog/host/src/internal/importRows.ts": 2,
-  "packages/catalog/host/test/Clipped.property.test.ts": 1,
-  "packages/catalog/host/test/OutcomeRows.property.test.ts": 2,
-  "packages/catalog/host/test/RowSchemas.property.test.ts": 1,
   "packages/catalog/web/src/Draft.atoms.ts": 3,
   "packages/catalog/web/src/Draft.rules.ts": 4,
   "packages/catalog/web/src/ImportReview.rules.ts": 4,
