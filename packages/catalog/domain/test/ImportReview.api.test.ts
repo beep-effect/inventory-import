@@ -15,6 +15,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
@@ -26,6 +27,7 @@ import type { RpcClientError } from "effect/rpc/RpcClientError"
 
 import type { QueryError } from "@alchemy.run/domain/Api"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
+import { vi } from "vitest"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -685,7 +687,21 @@ describe("ImportReview, when the rows do not come", () => {
         rows: 20,
         columns: columnsByHeading
       })
-      const late = yield* answer(asAna.member.ImportReview({ importId }, { atLeast: receipt.commits }))
+      // Alchemy polls using Effect's default clock, outside the test's TestClock.
+      const late = yield* Effect.acquireUseRelease(
+        Effect.sync(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })),
+        Effect.fnUntraced(function* (): Effect.fn.Return<unknown> {
+          const read = yield* answer(asAna.member.ImportReview({ importId }, { atLeast: receipt.commits })).pipe(
+            Effect.forkChild({ startImmediately: true })
+          )
+          yield* Effect.promise(() => vi.runAllTimersAsync())
+          return yield* Fiber.join(read)
+        }),
+        () =>
+          Effect.sync(() => {
+            vi.useRealTimers()
+          })
+      )
       expect(late).toEqual({ refused: "ConsistencyTimeout" })
       // Without a receipt, the initial reading uses the committed staging before DraftRows has written it.
       const now = yield* asAna.member.ImportReview({ importId })
