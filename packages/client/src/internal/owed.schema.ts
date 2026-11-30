@@ -1,0 +1,31 @@
+/**
+ * A model receipt kept under the reactivity keys its command named until it expires or is acknowledged.
+ *
+ * @packageDocumentation
+ */
+
+import type * as DateTime from "effect/DateTime"
+import * as S from "effect/Schema"
+
+import { Commit } from "./receipt.schema.ts"
+
+/** A receipt queued for the page's member. */
+export class Owed extends S.Opaque<Owed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.Finite.annotateKey({ description: "The queue entry's identity" }),
+    keys: S.Union([S.Array(S.Unknown), S.Record(S.String, S.Array(S.Unknown))]).annotateKey({
+      description: "The reactivity keys whose reads can wait for this receipt"
+    }),
+    receipt: Commit,
+    at: S.DateTimeUtc.annotateKey({ description: "When the command answered" })
+  }).annotate({ description: "A committed write kept for the reads that may need to wait for it" })
+) {}
+
+export declare namespace Owed {
+  export interface Encoded {
+    readonly id: number
+    readonly keys: ReadonlyArray<unknown> | Readonly<Record<string, ReadonlyArray<unknown>>>
+    readonly receipt: Commit.Encoded
+    readonly at: DateTime.Utc
+  }
+}

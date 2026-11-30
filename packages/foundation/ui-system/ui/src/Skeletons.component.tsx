@@ -16,7 +16,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { isNarrow } from "./ContentWidth.atoms.ts"
-import { LineSkeleton } from "./PageHeader.component.tsx"
+import { PageHeaderSkeleton } from "./PageHeader.component.tsx"
+import { ViewsSkeleton } from "./Views.component.tsx"
 import { DataTableFrameSkeleton } from "./components/data-table/data-table-frame-skeleton.tsx"
 import { Skeleton } from "./components/skeleton.tsx"
 import {
@@ -63,32 +64,6 @@ class Column extends S.Opaque<Column, { readonly brand: unique symbol }>()(
 export type SkeletonColumn = { readonly label: O.Option<string>; readonly width?: number; readonly align?: "right" }
 const readColumn = S.decodeResult(Column)
 const writeColumn = S.encodeResult(Column)
-
-/**
- * A page's top while the page's code is on its way: its title (a bar when even that depends on data), the grey line
- * and an action, in PageHeader's box.
- */
-export function PageHeaderSkeleton(props: {
-  readonly title?: string
-  readonly line?: boolean
-  readonly action?: boolean
-}) {
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-4 px-4 pt-5 pb-3 sm:px-9">
-      <div className="min-w-0 flex-1">
-        {props.title === undefined ? (
-          <div className="flex h-7 items-center">
-            <Skeleton className="h-5 w-56" />
-          </div>
-        ) : (
-          <h1 className="truncate text-xl font-semibold tracking-tight">{props.title}</h1>
-        )}
-        {props.line === true ? <LineSkeleton /> : null}
-      </div>
-      {props.action === true ? <Skeleton className="h-9 w-28" /> : null}
-    </div>
-  )
-}
 
 /** Phone cards while their rows are on their way, the shape a data table's cards (`DataTableCards`) draw on a phone. */
 function CardsSkeleton(props: { readonly lines: number }) {
@@ -227,15 +202,6 @@ export function TablePageSkeleton(props: {
       />
       {props.views === undefined ? null : <ViewsSkeleton count={props.views} />}
       <TableSkeleton caption={props.caption} columns={props.columns} />
-    </div>
-  )
-}
-
-/** The row of saved views ("Decisions 12", "Events 30") while their counts are on their way, in `Views`' box. */
-export function ViewsSkeleton(props: { readonly count: number }) {
-  return (
-    <div className="flex flex-wrap gap-1 px-4 pb-2 sm:px-8">
-      {props.count >= 1 ? A.makeBy(props.count, (index) => <Skeleton key={index} className="h-8 w-24" />) : null}
     </div>
   )
 }

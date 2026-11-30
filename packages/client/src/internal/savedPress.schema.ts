@@ -1,0 +1,22 @@
+/**
+ * The identity and owner of a saved optimistic press, kept until its read reconciles.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+/** A completed press and the member key it was sent under. */
+export class SavedPress extends S.Opaque<SavedPress, { readonly brand: unique symbol }>()(
+  S.Struct({
+    press: S.Finite.annotateKey({ description: "The number assigned to the press" }),
+    member: S.String.annotateKey({ description: "The member key at the time of the press, empty when signed out" })
+  }).annotate({ description: "A saved optimistic press awaiting reconciliation" })
+) {}
+
+export declare namespace SavedPress {
+  export interface Encoded {
+    readonly press: number
+    readonly member: string
+  }
+}

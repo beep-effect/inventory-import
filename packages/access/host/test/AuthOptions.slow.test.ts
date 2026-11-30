@@ -1,0 +1,119 @@
+/**
+ * Real Better Auth calls cover session initialization and organization creation.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as Str from "effect/String"
+
+import { betterAuth } from "better-auth"
+import { memoryAdapter } from "better-auth/adapters/memory"
+
+import { authOptions } from "@inventory/access-host/AuthOptions"
+
+import type { AuthCallFailed } from "./support/authOptions.ts"
+import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
+
+const makeStore = (): Record<string, Array<Record<string, unknown>>> => ({
+  user: [],
+  session: [],
+  account: [],
+  verification: [],
+  member: [],
+  organization: []
+})
+
+it.effect(
+  "selects the earliest membership on real sign-in and retains Better Auth's session fields",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    const store = makeStore()
+    const auth = betterAuth(authOptions({ ...choices, database: memoryAdapter(store), secret, rateLimit: false }))
+    const signedUp = yield* Effect.tryPromise({
+      try: () =>
+        auth.api.signUpEmail({ body: { name: "Ada", email: "ada@example.test", password: "my-long-password" } }),
+      catch: rejectedAuthCall
+    })
+    expect(store["session"]).toEqual([expect.not.objectContaining({ activeOrganizationId: expect.anything() })])
+    store["member"] = [
+      {
+        id: "late",
+        userId: signedUp.user.id,
+        organizationId: "org_late",
+        role: "viewer",
+        createdAt: DateTime.makeUnsafe(2000).pipe(DateTime.toDateUtc)
+      },
+      {
+        id: "first",
+        userId: signedUp.user.id,
+        organizationId: "org_first",
+        role: "admin",
+        createdAt: DateTime.makeUnsafe(1000).pipe(DateTime.toDateUtc)
+      }
+    ]
+    const signedIn = yield* Effect.tryPromise({
+      try: () =>
+        auth.api.signInEmail({
+          body: { email: "ada@example.test", password: "my-long-password" },
+          headers: new Headers({ "user-agent": "session-parity-test" })
+        }),
+      catch: rejectedAuthCall
+    })
+    expect(store["session"]).toContainEqual(
+      expect.objectContaining({
+        userId: signedUp.user.id,
+        token: signedIn.token,
+        activeOrganizationId: "org_first",
+        id: expect.any(String),
+        expiresAt: expect.any(Date),
+        createdAt: expect.any(Date),
+        updatedAt: expect.any(Date),
+        userAgent: "session-parity-test"
+      })
+    )
+  })
+)
+
+it.effect(
+  "lets an account create its fifth organization and refuses the sixth",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | void> {
+    const store = makeStore()
+    const auth = betterAuth(authOptions({ ...choices, database: memoryAdapter(store), secret, rateLimit: false }))
+    const signedUp = yield* Effect.tryPromise({
+      try: () =>
+        auth.api.signUpEmail({
+          body: { name: "Ada", email: "ada@example.test", password: "my-long-password" },
+          returnHeaders: true
+        }),
+      catch: rejectedAuthCall
+    })
+    const cookies = A.map(signedUp.headers.getSetCookie(), (cookie) => A.headNonEmpty(Str.split(cookie, ";")))
+    const headers = new Headers({ cookie: A.join(cookies, "; ") })
+    for (const number of [1, 2, 3, 4]) {
+      yield* Effect.tryPromise({
+        try: () => auth.api.createOrganization({ headers, body: { name: `Org ${number}`, slug: `org-${number}` } }),
+        catch: rejectedAuthCall
+      })
+    }
+    expect(store["member"]).toHaveLength(4)
+
+    const fifth = yield* Effect.tryPromise({
+      try: () => auth.api.createOrganization({ headers, body: { name: "Org 5", slug: "org-5" } }),
+      catch: rejectedAuthCall
+    })
+    expect(fifth).toMatchObject({ slug: "org-5" })
+
+    const sixth = yield* Effect.tryPromise({
+      try: () => auth.api.createOrganization({ headers, body: { name: "Org 6", slug: "org-6" } }),
+      catch: rejectedAuthCall
+    }).pipe(Effect.asVoid, Effect.flip)
+    expect(sixth.cause).toMatchObject({
+      status: "FORBIDDEN",
+      body: { code: "YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS" }
+    })
+    expect(store["member"]).toHaveLength(5)
+  })
+)

@@ -2,11 +2,12 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { boundaries, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
+import { boundaries, boundariesSentence, resolveExport } from "../src/commands/Laws/Boundaries.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 type PkgOptions = { readonly dependencies?: Record<string, string> }
@@ -446,6 +447,21 @@ describe("laws boundaries", () => {
       ])
     })
   )
+
+  // goals/ui-grammar, step 3: a web package's first pattern key has a .tsx target. The law reads an import through it
+  // to the component's file, as it reads a domain's `.ts` key, and a kind with no key is still found by none.
+  it("resolves an import through a web package's pattern key with a .tsx target", () => {
+    const exports = {
+      "./package.json": "./package.json",
+      "./*.component": "./src/*.component.tsx",
+      "./ImportPage": "./src/ImportPage.screen.tsx"
+    }
+    expect(resolveExport({ exports, subpath: "./Notices/KeptNotices.component" })).toEqual(
+      O.some("./src/Notices/KeptNotices.component.tsx")
+    )
+    expect(resolveExport({ exports, subpath: "./ImportPage" })).toEqual(O.some("./src/ImportPage.screen.tsx"))
+    expect(resolveExport({ exports, subpath: "./Notices/Notices.atoms" })).toEqual(O.none())
+  })
 
   // goals/module-kinds-everywhere, step 18 (decision 25b after its experiment): under a pattern key the kind is the
   // specifier's own ending. Read by the key as written, `./Item/ItemStore.port` finds no entry and would pass.

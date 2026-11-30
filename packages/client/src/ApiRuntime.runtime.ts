@@ -12,12 +12,11 @@ import * as Effect from "effect/Effect"
 import type * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import type * as ManagedRuntime from "effect/ManagedRuntime"
-import * as Schedule from "effect/Schedule"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { RequestId } from "@inventory/kernel/Ids"
 
-import { isTransient } from "./SayError.rules.ts"
+import { writeRetry } from "./internal/writeRetry.ts"
 
 /**
  * One program against the API as an Effect carrying the runtime's services, for what runs outside an atom: nothing is
@@ -51,16 +50,7 @@ export const makeApi: {
     Effect.suspend(() => Effect.flatMap(runtime.contextEffect, (context) => Effect.provideContext(run(use), context)))
   return {
     call,
-    callWrite: (use) =>
-      call((client) =>
-        use(client).pipe(
-          Effect.retry({
-            schedule: Schedule.exponential("400 millis").pipe(Schedule.jittered),
-            times: 2,
-            while: isTransient
-          })
-        )
-      ),
+    callWrite: (use) => call((client) => use(client).pipe(Effect.retry(writeRetry))),
     fork: (use) => runtime.runFork(run(use))
   }
 })

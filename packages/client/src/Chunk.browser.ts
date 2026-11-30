@@ -21,7 +21,8 @@ export class ChunkNotLoaded extends S.TaggedError<ChunkNotLoaded, { readonly bra
   "ChunkNotLoaded",
   {
     cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser rejected the import with" })
-  }
+  },
+  { description: "A piece of the page's code that the browser could not load" }
 ) {}
 /** `ChunkNotLoaded` as it is encoded. */
 export declare namespace ChunkNotLoaded {

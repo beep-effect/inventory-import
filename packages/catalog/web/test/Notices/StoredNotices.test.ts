@@ -16,10 +16,11 @@ import { vi } from "vitest"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import { leaveTakenUp } from "../src/Notices.atoms.ts"
-import { Notice, noticesFromText, noticesText } from "../src/internal/notices.ts"
-import { importId, registryFor, registryStart } from "./support/catalog.ts"
-import { memberOf, memberStart } from "./support/session.ts"
+import { leaveTakenUp } from "../../src/Notices/Notices.runtime.ts"
+import { Notice } from "../../src/Notices/values/Notice.value.ts"
+import { noticesFromText, noticesText } from "../../src/Notices/values/NoticesKept.value.ts"
+import { importId, registryFor, registryStart } from "../support/catalog.ts"
+import { memberOf, memberStart } from "../support/session.ts"
 
 const out = decisionFromFlags({ out: true })
 const kept = decisionFromFlags({ kept: true })
