@@ -143,3 +143,27 @@ status: draft
   upload by size and time; refusals by the failure's name. A Confirm that wrote nothing counts no row. Check:
   `packages/drivers/openrouter/test/OpenRouter.test.ts`, `apps/inventory/test/server/RichSpans.slow.test.ts` (on the
   messy sample, the five counts add up to 200) and `apps/inventory/test/server/RefusalLines.test.ts`.
+
+## Teardown
+
+- **A scope opened by hand is closed on every exit, in the file that opens it.** `Effect.scoped`, a layer or
+  `Effect.acquireRelease` owns a scope wherever one can. Two are opened by hand because they outlive the fiber that
+  opens them: a request's exporters (`apps/inventory/src/server/RequestTelemetry.service.ts`, closed under
+  `waitUntil` after the answer) and the browser's (`apps/inventory/src/web/lib/Otlp.layer.ts`, for the life of the
+  page). Each closes its scope if what is built into it fails, dies or is interrupted, and the Worker's entry hands
+  a request's tracing on whatever the request's exit (`toTracedServe`, `Effect.acquireUseRelease`). Check:
+  `bun run scopes:check` refuses a `Scope.make` of `effect/Scope` in a file with no `Effect.onError`, `onExit`,
+  `ensuring`, `acquireRelease` or `acquireUseRelease` that holds a `Scope.close`; a test builds exporters that die
+  and reads the scope closed (`apps/inventory/test/server/RequestTelemetry.test.ts`).
+- **A read stops when its client leaves; a write runs to its end.** The HTTP layer interrupts a request's fiber when
+  its `signal` aborts, and the router leaves every route interruptible unless told otherwise. So each endpoint that
+  is not a GET or a HEAD is registered uninterruptible, by the method the contract declares
+  (`finishingWrites`, `apps/inventory/src/server/WhenLeft.rules.ts`): a Confirm whose client left still writes its
+  one batch and records its result, and a search nobody waits for ends its spans as interrupted. The Worker is told
+  by the `enable_request_signal` compatibility flag. The three routes outside the API contract (sign-in, the model's
+  forwarding route, the browser's telemetry) are left as the library runs them. Check:
+  `apps/inventory/test/server/WhenLeft.slow.test.ts`, on the real store.
+- **One browser runtime under hot reload.** `Api.runtime.ts` disposes the runtime it replaces
+  (`import.meta.hot.dispose`), so an edit in development leaves one DevTools socket and one model WebSocket. Check:
+  by hand, in DevTools' network panel after an edit; no test.
+

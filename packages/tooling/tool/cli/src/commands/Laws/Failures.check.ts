@@ -30,6 +30,7 @@ import {
   causeStrings,
   globalRuns,
   handWrittenAttributes,
+  openScopes,
   replacedLoggers,
   squashes,
   strayMetrics,
@@ -217,3 +218,22 @@ export const metrics = (only: ReadonlyArray<string>) => listedLawOf({ spec: metr
 
 /** The lines `laws metrics` prints. */
 export const metricsSentence = listedSentence(metricsSpec)
+
+/** What the scopes law is. */
+export const scopesSpec: ListedSpec = {
+  check: "scopes:check",
+  rule: "a scope opened by hand is closed on every exit: its file holds the guard that closes it",
+  instead:
+    "a scope opened by hand with nothing to close it: Scope.make() hands back a scope no Effect.scoped or layer owns, so if the work that fills it fails, dies or is interrupted before the one line that closes it, what was built into it (an exporter's fibers, a socket, a timer) lives on with nobody holding it. Let Effect.scoped, a layer or Effect.acquireRelease own the scope where one can. Where the scope must outlive the fiber that opens it, close it on the way out in the same file: build(scope).pipe(Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause)))) inside Effect.uninterruptibleMask, or Effect.acquireUseRelease with Scope.close as the release (docs/standards/config-and-logs.md, Teardown)",
+  ledger: O.none(),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: openScopes,
+  exceptions: []
+}
+
+/** `laws scopes [file...]`: over the files named, or every file when none is. */
+export const scopes = (only: ReadonlyArray<string>) => listedLawOf({ spec: scopesSpec, only })
+
+/** The lines `laws scopes` prints. */
+export const scopesSentence = listedSentence(scopesSpec)
