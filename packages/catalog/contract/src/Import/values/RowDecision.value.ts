@@ -19,8 +19,8 @@ import * as Tuple from "effect/Tuple"
 import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
 
 import { fields } from "../../values/Field.value.ts"
-import { RowPlace, placeKept, placeLeftOut, placeOpen } from "./RowPlace.value.ts"
-import { StoredChoice, storedKeep, storedReplace, storedUndecided } from "./StoredChoice.value.ts"
+import { RowPlace, hasKeep, placeKept, placeLeftOut, placeOpen } from "./RowPlace.value.ts"
+import { StoredChoice, StoredChoiceKind, storedKeep, storedReplace, storedUndecided } from "./StoredChoice.value.ts"
 
 const bounded = (max: number) => S.String.check(S.isMaxLength(max))
 
@@ -43,16 +43,14 @@ const noFields = { empty: [], isEmpty: A.isReadonlyArrayEmpty }
 export const noEdits = { empty: {}, isEmpty: R.isEmptyRecord }
 
 // What the stored `stored` flag can say. Left out, the person has not said (`undecided`).
-const StoredFlag = S.Literals(["keep", "replace"])
+const StoredFlag = StoredChoiceKind.pick(["keep", "replace"])
 const isStoredFlag = S.is(StoredFlag)
-const StoredFlagRead = S.Literals(["undecided", "keep", "replace"])
-type StoredFlagRead = typeof StoredFlagRead.Type
 const storedFlag = S.optionalKey(StoredFlag).pipe(
-  S.decodeTo(StoredFlagRead, {
-    decode: SchemaGetter.withDefault<StoredFlagRead>(Effect.succeed("undecided")),
+  S.decodeTo(StoredChoiceKind.pick(StoredChoiceKind.literals), {
+    decode: SchemaGetter.withDefault<StoredChoiceKind>(Effect.succeed("undecided")),
     encode: SchemaGetter.transformOptional(O.filter(isStoredFlag))
   }),
-  S.withConstructorDefault(Effect.succeed<StoredFlagRead>("undecided"))
+  S.withConstructorDefault(Effect.succeed<StoredChoiceKind>("undecided"))
 )
 
 /**
@@ -108,15 +106,6 @@ export declare namespace RowDecisionFlags {
   }
 }
 
-/** A decision's parts as its decoded and its encoded side both have them. */
-type DecisionShape = {
-  readonly place: { readonly kind: "open" | "kept" } | { readonly kind: "leftOut"; readonly wasKept: boolean }
-  readonly stored: { readonly kind: "undecided" | "keep" | "replace" }
-  readonly accepted: ReadonlyArray<string>
-  readonly reverted: ReadonlyArray<string>
-  readonly edits: { readonly [field: string]: string }
-}
-
 /**
  * The values typed, one pair a field, in the order of the item's fields (`fields`: Name before Unit cost), the order
  * columns have everywhere on screen, whatever order they were typed in (Benjamin, 2026-11-29: "The item's field
@@ -135,10 +124,10 @@ export const editsInFieldOrder = (edits: {
  * by its field. The typed values are written in the item's field order, so the same values typed in any order are the
  * same stored text. The two lists stay in the order they were pressed in.
  */
-const flagsOf = (parts: DecisionShape): RowDecisionFlags =>
+const flagsOf = (parts: S.Struct.Encoded<typeof RowDecisionParts.fields>): RowDecisionFlags =>
   RowDecisionFlags.make({
     out: parts.place.kind === "leftOut",
-    kept: parts.place.kind === "kept" || (parts.place.kind === "leftOut" && parts.place.wasKept),
+    kept: hasKeep(parts),
     accepted: parts.accepted,
     reverted: parts.reverted,
     edits: R.fromEntries(editsInFieldOrder(parts.edits)),
@@ -160,22 +149,19 @@ const undoneOnly: {
   A.filter(reverted, (field) => !A.contains(accepted, field))
 )
 
-const isFieldName = S.is(fieldName)
-
 /**
- * The flags read once. Flags are the wire's form of a decision, and they reach here from three places: the wire and
- * the store (the schema's decode, where a flag left out is read as empty) and the browser's own code, which builds a
- * decision in that form (`decisionFromFlags`, through the flags' `make`, which starts each flag empty). Past this a
- * decision has every part, so the readers never disagree. A value typed under a key that names no field is not read,
- * as the decision's record of edits drops it.
+ * Read the wire's flags, which already dropped unknown edit keys, into the parts used by both constructors.
  */
 const partsOfFlags = (flags: RowDecisionFlags) => ({
-  out: flags.out,
-  kept: flags.kept,
-  stored: flags.stored,
+  place: flags.out ? placeLeftOut(flags.kept) : flags.kept ? placeKept : placeOpen,
+  stored: StoredChoiceKind.match(flags.stored, {
+    undecided: () => storedUndecided,
+    keep: () => storedKeep,
+    replace: () => storedReplace
+  }),
   accepted: flags.accepted,
   reverted: undoneOnly(flags.reverted, flags.accepted),
-  edits: R.filter(flags.edits, (_value, field) => isFieldName(field))
+  edits: flags.edits
 })
 
 // A decision as code holds it. Every part is there, empty when the person said nothing about it, and no field is
@@ -237,21 +223,8 @@ export const RowDecision = RowDecisionFlags.pipe(
   S.decodeTo(
     DecisionParts,
     SchemaTransformation.transform({
-      decode: (flags): (typeof RowDecisionParts)["Encoded"] => {
-        const parts = partsOfFlags(flags)
-        return {
-          place: parts.out
-            ? { kind: "leftOut", wasKept: parts.kept }
-            : parts.kept
-              ? { kind: "kept" }
-              : { kind: "open" },
-          stored: { kind: parts.stored },
-          accepted: parts.accepted,
-          reverted: parts.reverted,
-          edits: parts.edits
-        }
-      },
-      encode: (parts): RowDecisionFlags => flagsOf(parts)
+      decode: (flags): S.Struct.Encoded<typeof RowDecisionParts.fields> => partsOfFlags(flags),
+      encode: flagsOf
     })
   )
 )
@@ -286,13 +259,5 @@ export const decisionToFlags = (decision: RowDecision): RowDecisionFlags => flag
  *
  * @example decisionFromFlags({ out: true, kept: true }).place // { kind: "leftOut", wasKept: true }
  */
-export const decisionFromFlags = (flags: (typeof RowDecisionFlags)["~type.make.in"]): RowDecision => {
-  const parts = partsOfFlags(RowDecisionFlags.make(flags))
-  return RowDecisionParts.make({
-    place: parts.out ? placeLeftOut(parts.kept) : parts.kept ? placeKept : placeOpen,
-    stored: parts.stored === "keep" ? storedKeep : parts.stored === "replace" ? storedReplace : storedUndecided,
-    accepted: parts.accepted,
-    reverted: parts.reverted,
-    edits: parts.edits
-  })
-}
+export const decisionFromFlags = (flags: (typeof RowDecisionFlags)["~type.make.in"]): RowDecision =>
+  RowDecisionParts.make(partsOfFlags(RowDecisionFlags.make(flags)))

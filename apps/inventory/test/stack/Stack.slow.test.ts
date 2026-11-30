@@ -66,12 +66,20 @@ import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
 
 import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { notMatched } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
-import { modelsOn } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn } from "@inventory/model-app/Models"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
@@ -456,8 +464,18 @@ test(
     // On Durable Objects, at the address `alchemy dev` gives the model's Worker.
     const onObjects = yield* UsageServerApi.clientHttp(`${model}${serverPathOf("usage")}`).pipe(Effect.flatMap(calls))
     // In memory, on the model Worker's own composition (`modelsOn`), judged over the same sessions.
-    const hosted = yield* Layer.build(modelsOn({ platform: Domain.InMemory, sessions: sessionsOverSite(url) }))
-    const inMemory = yield* UsageServerApi.clientInProcess.pipe(Effect.provideContext(hosted), Effect.flatMap(calls))
+    const built = yield* Layer.build(
+      modelsOn({
+        platform: Domain.InMemory,
+        sessions: sessionsOverSite(url),
+        catalogStores: Layer.merge(draftRowsMemory, itemRowsMemory)
+      })
+    )
+    const hosted = Context.get(built, HostedModels)
+    const inMemory = yield* UsageServerApi.clientInProcess.pipe(
+      Effect.provideContext(hosted.usage),
+      Effect.flatMap(calls)
+    )
     deepStrictEqual(compared(inMemory), compared(onObjects))
     // And what the list holds: forty taken, then the day used up, the viewer's check not permitted, the other
     // organization's allowance not found, the first organization's call taken, and nobody refused with the sentence.
@@ -481,7 +499,7 @@ test(
       atLeast: lastOf(onObjects)
     })
     const readInMemory = yield* UsageMemberApi.clientInProcess.pipe(
-      Effect.provideContext(hosted),
+      Effect.provideContext(hosted.usage),
       Effect.flatMap((reader) =>
         reader.AllowanceToday.get(elena.organizationId, { ...as(admin), atLeast: lastOf(inMemory) })
       )
@@ -528,6 +546,34 @@ test(
     deepStrictEqual(crossSite.status, 403)
   }).pipe(saidPerCall, Effect.scoped),
   { timeout: 180_000 }
+)
+
+test(
+  "Catalog stages on Durable Objects and the site forwards the member's status read",
+  Effect.gen(function* () {
+    const outputs = yield* stack
+    const url = String(outputs.url)
+    const model = yield* modelWorkerUrl
+    const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
+    const actor = yield* memberOf(url, cookie)
+    const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
+    const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(A.map(fields, (field) => notMatched({ field }))))
+    const server = yield* CatalogServerApi.clientHttp(`${model}${serverPathOf("catalog")}`)
+    const receipt = yield* server.StageImport(
+      { importId, fileName: "catalog-host.csv", rows: 3, columns },
+      { headers: { cookie }, consistency: "strong" }
+    )
+
+    const reader = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
+    const afterStage = { headers: { cookie, origin: url }, atLeast: [receipt] }
+    const read = yield* reader.ImportStatus.get(importId, afterStage)
+    deepStrictEqual(read?.status, "Open")
+    deepStrictEqual(read?.status === "Open" ? [read.organizationId, read.rows] : undefined, [actor.organizationId, 3])
+    // MySteps checks the organization from the DraftRows projection in D1 before it reads the member's history.
+    const history = yield* reader.MySteps({ importId }, afterStage)
+    deepStrictEqual(history.entries, [])
+  }).pipe(Effect.scoped),
+  { timeout: 60_000 }
 )
 
 test(

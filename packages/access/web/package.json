@@ -11,6 +11,7 @@
     "./Access": "./src/Access.runtime.ts",
     "./Session": "./src/Session.atoms.ts",
     "./SignIn": "./src/SignIn.screen.tsx",
+    "./SignInForm": "./src/SignIn.form.ts",
     "./People": "./src/People.screen.tsx",
     "./AddPerson": "./src/AddPerson.form.ts",
     "./AuditEvents": "./src/AuditEvents.screen.tsx"

@@ -44,6 +44,7 @@ import { taken, usedUp } from "@inventory/usage-contract/Allowance/values/Allowa
 
 import type { ModelBinding } from "../../src/server/Models.service.ts"
 import { ModelAllowanceOverUsage, Models, modelRoutePrefix } from "../../src/server/Models.service.ts"
+import { CatalogTwins } from "./support/app.ts"
 
 const ana = Member.make({
   id: MemberId.make("mem_ana"),
@@ -100,7 +101,9 @@ const lookupSeeing = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
 const bindingTo = Effect.fnUntraced(function* (
   seen: MutableRef.MutableRef<ReadonlyArray<Seen>>
 ): Effect.fn.Return<ModelBinding, never, Scope.Scope> {
-  const hosted = yield* Layer.build(modelsOn({ platform: Domain.InMemory, sessions: lookupSeeing(seen) }))
+  const hosted = yield* Layer.build(
+    modelsOn({ platform: Domain.InMemory, sessions: lookupSeeing(seen), catalogStores: CatalogTwins })
+  )
   const worker = yield* Effect.provideContext(modelsWorker, hosted)
   return answeredBy(worker.fetch)
 })

@@ -116,19 +116,22 @@ it.live(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, ConsistencyTimeout | AllowanceReadError, Scope> {
     openPage({ ...pageStart() })
     vi.resetModules()
-    const [models, telemetry, modelApp, lookups, members, ids, memberApi, Domain] = yield* Effect.all(
-      [
-        Effect.promise(() => import("../../src/web/lib/Models.runtime.ts")),
-        Effect.promise(() => import("../../src/web/lib/Telemetry.layer.ts")),
-        Effect.promise(() => import("@inventory/model-app/Models")),
-        Effect.promise(() => import("@inventory/kernel/SessionLookup")),
-        Effect.promise(() => import("@inventory/kernel/Member")),
-        Effect.promise(() => import("@inventory/kernel/Ids")),
-        Effect.promise(() => import("@inventory/usage-domain/UsageMember.api")),
-        Effect.promise(() => import("@alchemy.run/domain"))
-      ],
-      { concurrency: "unbounded" }
-    )
+    const [models, telemetry, modelApp, lookups, members, ids, memberApi, Domain, draftTwin, itemTwin] =
+      yield* Effect.all(
+        [
+          Effect.promise(() => import("../../src/web/lib/Models.runtime.ts")),
+          Effect.promise(() => import("../../src/web/lib/Telemetry.layer.ts")),
+          Effect.promise(() => import("@inventory/model-app/Models")),
+          Effect.promise(() => import("@inventory/kernel/SessionLookup")),
+          Effect.promise(() => import("@inventory/kernel/Member")),
+          Effect.promise(() => import("@inventory/kernel/Ids")),
+          Effect.promise(() => import("@inventory/usage-domain/UsageMember.api")),
+          Effect.promise(() => import("@alchemy.run/domain")),
+          Effect.promise(() => import("@inventory/catalog-domain/Draft/DraftStore.memory")),
+          Effect.promise(() => import("@inventory/catalog-domain/Item/ItemRowStore.memory"))
+        ],
+        { concurrency: "unbounded" }
+      )
     const dana = members.Member.make({
       id: ids.MemberId.make("mem_dana"),
       name: "Dana Whitfield",
@@ -148,10 +151,17 @@ it.live(
     })
     const page = recorder()
     const received: Array<Received> = []
-    const hosted = yield* Layer.build(
-      modelApp.modelsOn({ platform: Domain.InMemory, sessions: Layer.succeed(lookups.SessionLookup, lookup) })
+    const built = yield* Layer.build(
+      modelApp.modelsOn({
+        platform: Domain.InMemory,
+        sessions: Layer.succeed(lookups.SessionLookup, lookup),
+        catalogStores: Layer.merge(draftTwin.draftRowsMemory, itemTwin.itemRowsMemory)
+      })
     )
-    const served = Domain.protocolInProcess(memberApi.UsageMemberApi).pipe(Layer.provide(Layer.succeedContext(hosted)))
+    const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)
+    const served = Domain.protocolInProcess(memberApi.UsageMemberApi).pipe(
+      Layer.provide(Layer.succeedContext(hosted.usage))
+    )
     const client = yield* Layer.build(models.usageClientOver(receiving(served, received)))
     const pageTelemetry = yield* Layer.build(telemetry.browserTelemetry)
     /** A press on the page, in the page's telemetry: a read of the day's count, then its live read's first state. */

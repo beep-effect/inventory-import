@@ -14,6 +14,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import { dual, pipe } from "effect/Function"
@@ -28,10 +29,11 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { perKey } from "@inventory/client/Api"
+import { nextMicrotask, perKey } from "@inventory/client/Api"
 import type { LockRefused } from "@inventory/client/Locks"
 import { heldLocks, holdLock } from "@inventory/client/Locks"
 import { member } from "@inventory/client/MemberAtoms"
+import { pageRuntime } from "@inventory/client/PageRuntime"
 import { browserWindow, sharedStorage, storageText } from "@inventory/client/Storage"
 import { browserLocks, lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
 import { kept } from "@inventory/review/Kept"
@@ -609,15 +611,32 @@ const entriesToSend = Atom.make(HashSet.empty<string>()).pipe(Atom.keepAlive)
  * organization the rows belong to (`of`): a session switched to another organization in another tab, between the
  * session's answer and this read, finds nothing there and says nothing of them. Any other answer, or none, leaves them.
  */
-const forgetIfRemoved = ({ id, of, registry }: DraftIn & { readonly of: Owner }): void =>
-  void call((api) => api.imports.get({ params: { id } })).then(
-    () => undefined,
-    (error: unknown) => {
-      if (S.is(ImportNotFound)(error) && error.organizationId === of.organizationId) {
-        letRemovedGo({ registry, id, organizationId: of.organizationId, also: O.some(of) })
-      }
-    }
+const forgetIfRemoved = ({ id, of, registry }: DraftIn & { readonly of: Owner }): void => {
+  pageRuntime().runFork(
+    call((api) => api.imports.get({ params: { id } })).pipe(
+      Effect.asVoid,
+      Effect.catchCause((cause) =>
+        O.match(
+          cause.pipe(
+            Cause.findErrorOption,
+            O.filter(S.is(ImportNotFound)),
+            O.filter((error) => error.organizationId === of.organizationId)
+          ),
+          {
+            // Let go on the next microtask, as a Promise's callback was: never inside the read that asked.
+            onSome: () =>
+              nextMicrotask.pipe(
+                Effect.andThen(
+                  Effect.sync(() => letRemovedGo({ registry, id, organizationId: of.organizationId, also: O.some(of) }))
+                )
+              ),
+            onNone: () => Effect.logDebug("A kept import was not read at page start; its rows stay kept", cause)
+          }
+        )
+      )
+    )
   )
+}
 
 /**
  * The browser asks before the page is left while any import has rows still to be sent, wherever the person is in the

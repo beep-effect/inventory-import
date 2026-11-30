@@ -298,7 +298,7 @@ export const AndWhatWasBelowStaysBelow: Rule = ({ before, after, command }) =>
   || after.row.below
     === (before.row.under.change === 0
       ? ""
-      : before.row.below.length > MOST_BELOW
+      : before.row.belowSize > MOST_BELOW
         ? CUT
         : seal({ level: before.row.under, below: before.row.below }))
 

@@ -2,7 +2,7 @@
  * The catalog screens' way to the API: the client for the imports, items and assistant groups, as a tag the app's
  * runtime provides, and the calls bound to it. A screen here can reach these three groups and nothing else. The app
  * binds them once, at start (`configureCatalog`), because an upload and a prefetch run outside any component. Until it
- * does, every call dies with `CatalogUnbound`, each through its own channel (a rejected promise, a fiber that dies, a
+ * does, every call dies with `CatalogUnbound`, each through its own channel (a call's Effect, a fiber that dies, a
  * runtime whose every run dies): a mistake in the app's start, said where the call is made, never a thrown `Error`.
  *
  * @packageDocumentation
@@ -10,7 +10,6 @@
 
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import type * as Exit from "effect/Exit"
 import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
@@ -101,27 +100,23 @@ const binding = (): Api<CatalogApiClient> & { readonly runtime: ManagedRuntime.M
   O.match(bound, { onNone: () => unbound, onSome: identity })
 
 /**
- * Runs one write as a Promise, for a write that is not an atom's (the review's draft sends its saves itself). A
- * failure that may pass is sent again, twice at most; a refusal is not. A write names what it acts on, so a retry
- * after a lost answer adds nothing.
+ * One write as an Effect, for a write that is not an atom's (the review's draft sends its saves itself). A failure
+ * that may pass is sent again, twice at most; a refusal is not. A write names what it acts on, so a retry after a lost
+ * answer adds nothing. The binding is read when it runs.
  */
-export const callWrite: Call<CatalogApiClient> = (use) => binding().callWrite(use)
+export const callWrite: Call<CatalogApiClient> = (use) => Effect.suspend(() => binding().callWrite(use))
 
 /**
- * Runs one request as a Promise, sent once whatever its answer: the confirm of an import, whose outcome only the
- * server knows, so a lost answer is asked about and never sent again.
+ * One request as an Effect, sent once whatever its answer: the confirm of an import, whose outcome only the server
+ * knows, so a lost answer is asked about and never sent again. The binding is read when it runs.
  */
-export const call: Call<CatalogApiClient> = (use) => binding().call(use)
+export const call: Call<CatalogApiClient> = (use) => Effect.suspend(() => binding().call(use))
 
 /** Runs a longer program against the API in the background; interrupting its fiber aborts its requests. */
 export const fork: Fork<CatalogApiClient> = (use) => binding().fork(use)
 
 /** Reads, writes and the write retries against the catalog groups, as atoms on the app's one runtime. */
 export const catalogApi = makeApiAtoms(CatalogClient)
-
-/** Runs an Effect on the app's runtime, as a Promise of its exit. */
-export const runExit = <A, E>(effect: Effect.Effect<A, E>): Promise<Exit.Exit<A, E>> =>
-  binding().runtime.runPromiseExit(effect)
 
 /** The app's runtime, for work that is not an API call: reading a chosen file, restoring saved progress. */
 export const catalogRuntime = (): ManagedRuntime.ManagedRuntime<never, never> => binding().runtime
