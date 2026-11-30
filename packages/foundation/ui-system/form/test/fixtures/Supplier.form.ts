@@ -10,11 +10,12 @@
  * @packageDocumentation
  */
 
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
@@ -36,17 +37,37 @@ const LeadDaysText = S.String.check(S.isPattern(/^\d+$/)).pipe(
   $I.annoteSchema("LeadDaysText", { description: "Lead time as whole days written in digits" })
 )
 
-const ClosedDate = S.String.check(S.isPattern(/^\d{4}-\d{2}-\d{2}$/)).pipe(
-  $I.annoteSchema("ClosedDate", { description: "A closure date written as year, month and day" })
-)
+const dateOnly = /^\d{4}-\d{2}-\d{2}$/
+const dayMillis = 86_400_000
+const firstDay = DateTime.makeUnsafe("0000-01-01").epochMilliseconds / dayMillis
+const lastDay = DateTime.makeUnsafe("9999-12-31").epochMilliseconds / dayMillis
 
-const NameField = S.String.pipe(
+const ClosedDate = S.DateTimeUtc.annotate({
+  toCodecArbitrary: () =>
+    S.link<DateTime.Utc>()(S.Int.check(S.isBetween({ minimum: firstDay, maximum: lastDay })), {
+      decode: SchemaGetter.transform((day) => DateTime.makeUnsafe(day * dayMillis)),
+      encode: SchemaGetter.transform((date) => date.epochMilliseconds / dayMillis)
+    })
+})
+  .check(
+    S.makeFilter((date) => date.epochMilliseconds % dayMillis === 0 && dateOnly.test(DateTime.formatIsoDateUtc(date)), {
+      expected: "midnight UTC on a date with a four-digit year"
+    })
+  )
+  .pipe($I.annoteSchema("ClosedDate", { description: "A closure date at midnight UTC" }))
+
+const nameKey = { description: "The name" }
+const leadDaysKey = { description: "The lead time, as digits" }
+const closedOnKey = { description: "The closed date, as typed" }
+
+const NameField = S.String.annotateKey(nameKey).pipe(
   S.withConstructorDefault(Effect.succeed("")),
   S.decodeTo(SupplierName),
   $I.annoteSchema("NameField", { description: "The name as typed" })
 )
 
 const LeadDaysField = fieldCodec(S.Natural)({
+  source: S.String.annotateKey(leadDaysKey),
   read: (text) =>
     Str.isEmpty(text)
       ? Result.fail("Lead time is empty. Write it as digits, for example 14.")
@@ -57,13 +78,16 @@ const LeadDaysField = fieldCodec(S.Natural)({
 }).pipe($I.annoteSchema("LeadDaysField", { description: "The lead time as typed" }))
 
 const ClosedOnField = fieldCodec(S.Option(ClosedDate))({
+  source: S.String.annotateKey(closedOnKey),
   read: (text) =>
     Str.isEmpty(text)
       ? Result.succeed(O.none())
-      : S.is(ClosedDate)(text)
-        ? Result.succeed(O.some(text))
-        : Result.fail("Closed on is not a date. Write it as year, month and day: 2026-03-04."),
-  show: (closedOn) => O.match(closedOn, { onNone: () => "", onSome: identity })
+      : DateTime.make(`${text}T00:00:00.000Z`).pipe(
+          O.filter((date) => dateOnly.test(text) && DateTime.formatIsoDateUtc(date) === text),
+          O.map(O.some),
+          Result.fromOption(() => "Closed on is not a date. Write it as year, month and day: 2026-03-04.")
+        ),
+  show: (closedOn) => O.match(closedOn, { onNone: () => "", onSome: DateTime.formatIsoDateUtc })
 }).pipe($I.annoteSchema("ClosedOnField", { description: "The closure date as typed, if given" }))
 
 /** The countries a supplier is in. */
@@ -78,7 +102,8 @@ const supplierDetails = {
 
 const NoClosure = S.Option(ClosedDate).pipe(
   S.refine(O.isNone, $I.annote("NoClosure", { description: "A supplier that has no closure date" })),
-  S.annotateKey({ description: "No date until the supplier closes" })
+  S.annotateKey({ description: "No date until the supplier closes" }),
+  S.withConstructorDefault(Effect.succeedNone)
 )
 
 const Closure = S.Option(ClosedDate).pipe(
@@ -102,14 +127,14 @@ export type Supplier = typeof Supplier.Type
 class SupplierFields extends S.Opaque<SupplierFields, { readonly brand: unique symbol }>()(
   S.Struct({
     revision: S.Int.annotateKey({ description: "The revision the form was opened on" }),
-    name: NameField.annotateKey({ description: "The name" }),
+    name: NameField.annotateKey(nameKey),
     country: Country.annotateKey({ description: "The country selected" }),
-    leadDays: LeadDaysField.annotateKey({ description: "The lead time, as digits" }),
+    leadDays: LeadDaysField.annotateKey(leadDaysKey),
     active: S.Boolean.pipe(
       S.annotateKey({ description: "The active choice" }),
       S.withConstructorDefault(Effect.succeed(true))
     ),
-    closedOn: ClosedOnField.annotateKey({ description: "The closed date, as typed" })
+    closedOn: ClosedOnField.annotateKey(closedOnKey)
   }).pipe($I.annoteSchema("SupplierFields", { description: "The supplier fields after reading each box" }))
 ) {}
 
@@ -123,12 +148,7 @@ export const SupplierForm = SupplierFields.pipe(
     SchemaTransformation.transform({
       decode: ({ active, closedOn, ...read }: SupplierFields): Supplier =>
         O.match(closedOn, {
-          onNone: () => {
-            const closing = NoClosure.make(O.none())
-            return active
-              ? Supplier.cases.active.make({ ...read, closedOn: closing })
-              : Supplier.cases.inactive.make({ ...read, closedOn: closing })
-          },
+          onNone: () => (active ? Supplier.cases.active.make(read) : Supplier.cases.inactive.make(read)),
           onSome: (date) => Supplier.cases.closed.make({ ...read, closedOn: Closure.make(O.some(date)) })
         }),
       encode: ({ standing, ...sent }: Supplier): SupplierFields =>
@@ -167,7 +187,7 @@ export declare namespace Supplier {
         readonly country: "US" | "CA"
         readonly leadDays: number
         readonly standing: "active"
-        readonly closedOn: O.Option<string>
+        readonly closedOn: O.Option<DateTime.Utc>
       }
     | {
         readonly revision: number
@@ -175,7 +195,7 @@ export declare namespace Supplier {
         readonly country: "US" | "CA"
         readonly leadDays: number
         readonly standing: "inactive"
-        readonly closedOn: O.Option<string>
+        readonly closedOn: O.Option<DateTime.Utc>
       }
     | {
         readonly revision: number
@@ -183,7 +203,7 @@ export declare namespace Supplier {
         readonly country: "US" | "CA"
         readonly leadDays: number
         readonly standing: "closed"
-        readonly closedOn: O.Option<string>
+        readonly closedOn: O.Option<DateTime.Utc>
       }
 }
 

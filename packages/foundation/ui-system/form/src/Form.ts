@@ -39,6 +39,7 @@ import type {
 } from "@tanstack/react-form"
 import { formOptions, revalidateLogic } from "@tanstack/react-form"
 
+import { normalizedFieldProblem } from "./internal/NormalizedFieldProblem.ts"
 import { $FormId } from "./internal/identity.ts"
 
 const $I = $FormId.create("Form")
@@ -175,14 +176,7 @@ export interface Words {
   readonly issues: (error: unknown) => O.Option<ReadonlyArray<PathIssue>>
 }
 
-class NormalizedFieldProblem extends S.Opaque<NormalizedFieldProblem, { readonly brand: unique symbol }>()(
-  S.Struct({
-    path: S.String.pipe($I.annoteKey("NormalizedFieldProblem.path", { description: "The box's path" })),
-    message: S.String.pipe($I.annoteKey("NormalizedFieldProblem.message", { description: "What to change in the box" }))
-  }).pipe($I.annoteSchema("NormalizedFieldProblem", { description: "A refusal put on a box by its path" }))
-) {}
-
-type FieldProblemInput = S.Struct.MakeIn<typeof NormalizedFieldProblem.fields>
+type FieldProblemInput = S.Struct.MakeIn<typeof normalizedFieldProblem.schema.fields>
 
 /** A problem a definition puts on one field of its own form: the path is checked against the form's fields. */
 export type FieldProblem<Values> = FieldProblemInput & { readonly path: DeepKeys<Values> }
@@ -259,7 +253,7 @@ export interface Across<Values> {
 export class Unreadable extends S.TaggedError<Unreadable, { readonly brand: unique symbol }>()(
   "Unreadable",
   {
-    problems: S.Opaque<Problems>()(
+    problems: S.Opaque<Problems, { readonly brand: unique symbol }>()(
       Problems.pipe($I.annoteKey("Unreadable.problems", { description: "Why the draft could not be read" }))
     )
   },
@@ -363,7 +357,7 @@ const define =
         Problems.make({
           fields: R.fromEntries(
             A.map(fields, (field) => {
-              const { path, message } = NormalizedFieldProblem.make(field)
+              const { path, message } = normalizedFieldProblem.schema.make(field)
               return [path, message] as const
             })
           )
@@ -479,16 +473,18 @@ export const across =
 
 /**
  * A field's codec from a reader: the text typed, read once into a value or refused with the reader's sentence.
+ * Give an annotated source to document the encoded text key.
  *
  * @example fieldCodec(S.Finite)({ read: (text) => ..., show: (count) => `${count}` })
  */
 export const fieldCodec =
   <To extends S.Top>(to: To) =>
   (reading: {
+    readonly source?: S.String
     readonly read: (text: string) => Result.Result<To["Encoded"], string>
     readonly show: (value: To["Encoded"]) => string
   }) =>
-    S.String.pipe(
+    O.match(O.fromUndefinedOr(reading.source), { onNone: () => S.String, onSome: identity }).pipe(
       S.withConstructorDefault(Effect.succeed("")),
       S.decodeTo(
         to,

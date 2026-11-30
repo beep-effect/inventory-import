@@ -5,11 +5,13 @@
  */
 
 import { identity } from "effect/Function"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { FormSentence, plainSentence } from "../Form.ts"
 import { $FormId } from "./identity.ts"
 
 const $I = $FormId.create("FormHook")
@@ -39,8 +41,12 @@ const ErrorMessage = S.Union([
   $I.annoteSchema("ErrorMessage", { description: "An error TanStack can show as a sentence" })
 )
 
-/** The schema and sentence reader shared by form and field errors. */
+const sentence = S.decodeUnknownOption(ErrorMessage)
+
+/** The schema and sentence readers for form and field errors. */
 export const errorMessage = {
   schema: ErrorMessage,
-  sentence: S.decodeUnknownOption(ErrorMessage)
+  sentence,
+  formSentence: (error: unknown): O.Option<FormSentence> =>
+    FormSentence.is(error) ? O.some(error) : O.map(sentence(error), plainSentence)
 }

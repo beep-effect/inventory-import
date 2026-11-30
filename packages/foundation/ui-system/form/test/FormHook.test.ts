@@ -13,16 +13,17 @@
 import { once } from "node:events"
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertExitFailure, assertExitSuccess, assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import type * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -32,7 +33,7 @@ import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { onTestFinished, vi } from "vitest"
 
-import type { ErrorsHolder } from "@inventory/form/Form"
+import type { ErrorsHolder, Unreadable } from "@inventory/form/Form"
 import { FormSentence, Problems, noProblems, plainSentence, saidOfForm } from "@inventory/form/Form"
 import {
   ChoiceField,
@@ -81,7 +82,7 @@ class Offline extends S.TaggedError<Offline, { readonly brand: unique symbol }>(
 ) {}
 
 const forms = makeForms({
-  say: () => O.some(plainSentence("Something went wrong.")),
+  say: () => FormSentence.makeOption({ sentence: "Something went wrong." }),
   issues: () => O.none()
 })
 
@@ -178,6 +179,22 @@ describe("a box of text", () => {
       expect(corrected).not.toContain('aria-invalid="true"')
     })
   )
+
+  it("shows the first recognizable error across a field's error slots", () => {
+    const render = (first: unknown) => {
+      const { form, name } = opened()
+      const holder: ErrorsHolder = form
+      holder.setErrorMap({
+        onSubmit: { fields: { name: first } },
+        onServer: { fields: { name: { message: "Second field sentence." } } }
+      })
+      return drawn(name, React.createElement(TextField, { label: "Name" }))
+    }
+    expect(render({ message: 42 })).toContain("Second field sentence.")
+    const both = render("First field sentence.")
+    expect(both).toContain("First field sentence.")
+    expect(both).not.toContain("Second field sentence.")
+  })
 })
 
 describe("a choice", () => {
@@ -263,8 +280,10 @@ describe("changes made through bound controls", () => {
     onTestFinished(active.mount())
     const closedOn = new FieldApi({ form, name: "closedOn" })
     onTestFinished(closedOn.mount())
-    drawn(active, React.createElement(SwitchField, { label: "Active" }))
-    drawn(closedOn, React.createElement(LongTextField, { label: "Closed on" }))
+    const activeBox = () => drawn(active, React.createElement(SwitchField, { label: "Active" }))
+    const notesBox = () => drawn(closedOn, React.createElement(LongTextField, { label: "Closed on" }))
+    expect(activeBox()).toContain('aria-checked="true"')
+    notesBox()
     const checked = toggle.mock.lastCall?.[0].onCheckedChange
     const changed = textarea.mock.lastCall?.[0].onChange
     assertDefined(checked)
@@ -273,6 +292,8 @@ describe("changes made through bound controls", () => {
     Reflect.apply(changed, undefined, [{ target: { value: "first\nsecond" } }])
     expect(form.state.values.active).toBe(false)
     expect(form.state.values.closedOn).toBe("first\nsecond")
+    expect(activeBox()).toContain('aria-checked="false"')
+    expect(notesBox()).toMatch(/<textarea\b[^>]*>first\nsecond<\/textarea>/)
   })
 })
 
@@ -521,13 +542,13 @@ const drawnForm = Effect.fn("drawnForm")(function* (drawing: {
   return { form, registry }
 })
 
-/** Presses Save, and waits for the submit's answer when the form's own check let it run. */
-const pressed = Effect.fn("pressed")(function* (drawn: Drawn): Effect.fn.Return<Drawn> {
-  yield* Effect.promise(() => drawn.form.handleSubmit())
-  if (!AsyncResult.isInitial(drawn.registry.get(supplierForm.submit))) {
-    yield* Effect.exit(AtomRegistry.getResult(drawn.registry, supplierForm.submit, { suspendOnWaiting: true }))
-  }
-  return drawn
+/** Presses a valid Save and returns the submit atom's settled answer. */
+const pressed = Effect.fnUntraced(function* ({
+  form,
+  registry
+}: Drawn): Effect.fn.Return<Exit.Exit<void, NameTaken | Offline | Unreadable>> {
+  yield* Effect.promise(() => form.handleSubmit())
+  return yield* Effect.exit(AtomRegistry.getResult(registry, supplierForm.submit, { suspendOnWaiting: true }))
 })
 
 const base = { revision: 3, name: "Acme Foam", country: "US", leadDays: "14" } as const
@@ -542,7 +563,7 @@ describe("focus on a refused Save", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       // The schema holds the name before the lead time; on this screen the lead time is drawn first.
       const drawing = yield* leadTimeFirst({ name: "", leadDays: "1.5" })
-      yield* pressed(drawing)
+      yield* Effect.promise(() => drawing.form.handleSubmit())
       expect(happened.steps).toEqual(["drawn", "looked", "focused leadDays"])
     })
   )
@@ -551,7 +572,9 @@ describe("focus on a refused Save", () => {
     "goes to the box a server's refusal is put on, once the refusal is drawn",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const drawing = yield* leadTimeFirst({ name: "Taken" })
-      const { form } = yield* pressed(drawing)
+      const exit = yield* pressed(drawing)
+      assertExitFailure(exit, Cause.fail(NameTaken.make({ taken: "Taken" })))
+      const { form } = drawing
       expect(form.getFieldMeta("name")?.errorMap.onSubmit).toBe("Taken is another supplier's name.")
       expect(happened.steps).toEqual(["drawn", "looked", "focused name"])
     })
@@ -561,7 +584,9 @@ describe("focus on a refused Save", () => {
     "stays where it is when the refusal is said only of the form",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const drawing = yield* leadTimeFirst({ name: "Offline" })
-      const { form } = yield* pressed(drawing)
+      const exit = yield* pressed(drawing)
+      assertExitFailure(exit, Cause.fail(Offline.make({})))
+      const { form } = drawing
       expect(form.state.errorMap.onSubmit).toEqual(plainSentence("Something went wrong."))
       expect(happened.steps).toEqual(["drawn", "looked"])
     })
@@ -571,10 +596,8 @@ describe("focus on a refused Save", () => {
     "moves nothing on a Save that goes through",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const drawing = yield* leadTimeFirst({})
-      const { registry } = yield* pressed(drawing)
-      const result = registry.get(supplierForm.submit)
-      assertTrue(AsyncResult.isSuccess(result))
-      expect(result.waiting).toBe(false)
+      const exit = yield* pressed(drawing)
+      assertExitSuccess(exit, undefined)
       expect(happened.steps).toEqual([])
     })
   )

@@ -281,10 +281,6 @@ export const SwitchField = (props: { readonly label: string }) => {
   )
 }
 
-/** An error of the whole form as a sentence: the layer's own, with its reference, or a schema's, with none. */
-const formSentence = (error: unknown): O.Option<Form.FormSentence> =>
-  Form.FormSentence.is(error) ? O.some(error) : O.map(errorMessage.sentence(error), Form.plainSentence)
-
 /**
  * What is wrong that no one box holds: a refusal the server gave of the whole form, or a failure, with the reference
  * of one on our side on a line of its own under the sentence, as every alert of the app shows it. Given no `title`,
@@ -293,7 +289,7 @@ const formSentence = (error: unknown): O.Option<Form.FormSentence> =>
  */
 export const FormProblem = (props: { readonly title?: string }) => {
   const form = useFormContext()
-  const said = useSelector(form.store, (state) => A.findFirst(state.errors, formSentence))
+  const said = useSelector(form.store, (state) => A.findFirst(state.errors, errorMessage.formSentence))
   return O.match(said, {
     onNone: () => null,
     onSome: (problem) =>

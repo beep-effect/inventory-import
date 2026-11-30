@@ -10,6 +10,7 @@ import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import { assertDefined, assertFailure, assertNone, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -41,6 +42,7 @@ import {
   saidOfForm
 } from "@inventory/form/Form"
 
+import { normalizedFieldProblem } from "../src/internal/NormalizedFieldProblem.ts"
 import { $FormId } from "../src/internal/identity.ts"
 import type { SupplierValues } from "./fixtures/Supplier.form.ts"
 import { Supplier, SupplierForm, maxNameLength, supplierAcross } from "./fixtures/Supplier.form.ts"
@@ -186,18 +188,12 @@ describe("what was typed, read", () => {
   })
 
   it("reads boxes with nothing wrong into the record that is sent", () => {
-    assertSuccess(
-      supplierForm.read(good),
-      Supplier.cases.active.make({
-        ...supplierDetails,
-        closedOn: Supplier.cases.active.fields.closedOn.make(O.none())
-      })
-    )
+    assertSuccess(supplierForm.read(good), Supplier.cases.active.make(supplierDetails))
     assertSuccess(
       supplierForm.read(supplierForm.blank({ ...base, active: false, closedOn: "2026-03-04" })),
       Supplier.cases.closed.make({
         ...supplierDetails,
-        closedOn: Supplier.cases.closed.fields.closedOn.make(O.some("2026-03-04"))
+        closedOn: Supplier.cases.closed.fields.closedOn.make(O.some(DateTime.makeUnsafe("2026-03-04")))
       })
     )
   })
@@ -208,10 +204,7 @@ describe("the definition as a Standard Schema", () => {
 
   it("gives the record when nothing is wrong", () => {
     expect(validate(good)).toEqual({
-      value: Supplier.cases.active.make({
-        ...supplierDetails,
-        closedOn: Supplier.cases.active.fields.closedOn.make(O.none())
-      })
+      value: Supplier.cases.active.make(supplierDetails)
     })
   })
 
@@ -263,13 +256,17 @@ describe("issues as problems", () => {
     ])
     expect(problems).toEqual(
       Problems.make({
-        form: O.some(plainSentence("Reload the page.")),
+        form: FormSentence.makeOption({ sentence: "Reload the page." }),
         fields: { name: "Shorten the name.", "vendors[0].name": "Write the vendor name." }
       })
     )
     expect(hasProblems(problems)).toBe(true)
     expect(hasProblems(saidOfForm("Try again."))).toBe(true)
     expect(hasProblems(noProblems)).toBe(false)
+  })
+
+  it("recognizes problems that are only on fields", () => {
+    expect(hasProblems(Problems.make({ fields: { name: "Check the name." } }))).toBe(true)
   })
 })
 
@@ -359,7 +356,7 @@ describe("TanStack Form with the definition as its validator", () => {
         Supplier.cases.closed.make({
           ...supplierDetails,
           country: "CA",
-          closedOn: Supplier.cases.closed.fields.closedOn.make(O.some(date))
+          closedOn: Supplier.cases.closed.fields.closedOn.make(O.some(DateTime.makeUnsafe(date)))
         }),
         { values }
       )
@@ -446,17 +443,17 @@ describe("a refusal put back on the form", () => {
   it("keeps the form sentence and the mounted field when other fields are absent", () => {
     const setErrorMap = vi.fn<ErrorsHolder["setErrorMap"]>()
     const form: ErrorsHolder = { fieldInfo: { name: {} }, setErrorMap }
-    const sentence = plainSentence("Try again.")
+    const sentence = "Try again."
     supplierForm.put(
       form,
       "onSubmit",
       Problems.make({
-        form: O.some(sentence),
+        form: FormSentence.makeOption({ sentence }),
         fields: { closedOn: "Check the date.", name: "Check the name.", country: "Check the country." }
       })
     )
     expect(setErrorMap.mock.calls).toStrictEqual([
-      [{ onSubmit: { form: sentence, fields: { name: "Check the name." } } }]
+      [{ onSubmit: { form: plainSentence(sentence), fields: { name: "Check the name." } } }]
     ])
   })
 
@@ -611,6 +608,7 @@ describe("form schemas", () => {
   it("generates valid sentences, problems, unreadable submissions, and supplier payloads and forms", () => {
     new TestSchema.Asserts(FormSentence).arbitrary().verifyGeneration({ seed: 1 })
     new TestSchema.Asserts(Problems).arbitrary().verifyGeneration({ seed: 1 })
+    new TestSchema.Asserts(normalizedFieldProblem.schema).arbitrary().verifyGeneration({ seed: 1 })
     new TestSchema.Asserts(Unreadable).arbitrary().verifyGeneration({ seed: 1 })
     new TestSchema.Asserts(Supplier).arbitrary().verifyGeneration({ seed: 1 })
     new TestSchema.Asserts(SupplierForm).arbitrary().verifyGeneration({ seed: 1 })
@@ -619,6 +617,17 @@ describe("form schemas", () => {
   it.prop("generates a closure date exactly when the supplier is closed", [Supplier], ([supplier]) => {
     expect(O.isSome(supplier.closedOn)).toBe(supplier.standing === "closed")
   })
+
+  it.effect.prop(
+    "encodes generated closed suppliers with a date-only draft",
+    [Supplier.cases.closed],
+    Effect.fnUntraced(function* ([supplier]): Effect.fn.Return<void, S.SchemaError> {
+      const draft = yield* S.encodeEffect(SupplierForm)(supplier)
+      expect(draft.closedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      const decoded = yield* S.decodeEffect(SupplierForm)(draft)
+      expect(decoded).toEqual(supplier)
+    })
+  )
 
   it("keeps constructor defaults out of decoding", () => {
     expect(FormSentence.make({ sentence: "Try again." })).toEqual({ sentence: "Try again.", reference: O.none() })
@@ -651,11 +660,15 @@ describe("form schemas", () => {
 
   it("rejects contradictory standing and date pairs", () => {
     const closed = { ...supplierDetails, standing: "closed", closedOn: O.none() } as const
-    const active = { ...supplierDetails, standing: "active", closedOn: O.some("2026-03-04") } as const
+    const date = O.some(DateTime.makeUnsafe("2026-03-04"))
     assertNone(S.decodeOption(Supplier)(closed))
-    assertNone(S.decodeOption(Supplier)(active))
     assertNone(Supplier.cases.closed.fields.closedOn.makeOption(closed.closedOn))
-    assertNone(Supplier.cases.active.fields.closedOn.makeOption(active.closedOn))
+    assertNone(S.decodeUnknownOption(Supplier.cases.active)({ ...supplierDetails, standing: "active" }))
+    assertNone(S.decodeUnknownOption(Supplier.cases.inactive)({ ...supplierDetails, standing: "inactive" }))
+    assertNone(S.decodeOption(Supplier.cases.active)({ ...supplierDetails, standing: "active", closedOn: date }))
+    assertNone(S.decodeOption(Supplier.cases.inactive)({ ...supplierDetails, standing: "inactive", closedOn: date }))
+    expect(Supplier.cases.active.make(supplierDetails).closedOn).toEqual(O.none())
+    expect(Supplier.cases.inactive.make(supplierDetails).closedOn).toEqual(O.none())
   })
 
   it("rejects negative lead time in a supplier payload", () => {
@@ -674,22 +687,17 @@ describe("form schemas", () => {
     "encodes each supplier standing as a complete draft and preserves the closure date",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const asserts = new TestSchema.Asserts(SupplierForm)
-      const active = Supplier.cases.active.make({
-        ...supplierDetails,
-        closedOn: Supplier.cases.active.fields.closedOn.make(O.none())
-      })
-      const inactive = Supplier.cases.inactive.make({
-        ...supplierDetails,
-        closedOn: Supplier.cases.inactive.fields.closedOn.make(O.none())
-      })
+      const active = Supplier.cases.active.make(supplierDetails)
+      const inactive = Supplier.cases.inactive.make(supplierDetails)
       const closed = Supplier.cases.closed.make({
         ...supplierDetails,
-        closedOn: Supplier.cases.closed.fields.closedOn.make(O.some("2026-03-04"))
+        closedOn: Supplier.cases.closed.fields.closedOn.make(O.some(DateTime.makeUnsafe("2026-03-04")))
       })
       const closedDraft = { ...base, active: false, closedOn: "2026-03-04" }
       yield* asserts.encoding().succeedEffect(active, { ...base, active: true, closedOn: "" })
       yield* asserts.encoding().succeedEffect(inactive, { ...base, active: false, closedOn: "" })
       yield* asserts.encoding().succeedEffect(closed, closedDraft)
+      yield* asserts.decoding().succeedEffect({ ...base, active: false, closedOn: "" }, inactive)
       yield* asserts.decoding().succeedEffect(closedDraft, closed)
     })
   )
@@ -710,7 +718,35 @@ describe("form schemas", () => {
       const { leadDays, closedOn } = SupplierForm.from.fields
       yield* new TestSchema.Asserts(leadDays).encoding().succeedEffect(14, "14")
       yield* new TestSchema.Asserts(closedOn).encoding().succeedEffect(O.none(), "")
-      yield* new TestSchema.Asserts(closedOn).encoding().succeedEffect(O.some("2026-03-04"), "2026-03-04")
+      yield* new TestSchema.Asserts(closedOn)
+        .encoding()
+        .succeedEffect(O.some(DateTime.makeUnsafe("2026-03-04")), "2026-03-04")
+    })
+  )
+
+  it("documents the draft text fields in encoded JSON Schema", () => {
+    expect(R.values(S.toJsonSchemaDocument(SupplierForm).definitions)).toContainEqual(
+      expect.objectContaining({
+        properties: expect.objectContaining({
+          name: { allOf: expect.arrayContaining([{ description: "The name" }]) },
+          leadDays: { allOf: expect.arrayContaining([{ description: "The lead time, as digits" }]) },
+          closedOn: { allOf: expect.arrayContaining([{ description: "The closed date, as typed" }]) }
+        })
+      })
+    )
+  })
+
+  it.effect(
+    "reads leap day and blank draft dates and rejects calendar rollover",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(SupplierForm.from.fields.closedOn)
+      const leapDay = O.some(DateTime.makeUnsafe("2024-02-29"))
+      yield* asserts.decoding().succeedEffect("2024-02-29", leapDay)
+      yield* asserts.encoding().succeedEffect(leapDay, "2024-02-29")
+      yield* asserts.decoding().succeedEffect("", O.none())
+      yield* asserts
+        .decoding()
+        .failEffect("2026-02-31", "Closed on is not a date. Write it as year, month and day: 2026-03-04.")
     })
   )
 
