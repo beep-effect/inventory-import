@@ -14,6 +14,7 @@ import { DecisionHistory } from "./DecisionHistory.value.ts"
 import { DecisionRow } from "./DecisionRow.value.ts"
 import { DraftFact } from "./DraftFact.value.ts"
 import { DraftPlace } from "./DraftPlace.value.ts"
+import { DraftStart } from "./DraftStart.value.ts"
 import { HistoryRow } from "./HistoryRow.value.ts"
 import { InputPlace } from "./InputPlace.value.ts"
 
@@ -22,7 +23,7 @@ import { InputPlace } from "./InputPlace.value.ts"
  *
  * What one input of `DraftRows` writes for its import: the facts it adds, the decisions of the rows it touched (and
  * the rows that hold none now), the act it adds to the history, the parts a match took back that it names, and the
- * import's place after it.
+ * import's place after it. Staging adds the draft's start and upload Activity to that same write.
  *
  * **Gotchas**
  *
@@ -34,10 +35,7 @@ import { InputPlace } from "./InputPlace.value.ts"
 export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique symbol }>()(
   S.Struct({
     importId: ImportKey.pipe(S.annotateKey({ description: "The import written" })),
-    organizationId: S.String.pipe(
-      S.annotateKey({ description: "The import's organization at staging" }),
-      S.OptionFromOptionalKey
-    ),
+    start: DraftStart.pipe(S.OptionFromOptionalKey),
     decisionHistory: S.Array(DecisionHistory).annotateKey({ description: "The review history through this place" }),
     place: InputPlace,
     facts: S.Array(DraftFact).pipe(S.annotateKey({ description: "The facts the input adds" })),
@@ -59,7 +57,7 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
 export declare namespace DraftWrite {
   export interface Encoded {
     readonly importId: string
-    readonly organizationId?: string
+    readonly start?: DraftStart.Encoded
     readonly decisionHistory: ReadonlyArray<DecisionHistory.Encoded>
     readonly place: InputPlace.Encoded
     readonly facts: ReadonlyArray<DraftFact.Encoded>

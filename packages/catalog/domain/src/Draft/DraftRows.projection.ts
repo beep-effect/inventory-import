@@ -1,7 +1,7 @@
 /**
  * Each act of an import's review written where its rows are stored: every row's decision as it reads now, the history
- * of every act on a row, what each match took back, and the import's place. Keyed by the import, so the handler is
- * given one import's inputs at a time; each import is one batch of the store, never across imports. Delivery is at
+ * of every act on a row, what each match took back, and the import's start, upload Activity and place. The handler
+ * gets one import's inputs at a time and writes them in one batch. Delivery is at
  * least once, so every write carries its event's place and the store writes each place once (decision 18).
  *
  * An act on a group is two events on two streams, the import's `GroupCounted` and the group's `GroupDecided`, and the
@@ -51,10 +51,11 @@ import { DecisionsMade } from "../Import/values/DecisionsMade.value.ts"
 import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import type { OutOfForce } from "../Import/values/OutOfForce.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
-import { itemsOfRow } from "../Review/Review.rules.ts"
+import { itemsOfRow, needsAtStart } from "../Review/Review.rules.ts"
 import { GroupPatches } from "../Review/values/GroupPatches.value.ts"
 import { GroupRows } from "../Review/values/GroupRows.value.ts"
 import { Part } from "../Review/values/Part.value.ts"
+import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
@@ -65,6 +66,8 @@ import { DecisionRow } from "./values/DecisionRow.value.ts"
 import { DraftFact } from "./values/DraftFact.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
 import type { DraftStanding } from "./values/DraftStanding.value.ts"
+import { DraftStart } from "./values/DraftStart.value.ts"
+import { DraftUploadActivity } from "./values/DraftUploadActivity.value.ts"
 import { DraftWrite } from "./values/DraftWrite.value.ts"
 import { HistoryRow } from "./values/HistoryRow.value.ts"
 import { InputPlace } from "./values/InputPlace.value.ts"
@@ -100,7 +103,7 @@ export class DraftRows extends Domain.Projection(
   },
   {
     description:
-      "Each row's decision of an import as it reads now, the history of its acts, what its matches took back and its place"
+      "The draft's start, upload Activity and place, its row decisions and history, and what its matches took back"
   }
 ) {}
 
@@ -150,7 +153,10 @@ const latestOwn = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, Dra
   )
 
 /** The facts as they stood before change `bound`: what a match that `bound` recorded was read against. */
-const asOf = (facts: ReadonlyArray<DraftFact>, bound: number): ReadonlyArray<DraftFact> =>
+const asOf: {
+  (bound: number): (facts: ReadonlyArray<DraftFact>) => ReadonlyArray<DraftFact>
+  (facts: ReadonlyArray<DraftFact>, bound: number): ReadonlyArray<DraftFact>
+} = dual(2, (facts: ReadonlyArray<DraftFact>, bound: number): ReadonlyArray<DraftFact> =>
   A.filter(facts, (fact) =>
     DraftFact.match(fact, {
       Matched: (one) => one.change <= bound,
@@ -161,6 +167,7 @@ const asOf = (facts: ReadonlyArray<DraftFact>, bound: number): ReadonlyArray<Dra
       Stood: (one) => one.change < bound
     })
   )
+)
 
 const readColumns = S.decodeOption(ColumnsText)
 const readFlags = S.decodeOption(FlagsText)
@@ -222,7 +229,10 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
 }
 
 /** What the matches of the import put out of force, and what each row then reads as, by `outOfForce`. */
-const foundOf = (known: Known, compared: DraftCompared): OutOfForce =>
+const foundOf: {
+  (compared: DraftCompared): (known: Known) => OutOfForce
+  (known: Known, compared: DraftCompared): OutOfForce
+} = dual(2, (known: Known, compared: DraftCompared): OutOfForce =>
   outOfForce({
     ...compared,
     itemsOf: itemsOfRow,
@@ -237,6 +247,7 @@ const foundOf = (known: Known, compared: DraftCompared): OutOfForce =>
       }))
     })
   })
+)
 
 /**
  * The import's place: the last change it counted, unless an act on a group it counted has not brought its rows yet;
@@ -256,12 +267,18 @@ const placeOf = (facts: ReadonlyArray<DraftFact>): number => {
 const opened: { readonly change: number; readonly standing: DraftStanding } = { change: -1, standing: "open" }
 
 /** Where the import stood at change `at`: the latest standing said by then; open, as staged, before any. */
-const standingAt = (facts: ReadonlyArray<DraftFact>, at: number): DraftStanding =>
-  A.reduce(
-    A.filter(stoodOf(facts), (fact) => fact.change <= at),
-    opened,
-    (latest, fact) => (fact.change > latest.change ? { change: fact.change, standing: fact.standing } : latest)
-  ).standing
+const standingAt: {
+  (at: number): (facts: ReadonlyArray<DraftFact>) => DraftStanding
+  (facts: ReadonlyArray<DraftFact>, at: number): DraftStanding
+} = dual(
+  2,
+  (facts: ReadonlyArray<DraftFact>, at: number): DraftStanding =>
+    A.reduce(
+      A.filter(stoodOf(facts), (fact) => fact.change <= at),
+      opened,
+      (latest, fact) => (fact.change > latest.change ? { change: fact.change, standing: fact.standing } : latest)
+    ).standing
+)
 
 /** The facts one input adds, read from its event; `before` is what the import held before it. */
 const factsOf: {
@@ -357,7 +374,10 @@ const touchedBy: {
 /**
  * The act that last shaped a row: the latest group in force laid over it after its own decision, else that decision.
  */
-const shapedBy = (known: Known, row: string): O.Option<{ readonly holds: number; readonly by: string }> => {
+const shapedBy: {
+  (row: string): (known: Known) => O.Option<{ readonly holds: number; readonly by: string }>
+  (known: Known, row: string): O.Option<{ readonly holds: number; readonly by: string }>
+} = dual(2, (known: Known, row: string): O.Option<{ readonly holds: number; readonly by: string }> => {
   const own = R.get(known.own, row)
   const over = A.filter(
     known.groups,
@@ -370,7 +390,7 @@ const shapedBy = (known: Known, row: string): O.Option<{ readonly holds: number;
     O.map(A.last(A.sort(over, byChange)), (group) => ({ holds: group.change, by: group.by })),
     () => O.map(own, (mine) => ({ holds: mine.made.change, by: mine.by }))
   )
-}
+})
 
 /** What a match recorded at `change`, of matching `matching`, took back: read from the facts made before it. */
 const namedAt = (input: {
@@ -421,7 +441,19 @@ export const writesOf = (input: {
     writes.push(
       DraftWrite.make({
         importId: one.key.id,
-        organizationId: isStaged(event) ? O.some(event.organizationId) : O.none(),
+        start: isStaged(event)
+          ? O.some(
+              DraftStart.make({
+                organizationId: event.organizationId,
+                fileName: event.fileName,
+                needsAtStart: needsAtStart({ table: input.compared.table, itemsOf: itemsOfRow }),
+                activity: DraftUploadActivity.make({
+                  by: event.by,
+                  ...uploadedLine({ fileName: event.fileName, rowCount: event.rows })
+                })
+              })
+            )
+          : O.none(),
         decisionHistory: O.match(organizationId, {
           onNone: A.empty,
           onSome: (organizationId) => decisionHistoryOf({ importId: one.key.id, organizationId, facts, through: after })

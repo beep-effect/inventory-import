@@ -1,17 +1,9 @@
 {
-  ".claude/hooks/defaults.sh": 1,
-  ".claude/hooks/bash-guard.sh": 1,
-  ".claude/hooks/idioms.sh": 1,
-  ".claude/hooks/schema-idiom.sh": 1,
-  ".claude/hooks/shapes.sh": 1,
   ".github/workflows/ci.yml": 7,
   ".github/workflows/deploy.yml": 2,
   ".github/workflows/fallow.yml": 2,
   ".github/workflows/proofs-nightly.yml": 5,
-  "package.json": 4,
-  "packages/ontology/package.json": 1,
-  "packages/ontology/scripts/reason.ts": 1,
-  "packages/ontology/scripts/write.ts": 1,
+  "package.json": 3,
   "packages/patches/mutants/run.py": 1,
   "packages/patches/package.json": 1,
   "vendor/alchemy/repin.py": 1

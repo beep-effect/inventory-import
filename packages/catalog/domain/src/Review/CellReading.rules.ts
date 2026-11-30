@@ -9,7 +9,7 @@
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Data from "effect/Data"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -40,7 +40,10 @@ export const emptyText = ""
  *
  * @example groupAt("12".match(/^(\d+)(?:\.(\d+))?$/)!, 2) // O.none()
  */
-const groupAt = (found: RegExpMatchArray, index: number): O.Option<string> => O.fromUndefinedOr(found[index])
+const groupAt: {
+  (index: number): (found: RegExpMatchArray) => O.Option<string>
+  (found: RegExpMatchArray, index: number): O.Option<string>
+} = dual(2, (found: RegExpMatchArray, index: number): O.Option<string> => O.fromUndefinedOr(found[index]))
 
 /**
  * A value an item may leave out, as the text a file's cell holds: its text, or an empty cell.

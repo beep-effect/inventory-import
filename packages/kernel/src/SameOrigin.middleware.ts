@@ -10,31 +10,45 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { CrossSiteRequest } from "./AccessError.errors.ts"
 import { $KernelId } from "./internal/identity.ts"
 
 const $I = $KernelId.create("SameOrigin")
 
-const readingMethods = ["GET", "HEAD", "OPTIONS"]
+const ReadMethod = LiteralKit(["GET", "HEAD", "OPTIONS"]).pipe(
+  $I.annoteSchema("ReadMethod", { description: "Uppercase request methods allowed for reads" })
+)
+const OwnFetchSite = LiteralKit(["same-origin", "none"]).pipe(
+  $I.annoteSchema("OwnFetchSite", { description: "Sec-Fetch-Site values that allow a write" })
+)
 const Method = S.String.pipe(
-  S.decodeTo(S.String, SchemaTransformation.toUpperCase()),
+  S.decodeTo(S.String.check(S.isUppercased()), SchemaTransformation.toUpperCase()),
   $I.annoteSchema("Method", { description: "The request method compared without case" })
 )
 const Origin = S.String.pipe(
-  S.decodeTo(S.String, SchemaTransformation.toLowerCase()),
+  S.decodeTo(S.String.check(S.isLowercased()), SchemaTransformation.toLowerCase()),
   $I.annoteSchema("Origin", { description: "An origin compared without case, as before" })
 )
 class ComparedSource extends S.Opaque<ComparedSource, { readonly brand: unique symbol }>()(
   S.Struct({
-    method: Method,
-    fetchSite: S.Option(S.String),
-    origin: S.Option(Origin),
-    own: S.Array(Origin)
+    method: Method.pipe(S.annotateKey({ description: "The request method, uppercased for the read-method check" })),
+    fetchSite: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The Sec-Fetch-Site header as received, compared to exact browser values" })
+    ),
+    origin: S.Option(Origin).pipe(
+      S.annotateKey({ description: "The Origin header, lowercased for comparison with the app's origins" })
+    ),
+    own: S.Array(Origin.pipe(S.annotateKey({ description: "One configured origin used for comparison" }))).pipe(
+      S.annotateKey({ description: "The app's configured origins, lowercased for comparison with the Origin header" })
+    )
   }).pipe(
     $I.annoteSchema("ComparedSource", {
       description: "Only the request fields used for the same-origin decision, canonicalized for comparison"
@@ -90,12 +104,12 @@ export class RequestSource extends S.Opaque<RequestSource, { readonly brand: uni
   static readonly allows = (source: Pick<RequestSource, "method" | "fetchSite" | "origin" | "own">): boolean =>
     // A source that somehow fails to decode is refused: O.exists returns false for None.
     O.exists(S.decodeOption(ComparedSource)(source), (compared) => {
-      if (A.contains(readingMethods, compared.method)) return true
-      return O.match(compared.fetchSite, {
-        onSome: (site) => site === "same-origin" || site === "none",
-        onNone: () =>
-          O.match(compared.origin, { onNone: () => true, onSome: (origin) => A.contains(compared.own, origin) })
-      })
+      if (S.is(ReadMethod)(compared.method)) return true
+      return compared.fetchSite.pipe(
+        O.map(S.is(OwnFetchSite)),
+        O.orElse(() => O.map(compared.origin, (origin) => A.contains(compared.own, origin))),
+        O.match({ onNone: () => true, onSome: identity })
+      )
     })
 }
 

@@ -20,6 +20,7 @@ import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
 import { provideApi } from "@inventory/client/Api"
 import { makeApi } from "@inventory/client/ApiRuntime"
 import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/MemberAtoms"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 declare const typedClient: CatalogApiClient
 export type SaveAnswer = Effect.Success<ReturnType<typeof typedClient.imports.decide<"decoded-only">>>
@@ -37,7 +38,7 @@ type EndpointStandIns = {
 
 /** Test endpoints use decoded responses, with every unprovided endpoint failing if accidentally called. */
 export const catalogClientWith = (endpoints: EndpointStandIns): CatalogApiClient => {
-  const unused = () => Effect.die("The test called an endpoint it did not provide")
+  const unused = () => Effect.die(Invariant.make({ message: "The test called an endpoint it did not provide" }))
   return unsafeAssert<CatalogApiClient>(
     {
       imports: {

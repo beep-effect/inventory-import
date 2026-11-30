@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
@@ -40,6 +41,7 @@ import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draf
 import type { DraftCompared } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
+import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
@@ -74,6 +76,7 @@ const rowsThreeAndFour = '[["row-3","row-4"]]'
 
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
+  fileName: "items.csv",
   rows: 20,
   columns: columnsByHeading,
   by: "ana"
@@ -111,7 +114,10 @@ const counted = (input: {
   })
 }
 
-const groupCounted = (change: number, top: number) =>
+const groupCounted: {
+  (top: number): (change: number) => GroupCounted.Event
+  (change: number, top: number): GroupCounted.Event
+} = dual(2, (change: number, top: number): GroupCounted.Event =>
   GroupCounted.Event.make({
     change,
     step: "g1",
@@ -120,6 +126,7 @@ const groupCounted = (change: number, top: number) =>
     by: "ana",
     top
   })
+)
 
 const groupDecided = (input: { readonly change: number; readonly patch: string }) =>
   GroupDecided.Event.make({
@@ -136,17 +143,32 @@ const groupDecided = (input: { readonly change: number; readonly patch: string }
     under: 0
   })
 
-const envelopeAt = (stream: string, seq: number) => ({
+interface TestEnvelope {
+  readonly id: ImportId
+  readonly stream: string
+  readonly seq: number
+  readonly at: DateTime.Utc
+  readonly commandId: string
+  readonly correlationId: string
+}
+
+const envelopeAt: {
+  (seq: number): (stream: string) => TestEnvelope
+  (stream: string, seq: number): TestEnvelope
+} = dual(2, (stream: string, seq: number): TestEnvelope => ({
   id,
   stream,
   seq,
   at: DateTime.makeUnsafe(Date.UTC(2026, 10, 29)),
   commandId: `${stream}:${seq}`,
   correlationId: `${stream}:${seq}`
-})
+}))
 
 /** The input the host hands the handler for the import's event at `seq` in its stream. */
-const ofImport = (event: DraftRowsInput["event"], seq: number): DraftRowsInput => ({
+const ofImport: {
+  (seq: number): (event: DraftRowsInput["event"]) => DraftRowsInput
+  (event: DraftRowsInput["event"], seq: number): DraftRowsInput
+} = dual(2, (event: DraftRowsInput["event"], seq: number): DraftRowsInput => ({
   key: Import.ref(id),
   route: undefined,
   source: Import.ref(id),
@@ -154,7 +176,7 @@ const ofImport = (event: DraftRowsInput["event"], seq: number): DraftRowsInput =
   envelope: envelopeAt(importStream, seq),
   state: undefined,
   position: seq
-})
+}))
 
 /** The input for the group g1's own event, routed to its import. */
 const ofGroup = (event: DraftRowsInput["event"]): DraftRowsInput => ({
@@ -197,21 +219,50 @@ const byRow = Order.mapInput(Order.String, (row: DecisionRow) => row.row)
 /** The rows the twin holds for the import, in row order. */
 const rowsOf = (state: DraftRowsState) =>
   O.map(HashMap.get(state.decisions, id), (rows) => rows.pipe(HashMap.toValues, A.sort(byRow)))
-const rowOf = (state: DraftRowsState, row: string) =>
+const rowOf: {
+  (row: string): (state: DraftRowsState) => O.Option<DecisionRow>
+  (state: DraftRowsState, row: string): O.Option<DecisionRow>
+} = dual(2, (state: DraftRowsState, row: string): O.Option<DecisionRow> =>
   O.flatMap(HashMap.get(state.decisions, id), (rows) => HashMap.get(rows, RowId.make(row)))
+)
 const historyOf = (state: DraftRowsState) => HashMap.get(state.history, id)
 const takenBackOf = (state: DraftRowsState) => HashMap.get(state.takenBack, id)
 const placeOf = (state: DraftRowsState) => HashMap.get(state.places, id)
 
-const decisionRow = (row: string, flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string) =>
+const decisionRow: {
+  (flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string): (row: string) => DecisionRow
+  (row: string, flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string): DecisionRow
+} = dual(4, (row: string, flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string): DecisionRow =>
   DecisionRow.make({
     row: RowId.make(row),
     decision: decisionFromFlags(flags),
     holds,
     by
   })
+)
 
 describe("DraftRows, through the handler its Layer builds", () => {
+  it.effect("a staging input handed twice writes the draft start and Activity once", () =>
+    Effect.gen(function* () {
+      const start = ofImport(staged, 1)
+      const state = yield* handed([start], [start])
+      expect(HashMap.get(state.starts, id)).toMatchObject({
+        value: { fileName: "items.csv", organizationId: "org_prairie", needsAtStart: 0 }
+      })
+      expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ standing: "open", change: 0 })))
+      expect(HashMap.get(state.activity, id)).toEqual(
+        O.some([
+          DraftUploadActivity.make({
+            by: "ana",
+            action: "Uploaded a file",
+            detail: "items.csv: 20 rows staged, nothing imported yet"
+          })
+        ])
+      )
+      expect(HashSet.size(state.marks)).toBe(1)
+    })
+  )
+
   it.effect("an act handed twice writes one decision row, one history row and one marker", () =>
     Effect.gen(function* () {
       const act = ofImport(counted({ change: 1, row: "row-12", by: "ana", flags: leftOut }), 2)
@@ -498,6 +549,7 @@ describe("DraftRows on the memory host, from the review's own commands", () => {
       yield* sent(
         client.StageImport({
           importId: id,
+          fileName: "items.csv",
           rows: 20,
           columns: columnsByHeading
         })

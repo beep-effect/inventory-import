@@ -27,15 +27,22 @@ import * as Socket from "effect/socket/Socket"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { describe, expect, it, vi } from "vitest"
 
+import { ChunkNotLoaded, loadChunk } from "@inventory/client/Chunk"
+import { FileMoved, fileBytes } from "@inventory/client/File"
 import { modelHttpClient } from "@inventory/client/Http"
 import {
   failureOf,
   installRejectionSentences,
   installTroubleSentences,
   isTransient,
+  newerVersion,
+  reloadAction,
   sayCause,
-  sayError
+  sayError,
+  toastCause,
+  toastError
 } from "@inventory/client/SayError"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 
 import { BelowZero, CounterIds, CountingApi, CountingHost, TooHigh, judging, signing } from "./Counting.fixture"
 
@@ -104,6 +111,19 @@ describe("saying a failure", () => {
       "Unit cost was not accepted. Check it and try again.",
       "Line was not accepted. Check it and try again."
     ])
+  })
+
+  it("says who is not signed in by its cause: another member in this browser reads as such, no session as before", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const reason = "This page was opened for somebody else than is signed in now. Load the page again."
+    expect(sayError(NotSignedIn.make({ reason, cause: "another member" }), { fields: {} })).toEqual({
+      title: "We could not tell who you are",
+      sentence: "You are signed in as someone else in this browser. Reload to carry on as them.",
+      problems: []
+    })
+    expect(sayError(NotSignedIn.make({ reason: "Sign in to continue." }), { fields: {} }).sentence).toBe(
+      "Reload the page. If it happens again, sign in again."
+    )
   })
 
   it("says the model's trouble in one of five sentences, never the provider's", () => {
@@ -226,6 +246,100 @@ describe("a file that was not read or kept", () => {
     expect(isTransient(HttpApiError.InternalServerErrorProblem.make({}))).toBe(true)
     expect(isTransient(HttpApiError.BadRequestProblem.make({ detail: "Request validation failed" }))).toBe(false)
   })
+})
+
+// What the toasts show: each one's title, description and button.
+const toasted = vi.hoisted(() =>
+  Array<{ readonly title: string; readonly description: unknown; readonly action: unknown }>()
+)
+vi.mock("sonner", () => ({
+  toast: Object.assign(() => undefined, {
+    error: (title: string, options?: { readonly description?: unknown; readonly action?: unknown }) =>
+      toasted.push({ title, description: options?.description, action: options?.action })
+  })
+}))
+
+describe("a chunk of the page's code that did not load, and a file moved on disk", () => {
+  const unloaded = ChunkNotLoaded.make({
+    cause: new DOMException("Failed to fetch dynamically imported module", "NetworkError")
+  })
+  const moved = FileMoved.make({ cause: new DOMException("The requested file could not be read", "NotReadableError") })
+
+  it("says a newer version is out, and to reload: the decided words, never 'Something went wrong'", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    expect(sayError(unloaded, { fields: {} })).toEqual({
+      title: "A newer version is out",
+      sentence: "Reload to carry on.",
+      problems: []
+    })
+    expect(newerVersion).toEqual(sayError(unloaded, { fields: {} }))
+    // A chunk that did not load inside an orDie keeps its words: it is not a bug.
+    expect(sayCause(Cause.die(unloaded), { fields: {} })).toEqual(O.some(newerVersion))
+  })
+
+  it("says the file was moved or changed, and to choose it again", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    expect(sayError(moved, { fields: {} })).toEqual({
+      title: "The file was not read",
+      sentence: "The file was moved or changed, choose it again.",
+      problems: []
+    })
+    expect(sayCause(Cause.fail(moved), { fields: {} })).toEqual(O.some(sayError(moved, { fields: {} })))
+  })
+
+  it("toasts a chunk that did not load with the Reload button, which reloads only when pressed", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    toasted.length = 0
+    toastError(unloaded, { lead: O.none() })
+    toastCause(Cause.fail(unloaded), { lead: O.none() })
+    // A button the screen gives wins.
+    const own = { label: "Open", onClick: () => undefined }
+    toastError(unloaded, { lead: O.none(), action: own })
+    // Any other failure gets none.
+    toastError(moved, { lead: O.none() })
+    expect(toasted).toEqual([
+      { title: "A newer version is out", description: "Reload to carry on.", action: reloadAction },
+      { title: "A newer version is out", description: "Reload to carry on.", action: reloadAction },
+      { title: "A newer version is out", description: "Reload to carry on.", action: own },
+      {
+        title: "The file was not read",
+        description: "The file was moved or changed, choose it again.",
+        action: undefined
+      }
+    ])
+    expect(reloadAction.label).toBe("Reload")
+  })
+
+  effectIt.effect("loads a chunk as a typed failure, and reads a moved file as one, never as a defect", () =>
+    Effect.gen(function* () {
+      // What the platform hands back when it fails: a body whose stream fails, so reading it rejects.
+      const failing = (reason: unknown) =>
+        new Response(new ReadableStream({ start: (controller) => controller.error(reason) }))
+      const missing = yield* Effect.flip(
+        loadChunk(() =>
+          failing(new DOMException("Failed to fetch dynamically imported module", "NetworkError")).arrayBuffer()
+        )
+      )
+      expect(S.is(ChunkNotLoaded)(missing)).toBe(true)
+      const loaded = yield* loadChunk(() => import("@inventory/client/File"))
+      expect(loaded.fileBytes).toBe(fileBytes)
+      const gone = Object.assign(new File(["SKU\n"], "items.csv"), {
+        arrayBuffer: () =>
+          failing(new DOMException("The requested file could not be read", "NotReadableError")).arrayBuffer()
+      })
+      const moved = yield* Effect.flip(fileBytes(gone))
+      expect(S.is(FileMoved)(moved)).toBe(true)
+      const bytes = yield* fileBytes(new File(["SKU\n"], "items.csv"))
+      expect(bytes.byteLength).toBe(4)
+    })
+  )
+
+  effectIt.effect("keeps the stack of what the browser rejected with when it is encoded: both ends are ours", () =>
+    Effect.gen(function* () {
+      const encoded = yield* S.encodeEffect(ChunkNotLoaded)(unloaded)
+      expect(encoded.cause).toHaveProperty("stack")
+    })
+  )
 })
 
 it("keeps nonblank reasons on arrays and callable failures without trimming their sentence", () => {

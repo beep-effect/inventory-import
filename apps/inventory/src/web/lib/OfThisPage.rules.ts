@@ -19,10 +19,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { serverAnswered } from "@inventory/client/ConnectionAtoms"
 import {
-  asPressed,
   askWhoIsSignedIn,
   memberKey,
-  notSentElsewhere,
   onceBackAs,
   onceSignedInKnown,
   whoIsSignedInAsked
@@ -41,21 +39,20 @@ const named = (request: HttpClientRequest.HttpClientRequest) =>
   )
 
 /**
- * What every request of the API's client does for the page it is made on. It names the member the page is for, and a
- * write goes as the member who pressed it or not at all (`asPressed`). An answer says the server can be reached, to
- * whatever could not be read. "Nobody is signed in" means the page's idea of who is signed in is out of date: it is
- * asked again, once, and the request waits for the answer. The same member: it is sent once more. Somebody else or
- * nobody: the page is left and the request never ends. The person's own switch of organization: a read for the
- * organization they left is never taken there, and is read again when they are back in it; a write fails, said as
- * not sent.
+ * What every request of the API's client does for the page it is made on. It names the member the page is for (a
+ * write's atom sends it as the member who pressed it or not at all: `asPressed`). An answer says the server can be
+ * reached, to whatever could not be read. "Nobody is signed in" means the page's idea of who is signed in is out of
+ * date: it is asked again, once, and the request waits for the answer. The same member: it is sent once more. Somebody
+ * else or nobody: the page is left and the request never ends. The person's own switch of organization: a read for
+ * the organization they left is never taken there, and is read again when they are back in it; a write's refusal is
+ * handed on, and its atom fails it as `NotSentElsewhere`, a typed refusal (this client's failures are its own: it
+ * cannot fail with another).
  */
 export const ofThisPage = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
   client.pipe(
     HttpClient.mapRequestEffect(named),
     HttpClient.transform((response, request) => {
-      const send = Effect.tap(request.method === "GET" ? response : asPressed(response), (answer) =>
-        Effect.sync(() => serverAnswered(answer.status))
-      )
+      const send = Effect.tap(response, (answer) => Effect.sync(() => serverAnswered(answer.status)))
       return Effect.flatMap(send, (answer) =>
         Effect.flatMap(
           Effect.serviceOption(AtomRegistry.AtomRegistry),
@@ -90,11 +87,11 @@ const answeredFor = <E>(input: {
           // Still that member (the cookie changed back meanwhile): nothing was done, and it is sent once more.
           if (registry.get(memberKey) === sentFor) return input.send
           // The person switched organization: a read for the one they left is not taken here, and is sent again once the
-          // page is that member's again (never, if it is left); a write was refused before it did anything, and is said
-          // as not sent.
+          // page is that member's again (never, if it is left); a write was refused before it did anything, and its
+          // refusal goes on to the write's atom, which says it as not sent (`asPressed`).
           return request.method === "GET"
             ? Effect.andThen(onceBackAs({ registry, key: sentFor }), input.send)
-            : Effect.die(notSentElsewhere())
+            : Effect.succeed(answer)
         })
       )
   })

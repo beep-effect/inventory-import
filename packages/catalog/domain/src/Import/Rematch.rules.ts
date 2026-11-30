@@ -597,14 +597,21 @@ const rowsMade = (made: DecisionsMade): Readonly<Record<string, RowMade>> => {
 }
 
 // What a row reads as through these sources: its own decision, then each part laid, in order. None: nothing said.
-const readThrough = (own: O.Option<RowDecision>, laid: ReadonlyArray<Laid>): O.Option<RowDecision> =>
+const readThrough: {
+  (laid: ReadonlyArray<Laid>): (own: O.Option<RowDecision>) => O.Option<RowDecision>
+  (own: O.Option<RowDecision>, laid: ReadonlyArray<Laid>): O.Option<RowDecision>
+} = dual(2, (own: O.Option<RowDecision>, laid: ReadonlyArray<Laid>): O.Option<RowDecision> =>
   A.reduce(laid, own, (decision, part) => O.some(applyPatch(decision, part.patch)))
+)
 
 const fieldNamed = (name: string): O.Option<Field> => A.findFirst(fields, (field) => field === name)
 
 // What a match takes from one group part by its columns alone: an accept or an undone fix of a field it moved, and a
 // Replace, a Keep-stored or a keep that rests on the SKU when it moved the SKU.
-const partTaken = (patch: GroupPatch, moved: (field: string) => boolean): O.Option<readonly [Field, TakenBackKind]> =>
+const partTaken: {
+  (moved: (field: string) => boolean): (patch: GroupPatch) => O.Option<readonly [Field, TakenBackKind]>
+  (patch: GroupPatch, moved: (field: string) => boolean): O.Option<readonly [Field, TakenBackKind]>
+} = dual(2, (patch: GroupPatch, moved: (field: string) => boolean): O.Option<readonly [Field, TakenBackKind]> =>
   GroupPatch.match(patch, {
     accept: ({ column }) =>
       moved(column) ? O.map(fieldNamed(column), (field) => [field, "accept"] as const) : O.none(),
@@ -615,6 +622,7 @@ const partTaken = (patch: GroupPatch, moved: (field: string) => boolean): O.Opti
     leaveOut: () => O.none(),
     putBack: () => O.none()
   })
+)
 
 // One match read over every row: the columns before it and after it, the decisions as they stood, and what it took.
 const atMatch = (

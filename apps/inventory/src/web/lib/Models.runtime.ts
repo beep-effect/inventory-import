@@ -14,7 +14,6 @@
  */
 
 import * as Effect from "effect/Effect"
-import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -30,7 +29,7 @@ import * as Domain from "@alchemy.run/domain"
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { serverAnswered } from "@inventory/client/ConnectionAtoms"
 import { modelHttpClient } from "@inventory/client/Http"
-import { asPressed, memberKey } from "@inventory/client/MemberAtoms"
+import { memberKey } from "@inventory/client/MemberAtoms"
 import { makeModelAtoms } from "@inventory/client/Model"
 import type { Member } from "@inventory/kernel/Member"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
@@ -42,20 +41,14 @@ import { traceContextHeld } from "./TraceContext.layer.ts"
 const onOwnOrigin = (path: string): string => `${globalThis.location.origin}/api/model${path}`
 
 /**
- * The keys of the usage model's member Api's commands (each call's `key`): none at move 2 (`UsageMemberApi`'s commands
- * are none: a page sends no `TakeCall`), so every call it sends is a read. A command added to it is named here, and
- * goes as pressed.
- */
-const commandKeys = HashSet.empty<string>()
-
-/**
- * The client half of the usage model's `Session` middleware: the page's member header on every call, and a command
- * sent as the member who pressed it or not at all (`asPressed`). It sees the sending of a call only, never its answer
+ * The client half of the usage model's `Session` middleware: the page's member header on every call. A command goes
+ * as the member who pressed it or not at all where its atom sends it (`asPressed`, in the kit's `send`), since this
+ * middleware can fail with `NotSignedIn` only. It sees the sending of a call only, never its answer
  * (node_modules/effect/src/rpc/RpcClient.ts, `onEffectRequest`: `next` is the send to the protocol), so a refusal for
  * want of a member is taken where the answer is read, by the kit's model atoms (`readAsPageMember`,
  * `sentAsPageMember` in `@inventory/client/MemberAtoms`), as `ofThisPage` takes a 401.
  */
-export const UsageSessionClient = RpcMiddleware.layerClient(Session, ({ next, request, rpc }) =>
+export const UsageSessionClient = RpcMiddleware.layerClient(Session, ({ next, request }) =>
   Effect.flatMap(
     Effect.serviceOption(AtomRegistry.AtomRegistry),
     O.match({
@@ -65,7 +58,7 @@ export const UsageSessionClient = RpcMiddleware.layerClient(Session, ({ next, re
         const named = Str.isEmpty(sentFor)
           ? request
           : { ...request, headers: Headers.set(request.headers, pageMemberHeader, sentFor) }
-        return HashSet.has(commandKeys, rpc.key) ? asPressed(next(named)) : next(named)
+        return next(named)
       }
     })
   )

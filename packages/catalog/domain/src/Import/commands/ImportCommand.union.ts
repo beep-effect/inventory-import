@@ -64,6 +64,7 @@ export declare namespace ImportCommand {
     | {
         readonly _tag: "StageImport"
         readonly importId: ImportKey.Encoded
+        readonly fileName: string
         readonly rows: number
         readonly columns: Columns.Encoded
       }

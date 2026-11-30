@@ -13,7 +13,7 @@
  */
 
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -337,14 +337,28 @@ export const unreadReason = "A value could not be read."
 const emptyDecision: RowDecision = nothingDecided
 
 /** What the person decided on a row: nothing, for a row they have not touched. */
-const decidedFor = (decisions: SavedDecisions, id: string): RowDecision =>
+const decidedFor: {
+  (id: string): (decisions: SavedDecisions) => RowDecision
+  (decisions: SavedDecisions, id: string): RowDecision
+} = dual(2, (decisions: SavedDecisions, id: string): RowDecision =>
   O.match(R.get(decisions, id), { onNone: () => emptyDecision, onSome: identity })
+)
 
 /** Whether a proposal is in force for a row: the person accepted it, or it is a form-only rule fix nobody undid. */
-const inForce = (proposed: Proposal, decision: RowDecision): boolean =>
-  A.contains(decision.accepted, proposed.field) || (proposed.lossless && !A.contains(decision.reverted, proposed.field))
+const inForce: {
+  (decision: RowDecision): (proposed: Proposal) => boolean
+  (proposed: Proposal, decision: RowDecision): boolean
+} = dual(
+  2,
+  (proposed: Proposal, decision: RowDecision): boolean =>
+    A.contains(decision.accepted, proposed.field)
+    || (proposed.lossless && !A.contains(decision.reverted, proposed.field))
+)
 
-const typedValue = (decision: RowDecision, field: Field): O.Option<string> => R.get(decision.edits, field)
+const typedValue: {
+  (field: Field): (decision: RowDecision) => O.Option<string>
+  (decision: RowDecision, field: Field): O.Option<string>
+} = dual(2, (decision: RowDecision, field: Field): O.Option<string> => R.get(decision.edits, field))
 
 type Rival = { readonly id: string; readonly place: string; readonly same: boolean }
 
@@ -410,8 +424,12 @@ const choiceKinds: ReadonlyArray<ProblemKindId> = ["clash", "duplicate", "change
 
 // A stored suggestion beside a blocker does not change the row's outcome: a name nobody typed is still missing, and
 // the row is counted under Cannot import with the suggestion offered beside it, until the person accepts it.
-const toneOf = (kind: ProblemKindId, proposed: O.Option<Proposal>): "blocker" | "decision" =>
+const toneOf: {
+  (proposed: O.Option<Proposal>): (kind: ProblemKindId) => "blocker" | "decision"
+  (kind: ProblemKindId, proposed: O.Option<Proposal>): "blocker" | "decision"
+} = dual(2, (kind: ProblemKindId, proposed: O.Option<Proposal>): "blocker" | "decision" =>
   O.exists(proposed, (p) => O.isNone(p.suggestionId)) || A.contains(choiceKinds, kind) ? "decision" : "blocker"
+)
 
 /**
  * The problems of one row given the values it would be imported with. A value that still reads as the file has it
@@ -419,80 +437,97 @@ const toneOf = (kind: ProblemKindId, proposed: O.Option<Proposal>): "blocker" | 
  * choices (a stored item that differs, a repeated SKU), the form-only fixes last, so the screen asks for the thing
  * only the person knows before the one-click ones.
  */
-const problemsOf = (
-  ctx: Context,
-  row: FileRow,
-  values: Readonly<Record<Field, string>>,
-  rivals: ReadonlyArray<Rival>,
-  changed: O.Option<Problem>
-): ReadonlyArray<Problem> => {
-  const found = keepSome(fields, (field): O.Option<Problem> =>
-    O.map(fault(ctx, field, values), (wrong): Problem => {
-      // A value the person typed carries no proposal: only the file's own text is proposed for.
-      const proposed =
-        values[field] === row.file[field]
-          ? O.filter(proposeFor(ctx, row, field), (p) => p.kind === wrong.kind)
-          : O.none<Proposal>()
-      return {
-        kind: wrong.kind,
-        tone: toneOf(wrong.kind, proposed),
-        field: O.some(field),
-        message: wrong.message,
-        ask: wrong.ask,
-        choices: wrong.choices,
-        note: O.none(),
-        proposal: proposed,
-        rivals: []
-      }
-    })
-  )
-  const key = skuKey({ sku: values.sku })
-  const taken: ReadonlyArray<Problem> =
-    Str.isNonEmpty(key) && O.isSome(ctx.storedOf(key)) && skuKey({ sku: row.file.sku }) !== key
-      ? [
+const problemsOf: {
+  (
+    ctx: Context,
+    values: Readonly<Record<Field, string>>,
+    rivals: ReadonlyArray<Rival>,
+    changed: O.Option<Problem>
+  ): (row: FileRow) => ReadonlyArray<Problem>
+  (
+    row: FileRow,
+    ctx: Context,
+    values: Readonly<Record<Field, string>>,
+    rivals: ReadonlyArray<Rival>,
+    changed: O.Option<Problem>
+  ): ReadonlyArray<Problem>
+} = dual(
+  5,
+  (
+    row: FileRow,
+    ctx: Context,
+    values: Readonly<Record<Field, string>>,
+    rivals: ReadonlyArray<Rival>,
+    changed: O.Option<Problem>
+  ): ReadonlyArray<Problem> => {
+    const found = keepSome(fields, (field): O.Option<Problem> =>
+      O.map(fault(ctx, field, values), (wrong): Problem => {
+        // A value the person typed carries no proposal: only the file's own text is proposed for.
+        const proposed =
+          values[field] === row.file[field]
+            ? O.filter(proposeFor(ctx, row, field), (p) => p.kind === wrong.kind)
+            : O.none<Proposal>()
+        return {
+          kind: wrong.kind,
+          tone: toneOf(wrong.kind, proposed),
+          field: O.some(field),
+          message: wrong.message,
+          ask: wrong.ask,
+          choices: wrong.choices,
+          note: O.none(),
+          proposal: proposed,
+          rivals: []
+        }
+      })
+    )
+    const key = skuKey({ sku: values.sku })
+    const taken: ReadonlyArray<Problem> =
+      Str.isNonEmpty(key) && O.isSome(ctx.storedOf(key)) && skuKey({ sku: row.file.sku }) !== key
+        ? [
+            {
+              kind: "stored",
+              tone: "blocker",
+              field: O.some("sku"),
+              message: `SKU ${named(cellValue(values.sku))} is already there: an item your organization has uses it.`,
+              ask: O.some("Type another SKU"),
+              choices: [],
+              note: O.none(),
+              proposal: O.none(),
+              rivals: []
+            }
+          ]
+        : []
+    const ids = A.map(rivals, (rival) => rival.id)
+    // The first rows by name, then how many more: a SKU on thousands of rows would otherwise name them all.
+    const first = A.join(
+      A.map(A.take(rivals, maxRowsNamed), (rival) => named(rival.place)),
+      ", "
+    )
+    const where =
+      rivals.length > maxRowsNamed ? `${first} and ${wholeNumber.format(rivals.length - maxRowsNamed)} more` : first
+    // Rows that agree in every field are copies; rows that share only the SKU are two items clashing over it.
+    const copies = A.every(rivals, (rival) => rival.same)
+    const twice: ReadonlyArray<Problem> = A.isReadonlyArrayEmpty(rivals)
+      ? []
+      : [
           {
-            kind: "stored",
-            tone: "blocker",
+            kind: copies ? "duplicate" : "clash",
+            tone: "decision",
             field: O.some("sku"),
-            message: `SKU ${named(cellValue(values.sku))} is already there: an item your organization has uses it.`,
+            message: copies
+              ? `This row is a copy of row ${where}.`
+              : `SKU ${named(inCapitals(cellValue(values.sku)))} is also on row ${where} with different values. Keep one row, or leave one out.`,
             ask: O.some("Type another SKU"),
             choices: [],
-            note: O.none(),
+            note: O.some(`${copies ? "copy of" : "also"} row ${where}`),
             proposal: O.none(),
-            rivals: []
+            rivals: ids
           }
         ]
-      : []
-  const ids = A.map(rivals, (rival) => rival.id)
-  // The first rows by name, then how many more: a SKU on thousands of rows would otherwise name them all.
-  const first = A.join(
-    A.map(A.take(rivals, maxRowsNamed), (rival) => named(rival.place)),
-    ", "
-  )
-  const where =
-    rivals.length > maxRowsNamed ? `${first} and ${wholeNumber.format(rivals.length - maxRowsNamed)} more` : first
-  // Rows that agree in every field are copies; rows that share only the SKU are two items clashing over it.
-  const copies = A.every(rivals, (rival) => rival.same)
-  const twice: ReadonlyArray<Problem> = A.isReadonlyArrayEmpty(rivals)
-    ? []
-    : [
-        {
-          kind: copies ? "duplicate" : "clash",
-          tone: "decision",
-          field: O.some("sku"),
-          message: copies
-            ? `This row is a copy of row ${where}.`
-            : `SKU ${named(inCapitals(cellValue(values.sku)))} is also on row ${where} with different values. Keep one row, or leave one out.`,
-          ask: O.some("Type another SKU"),
-          choices: [],
-          note: O.some(`${copies ? "copy of" : "also"} row ${where}`),
-          proposal: O.none(),
-          rivals: ids
-        }
-      ]
-  const safe = (problem: Problem): boolean => O.exists(problem.proposal, (p) => p.lossless)
-  return [...A.filter(found, (p) => !safe(p)), ...taken, ...A.fromOption(changed), ...twice, ...A.filter(found, safe)]
-}
+    const safe = (problem: Problem): boolean => O.exists(problem.proposal, (p) => p.lossless)
+    return [...A.filter(found, (p) => !safe(p)), ...taken, ...A.fromOption(changed), ...twice, ...A.filter(found, safe)]
+  }
+)
 
 /**
  * Whether a row's values make an item: only such a row is compared with a stored item with its SKU. A re-match that
@@ -577,13 +612,16 @@ const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> =
 }
 
 /** Where a stored item and the file's row differ, field by field, as cell text. */
-const differences = (stored: ItemFields, item: ItemFields): ReadonlyArray<StoredDifference> => {
+const differences: {
+  (item: ItemFields): (stored: ItemFields) => ReadonlyArray<StoredDifference>
+  (stored: ItemFields, item: ItemFields): ReadonlyArray<StoredDifference>
+} = dual(2, (stored: ItemFields, item: ItemFields): ReadonlyArray<StoredDifference> => {
   const was = itemText(stored)
   const now = itemText(item)
   return keepSome(fields, (field) =>
     was[field] === now[field] ? O.none() : O.some({ field, stored: was[field], file: now[field] })
   )
-}
+})
 
 /** Unit cost times quantity on hand over the rows where both read, in ten-thousandths of a dollar. */
 const stockValue = (rows: ReadonlyArray<ReviewedRow>): string =>
@@ -753,8 +791,8 @@ export const review = (input: {
           })
         : O.none()
     const all = problemsOf(
-      ctx,
       entry.row,
+      ctx,
       entry.values,
       entry.already
         ? []
@@ -910,7 +948,7 @@ export const recheckRow = (input: {
       ),
       (other) => ({ id: other.id, place: placeOf(other), same: sameValues(values, other.file) })
     )
-    return A.head(problemsOf(ctx, known.value, values, rivals, O.none()))
+    return A.head(problemsOf(known.value, ctx, values, rivals, O.none()))
   }
 }
 
@@ -941,6 +979,29 @@ export const firstDecisions = (input: {
     })
   )
 }
+
+/**
+ * Counts what needed a decision at staging, before any member's choices or comparisons to stored items.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const needsAtStart = ({
+  table,
+  itemsOf
+}: {
+  readonly table: StagedTable
+  readonly itemsOf: ItemsOfRow
+}): number =>
+  review({
+    table,
+    choices: [],
+    decisions: firstDecisions({ table, choices: [], mode: ruleFixes, itemsOf }),
+    storedItems: [],
+    createdIds: [],
+    suggestions: [],
+    itemsOf
+  }).counts.needs
 
 /**
  * Carries a draft over a change of columns: a lossless fix that did not exist before is held

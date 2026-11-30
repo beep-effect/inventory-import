@@ -6,9 +6,9 @@
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/.oxlintrc.fast-refresh.jsonc",
         "$TURBO_ROOT$/.oxlintrc.promises.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.sort-imports.jsonc",
         "$TURBO_ROOT$/apps/**/package.json",
         "$TURBO_ROOT$/packages/**/package.json",
-        "$TURBO_ROOT$/.claude/hooks/bash-guard.sh",
         "$TURBO_ROOT$/.claude/settings.json",
         "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**"
       ]
