@@ -145,6 +145,10 @@ profile, its copied tests included, with no override.
   ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/internal/reader.worker.ts`,
   which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
   each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).
+- **Site Worker OTLP export uses the stage's collector rule.** Supply the same optional collector and secret
+  authorization as the model Worker. Use the one stage trace sampling rate for the site Worker's OTLP traces and
+  Cloudflare's head sampling. Keep exporter I/O in the request that owns it and schedule a bounded flush with
+  `waitUntil`. The Worker telemetry tests exercise authorization, sampling and the deadline with a stand-in.
 - **Time in a test is `TestClock`'s** (Benjamin, 2026-11-29; `docs/standards/engineering.md`, "Tests",
   goals/test-services): no test waits in real time, through `Effect.sleep` or a call of `setTimeout` (bare or through
   `globalThis`, `window` or `self`), and no source reads the wall clock through `DateTime.nowUnsafe`, which `TestClock`

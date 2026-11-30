@@ -1,7 +1,9 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
@@ -12,6 +14,7 @@ import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as UrlParams from "effect/http/UrlParams"
+import * as TestClock from "effect/testing/TestClock"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
@@ -146,6 +149,36 @@ it.live("gives each request its own exporters, and closes them after the answer,
         expect(one.closed).toBe(true)
         expect(one.ended).toBe(one.spans.length)
       }
+    })
+  )
+)
+
+it.effect("waitUntil stops waiting at four seconds even when a finalizer cannot be interrupted", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const started = yield* Deferred.make<void>()
+      const release = yield* Deferred.make<void>()
+      const served = yield* serving(
+        O.some((scope) =>
+          Scope.addFinalizer(
+            scope,
+            Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(release)))
+          ).pipe(Effect.as(Tracer.nativeTracer))
+        )
+      )
+      const response = yield* served.serve(new Request(`${testOrigin}/api/v1/identity/me`))
+      expect(response.status).toBe(200)
+      yield* Deferred.await(started)
+      yield* TestClock.adjust("3 seconds")
+      const before = A.map(served.pending, (fiber) => fiber.pollUnsafe())
+      yield* TestClock.adjust("1 second")
+      const atDeadline = A.map(served.pending, (fiber) =>
+        O.fromUndefinedOr(fiber.pollUnsafe()).pipe(O.exists(Exit.isSuccess))
+      )
+      yield* Deferred.succeed(release, undefined)
+      yield* settled(served.pending)
+      expect(before).toEqual([undefined])
+      expect(atDeadline).toEqual([true])
     })
   )
 )
