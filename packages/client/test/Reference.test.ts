@@ -24,12 +24,19 @@ import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 const toasted = vi.hoisted(() => ({
-  calls: Array<{ readonly title: string; readonly description: unknown }>()
+  calls: Array<{
+    readonly title: string
+    readonly description: unknown
+    readonly style?: { readonly whiteSpace?: string } | undefined
+  }>()
 }))
 vi.mock("sonner", () => ({
   toast: {
-    error: (title: string, options: { readonly description: unknown }) => {
-      toasted.calls.push({ title, description: options.description })
+    error: (
+      title: string,
+      options: { readonly description: unknown; readonly style?: { readonly whiteSpace?: string } | undefined }
+    ) => {
+      toasted.calls.push({ title, description: options.description, style: options.style })
     }
   }
 }))
@@ -132,5 +139,6 @@ describe("the reference of a failure on our side", () => {
       `It may not have gone through. Reload the page to see what is stored before trying again.\nReference ${served}`,
       "You are a viewer in Example Works."
     ])
+    expect(A.map(toasted.calls, (call) => call.style?.whiteSpace)).toEqual(["pre-line", undefined])
   })
 })

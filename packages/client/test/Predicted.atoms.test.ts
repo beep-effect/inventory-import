@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
@@ -30,6 +30,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import type * as Aggregate from "@alchemy.run/domain/Aggregate"
 import * as InMemory from "@alchemy.run/domain/InMemory"
@@ -158,7 +159,14 @@ const showing: {
 } = dual(2, (registry: AtomRegistry.AtomRegistry, counter: CounterId): O.Option<Showing> => {
   const now = registry.get(totals.shown(counter))
   return O.map(AsyncResult.value(now), (snapshot: Snapshot<{ readonly total: number }>) => ({
-    total: O.match(O.fromNullOr(snapshot.state), { onNone: () => 0, onSome: (state) => state.total }),
+    total: O.match(O.fromNullOr(snapshot.state), {
+      onNone: () => {
+        const initial = CounterTotal.definition.initial
+        assertDefined(initial)
+        return initial.total
+      },
+      onSome: (state) => state.total
+    }),
     pending: registry.get(totals.pending(counter)).length,
     waiting: now.waiting
   }))
@@ -384,6 +392,11 @@ it.effect(
     expect(seen()).toEqual([O.some(12), true])
     expect(first).toBeDefined()
     expect(second).toBeDefined()
+    const before = yield* registry.get(shown).pipe(AsyncResult.value, Effect.fromOption)
+    yield* Queue.offer(entries, { envelope: { commandId: "unrelated-while-pending", seq: 1 } })
+    yield* settle
+    const after = yield* registry.get(shown).pipe(AsyncResult.value, Effect.fromOption)
+    expect(after).toBe(before)
     yield* O.fromUndefinedOr(first).pipe(
       Effect.fromOption,
       Effect.flatMap((commandId) => Queue.offer(entries, { envelope: { commandId, seq: 1 } }))
@@ -456,8 +469,10 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     expect(Counter.definition.initial.total).toBe(0)
     expect(CounterTotal.definition.initial).toEqual({ total: 0 })
-    const omitted = yield* Effect.exit(S.decodeUnknownEffect(Counter.definition.state)({}))
-    expect(Exit.isFailure(omitted)).toBe(true)
+    const decoding = new TestSchema.Asserts(Counter.definition.state).decoding()
+    yield* decoding.succeedEffect({ total: 0 })
+    const omitted = yield* Effect.exit(decoding.decodeUnknownEffect({}))
+    expect(Exit.isFailure(omitted) && omitted.cause.pipe(Cause.findErrorOption, O.isSome)).toBe(true)
   })
 )
 

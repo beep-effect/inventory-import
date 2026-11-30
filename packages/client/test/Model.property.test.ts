@@ -28,3 +28,12 @@ it("describes command and prediction metadata where the fields are used", () => 
     "The page member who supplies the prediction actor"
   )
 })
+
+it("describes what the entry identifies and when its event is covered", () => {
+  expect(S.resolveAnnotationsKey(ReadFrame.cases.Entry.fields.commandId)?.description).toBe(
+    "The command that produced this event"
+  )
+  expect(S.resolveAnnotationsKey(ReadFrame.cases.Entry.fields.seq)?.description).toBe(
+    "The event position the watched snapshot cursor must reach"
+  )
+})

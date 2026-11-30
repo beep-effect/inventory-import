@@ -524,7 +524,8 @@ describe("a watched key", () => {
       Effect.gen(function* () {
         const host = yield* hosted(noExpiry.pipe(judging))
         const dana = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
-        const sam = yield* page(served(host).layer, memberOf("mem_sam", "org_prairie"), letGoAtOnce)
+        const observer = served(host)
+        const sam = yield* page(observer.layer, memberOf("mem_sam", "org_prairie"), letGoAtOnce)
         const counter = CounterIds.shared
         dana.registry.mount(bump)
         const looking = sam.registry.mount(total(counter))
@@ -533,10 +534,12 @@ describe("a watched key", () => {
         dana.registry.set(bump, { counterId: counter, by: 4 })
         yield* settle
         const four = yield* showsTotal(sam.registry, counter, 4)
+        expect([observer.opened.current, observer.closed.current]).toEqual([["mem_sam/org_prairie"], []])
         dana.registry.set(bump, { counterId: counter, by: 6 })
         yield* settle
         const ten = yield* showsTotal(sam.registry, counter, 10)
         expect([four, ten]).toEqual([4, 10])
+        expect([observer.opened.current, observer.closed.current]).toEqual([["mem_sam/org_prairie"], []])
         looking()
       })
     )

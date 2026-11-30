@@ -152,12 +152,19 @@ export const CounterTotalLive = CounterTotal.toLayer(
   )
 )
 
-class CounterRowValue extends S.Opaque<CounterRowValue, { readonly brand: unique symbol }>()(
+export class CounterRowValue extends S.Opaque<CounterRowValue, { readonly brand: unique symbol }>()(
   S.Struct({
     counterId: CounterId.annotateKey({ description: "The counter whose total is stored" }),
     total: Bumped.fields.total
   }).annotate({ description: "The counter row written by the projection" })
 ) {}
+
+export declare namespace CounterRowValue {
+  export interface Encoded {
+    readonly counterId: string
+    readonly total: number
+  }
+}
 
 /** Where the projection writes each counter's total, and what the queries read: a store the model does not own. */
 export interface CounterRowStoreShape {
@@ -177,7 +184,12 @@ const counterRowsMemory = Layer.sync(CounterRowStore, () => {
     Effect.sync(() => MutableHashMap.set(rows, row.counterId, row.total))
   // A counter with no row yet has a total of 0, as the aggregate starts.
   const read: CounterRowStoreShape["read"] = (counterId) =>
-    Effect.sync(() => O.match(MutableHashMap.get(rows, counterId), { onNone: () => 0, onSome: (total) => total }))
+    Effect.sync(() =>
+      O.match(MutableHashMap.get(rows, counterId), {
+        onNone: () => Counter.definition.initial.total,
+        onSome: (total) => total
+      })
+    )
   return CounterRowStore.of({ write, read })
 })
 

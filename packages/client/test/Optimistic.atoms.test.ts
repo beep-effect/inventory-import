@@ -30,6 +30,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { beforeEach, vi } from "vitest"
 
 import { makeApiAtoms } from "@inventory/client/Api"
+import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import { provideMember } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -125,9 +126,9 @@ interface World {
   /** The person saves an edit. */
   readonly press: (input: Edit) => void
   /** The server answers the `n`th edit it was sent. */
-  readonly answer: (n: number) => Effect.Effect<boolean>
+  readonly answer: (n: number, saved?: Item) => Effect.Effect<boolean>
   /** The server refuses the `n`th edit it was sent. */
-  readonly refuse: (n: number) => Effect.Effect<boolean>
+  readonly refuse: (n: number, failure?: Refused) => Effect.Effect<boolean>
   /** The row that holds the write leaves the screen. */
   readonly leave: () => void
   /** The write's own result, as the row's Save button reads it. */
@@ -143,6 +144,8 @@ interface World {
   readonly setDependent: (answer: string) => void
   readonly holdRead: (answer: Deferred.Deferred<Item>) => void
   readonly retried: ReadonlyArray<Edit>
+  readonly answered: ReadonlyArray<readonly [Item, Edit, AtomRegistry.AtomRegistry]>
+  readonly refused: ReadonlyArray<readonly [Refused | NotSentElsewhere, Edit, AtomRegistry.AtomRegistry]>
 }
 const world = Effect.fnUntraced(function* (
   overrides: Partial<typeof worldStart>
@@ -161,7 +164,9 @@ const world = Effect.fnUntraced(function* (
   const retried: Array<Edit> = []
   const finalized: Array<string> = []
   const signedIn = Atom.make(memberOf("org_prairie"))
-  const answers: Array<Deferred.Deferred<void, Refused>> = []
+  const answered: Array<World["answered"][number]> = []
+  const refused: Array<World["refused"][number]> = []
+  const answers: Array<Deferred.Deferred<O.Option<Item>, Refused>> = []
   const layer = Layer.sync(Server, () => {
     const read: ServerShape["read"] = Effect.suspend(() => {
       reads++
@@ -187,10 +192,10 @@ const world = Effect.fnUntraced(function* (
     })
     const edit: ServerShape["edit"] = Effect.fnUntraced(function* (edit: Edit): Effect.fn.Return<Item, Refused> {
       const target = organization
-      const answer = Deferred.makeUnsafe<void, Refused>()
+      const answer = Deferred.makeUnsafe<O.Option<Item>, Refused>()
       answers.push(answer)
-      yield* Deferred.await(answer)
-      const saved = Item.applyEdit(stored(target), edit)
+      const response = yield* Deferred.await(answer)
+      const saved = O.match(response, { onNone: () => Item.applyEdit(stored(target), edit), onSome: (saved) => saved })
       MutableHashMap.set(items, target, saved)
       return saved
     })
@@ -220,7 +225,13 @@ const world = Effect.fnUntraced(function* (
         ),
     changes: [optimisticChange(itemShown, Item.applyEdit)],
     failed: () => "The item was not saved.",
-    onRefused: () => options.handlesRefusal,
+    onAnswer: (answer, input, registry) => {
+      answered.push([answer, input, registry])
+    },
+    onRefused: (error, input, registry) => {
+      refused.push([error, input, registry])
+      return options.handlesRefusal
+    },
     retry: (input) => ({
       label: "Edit again",
       onClick: () => {
@@ -242,15 +253,21 @@ const world = Effect.fnUntraced(function* (
     return { item: result.pipe(AsyncResult.value, assertedValue), waiting: result.waiting }
   }
   const press = (input: Edit) => registry.set(edit, input)
-  const answer = (n: number) => {
+  const answer = (n: number, saved?: Item) => {
     const answer = answers[n]
     assertDefined(answer)
-    return Deferred.succeed(answer, undefined)
+    return Deferred.succeed(answer, O.fromUndefinedOr(saved))
   }
-  const refuse = (n: number) => {
+  const refuse = (n: number, failure?: Refused) => {
     const answer = answers[n]
     assertDefined(answer)
-    return Deferred.fail(answer, Refused.make({ reason: "This item was changed by someone else." }))
+    return Deferred.fail(
+      answer,
+      O.match(O.fromUndefinedOr(failure), {
+        onNone: () => Refused.make({ reason: "This item was changed by someone else." }),
+        onSome: (error) => error
+      })
+    )
   }
   /** The write's own result, as the row's Save button reads it: busy while a press is out, then the answer. */
   const write = () => {
@@ -283,7 +300,9 @@ const world = Effect.fnUntraced(function* (
     holdRead: (answer) => {
       heldRead = O.some(answer)
     },
-    retried
+    retried,
+    answered,
+    refused
   }
 })
 
@@ -453,6 +472,48 @@ describe("an optimistic edit that answers after the person switched organization
     })
   )
 })
+
+it.effect(
+  "passes each editor callback the server result, original input and originating registry",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const t = yield* world({})
+    yield* settle
+    const input = Edit.make({ name: O.some("Hex bolt") })
+    const saved = Item.make({ name: "HEX BOLT", unit: "box" })
+    const refresh = yield* Deferred.make<Item>()
+    t.holdRead(refresh)
+    t.press(input)
+    yield* settle
+    yield* t.answer(0, saved)
+    yield* settle
+    expect(t.reads()).toBe(2)
+    expect(t.write().waiting).toBe(true)
+    expect(t.answered).toHaveLength(1)
+    const answer = t.answered[0]
+    assertDefined(answer)
+    expect(answer[0]).toBe(saved)
+    expect(answer[1]).toBe(input)
+    expect(answer[2]).toBe(t.registry)
+
+    yield* Deferred.succeed(refresh, saved)
+    yield* settle
+    const rejected = Edit.make({ unit: O.some("bag") })
+    const refusal = Refused.make({ reason: "The item changed while the editor was open." })
+    t.press(rejected)
+    yield* settle
+    yield* t.refuse(1, refusal)
+    yield* settle
+    expect(t.write()).toEqual({ waiting: false, tag: "Failure" })
+    expect(t.answered).toHaveLength(1)
+    expect(t.refused).toHaveLength(1)
+    const refused = t.refused[0]
+    assertDefined(refused)
+    expect(refused[0]).toBe(refusal)
+    expect(refused[1]).toBe(rejected)
+    expect(refused[2]).toBe(t.registry)
+    expect(toast).not.toHaveBeenCalled()
+  })
+)
 
 describe("a refused write that asks for its reads again", () => {
   it.effect("takes the change back at once, then shows what the server holds now", () =>

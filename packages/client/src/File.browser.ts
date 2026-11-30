@@ -14,9 +14,13 @@ import * as S from "effect/Schema"
  * The chosen file could not be read any more: it was moved, renamed, deleted or changed on disk after it was chosen.
  * `cause` is what the browser rejected with (`NotReadableError`, `NotFoundError`), kept whole for the log.
  */
-export class FileMoved extends S.TaggedError<FileMoved, { readonly brand: unique symbol }>()("FileMoved", {
-  cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser rejected the read with" })
-}) {}
+export class FileMoved extends S.TaggedError<FileMoved, { readonly brand: unique symbol }>()(
+  "FileMoved",
+  {
+    cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser rejected the read with" })
+  },
+  { description: "A chosen file that the browser could no longer read" }
+) {}
 /** `FileMoved` as it is encoded. */
 export declare namespace FileMoved {
   export interface Encoded {

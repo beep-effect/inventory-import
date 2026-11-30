@@ -43,15 +43,11 @@ export const browserStorage = (lookup: () => Storage): BrowserStorage => {
   // Everything the browser may refuse goes through here: the lookup and the call, together.
   const attempt = <A>(use: (storage: Storage) => A): O.Option<A> => O.liftThrowable(() => use(lookup()))()
   return {
-    read: (key) =>
-      O.flatMap(
-        attempt((storage) => storage.getItem(key)),
-        O.fromNullOr
-      ),
+    read: (key) => O.flatten(attempt(storageText(key))),
     write: (key, text) => attempt((storage) => storage.setItem(key, text)),
     remove: (key) => attempt((storage) => storage.removeItem(key)),
     // `makeBy` makes at least one: an empty storage's `key(0)` is null, and so nothing.
-    keys: () => attempt((storage) => A.getSomes(A.makeBy(storage.length, (index) => O.fromNullOr(storage.key(index))))),
+    keys: () => attempt((storage) => A.getSomes(A.makeBy(storage.length, (index) => storageKey(index)(storage)))),
     attempt
   }
 }

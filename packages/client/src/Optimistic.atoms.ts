@@ -35,6 +35,7 @@ import { apiRuntime, invalidate } from "./Api.atoms.ts"
 import { memberKey } from "./Member.atoms.ts"
 import { pageRuntime } from "./PageRuntime.browser.ts"
 import { toastCause } from "./SayError.rules.ts"
+import { SavedPress } from "./internal/savedPress.schema.ts"
 
 /** One change on its way to the server, as it shows on a read: which press made it, and what it does to the value. */
 interface Pending<S> {
@@ -177,7 +178,7 @@ export const optimisticWrite = <Input, A, E, R>(
   // The presses of this write on their way, and those already saved (each with who was signed in when it was
   // pressed), in the registry: a new registry starts empty.
   const inFlight = Atom.make(0).pipe(Atom.keepAlive)
-  const saved = Atom.make<ReadonlyArray<{ readonly press: number; readonly member: string }>>([]).pipe(Atom.keepAlive)
+  const saved = Atom.make<ReadonlyArray<SavedPress>>([]).pipe(Atom.keepAlive)
   const refusals = Atom.make(0).pipe(Atom.keepAlive)
   const run = Effect.fnUntraced(function* ({
     registry,
@@ -210,7 +211,7 @@ export const optimisticWrite = <Input, A, E, R>(
         toastCause(exit.cause, { lead: O.some(spec.failed(input)) })
       }
     } else if (Exit.isSuccess(exit)) {
-      registry.update(saved, A.append({ press, member: pressedAs }))
+      registry.update(saved, A.append(SavedPress.make({ press, member: pressedAs })))
       spec.onAnswer?.(exit.value, input, registry)
     } else {
       registry.update(refusals, (n) => n + 1)

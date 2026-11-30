@@ -5,8 +5,10 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -100,11 +102,15 @@ it.effect(
     const transient = HttpApiError.InternalServerErrorProblem.make({})
     const input = WriteItem.make({ item: "Bolt" })
     const attempts: Array<WriteItem> = []
+    const times: Array<number> = []
     const write: WriteServerShape["write"] = (input) =>
-      Effect.suspend(() => {
-        attempts.push(input)
-        return Effect.fail(transient)
-      })
+      Clock.currentTimeMillis.pipe(
+        Effect.flatMap((at) => {
+          attempts.push(input)
+          times.push(at)
+          return Effect.fail(transient)
+        })
+      )
     const services = Context.make(WriteServer, WriteServer.of({ write })).pipe(
       Context.add(AtomRegistry.AtomRegistry, registry)
     )
@@ -118,6 +124,14 @@ it.effect(
     yield* TestClock.adjust("5 seconds")
     expect(attempts).toHaveLength(3)
     A.forEach(attempts, (attempt) => expect(attempt).toBe(input))
+    const [first, second, third] = times
+    assertDefined(first)
+    assertDefined(second)
+    assertDefined(third)
+    expect(second - first).toBeGreaterThanOrEqual(320)
+    expect(second - first).toBeLessThanOrEqual(480)
+    expect(third - second).toBeGreaterThanOrEqual(640)
+    expect(third - second).toBeLessThanOrEqual(960)
     const failed = yield* Fiber.join(sending)
     expect(failed).toBe(transient)
   })

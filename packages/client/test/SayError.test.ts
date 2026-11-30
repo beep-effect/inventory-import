@@ -7,6 +7,7 @@
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -15,7 +16,10 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -44,6 +48,7 @@ import {
   toastError
 } from "@inventory/client/SayError"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 
 import { BelowZero, CounterIds, CountingApi, CountingHost, TooHigh, judging, signing } from "./Counting.fixture"
 
@@ -515,10 +520,16 @@ describe("a model's call that failed before its handler answered", () => {
         const seen = yield* Effect.forEach(
           [503, 502, 429],
           (status) =>
-            Effect.map(
-              servedAnswer(status),
-              (failure) => [status, isTransient(failure), sayError(failure, { fields: {} })] as const
-            ),
+            Effect.map(servedAnswer(status), (failure) => {
+              assertTrue(S.is(RpcClientError.RpcClientError)(failure))
+              assertTrue(S.is(HttpClientError.HttpClientErrorSchema)(failure.reason))
+              assertTrue(failure.reason.cause instanceof HttpClientError.StatusCodeError)
+              return [
+                failure.reason.cause.response.status,
+                isTransient(failure),
+                sayError(failure, { fields: {} })
+              ] as const
+            }),
           { concurrency: 1 }
         )
         expect(seen).toEqual([
@@ -526,6 +537,57 @@ describe("a model's call that failed before its handler answered", () => {
           [502, true, ourSide],
           [429, true, tooMany]
         ])
+      })
+    )
+  )
+
+  it.live("cancels a rejected RPC body and leaves successful model responses readable", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        vi.spyOn(console, "log").mockImplementation(() => undefined)
+        const reference = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
+        const cancel = vi.fn()
+        const rejected = new Response(new ReadableStream<Uint8Array>({ cancel }), {
+          status: 503,
+          headers: { [referenceHeader]: reference }
+        })
+        const first = Uint8Array.of(1, 2)
+        const second = Uint8Array.of(3, 4)
+        const streamed = new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(first)
+              controller.enqueue(second)
+              controller.close()
+            }
+          })
+        )
+        const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(rejected).mockResolvedValueOnce(streamed)
+        const url = "http://localhost:5173"
+        const client = yield* Layer.build(
+          CountingApi.layerClientWebSocket(url).pipe(
+            Layer.provide(Layer.merge(modelHttpClient, Socket.layerWebSocketConstructorGlobal))
+          )
+        )
+        const api = yield* Effect.service(CountingApi.Client).pipe(Effect.provideContext(client))
+        const failure = yield* api
+          .Bump({ counterId: CounterIds.press, by: 1 })
+          .pipe(Effect.provideService(FetchHttpClient.Fetch, fetch), Effect.flip)
+        assertTrue(S.is(RpcClientError.RpcClientError)(failure))
+        assertTrue(S.is(HttpClientError.HttpClientErrorSchema)(failure.reason))
+        assertTrue(failure.reason.cause instanceof HttpClientError.StatusCodeError)
+        expect(failure.reason.cause.response.status).toBe(503)
+        expect(isTransient(failure)).toBe(true)
+        expect(sayError(failure, { fields: {} }).reference).toEqual(O.some(reference))
+        expect(cancel).toHaveBeenCalledTimes(1)
+
+        const http = yield* Layer.build(modelHttpClient)
+        const bytes = yield* HttpClient.get(url).pipe(
+          Effect.flatMap((response) => Stream.runCollect(response.stream)),
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+          Effect.provideContext(http)
+        )
+        expect(bytes).toEqual([first, second])
       })
     )
   )

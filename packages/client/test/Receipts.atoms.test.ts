@@ -22,6 +22,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
@@ -34,8 +35,12 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { CounterIds, CountingApi, countingOn, judging, signing } from "./Counting.fixture"
+import { CounterIds, CounterRowValue, CountingApi, countingOn, judging, signing } from "./Counting.fixture"
 import { registryOnTestClock, settle } from "./TestWorld.fixture"
+
+it("generates valid counter rows for the projection", () => {
+  new TestSchema.Asserts(CounterRowValue).arbitrary().verifyGeneration()
+})
 
 type BumpInput = Parameters<Effect.Success<typeof CountingApi.clientInProcess>["Bump"]>[0]
 

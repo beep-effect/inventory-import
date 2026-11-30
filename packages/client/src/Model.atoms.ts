@@ -60,6 +60,7 @@ import {
   sentAsPageMember
 } from "./Member.atoms.ts"
 import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
+import { Owed } from "./internal/owed.schema.ts"
 import type { Frame } from "./internal/readFrame.schema.ts"
 import { ReadFrame, readFrameOf } from "./internal/readFrame.schema.ts"
 import { Commit, Committed } from "./internal/receipt.schema.ts"
@@ -310,14 +311,6 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
   ) => Predicting<K, S, Ev, Env, E>
 }
 
-/** A receipt kept for the page's member, under the keys its command named, until it is old. */
-interface Owed {
-  readonly id: number
-  readonly keys: Reactivity.KeysInput
-  readonly receipt: Commit
-  readonly at: DateTime.Utc
-}
-
 /** One press's change on the key it is about, until the server settles it. */
 interface Pending<S> {
   readonly commandId: string
@@ -387,7 +380,7 @@ export const makeModelAtoms: {
     if (!S.is(Committed)(answer)) return
     const receipts = A.map(answer.commits, (receipt) => {
       receiptsKept += 1
-      return { id: receiptsKept, keys, receipt, at }
+      return Owed.make({ id: receiptsKept, keys, receipt, at })
     })
     registry.update(owed, (now) =>
       A.appendAll(
@@ -568,7 +561,7 @@ export const makeModelAtoms: {
     const live = perKey((key: K) =>
       Atom.readable((get): ReadonlyArray<Pending<S>> => {
         const snapshot = AsyncResult.value(get(base(key)))
-        get(seen(key))
+        get.mount(seen(key))
         const member = get(memberKey)
         const position = O.flatMap(snapshot, (shown) => O.fromNullOr(shown.position))
         const settled = (change: Pending<S>): boolean =>

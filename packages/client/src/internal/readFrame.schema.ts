@@ -7,7 +7,10 @@
 import * as S from "effect/Schema"
 
 export const ReadFrame = S.TaggedUnion({
-  Entry: { commandId: S.String, seq: S.Finite },
+  Entry: {
+    commandId: S.String.annotateKey({ description: "The command that produced this event" }),
+    seq: S.Finite.annotateKey({ description: "The event position the watched snapshot cursor must reach" })
+  },
   CaughtUp: {}
 }).annotate({
   identifier: "@inventory/client/Model/ReadFrame",

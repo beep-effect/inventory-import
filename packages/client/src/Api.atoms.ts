@@ -34,6 +34,7 @@ import type { NotSentElsewhere } from "./Member.atoms.ts"
 import { asPressed, memberKey } from "./Member.atoms.ts"
 import { pageRuntime } from "./PageRuntime.browser.ts"
 import { isTransient } from "./SayError.rules.ts"
+import { Out } from "./internal/out.schema.ts"
 import { writeRetry } from "./internal/writeRetry.ts"
 
 /**
@@ -116,11 +117,6 @@ interface Beside<A> {
   readonly given: O.Option<Given<A>>
 }
 
-/** A request that is out, and when it started. */
-interface Out {
-  readonly at: DateTime.Utc
-}
-
 /**
  * How old an answer may be and still count as the server's word: under a second. A read answered before its first
  * look would otherwise be asked twice; anything older is shown at once and asked again behind it.
@@ -183,6 +179,15 @@ export type Keeping = "unwatched" | "page"
 interface Keep {
   readonly letGo: () => void
 }
+
+const cancelHold =
+  (kept: MutableHashMap.MutableHashMap<string, Keep>) =>
+  (member: string): void => {
+    const current = MutableHashMap.get(kept, member)
+    if (O.isNone(current)) return
+    MutableHashMap.remove(kept, member)
+    current.value.letGo()
+  }
 
 /**
  * Holds `held` in `registry` for `keepUnwatched`, then lets it go and calls `done`. Letting go early stops the timer.
@@ -287,14 +292,7 @@ export const makeHolds = (read: {
   readonly members: () => ReadonlyArray<string>
 }): Holds => {
   const kept = MutableHashMap.empty<string, Keep>()
-  const letGo = (member: string): void =>
-    O.match(MutableHashMap.get(kept, member), {
-      onNone: () => {},
-      onSome: (keep) => {
-        MutableHashMap.remove(kept, member)
-        keep.letGo()
-      }
-    })
+  const letGo = cancelHold(kept)
   heldByQueries.push({
     forget: () => {
       MutableHashMap.forEach(kept, (keep) => keep.letGo())
@@ -522,7 +520,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
         }
         get.mount(out)
         return Effect.flatMap(DateTime.now, (at) => {
-          const mine: Out = { at }
+          const mine = Out.make({ at })
           return Effect.sync(() => registry.set(out, O.some(mine))).pipe(
             Effect.andThen(Effect.flatMap(client, (c) => self(c, get)).pipe(Effect.retry(readRetry))),
             Effect.map((answer) => {
@@ -611,14 +609,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
       })
     // The reads nobody looks at, each kept by a hold this module has on it for `keepUnwatched`.
     const kept = MutableHashMap.empty<string, Keep>()
-    const stopKeeping = (member: string): void =>
-      O.match(MutableHashMap.get(kept, member), {
-        onNone: () => {},
-        onSome: (keep) => {
-          MutableHashMap.remove(kept, member)
-          keep.letGo()
-        }
-      })
+    const stopKeeping = cancelHold(kept)
     const startKeeping = (registry: AtomRegistry.AtomRegistry, member: string, entry: PerMember<A, E>): void => {
       stopKeeping(member)
       MutableHashMap.set(

@@ -9,10 +9,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import type * as Cause from "effect/Cause"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
@@ -110,6 +112,42 @@ describe("a read that could not be made", () => {
     })
   )
 
+  it.effect(
+    "leaves an active recovery alone when online and server answers arrive",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world
+      yield* settle
+      t.server.current = { ...t.server.current, answer: t.down }
+      t.rows.askAgain(t.registry, O.none())
+      yield* settle
+      expect(AsyncResult.isFailure(t.read())).toBe(true)
+
+      const recovery = yield* Deferred.make<string>()
+      t.server.current = { ...t.server.current, answer: Deferred.await(recovery) }
+      const failed = t.server.current.times
+      window.dispatchEvent(new Event("online"))
+      yield* settle
+      const recovering = t.read()
+      expect([AsyncResult.isFailure(recovering), recovering.waiting, t.server.current.times]).toEqual([
+        true,
+        true,
+        failed + 1
+      ])
+
+      window.dispatchEvent(new Event("online"))
+      serverAnswered(200)
+      yield* settle
+      expect(t.read()).toBe(recovering)
+      expect(t.server.current.times).toBe(failed + 1)
+
+      yield* Deferred.succeed(recovery, "fresh rows")
+      yield* settle
+      expect(AsyncResult.value(t.read())).toEqual(O.some("fresh rows"))
+      expect(t.read().waiting).toBe(false)
+      expect(t.server.current.times).toBe(failed + 1)
+    })
+  )
+
   it.effect("is made again when a request made outside the atoms has been answered (the session's, a sign-in's)", () =>
     Effect.gen(function* () {
       const t = yield* world
@@ -140,7 +178,10 @@ describe("a read that could not be made", () => {
       expect(address.href).toBe("http://localhost/api/v1/items")
       const forwardedRequest = new Request(address, init)
       expect(forwardedRequest.method).toBe("POST")
-      const body = yield* Effect.promise(() => forwardedRequest.text())
+      const body = yield* Effect.tryPromise({
+        try: () => forwardedRequest.text(),
+        catch: (cause) => new Cause.UnknownError(cause)
+      })
       expect(body).toBe("request body")
       expect([init.credentials, init.cache, init.redirect, init.integrity]).toEqual([
         "include",
@@ -152,8 +193,15 @@ describe("a read that could not be made", () => {
       const forwarded = assertedValue(observedSignal)
       expect(forwarded.aborted).toBe(false)
       expect(response).toBe(native)
-      const text = yield* Effect.promise(() => response.text())
+      const text = yield* Effect.tryPromise({
+        try: () => response.text(),
+        catch: (cause) => new Cause.UnknownError(cause)
+      })
       expect(text).toBe("native response")
+      const reread = yield* Effect.exit(
+        Effect.tryPromise({ try: () => response.text(), catch: (cause) => new Cause.UnknownError(cause) })
+      )
+      expect(Exit.isFailure(reread) && O.exists(Cause.findErrorOption(reread.cause), Cause.isUnknownError)).toBe(true)
       yield* settle
       expect(AsyncResult.value(t.read())).toEqual(O.some("fresh rows"))
     })

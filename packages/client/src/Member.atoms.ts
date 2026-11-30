@@ -213,13 +213,15 @@ export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly
   "NotSentElsewhere",
   {
     reason: S.String.pipe(
+      S.annotateKey({ description: "Why the write was not sent and where it can be tried again" }),
       S.withConstructorDefault(
         Effect.succeed(
           "You opened another organization before it was sent, so it was not sent and nothing was changed. Switch back to do it there."
         )
       )
     )
-  }
+  },
+  { description: "A write withheld after the page changed organization" }
 ) {}
 /** `NotSentElsewhere` on the wire. */
 export declare namespace NotSentElsewhere {
