@@ -16,7 +16,7 @@ from: explorations/ideal-architecture
 | 0 | Three rounds answered and recorded; this packet | Benjamin, agent | done |
 | 1 | The input schema (name, family, layer, kind) and the name and folder it derives; the refusals, with tests | agent | done |
 | 2 | The file plan as data, one family at a time, with the fast parity test against a sibling | agent | done |
-| 3 | The empty-shell proof: a slow test generates each family and layer and runs the laws and the type-check on it | agent | doing |
+| 3 | The empty-shell proof: a slow test generates each family and layer and runs the laws and the type-check on it | agent | done |
 | 4 | Registration: workspaces, `.fallowrc.jsonc`, the two screen lists, then `config-sync` and the install; `--dry-run` | agent | done |
 | 5 | The command on `Root.command.ts`; a real run in a scratch worktree, then `bun run check` | agent | doing |
 | 6 | The standard, `CLAUDE.md`, `docs/commands.md`; the pull request | agent | todo |
@@ -70,3 +70,11 @@ slow test is not written, step 5's real run is not done, step 6 is not started.
 - The install runs once: `config-sync` runs it when it wrote a `package.json`, and the command runs it otherwise.
 - The `.fallowrc.jsonc` edit puts each new path before the first that sorts after it and rewrites only that list, so
   the comments around it stay; the list holds no comment of its own today.
+- The slow test (`test/CreatePackage.slow.test.ts`) makes the twelve packages in a temporary repository through the
+  task, with a stand-in install (a real one would write through the linked `node_modules` into this repository), and
+  runs 27 laws, `config-sync --check`, the formatter's check and each package's `check`, `lint` and `test`. The
+  temporary root carries what those laws read of this repository that no new package brings: empty ledgers, the
+  assertion ban's settings without this repository's listed files, the unsafe assertion's package, the app's browser
+  script and its project. The `defaults` law's exemptions name this repository's files, so a line saying one is not
+  there is set aside, and only that line. A `new Map` planted in the identity template failed it on `laws
+  collections`, so it fails on what it should.
