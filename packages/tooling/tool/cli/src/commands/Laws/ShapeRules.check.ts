@@ -95,11 +95,6 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     reason: "the layer provides Collector, a Context.Reference whose value is an Option of an exporter function"
   },
   {
-    file: "apps/inventory/test/server/RequestTelemetry.test.ts",
-    places: 1,
-    reason: "the twin provides Collector, a Context.Reference whose value is an Option of an exporter function"
-  },
-  {
     file: "apps/inventory/test/web/traceContext.test.ts",
     places: 1,
     reason:

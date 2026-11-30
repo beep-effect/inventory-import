@@ -12,9 +12,10 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -26,6 +27,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { libraryClockFaked, libraryTimePasses, settle, testTime } from "@inventory/client/TestWorld"
 import { act, saved } from "@inventory/review/ReviewDraft"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
@@ -69,7 +71,6 @@ vi.mock("sonner", () => ({
   })
 }))
 
-const settle = Effect.sleep("15 millis")
 const out = decisionFromFlags({ out: true })
 const rows = [ReviewRow.make({ id: "row-2", line: 2, cells: {} }), ReviewRow.make({ id: "row-5", line: 5, cells: {} })]
 
@@ -77,8 +78,6 @@ const rows = [ReviewRow.make({ id: "row-2", line: 2, cells: {} }), ReviewRow.mak
  * One import with a server that takes every save and answers the next revision; the app's idle time is 120 ms here.
  * With `reads`, the server answers a read of the import with what it holds; otherwise a read never answers.
  */
-const networkStart = { down: false }
-
 type World = {
   readonly registry: AtomRegistry.AtomRegistry
   readonly atRevision: (parts: Partial<ImportView> & { readonly revision: number }) => ImportView
@@ -90,16 +89,20 @@ type World = {
   readonly happened: (event: DraftEvent) => void
   readonly epoch: () => number
 }
-const world: {
-  (network: { readonly down: boolean }, reads: boolean): (id: ImportId) => World
-  (id: ImportId, network: { readonly down: boolean }, reads: boolean): World
-} = dual(3, (id: ImportId, network: { readonly down: boolean }, reads: boolean): World => {
+const worldOn = (options: {
+  readonly id: ImportId
+  readonly network: { readonly down: boolean }
+  readonly reads: boolean
+  readonly time: Layer.Layer<never>
+}): World => {
+  const { id, network, reads, time } = options
   const saves: Array<Omit<SaveRequest, "madeOn">> = []
   const revision = { now: 10 }
   const stored: Record<string, SavedDecisions[string]> = {}
   const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
   const registry = registryFor({
     ...registryStart,
+    time: O.some(time),
     endpoints: {
       imports: {
         get: () =>
@@ -161,14 +164,17 @@ const world: {
     /** Which region the draft is at: one more each time the region must start again. */
     epoch: () => registry.get(regionEpoch(id))
   }
-})
+}
+
+const world = (options: Omit<Parameters<typeof worldOn>[0], "time">): Effect.Effect<World> =>
+  Effect.map(testTime, (time) => worldOn({ ...options, time }))
 
 describe("the region beside the draft", () => {
-  it.live(
+  it.effect(
     "starts again from what is shown when another person's row arrives, and says so once",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(41)
-      const t = world(id, { ...networkStart, down: false }, false)
+      const t = yield* world({ id, network: { down: false }, reads: false })
       t.open()
       yield* settle
       page.said.length = 0
@@ -191,11 +197,13 @@ describe("the region beside the draft", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "is not found as it was on a return inside the idle time, when the view changed meanwhile",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The idle sweep reads Date.now and schedules a timer in effect/reactivity/AtomRegistry.ts:681 and :688.
+      yield* libraryClockFaked
       const id = importNo(42)
-      const t = world(id, { ...networkStart, down: false }, false)
+      const t = yield* world({ id, network: { down: false }, reads: false })
       const leave = t.open()
       yield* settle
       t.leaveOut("row-2")
@@ -203,9 +211,12 @@ describe("the region beside the draft", () => {
       expect(t.region()).toEqual([["row-2"], 1])
       page.said.length = 0
       const before = t.epoch()
+      const previousRegion = reviewStateAt(id)(before)
       leave()
       // The step is gone (the draft was let go) before anything changes: what follows is not seen by a step on screen.
       yield* settle
+      yield* libraryTimePasses("60 millis")
+      expect(t.registry.getNodes().has(previousRegion)).toBe(true)
       // Away for less than the idle time: somebody else leaves row 5 out, and the tab's view is told.
       t.give(t.atRevision({ revision: 12, decisions: { "row-2": out, "row-5": out } }))
       yield* settle
@@ -217,12 +228,14 @@ describe("the region beside the draft", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "keeps a row whose save failed, says so once with Save again, and that button sends the same row once the import is read",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The idle sweep reads Date.now and schedules a timer in effect/reactivity/AtomRegistry.ts:681 and :688.
+      yield* libraryClockFaked
       const id = importNo(43)
       const network = { down: true }
-      const t = world(id, network, true)
+      const t = yield* world({ id, network, reads: true })
       const leave = t.open()
       yield* settle
       page.said.length = 0
@@ -243,8 +256,11 @@ describe("the region beside the draft", () => {
       expect(description.value.value).toContain("Save again sends it now")
       // The network is back, the person has gone to another page, and presses Save again on what was said: the row
       // goes, as one that waited, over what the server may hold of it (nothing, when it was decided, or itself).
+      const previousRegion = reviewStateAt(id)(t.epoch())
+      expect(t.registry.getNodes().has(previousRegion)).toBe(true)
       leave()
-      yield* Effect.sleep("300 millis")
+      yield* libraryTimePasses("300 millis")
+      expect(t.registry.getNodes().has(previousRegion)).toBe(false)
       expect(t.registry.get(draftOf(id)).onScreen).toBe(false)
       network.down = false
       page.actions[0]?.()

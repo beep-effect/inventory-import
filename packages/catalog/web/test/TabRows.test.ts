@@ -19,10 +19,10 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as Schedule from "effect/Schedule"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 
@@ -34,13 +34,14 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { holdLock } from "@inventory/client/Locks"
+import { settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import type * as ReviewDraft from "../src/ReviewDraft.atoms.ts"
-import { noticeWords } from "../src/internal/notices.ts"
+import { noticeWords, noticesFromText } from "../src/internal/notices.ts"
 import { TabIdentity } from "./support/TabIdentity.schema.ts"
 import { makeWebLocks } from "./support/webLocks.adapter.ts"
 
@@ -130,7 +131,11 @@ Object.defineProperty(globalThis, "navigator", {
   value: { locks: webLocks.locks }
 })
 
-const settle = Effect.sleep("20 millis")
+/**
+ * The take-up's claim is kept `claimKept` (`src/Draft.atoms.ts`) after the take-up is done, on the catalog's runtime,
+ * which keeps the test's clock: it is let go once the test moves the clock that far, and the locks it held with it.
+ */
+const claimLetGo = Effect.andThen(TestClock.adjust("500 millis"), settle)
 const out = decisionFromFlags({ out: true })
 const kept = decisionFromFlags({ kept: true })
 const dana = O.some(
@@ -175,6 +180,8 @@ type Tab = {
 /**
  * A tab: the app's modules loaded afresh, with this tab's own storage (empty for a new tab, kept for a reload). As the
  * app does at page start, it reads its id and holds its lock, whoever is signed in (`signedIn` none: the sign-in page).
+ * Every runtime it binds keeps the clock of the `it.effect` test that loads it: the take-up's claim, and the time its
+ * notices are stamped and bounded with.
  */
 const tab: {
   (signedIn: O.Option<Member>): (own: Record<string, string>) => Effect.Effect<Tab>
@@ -198,10 +205,12 @@ const tab: {
         { concurrency: "unbounded" }
       )
     ),
-    Effect.map(([drafts, review, imports, machine, tabs, support, noticed]) => {
+    Effect.zip(testTime),
+    Effect.map(([[drafts, review, imports, machine, tabs, support, noticed], time]) => {
       const saves: Array<SaveRequest> = []
       const registry = support.registryFor({
         ...support.registryStart,
+        time: O.some(time),
         endpoints: {
           imports: {
             // The server answers a read with what it holds.
@@ -316,7 +325,7 @@ const freshServer = (): void => {
 }
 
 describe("two tabs of one person", () => {
-  it.live(
+  it.effect(
     "each keeps its own entry: a decision in one never writes over or erases the other's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -348,7 +357,7 @@ describe("two tabs of one person", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "a tab opened later takes up nothing from a tab still open, and takes up the rows of one that is gone",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -381,7 +390,7 @@ describe("two tabs of one person", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "rows taken up from a tab that is gone, that the picture shows somebody decided since, are on a line with theirs and not sent while it asks",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -407,7 +416,7 @@ describe("two tabs of one person", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "two tabs that open the import together never both take up a gone tab's entry",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -432,7 +441,7 @@ describe("two tabs of one person", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "a row this tab decided otherwise than a tab that is gone is one line with both sides; it is never dropped unnamed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -465,7 +474,7 @@ describe("two tabs of one person", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "a gone tab's rows for an import confirmed since are named on the result, never erased unnamed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -490,7 +499,7 @@ describe("two tabs of one person", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "a copy of an open tab (its storage copied, the id with it) takes an id of its own",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const first = yield* tab({}, dana)
@@ -501,7 +510,7 @@ describe("two tabs of one person", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "a copy of an open tab asks nothing before leaving for the rows the original keeps",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -521,7 +530,7 @@ describe("two tabs of one person", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "a tab on the sign-in page still holds its lock: nobody takes up its rows",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -546,7 +555,7 @@ describe("two tabs of one person", () => {
 })
 
 describe("a tab taken up from that comes back", () => {
-  it.live(
+  it.effect(
     "and is gone again is taken up again, by the page that took it up before: the claim is let go once the take-up is done",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -567,13 +576,13 @@ describe("a tab taken up from that comes back", () => {
       // The gone tab is loaded again (the same tab), decides row 3, and is closed again.
       const back = yield* tab(goneSession, dana)
       // Loaded while the take-up's claim lasts: it has its id, and reads what it kept, once that is let go.
-      yield* Effect.sleep("600 millis")
+      yield* claimLetGo
       back.open(id)
       yield* settle
       back.decide(id, "row-3", out)
       yield* settle
       back.close()
-      yield* Effect.sleep("700 millis")
+      yield* claimLetGo
       // The page that took it up before draws the step again: it takes row 3 up, kept under its own key.
       leave()
       yield* settle
@@ -600,7 +609,7 @@ const taken12And31 =
   "Row 12, row 31 of items_messy.csv: another tab of yours has your decisions now, and this tab no longer does."
 
 describe("a tab the browser discarded (or had not loaded yet), taken up from, that loads again", () => {
-  it.live(
+  it.effect(
     "says so, naming the import and the rows, until dismissed; restores and sends none of them; and nobody else is told",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -626,7 +635,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
         ),
         taker.says()
       ]).toEqual([["row-12", "row-31"], []])
-      yield* Effect.sleep("600 millis")
+      yield* claimLetGo
       // Marcus signs in on the discarded tab first: Dana's rows are not his to be told of.
       const asMarcus = yield* tab(session, marcus)
       yield* settle
@@ -660,7 +669,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
     })
   )
 
-  it.live(
+  it.effect(
     "loading while the other tab is in the middle of taking its rows up: one of the two sends them, never both",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -686,7 +695,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       yield* settle
       MutableRef.set(webLocks.queryGate, O.none())
       yield* Deferred.succeed(answer, undefined)
-      yield* Effect.sleep("700 millis")
+      yield* claimLetGo
       const all = [...taker.saves, ...back.saves]
       expect(A.map(all, (save) => R.keys(save.set))).toEqual([["row-2"]])
       // The taker's, here: the tab that loaded keeps its id, has nothing of the row, and says so.
@@ -701,7 +710,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
     })
   )
 
-  it.live(
+  it.effect(
     "loaded before the other tab looked: it is open, nothing is taken from it, and it sends its rows itself",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -725,14 +734,16 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
     })
   )
 
-  it.live(
+  it.effect(
     "never coming back: the records left for such tabs are bounded, by how many and by age",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       for (const key of R.keys(browser.kept)) delete browser.kept[key]
       const record = (n: string) => `progress:v1:org_prairie:mem_dana:notices%3A${n}`
       const left = (at: number) => `[{"_tag":"TakenUp","importId":"i","fileName":null,"rows":["row-1"],"at":${at}}]`
-      const now = DateTime.toEpochMillis(DateTime.nowUnsafe())
+      // The test's clock stands at a day of its own: a notice left now is stamped, and the month bounded, from it.
+      const now = DateTime.toEpochMillis(DateTime.makeUnsafe("2000-01-31T12:00:00Z"))
+      yield* TestClock.setTime(now)
       const day = 24 * 60 * 60 * 1000
       // Thirty tabs taken up from within the month, one longer ago than that, and one of another member's.
       for (const n of A.range(1, 30)) browser.kept[record(`tab-${n}`)] = left(now - n * 60_000)
@@ -750,6 +761,8 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       yield* settle
       taker.open(id)
       yield* settle
+      const stored = noticesFromText(R.get(browser.kept, record(gone.id)))
+      expect(O.map(stored, (notices) => A.map(notices, (notice) => notice.at))).toEqual(O.some([now]))
       const ofDana = A.filter(R.keys(browser.kept), Str.startsWith(record("")))
       // The newest twenty: the one just left, and the nineteen before it. Nothing of another member's is touched.
       expect([
@@ -760,9 +773,10 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
         A.contains(ofDana, record("old")),
         R.has(browser.kept, "progress:v1:org_prairie:mem_marcus:notices%3Atheirs")
       ]).toEqual([20, true, true, false, false, true])
-      // Fewer than twenty: one from longer ago than a month still goes when the next is left.
+      // Below the count cap, age alone decides which side of the 30-day cutoff survives.
       for (const n of A.range(1, 30)) delete browser.kept[record(`tab-${n}`)]
-      browser.kept[record("old")] = left(now - 31 * day)
+      browser.kept[record("old")] = left(now - 30 * day - 1)
+      browser.kept[record("recent")] = left(now - 30 * day + 1)
       taker.decide(id, "row-5", out)
       yield* settle
       taker.close()
@@ -771,13 +785,13 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       next.open(id)
       yield* settle
       const few = A.filter(R.keys(browser.kept), Str.startsWith(record("")))
-      expect(A.sort(few, Str.Order)).toEqual(A.sort([record(gone.id), record(taker.id)], Str.Order))
+      expect(A.sort(few, Str.Order)).toEqual(A.sort([record(gone.id), record(taker.id), record("recent")], Str.Order))
     })
   )
 })
 
 describe("a step drawn before this tab's id is its own", () => {
-  it.live(
+  it.effect(
     "reads the rows the tab kept before a reload once its id is, and writes nothing over them before",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -787,24 +801,23 @@ describe("a step drawn before this tab's id is its own", () => {
       before.open(id)
       yield* settle
       before.decide(id, "row-2", out)
-      const untilVisible = { until: A.isReadonlyArrayNonEmpty, schedule: Schedule.spaced("20 millis"), times: 100 }
-      const storedBefore = yield* Effect.sync(() => R.values(entriesOf(id))).pipe(Effect.repeat(untilVisible))
+      yield* settle
+      const storedBefore = R.values(entriesOf(id))
       expect(A.map(storedBefore, Str.includes('"row-2"'))).toEqual([true])
       before.close()
       // The reload draws the step at once, before the tab's lock has answered.
       const after = yield* tab(before.session, dana)
       after.open(id)
       // The row kept came back, was checked by an answer of the import, and was sent.
-      const sent = yield* Effect.sync(() => A.map(after.saves, (save) => R.keys(save.set))).pipe(
-        Effect.repeat(untilVisible)
-      )
+      yield* settle
+      const sent = A.map(after.saves, (save) => R.keys(save.set))
       expect(sent).toEqual([["row-2"]])
       const own = A.filter(R.toEntries(entriesOf(id)), ([key]) => Str.endsWith(after.id)(key))
       expect(A.map(own, ([, text]) => Str.includes('"row-2"')(text))).toEqual([true])
     })
   )
 
-  it.live(
+  it.effect(
     "keeps a row decided meanwhile as soon as its id is",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -835,7 +848,7 @@ describe("a step drawn before this tab's id is its own", () => {
 })
 
 describe("an import removed", () => {
-  it.live(
+  it.effect(
     "takes with it the rows a tab that is gone kept for it, and leaves a tab still open its own",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -866,10 +879,12 @@ describe("an import removed", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "found gone by a tab still open: its rows and those of her closed tabs are named there, and let go",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
+      const now = DateTime.toEpochMillis(DateTime.makeUnsafe("2000-01-31T12:00:00Z"))
+      yield* TestClock.setTime(now)
       const id = ImportId.make("00000000-0000-4000-8000-0000000000b2")
       const open = yield* tab({}, dana)
       yield* settle
@@ -896,12 +911,14 @@ describe("an import removed", () => {
         ],
         []
       ])
+      const stored = noticesFromText(R.get(browser.kept, `progress:v1:org_prairie:mem_dana:notices%3A${open.id}`))
+      expect(O.map(stored, (notices) => A.map(notices, (notice) => notice.at))).toEqual(O.some([now]))
     })
   )
 })
 
 describe("an import opened by its address and found removed", () => {
-  it.live(
+  it.effect(
     "names what the person's closed tabs kept for it, and lets it go",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
@@ -927,7 +944,7 @@ describe("an import opened by its address and found removed", () => {
 })
 
 describe("one tab", () => {
-  it.live(
+  it.effect(
     "keeps one id for its life: the leave question drawn afresh asks for no lock again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const one = yield* tab({}, dana)
@@ -945,7 +962,7 @@ describe("one tab", () => {
 })
 
 describe("after a reload", () => {
-  it.live(
+  it.effect(
     "the question before leaving is asked while this tab's rows wait, before their import is opened again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
