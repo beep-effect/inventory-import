@@ -13,7 +13,16 @@ import * as R from "effect/Record"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 import type { Draft, Side, Stepped } from "../Draft.state.ts"
-import { DraftEffect, HeldBack, changesBetween, deltaOf, hasDecision, only, sameDecision } from "../Draft.state.ts"
+import {
+  DraftEffect,
+  Flight,
+  HeldBack,
+  changesBetween,
+  deltaOf,
+  hasDecision,
+  only,
+  sameDecision
+} from "../Draft.state.ts"
 import { changesOf, heldAt, heldDecisions, shown } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"
 import { matchWithin, oldestOf } from "./draftParts.ts"
@@ -102,19 +111,22 @@ export const confirming = (input: Draft): Stepped => {
     draft: {
       ...draft,
       lastId: id,
-      flight: O.some({ id, rows: draft.unsent }),
+      flight: O.some(Flight.make({ id, rows: draft.unsent }, { disableChecks: true })),
       unsent: {},
       confirm: "out",
       seenWhileWaiting: O.none(),
       confirmOn: revision
     },
     effects: [
-      DraftEffect.Confirm({
-        id,
-        revision,
-        madeOn: R.map(draft.unsent, oldestOf),
-        delta: deltaOf(changesOf(draft.unsent))
-      })
+      DraftEffect.cases.Confirm.make(
+        {
+          id,
+          revision,
+          madeOn: R.map(draft.unsent, oldestOf),
+          delta: deltaOf(changesOf(draft.unsent))
+        },
+        { disableChecks: true }
+      )
     ]
   }
 }

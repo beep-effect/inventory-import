@@ -9,18 +9,25 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
-import { itemPageSizes } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { itemsTableConfig } from "@inventory/catalog-web/ItemsPage"
+import { settle } from "@inventory/client/TestWorld"
 import { location } from "@inventory/ui/Route"
-import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
 import { dataTableAtoms, dataTableStore } from "@inventory/ui/hooks/use-data-table"
 
+import { itemsPage } from "../src/Items.atoms.ts"
+import { registryOnTestClock, registryStart } from "./support/catalog.ts"
+
 // The browser's address and history, as the app's navigation uses them.
 const browser = vi.hoisted(() => {
+  const replaced: Array<string> = []
   const at = { pathname: "/items", search: "" }
   const go = (_state: unknown, _title: string, to: string) => {
     const url = new URL(to, "http://localhost")
@@ -28,30 +35,24 @@ const browser = vi.hoisted(() => {
     at.search = url.search
   }
   Object.assign(globalThis, {
+    document: { cookie: "" },
     window: {
+      innerWidth: 1440,
       location: at,
-      history: { pushState: go, replaceState: go },
+      history: {
+        pushState: go,
+        replaceState: (state: unknown, title: string, to: string) => {
+          replaced.push(to)
+          go(state, title, to)
+        }
+      },
       addEventListener: () => undefined,
       removeEventListener: () => undefined
     }
   })
-  return { at, go }
+  return { at, go, replaced }
 })
-
-// The Items page's config (`ItemsPage.screen.tsx`, `itemsTable`), with the columns these cases use.
-const itemsTable = createDataTableConfig({
-  columns: {
-    name: { variant: "text" },
-    sku: { variant: "text" },
-    category: { variant: "select" },
-    unitCost: { variant: "number" },
-    isActive: { variant: "select", enableSorting: false }
-  },
-  defaultPageSize: 20,
-  pageSizeOptions: itemPageSizes,
-  enableGlobalFilter: true,
-  defaultSorting: [{ id: "sku", desc: false }]
-})
+vi.mock("sonner", () => ({ toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0 }) }))
 
 const here = () => `${browser.at.pathname}${decodeURIComponent(browser.at.search)}`
 
@@ -67,7 +68,7 @@ const table = (urlState: boolean) => {
     registry.mount(atoms.draft),
     registry.mount(atoms.pause)
   ]
-  const store = dataTableStore({ registry, instance: "items-table", config: itemsTable, urlState })
+  const store = dataTableStore({ registry, instance: "items-table", config: itemsTableConfig, urlState })
   return { store, leave: () => A.forEach(unmount, (off) => off()) }
 }
 
@@ -79,16 +80,16 @@ const typed = (value: string): ColumnFilterItem => ({
   filterId: "name-0"
 })
 
-beforeEach(() => {
-  vi.useFakeTimers()
-  browser.go(null, "", "/items?page=3")
-})
-
-afterEach(() => {
-  vi.useRealTimers()
-})
-
 describe("the Items table's address", () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    browser.go(null, "", "/items?page=3")
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it("a sort writes the order and goes back to page one", () => {
     const { store, leave } = table(true)
     store.onSortingChange([{ id: "unitCost", desc: true }])
@@ -173,4 +174,37 @@ describe("the Items table's address", () => {
     expect(here()).toBe("/items?page=3")
     leave()
   })
+})
+
+describe("the Items server answer corrects an out-of-range address", () => {
+  for (const example of [
+    { pageCount: 8, address: "/items?page=8", request: 8, total: 141 },
+    { pageCount: 0, address: "/items", request: 1, total: 0 }
+  ]) {
+    it.effect(
+      `replaces the address with ${example.address} and asks for the corrected page`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+        browser.replaced.length = 0
+        browser.go(null, "", "/items?page=999")
+        const asked: Array<number> = []
+        const registry = yield* registryOnTestClock({
+          ...registryStart,
+          endpoints: {
+            items: {
+              page: ({ query }) =>
+                Effect.sync(() => {
+                  asked.push(query.page)
+                  return ItemPage.make({ data: [], pageCount: example.pageCount, total: example.total })
+                })
+            }
+          }
+        })
+        registry.mount(itemsPage)
+        yield* settle
+        expect(here()).toBe(example.address)
+        expect(browser.replaced).toEqual([example.address])
+        expect(asked).toEqual([999, example.request])
+      })
+    )
+  }
 })

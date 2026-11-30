@@ -30,8 +30,7 @@ import {
   takeBackDismissals,
   takeUpGoneTabs
 } from "../src/Draft.atoms.ts"
-import type { Waiting } from "../src/Draft.state.ts"
-import { Side } from "../src/Draft.state.ts"
+import { Side, Waiting } from "../src/Draft.state.ts"
 import { reviewUntickedAt } from "../src/ReviewDraft.atoms.ts"
 import { importId, registryFor, registryStart } from "./support/catalog.ts"
 import { memberOf, memberStart } from "./support/session.ts"
@@ -101,14 +100,14 @@ const page = (): AtomRegistry.AtomRegistry => {
   return registryFor({ ...registryStart, endpoints: {}, signedIn: dana.pipe((who) => Atom.make(who), O.some) })
 }
 
-const waiting: Waiting = {
+const waiting = Waiting.make({
   rows: {
     "row-1": Side.make({ decision: O.some(out), madeOn: 4, here: true, overtaken: false, refused: O.none() })
   },
   lines: {},
   confirms: O.some(0),
   leftOver: O.none()
-}
+})
 const waitingText =
   `{"waits":{"row-1":{"decision":{"out":true},"madeOn":4,"seen":[null],"here":true,"overtaken":false,` +
   `"refused":null}},"lines":{},"confirms":0,"leftOver":false,"rows":{},"madeOn":{},"fileName":"items_messy.csv"}`

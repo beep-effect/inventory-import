@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 
 import type { Draft, Side, Sides, Stepped } from "../Draft.state.ts"
-import { DraftEffect, DraftEvent, Said, only, sameDecision, thenStep as then } from "../Draft.state.ts"
+import { DraftEffect, DraftEvent, Picture, Said, only, sameDecision, thenStep as then } from "../Draft.state.ts"
 import { confirming, holdingBack } from "./draftConfirm.ts"
 import {
   changeLatest,
@@ -73,7 +73,7 @@ export const transition: {
   (draft: Draft, event: DraftEvent): Stepped
   (event: DraftEvent): (draft: Draft) => Stepped
 } = dual(2, (draft: Draft, event: DraftEvent): Stepped =>
-  DraftEvent.$match(event, {
+  DraftEvent.match(event, {
     // What this browser kept from before a reload comes back as it was. Nothing is sent here: the picture the step
     // finds arrives next, and says whether the import can still be decided.
     Opened: ({ kept }) => {
@@ -113,9 +113,9 @@ export const transition: {
             )
           ),
     SaveAgain: () => sending(draft),
-    SaveFailed: ({ id }) => failing(draft, id, Said.NotSaved()),
+    SaveFailed: ({ id }) => failing(draft, id, Said.cases.NotSaved.make({})),
     // Nobody signed in: the rows wait as after a failure, and are sent once a save is taken again.
-    SaveSignedOut: ({ id }) => failing(draft, id, Said.SignedOut()),
+    SaveSignedOut: ({ id }) => failing(draft, id, Said.cases.SignedOut.make({})),
     // The screen goes back to the decisions the server holds, and the import is asked again. The rows the refused save
     // carried stay on their lines with the server's sentence (beside a closed tab's where one is alive: "Keep both, she
     // picks", Benjamin, 2026-11-21), unless decided again since. The rows behind it, never sent, still wait.
@@ -140,7 +140,10 @@ export const transition: {
             }),
             confirm: "idle"
           },
-          effects: [DraftEffect.Say({ what: Said.Refused({ reason }) }), DraftEffect.Ask()]
+          effects: [
+            DraftEffect.cases.Say.make({ what: Said.cases.Refused.make({ reason }) }),
+            DraftEffect.cases.Ask.make({})
+          ]
         })
       }),
     SaveAnswered: (answer) =>
@@ -163,7 +166,7 @@ export const transition: {
       if (O.isSome(pressed.landed)) {
         return {
           draft: holdingBack(pressed, { until: pressed.landed.value.at, accepts: [] }),
-          effects: [DraftEffect.Ask()]
+          effects: [DraftEffect.cases.Ask.make({})]
         }
       }
       return confirming(pressed)
@@ -173,7 +176,10 @@ export const transition: {
     ConfirmDone: ({ decisions, id, revision }) =>
       O.isNone(outWith(draft, id))
         ? only(withoutStray(draft, id))
-        : closing({ ...draft, confirm: "idle", flight: O.none() }, { revision, decisions }),
+        : closing(
+            { ...draft, confirm: "idle", flight: O.none() },
+            Picture.make({ revision, decisions }, { disableChecks: true })
+          ),
     // Nothing was written. The newer picture is asked for, and the person's rows are saved as any decision is.
     ConfirmMoved: ({ id }) =>
       notConfirmed(draft, id, {
@@ -182,7 +188,7 @@ export const transition: {
         next: (back) =>
           then(sending(holdingBack(back, { until: draft.confirmOn + 1, accepts: [] })), (after) => ({
             draft: after,
-            effects: [DraftEffect.Ask()]
+            effects: [DraftEffect.cases.Ask.make({})]
           }))
       }),
     // Refused for another reason than a moved draft (the import is closed), or the answer was lost on its way back:
@@ -191,7 +197,7 @@ export const transition: {
     ConfirmFailed: ({ id }) =>
       notConfirmed(draft, id, {
         back: landingUnknown,
-        next: (back) => ({ draft: { ...back, waitsForPicture: true }, effects: [DraftEffect.Ask()] })
+        next: (back) => ({ draft: { ...back, waitsForPicture: true }, effects: [DraftEffect.cases.Ask.make({})] })
       }),
     // Nothing was written. The accepts are taken out of the rows the confirm carried, which are then saved as any
     // decision is (a row left with only what the server holds is not sent); the person is told which, and confirms
@@ -214,7 +220,10 @@ export const transition: {
           })
           return then(sending(holdingBack(stripped, { until: draft.confirmOn, accepts })), (after) => ({
             draft: after,
-            effects: [DraftEffect.Say({ what: Said.AcceptsTakenBack({ accepts }) }), DraftEffect.Ask()]
+            effects: [
+              DraftEffect.cases.Say.make({ what: Said.cases.AcceptsTakenBack.make({ accepts }) }),
+              DraftEffect.cases.Ask.make({})
+            ]
           }))
         }
       }),

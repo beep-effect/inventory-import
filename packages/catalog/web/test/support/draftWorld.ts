@@ -15,6 +15,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -29,13 +31,15 @@ export const out = decisionFromFlags({ out: true })
 export const kept = decisionFromFlags({ kept: true })
 export const accepted = decisionFromFlags({ accepted: ["unitCost"] })
 
-const Row = S.Literals(["a", "b", "c"])
+const Row = LiteralKit(["a", "b", "c"]).annotate({ description: "A row of the simulated import" })
 /** True for one of the world's rows. */
 export const isRow = S.is(Row)
-const To = S.Literals(["out", "kept", "accepted", "acceptedOut", "empty", "nothing"])
+const To = LiteralKit(["out", "kept", "accepted", "acceptedOut", "empty", "nothing"]).annotate({
+  description: "A decision the model can make on a row"
+})
 type To = typeof To.Type
 /** Which of the saves out: the one the draft waits for, or an earlier one it no longer does. */
-const Which = S.Literals(["first", "last"])
+const Which = LiteralKit(["first", "last"]).annotate({ description: "Which in-flight save the simulated server sees" })
 
 /** Everything that can happen, in any order. */
 export const Command = S.TaggedUnion({
@@ -311,8 +315,13 @@ export const change: {
 } = dual(2, (row: string, to: To): RowChanges => ({ [row]: valueOf(to) }))
 
 /** Who wrote a decision the server holds. */
-const Writer = S.Literals(["this tab", "another tab", "somebody else"])
+export const Writer = LiteralKit(["this tab", "another tab", "somebody else"]).annotate({
+  description: "Who wrote the decision in the model"
+})
 export type Writer = typeof Writer.Type
+export declare namespace Writer {
+  export type Encoded = "this tab" | "another tab" | "somebody else"
+}
 class WriterStart extends S.Opaque<WriterStart, { readonly brand: unique symbol }>()(
   S.Struct({
     by: Writer.pipe(
@@ -326,7 +335,7 @@ class WriterStart extends S.Opaque<WriterStart, { readonly brand: unique symbol 
 export const writerAtStart = (): Writer => WriterStart.make({}).by
 
 /** The import as the server has it at one revision: what a read answers with. */
-export interface Snapshot extends Picture {
+export interface Snapshot extends Pick<Picture, "revision" | "decisions"> {
   readonly open: boolean
   readonly confirms: number
   readonly matchedAt: number

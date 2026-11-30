@@ -12,7 +12,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk"
@@ -25,13 +25,18 @@ class DrawnFile extends S.Opaque<DrawnFile, { readonly brand: unique symbol }>()
 
 // A browser file, passed as it is: the structured clone copies it, and the worker reads it. Only what is generated
 // for it is said here, so it is refused in the same words as before.
-const BrowserFile = S.instanceOf(File, {
+export const BrowserFile = S.instanceOf(File, {
   toCodecArbitrary: () =>
     S.link<File>()(DrawnFile, {
       decode: SchemaGetter.transform((drawn: DrawnFile) => new File([drawn.text], drawn.name)),
       encode: SchemaGetter.forbiddenEncoding
     })
 })
+
+export type BrowserFile = typeof BrowserFile.Type
+export declare namespace BrowserFile {
+  export type Encoded = File
+}
 
 /** What the page asks the reader: one file, and the sheet the person chose (null the first time). */
 export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique symbol }>()(
@@ -54,7 +59,7 @@ export class WorkbookDetails extends S.Opaque<WorkbookDetails, { readonly brand:
   S.Struct({
     sheets: S.Array(SheetSummary).annotateKey({ description: "Sheets listed by the reader" }),
     chosen: SheetChoice.annotateKey({ description: "Which sheet was read and why" }).pipe(S.Opaque<SheetChoice>())
-  })
+  }).annotate({ description: "The sheets in an uploaded workbook and the sheet the reader chose" })
 ) {}
 export declare namespace WorkbookDetails {
   export interface Encoded {
@@ -124,7 +129,7 @@ export type ReadMessage = Data.TaggedEnum<{
     readonly workbook: ReaderWorkbook.Encoded
   }
   /** The rows in the form the wire carries them: a cell's `shown` is an `Option`, which does not survive the copy. */
-  readonly Chunk: { readonly seq: number; readonly rows: ReadonlyArray<StagedRow.Encoded> }
+  readonly Chunk: { readonly seq: number; readonly rows: StagedRows.Encoded }
   readonly Done: {}
   /** The file's problem as its plain fields: a class does not survive the copy between threads. */
   readonly Refused: { readonly problem: Pick<FileProblem, "kind" | "fileName" | "problem" | "todo"> }
@@ -141,3 +146,26 @@ export type ReadMessage = Data.TaggedEnum<{
  * constructor; what crosses the threads is a structured clone of its fields, which `$match` reads as it reads the value.
  */
 export const ReadMessage = Data.taggedEnum<ReadMessage>()
+
+/**
+ * The reader's last word: the file is read (`Done`), cannot be staged (`Refused`), moved on disk (`Moved`), the
+ * reader's code did not load (`Outdated`), or the reader failed (`Crashed`).
+ */
+export const isLast = (message: ReadMessage): boolean =>
+  ReadMessage.$match(message, {
+    Progress: () => false,
+    Head: () => false,
+    Chunk: () => false,
+    Done: () => true,
+    Refused: () => true,
+    Moved: () => true,
+    Outdated: () => true,
+    Crashed: () => true
+  })
+
+/** The staged rows copied between the worker and the page. */
+export const StagedRows = S.Array(StagedRow).annotate({ description: "One chunk of staged rows on the reader wire" })
+export type StagedRows = typeof StagedRows.Type
+export declare namespace StagedRows {
+  export type Encoded = ReadonlyArray<StagedRow.Encoded>
+}

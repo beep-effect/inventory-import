@@ -17,6 +17,7 @@ import { dual } from "effect/Function"
 import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -59,7 +60,7 @@ import {
   whileCurrent
 } from "../src/ReviewDraft.atoms.ts"
 import type { SaveAnswer } from "./support/catalog.ts"
-import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []
@@ -96,10 +97,10 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
     readonly madeOn: Readonly<Record<string, number>>
     readonly answer: Deferred.Deferred<Saved, Refusal>
   }> = []
-  const registry = registryFor({
+  return registryOnTime({
     ...registryStart,
     writesRetried: true,
-    time: O.some(time),
+    time,
     endpoints: {
       imports: {
         get: () => {
@@ -118,72 +119,73 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
           })
       }
     }
-  })
-
-  const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
-  return {
-    registry,
-    atRevision,
-    saves,
-    deltas: () => A.map(saves, (save) => save.delta),
-    /** The Review step is drawn: the import's read and the follower are mounted, as the step mounts them. */
-    open: () => {
-      const stopShown = registry.mount(importViewShown(id))
-      const stopLocal = registry.mount(reviewLocal(id))
-      const stopFollow = registry.mount(followDraft(id))
-      // Leaving lets the screen's own state go; the import's read stays, as the import page keeps it.
-      return () => {
-        stopFollow()
-        stopLocal()
-        stopShown()
-        registry.mount(importView(id))
+  }).pipe(
+    Effect.map((registry) => {
+      const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
+      return {
+        registry,
+        atRevision,
+        saves,
+        deltas: () => A.map(saves, (save) => save.delta),
+        /** The Review step is drawn: the import's read and the follower are mounted, as the step mounts them. */
+        open: () => {
+          const stopShown = registry.mount(importViewShown(id))
+          const stopLocal = registry.mount(reviewLocal(id))
+          const stopFollow = registry.mount(followDraft(id))
+          // Leaving lets the screen's own state go; the import's read stays, as the import page keeps it.
+          return () => {
+            stopFollow()
+            stopLocal()
+            stopShown()
+            registry.mount(importView(id))
+          }
+        },
+        give: (view: ImportView) => registry.set(importView(id), view),
+        answerGet: (n: number, view: ImportView) => {
+          const requiredEntry1 = A.get(gets, n)
+          assertTrue(O.isSome(requiredEntry1), "expected gets[n]")
+          return Deferred.succeed(requiredEntry1.value, view)
+        },
+        /** The server answers a save: at this revision, and (unless the test says otherwise) as the save that moved it. */
+        answerSave: (n: number, revision: number, changed: boolean) => {
+          const requiredEntry2 = A.get(saves, n)
+          assertTrue(O.isSome(requiredEntry2), "expected saves[n]")
+          return Deferred.succeed(requiredEntry2.value.answer, { revision, changed, notApplied: [], decidedSince: [] })
+        },
+        refuseSave: (n: number) => {
+          const requiredEntry3 = A.get(saves, n)
+          assertTrue(O.isSome(requiredEntry3), "expected saves[n]")
+          return Deferred.fail(
+            requiredEntry3.value.answer,
+            AlreadyImported.make({ reason: "This import was confirmed already." })
+          )
+        },
+        /** The server fails the save itself: the client sends it again, later. */
+        failSave: (n: number) => {
+          const requiredEntry4 = A.get(saves, n)
+          assertTrue(O.isSome(requiredEntry4), "expected saves[n]")
+          return Deferred.fail(requiredEntry4.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
+        },
+        gets: () => gets.length,
+        held: () => {
+          const expectedSome1 = registry.get(importView(id)).pipe(AsyncResult.value)
+          assertTrue(O.isSome(expectedSome1), "expected registry.get(importView(id)).pipe(AsyncResult.value)")
+          return expectedSome1.value
+        },
+        draft: () => registry.get(draftOf(id)),
+        shown: () => {
+          const expectedSome2 = registry.get(shownDecisions(id))
+          assertTrue(O.isSome(expectedSome2), "expected registry.get(shownDecisions(id))")
+          return expectedSome2.value
+        },
+        epoch: () => registry.get(regionEpoch(id))
       }
-    },
-    give: (view: ImportView) => registry.set(importView(id), view),
-    answerGet: (n: number, view: ImportView) => {
-      const requiredEntry1 = A.get(gets, n)
-      assertTrue(O.isSome(requiredEntry1), "expected gets[n]")
-      return Deferred.succeed(requiredEntry1.value, view)
-    },
-    /** The server answers a save: at this revision, and (unless the test says otherwise) as the save that moved it. */
-    answerSave: (n: number, revision: number, changed: boolean) => {
-      const requiredEntry2 = A.get(saves, n)
-      assertTrue(O.isSome(requiredEntry2), "expected saves[n]")
-      return Deferred.succeed(requiredEntry2.value.answer, { revision, changed, notApplied: [], decidedSince: [] })
-    },
-    refuseSave: (n: number) => {
-      const requiredEntry3 = A.get(saves, n)
-      assertTrue(O.isSome(requiredEntry3), "expected saves[n]")
-      return Deferred.fail(
-        requiredEntry3.value.answer,
-        AlreadyImported.make({ reason: "This import was confirmed already." })
-      )
-    },
-    /** The server fails the save itself: the client sends it again, later. */
-    failSave: (n: number) => {
-      const requiredEntry4 = A.get(saves, n)
-      assertTrue(O.isSome(requiredEntry4), "expected saves[n]")
-      return Deferred.fail(requiredEntry4.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
-    },
-    gets: () => gets.length,
-    held: () => {
-      const expectedSome1 = registry.get(importView(id)).pipe(AsyncResult.value)
-      assertTrue(O.isSome(expectedSome1), "expected registry.get(importView(id)).pipe(AsyncResult.value)")
-      return expectedSome1.value
-    },
-    draft: () => registry.get(draftOf(id)),
-    shown: () => {
-      const expectedSome2 = registry.get(shownDecisions(id))
-      assertTrue(O.isSome(expectedSome2), "expected registry.get(shownDecisions(id))")
-      return expectedSome2.value
-    },
-    epoch: () => registry.get(regionEpoch(id))
-  }
+    })
+  )
 }
 
 /** The server for one import, on the clock of the `it.effect` test that asks for it. */
-const world = (id: ImportId): Effect.Effect<ReturnType<typeof worldOn>> =>
-  Effect.map(testTime, (time) => worldOn({ id, time }))
+const world = (id: ImportId): ReturnType<typeof worldOn> => Effect.flatMap(testTime, (time) => worldOn({ id, time }))
 
 /** A save's first backoff (400 ms, `callWrite`), and a fifth more for its jitter: the second try has left by then. */
 const secondTry = "480 millis"
@@ -193,13 +195,13 @@ const decide: {
   (id: ImportId, changes: RowChanges): (registry: AtomRegistry.AtomRegistry) => void
   (registry: AtomRegistry.AtomRegistry, id: ImportId, changes: RowChanges): void
 } = dual(3, (registry: AtomRegistry.AtomRegistry, id: ImportId, changes: RowChanges): void =>
-  registry.set(draftEvents(id), DraftEvent.Decided({ changes }))
+  registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes }))
 )
 
 describe("a saved decision", () => {
   it.effect(
     "sends the rows the person changed and nothing else, and changes only the decisions and the revision of the view held",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(1)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept } }))
@@ -238,7 +240,7 @@ describe("a saved decision", () => {
 
   it.effect(
     "that finds someone else saved in between asks again, keeps the person's row on screen, and never sends theirs",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(2)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10 }))
@@ -264,7 +266,7 @@ describe("a saved decision", () => {
 
   it.effect(
     "that typed a SKU asks which items are already there, and the next save's answer does not end that ask",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(3)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10 }))
@@ -318,7 +320,7 @@ describe("a saved decision", () => {
 
   it.effect(
     "that finds someone else saved, while a read that left after the save is out, asks once more: that read may have been served before the save was written",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(11)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10 }))
@@ -349,7 +351,7 @@ describe("a saved decision", () => {
 
   it.effect(
     "does not ask twice when Confirm finds a read that started after the save answered",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(14)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10 }))
@@ -368,7 +370,7 @@ describe("a saved decision", () => {
       t.registry.refresh(importView(id))
       yield* settle
       expect(t.gets()).toBe(2)
-      t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
+      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
       yield* settle
       expect(t.draft().heldBack).toMatchObject(O.some({ read: false }))
       const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
@@ -380,7 +382,7 @@ describe("a saved decision", () => {
 
   it.effect(
     "sent again after the server failed it, and answered while a read that left after the first try is out, asks once more",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(13)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10 }))
@@ -413,7 +415,7 @@ describe("a saved decision", () => {
 
   it.effect(
     "that finds someone else saved, while a read that left before the save is out, asks once more after it",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(12)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10 }))
@@ -442,7 +444,7 @@ describe("a saved decision", () => {
 
   it.effect(
     "is not followed by a request when no SKU was typed, however many rows were decided",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(4)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10 }))
@@ -458,7 +460,7 @@ describe("a saved decision", () => {
 
   it.effect(
     "the server refuses puts the screen back, asks again, and is not shown or sent again on the next visit",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(5)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept } }))
@@ -487,7 +489,7 @@ describe("a saved decision", () => {
 describe("leaving the Review step and coming back", () => {
   it.effect(
     "while a save is out keeps the person's decision on screen; its answer is the person's own and starts nothing again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(6)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10 }))
@@ -512,7 +514,7 @@ describe("leaving the Review step and coming back", () => {
 
   it.effect(
     "keeps nothing of the draft once the server has everything",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(7)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10 }))
@@ -533,7 +535,7 @@ describe("leaving the Review step and coming back", () => {
 describe("a view put in place from a card's Continue", () => {
   it.effect(
     "never replaces a later revision the tab holds, and asks the server for nothing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(8)
       const t = yield* world(id)
       t.registry.mount(giveView)
@@ -557,7 +559,7 @@ describe("a view put in place from a card's Continue", () => {
 describe("the review's input", () => {
   it.effect(
     "stays the same object when the import is read again and only its draft moved",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(9)
       const t = yield* world(id)
       const table = StagedTable.make({
@@ -588,7 +590,7 @@ describe("the review's input", () => {
 describe("the decisions the review is worked out from", () => {
   it.effect(
     "stay the same object while the view answers the same and the screen's own state changes",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(10)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
@@ -598,8 +600,8 @@ describe("the decisions the review is worked out from", () => {
       const first = t.registry.get(shownDecisions(id))
       // The view is read again and answers the same; a match starts and ends.
       t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
-      t.registry.set(draftEvents(id), DraftEvent.MatchStarted())
-      t.registry.set(draftEvents(id), DraftEvent.MatchEnded())
+      t.registry.set(draftEvents(id), DraftEvent.cases.MatchStarted.make({}))
+      t.registry.set(draftEvents(id), DraftEvent.cases.MatchEnded.make({}))
       yield* settle
       expect(t.registry.get(shownDecisions(id))).toBe(first)
     })
@@ -609,7 +611,7 @@ describe("the decisions the review is worked out from", () => {
 describe("the region's decisions for one import", () => {
   it.effect(
     "start once: nothing but a decision or a new draft works them out again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(40)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))
@@ -622,7 +624,7 @@ describe("the region's decisions for one import", () => {
 
       // What the screen changes while it is drawn again and again: none of it is the decisions.
       t.registry.update(reviewLocal(id), (now) => ({ ...now, suggested: O.none() }))
-      t.registry.set(draftEvents(id), DraftEvent.MatchStarted())
+      t.registry.set(draftEvents(id), DraftEvent.cases.MatchStarted.make({}))
       yield* settle
       expect(t.registry.get(reviewState(id))).toBe(first)
       expect(started).toBe(0)
@@ -631,7 +633,7 @@ describe("the region's decisions for one import", () => {
 
   it.effect(
     "written by the region are shown, and the server is sent the rows the action changed, once",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(41)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10, decisions: { "row-7": kept } }))
@@ -676,7 +678,7 @@ describe("the region's decisions for one import", () => {
 
   it.effect(
     "of a region about to be drawn again from a newer draft are not handed to it first",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(42)
       const t = yield* world(id)
       t.give(t.atRevision({ revision: 10, decisions: { "row-1": out } }))

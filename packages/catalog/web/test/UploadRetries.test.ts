@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -80,11 +81,15 @@ const upload = Effect.fnUntraced(function* (
     readonly stage: Stage
     readonly number: number
   }) => O.Option<HttpClientError.HttpClientError | UploadNotFound>
-): Effect.fn.Return<{
-  readonly attempts: Attempts
-  readonly ended: ReadonlyArray<UploadEnd>
-  readonly discards: ReadonlyArray<typeof importId>
-}> {
+): Effect.fn.Return<
+  {
+    readonly attempts: Attempts
+    readonly ended: ReadonlyArray<UploadEnd>
+    readonly discards: ReadonlyArray<typeof importId>
+  },
+  never,
+  Scope.Scope
+> {
   const session = sessionStandIn(memberOf({ ...memberStart, id: "mem_dana", account: "mem_dana" }))
   const attempts = { begin: 0, chunk: 0, finish: 0 }
   const ended: Array<UploadEnd> = []
@@ -140,7 +145,7 @@ const advanceToRetry = Effect.fnUntraced(function* (input: {
 describe("staging an upload", () => {
   it.effect(
     "retries begin, chunk and finish after a network failure and a server error, then arrives",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { attempts, ended, discards } = yield* upload(({ number }) =>
         number === 1 ? O.some(networkFailure) : number === 2 ? O.some(serverFailure) : O.none()
       )
@@ -164,7 +169,7 @@ describe("staging an upload", () => {
 
   it.effect(
     "stops after three retries if a staging request keeps failing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { attempts, ended, discards } = yield* upload(({ stage }) =>
         stage === "finish" ? O.some(serverFailure) : O.none()
       )
@@ -183,7 +188,7 @@ describe("staging an upload", () => {
 
   it.effect(
     "ends on a final refusal without retrying the staging request",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { attempts, ended, discards } = yield* upload(({ stage }) =>
         stage === "finish" ? O.some(refused) : O.none()
       )

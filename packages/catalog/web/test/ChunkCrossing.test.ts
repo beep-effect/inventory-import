@@ -19,9 +19,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 
-import { ReadRequest } from "../src/internal/protocol.ts"
-
-const Chunk = S.Array(StagedRow)
+import { ReadRequest, StagedRows } from "../src/internal/protocol.ts"
 
 // Row 2 of an Excel file whose date cell shows a formatted day, and row 3 of plain cells.
 const rows: ReadonlyArray<StagedRow> = [
@@ -39,13 +37,13 @@ describe("a chunk of rows crossing from the reader to the page", () => {
   it.effect(
     "decodes to the same rows after the copy, when it crosses in the wire's form",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const wire = yield* S.encodeEffect(Chunk)(rows)
+      const wire = yield* S.encodeEffect(StagedRows)(rows)
       const encoded = O.some(wire)
       assertSome(
         O.map(encoded, (wire) => wire.length),
         2
       )
-      const crossed = yield* S.decodeEffect(Chunk)(structuredClone(wire))
+      const crossed = yield* S.decodeEffect(StagedRows)(structuredClone(wire))
       deepStrictEqual(crossed, rows)
     })
   )
@@ -53,7 +51,7 @@ describe("a chunk of rows crossing from the reader to the page", () => {
   it.effect(
     "is refused by the wire when the decoded rows cross as they are",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const exit = yield* Effect.exit(S.encodeUnknownEffect(Chunk)(structuredClone(rows)))
+      const exit = yield* Effect.exit(S.encodeUnknownEffect(StagedRows)(structuredClone(rows)))
       expect(Exit.isFailure(exit)).toBe(true)
     })
   )

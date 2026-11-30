@@ -29,7 +29,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
@@ -42,7 +41,7 @@ import {
   RowDecision as DecisionValue,
   decisionFromFlags
 } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 /** One row's decision, as the server keeps it. */
@@ -54,10 +53,22 @@ export type RowChanges = Readonly<Record<string, O.Option<RowDecision>>>
 /** Several decisions of each row. */
 export type Several = Readonly<Record<string, ReadonlyArray<O.Option<RowDecision>>>>
 
+const ReturnedRows = S.Record(S.String, S.Option(DecisionValue))
+const SeveralRows = S.Record(S.String, DecisionValue.pipe(S.Option, S.Array))
+const RevisionByRow = S.Record(S.String, S.Int)
+
 /** The server's decisions as one read or one answered save said them, with the draft's revision they belong to. */
-export interface Picture {
-  readonly revision: number
-  readonly decisions: SavedDecisions
+export class Picture extends S.Opaque<Picture, { readonly brand: unique symbol }>()(
+  S.Struct({
+    revision: S.Int,
+    decisions: SavedDecisions
+  }).annotate({ description: "A snapshot of the server decisions and the revision they belong to" })
+) {}
+export declare namespace Picture {
+  export interface Encoded {
+    readonly revision: number
+    readonly decisions: SavedDecisions.Encoded
+  }
 }
 
 /**
@@ -67,10 +78,13 @@ export interface Picture {
 export type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 /** A row of a save the server did not write: it waited, and what the server holds of it now is none of its `over`. */
-export interface DecidedSince {
-  readonly rowId: string
-  readonly theirs: O.Option<RowDecision>
-}
+class DisputedRow extends S.Opaque<DisputedRow, { readonly brand: unique symbol }>()(
+  S.Struct({ rowId: S.String, theirs: S.Option(DecisionValue) }).annotate({
+    description: "A save refused because the server holds another decision"
+  })
+) {}
+export type DecidedSince = Omit<DisputedRow, "brand">
+type DisputedRowEncoded = { readonly rowId: string; readonly theirs: O.Option<DecisionValue.Encoded> }
 
 /** For each of the person's rows, the revision of the picture its decision was made on, as a save names it. */
 export type MadeOn = Readonly<Record<string, number>>
@@ -98,7 +112,12 @@ export class Side extends S.Opaque<Side, { readonly brand: unique symbol }>()(
     overtaken: S.Boolean.annotateKey({ description: "Somebody decided the row since" }),
     refused: S.Option(S.String).annotateKey({ description: "The server's refusal sentence" })
   }).annotate({ description: "One decision of the person's that the server is not known to hold" })
-) {}
+) {
+  /** Whether the server has left this side without a refusal. */
+  static isGood(side: Side): boolean {
+    return O.isNone(side.refused)
+  }
+}
 export declare namespace Side {
   export interface Encoded {
     readonly decision: O.Option<DecisionValue.Encoded>
@@ -119,26 +138,51 @@ export type Sides = Readonly<Record<string, Side>>
  * One row's line above the review: the person's decisions of it that are alive, each once, and what the server holds
  * of it when that is none of them and somebody decided it since (`theirs`).
  */
-export interface Line {
-  readonly sides: ReadonlyArray<Side>
-  readonly theirs: O.Option<O.Option<RowDecision>>
+export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sides: S.Array(Side),
+    theirs: DecisionValue.pipe(S.Option, S.Option)
+  }).annotate({ description: "The decisions still alive for a row and any comparison with the server" })
+) {}
+export declare namespace Line {
+  export interface Encoded {
+    readonly sides: ReadonlyArray<Side.Encoded>
+    readonly theirs: O.Option<O.Option<DecisionValue.Encoded>>
+  }
 }
 
 /** The lines above the review, by row. */
 export type Lines = Readonly<Record<string, Line>>
 
 /** Which answer of a row's line the person picked: what the server holds, or one of the sides, named by its decision. */
-export type Keep = Data.TaggedEnum<{
-  readonly Theirs: {}
-  readonly Side: { readonly decision: O.Option<RowDecision> }
-}>
-export const Keep = Data.taggedEnum<Keep>()
+export const Keep = S.TaggedUnion({
+  Theirs: {},
+  Side: { decision: S.Option(DecisionValue) }
+}).annotate({ description: "Which of a row’s competing decisions the person chose" })
+export type Keep = typeof Keep.Type
+export declare namespace Keep {
+  export type Theirs = Extract<Keep, { readonly _tag: "Theirs" }>
+  export namespace Theirs {
+    export interface Encoded {
+      readonly _tag: "Theirs"
+    }
+  }
+  export type Side = Extract<Keep, { readonly _tag: "Side" }>
+  export namespace Side {
+    export interface Encoded {
+      readonly _tag: "Side"
+      readonly decision: O.Option<DecisionValue.Encoded>
+    }
+  }
+  export type Encoded = Theirs.Encoded | Side.Encoded
+}
 
 /** One pick on one row's line. */
-export interface LinePick {
-  readonly rowId: string
-  readonly keep: Keep
-}
+class LineSelection extends S.Opaque<LineSelection, { readonly brand: unique symbol }>()(
+  S.Struct({ rowId: S.String, keep: Keep }).annotate({ description: "One choice for one row’s decision line" })
+) {}
+export type LinePick = Omit<LineSelection, "brand">
+type LinePickEncoded = { readonly rowId: string; readonly keep: Keep.Encoded }
 
 /**
  * Decisions of the person's to be named, row by row: one of each row, beside it whatever else of the same row was alive
@@ -172,17 +216,35 @@ export declare namespace Named {
  * back as they were. `confirms`: how many confirms the import had in the picture they were decided over, none when that
  * is not known. `leftOver`: decisions left over by an import that was closed, kept only until the result has named them.
  */
-export interface Waiting {
-  readonly rows: Sides
-  readonly lines: Lines
-  readonly confirms: O.Option<number>
-  readonly leftOver: O.Option<Named>
+export class Waiting extends S.Opaque<Waiting, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rows: S.Record(S.String, Side),
+    lines: S.Record(S.String, Line),
+    confirms: S.Option(S.Int),
+    leftOver: S.Option(Named)
+  }).annotate({ description: "The unsent decisions and unresolved lines kept by this tab" })
+) {}
+export declare namespace Waiting {
+  export interface Encoded {
+    readonly rows: Readonly<Record<string, Side.Encoded>>
+    readonly lines: Readonly<Record<string, Line.Encoded>>
+    readonly confirms: O.Option<number>
+    readonly leftOver: O.Option<Named.Encoded>
+  }
 }
 
 /** A save or a confirm that is out: the id it was sent with, and the rows it carries. */
-export interface Flight {
-  readonly id: number
-  readonly rows: Sides
+export class Flight extends S.Opaque<Flight, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.Int,
+    rows: S.Record(S.String, Side)
+  }).annotate({ description: "A request in flight and the rows it carries" })
+) {}
+export declare namespace Flight {
+  export interface Encoded {
+    readonly id: number
+    readonly rows: Readonly<Record<string, Side.Encoded>>
+  }
 }
 
 /**
@@ -191,10 +253,19 @@ export interface Flight {
  * closed picture held as sent (`owed`, with that picture's revision `closedAt`); a row she decides again since is
  * accounted for by that decision. Its answer accounts for an owed row only: a decision is named or on a line once.
  */
-export interface Stray {
-  readonly rows: Sides
-  readonly owed: ReadonlyArray<string>
-  readonly closedAt: number
+export class Stray extends S.Opaque<Stray, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rows: S.Record(S.String, Side),
+    owed: S.Array(S.String),
+    closedAt: S.Int
+  }).annotate({ description: "A save that stopped being awaited and the rows it still owes" })
+) {}
+export declare namespace Stray {
+  export interface Encoded {
+    readonly rows: Readonly<Record<string, Side.Encoded>>
+    readonly owed: ReadonlyArray<string>
+    readonly closedAt: number
+  }
 }
 
 /**
@@ -226,297 +297,570 @@ export declare namespace HeldBack {
   }
 }
 
+/** One match's take-back as the draft reads it: the revision the match wrote, and the rows it names. */
+class MatchTakeBackAt extends S.Opaque<MatchTakeBackAt, { readonly brand: unique symbol }>()(
+  S.Struct({ revision: S.Int, rows: S.Array(S.String) }).annotate({
+    description: "The match revision and rows whose decisions it took back"
+  })
+) {}
+export type TakenBackAt = Omit<MatchTakeBackAt, "brand">
+type TakenBackAtEncoded = { readonly revision: number; readonly rows: ReadonlyArray<string> }
+
 /**
  * One import's draft on this screen. What the screen shows is `held`, with the person's own changes over it in the
  * order they were made: `landed` (saved, but not yet in a picture the screen has read), `flight` and `unsent`; and this
  * tab's side of a line, where it stands over what the server holds.
  */
-export interface Draft {
-  /** The server's picture the screen follows: none until the import is first seen. */
-  readonly held: O.Option<Picture>
-  /**
-   * What an answer said the server holds of some rows at `at`, kept over `held` until a picture of that revision or
-   * later is read: somebody else saved in between, so `held` is behind and cannot be moved on by guessing.
-   */
-  readonly landed: O.Option<{
-    readonly rows: RowChanges
-    readonly at: number
+export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
+  S.Struct({
+    /** The server's picture the screen follows: none until the import is first seen. */
+    held: S.Option(Picture).pipe(S.withConstructorDefault(Effect.succeedNone)),
     /**
-     * The revision each row was said at. A row an earlier answer said is known as of that answer, not a later one's: a
-     * match may have come between the two, and a decision made after it is not judged against the older word.
+     * What an answer said the server holds of some rows at `at`, kept over `held` until a picture of that revision or
+     * later is read: somebody else saved in between, so `held` is behind and cannot be moved on by guessing.
      */
-    readonly said: Readonly<Record<string, number>>
-  }>
-  /** The save or the confirm that is out. One at a time: the next waits and then carries whatever changed since. */
-  readonly flight: O.Option<Flight>
-  /** The id of the last save or confirm sent: never used twice in a page, whatever ended or was let go since. */
-  readonly lastId: number
-  /** The saves sent and no longer waited for (the import was closed, or the draft let go): what each carried, by id. */
-  readonly strays: Readonly<Record<string, Stray>>
-  readonly unsent: Sides
-  /** The lines above the review: a row is never in `unsent` while its line has a decision that can be sent. */
-  readonly lines: Lines
-  /** The revisions at which the pictures seen say a column was matched. */
-  readonly matches: ReadonlyArray<number>
-  /** What each match took back, as the last picture says it: the revision it wrote, and the rows it names. */
-  readonly takenBack: ReadonlyArray<TakenBackAt>
-  /**
-   * A confirm was refused or lost without the server saying the draft had moved: nothing is sent until a picture
-   * says whether the import can still be decided (a closed one names the rows; an open one has them sent).
-   */
-  readonly waitsForPicture: boolean
-  /**
-   * How many confirms the import had in the last picture seen (or, for rows kept from before a reload, the picture
-   * they were decided over): none until known. More in a later picture means the import was confirmed since, and
-   * opened again if it is open: rows still waiting from before that were never part of it.
-   */
-  readonly confirms: O.Option<number>
-  /**
-   * A picture that arrived while the confirm waited for the person's save, and changed nothing the screen shows: its
-   * revision, so the save's answer can tell whether it was this save's own picture or a later one.
-   */
-  readonly seenWhileWaiting: O.Option<number>
-  /** Goes up when the region must start again: the decisions under it changed, and not by the person's own hand. */
-  readonly epoch: number
-  /** A match made on this screen is on its way: the new view it brings is not announced as someone else's. */
-  readonly matching: boolean
-  /** The SKUs the person typed, as the server was last asked about them (`typedSkus`). */
-  readonly typed: string
-  /** The Review step is drawn. A draft nobody looks at is kept only while it holds something the server has not. */
-  readonly onScreen: boolean
-  /**
-   * Where the person's confirm is: not pressed; `waiting` for their save that is out to be answered; or `out`, sent
-   * with the rows in `flight`. While it waits, a picture that arrives from anywhere but that save holds it back.
-   */
-  readonly confirm: "idle" | "waiting" | "out"
-  /**
-   * The last confirm was not made because the import had changed since the picture it was pressed on: said on the
-   * screen until the person confirms again (`HeldBack`).
-   */
-  readonly heldBack: O.Option<HeldBack>
-  /** How many presses of the confirm the lines above the review have stopped: 0 once no line is left. */
-  readonly stopped: number
-  /**
-   * What the screen showed when the person pressed the confirm: a held-back confirm counts the rows decided otherwise
-   * since against it, not picture by picture (a row changed and changed back is not decided otherwise).
-   */
-  readonly pressedOn: SavedDecisions
-  /**
-   * The revision a held-back confirm's newer picture must reach: once the screen holds it, the line says it was read
-   * and the button is free. The server's own word sets it (the revision it moved to, or the one the confirm named).
-   */
-  readonly heldUntil: number
-  /** The revision the confirm that is out (or was last sent) named. */
-  readonly confirmOn: number
-  /** The person's decisions an import that was closed never took: kept until the result has named them, never sent. */
-  readonly leftOver: O.Option<Named>
-  /**
-   * A picture said the import was closed while this screen's own confirm was out: if that confirm turns out not to
-   * be the one that closed it, the draft ends on this picture.
-   */
-  readonly closedSeen: O.Option<Picture>
-  /** The draft ended because the import can no longer be decided: what is in `leftOver` waits to be named. */
-  readonly ended: boolean
-  /**
-   * The decisions of the picture the draft ended on: rows taken up later from a tab that is gone are named as left
-   * over unless that picture already holds them.
-   */
-  readonly endedOn: SavedDecisions
-  /**
-   * The person's decisions alive when the draft ended that the picture it ended on already said, so none was named. If
-   * the import is opened again and says otherwise of one, it is named then (`arriving`), as it would have been had that
-   * picture never come: a closed picture that arrives late must not let go a decision the reopened import lacks.
-   */
-  readonly saidByClose: O.Option<Named>
-  /**
-   * Decisions of a row this tab or a closed tab of the person's sent, whose fate is not known, kept from a line she
-   * let go (a refused decision dismissed, what is saved kept): the next decision of the row stands over them too, so
-   * what the server holds of them is never said as somebody else's.
-   */
-  readonly sentBefore: Readonly<Record<string, ReadonlyArray<O.Option<RowDecision>>>>
+    landed: S.Option(
+      S.Struct({
+        rows: ReturnedRows,
+        at: S.Int,
+        said: RevisionByRow
+      })
+    ).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    /** The save or the confirm that is out. One at a time: the next waits and then carries whatever changed since. */
+    flight: S.Option(Flight).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    /** The id of the last save or confirm sent: never used twice in a page, whatever ended or was let go since. */
+    lastId: S.Int.pipe(S.withConstructorDefault(Effect.succeed(0))),
+    /** The saves sent and no longer waited for (the import was closed, or the draft let go): what each carried, by id. */
+    strays: S.Record(S.String, Stray).pipe(S.withConstructorDefault(Effect.succeed({}))),
+    unsent: S.Record(S.String, Side).pipe(S.withConstructorDefault(Effect.succeed({}))),
+    /** The lines above the review: a row is never in `unsent` while its line has a decision that can be sent. */
+    lines: S.Record(S.String, Line).pipe(S.withConstructorDefault(Effect.succeed({}))),
+    /** The revisions at which the pictures seen say a column was matched. */
+    matches: S.Array(S.Int).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    /** What each match took back, as the last picture says it: the revision it wrote, and the rows it names. */
+    takenBack: S.Array(S.Struct(MatchTakeBackAt.fields)).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    /**
+     * A confirm was refused or lost without the server saying the draft had moved: nothing is sent until a picture
+     * says whether the import can still be decided (a closed one names the rows; an open one has them sent).
+     */
+    waitsForPicture: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false))),
+    /**
+     * How many confirms the import had in the last picture seen (or, for rows kept from before a reload, the picture
+     * they were decided over): none until known. More in a later picture means the import was confirmed since, and
+     * opened again if it is open: rows still waiting from before that were never part of it.
+     */
+    confirms: S.Option(S.Int).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    /**
+     * A picture that arrived while the confirm waited for the person's save, and changed nothing the screen shows: its
+     * revision, so the save's answer can tell whether it was this save's own picture or a later one.
+     */
+    seenWhileWaiting: S.Option(S.Int).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    /** Goes up when the region must start again: the decisions under it changed, and not by the person's own hand. */
+    epoch: S.Int.pipe(S.withConstructorDefault(Effect.succeed(0))),
+    /** A match made on this screen is on its way: the new view it brings is not announced as someone else's. */
+    matching: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false))),
+    /** The SKUs the person typed, as the server was last asked about them (`typedSkus`). */
+    typed: S.String.pipe(S.withConstructorDefault(Effect.succeed(""))),
+    /** The Review step is drawn. A draft nobody looks at is kept only while it holds something the server has not. */
+    onScreen: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false))),
+    /**
+     * Where the person's confirm is: not pressed; `waiting` for their save that is out to be answered; or `out`, sent
+     * with the rows in `flight`. While it waits, a picture that arrives from anywhere but that save holds it back.
+     */
+    confirm: S.Literals(["idle", "waiting", "out"]).pipe(S.withConstructorDefault(Effect.succeed("idle" as const))),
+    /**
+     * The last confirm was not made because the import had changed since the picture it was pressed on: said on the
+     * screen until the person confirms again (`HeldBack`).
+     */
+    heldBack: S.Option(HeldBack).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    /** How many presses of the confirm the lines above the review have stopped: 0 once no line is left. */
+    stopped: S.Int.pipe(S.withConstructorDefault(Effect.succeed(0))),
+    /**
+     * What the screen showed when the person pressed the confirm: a held-back confirm counts the rows decided otherwise
+     * since against it, not picture by picture (a row changed and changed back is not decided otherwise).
+     */
+    pressedOn: SavedDecisions.pipe(S.withConstructorDefault(Effect.succeed({}))),
+    /**
+     * The revision a held-back confirm's newer picture must reach: once the screen holds it, the line says it was read
+     * and the button is free. The server's own word sets it (the revision it moved to, or the one the confirm named).
+     */
+    heldUntil: S.Int.pipe(S.withConstructorDefault(Effect.succeed(0))),
+    /** The revision the confirm that is out (or was last sent) named. */
+    confirmOn: S.Int.pipe(S.withConstructorDefault(Effect.succeed(0))),
+    /** The person's decisions an import that was closed never took: kept until the result has named them, never sent. */
+    leftOver: S.Option(Named).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    /**
+     * A picture said the import was closed while this screen's own confirm was out: if that confirm turns out not to
+     * be the one that closed it, the draft ends on this picture.
+     */
+    closedSeen: S.Option(Picture).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    /** The draft ended because the import can no longer be decided: what is in `leftOver` waits to be named. */
+    ended: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false))),
+    /**
+     * The decisions of the picture the draft ended on: rows taken up later from a tab that is gone are named as left
+     * over unless that picture already holds them.
+     */
+    endedOn: SavedDecisions.pipe(S.withConstructorDefault(Effect.succeed({}))),
+    /**
+     * The person's decisions alive when the draft ended that the picture it ended on already said, so none was named. If
+     * the import is opened again and says otherwise of one, it is named then (`arriving`), as it would have been had that
+     * picture never come: a closed picture that arrives late must not let go a decision the reopened import lacks.
+     */
+    saidByClose: S.Option(Named).pipe(S.withConstructorDefault(Effect.succeedNone)),
+    /**
+     * Decisions of a row this tab or a closed tab of the person's sent, whose fate is not known, kept from a line she
+     * let go (a refused decision dismissed, what is saved kept): the next decision of the row stands over them too, so
+     * what the server holds of them is never said as somebody else's.
+     */
+    sentBefore: S.Record(S.String, DecisionValue.pipe(S.Option, S.Array)).pipe(
+      S.withConstructorDefault(Effect.succeed({}))
+    )
+  }).annotate({ description: "The catalog review draft on one screen" })
+) {}
+export declare namespace Draft {
+  export interface Encoded {
+    readonly held: O.Option<Picture.Encoded>
+    readonly landed: O.Option<{
+      readonly rows: Readonly<Record<string, O.Option<DecisionValue.Encoded>>>
+      readonly at: number
+      readonly said: Readonly<Record<string, number>>
+    }>
+    readonly flight: O.Option<Flight.Encoded>
+    readonly lastId: number
+    readonly strays: Readonly<Record<string, Stray.Encoded>>
+    readonly unsent: Readonly<Record<string, Side.Encoded>>
+    readonly lines: Readonly<Record<string, Line.Encoded>>
+    readonly matches: ReadonlyArray<number>
+    readonly takenBack: ReadonlyArray<TakenBackAt>
+    readonly waitsForPicture: boolean
+    readonly confirms: O.Option<number>
+    readonly seenWhileWaiting: O.Option<number>
+    readonly epoch: number
+    readonly matching: boolean
+    readonly typed: string
+    readonly onScreen: boolean
+    readonly confirm: "idle" | "waiting" | "out"
+    readonly heldBack: O.Option<HeldBack.Encoded>
+    readonly stopped: number
+    readonly pressedOn: SavedDecisions.Encoded
+    readonly heldUntil: number
+    readonly confirmOn: number
+    readonly leftOver: O.Option<Named.Encoded>
+    readonly closedSeen: O.Option<Picture.Encoded>
+    readonly ended: boolean
+    readonly endedOn: SavedDecisions.Encoded
+    readonly saidByClose: O.Option<Named.Encoded>
+    readonly sentBefore: Readonly<Record<string, ReadonlyArray<O.Option<DecisionValue.Encoded>>>>
+  }
 }
 
 /** A draft of an import nobody has opened: nothing held, nothing of the person's. */
-export const emptyDraft: Draft = {
-  held: O.none(),
-  landed: O.none(),
-  flight: O.none(),
-  lastId: 0,
-  strays: {},
-  unsent: {},
-  lines: {},
-  matches: [],
-  takenBack: [],
-  waitsForPicture: false,
-  confirms: O.none(),
-  seenWhileWaiting: O.none(),
-  epoch: 0,
-  matching: false,
-  typed: "",
-  onScreen: false,
-  confirm: "idle",
-  heldBack: O.none(),
-  stopped: 0,
-  pressedOn: {},
-  heldUntil: 0,
-  confirmOn: 0,
-  leftOver: O.none(),
-  closedSeen: O.none(),
-  ended: false,
-  endedOn: {},
-  saidByClose: O.none(),
-  sentBefore: {}
-}
+export const emptyDraft = Draft.make({})
 
 /** Everything that can happen to a draft. */
-export type DraftEvent = Data.TaggedEnum<{
+export const DraftEvent = S.TaggedUnion({
   /**
    * A step of the import that follows its draft is drawn, the first time or again. `kept`: what this browser kept from
    * before a reload, read when the step is drawn.
    */
-  readonly Opened: { readonly kept: O.Option<Waiting> }
+  Opened: { kept: S.Option(Waiting) },
   /** The Review step left the screen. */
-  readonly Left: {}
+  Left: {},
   /**
    * What a tab of the person's that is gone (closed or crashed) kept for this import, taken up by this tab; or, with
    * `here`, what this tab itself kept, read after its step had opened.
    */
-  readonly TakenUp: { readonly kept: Waiting; readonly here: boolean }
+  TakenUp: { kept: Waiting, here: S.Boolean },
   /** The person changed these rows. */
-  readonly Decided: { readonly changes: RowChanges }
+  Decided: { changes: ReturnedRows },
   /**
    * The server answered the save of this id: the draft is at `revision`, and `changed` says whether this save is
    * what moved it there. When it changed nothing (the server already held every row as sent), `revision` is not the
    * person's own next one: it is wherever the draft had got to, with whatever others decided on the way.
    */
-  readonly SaveAnswered: {
-    readonly id: number
-    readonly revision: number
-    readonly changed: boolean
-    /** Parts of decisions in the save that the server did not apply. The rest of each row's decision is saved. */
-    readonly notApplied: ReadonlyArray<StaleAccept>
-    /** Rows that waited and were not written: decided otherwise since. */
-    readonly decidedSince: ReadonlyArray<DecidedSince>
-  }
+  SaveAnswered: {
+    id: S.Int,
+    revision: S.Int,
+    changed: S.Boolean,
+    notApplied: S.Array(StaleAccept),
+    decidedSince: S.Array(S.Struct(DisputedRow.fields))
+  },
   /** The save did not get through (the network, a server error): the rows are not lost, and wait. */
-  readonly SaveFailed: { readonly id: number }
+  SaveFailed: { id: S.Int },
   /**
    * The save was not taken because nobody is signed in: not a refusal. The rows wait, kept in this browser, and are
    * sent after the person signs in again.
    */
-  readonly SaveSignedOut: { readonly id: number }
+  SaveSignedOut: { id: S.Int },
   /** The person pressed "Save again". */
-  readonly SaveAgain: {}
+  SaveAgain: {},
   /**
    * The server refused the rows (the import was confirmed or removed meanwhile, the role was taken away), with its
    * sentence for the person.
    */
-  readonly SaveRefused: { readonly id: number; readonly reason: string }
+  SaveRefused: { id: S.Int, reason: S.String },
   /** The person settled lines: which answer of each row stands. A refused decision is never sent by it. */
-  readonly Settled: { readonly picks: ReadonlyArray<LinePick> }
+  Settled: { picks: S.Array(S.Struct(LineSelection.fields)) },
   /**
    * A picture of the import arrived: a read, a match's answer, a card's Continue. `open`: whether the import can
    * still be decided; a picture of one that cannot ends the draft.
    */
-  readonly ViewArrived: Picture & {
-    readonly open: boolean
-    /** How many times the import has been confirmed, taken back ones included: the view's history counts them. */
-    readonly confirms: number
-    /** True for the view the tab holds, given while it is asked anew: it is not that request's answer. */
-    readonly waiting: boolean
-    /** The revisions fields' columns were matched on, as the view's choices say. */
-    readonly matches: ReadonlyArray<number>
-    /**
-     * What each match took back (`ImportView.takenBack`): the revision it wrote and the rows it names. A change to
-     * one of those rows that lands with that revision is named as taken back, not as a change on another screen; any
-     * other change in the same jump still is.
-     */
-    readonly takenBack: ReadonlyArray<TakenBackAt>
-  }
-  readonly MatchStarted: {}
-  readonly MatchEnded: {}
+  ViewArrived: {
+    revision: S.Int,
+    decisions: SavedDecisions,
+    open: S.Boolean,
+    confirms: S.Int,
+    waiting: S.Boolean,
+    matches: S.Array(S.Int),
+    takenBack: S.Array(S.Struct(MatchTakeBackAt.fields))
+  },
+  MatchStarted: {},
+  MatchEnded: {},
   /** The person pressed the confirm button. */
-  readonly ConfirmPressed: {}
+  ConfirmPressed: {},
   /**
    * The server made the confirm, and answered with the import as it now is: closed, with these decisions. Rows the
    * person decided while it was out were not part of it.
    */
-  readonly ConfirmDone: Picture & { readonly id: number }
+  ConfirmDone: { revision: S.Int, decisions: SavedDecisions, id: S.Int },
   /** The server refused the confirm and wrote nothing: the draft is at another revision than the one it named. */
-  readonly ConfirmMoved: { readonly id: number }
+  ConfirmMoved: { id: S.Int },
   /**
    * The confirm did not get through, or was refused for another reason (the import is closed): what was written is
    * not known until the import is read again.
    */
-  readonly ConfirmFailed: { readonly id: number }
+  ConfirmFailed: { id: S.Int },
   /** The server refused the confirm and wrote nothing: it carried accepts made before their column was matched again. */
-  readonly ConfirmStale: { readonly id: number; readonly accepts: ReadonlyArray<StaleAccept> }
+  ConfirmStale: { id: S.Int, accepts: S.Array(StaleAccept) },
   /** The result screen has shown the rows that were left over. */
-  readonly LeftOverNamed: {}
-}>
-export const DraftEvent = Data.taggedEnum<DraftEvent>()
-
-/** One match's take-back as the draft reads it: the revision the match wrote, and the rows it names. */
-export interface TakenBackAt {
-  readonly revision: number
-  readonly rows: ReadonlyArray<string>
+  LeftOverNamed: {}
+}).annotate({ description: "An event received by the review draft" })
+export type DraftEvent = typeof DraftEvent.Type
+export declare namespace DraftEvent {
+  export type Opened = Extract<DraftEvent, { readonly _tag: "Opened" }>
+  export namespace Opened {
+    export interface Encoded {
+      readonly _tag: "Opened"
+      readonly kept: O.Option<Waiting.Encoded>
+    }
+  }
+  export type Left = Extract<DraftEvent, { readonly _tag: "Left" }>
+  export namespace Left {
+    export interface Encoded {
+      readonly _tag: "Left"
+    }
+  }
+  export type TakenUp = Extract<DraftEvent, { readonly _tag: "TakenUp" }>
+  export namespace TakenUp {
+    export interface Encoded {
+      readonly _tag: "TakenUp"
+      readonly kept: Waiting.Encoded
+      readonly here: boolean
+    }
+  }
+  export type Decided = Extract<DraftEvent, { readonly _tag: "Decided" }>
+  export namespace Decided {
+    export interface Encoded {
+      readonly _tag: "Decided"
+      readonly changes: Readonly<Record<string, O.Option<DecisionValue.Encoded>>>
+    }
+  }
+  export type SaveAnswered = Extract<DraftEvent, { readonly _tag: "SaveAnswered" }>
+  export namespace SaveAnswered {
+    export interface Encoded {
+      readonly _tag: "SaveAnswered"
+      readonly id: number
+      readonly revision: number
+      readonly changed: boolean
+      readonly notApplied: ReadonlyArray<StaleAccept.Encoded>
+      readonly decidedSince: ReadonlyArray<DisputedRowEncoded>
+    }
+  }
+  export type SaveFailed = Extract<DraftEvent, { readonly _tag: "SaveFailed" }>
+  export namespace SaveFailed {
+    export interface Encoded {
+      readonly _tag: "SaveFailed"
+      readonly id: number
+    }
+  }
+  export type SaveSignedOut = Extract<DraftEvent, { readonly _tag: "SaveSignedOut" }>
+  export namespace SaveSignedOut {
+    export interface Encoded {
+      readonly _tag: "SaveSignedOut"
+      readonly id: number
+    }
+  }
+  export type SaveAgain = Extract<DraftEvent, { readonly _tag: "SaveAgain" }>
+  export namespace SaveAgain {
+    export interface Encoded {
+      readonly _tag: "SaveAgain"
+    }
+  }
+  export type SaveRefused = Extract<DraftEvent, { readonly _tag: "SaveRefused" }>
+  export namespace SaveRefused {
+    export interface Encoded {
+      readonly _tag: "SaveRefused"
+      readonly id: number
+      readonly reason: string
+    }
+  }
+  export type Settled = Extract<DraftEvent, { readonly _tag: "Settled" }>
+  export namespace Settled {
+    export interface Encoded {
+      readonly _tag: "Settled"
+      readonly picks: ReadonlyArray<LinePickEncoded>
+    }
+  }
+  export type ViewArrived = Extract<DraftEvent, { readonly _tag: "ViewArrived" }>
+  export namespace ViewArrived {
+    export interface Encoded {
+      readonly _tag: "ViewArrived"
+      readonly revision: number
+      readonly decisions: SavedDecisions.Encoded
+      readonly open: boolean
+      readonly confirms: number
+      readonly waiting: boolean
+      readonly matches: ReadonlyArray<number>
+      readonly takenBack: ReadonlyArray<TakenBackAtEncoded>
+    }
+  }
+  export type MatchStarted = Extract<DraftEvent, { readonly _tag: "MatchStarted" }>
+  export namespace MatchStarted {
+    export interface Encoded {
+      readonly _tag: "MatchStarted"
+    }
+  }
+  export type MatchEnded = Extract<DraftEvent, { readonly _tag: "MatchEnded" }>
+  export namespace MatchEnded {
+    export interface Encoded {
+      readonly _tag: "MatchEnded"
+    }
+  }
+  export type ConfirmPressed = Extract<DraftEvent, { readonly _tag: "ConfirmPressed" }>
+  export namespace ConfirmPressed {
+    export interface Encoded {
+      readonly _tag: "ConfirmPressed"
+    }
+  }
+  export type ConfirmDone = Extract<DraftEvent, { readonly _tag: "ConfirmDone" }>
+  export namespace ConfirmDone {
+    export interface Encoded {
+      readonly _tag: "ConfirmDone"
+      readonly revision: number
+      readonly decisions: SavedDecisions.Encoded
+      readonly id: number
+    }
+  }
+  export type ConfirmMoved = Extract<DraftEvent, { readonly _tag: "ConfirmMoved" }>
+  export namespace ConfirmMoved {
+    export interface Encoded {
+      readonly _tag: "ConfirmMoved"
+      readonly id: number
+    }
+  }
+  export type ConfirmFailed = Extract<DraftEvent, { readonly _tag: "ConfirmFailed" }>
+  export namespace ConfirmFailed {
+    export interface Encoded {
+      readonly _tag: "ConfirmFailed"
+      readonly id: number
+    }
+  }
+  export type ConfirmStale = Extract<DraftEvent, { readonly _tag: "ConfirmStale" }>
+  export namespace ConfirmStale {
+    export interface Encoded {
+      readonly _tag: "ConfirmStale"
+      readonly id: number
+      readonly accepts: ReadonlyArray<StaleAccept.Encoded>
+    }
+  }
+  export type LeftOverNamed = Extract<DraftEvent, { readonly _tag: "LeftOverNamed" }>
+  export namespace LeftOverNamed {
+    export interface Encoded {
+      readonly _tag: "LeftOverNamed"
+    }
+  }
+  export type Encoded =
+    | Opened.Encoded
+    | Left.Encoded
+    | TakenUp.Encoded
+    | Decided.Encoded
+    | SaveAnswered.Encoded
+    | SaveFailed.Encoded
+    | SaveSignedOut.Encoded
+    | SaveAgain.Encoded
+    | SaveRefused.Encoded
+    | Settled.Encoded
+    | ViewArrived.Encoded
+    | MatchStarted.Encoded
+    | MatchEnded.Encoded
+    | ConfirmPressed.Encoded
+    | ConfirmDone.Encoded
+    | ConfirmMoved.Encoded
+    | ConfirmFailed.Encoded
+    | ConfirmStale.Encoded
+    | LeftOverNamed.Encoded
 }
 
 /** What the person is told, in the machine's own terms: said only when the thing it is about was really out. */
-export type Said = Data.TaggedEnum<{
+export const Said = S.TaggedUnion({
   /** A save did not get through: the rows are on the screen, not saved yet, and wait to be sent again. */
-  readonly NotSaved: {}
+  NotSaved: {},
   /** A save was not taken because nobody is signed in: the rows wait, and are sent after sign-in. */
-  readonly SignedOut: {}
+  SignedOut: {},
   /** The server refused a save: the rows it carried are on lines above the review, with `reason`. */
-  readonly Refused: { readonly reason: string }
+  Refused: { reason: S.String },
   /** Decisions were not applied (a column they rest on was matched again): each row shows what it now reads. */
-  readonly AcceptsTakenBack: { readonly accepts: ReadonlyArray<StaleAccept> }
+  AcceptsTakenBack: { accepts: S.Array(StaleAccept) },
   /** Rows sent while the review is not on screen were decided otherwise since: they are on lines there. */
-  readonly DecidedSince: { readonly rows: ReadonlyArray<string> }
+  DecidedSince: { rows: S.Array(S.String) },
   /**
    * Rows sent while the review is not on screen were not written, and what the server holds of each is, as far as this
    * tab can tell, an earlier decision of the person's or what a match left of one: they are on lines there, which say
    * what is saved and not who saved it.
    */
-  readonly SavedOtherwise: { readonly rows: ReadonlyArray<string> }
+  SavedOtherwise: { rows: S.Array(S.String) },
   /**
    * The person's decisions outlived a confirm of the import (it was confirmed, and opened again, before they were
    * sent): they were not part of it and are not sent into it.
    */
-  readonly Outlived: Named
-}>
-export const Said = Data.taggedEnum<Said>()
+  Outlived: Named.fields
+}).annotate({ description: "What a draft transition tells the person" })
+export type Said = typeof Said.Type
+export declare namespace Said {
+  export type NotSaved = Extract<Said, { readonly _tag: "NotSaved" }>
+  export namespace NotSaved {
+    export interface Encoded {
+      readonly _tag: "NotSaved"
+    }
+  }
+  export type SignedOut = Extract<Said, { readonly _tag: "SignedOut" }>
+  export namespace SignedOut {
+    export interface Encoded {
+      readonly _tag: "SignedOut"
+    }
+  }
+  export type Refused = Extract<Said, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly reason: string
+    }
+  }
+  export type AcceptsTakenBack = Extract<Said, { readonly _tag: "AcceptsTakenBack" }>
+  export namespace AcceptsTakenBack {
+    export interface Encoded {
+      readonly _tag: "AcceptsTakenBack"
+      readonly accepts: ReadonlyArray<StaleAccept.Encoded>
+    }
+  }
+  export type DecidedSince = Extract<Said, { readonly _tag: "DecidedSince" }>
+  export namespace DecidedSince {
+    export interface Encoded {
+      readonly _tag: "DecidedSince"
+      readonly rows: ReadonlyArray<string>
+    }
+  }
+  export type SavedOtherwise = Extract<Said, { readonly _tag: "SavedOtherwise" }>
+  export namespace SavedOtherwise {
+    export interface Encoded {
+      readonly _tag: "SavedOtherwise"
+      readonly rows: ReadonlyArray<string>
+    }
+  }
+  export type Outlived = Extract<Said, { readonly _tag: "Outlived" }>
+  export namespace Outlived {
+    export interface Encoded {
+      readonly _tag: "Outlived"
+      readonly rows: Named.Encoded["rows"]
+      readonly beside: Named.Encoded["beside"]
+      readonly theirs: Named.Encoded["theirs"]
+    }
+  }
+  export type Encoded =
+    | NotSaved.Encoded
+    | SignedOut.Encoded
+    | Refused.Encoded
+    | AcceptsTakenBack.Encoded
+    | DecidedSince.Encoded
+    | SavedOtherwise.Encoded
+    | Outlived.Encoded
+}
 
 /** What the transition asks of whoever runs it. */
-export type DraftEffect = Data.TaggedEnum<{
+export const DraftEffect = S.TaggedUnion({
   /**
    * Send these rows to the server, each made on the revision `madeOn` names and, where it waited, to be written over
    * what `over` names only; say how it went with `SaveAnswered`, `SaveFailed`, `SaveSignedOut` or `SaveRefused`, and
    * this id.
    */
-  readonly Send: { readonly id: number; readonly delta: DecisionDelta; readonly madeOn: MadeOn; readonly over: Several }
+  Send: { id: S.Int, delta: DecisionDelta, madeOn: RevisionByRow, over: SeveralRows },
   /** Tell the person. */
-  readonly Say: { readonly what: Said }
+  Say: { what: Said },
   /** Ask the server for the import again. */
-  readonly Ask: {}
+  Ask: {},
   /** The person's own save moved the draft on by one: put that into the view held, with no request. */
-  readonly Put: Picture
+  Put: Picture.fields,
   /** The decisions under the region changed: draw it again from what is shown now. `announce`: say it was elsewhere. */
-  readonly Restart: { readonly announce: boolean }
+  Restart: { announce: S.Boolean },
   /**
    * Confirm the import as the screen shows it: the picture of `revision`, with the person's rows the server has not
    * been sent. Sent once; say how it went with `ConfirmDone`, `ConfirmMoved`, `ConfirmStale` or `ConfirmFailed`, and
    * this id.
    */
-  readonly Confirm: {
-    readonly id: number
-    readonly revision: number
-    readonly madeOn: MadeOn
-    readonly delta: DecisionDelta
+  Confirm: { id: S.Int, delta: DecisionDelta, madeOn: RevisionByRow, revision: S.Int }
+}).annotate({ description: "Work a draft transition asks its caller to perform" })
+export type DraftEffect = typeof DraftEffect.Type
+export declare namespace DraftEffect {
+  export type Send = Extract<DraftEffect, { readonly _tag: "Send" }>
+  export namespace Send {
+    export interface Encoded {
+      readonly _tag: "Send"
+      readonly id: number
+      readonly delta: DecisionDelta.Encoded
+      readonly madeOn: MadeOn
+      readonly over: Readonly<Record<string, ReadonlyArray<O.Option<DecisionValue.Encoded>>>>
+    }
   }
-}>
-export const DraftEffect = Data.taggedEnum<DraftEffect>()
+  export type Say = Extract<DraftEffect, { readonly _tag: "Say" }>
+  export namespace Say {
+    export interface Encoded {
+      readonly _tag: "Say"
+      readonly what: Said.Encoded
+    }
+  }
+  export type Ask = Extract<DraftEffect, { readonly _tag: "Ask" }>
+  export namespace Ask {
+    export interface Encoded {
+      readonly _tag: "Ask"
+    }
+  }
+  export type Put = Extract<DraftEffect, { readonly _tag: "Put" }>
+  export namespace Put {
+    export interface Encoded {
+      readonly _tag: "Put"
+      readonly revision: number
+      readonly decisions: SavedDecisions.Encoded
+    }
+  }
+  export type Restart = Extract<DraftEffect, { readonly _tag: "Restart" }>
+  export namespace Restart {
+    export interface Encoded {
+      readonly _tag: "Restart"
+      readonly announce: boolean
+    }
+  }
+  export type Confirm = Extract<DraftEffect, { readonly _tag: "Confirm" }>
+  export namespace Confirm {
+    export interface Encoded {
+      readonly _tag: "Confirm"
+      readonly id: number
+      readonly delta: DecisionDelta.Encoded
+      readonly madeOn: MadeOn
+      readonly revision: number
+    }
+  }
+  export type Encoded = Send.Encoded | Say.Encoded | Ask.Encoded | Put.Encoded | Restart.Encoded | Confirm.Encoded
+}
 
 /** A transition's answer: the draft after it, and what to do. */
 export interface Stepped {

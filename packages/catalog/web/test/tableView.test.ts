@@ -8,6 +8,8 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
@@ -20,9 +22,11 @@ import {
   ShowChange,
   SortChange
 } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
-import type { ViewState } from "@inventory/catalog-web/TableViewState"
 import {
+  Patch,
+  Sort,
   ViewFilter,
+  ViewState,
   applyAll,
   overtaken,
   revert,
@@ -78,13 +82,13 @@ const records: ColumnCatalog = [
   )
 ]
 
-const opened: ViewState = { sorting: [], filters: [], visibility: { note: false }, search: "" }
-const before: ViewState = {
-  sorting: [{ id: "code", desc: false }],
+const opened = ViewState.make({ sorting: [], filters: [], visibility: { note: false }, search: "" })
+const before = ViewState.make({
+  sorting: [Sort.make({ id: "code", desc: false })],
   filters: [ViewFilter.make({ id: "code", value: "BRK-", variant: "text", operator: "iLike", filterId: "code-0" })],
   visibility: { note: false },
   search: ""
-}
+})
 const changes: ReadonlyArray<ViewChange> = [
   SortChange.make({ kind: "sort", column: "name", direction: "desc" }),
   FilterChange.make({ kind: "filter", column: "unit", operator: "inArray", values: ["Box"] }),
@@ -135,7 +139,7 @@ describe("applying an answer to a table's view", () => {
 
 describe("a search the assistant puts in the box", () => {
   it("is listed, and removing it gives the box back what it held before", () => {
-    const searching: ViewState = { ...before, search: "bracket" }
+    const searching = ViewState.make({ ...before, search: "bracket" })
     const search: ViewChange = SearchChange.make({ kind: "search", text: "steel brackets" })
     const after = applyAll({ state: searching, changes: [search], columns: records, opened })
     expect(after.state.search).toBe("steel brackets")
@@ -190,4 +194,19 @@ describe("taking a change back", () => {
     ])
     expect(kept.sorting).toEqual([{ id: "name", desc: false }])
   })
+})
+
+it("restores old filter patches with the same precedence and keeps an isBetween filter on the wire", () => {
+  const range = { id: "code", value: ["1", "3"], variant: "number", operator: "isBetween", filterId: "code-0" } as const
+  const column = { column: "code", columnFilters: [range] }
+  const decoded = S.decodeOption(Patch)(column)
+  expect(O.map(decoded, (patch) => S.encodeOption(Patch)(patch))).toEqual(O.some(O.some(column)))
+  expect(O.map(decoded, (patch) => revert(before, patch).filters)).toEqual(O.some([ViewFilter.make(range)]))
+  expect(O.map(S.decodeOption(Patch)({ ...column, filters: [] }), (patch) => revert(before, patch).filters)).toEqual(
+    O.some([])
+  )
+  expect(O.map(S.decodeOption(Patch)({ column: "code" }), (patch) => revert(before, patch).filters)).toEqual(O.some([]))
+  expect(O.map(S.decodeOption(Patch)({ columnFilters: [range] }), (patch) => revert(before, patch).filters)).toEqual(
+    O.some(before.filters)
+  )
 })

@@ -43,7 +43,7 @@ import {
   reviewStateAt,
   rowsNotSaved
 } from "../src/ReviewDraft.atoms.ts"
-import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []
@@ -94,15 +94,15 @@ const worldOn = (options: {
   readonly network: { readonly down: boolean }
   readonly reads: boolean
   readonly time: Layer.Layer<never>
-}): World => {
+}): Effect.Effect<World, never, Scope.Scope> => {
   const { id, network, reads, time } = options
   const saves: Array<Omit<SaveRequest, "madeOn">> = []
   const revision = { now: 10 }
   const stored: Record<string, SavedDecisions[string]> = {}
   const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
-  const registry = registryFor({
+  return registryOnTime({
     ...registryStart,
-    time: O.some(time),
+    time,
     endpoints: {
       imports: {
         get: () =>
@@ -121,58 +121,61 @@ const worldOn = (options: {
       }
     },
     idleTTL: O.some(120)
-  })
-  registry.set(importView(id), atRevision({ revision: 10 }))
-  return {
-    registry,
-    atRevision,
-    saves,
-    /** The Review step is drawn: what it mounts, and the region of the epoch it is drawn at. */
-    open: () => {
-      const stops = [
-        registry.mount(importViewShown(id)),
-        registry.mount(reviewLocal(id)),
-        registry.mount(followDraft(id)),
-        registry.mount(reviewStateAt(id)(registry.get(regionEpoch(id))))
-      ]
-      return () => {
-        for (const stop of stops) stop()
-        registry.mount(importView(id))
+  }).pipe(
+    Effect.map((registry) => {
+      registry.set(importView(id), atRevision({ revision: 10 }))
+      return {
+        registry,
+        atRevision,
+        saves,
+        /** The Review step is drawn: what it mounts, and the region of the epoch it is drawn at. */
+        open: () => {
+          const stops = [
+            registry.mount(importViewShown(id)),
+            registry.mount(reviewLocal(id)),
+            registry.mount(followDraft(id)),
+            registry.mount(reviewStateAt(id)(registry.get(regionEpoch(id))))
+          ]
+          return () => {
+            for (const stop of stops) stop()
+            registry.mount(importView(id))
+          }
+        },
+        /** The person leaves a row out, in the region. */
+        leaveOut: (rowId: string) =>
+          registry.set(
+            reviewState(id),
+            act({
+              columns: reviewColumns,
+              rows,
+              state: registry.get(reviewState(id)),
+              action: { type: "leaveOut" as const, rowIds: [rowId] },
+              recheck: O.none(),
+              fixable: () => false,
+              rejects: false
+            }).state
+          ),
+        /** The rows the region holds a decision for, and how many steps its Undo can take back. */
+        region: () => {
+          const state = registry.get(reviewState(id))
+          return [R.keys(saved(state)), state.undo.length] as const
+        },
+        give: (view: ImportView) => registry.set(importView(id), view),
+        happened: (event: DraftEvent) => registry.set(draftEvents(id), event),
+        /** Which region the draft is at: one more each time the region must start again. */
+        epoch: () => registry.get(regionEpoch(id))
       }
-    },
-    /** The person leaves a row out, in the region. */
-    leaveOut: (rowId: string) =>
-      registry.set(
-        reviewState(id),
-        act({
-          columns: reviewColumns,
-          rows,
-          state: registry.get(reviewState(id)),
-          action: { type: "leaveOut" as const, rowIds: [rowId] },
-          recheck: O.none(),
-          fixable: () => false,
-          rejects: false
-        }).state
-      ),
-    /** The rows the region holds a decision for, and how many steps its Undo can take back. */
-    region: () => {
-      const state = registry.get(reviewState(id))
-      return [R.keys(saved(state)), state.undo.length] as const
-    },
-    give: (view: ImportView) => registry.set(importView(id), view),
-    happened: (event: DraftEvent) => registry.set(draftEvents(id), event),
-    /** Which region the draft is at: one more each time the region must start again. */
-    epoch: () => registry.get(regionEpoch(id))
-  }
+    })
+  )
 }
 
-const world = (options: Omit<Parameters<typeof worldOn>[0], "time">): Effect.Effect<World> =>
-  Effect.map(testTime, (time) => worldOn({ ...options, time }))
+const world = (options: Omit<Parameters<typeof worldOn>[0], "time">): Effect.Effect<World, never, Scope.Scope> =>
+  Effect.flatMap(testTime, (time) => worldOn({ ...options, time }))
 
 describe("the region beside the draft", () => {
   it.effect(
     "starts again from what is shown when another person's row arrives, and says so once",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const id = importNo(41)
       const t = yield* world({ id, network: { down: false }, reads: false })
       t.open()
@@ -189,10 +192,10 @@ describe("the region beside the draft", () => {
       expect(page.said).toEqual(["Updated with what changed on another screen"])
 
       // The person's own match brings a new view too: the region follows it, and nothing is said of another screen.
-      t.happened(DraftEvent.MatchStarted())
+      t.happened(DraftEvent.cases.MatchStarted.make({}))
       t.give(t.atRevision({ revision: 13, decisions: { "row-5": out } }))
       yield* settle
-      t.happened(DraftEvent.MatchEnded())
+      t.happened(DraftEvent.cases.MatchEnded.make({}))
       expect([t.region()[0], page.said.length]).toEqual([["row-5"], 1])
     })
   )

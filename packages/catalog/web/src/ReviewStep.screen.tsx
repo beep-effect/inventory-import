@@ -42,11 +42,13 @@ import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/al
 import { Button } from "@inventory/ui/components/button"
 import { Spinner } from "@inventory/ui/components/spinner"
 
+import { catalogRuntime } from "./Catalog.runtime.ts"
 import type { HeldBack, LinePick } from "./Draft.state.ts"
 import { DraftEvent } from "./Draft.state.ts"
 import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
 import { matchColumn, suggestFixes } from "./Imports.atoms.ts"
 import {
+  ReviewLocal,
   confirmHeldBack,
   confirmingImport,
   dismissTakeBack,
@@ -67,7 +69,7 @@ import {
 import { acceptsWords } from "./ReviewDraft.atoms.ts"
 import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
 import { WhyFlagged } from "./internal/WhyFlagged.tsx"
-import { refCallback } from "./internal/browser.ts"
+import { refCallback, restoreReviewFocus } from "./internal/browser.ts"
 import { heldBackSentence, notImportedColumn, reviewStepWords } from "./internal/format.tsx"
 import { totalText } from "./internal/itemText.ts"
 import type { LineGroup } from "./internal/leftOver.ts"
@@ -192,13 +194,13 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   const match = (pick: { readonly field: Field; readonly column: number }, done: () => void) => {
     // True between a match made on this screen and the new view it returns, so the update is not announced as
     // someone else's.
-    happened(DraftEvent.MatchStarted())
+    happened(DraftEvent.cases.MatchStarted.make({}))
     press({
       registry,
       write: matchColumn,
       value: { id: view.id, field: pick.field, column: O.some(pick.column) },
       ended: (exit) => {
-        happened(DraftEvent.MatchEnded())
+        happened(DraftEvent.cases.MatchEnded.make({}))
         done()
         Exit.match(exit, {
           onSuccess: () => undefined,
@@ -216,7 +218,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
       value: view.id,
       ended: (exit) =>
         Exit.match(exit, {
-          onSuccess: (suggested) => setLocal((now) => ({ ...now, suggested: O.some(suggested) })),
+          onSuccess: (suggested) => setLocal((now) => ReviewLocal.make({ ...now, suggested: O.some(suggested) })),
           onFailure: (cause) => toastCause(cause, { lead: O.some("No suggestions were made.") })
         })
     })
@@ -230,7 +232,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   const notSaved = useAtomValue(rowsNotSaved(view.id))
   const takenBack = useAtomValue(takeBackLines(view.id))
   const dismiss = useAtomSet(dismissTakeBack(view.id))
-  const commit = () => happened(DraftEvent.ConfirmPressed())
+  const commit = () => happened(DraftEvent.cases.ConfirmPressed.make({}))
 
   if (O.isNone(worked) || O.isNone(recheckRead)) return <ReviewSkeleton title={`Review ${view.fileName}`} />
   const { current } = worked.value
@@ -336,10 +338,10 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
           <LinesAsking
             id={view.id}
             canDecide={props.canImport}
-            onSettle={(picks) => happened(DraftEvent.Settled({ picks }))}
+            onSettle={(picks) => happened(DraftEvent.cases.Settled.make({ picks }))}
           />
           <NotImportedYet why={heldBack} />
-          <NotSavedYet rows={notSaved} onSaveAgain={() => happened(DraftEvent.SaveAgain())} />
+          <NotSavedYet rows={notSaved} onSaveAgain={() => happened(DraftEvent.cases.SaveAgain.make({}))} />
           <MatchTakeBacks taken={takenBack} onDismiss={dismiss} />
           <ReaderWarnings table={table} />
         </>
@@ -460,12 +462,7 @@ const goThere = (found: O.Option<HTMLElement>): void => {
   go()
   // Pressed in the import's own confirm step, which gives the Import button its focus back once it has closed (after
   // this is drawn): that one move is taken back, so the person lands on the line.
-  const back = (event: FocusEvent): void => {
-    document.removeEventListener("focusin", back)
-    if (event.target instanceof HTMLElement && event.target.hasAttribute("data-import-button")) go()
-  }
-  document.addEventListener("focusin", back)
-  window.setTimeout(() => document.removeEventListener("focusin", back), 1000)
+  catalogRuntime().runFork(restoreReviewFocus(go))
 }
 
 const goToLine = refCallback(goThere)

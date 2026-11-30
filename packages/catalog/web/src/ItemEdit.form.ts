@@ -22,7 +22,7 @@ import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemField
 import type { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { readCount, readDate, readDecimal } from "@inventory/catalog-domain/Review/CellReading.rules"
@@ -87,7 +87,7 @@ export const activeAndDiscontinued =
   "A discontinued item cannot be active. Switch Active off, or clear the discontinued date."
 
 /** The name as typed, its spaces off, 1 to 120 characters. */
-export const NameField = fieldCodec(S.String)({
+const NameField = fieldCodec(S.String)({
   read: (text) => {
     const name = cellValue(text)
     return Str.isEmpty(name)
@@ -100,7 +100,7 @@ export const NameField = fieldCodec(S.String)({
 })
 
 /** The description as typed, its spaces off; none when the box is empty. */
-export const DescriptionField = fieldCodec(S.Option(S.String))({
+const DescriptionField = fieldCodec(S.Option(S.String))({
   read: (text) => {
     const description = cellValue(text)
     return description.length > maxDescriptionLength
@@ -111,31 +111,31 @@ export const DescriptionField = fieldCodec(S.Option(S.String))({
 })
 
 /** A cost typed as digits, read as the import reads a cell: the digits it holds. */
-export const CostField = fieldCodec(S.String)({
+const CostField = fieldCodec(UnitCost)({
   read: (text) => orSay(readDecimal(text), costUnread),
   show: identity
 })
 
 /** The quantity on hand: an empty box is refused, never read as 0. */
-export const QuantityField = fieldCodec(S.Finite)({
+const QuantityField = fieldCodec(S.Finite)({
   read: (text) => (isBlank(text) ? Result.fail(quantityEmpty) : orSay(readCount(text), quantityUnread)),
   show: (quantity) => `${quantity}`
 })
 
 /** The reorder point; none when the box is empty. */
-export const ReorderPointField = fieldCodec(S.Option(S.Finite))({
+const ReorderPointField = fieldCodec(S.Option(S.Finite))({
   read: emptyOr({ read: readCount, sentence: reorderUnread }),
   show: shownOrBlank
 })
 
 /** The day the item was first received; none when the box is empty. */
-export const FirstReceivedField = fieldCodec(S.Option(S.String))({
+const FirstReceivedField = fieldCodec(S.Option(S.String))({
   read: emptyOr({ read: readDate, sentence: receivedUnread }),
   show: shownOrBlank
 })
 
 /** The day the item was discontinued; none when the box is empty. */
-export const DiscontinuedField = fieldCodec(S.Option(S.String))({
+const DiscontinuedField = fieldCodec(S.Option(S.String))({
   read: emptyOr({ read: readDate, sentence: discontinuedUnread }),
   show: shownOrBlank
 })
@@ -214,36 +214,43 @@ const orNull = <A>(value: O.Option<A>): A | null => O.match(value, { onNone: () 
 export const ItemEditForm = ItemBoxes.pipe(
   S.decodeTo(
     EditedItem,
-    SchemaTransformation.transform({
-      decode: (read: ItemBoxes): EditedItem.Encoded => ({
-        name: read.name,
-        description: orNull(read.description),
-        category: read.category,
-        uom: read.uom,
-        unitCost: read.unitCost,
-        quantityOnHand: read.quantityOnHand,
-        reorderPoint: orNull(read.reorderPoint),
-        stocking: O.match(read.discontinuedOn, {
-          onNone: (): Stocking.Encoded => ({ kind: read.isActive ? "active" : "inactive" }),
-          onSome: (on): Stocking.Encoded => ({ kind: "discontinued", on })
+    SchemaTransformation.transformEffect({
+      decode: (read: ItemBoxes): Effect.Effect<EditedItem.Encoded> =>
+        Effect.succeed({
+          name: read.name,
+          description: orNull(read.description),
+          category: read.category,
+          uom: read.uom,
+          unitCost: costDigits(read.unitCost),
+          quantityOnHand: read.quantityOnHand,
+          reorderPoint: orNull(read.reorderPoint),
+          stocking: O.match(read.discontinuedOn, {
+            onNone: (): Stocking.Encoded => ({ kind: read.isActive ? "active" : "inactive" }),
+            onSome: (on): Stocking.Encoded => ({ kind: "discontinued", on })
+          }),
+          lotTracked: read.lotTracked,
+          firstReceivedOn: orNull(read.firstReceivedOn)
         }),
-        lotTracked: read.lotTracked,
-        firstReceivedOn: orNull(read.firstReceivedOn)
-      }),
-      encode: (edited: EditedItem.Encoded): ItemBoxes =>
-        ItemBoxes.make({
-          name: edited.name,
-          description: O.fromNullOr(edited.description),
-          category: edited.category,
-          uom: edited.uom,
-          unitCost: edited.unitCost,
-          quantityOnHand: edited.quantityOnHand,
-          reorderPoint: O.fromNullOr(edited.reorderPoint),
-          isActive: edited.stocking.kind === "active",
-          lotTracked: edited.lotTracked,
-          firstReceivedOn: O.fromNullOr(edited.firstReceivedOn),
-          discontinuedOn: edited.stocking.kind === "discontinued" ? O.some(edited.stocking.on) : O.none()
-        })
+      encode: (edited: EditedItem.Encoded) =>
+        S.decodeEffect(UnitCost)(edited.unitCost).pipe(
+          Effect.mapBoth({
+            onFailure: (error) => error.issue,
+            onSuccess: (unitCost) =>
+              ItemBoxes.make({
+                name: edited.name,
+                description: O.fromNullOr(edited.description),
+                category: edited.category,
+                uom: edited.uom,
+                unitCost,
+                quantityOnHand: edited.quantityOnHand,
+                reorderPoint: O.fromNullOr(edited.reorderPoint),
+                isActive: edited.stocking.kind === "active",
+                lotTracked: edited.lotTracked,
+                firstReceivedOn: O.fromNullOr(edited.firstReceivedOn),
+                discontinuedOn: edited.stocking.kind === "discontinued" ? O.some(edited.stocking.on) : O.none()
+              })
+          })
+        )
     })
   )
 )
@@ -277,7 +284,7 @@ export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded
       description: item.description,
       category: item.category,
       uom: item.uom,
-      unitCost: costDigits(item.unitCost),
+      unitCost: item.unitCost,
       quantityOnHand: item.quantityOnHand,
       reorderPoint: item.reorderPoint,
       isActive: isActive(item.stocking),

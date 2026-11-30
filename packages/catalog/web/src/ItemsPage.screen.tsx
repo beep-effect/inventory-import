@@ -62,6 +62,7 @@ import { VendoredTable } from "./internal/dataTable.adapter.ts"
 import { day, when } from "./internal/format.tsx"
 import { costOf, dimensionsText, vendorsText } from "./internal/itemText.ts"
 import { resultOf } from "./internal/result.ts"
+import { ViewState } from "./internal/view.ts"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and
 // words, switched off, so nothing moves when it arrives.
@@ -752,7 +753,7 @@ export function ItemsPage() {
         name="Items"
         columns={catalog}
         searchable
-        opened={{ sorting: [], filters: [], visibility: fits, search: "" }}
+        opened={ViewState.make({ sorting: [], filters: [], visibility: fits, search: "" })}
       />
     </DataTableToolbar>
   )

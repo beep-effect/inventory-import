@@ -269,7 +269,7 @@ const page: {
       confirmSent,
       onScreen: () => registry.get(draftOf(id)).onScreen,
       decide: (rowId: string) =>
-        registry.set(draftEvents(id), DraftEvent.Decided({ changes: { [rowId]: O.some(out) } })),
+        registry.set(draftEvents(id), DraftEvent.cases.Decided.make({ changes: { [rowId]: O.some(out) } })),
       /** The rows of every save sent, in order. */
       sent: () => A.map(saves, (save) => R.keys(save.payload.set))
     }
@@ -334,8 +334,8 @@ describe("the review while who is signed in is asked again", () => {
       const id = importNo(92)
       const t = yield* askedAgain(id)
       t.decide("row-7")
-      t.registry.set(draftEvents(id), DraftEvent.SaveAgain())
-      t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
+      t.registry.set(draftEvents(id), DraftEvent.cases.SaveAgain.make({}))
+      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
       yield* idleSweep
       yield* t.session.answer(marcus)
       yield* idleSweep
@@ -396,7 +396,7 @@ describe("the review while who is signed in is asked again", () => {
       yield* openReview(t)
       t.registry.refresh(t.session.signedIn)
       yield* sessionAsked({ page: t, times: 1 })
-      t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
+      t.registry.set(draftEvents(id), DraftEvent.cases.ConfirmPressed.make({}))
       yield* idleSweep
       expect([t.registry.get(t.session.asked), t.commits]).toEqual([true, []])
       yield* t.session.answer(dana)

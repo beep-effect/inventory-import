@@ -8,6 +8,9 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as Logger from "effect/Logger"
+import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import * as React from "react"
@@ -16,6 +19,7 @@ import { vi } from "vitest"
 
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
 import { loadChunk } from "@inventory/client/Chunk"
+import { installPageRuntime, pageRuntime } from "@inventory/client/PageRuntime"
 
 // The page's window, as far as the Reload button reaches: every reload it is asked for is kept.
 const page = vi.hoisted(() => {
@@ -53,18 +57,32 @@ describe("a lazy screen", () => {
 
   it.live(
     "draws the newer-version words and the Reload button where its chunk did not load, and never reloads",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const Screen = lazyScreen(
         loadChunk(() =>
           failing(new DOMException("Failed to fetch dynamically imported module", "NetworkError")).arrayBuffer()
         ).pipe(Effect.as(MatchStand))
       )
+      const warnings: Array<unknown> = []
+      const previous = pageRuntime()
+      const runtime = ManagedRuntime.make(
+        Logger.layer([
+          Logger.make(({ logLevel, message }) => {
+            if (logLevel === "Warn") warnings.push(message)
+          })
+        ])
+      )
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => installPageRuntime(previous)).pipe(Effect.andThen(runtime.disposeEffect))
+      )
+      installPageRuntime(runtime)
       const html = yield* drawn(Screen)
       expect(Str.includes("A newer version is out")(html)).toBe(true)
       expect(Str.includes("Reload to carry on.")(html)).toBe(true)
       expect(html).toMatch(/<button[^>]*>Reload<\/button>/)
       expect(Str.includes("Match the columns")(html)).toBe(false)
       expect(page.reloads).toEqual([])
+      expect(warnings).toEqual([["A screen's code did not load"]])
     })
   )
 })

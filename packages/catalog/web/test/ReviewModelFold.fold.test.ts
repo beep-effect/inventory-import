@@ -221,97 +221,103 @@ const patchesFor = (input: {
 }): Unit => {
   const byId = R.fromEntries(A.map(input.views, (view) => [view.row.id, view] as const))
   const decisionOf = (row: string): O.Option<ReviewDecision> => HashMap.get(input.decisions, row)
-  const order: Array<string> = []
-  let patches: Readonly<Record<string, Patch>> = {}
-  const set = (row: string, patch: Patch): void => {
-    if (!R.has(patches, row)) order.push(row)
-    patches = R.set(patches, row, patch)
-  }
-  const accept = (view: RowView): void => {
-    if (view.status !== "needs") return
+  const accept = (view: RowView): O.Option<Patch> =>
     O.map(
-      O.flatMap(view.problem, (problem) => problem.fix),
-      (fix) => {
-        const lift = A.some(view.row.applied, (applied) => applied.column === fix.column)
-        set(view.row.id, Patch.cases.accept.make({ kind: "accept", column: fix.column, lift }))
-      }
+      O.flatMap(
+        O.liftPredicate(view, (view) => view.status === "needs"),
+        (view) => O.flatMap(view.problem, (problem) => problem.fix)
+      ),
+      (fix) =>
+        Patch.cases.accept.make({
+          kind: "accept",
+          column: fix.column,
+          lift: A.some(view.row.applied, (applied) => applied.column === fix.column)
+        })
     )
-  }
-  const each = (rows: ReadonlyArray<string>, f: (view: RowView) => void): void => {
-    for (const row of rows) O.map(R.get(byId, row), f)
-  }
+  const each = (rows: ReadonlyArray<string>, patchOf: (view: RowView) => O.Option<Patch>): Unit =>
+    A.getSomes(A.map(rows, (row) => O.map(O.flatMap(R.get(byId, row), patchOf), (patch): Written => ({ row, patch }))))
+  const groupRows = (group: {
+    readonly rowIds: ReadonlyArray<string>
+    readonly except: ReadonlyArray<string> | undefined
+  }) =>
+    A.filter(group.rowIds, (row) => !O.exists(O.fromUndefinedOr(group.except), (excluded) => A.contains(excluded, row)))
+  const waiting = waitingGroups({ kind: O.none(), views: input.views })
   const leaving = Patch.cases.leaveOut.make({ kind: "leaveOut" })
-  Action.match(input.action, {
-    undo: () => undefined,
-    redo: () => undefined,
+  const candidates = Action.match(input.action, {
+    undo: (): Unit => A.empty(),
+    redo: (): Unit => A.empty(),
     accept: ({ rowIds }) => each(rowIds, accept),
     acceptGroup: ({ groupId, except }) =>
-      O.map(
-        A.findFirst(waitingGroups({ kind: O.none(), views: input.views }), (group) => group.id === groupId),
-        (group) =>
-          each(
-            A.filter(
-              group.rowIds,
-              (row) => !O.exists(O.fromUndefinedOr(except), (excluded) => A.contains(excluded, row))
-            ),
-            accept
-          )
+      O.match(
+        A.findFirst(waiting, (group) => group.id === groupId),
+        {
+          onNone: A.empty,
+          onSome: (group) => each(groupRows({ rowIds: group.rowIds, except }), accept)
+        }
       ),
     chooseGroup: ({ groupId, value, except }) =>
-      O.map(
-        A.findFirst(waitingGroups({ kind: O.none(), views: input.views }), (group) => group.id === groupId),
-        (group) =>
-          each(
-            A.filter(
-              group.rowIds,
-              (row) => !O.exists(O.fromUndefinedOr(except), (excluded) => A.contains(excluded, row))
-            ),
-            (view) => {
+      O.match(
+        A.findFirst(waiting, (group) => group.id === groupId),
+        {
+          onNone: A.empty,
+          onSome: (group) =>
+            each(groupRows({ rowIds: group.rowIds, except }), (view) => {
               const fix = O.flatMap(view.problem, (problem) => problem.fix)
               if (O.exists(fix, (fix) => value === fix.to)) return accept(view)
               const column = O.match(fix, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
-              set(view.row.id, typedIn(column, value))
-            }
-          )
+              return O.some(typedIn(column, value))
+            })
+        }
       ),
     keep: ({ rowId }) =>
-      each([rowId], (view) => {
-        if (view.status !== "needs") return
-        O.map(
-          O.flatMap(view.problem, (problem) => problem.rivals),
-          // The kept row's decision alone: nothing is written on a rival, which `review` leaves out by rule.
-          () => set(rowId, Patch.cases.keep.make({ kind: "keep" }))
-        )
-      }),
+      each([rowId], (view) =>
+        view.status === "needs"
+          ? O.map(
+              O.flatMap(view.problem, (problem) => problem.rivals),
+              () => Patch.cases.keep.make({ kind: "keep" })
+            )
+          : O.none()
+      ),
     leaveOut: ({ rowIds }) =>
-      each(rowIds, (view) => {
-        if (view.status === "out" || view.status === "stored" || view.status === "cannot") return
-        set(view.row.id, leaving)
-      }),
+      each(rowIds, (view) =>
+        O.liftPredicate(leaving, () => view.status !== "out" && view.status !== "stored" && view.status !== "cannot")
+      ),
     putBack: ({ rowId }) =>
-      O.map(decisionOf(rowId), (decision) => {
-        if (isLeftOut(decision.place)) set(rowId, Patch.cases.putBack.make({ kind: "putBack" }))
-      }),
+      O.toArray(
+        O.map(
+          O.filter(decisionOf(rowId), (decision) => isLeftOut(decision.place)),
+          () => ({
+            row: rowId,
+            patch: Patch.cases.putBack.make({ kind: "putBack" })
+          })
+        )
+      ),
     edit: ({ rowId, column, value }) =>
-      each([rowId], (view) => {
-        if (view.status === "stored" || view.status === "cannot") return
-        set(rowId, typedIn(column, value))
-      }),
+      each([rowId], (view) =>
+        view.status === "stored" || view.status === "cannot" ? O.none() : O.some(typedIn(column, value))
+      ),
     revert: ({ rowId, column }) =>
-      each([rowId], (view) => {
-        O.map(R.get(view.marks, column), (mark) => {
-          if (mark.by === "you" || view.status === "stored") return
-          set(rowId, Patch.cases.revert.make({ kind: "revert", column }))
-        })
-      }),
+      each([rowId], (view) =>
+        O.map(
+          O.filter(R.get(view.marks, column), (mark) => mark.by !== "you" && view.status !== "stored"),
+          () => Patch.cases.revert.make({ kind: "revert", column })
+        )
+      ),
     revertGroup: ({ groupId }) =>
-      O.map(
+      O.match(
         A.findFirst(appliedGroups(input.views), (group) => group.id === groupId),
-        (group) => {
-          for (const row of group.rowIds) set(row, Patch.cases.revert.make({ kind: "revert", column: group.column }))
+        {
+          onNone: A.empty,
+          onSome: (group) =>
+            A.map(group.rowIds, (row) => ({
+              row,
+              patch: Patch.cases.revert.make({ kind: "revert", column: group.column })
+            }))
         }
       )
   })
+  const order = A.dedupe(A.map(candidates, (entry) => entry.row))
+  const patches = R.fromEntries(A.map(candidates, ({ row, patch }) => [row, patch] as const))
   return A.getSomes(A.map(order, (row) => O.map(R.get(patches, row), (patch): Written => ({ row, patch }))))
 }
 

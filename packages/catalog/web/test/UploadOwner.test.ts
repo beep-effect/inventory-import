@@ -26,16 +26,24 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
+import { throwInTest } from "@beep/test-throw"
+
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
+import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
-import { UploadEnd, startUpload, uploadState } from "@inventory/catalog-web/Upload"
+import { importTable, openWorkbook } from "@inventory/catalog-web/Imports"
+import { UploadEnd, cancelUpload, startUpload, uploadState } from "@inventory/catalog-web/Upload"
 import { UploadState } from "@inventory/catalog-web/UploadMachine"
 import { makeApi } from "@inventory/client/ApiRuntime"
 import { ChunkNotLoaded } from "@inventory/client/Chunk"
@@ -45,8 +53,8 @@ import { settle, testTime } from "@inventory/client/TestWorld"
 import { leavingApp } from "@inventory/ui/Route"
 
 import type { PlainHead } from "../src/internal/protocol.ts"
-import { ReadMessage, ReaderCause } from "../src/internal/protocol.ts"
-import { catalogClientWith, catalogLayer, importId, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { ReadMessage, ReaderCause, StagedRows, WorkbookDetails } from "../src/internal/protocol.ts"
+import { catalogClientWith, catalogLayer, importId, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
 // The browser: its window, the reader's worker (the test says what it has read), and what is asked of the server as the
@@ -56,17 +64,22 @@ const browser = vi.hoisted(() => {
     readonly onmessage: ((event: { readonly data: unknown }) => void) | null
     readonly onerror: unknown
     readonly ended: MutableRef.MutableRef<boolean>
+    readonly terminations: MutableRef.MutableRef<number>
   }> = []
   const asked: Array<O.Option<string>> = []
+  const failToPost = { current: false }
   class Reader {
     readonly onmessage: ((event: { readonly data: unknown }) => void) | null = null
     readonly onerror: unknown = null
     readonly ended = MutableRef.make(false)
+    readonly terminations = MutableRef.make(0)
     postMessage() {
       readers.push(this)
+      if (failToPost.current) throwInTest(new Error("The worker could not receive its request"))
     }
     terminate() {
       this.ended.current = true
+      this.terminations.current += 1
     }
   }
   Object.assign(globalThis, {
@@ -77,7 +90,14 @@ const browser = vi.hoisted(() => {
       history: { pushState: () => undefined, replaceState: () => undefined }
     })
   })
-  return { readers, asked, said: Array<string>(), described: Array<O.Option<string>>(), lines: Array<string>() }
+  return {
+    readers,
+    failToPost,
+    asked,
+    said: Array<string>(),
+    described: Array<O.Option<string>>(),
+    lines: Array<string>()
+  }
 })
 
 /** The page's log, as lines of text: the runtime the upload runs on writes here instead of the console. */
@@ -123,11 +143,12 @@ const head = {
  * the server answers the upload's delete only once the test lets `deleted` go.
  */
 const worldWith = (holdDelete: boolean) =>
-  Effect.map(testTime, (time) => {
+  Effect.flatMap(testTime, (time) => {
     const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
     const sent: Array<string> = []
     const finished = Deferred.makeUnsafe<Result.Result<ImportView, FileProblem>>()
-    const deleted = Deferred.makeUnsafe<void>()
+    const deleted = Deferred.makeUnsafe<void, FileProblem>()
+    const discarded: Array<typeof uploadId> = []
     if (!holdDelete) Deferred.doneUnsafe(deleted, Exit.void)
     // Whether each request was handed the page's registry: without it the API's client names no member.
     const named: Array<boolean> = []
@@ -147,65 +168,87 @@ const worldWith = (holdDelete: boolean) =>
             sent.push("finish")
             return Deferred.await(finished)
           }),
-        discardUpload: () =>
+        discardUpload: ({ params }) =>
           Effect.suspend(() => {
             sent.push("discard")
+            discarded.push(params.id)
             return Effect.as(Deferred.await(deleted), uploadDiscard(true))
           })
       }
     })
-    const registry = registryFor({
+    return registryOnTime({
       ...registryStart,
-      time: O.some(time),
+      time,
       endpoints: client,
       signedIn: O.some(session.signedIn),
       asked: O.some(session.asked)
-    })
-    configureCatalog({
-      ...makeApi(ManagedRuntime.make(Layer.mergeAll(catalogLayer(client), recorded, time)), CatalogClient),
-      runtime: ManagedRuntime.make(time),
-      apiPrefix: "/api/v1",
-      model: O.none()
-    })
-    browser.said.length = 0
-    browser.described.length = 0
-    browser.asked.length = 0
-    const ended: Array<UploadEnd> = []
-    registry.mount(startUpload)
-    registry.set(startUpload, { sheet: O.none(), file: new File(["a"], "items.csv"), onEnd: (end) => ended.push(end) })
-    const requiredEntry1 = A.get(browser.readers, browser.readers.length - 1)
-    assertTrue(O.isSome(requiredEntry1), "expected browser.readers[browser.readers.length - 1]")
-    const reader = requiredEntry1.value
-    const says = (message: ReadMessage) => reader.onmessage?.({ data: message })
-    /** The file's head is read: the upload begins. */
-    const begin = () => says(ReadMessage.Head({ head, chunkSizes: [1, 1], workbook: null }))
-    const chunk = (seq: number) => says(ReadMessage.Chunk({ seq, rows: [] }))
-    /** She picks her other organization, and the session answers it. */
-    const switchOrganization = Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      session.choose("org_northline")
-      registry.refresh(session.signedIn)
-      yield* settle
-      yield* session.answer(
-        memberOf({ ...memberStart, id: "mem_dana_northline", organization: "org_northline", account: "mem_dana" })
-      )
-      yield* settle
-    })
-    const state = () => registry.get(uploadState)
-    return {
-      session,
-      registry,
-      sent,
-      named,
-      ended,
-      reader,
-      says,
-      begin,
-      chunk,
-      switchOrganization,
-      state,
-      finished,
-      deleted
-    }
+    }).pipe(
+      Effect.flatMap((registry) => {
+        const api = ManagedRuntime.make(Layer.mergeAll(catalogLayer(client), recorded, time))
+        const runtime = ManagedRuntime.make(time)
+        return Effect.addFinalizer(() => runtime.disposeEffect.pipe(Effect.andThen(api.disposeEffect))).pipe(
+          Effect.map(() => {
+            configureCatalog({
+              ...makeApi(api, CatalogClient),
+              runtime,
+              apiPrefix: "/api/v1",
+              model: O.none()
+            })
+            browser.said.length = 0
+            browser.described.length = 0
+            browser.asked.length = 0
+            const ended: Array<UploadEnd> = []
+            registry.mount(startUpload)
+            const file = new File(["a"], "items.csv")
+            registry.set(startUpload, {
+              sheet: O.none(),
+              file,
+              onEnd: (end) => ended.push(end)
+            })
+            const requiredEntry1 = A.get(browser.readers, browser.readers.length - 1)
+            assertTrue(O.isSome(requiredEntry1), "expected browser.readers[browser.readers.length - 1]")
+            const reader = requiredEntry1.value
+            const says = (message: ReadMessage) => reader.onmessage?.({ data: message })
+            /** The file's head is read: the upload begins. */
+            const begin = () => says(ReadMessage.Head({ head, chunkSizes: [1, 1], workbook: null }))
+            const chunk = (seq: number) => says(ReadMessage.Chunk({ seq, rows: [] }))
+            /** She picks her other organization, and the session answers it. */
+            const switchOrganization = Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+              session.choose("org_northline")
+              registry.refresh(session.signedIn)
+              yield* settle
+              yield* session.answer(
+                memberOf({
+                  ...memberStart,
+                  id: "mem_dana_northline",
+                  organization: "org_northline",
+                  account: "mem_dana"
+                })
+              )
+              yield* settle
+            })
+            const state = () => registry.get(uploadState)
+            return {
+              session,
+              registry,
+              file,
+              sent,
+              named,
+              ended,
+              reader,
+              says,
+              begin,
+              chunk,
+              switchOrganization,
+              state,
+              finished,
+              deleted,
+              discarded
+            }
+          })
+        )
+      })
+    )
   })
 
 const world = worldWith(false)
@@ -213,7 +256,7 @@ const world = worldWith(false)
 describe("an upload", () => {
   it.effect(
     "sends each request with the page's registry, so the API's client names the member its page is for",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       t.begin()
       yield* settle
@@ -229,7 +272,7 @@ describe("an upload", () => {
 
   it.effect(
     "waits while who is signed in is asked again, and goes on once it is the member who started it",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       t.begin()
       yield* settle
@@ -248,7 +291,7 @@ describe("an upload", () => {
 
   it.effect(
     "is not sent as anybody else: the page is left, and nothing more of it goes",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       t.begin()
       yield* settle
@@ -268,7 +311,7 @@ describe("an upload", () => {
 
   it.effect(
     "is deleted on the server when the person closes the page in the middle of it",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       t.begin()
       yield* settle
@@ -282,7 +325,7 @@ describe("an upload", () => {
 
   it.effect(
     "is stopped and said in another organization the person switches to, its file kept where it was chosen",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       t.begin()
       yield* settle
@@ -304,7 +347,7 @@ describe("an upload", () => {
 
   it.effect(
     "that was being prepared says where its import went, and puts nothing of it in the other organization",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       t.begin()
       yield* settle
@@ -329,7 +372,7 @@ describe("an upload", () => {
 
   it.effect(
     "that failed says so to whoever started it, and nothing in another organization",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       t.says(ReadMessage.Crashed({ message: '"items.csv" could not be read.', cause: [] }))
       yield* settle
@@ -346,7 +389,7 @@ const ended = (fiber: Fiber.Fiber<unknown, unknown>): boolean => O.isSome(O.from
 describe("an upload, when the person presses another organization", () => {
   it.effect(
     "still sending: is stopped and what reached the server deleted, as her, before the switch is sent",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       t.begin()
       yield* settle
@@ -368,7 +411,7 @@ describe("an upload, when the person presses another organization", () => {
 
   it.effect(
     "still sending, with the server slow to delete: the switch waits for the delete's answer before it is sent",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* worldWith(true)
       t.begin()
       yield* settle
@@ -386,7 +429,7 @@ describe("an upload, when the person presses another organization", () => {
 
   it.effect(
     "being prepared: the switch waits for its answer, and a refusal is said with its own reason",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       t.begin()
       yield* settle
@@ -415,7 +458,7 @@ describe("an upload, when the person presses another organization", () => {
 
   it.effect(
     "being prepared and arrived: said as listed in the organization it was chosen in, and not opened",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       t.begin()
       yield* settle
@@ -444,13 +487,13 @@ const logged = <A, E>(run: Effect.Effect<A, E>) =>
 
 /** The worker stopping, as the browser tells the page: `worker.onerror` with the event it fires. */
 const stops = (stop: { readonly reader: { readonly onerror: unknown }; readonly event: Event }) => {
-  if (typeof stop.reader.onerror === "function") stop.reader.onerror(stop.event)
+  if (P.isFunction(stop.reader.onerror)) stop.reader.onerror(stop.event)
 }
 
 describe("an upload whose reader failed", () => {
   it.effect(
     "crashed: the page writes the crash's whole cause once, with its stack, and says the reader's sentence",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const t = yield* world
       const crash = yield* S.encodeEffect(ReaderCause)(
         Cause.die(new DOMException("The reader broke on a cell", "InvalidStateError"))
@@ -476,7 +519,7 @@ describe("an upload whose reader failed", () => {
 
   it.effect(
     "stopped with an error: one record of it, with the line it names",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       const stopped = Object.assign(new Event("error"), {
         message: "Uncaught TypeError: a cell was not text",
@@ -495,7 +538,7 @@ describe("an upload whose reader failed", () => {
 
   it.effect(
     "its code did not load: a newer version is out, said with Reload, the file kept, and no error line",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       // A worker whose script the browser could not load fires an error with no message.
       const lines = yield* logged(
@@ -510,7 +553,7 @@ describe("an upload whose reader failed", () => {
 
   it.effect(
     "a chunk of its code did not load: the same, from the worker's own word",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const t = yield* world
       const error = yield* S.encodeEffect(ChunkNotLoaded)(
         ChunkNotLoaded.make({ cause: new DOMException("Failed to fetch dynamically imported module", "NetworkError") })
@@ -523,7 +566,7 @@ describe("an upload whose reader failed", () => {
 
   it.effect(
     "the file moved on disk: said in its own words, and not kept to continue",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const t = yield* world
       const error = yield* S.encodeEffect(FileMoved)(
         FileMoved.make({ cause: new DOMException("The requested file could not be read", "NotReadableError") })
@@ -541,3 +584,137 @@ describe("an upload whose reader failed", () => {
     })
   )
 })
+
+describe("Cancel upload", () => {
+  it.effect(
+    "stops the worker and waits for the server to delete this upload before announcing success",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* worldWith(true)
+      t.begin()
+      yield* settle
+      expect(UploadState.guards.Saving(t.state())).toBe(true)
+      t.registry.set(cancelUpload, undefined)
+      yield* settle
+      expect(UploadState.guards.Cancelling(t.state())).toBe(true)
+      expect(t.reader.terminations.current).toBe(1)
+      expect(t.discarded).toEqual([uploadId])
+      expect(browser.said).toEqual([])
+      yield* Deferred.succeed(t.deleted, undefined)
+      yield* settle
+      expect(UploadState.guards.Idle(t.state())).toBe(true)
+      expect(browser.said).toEqual(["Cancelled. Nothing from items.csv was saved."])
+    })
+  )
+
+  it.effect(
+    "reports a failed deletion and lets the person choose another file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* worldWith(true)
+      t.begin()
+      yield* settle
+      t.registry.set(cancelUpload, undefined)
+      yield* settle
+      yield* Deferred.fail(
+        t.deleted,
+        FileProblem.make({
+          kind: "unreadable",
+          fileName: "items.csv",
+          problem: "The upload is unavailable.",
+          todo: "Try again."
+        })
+      )
+      yield* settle
+      expect(t.discarded).toEqual([uploadId])
+      expect(UploadState.guards.Idle(t.state())).toBe(true)
+      expect(browser.said).toEqual([
+        "Cancelled, but the server could not be reached to delete what arrived. It is never imported and is deleted within the hour."
+      ])
+    })
+  )
+
+  it.effect(
+    "leaves the preparing request in flight if Cancel is pressed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* worldWith(true)
+      t.begin()
+      t.chunk(0)
+      t.chunk(1)
+      t.says(ReadMessage.Done())
+      yield* settle
+      expect(UploadState.guards.Preparing(t.state())).toBe(true)
+      t.registry.set(cancelUpload, undefined)
+      yield* settle
+      expect(UploadState.guards.Preparing(t.state())).toBe(true)
+      expect(t.discarded).toEqual([])
+      yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ revision: 1 })))
+      yield* settle
+      expect(A.map(t.ended, UploadEnd.$is("Arrived"))).toEqual([true])
+    })
+  )
+})
+
+it.effect(
+  "terminates the constructed reader exactly once if its first postMessage throws",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        browser.failToPost.current = false
+      })
+    )
+    browser.failToPost.current = true
+    const t = yield* world
+    yield* settle
+    expect(t.reader.terminations.current).toBe(1)
+    expect(UploadState.guards.Failed(t.state())).toBe(true)
+  })
+)
+
+it.effect(
+  "assembles out-of-order staged chunks by sequence, skipping empty chunks and missing slots",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+    const t = yield* world
+    const first = StagedRow.make({ rowNumber: 2, cells: [] })
+    const last = StagedRow.make({ rowNumber: 4, cells: [] })
+    const firstWire = yield* S.encodeEffect(StagedRows)([first])
+    const lastWire = yield* S.encodeEffect(StagedRows)([last])
+    t.says(ReadMessage.Head({ head, chunkSizes: [1, 0, 0, 1], workbook: null }))
+    t.says(ReadMessage.Chunk({ seq: 3, rows: lastWire }))
+    t.says(ReadMessage.Chunk({ seq: 1, rows: [] }))
+    t.says(ReadMessage.Chunk({ seq: 0, rows: firstWire }))
+    t.says(ReadMessage.Done())
+    yield* settle
+    yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ revision: 1 })))
+    yield* settle
+    const staged = AsyncResult.value(t.registry.get(importTable(uploadId)))
+    expect(O.map(staged, (table) => table.rows)).toEqual(O.some([first, last]))
+  })
+)
+
+it.effect(
+  "keeps the original file and all sheet metadata when a workbook arrives",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+    const t = yield* world
+    const workbook = WorkbookDetails.make({
+      sheets: [SheetSummary.make({ name: "Items", position: 1, visibility: "visible", rowCount: 1 })],
+      chosen: SheetChoice.make({
+        name: "Items",
+        position: 1,
+        sheetCount: 1,
+        reason: "chosenByPerson",
+        explanation: "Chosen sheet"
+      })
+    })
+    const wire = yield* S.encodeEffect(WorkbookDetails)(workbook)
+    t.says(ReadMessage.Head({ head: { ...head, kind: "xlsx", sheet: "Items" }, chunkSizes: [1], workbook: wire }))
+    t.chunk(0)
+    t.says(ReadMessage.Done())
+    yield* settle
+    yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ revision: 1 })))
+    yield* settle
+    const held = t.registry.get(openWorkbook(uploadId))
+    assertTrue(O.isSome(held), "Expected the uploaded workbook")
+    expect(held.value.file).toBe(t.file)
+    expect(held.value.sheets).toEqual(workbook.sheets)
+    expect(held.value.chosen).toEqual(workbook.chosen)
+  })
+)

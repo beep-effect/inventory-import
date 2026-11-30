@@ -7,6 +7,8 @@
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Clock from "effect/Clock"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as Match from "effect/Match"
@@ -16,7 +18,6 @@ import * as S from "effect/Schema"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { stageTable, stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
@@ -24,25 +25,15 @@ import { ChunkNotLoaded } from "@inventory/client/Chunk"
 import { FileMoved } from "@inventory/client/File"
 import { stringify } from "@inventory/ui/Json"
 
-import { ReadMessage, ReadRequest, ReaderCause } from "./protocol.ts"
+import { ReadMessage, ReadRequest, ReaderCause, StagedRows } from "./protocol.ts"
 import type { ReadProgress } from "./spreadsheet/read.ts"
 import { readSpreadsheet } from "./spreadsheet/read.ts"
 
 const post = (message: ReadMessage) => self.postMessage(message)
 
-// An Option loses its prototype in the copy between threads (protocol.ts), so a chunk crosses in the form the wire
-// carries, and the page decodes it with the same schema.
-// Keep head-bound validation at its existing staging/server boundaries and preserve their refusal words.
-const encodeHead = S.encodeOption(StagedHead, { disableChecks: true })
-const encodeChunk = S.encodeOption(S.Array(StagedRow))
-
 /** What the person reads when the reader itself failed: a sentence about the page, not a problem with the file. */
 const crashedSentence = (fileName: string) =>
   `"${fileName}" could not be read. Try again, and reload the page if it keeps happening.`
-
-const encodeCause = S.encodeOption(ReaderCause)
-const encodeMoved = S.encodeOption(FileMoved)
-const encodeOutdated = S.encodeOption(ChunkNotLoaded)
 
 /**
  * The reader failed: its whole cause crosses to the page, every reason with its stack, where it is written to the log
@@ -52,7 +43,7 @@ const crash = ({ cause, fileName }: { readonly fileName: string; readonly cause:
   post(
     ReadMessage.Crashed({
       message: crashedSentence(fileName),
-      cause: O.match(encodeCause(cause), { onNone: () => [], onSome: identity })
+      cause: O.match(S.encodeOption(ReaderCause)(cause), { onNone: () => [], onSome: identity })
     })
   )
 
@@ -65,13 +56,14 @@ const refuse = (problem: FileProblem) =>
   )
 
 /** At most one progress message every 50 ms: the page redraws on each. */
-const throttle = (send: (message: ReadMessage) => void) => {
-  let last = -Infinity
+const progressWindow = Duration.toNanosUnsafe(Duration.millis(50))
+export const throttleProgress = (sample: () => bigint) => {
+  let last = O.none<bigint>()
   return (progress: ReadProgress) => {
-    const now = performance.now()
-    if (now - last < 50 && !progress.exact) return
-    last = now
-    send(ReadMessage.Progress(progress))
+    const now = sample()
+    if (!progress.exact && O.exists(last, (previous) => now - previous < progressWindow)) return
+    last = O.some(now)
+    post(ReadMessage.Progress(progress))
   }
 }
 
@@ -87,8 +79,12 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
   // Keep the staging refusals above ahead of encoding, as for chunks below.
   // The complete head crosses in its schema's encoded form, just as the chunks do. Rows the reader made always encode:
   // a head or a chunk that does not is the reader's own failure, not the file's, and crashes with its stack.
-  const head = yield* encodeHead(StagedHead.make(stagedHead, { disableChecks: true })).pipe(Effect.fromOption)
-  const chunks = yield* O.all(A.map(uploadChunks({ rows }), (chunk) => encodeChunk(chunk))).pipe(Effect.fromOption)
+  const head = yield* S.encodeOption(StagedHead, { disableChecks: true })(
+    StagedHead.make(stagedHead, { disableChecks: true })
+  ).pipe(Effect.fromOption)
+  const chunks = yield* O.all(A.map(uploadChunks({ rows }), (chunk) => S.encodeOption(StagedRows)(chunk))).pipe(
+    Effect.fromOption
+  )
   // The server refuses a chunk or a head over this size with the same words; saying it here sends nothing.
   if (stringify(head).length > maxChunkChars) {
     return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "headings" }))
@@ -114,27 +110,29 @@ const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.
  * Reads the file and tells the page how it went. What is the file's (its problem, a move on disk) and a chunk of the
  * reader's code that did not load are each their own message; anything else is the reader's crash.
  */
-const read = ({ file, sheet }: ReadRequest) =>
-  readSpreadsheet({ file, sheet, onProgress: throttle(post) }).pipe(
+const read = Effect.fnUntraced(function* ({ file, sheet }: ReadRequest): Effect.fn.Return<void> {
+  const clock = yield* Clock.Clock
+  yield* readSpreadsheet({ file, sheet, onProgress: throttleProgress(() => clock.monotonicTimeNanosUnsafe()) }).pipe(
     Effect.flatMap(staged),
     Effect.catchTags({
       FileProblem: (problem) => Effect.sync(() => refuse(problem)),
       FileMoved: (moved) =>
         Effect.sync(() =>
-          O.match(encodeMoved(moved), {
+          O.match(S.encodeOption(FileMoved)(moved), {
             onNone: () => crash({ fileName: file.name, cause: Cause.fail(moved) }),
             onSome: (error) => post(ReadMessage.Moved({ error }))
           })
         ),
       ChunkNotLoaded: (missing) =>
         Effect.sync(() =>
-          O.match(encodeOutdated(missing), {
+          O.match(S.encodeOption(ChunkNotLoaded)(missing), {
             onNone: () => crash({ fileName: file.name, cause: Cause.fail(missing) }),
             onSome: (error) => post(ReadMessage.Outdated({ error }))
           })
         )
     })
   )
+})
 
 self.onmessage = (event: MessageEvent<ReadRequest.Encoded>) => {
   // The reader itself broke (not the file): its whole cause goes to the page, which records it once.

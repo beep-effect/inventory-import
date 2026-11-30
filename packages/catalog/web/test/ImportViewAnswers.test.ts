@@ -12,21 +12,37 @@ import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+
+import { vi } from "vitest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
+import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import { importView, matchColumn, suggestFixes } from "@inventory/catalog-web/Imports"
+import { importView, matchColumn, suggestFixes, takeBackImport } from "@inventory/catalog-web/Imports"
 import { settle } from "@inventory/client/TestWorld"
 
+import { itemsPage } from "../src/Items.atoms.ts"
 import type { SuggestAnswer } from "./support/catalog.ts"
 import { importId, registryOnTestClock, registryStart, viewAt } from "./support/catalog.ts"
+
+vi.hoisted(() => {
+  Object.assign(globalThis, {
+    window: Object.assign(new EventTarget(), {
+      location: { pathname: "/items", search: "" },
+      history: { replaceState: () => undefined }
+    })
+  })
+})
 
 const suggestion = Suggestion.cases.name.make({
   id: SuggestionId.make("00000000-0000-4000-8000-000000000003"),
@@ -42,7 +58,7 @@ const suggestion = Suggestion.cases.name.make({
 describe("an answer put into the import's view", () => {
   it.effect(
     "suggestions change only the suggestions of the view held when they arrive",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const answer = Deferred.makeUnsafe<SuggestAnswer>()
       const registry = yield* registryOnTestClock({
         ...registryStart,
@@ -77,7 +93,7 @@ describe("an answer put into the import's view", () => {
 
   it.effect(
     "an earlier match that answers last does not replace the newer view",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const answers: Array<Deferred.Deferred<ImportView>> = []
       const registry = yield* registryOnTestClock({
         ...registryStart,
@@ -113,3 +129,56 @@ describe("an answer put into the import's view", () => {
     })
   )
 })
+
+it.effect(
+  "takes back the two confirms the Result step showed and refreshes Items after the answer",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const confirms = [
+      ConfirmId.make("00000000-0000-4000-8000-000000000001"),
+      ConfirmId.make("00000000-0000-4000-8000-000000000002")
+    ]
+    const before = viewAt({ revision: 10, status: "imported" })
+    const pressed = viewAt({ ...before, takeBack: TakeBackState.make({ ...before.takeBack, confirms, removable: 2 }) })
+    const after = viewAt({ revision: 11, status: "takenBack" })
+    const answer = yield* Deferred.make<ImportView>()
+    const writes: Array<{ readonly id: typeof importId; readonly confirms: ReadonlyArray<ConfirmId> }> = []
+    let reads = 0
+    const registry = yield* registryOnTestClock({
+      ...registryStart,
+      endpoints: {
+        imports: {
+          get: () => Effect.succeed(pressed),
+          takeBack: ({ params, payload }) =>
+            Effect.suspend(() => {
+              writes.push({ id: params.id, confirms: payload.confirms })
+              return Deferred.await(answer)
+            })
+        },
+        items: {
+          page: () =>
+            Effect.sync(() => {
+              reads += 1
+              return ItemPage.make({ data: [], pageCount: 0, total: 0 })
+            })
+        }
+      }
+    })
+    const read = importView(importId)
+    registry.mount(read)
+    registry.mount(itemsPage)
+    registry.mount(takeBackImport)
+    yield* settle
+    expect(reads).toBe(1)
+    registry.set(takeBackImport, pressed)
+    yield* settle
+    expect(writes).toEqual([{ id: importId, confirms }])
+    expect(AsyncResult.value(registry.get(read))).toEqual(O.some(pressed))
+    expect(registry.get(takeBackImport).waiting).toBe(true)
+    expect(reads).toBe(1)
+    yield* Deferred.succeed(answer, after)
+    yield* settle
+    expect(AsyncResult.value(registry.get(read))).toEqual(O.some(after))
+    expect(registry.get(takeBackImport).waiting).toBe(false)
+    expect(reads).toBe(2)
+  })
+)

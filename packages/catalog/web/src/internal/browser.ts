@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
 /** Finds a node at the moment the caller needs it. */
@@ -36,3 +38,15 @@ export const refCallback =
   <A extends Element, B>(use: (node: O.Option<A>) => B) =>
   (node: A | null): B =>
     use(O.fromNullOr(node))
+
+/** Lets one dialog focus restoration return to the row that stopped the import. */
+export const restoreReviewFocus = (focusRow: () => void): Effect.Effect<O.Option<void>> =>
+  Effect.callback<void>((resume) => {
+    const back = (event: FocusEvent): void => {
+      document.removeEventListener("focusin", back)
+      if (event.target instanceof HTMLElement && event.target.hasAttribute("data-import-button")) focusRow()
+      resume(Effect.void)
+    }
+    document.addEventListener("focusin", back)
+    return Effect.sync(() => document.removeEventListener("focusin", back))
+  }).pipe(Effect.timeoutOption(Duration.seconds(1)))

@@ -138,12 +138,16 @@ const save = { base: item, edit, opened, typed }
 type Refusal = Forbidden | ItemChanged | HttpApiError.BadRequestProblem
 
 /** A server whose edit answers when the test says, with what the test says. */
-const world = Effect.fnUntraced(function* (): Effect.fn.Return<{
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly out: () => Deferred.Deferred<StoredItem, Refusal>
-  readonly requests: ReadonlyArray<ItemEdit>
-  readonly server: MutableRef.MutableRef<StoredItem>
-}> {
+const world = Effect.fnUntraced(function* (): Effect.fn.Return<
+  {
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly out: () => Deferred.Deferred<StoredItem, Refusal>
+    readonly requests: ReadonlyArray<ItemEdit>
+    readonly server: MutableRef.MutableRef<StoredItem>
+  },
+  never,
+  Scope.Scope
+> {
   const answers: Array<Deferred.Deferred<StoredItem, Refusal>> = []
   const requests: Array<ItemEdit> = []
   const server = MutableRef.make(item)
@@ -199,7 +203,7 @@ const afterIdle = libraryTimePasses("80 millis")
 describe("Save, Edit again, then Save", () => {
   it.effect(
     "rolls back the pending row, reopens on the typed values and a refused box, then keeps the corrected edit",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry, out, server } = yield* world()
       registry.mount(itemsPage)
       registry.mount(itemEditor(itemId))
@@ -334,7 +338,7 @@ describe("a save of an item whose row has left the screen", () => {
 
   it.effect(
     "retries on the new revision with both typed boxes and the other person's value for the untouched box",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry, out, requests, server } = yield* world()
       registry.mount(itemsPage)
       registry.mount(itemEditor(itemId))
@@ -404,7 +408,7 @@ describe("a save of an item whose row has left the screen", () => {
 describe("an item edited again after its save has answered, before the table is read again", () => {
   it.effect(
     "is saved on the revision the first save made, not refused as someone else's change",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       // The server keeps the item and refuses an edit on any revision but the stored one, as the real one does, a
       // moment after the request (an answer is never in the same tick as the press). The table's first read answers
       // at once; every read after it (the one a save asks for) answers when the test says.
@@ -510,7 +514,7 @@ describe("an item edited again after its save has answered, before the table is 
 describe("an open editor and the server's answers to the item saves", () => {
   it.effect(
     "are one member's: in another organization nothing typed or answered is there, and nothing of it can be sent",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const member = (id: string, organizationId: string) =>
         O.some(
           Member.make({
@@ -573,7 +577,7 @@ describe("an open editor and the server's answers to the item saves", () => {
 
   it.effect(
     "'Edit again' of a save that was not kept opens no editor in another organization, and says why",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const member = (id: string, organizationId: string) =>
         O.some(
           Member.make({

@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 // itself when the connection is back. And an import found removed is followed, whatever step the page draws.
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -62,7 +63,9 @@ type PageWorld = {
 
 /** A page on one import, whose reads answer as the test says. */
 const pageStart = Effect.succeed(viewAt({ id, revision: 4, fileName: "items.csv", result: O.none() }))
-const world = Effect.fnUntraced(function* (first: Effect.Effect<ImportView, Refusal>): Effect.fn.Return<PageWorld> {
+const world = Effect.fnUntraced(function* (
+  first: Effect.Effect<ImportView, Refusal>
+): Effect.fn.Return<PageWorld, never, Scope.Scope> {
   const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
   const server = MutableRef.make<PageAnswer>({
     answer: first,
@@ -128,7 +131,7 @@ const inStepBox = (html: string) =>
 describe("the import page", () => {
   it.effect(
     "keeps the step drawn, the same one, when a later read fails, also while it is asked once more",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world(pageStart)
       yield* readsAnswer
       const before = yield* drawn(t.registry)
@@ -152,7 +155,7 @@ describe("the import page", () => {
 
   it.effect(
     "draws nothing from before for an import found gone, also while it is asked once more",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world(pageStart)
       yield* readsAnswer
       t.server.current = { ...t.server.current, answer: notFound }
@@ -169,7 +172,7 @@ describe("the import page", () => {
 
   it.effect(
     "says a first read that failed in the step's place",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world(down)
       yield* readsAnswer
       const html = yield* drawn(t.registry)
@@ -179,7 +182,7 @@ describe("the import page", () => {
 
   it.effect(
     "follows the import being removed, and what could not be read being read again, on any of its steps",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world(pageStart)
       yield* readsAnswer
       yield* drawn(t.registry)
@@ -196,7 +199,7 @@ describe("the import page", () => {
 
   it.effect(
     "reads what could not be read again by itself: online, or once the server has answered anything",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world(pageStart)
       t.registry.mount(readAgainWhenBack(id))
       yield* readsAnswer

@@ -13,7 +13,8 @@ import * as R from "effect/Record"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
-import type { Draft, Line, RowChanges, RowDecision, Side, Sides } from "../Draft.state.ts"
+import type { Draft, RowChanges, RowDecision, Sides } from "../Draft.state.ts"
+import { Line, Side } from "../Draft.state.ts"
 import { hasDecision, over, sameDecision, settled } from "../Draft.state.ts"
 import { partsOf, withParts } from "./draftParts.ts"
 
@@ -69,9 +70,6 @@ export const knows: {
   (draft: Draft, rowId: string, side: Side): boolean
   (rowId: string, side: Side): (draft: Draft) => boolean
 } = dual(3, (draft: Draft, rowId: string, side: Side): boolean => side.madeOn <= rowSaidAt(draft, rowId))
-
-/** A decision the server did not refuse: it can be sent. */
-export const isGood = (side: Side): boolean => O.isNone(side.refused)
 
 /** True when a match took parts of a decision back, and this is what it left of it. */
 const leftByMatch: {
@@ -173,12 +171,15 @@ export const putLine: {
   (rowId: string, sides: ReadonlyArray<Side>): (book: Book) => void
 } = dual(3, (book: Book, rowId: string, sides: ReadonlyArray<Side>): void => {
   if (A.isReadonlyArrayNonEmpty(sides)) {
-    book.lines[rowId] = { sides, theirs: O.flatMap(R.get(book.lines, rowId), (line) => line.theirs) }
+    book.lines[rowId] = Line.make(
+      { sides, theirs: O.flatMap(R.get(book.lines, rowId), (line) => line.theirs) },
+      { disableChecks: true }
+    )
   } else delete book.lines[rowId]
 })
 
 /** This tab's own side of a line that can be sent. */
-export const ownSide = (side: Side): boolean => side.here && isGood(side)
+export const ownSide = (side: Side): boolean => side.here && Side.isGood(side)
 
 /**
  * The person's decision of a row that came after the one that is out: waiting behind it, or on the row's line. None
@@ -221,7 +222,7 @@ export const holdsNothing = (draft: Draft): boolean => settled(draft) && R.isEmp
 /** None of the rows that wait is live any more: somebody saved since they were pressed, or it is not known. */
 export const noneLive = (draft: Draft): Draft => ({
   ...draft,
-  unsent: R.map(draft.unsent, (side) => ({ ...side, live: false }))
+  unsent: R.map(draft.unsent, (side) => Side.make({ ...side, live: false }))
 })
 
 /**
@@ -234,7 +235,7 @@ export const noneLiveSince = (draft: Draft): Draft => ({
   ...noneLive(draft),
   flight: O.map(draft.flight, (flight) => ({
     ...flight,
-    rows: R.map(flight.rows, (side) => ({ ...side, live: false }))
+    rows: R.map(flight.rows, (side) => Side.make({ ...side, live: false }))
   }))
 })
 
@@ -277,7 +278,7 @@ export const shown = (draft: Draft): SavedDecisions => over(heldDecisions(draft)
  * as this tab can tell, an earlier decision of the person's or what a match left of one, and could not tell it from
  * somebody else's. The line then says what is saved, and not who saved it.
  */
-export interface LineShown extends Line {
+export interface LineShown extends Pick<Line, "sides" | "theirs"> {
   readonly going: O.Option<O.Option<RowDecision>>
   readonly since: boolean
 }
@@ -292,7 +293,7 @@ export const linesShown = (draft: Draft): Readonly<Record<string, LineShown>> =>
     // says what is saved. An answer newer than the picture held says what is stored, not what a match in between took
     // back of hers: until a picture of that revision is read, the line says what is saved too.
     since: O.exists(line.theirs, (theirs) => {
-      const own = A.filter(line.sides, (side) => side.here && isGood(side))
+      const own = A.filter(line.sides, (side) => side.here && Side.isGood(side))
       return (
         O.isSome(draft.held) &&
         rowSaidAt(draft, rowId) <= heldAt(draft) &&
@@ -301,10 +302,10 @@ export const linesShown = (draft: Draft): Readonly<Record<string, LineShown>> =>
           ownEarlier(
             draft,
             rowId,
-            {
+            Side.make({
               ...side,
               seen: [...side.seen, ...O.match(R.get(draft.sentBefore, rowId), { onNone: A.empty, onSome: identity })]
-            },
+            }),
             theirs
           )
         )

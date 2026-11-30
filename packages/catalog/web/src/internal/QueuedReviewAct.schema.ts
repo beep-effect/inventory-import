@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
@@ -36,11 +38,20 @@ export declare namespace QueuedReviewAct {
   }
 }
 
+/** A queued act's progress through sending and settlement. */
+export const ReviewActState = LiteralKit(["waiting", "sent", "held", "notSaved"]).annotate({
+  description: "The progress of a review act through its tab's queue"
+})
+export type ReviewActState = typeof ReviewActState.Type
+export declare namespace ReviewActState {
+  export type Encoded = "waiting" | "sent" | "held" | "notSaved"
+}
+
 /** An act and its place in the tab's sending and settlement. */
 export class ReviewActEntry extends S.Opaque<ReviewActEntry, { readonly brand: unique symbol }>()(
   S.Struct({
     act: QueuedReviewAct,
-    state: S.Literals(["waiting", "sent", "held", "notSaved"]).annotateKey({
+    state: ReviewActState.annotateKey({
       description: "Whether the act waits to send, is sent, is held for a choice, or could not be saved"
     })
   }).annotate({ description: "One entry of the tab's review queue" })
@@ -49,6 +60,6 @@ export class ReviewActEntry extends S.Opaque<ReviewActEntry, { readonly brand: u
 export declare namespace ReviewActEntry {
   export interface Encoded {
     readonly act: QueuedReviewAct.Encoded
-    readonly state: "waiting" | "sent" | "held" | "notSaved"
+    readonly state: ReviewActState.Encoded
   }
 }

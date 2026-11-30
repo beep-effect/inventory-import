@@ -19,12 +19,8 @@
  *       yield* settle
  *     }))
  *
- * `registryOnTestClock` takes what `registryFor` takes and releases the timed registry and its runtimes in the
- * test's Effect scope. Where a test builds its registry in a plain function (a
- * `world`), take the time once and hand it in: `const time = yield* testTime`, then
- * `registryFor({ ...registryStart, time: O.some(time), endpoints })`. `registryFor` with `time: O.none()` (what
- * `registryStart` holds, so every caller that does not say otherwise) builds a live registry. Plain calls have
- * no Effect scope.
+ * `registryOnTestClock` scopes the registry and its runtimes to the test. A fixture that shares the same test clock
+ * between visits can pass its layer explicitly to `registryOnTime`. `registryFor` builds a live registry.
  *
  * `configureCatalog` is module-wide: the last registry built binds the catalog for the whole file. Each `registryFor`
  * binds it again, so a test that builds its own registry is on its own runtimes; a test that calls `configureCatalog`
@@ -156,8 +152,7 @@ export const registryStart = {
   idleTTL: O.none<number>(),
   signedIn: O.none<Parameters<typeof provideMember>[0]>(),
   asked: O.none<Parameters<typeof provideWhoIsSignedInAsked>[0]>(),
-  writesRetried: false,
-  time: O.none<Layer.Layer<never>>()
+  writesRetried: false
 }
 
 /** What `registryFor` is given. */
@@ -169,8 +164,6 @@ type RegistryInput = {
   readonly asked: O.Option<Parameters<typeof provideWhoIsSignedInAsked>[0]>
   /** Writes go through the app's own `callWrite`: a failure that may pass is sent again, as it is in the app. */
   readonly writesRetried: boolean
-  /** The test's clock and scheduler (`testTime`), merged into every runtime; none, the live clock. */
-  readonly time: O.Option<Layer.Layer<never>>
 }
 
 /** The live registry: every runtime on Effect's own clock. */
@@ -207,7 +200,7 @@ const liveRegistry = (options: {
  * anything is read is stamped on the test's clock.
  */
 const timedRegistry = (options: {
-  readonly input: Omit<RegistryInput, "time">
+  readonly input: RegistryInput
   readonly client: CatalogApiClient
   readonly time: Layer.Layer<never>
 }): { readonly registry: AtomRegistry.AtomRegistry; readonly dispose: Effect.Effect<void> } => {
@@ -245,6 +238,8 @@ const timedRegistry = (options: {
           // Queries normally keep a read when its screen unmounts. Clear those holds on page teardown.
           forgetReads()
           unmount()
+          // Run atom finalizers while they can still write their final events.
+          registry.reset()
           registry.dispose()
         })
       )
@@ -252,32 +247,28 @@ const timedRegistry = (options: {
   }
 }
 
-export const registryFor = (input: RegistryInput): AtomRegistry.AtomRegistry => {
-  // The stand-in holds only the endpoints the test calls: the rest of the client is never reached.
-  const client = catalogClientWith(input.endpoints)
-  return O.match(input.time, {
-    onNone: () => liveRegistry({ input, client }),
-    onSome: (time) => timedRegistry({ input, client, time }).registry
-  })
-}
+export const registryFor = (input: RegistryInput): AtomRegistry.AtomRegistry =>
+  liveRegistry({ input, client: catalogClientWith(input.endpoints) })
 
-/** `registryFor` on the clock of the `it.effect` test that builds it: see this file's header. */
+/** Shares an explicitly chosen clock and disposes its timed registry when the caller's scope closes. */
+export const registryOnTime = Effect.fnUntraced(function* (
+  options: RegistryInput & { readonly time: Layer.Layer<never> }
+): Effect.fn.Return<AtomRegistry.AtomRegistry, never, Scope.Scope> {
+  const fixture = yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      timedRegistry({ input: options, client: catalogClientWith(options.endpoints), time: options.time })
+    ),
+    (fixture) => fixture.dispose
+  )
+  return fixture.registry
+})
+
+/** A scoped registry on the clock of the test that builds it. */
 export const registryOnTestClock = Effect.fnUntraced(function* (
-  input: Omit<RegistryInput, "time">
-): Effect.fn.Return<AtomRegistry.AtomRegistry> {
+  input: RegistryInput
+): Effect.fn.Return<AtomRegistry.AtomRegistry, never, Scope.Scope> {
   const time = yield* testTime
-  // it.effect supplies the scope. Callers outside it retain the plain fixture's lifetime.
-  const scope = yield* Effect.serviceOption(Scope.Scope)
-  const { registry, dispose } = timedRegistry({
-    input,
-    client: catalogClientWith(input.endpoints),
-    time
-  })
-  yield* O.match(scope, {
-    onNone: () => Effect.void,
-    onSome: (open) => Scope.addFinalizer(open, dispose)
-  })
-  return registry
+  return yield* registryOnTime({ ...input, time })
 })
 
 /** A registry whose catalog client answers with `endpoints`, which lets an atom go the moment nobody reads it. */

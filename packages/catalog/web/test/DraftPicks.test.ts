@@ -10,7 +10,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import type * as Data from "effect/Data"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -23,8 +22,8 @@ import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAcce
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
 import { step } from "../src/Draft.rules.ts"
-import type { Draft, Stepped, Waiting } from "../src/Draft.state.ts"
-import { DraftEffect, DraftEvent, Keep, Side, emptyDraft } from "../src/Draft.state.ts"
+import type { Draft, Stepped } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, Keep, Line, Side, Waiting, emptyDraft } from "../src/Draft.state.ts"
 import { noticeWords } from "../src/Notices/Notices.rules.ts"
 import { Notice } from "../src/Notices/values/Notice.value.ts"
 import type { LineShown } from "../src/internal/draftHolds.ts"
@@ -50,26 +49,29 @@ const play: {
   })
 )
 const view: {
-  (decisions: SavedDecisions): (revision: number) => Data.TaggedEnum.Value<DraftEvent, "ViewArrived">
-  (revision: number, decisions: SavedDecisions): Data.TaggedEnum.Value<DraftEvent, "ViewArrived">
-} = dual(2, (revision: number, decisions: SavedDecisions): Data.TaggedEnum.Value<DraftEvent, "ViewArrived"> =>
-  DraftEvent.ViewArrived({ waiting: false, matches: [], takenBack: [], revision, decisions, open: true, confirms: 0 })
+  (decisions: SavedDecisions): (revision: number) => DraftEvent.ViewArrived
+  (revision: number, decisions: SavedDecisions): DraftEvent.ViewArrived
+} = dual(2, (revision: number, decisions: SavedDecisions): DraftEvent.ViewArrived =>
+  DraftEvent.cases.ViewArrived.make(
+    { waiting: false, matches: [], takenBack: [], revision, decisions, open: true, confirms: 0 },
+    { disableChecks: true }
+  )
 )
 const at4 = (decisions: SavedDecisions) =>
-  play(emptyDraft, [DraftEvent.Opened({ kept: O.none() }), view(4, decisions)]).draft
+  play(emptyDraft, [DraftEvent.cases.Opened.make({ kept: O.none() }), view(4, decisions)]).draft
 const decide: {
-  (decision: O.Option<Decision>): (rowId: string) => Data.TaggedEnum.Value<DraftEvent, "Decided">
-  (rowId: string, decision: O.Option<Decision>): Data.TaggedEnum.Value<DraftEvent, "Decided">
-} = dual(2, (rowId: string, decision: O.Option<Decision>): Data.TaggedEnum.Value<DraftEvent, "Decided"> =>
-  DraftEvent.Decided({ changes: { [rowId]: decision } })
+  (decision: O.Option<Decision>): (rowId: string) => DraftEvent.Decided
+  (rowId: string, decision: O.Option<Decision>): DraftEvent.Decided
+} = dual(2, (rowId: string, decision: O.Option<Decision>): DraftEvent.Decided =>
+  DraftEvent.cases.Decided.make({ changes: { [rowId]: decision } })
 )
 const answered: {
-  (revision: number): (id: number) => Data.TaggedEnum.Value<DraftEvent, "SaveAnswered">
-  (id: number, revision: number): Data.TaggedEnum.Value<DraftEvent, "SaveAnswered">
-} = dual(2, (id: number, revision: number): Data.TaggedEnum.Value<DraftEvent, "SaveAnswered"> =>
-  DraftEvent.SaveAnswered({ id, revision, changed: true, notApplied: [], decidedSince: [] })
+  (revision: number): (id: number) => DraftEvent.SaveAnswered
+  (id: number, revision: number): DraftEvent.SaveAnswered
+} = dual(2, (id: number, revision: number): DraftEvent.SaveAnswered =>
+  DraftEvent.cases.SaveAnswered.make({ id, revision, changed: true, notApplied: [], decidedSince: [] })
 )
-const sends = (stepped: Stepped) => A.filter(stepped.effects, DraftEffect.$is("Send"))
+const sends = (stepped: Stepped) => A.filter(stepped.effects, DraftEffect.guards.Send)
 const sideStart = Side.make({
   decision: O.none(),
   madeOn: 3,
@@ -84,14 +86,15 @@ const closed: {
   (decision: O.Option<Decision>): (parts: Side) => Side
   (parts: Side, decision: O.Option<Decision>): Side
 } = dual(2, (parts: Side, decision: O.Option<Decision>): Side => Side.make({ ...parts, decision }))
-const lineOfA = (sides: ReadonlyArray<Side>): Waiting => ({
-  rows: {},
-  lines: { a: { sides, theirs: O.none() } },
-  confirms: O.some(0),
-  leftOver: O.none()
-})
-const takeUp = (kept: Waiting) => DraftEvent.TakenUp({ here: false, kept })
-const pick = (keep: Keep) => DraftEvent.Settled({ picks: [{ rowId: "a", keep }] })
+const lineOfA = (sides: ReadonlyArray<Side>): Waiting =>
+  Waiting.make({
+    rows: {},
+    lines: { a: Line.make({ sides, theirs: O.none() }) },
+    confirms: O.some(0),
+    leftOver: O.none()
+  })
+const takeUp = (kept: Waiting) => DraftEvent.cases.TakenUp.make({ here: false, kept })
+const pick = (keep: Keep) => DraftEvent.cases.Settled.make({ picks: [{ rowId: "a", keep }] })
 type LineWords = { readonly text: string; readonly labels: ReadonlyArray<string> }
 
 const wordsOfA: {
@@ -120,7 +123,7 @@ describe("a line while this tab's own decision of its row is on its way", () => 
       })
     )
     // A press made anyway (a button drawn a moment before) does nothing.
-    const pressed = step(asking.draft, pick(Keep.Theirs()))
+    const pressed = step(asking.draft, pick(Keep.cases.Theirs.make({})))
     expect([pressed.draft.lines, sends(pressed)]).toEqual([asking.draft.lines, []])
   })
 
@@ -164,17 +167,21 @@ describe("a closed tab's refused decision of a row", () => {
     expect(R.has(decided.draft.lines, "a")).toBe(true)
     const saved = step(decided.draft, answered(1, 5))
     expect(saved.draft.lines).toEqual({})
-    expect(A.some(step(saved.draft, DraftEvent.ConfirmPressed()).effects, DraftEffect.$is("Confirm"))).toBe(true)
+    expect(
+      A.some(step(saved.draft, DraftEvent.cases.ConfirmPressed.make({})).effects, DraftEffect.guards.Confirm)
+    ).toBe(true)
   })
 
   it("decided again and refused in this tab too: both are on the line, nothing is sent, the confirm waits", () => {
     const refused = closed({ ...sideStart, refused: O.some("Your role was changed.") }, O.some(out))
     const decided = play(at4({}), [takeUp(lineOfA([refused])), decide("a", O.some(kept))])
-    const again = step(decided.draft, DraftEvent.SaveRefused({ id: 1, reason: "Your role was changed." }))
+    const again = step(decided.draft, DraftEvent.cases.SaveRefused.make({ id: 1, reason: "Your role was changed." }))
     expect(O.map(R.get(again.draft.lines, "a"), (line) => A.map(line.sides, (side) => side.decision))).toEqual(
       O.some([O.some(kept)])
     )
-    expect(A.some(step(again.draft, DraftEvent.ConfirmPressed()).effects, DraftEffect.$is("Confirm"))).toBe(false)
+    expect(
+      A.some(step(again.draft, DraftEvent.cases.ConfirmPressed.make({})).effects, DraftEffect.guards.Confirm)
+    ).toBe(false)
   })
 })
 
@@ -205,9 +212,9 @@ describe("the confirm and a row that waits", () => {
       takenBack: [{ revision: 4, rows: ["a"] }],
       unsent: { a: side }
     }
-    const pressed = step(draft, DraftEvent.ConfirmPressed())
+    const pressed = step(draft, DraftEvent.cases.ConfirmPressed.make({}))
     expect([
-      A.map(pressed.effects, DraftEffect.$is("Send")),
+      A.map(pressed.effects, DraftEffect.guards.Send),
       pressed.draft.confirm,
       A.map(sends(pressed), (send) => send.over)
     ]).toEqual([[true], "waiting", [{ a: [O.some(acceptedOut)] }]])
@@ -220,11 +227,11 @@ describe("the confirm and a row that waits", () => {
       here: true,
       live: true
     }
-    const confirmed = step({ ...at4({ a: kept }), unsent: { a: side } }, DraftEvent.ConfirmPressed())
-    expect(A.map(confirmed.effects, DraftEffect.$is("Confirm"))).toEqual([true])
+    const confirmed = step({ ...at4({ a: kept }), unsent: { a: side } }, DraftEvent.cases.ConfirmPressed.make({}))
+    expect(A.map(confirmed.effects, DraftEffect.guards.Confirm)).toEqual([true])
     const stale = step(
       confirmed.draft,
-      DraftEvent.ConfirmStale({
+      DraftEvent.cases.ConfirmStale.make({
         id: confirmed.draft.lastId,
         accepts: [StaleAccept.make({ rowId: "a", field: "unitCost", kind: "accept" as const }, { disableChecks: true })]
       })

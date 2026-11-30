@@ -10,14 +10,14 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { Draft, Side } from "../Draft.state.ts"
+import type { Draft } from "../Draft.state.ts"
+import { Side } from "../Draft.state.ts"
 import { eachDecision, sameDecision } from "../Draft.state.ts"
 import type { Book } from "./draftHolds.ts"
 import {
   editing,
   flying,
   holdsNothing,
-  isGood,
   isHeld,
   knownOf,
   knows,
@@ -42,14 +42,14 @@ const together: {
   (one: Side, other: Side): Side
 } = dual(2, (one: Side, other: Side): Side => {
   const later = one.here || (!other.here && one.madeOn > other.madeOn) ? one : other
-  return {
+  return Side.make({
     ...one,
     madeOn: later.madeOn,
     dates: later.dates,
     seen: eachDecision([...one.seen, ...other.seen]),
     overtaken: one.overtaken && other.overtaken,
     refused: later.refused
-  }
+  })
 })
 
 /**
@@ -91,8 +91,8 @@ const linedRow: {
           overBound
         )
         const others = sidesOf(book, rowId)
-        if (A.some(others, (one) => !one.here && isGood(one) && !sameDecision(one.decision, side.decision))) {
-          putLine(book, rowId, withSides([{ ...side, seen: [side.decision], overtaken: false }], others))
+        if (A.some(others, (one) => !one.here && Side.isGood(one) && !sameDecision(one.decision, side.decision))) {
+          putLine(book, rowId, withSides([Side.make({ ...side, seen: [side.decision], overtaken: false })], others))
         }
       }
     )
@@ -102,29 +102,32 @@ const linedRow: {
   // One the screen already knows was decided otherwise since asks before it is sent.
   const early = O.exists(waits, (side) => !side.live && !out && overtaken(side))
   const before = sidesOf(book, rowId)
-  const asks = early || A.some(before, isGood)
+  const asks = early || A.some(before, Side.isGood)
   // A decision that waits to be sent here is sendable, whatever a closed tab was told of the same one.
   const all = A.map(
-    withSides(asks ? A.map(A.fromOption(waits), (side) => ({ ...side, live: false })) : [], before),
+    withSides(asks ? A.map(A.fromOption(waits), (side) => Side.make({ ...side, live: false })) : [], before),
     (side) =>
       asks && O.exists(waits, (one) => one.here === side.here && sameDecision(one.decision, side.decision))
-        ? { ...side, refused: O.none() }
+        ? Side.make({ ...side, refused: O.none() })
         : side
   )
   // This tab's decision the server holds stays on the line while a closed tab's other decision of the row still asks:
   // it is what she picks it against, and what the server holds is hers, not somebody else's.
   const asksBeside = (side: Side): boolean =>
     side.here &&
-    isGood(side) &&
+    Side.isGood(side) &&
     A.some(
       all,
       (other) =>
-        !other.here && isGood(other) && !isHeld(draft, rowId, other) && !sameDecision(other.decision, side.decision)
+        !other.here &&
+        Side.isGood(other) &&
+        !isHeld(draft, rowId, other) &&
+        !sameDecision(other.decision, side.decision)
     )
   // A closed tab's refused decision the person decided again in this tab goes once nothing of this tab's of the row is
   // left to save: it was on the line while she decided, and her decision is on the server.
   const pendingHere = O.isSome(waits) || out || A.some(before, ownSide)
-  const settledHere = (side: Side): boolean => !side.here && !isGood(side) && side.overtaken && !pendingHere
+  const settledHere = (side: Side): boolean => !side.here && !Side.isGood(side) && side.overtaken && !pendingHere
   const goesAsHeld = (side: Side): boolean => isHeld(draft, rowId, side) && !asksBeside(side)
   // This tab's own the server holds leaves the line as one that waits does above: what it was sent as may still be on
   // the server (the picture may be older than a save of it whose answer was lost), so the next decision of the row
@@ -142,19 +145,19 @@ const linedRow: {
   }
   const sides = A.map(
     A.filter(all, (side) => !goesAsHeld(side) && !settledHere(side)),
-    (side) => (isGood(side) && overtaken(side) ? { ...side, overtaken: true } : side)
+    (side) => (Side.isGood(side) && overtaken(side) ? Side.make({ ...side, overtaken: true }) : side)
   )
-  const good = A.filter(sides, isGood)
+  const good = A.filter(sides, Side.isGood)
   // What the server holds is an answer of its own where a side does not stand over it and none of them is it.
   // (A refused side the same as what is held asks nothing of it: it is never sent.)
   const said = A.some(good, (side) => side.overtaken) && !A.some(good, (side) => sameDecision(side.decision, theirs))
   // One decision left, and nothing asked of it: it waits again, this tab's where it has one, with what the same decision
   // of the other tabs knows. A closed tab's refused decision beside this tab's good one holds nothing; this tab's
   // refused one beside a closed tab's is the person's to pick.
-  const alike = (one: Side) => (side: Side) => isGood(side) && sameDecision(side.decision, one.decision)
+  const alike = (one: Side) => (side: Side) => Side.isGood(side) && sameDecision(side.decision, one.decision)
   const first = O.orElse(
     A.findFirst(good, (side) => side.here),
-    () => A.findFirst(good, () => A.every(sides, isGood))
+    () => A.findFirst(good, () => A.every(sides, Side.isGood))
   )
   const goes =
     A.length(eachDecision(A.map(good, (side) => side.decision))) === 1 && !said && !out
@@ -178,7 +181,7 @@ const linedRow: {
     putUnsent(
       book,
       rowId,
-      O.map(goes, (side) => ({ ...side, live: false, overtaken: false }))
+      O.map(goes, (side) => Side.make({ ...side, live: false, overtaken: false }))
     )
   }
 })

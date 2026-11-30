@@ -11,8 +11,8 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { Draft, RowDecision, Side, Sides, Stepped, Waiting } from "../Draft.state.ts"
-import { DraftEffect, deltaOf, eachDecision, only } from "../Draft.state.ts"
+import type { Draft, RowDecision, Side, Sides, Stepped } from "../Draft.state.ts"
+import { DraftEffect, Flight, Waiting, deltaOf, eachDecision, only } from "../Draft.state.ts"
 import { changeLatest, changesOf, editing, flying, latest, noSides, noneLive, overBound } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"
 import { firstSent, matchWithin, oldestOf } from "./draftParts.ts"
@@ -35,26 +35,29 @@ export const sending = (input: Draft): Stepped => {
   if (O.isSome(draft.flight) || R.isEmptyReadonlyRecord(draft.unsent)) return only(draft)
   // With no picture held (the draft was let go, and the step has not read the import since) nothing says whether the
   // import can still be decided; nor while a picture is awaited after a confirm that was refused or lost.
-  if (O.isNone(draft.held) || draft.waitsForPicture) return { draft, effects: [DraftEffect.Ask()] }
+  if (O.isNone(draft.held) || draft.waitsForPicture) return { draft, effects: [DraftEffect.cases.Ask.make({})] }
   const rows = R.map(draft.unsent, (side) => firstSent(draft, side))
   const id = draft.lastId + 1
   return {
     draft: {
       ...draft,
       lastId: id,
-      flight: O.some({ id, rows }),
+      flight: O.some(Flight.make({ id, rows }, { disableChecks: true })),
       unsent: R.filter(draft.unsent, (side) => O.isSome(matchWithin(draft, side)))
     },
     effects: [
-      DraftEffect.Send({
-        id,
-        delta: deltaOf(changesOf(rows)),
-        madeOn: R.map(rows, oldestOf),
-        over: R.map(
-          R.filter(rows, (side) => !side.live),
-          overOf
-        )
-      })
+      DraftEffect.cases.Send.make(
+        {
+          id,
+          delta: deltaOf(changesOf(rows)),
+          madeOn: R.map(rows, oldestOf),
+          over: R.map(
+            R.filter(rows, (side) => !side.live),
+            overOf
+          )
+        },
+        { disableChecks: true }
+      )
     ]
   }
 }
@@ -118,15 +121,17 @@ export const withoutStray: {
  */
 export const waiting = (draft: Draft): O.Option<Waiting> => {
   if (draft.ended) {
-    return O.map(draft.leftOver, (named) => ({
-      rows: noSides,
-      lines: {},
-      confirms: draft.confirms,
-      leftOver: O.some(named)
-    }))
+    return O.map(draft.leftOver, (named) =>
+      Waiting.make({
+        rows: noSides,
+        lines: {},
+        confirms: draft.confirms,
+        leftOver: O.some(named)
+      })
+    )
   }
   const { lines, unsent: rows } = landingUnknown(draft, flying(draft))
   return R.isEmptyReadonlyRecord(rows) && R.isEmptyReadonlyRecord(lines)
     ? O.none()
-    : O.some({ rows, lines, confirms: draft.confirms, leftOver: O.none() })
+    : O.some(Waiting.make({ rows, lines, confirms: draft.confirms, leftOver: O.none() }, { disableChecks: true }))
 }

@@ -23,6 +23,7 @@ import {
   stillAsked,
   useTableView
 } from "@inventory/catalog-web/TableAssistant"
+import { ViewFilter } from "@inventory/catalog-web/TableViewState"
 import { provideMember } from "@inventory/client/MemberAtoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -48,11 +49,11 @@ vi.hoisted(() => {
 })
 vi.mock("sonner", () => ({ toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0 }) }))
 
-const memberOf = (organization: string) =>
+const memberOf = ({ organization, id }: { readonly organization: string; readonly id: string }) =>
   O.some(
     Member.make({
-      id: MemberId.make("mem_dana"),
-      name: DisplayName.make("Dana Whitfield"),
+      id: MemberId.make(id),
+      name: DisplayName.make(id === "mem_dana" ? "Dana Whitfield" : "Marcus Reed"),
       role: "admin",
       organizationId: OrganizationId.make(organization),
       organizationName: DisplayName.make(organization)
@@ -63,7 +64,7 @@ const table = "Items"
 
 /** A registry as the app makes it, with what it puts off run when the test says. */
 const world = () => {
-  const signedIn = Atom.make(memberOf("org_prairie"))
+  const signedIn = Atom.make(memberOf({ organization: "org_prairie", id: "mem_dana" }))
   const tasks: Array<() => void> = []
   const registry = AtomRegistry.make({
     initialValues: [provideMember(signedIn)],
@@ -116,7 +117,17 @@ describe("an assistant's answer", () => {
     const t = world()
     t.draw()
     const asked = askingFrom(t.registry, table)
-    t.registry.set(t.signedIn, memberOf("org_lakeside"))
+    t.registry.set(t.signedIn, memberOf({ organization: "org_lakeside", id: "mem_dana" }))
+    expect(t.applies(asked)).toBe(false)
+  })
+
+  it("ignores Dana's answer after Marcus signs in on the same drawing and organization", () => {
+    const t = world()
+    t.draw()
+    const asked = askingFrom(t.registry, table)
+    expect(t.applies(asked)).toBe(true)
+    t.registry.set(t.signedIn, memberOf({ organization: "org_prairie", id: "mem_marcus" }))
+    expect(t.registry.get(assistantScreen(table))).toEqual(asked.screen)
     expect(t.applies(asked)).toBe(false)
   })
 
@@ -130,7 +141,7 @@ describe("an assistant's answer", () => {
     // The Items table stays drawn through a switch of organization answered at once.
     t.registry.mount(keptColumns)
     expect(t.registry.get(keptColumns)).toEqual(O.some(hidden))
-    t.registry.set(t.signedIn, memberOf("org_lakeside"))
+    t.registry.set(t.signedIn, memberOf({ organization: "org_lakeside", id: "mem_dana" }))
     expect(t.registry.get(keptColumns)).toEqual(O.some({}))
   })
 
@@ -142,29 +153,39 @@ describe("an assistant's answer", () => {
 
 describe("the assistant's table state boundary", () => {
   it("keeps configured filters and leaves malformed values out of its snapshot without changing the table", () => {
-    const valid = {
+    const valid = ViewFilter.make({
       id: "category",
       value: ["components"],
       variant: "select" as const,
       operator: "inArray" as const,
       filterId: "category-0"
-    }
+    })
     const held: ReadonlyArray<unknown> = [valid, { ...valid, value: 42 }]
+    let search: unknown = "washer"
+    const setters = {
+      setSorting: vi.fn(),
+      setColumnFilters: vi.fn(),
+      setColumnVisibility: vi.fn(),
+      setGlobalFilter: vi.fn()
+    }
     const view = useTableView(
       {
         atoms: {
           sorting: { get: () => [] },
           columnFilters: { get: () => held },
+          globalFilter: { get: () => search },
           columnVisibility: { get: () => ({}) }
         },
-        setSorting: () => undefined,
-        setColumnFilters: () => undefined,
-        setColumnVisibility: () => undefined,
-        setGlobalFilter: () => undefined
+        ...setters
       },
       false
     )
-    expect(view.read().filters).toEqual([valid])
-    expect(held).toHaveLength(2)
+    expect(view.read()).toMatchObject({ filters: [valid], search: "washer" })
+    search = 42
+    expect(view.read().search).toBe("")
+    expect(setters.setSorting).not.toHaveBeenCalled()
+    expect(setters.setColumnFilters).not.toHaveBeenCalled()
+    expect(setters.setColumnVisibility).not.toHaveBeenCalled()
+    expect(setters.setGlobalFilter).not.toHaveBeenCalled()
   })
 })

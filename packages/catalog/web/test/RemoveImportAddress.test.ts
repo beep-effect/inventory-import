@@ -9,7 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import type * as Layer from "effect/Layer"
-import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
@@ -19,7 +19,7 @@ import { openImports, removeImport } from "@inventory/catalog-web/Imports"
 import { importAddress } from "@inventory/catalog-web/Route"
 import { settle, testTime } from "@inventory/client/TestWorld"
 
-import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { importNo, registryOnTime, registryStart, viewAt } from "./support/catalog.ts"
 
 // The browser's address and history, as the app's navigation uses them.
 const browser = vi.hoisted(() => {
@@ -47,32 +47,35 @@ const here = () => `${browser.at.pathname}${browser.at.search}`
 const worldOn = (time: Layer.Layer<never>) => {
   const first = viewAt({ id: importNo(31), revision: 1, fileName: "a.csv" })
   const second = viewAt({ id: importNo(32), revision: 1, fileName: "b.csv" })
-  const registry = registryFor({
+  return registryOnTime({
     ...registryStart,
-    time: O.some(time),
+    time,
     endpoints: {
       imports: {
         open: () => Effect.succeed(OpenImports.make({ views: [first, second], older: 0 })),
         remove: () => Effect.void
       }
     }
-  })
-  registry.mount(openImports)
-  const press = (view: typeof first) => {
-    registry.mount(removeImport(view.id))
-    registry.set(removeImport(view.id), view)
-    return Effect.exit(AtomRegistry.getResult(registry, removeImport(view.id)))
-  }
-  return { registry, first, second, press }
+  }).pipe(
+    Effect.map((registry) => {
+      registry.mount(openImports)
+      const press = (view: typeof first) => {
+        registry.mount(removeImport(view.id))
+        registry.set(removeImport(view.id), view)
+        return Effect.exit(AtomRegistry.getResult(registry, removeImport(view.id)))
+      }
+      return { registry, first, second, press }
+    })
+  )
 }
 
 /** The two open imports, on the clock of the `it.effect` test that asks for them. */
-const world: Effect.Effect<ReturnType<typeof worldOn>> = Effect.map(testTime, worldOn)
+const world: ReturnType<typeof worldOn> = Effect.flatMap(testTime, worldOn)
 
 describe("removing an import the address names", () => {
   it.effect(
     "leaves that address for the first screen",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       browser.go(null, "", importAddress(t.first.id, "upload"))
       yield* settle
@@ -83,7 +86,7 @@ describe("removing an import the address names", () => {
 
   it.effect(
     "stays on an address that names another import",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       const other = importAddress(t.second.id, "review")
       browser.go(null, "", other)

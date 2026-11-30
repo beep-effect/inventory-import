@@ -12,34 +12,48 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Clock from "effect/Clock"
+import * as Deferred from "effect/Deferred"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
+import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 
 import { throwInTest } from "@beep/test-throw"
 
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ChunkNotLoaded } from "@inventory/client/Chunk"
 import { FileMoved } from "@inventory/client/File"
 
 import type { ReadRequest } from "../src/internal/protocol.ts"
-import { ReadMessage, ReaderCause } from "../src/internal/protocol.ts"
+import { ReadMessage, ReaderCause, isLast } from "../src/internal/protocol.ts"
 
 // The worker's global scope: what it posts is what the page would receive, and each handler its module sets is kept.
 const scope = vi.hoisted(() => {
-  const posted: Array<unknown> = []
+  const posted: Array<ReadMessage> = []
   const handlers: Array<unknown> = []
+  let onPosted = (_message: ReadMessage): void => {}
   const fake = {
-    postMessage: (message: unknown) => posted.push(message),
+    postMessage: (message: ReadMessage) => {
+      posted.push(message)
+      onPosted(message)
+    },
     set onmessage(handler: unknown) {
       handlers.push(handler)
     }
   }
   Object.assign(globalThis, { self: fake })
-  return { posted, handlers }
+  return {
+    posted,
+    handlers,
+    listen: (notify: (message: ReadMessage) => void) => {
+      onPosted = notify
+    }
+  }
 })
 
 /**
@@ -75,14 +89,13 @@ const readIn = Effect.fn("test.readIn")(function* (input: {
   const request: ReadRequest.Encoded = { file: input.file, sheet: null }
   const onmessage = A.last(scope.handlers).pipe(O.filter(P.isFunction))
   assertTrue(O.isSome(onmessage), "the worker's module set no self.onmessage")
+  const finished = yield* Deferred.make<void>()
+  scope.listen((message) => {
+    if (isLast(message)) Deferred.doneUnsafe(finished, Effect.void)
+  })
   onmessage.value({ data: request })
-  // Until the worker has said how the read ended, for at most ten seconds: a fixed wait is too short on a busy machine.
-  const said = Effect.sync(() =>
-    A.filter(scope.posted, (message): message is ReadMessage => !ReadMessage.$is("Progress")(message))
-  )
-  return yield* said.pipe(
-    Effect.repeat({ until: A.isReadonlyArrayNonEmpty, schedule: Schedule.spaced("50 millis"), times: 200 })
-  )
+  yield* Deferred.await(finished)
+  return A.filter(scope.posted, (message): message is ReadMessage => !ReadMessage.$is("Progress")(message))
 })
 
 /** The one message the worker posted, which must be of `tag`. */
@@ -98,7 +111,7 @@ const onlyOne = <Tag extends ReadMessage["_tag"]>(input: {
 const csvFile = () => new File(["SKU,Item\nBRK-040,Steel bracket\n"], "items.csv")
 
 describe("the reader worker", () => {
-  it.live(
+  it.effect(
     "reads a file it can read, as before",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const said = yield* readIn({ csv: "built", file: csvFile() })
@@ -111,7 +124,16 @@ describe("the reader worker", () => {
     })
   )
 
-  it.live(
+  it.effect(
+    "refuses a CSV with headers and no rows before sending a head or chunk",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const said = yield* readIn({ csv: "built", file: new File(["SKU,Item\n"], "headers.csv") })
+      const { kind, fileName, problem, todo } = fileProblem.noRows({ fileName: "headers.csv" })
+      expect(onlyOne({ said, tag: "Refused" }).problem).toEqual({ kind, fileName, problem, todo })
+    })
+  )
+
+  it.effect(
     "says a file moved on disk after it was chosen as the file's own, never a crash",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const gone = Object.assign(new File(["SKU\n"], "items.csv"), {
@@ -124,7 +146,7 @@ describe("the reader worker", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "says a chunk of its code that did not load as a newer version, never a crash",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const said = yield* readIn({ csv: "missing", file: csvFile() })
@@ -133,7 +155,7 @@ describe("the reader worker", () => {
     })
   )
 
-  it.live(
+  it.effect(
     "sends a crash with its whole cause and the stack, for the page's one record",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const said = yield* readIn({ csv: "broken", file: csvFile() })
@@ -151,3 +173,24 @@ describe("the reader worker", () => {
     })
   )
 })
+
+it.effect(
+  "posts progress immediately, every fifty milliseconds, and whenever the count is exact",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const { throttleProgress } = yield* Effect.promise(() => import("../src/internal/reader.worker.ts"))
+    const clock = yield* Clock.Clock
+    const report = throttleProgress(() => clock.monotonicTimeNanosUnsafe())
+    scope.posted.length = 0
+    report({ rowsRead: 1, rowsAbout: 4, exact: false })
+    yield* TestClock.adjust(Duration.millis(49))
+    report({ rowsRead: 2, rowsAbout: 4, exact: false })
+    yield* TestClock.adjust(Duration.millis(1))
+    report({ rowsRead: 3, rowsAbout: 4, exact: false })
+    report({ rowsRead: 4, rowsAbout: 4, exact: true })
+    expect(scope.posted).toEqual([
+      ReadMessage.Progress({ rowsRead: 1, rowsAbout: 4, exact: false }),
+      ReadMessage.Progress({ rowsRead: 3, rowsAbout: 4, exact: false }),
+      ReadMessage.Progress({ rowsRead: 4, rowsAbout: 4, exact: true })
+    ])
+  })
+)

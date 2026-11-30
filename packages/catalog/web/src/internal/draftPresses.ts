@@ -13,13 +13,12 @@ import * as R from "effect/Record"
 
 import type { Draft, LinePick, RowDecision, Stepped, Waiting } from "../Draft.state.ts"
 import { DraftEffect, Keep, Said, eachDecision, hasDecision, only, sameDecision } from "../Draft.state.ts"
-import { Side } from "../Draft.state.ts"
+import { Line, Side } from "../Draft.state.ts"
 import type { Book } from "./draftHolds.ts"
 import {
   editing,
   flying,
   heldAt,
-  isGood,
   isHeld,
   known,
   knownOf,
@@ -55,7 +54,7 @@ export const deciding: {
   // A closed tab's refused decision is decided again by this one: it stays on the line until this one is saved.
   const rest = A.map(
     A.filter(sidesOf(book, rowId), (one) => !one.here),
-    (one) => (isGood(one) ? one : { ...one, overtaken: true })
+    (one) => (Side.isGood(one) ? one : { ...one, overtaken: true })
   )
   const replaced = A.filter(sidesOf(book, rowId), (one) => one.here)
   const side = Side.make(
@@ -95,7 +94,7 @@ export const deciding: {
   const undone = O.isNone(out) && Eq.equals(decision, theirs) && A.every(side.seen, (one) => Eq.equals(one, decision))
   delete book.sentBefore[rowId]
   const own = undone ? O.none<Side>() : O.some(side)
-  if (A.some(rest, isGood)) {
+  if (A.some(rest, Side.isGood)) {
     delete book.unsent[rowId]
     putLine(book, rowId, [...A.map(A.fromOption(own), (one) => ({ ...one, live: false })), ...rest])
   } else {
@@ -134,14 +133,14 @@ export const picking: {
     )
     delete book.lines[rowId]
   }
-  Keep.$match(keep, {
+  Keep.match(keep, {
     Theirs: keepSaved,
     Side: ({ decision }) =>
       void O.map(
         A.findFirst(sides, (side) => sameDecision(side.decision, decision)),
         (side) => {
-          if (!isGood(side)) {
-            book.lines[rowId] = { sides: [side], theirs: O.none() }
+          if (!Side.isGood(side)) {
+            book.lines[rowId] = Line.make({ sides: [side], theirs: O.none() })
             return
           }
           // This tab's decision the server holds already: picking it keeps what is saved, and sends nothing.
@@ -219,7 +218,7 @@ export const takingUpAll: {
     return {
       draft,
       effects: A.map(A.fromOption(againstImport(theirs, known(draft))), (what) =>
-        DraftEffect.Say({ what: Said.Outlived(what) })
+        DraftEffect.cases.Say.make({ what: Said.cases.Outlived.make(what) })
       )
     }
   }

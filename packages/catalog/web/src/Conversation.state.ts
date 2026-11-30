@@ -27,9 +27,9 @@ export class Applied extends S.Opaque<Applied, { readonly brand: unique symbol }
   S.Struct({
     change: ViewChange,
     label: S.String,
-    patch: Patch,
-    removed: S.Boolean
-  })
+    patch: Patch.annotateKey({ description: "The table state needed to undo this change" }),
+    removed: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false)))
+  }).annotate({ description: "An assistant change with its label and inverse patch" })
 ) {}
 export declare namespace Applied {
   export interface Encoded {
@@ -50,9 +50,9 @@ export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
     answeredBy: S.OptionFromNullOr(AnsweredBy),
     note: S.OptionFromNullOr(S.String),
     reason: S.OptionFromNullOr(S.String),
-    applied: S.Array(Applied),
-    undone: S.Boolean
-  })
+    applied: S.Array(Applied).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    undone: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false)))
+  }).annotate({ description: "A request and its recorded outcome" })
 ) {}
 export declare namespace Entry {
   export interface Encoded {
@@ -71,10 +71,10 @@ export declare namespace Entry {
 /** Everything kept for one table, including the columns as the assistant left them. */
 export class Conversation extends S.Opaque<Conversation, { readonly brand: unique symbol }>()(
   S.Struct({
-    version: S.Literal(2).pipe(S.withConstructorDefault(Effect.succeed(2 as const))),
+    version: S.tag(2),
     entries: S.Array(Entry).pipe(S.withConstructorDefault(Effect.succeed([]))),
     visibility: S.Record(S.String, S.Boolean).pipe(S.withConstructorDefault(Effect.succeed({})))
-  })
+  }).annotate({ description: "The saved conversation and current column visibility" })
 ) {}
 export declare namespace Conversation {
   export interface Encoded {
@@ -90,7 +90,7 @@ class EntryV1 extends S.Opaque<EntryV1, { readonly brand: unique symbol }>()(
 ) {}
 class ConversationV1 extends S.Opaque<ConversationV1, { readonly brand: unique symbol }>()(
   S.Struct({
-    version: S.Literal(1),
+    version: S.tag(1),
     entries: S.Array(EntryV1),
     visibility: S.Record(S.String, S.Boolean)
   })
@@ -121,7 +121,6 @@ const answeredByV1: {
 /** A version 1 conversation as version 2: each entry's answerer turned into its case, the rest kept as it was. */
 const fromV1 = (old: ConversationV1): Conversation =>
   Conversation.make({
-    version: 2,
     entries: A.map(old.entries, (entry) =>
       Entry.make({
         ...entry,
@@ -150,8 +149,7 @@ export const lastAnsweredByRules = (entries: ReadonlyArray<Entry>): boolean =>
 /** A conversation before anything was asked. */
 export const emptyConversation: Conversation = Conversation.make({})
 
-const decode = S.decodeUnknownOption(S.fromJsonString(Conversation))
-const decodeV1 = S.decodeUnknownOption(S.fromJsonString(ConversationV1))
+const decode = S.decodeUnknownOption(S.fromJsonString(S.Union([Conversation, ConversationV1])))
 const encode = S.encodeOption(S.fromJsonString(Conversation))
 
 /** The storage key of one table's conversation for one person. */
@@ -173,7 +171,7 @@ export const readConversation = (key: string): Conversation =>
       conversations.attempt((storage) => {
         const text = storageText(key)(storage)
         if (O.isNone(text)) return O.none()
-        const found = O.orElse(decode(text.value), () => O.map(decodeV1(text.value), fromV1))
+        const found = O.map(decode(text.value), (stored) => (stored.version === 1 ? fromV1(stored) : stored))
         if (O.isNone(found)) storage.removeItem(key)
         return found
       })

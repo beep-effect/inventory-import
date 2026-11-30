@@ -13,6 +13,7 @@ import * as Eq from "effect/Equal"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -47,7 +48,7 @@ import {
   writeConversation
 } from "./Conversation.state.ts"
 import { Applied, Conversation, Entry } from "./Conversation.state.ts"
-import type { ViewState } from "./internal/view.ts"
+import { Sort, ViewState } from "./internal/view.ts"
 import { ViewFilter, applyAll, describe, overtaken, takeBack } from "./internal/view.ts"
 /** What a submitted table request says after its surrounding spaces are removed. */
 const TablePrompt = S.Trim.check(S.isMinLength(1)).annotate({
@@ -99,12 +100,12 @@ export const useTableView: {
     const filters = A.filter(table.atoms.columnFilters.get(), (filter): filter is ViewFilter =>
       S.is(ViewFilter)(filter)
     )
-    return {
-      sorting: table.atoms.sorting.get(),
+    return ViewState.make({
+      sorting: A.map(table.atoms.sorting.get(), (sort) => Sort.make(sort)),
       filters,
       visibility: table.atoms.columnVisibility.get(),
-      search: typeof search === "string" ? search : ""
-    }
+      search: P.isString(search) ? search : ""
+    })
   },
   write: (before: ViewState, next: ViewState) => {
     if (stringify(before.sorting) !== stringify(next.sorting)) table.setSorting([...next.sorting])
@@ -370,9 +371,7 @@ export function TableAssistant(props: {
                   outcome: "failed",
                   answeredBy: O.none(),
                   note: O.none(),
-                  reason: O.some(`The answer came after you left ${props.name}, so nothing was changed. Ask again.`),
-                  applied: [],
-                  undone: false
+                  reason: O.some(`The answer came after you left ${props.name}, so nothing was changed. Ask again.`)
                 },
                 { disableChecks: true }
               ),
@@ -392,9 +391,7 @@ export function TableAssistant(props: {
                   outcome: "failed",
                   answeredBy: O.none(),
                   note: O.none(),
-                  reason: O.some(words.value.sentence),
-                  applied: [],
-                  undone: false
+                  reason: O.some(words.value.sentence)
                 },
                 { disableChecks: true }
               ),
@@ -413,9 +410,7 @@ export function TableAssistant(props: {
                     prompt: typed,
                     outcome: "refused",
                     ...whoAnswered(failure),
-                    reason: O.some(failure.reason),
-                    applied: [],
-                    undone: false
+                    reason: O.some(failure.reason)
                   },
                   { disableChecks: true }
                 ),
@@ -444,11 +439,9 @@ export function TableAssistant(props: {
                     Applied.make({
                       change,
                       label: describe(props.columns, change),
-                      patch,
-                      removed: false
+                      patch
                     })
-                  ),
-                  undone: false
+                  )
                 },
                 { disableChecks: true }
               ),

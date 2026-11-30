@@ -10,12 +10,14 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
+import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { hasKeep, isLeftOut, placeLeftOut, placeOpen } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { StoredChoice, storedUndecided } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 
-import type { Draft, RowDecision, Side } from "../Draft.state.ts"
+import type { Draft, RowDecision } from "../Draft.state.ts"
+import { Side } from "../Draft.state.ts"
 
 // -- The parts of a decision a match takes back, and when each was made ----------------------------------------------
 
@@ -40,17 +42,20 @@ export const withParts: {
   (change: O.Option<RowDecision>, stays: (part: string) => boolean): O.Option<RowDecision>
   (stays: (part: string) => boolean): (change: O.Option<RowDecision>) => O.Option<RowDecision>
 } = dual(2, (change: O.Option<RowDecision>, stays: (part: string) => boolean): O.Option<RowDecision> =>
-  O.map(change, (decision) => ({
-    ...decision,
-    accepted: A.filter(decision.accepted, (field) => stays(`accept:${field}`)),
-    reverted: A.filter(decision.reverted, (field) => stays(`undo:${field}`)),
-    stored: StoredChoice.match(decision.stored, {
-      undecided: () => decision.stored,
-      keep: () => (stays("stored:keep") ? decision.stored : storedUndecided),
-      replace: () => (stays("stored:replace") ? decision.stored : storedUndecided)
-    }),
-    place: !hasKeep(decision) || stays("twin") ? decision.place : isLeftOut(decision) ? placeLeftOut(false) : placeOpen
-  }))
+  O.map(change, (decision) =>
+    decisionOf({
+      ...decision,
+      accepted: A.filter(decision.accepted, (field) => stays(`accept:${field}`)),
+      reverted: A.filter(decision.reverted, (field) => stays(`undo:${field}`)),
+      stored: StoredChoice.match(decision.stored, {
+        undecided: () => decision.stored,
+        keep: () => (stays("stored:keep") ? decision.stored : storedUndecided),
+        replace: () => (stays("stored:replace") ? decision.stored : storedUndecided)
+      }),
+      place:
+        !hasKeep(decision) || stays("twin") ? decision.place : isLeftOut(decision) ? placeLeftOut(false) : placeOpen
+    })
+  )
 )
 
 /** Which parts of each row's decision the server named as not applied. */
@@ -105,7 +110,7 @@ export const firstSent: {
 } = dual(2, (draft: Draft, side: Side): Side =>
   O.match(matchWithin(draft, side), {
     onNone: () => side,
-    onSome: (match) => ({ ...side, decision: withParts(side.decision, (part) => dateOf(side, part) < match) })
+    onSome: (match) => Side.make({ ...side, decision: withParts(side.decision, (part) => dateOf(side, part) < match) })
   })
 )
 

@@ -6,7 +6,7 @@
  */
 
 import * as A from "effect/Array"
-import * as Data from "effect/Data"
+import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -16,8 +16,7 @@ import * as Str from "effect/String"
 
 import { XlsxContainer } from "@beep/xlsx/XlsxDiagnostic"
 
-import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
@@ -48,13 +47,13 @@ export interface ReadSpreadsheetInput {
  * What a chosen file is, from its bytes: CSV text, a workbook, an archive the workbook reader still has to look inside,
  * or a file refused with the sentence that says what it is instead.
  */
-type Sniffed = Data.TaggedEnum<{
-  readonly Csv: {}
-  readonly Xlsx: {}
-  readonly Archive: {}
-  readonly Refuse: { readonly error: FileProblem }
-}>
-const Sniffed = Data.taggedEnum<Sniffed>()
+const Sniffed = S.TaggedUnion({
+  Csv: {},
+  Xlsx: {},
+  Archive: {},
+  Refuse: { error: FileProblem }
+}).annotate({ description: "The format recognized from an uploaded file's header, or its refusal" })
+type Sniffed = typeof Sniffed.Type
 
 const startsWith: {
   (prefix: ReadonlyArray<number>): (bytes: Uint8Array) => boolean
@@ -97,7 +96,7 @@ const refuse: {
   (what: string, how: O.Option<string>): (fileName: string) => Sniffed
   (fileName: string, what: string, how: O.Option<string>): Sniffed
 } = dual(3, (fileName: string, what: string, how: O.Option<string>): Sniffed =>
-  Sniffed.Refuse({
+  Sniffed.cases.Refuse.make({
     error: O.match(how, {
       onNone: () => fileProblem.notASpreadsheet({ fileName, is: what }),
       onSome: (todo) => fileProblem.notASpreadsheet({ fileName, is: what, todo })
@@ -127,7 +126,7 @@ export const sniff: {
   (bytes: Uint8Array): (fileName: string) => Sniffed
   (fileName: string, bytes: Uint8Array): Sniffed
 } = dual(2, (fileName: string, bytes: Uint8Array): Sniffed => {
-  if (startsWith(bytes, zip) || startsWith(bytes, ole)) return Sniffed.Archive()
+  if (startsWith(bytes, zip) || startsWith(bytes, ole)) return Sniffed.cases.Archive.make({})
   for (const [magic, what] of others) if (startsWith(bytes, magic)) return refuse(fileName, what, O.none())
   const head = readHeader(new TextDecoder("utf-8").decode(bytes.subarray(0, 512)))
   if (
@@ -143,7 +142,7 @@ export const sniff: {
       O.some("Open it in Excel and save it as .xlsx or CSV UTF-8.")
     )
   if (bytes.subarray(0, 4096).includes(0)) return refuse(fileName, "a binary file", O.none())
-  return Sniffed.Csv()
+  return Sniffed.cases.Csv.make({})
 })
 
 /** What an archive is to the person: a workbook to read, or the sentence that says what it is instead. */
@@ -151,7 +150,7 @@ const archiveKind: {
   (fileName: string, container: XlsxContainer): (bytes: Uint8Array) => Sniffed
   (bytes: Uint8Array, fileName: string, container: XlsxContainer): Sniffed
 } = dual(3, (bytes: Uint8Array, fileName: string, container: XlsxContainer): Sniffed => {
-  const workbook = (): Sniffed => Sniffed.Xlsx()
+  const workbook = (): Sniffed => Sniffed.cases.Xlsx.make({})
   const olderOffice = (): Sniffed => refuse(fileName, "an older Office document", O.none())
   return XlsxContainer.match(container, {
     workbook,
@@ -172,10 +171,12 @@ const archiveKind: {
     // An Office file cut short (a failed download, a full disk) loses the list of its parts at the end.
     otherZip: (): Sniffed =>
       contains(bytes, "[Content_Types].xml") || /\.xls[xm]$/i.test(fileName)
-        ? Sniffed.Refuse({ error: fileProblem.unreadable({ fileName, why: ": it looks damaged or incomplete" }) })
+        ? Sniffed.cases.Refuse.make({
+            error: fileProblem.unreadable({ fileName, why: ": it looks damaged or incomplete" })
+          })
         : refuse(fileName, "a zip archive", O.none()),
-    encrypted: (): Sniffed => Sniffed.Refuse({ error: fileProblem.protectedWorkbook({ fileName }) }),
-    legacyXls: (): Sniffed => Sniffed.Refuse({ error: fileProblem.oldExcel({ fileName }) }),
+    encrypted: (): Sniffed => Sniffed.cases.Refuse.make({ error: fileProblem.protectedWorkbook({ fileName }) }),
+    legacyXls: (): Sniffed => Sniffed.cases.Refuse.make({ error: fileProblem.oldExcel({ fileName }) }),
     otherOle: olderOffice,
     notAnArchive: olderOffice
   })
@@ -189,7 +190,7 @@ const formatOf: {
   (fileName: string): (sniffed: Sniffed) => Effect.Effect<"csv" | "xlsx", FileProblem>
   (sniffed: Sniffed, fileName: string): Effect.Effect<"csv" | "xlsx", FileProblem>
 } = dual(2, (sniffed: Sniffed, fileName: string): Effect.Effect<"csv" | "xlsx", FileProblem> =>
-  Sniffed.$match(sniffed, {
+  Sniffed.match(sniffed, {
     Csv: (): Effect.Effect<"csv" | "xlsx", FileProblem> => Effect.succeed("csv"),
     Xlsx: (): Effect.Effect<"csv" | "xlsx", FileProblem> => Effect.succeed("xlsx"),
     // Still an archive after the workbook reader looked inside: it could not tell what it is.
@@ -218,6 +219,14 @@ const looksLikeTable = (table: SpreadsheetTable): boolean => {
   return (table.rows.length - ragged.length) * 2 > table.rows.length
 }
 
+class FileMetadata extends S.Opaque<FileMetadata, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.annotateKey({ description: "The filename provided by the browser" }),
+    size: S.ByteSizeFromNumber.annotateKey({ description: "The size provided by the browser in bytes" })
+  }).annotate({ description: "Native file metadata used to admit a spreadsheet before reading its body" })
+) {}
+const HasData = S.ByteSize.check(S.makeFilter((size) => !ByteSize.isZero(size), { expected: "a file containing data" }))
+
 /**
  * Reads a chosen .csv or .xlsx into one table the rest of the app imports from. Fails with a `FileProblem` that
  * says what is wrong with the file and what to do, `FileMoved` when the file changed on disk after it was chosen, or
@@ -228,25 +237,34 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
   input: ReadSpreadsheetInput
 ): Effect.fn.Return<SpreadsheetTable, FileProblem | FileMoved | ChunkNotLoaded> {
   const { file } = input
-  const fileName = file.name
-  if (file.size > maxFileBytes.csv) {
+  const { name: fileName, size } = yield* S.decodeEffect(FileMetadata)({ name: file.name, size: file.size }).pipe(
+    Effect.orDie
+  )
+  if (ByteSize.isGreaterThan(size, ByteSize.bytes(maxFileBytes.csv))) {
     return yield* Effect.fail(
-      fileProblem.tooManyBytes({ fileName, bytes: file.size, limitBytes: maxFileBytes.csv, what: "files" })
+      fileProblem.tooManyBytes({
+        fileName,
+        bytes: ByteSize.toNumberUnsafe(size),
+        limitBytes: maxFileBytes.csv,
+        what: "files"
+      })
     )
   }
-  if (file.size === 0) return yield* Effect.fail(fileProblem.emptyFile({ fileName }))
+  yield* S.decodeEffect(HasData)(size).pipe(Effect.mapError(() => fileProblem.emptyFile({ fileName })))
   const buffer = yield* fileBytes(file)
   const bytes = new Uint8Array(buffer)
   const first = sniff(fileName, bytes)
   // An archive is looked inside by the workbook reader, which is fetched only now: a CSV never downloads it.
-  const sniffed = Sniffed.$is("Archive")(first)
+  const sniffed = Sniffed.guards.Archive(first)
     ? archiveKind(bytes, fileName, (yield* loadChunk(() => import("./xlsx.ts"))).containerOf(bytes))
     : first
   const format = yield* formatOf(sniffed, fileName)
   const limit = maxFileBytes[format]
-  if (file.size > limit) {
+  if (ByteSize.isGreaterThan(size, ByteSize.bytes(limit))) {
     const what = format === "csv" ? "CSV files" : "workbooks"
-    return yield* Effect.fail(fileProblem.tooManyBytes({ fileName, bytes: file.size, limitBytes: limit, what }))
+    return yield* Effect.fail(
+      fileProblem.tooManyBytes({ fileName, bytes: ByteSize.toNumberUnsafe(size), limitBytes: limit, what })
+    )
   }
   const extension = extensionOf(fileName)
   const notes: Array<Note> = O.exists(

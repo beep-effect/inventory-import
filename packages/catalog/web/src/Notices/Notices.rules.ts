@@ -66,11 +66,11 @@ const together: {
 } = dual(2, (before: Notice, now: Notice): Notice => {
   const fileName = O.orElse(now.fileName, () => before.fileName)
   if (Notice.guards.TakenUp(before) && Notice.guards.TakenUp(now)) {
-    return { ...now, fileName, rows: A.dedupe([...before.rows, ...now.rows]) }
+    return Notice.cases.TakenUp.make({ ...now, fileName, rows: A.dedupe([...before.rows, ...now.rows]) })
   }
   if (Notice.guards.Removed(before) && Notice.guards.Removed(now)) {
     const named = eachOnce([namedIn(before), namedIn(now)])
-    return { ...now, fileName, ...named, theirs: O.some(named.theirs) }
+    return Notice.cases.Removed.make({ ...now, fileName, ...named, theirs: O.some(named.theirs) })
   }
   return now
 })
