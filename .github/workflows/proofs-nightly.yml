@@ -6,7 +6,8 @@ name: Proofs, every night
 # and run only a sample of each model's mutants; these jobs do not, so what changed under them (the runner's image, a
 # solver that answers otherwise) shows here. Five jobs: the proofs, the search and the fold; the walks; the review's
 # mutants but the slow one; the slow one alone; the usage model's mutants. A failure of any of them opens one issue,
-# or adds a comment to it while it is open. GitHub turns a schedule off, without a word, after 60 days in which
+# or adds a comment to it while it is open (`bun run beep ci nightly-failed`, through `gh api`; each job installs
+# first, so the step can run). GitHub turns a schedule off, without a word, after 60 days in which
 # a public repository had no commit: turn it on again from the Actions tab, or with `gh workflow enable`.
 on:
   schedule:
@@ -50,20 +51,9 @@ jobs:
         run: bunx turbo run test --filter=@inventory/catalog-domain --force --summarize
       - name: Open the issue, or add to it
         if: failure()
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const label = "proofs-nightly"
-            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
-            const body = `The nightly run of the model's proofs and search failed: ${run}`
-            // The list holds pull requests too: only an issue is commented on.
-            const open = await github.rest.issues.listForRepo({ ...context.repo, labels: label, state: "open", per_page: 100 })
-            const issue = open.data.find((item) => item.pull_request === undefined)
-            if (issue !== undefined) {
-              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body })
-            } else {
-              await github.rest.issues.create({ ...context.repo, title: "The nightly proofs failed", body, labels: [label] })
-            }
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run beep ci nightly-failed "The nightly run of the model's proofs and search failed"
 
   # More walks over the whole model (packages/catalog/domain/test/Catalog.explore.test.ts): the rules over every import,
   # row and group at once, searched again at three commands deep and then on 5,000 walks from a seed taken from the
@@ -91,20 +81,10 @@ jobs:
         run: bunx turbo run explore --filter=@inventory/catalog-domain --summarize
       - name: Open the issue, or add to it
         if: failure()
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const label = "proofs-nightly"
-            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
-            const body = `The nightly walks over the model (explore) failed: a rule was broken by a sequence its log gives as a story's steps, with the seed, or it ran out of time: ${run}`
-            // The list holds pull requests too: only an issue is commented on.
-            const open = await github.rest.issues.listForRepo({ ...context.repo, labels: label, state: "open", per_page: 100 })
-            const issue = open.data.find((item) => item.pull_request === undefined)
-            if (issue !== undefined) {
-              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body })
-            } else {
-              await github.rest.issues.create({ ...context.repo, title: "The nightly proofs failed", body, labels: [label] })
-            }
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bun run beep ci nightly-failed "The nightly walks over the model (explore) failed: a rule was broken by a sequence its log gives as a story's steps, with the seed, or it ran out of time"
 
   # Every mutant of the model but the slow one (packages/catalog/domain/mutants/README.md): 228 changes, each run
   # against its proof and the story files its mutants file names, by the repository's own runner
@@ -135,20 +115,9 @@ jobs:
         run: bunx turbo run mutants --filter=@inventory/catalog-domain --force --summarize -- --jobs 4 --except row-open
       - name: Open the issue, or add to it
         if: failure()
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const label = "proofs-nightly"
-            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
-            const body = `The nightly run of the model's mutants failed: ${run}`
-            // The list holds pull requests too: only an issue is commented on.
-            const open = await github.rest.issues.listForRepo({ ...context.repo, labels: label, state: "open", per_page: 100 })
-            const issue = open.data.find((item) => item.pull_request === undefined)
-            if (issue !== undefined) {
-              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body })
-            } else {
-              await github.rest.issues.create({ ...context.repo, title: "The nightly proofs failed", body, labels: [label] })
-            }
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run beep ci nightly-failed "The nightly run of the model's mutants failed"
 
   # Every mutant of the usage model (packages/usage/domain/mutants/mutants.json): 39 changes to the allowance's
   # `decide` and `evolve`, its view's fold and `validate`, and `leftOn` and `dayOf`, each run against the allowance's
@@ -177,20 +146,9 @@ jobs:
         run: bunx turbo run mutants --filter=@inventory/usage-domain --force --summarize -- --jobs 4
       - name: Open the issue, or add to it
         if: failure()
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const label = "proofs-nightly"
-            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
-            const body = `The nightly run of the usage model's mutants failed: ${run}`
-            // The list holds pull requests too: only an issue is commented on.
-            const open = await github.rest.issues.listForRepo({ ...context.repo, labels: label, state: "open", per_page: 100 })
-            const issue = open.data.find((item) => item.pull_request === undefined)
-            if (issue !== undefined) {
-              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body })
-            } else {
-              await github.rest.issues.create({ ...context.repo, title: "The nightly proofs failed", body, labels: [label] })
-            }
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run beep ci nightly-failed "The nightly run of the usage model's mutants failed"
 
   # The slow mutant, alone: `row-open` (the check that the import is open, removed from DecideRow) has the prover
   # confirm five broken rules, 1,531 s by itself on the workstation. Run with the other mutants it shares four cores
@@ -224,17 +182,7 @@ jobs:
         run: bun run beep mutants packages/catalog/domain --only row-open --jobs 1 --nice 0 --proof-limit 6000 --timeout 6600
       - name: Open the issue, or add to it
         if: failure()
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const label = "proofs-nightly"
-            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
-            const body = `The nightly run of the model's slow mutant (row-open) failed: not held, or out of time (its log says which): ${run}`
-            // The list holds pull requests too: only an issue is commented on.
-            const open = await github.rest.issues.listForRepo({ ...context.repo, labels: label, state: "open", per_page: 100 })
-            const issue = open.data.find((item) => item.pull_request === undefined)
-            if (issue !== undefined) {
-              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body })
-            } else {
-              await github.rest.issues.create({ ...context.repo, title: "The nightly proofs failed", body, labels: [label] })
-            }
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bun run beep ci nightly-failed "The nightly run of the model's slow mutant (row-open) failed: not held, or out of time (its log says which)"
