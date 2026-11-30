@@ -29,7 +29,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
-import type { ConceptScheme, Vocabulary } from "@beep/vocabulary/Model"
+import type { Concept, ConceptScheme, Vocabulary } from "@beep/vocabulary/Model"
 import { ParentLink, RangeTarget } from "@beep/vocabulary/Model"
 import type { FieldMark, LiftPathRead, MarkKey } from "@beep/vocabulary/Pointer"
 import { MarkReading, NoTermRead, fieldsOf, readKeyMark, readMarks, readSchemaMark } from "@beep/vocabulary/Pointer"
@@ -154,7 +154,16 @@ export declare namespace NoTermEntry {
 
 /** One entry of `enrolment.json`. */
 export const EnrolmentEntry = EntryKind.mapMembers(() =>
-  Tuple.make(RecordEntry, SchemeEntry, CollectionEntry, NoTermEntry)
+  Tuple.make(
+    RecordEntry.annotateKey({ description: "A record placed on a class" }).pipe(S.Opaque<RecordEntry>()),
+    SchemeEntry.annotateKey({ description: "A literal union placed on a concept scheme" }).pipe(
+      S.Opaque<SchemeEntry>()
+    ),
+    CollectionEntry.annotateKey({ description: "An array of an enrolled record variant" }).pipe(
+      S.Opaque<CollectionEntry>()
+    ),
+    NoTermEntry.annotateKey({ description: "An export deliberately left unplaced" }).pipe(S.Opaque<NoTermEntry>())
+  )
 ).pipe(
   S.toTaggedUnion("as"),
   $I.annoteSchema("EnrolmentEntry", { description: "One enrolled export and what it is enrolled as" }),
@@ -337,16 +346,18 @@ const domainFits: {
   O.match(domain, { onNone: () => true, onSome: (named) => A.contains(lineage(vocabulary, key, []), named) })
 )
 
-/** A concept's scheme and notation from its local name, `<SchemeKey>-<notation>`, when the scheme has it. */
+/** A concept and its scheme key from its local name, `<SchemeKey>-<notation>`, when the scheme has it. */
+type ResolvedConcept = { readonly scheme: string; readonly concept: Concept }
+
 const conceptOf: {
-  (local: string): (vocabulary: Vocabulary) => O.Option<{ readonly scheme: string; readonly notation: string }>
-  (vocabulary: Vocabulary, local: string): O.Option<{ readonly scheme: string; readonly notation: string }>
-} = dual(2, (vocabulary: Vocabulary, local: string): O.Option<{ readonly scheme: string; readonly notation: string }> =>
+  (local: string): (vocabulary: Vocabulary) => O.Option<ResolvedConcept>
+  (vocabulary: Vocabulary, local: string): O.Option<ResolvedConcept>
+} = dual(2, (vocabulary: Vocabulary, local: string): O.Option<ResolvedConcept> =>
   O.flatMap(Str.match(/^([A-Z][A-Za-z0-9]{0,57}Scheme)-(.+)$/)(local), (parts) =>
     O.flatMap(O.fromUndefinedOr(parts[1]), (scheme) =>
       O.flatMap(O.fromUndefinedOr(parts[2]), (notation) =>
         O.flatMap(R.get(vocabulary.schemes, scheme), (term) =>
-          R.has(term.concepts, notation) ? O.some({ scheme, notation }) : O.none()
+          O.map(R.get(term.concepts, notation), (concept) => ({ scheme, concept }))
         )
       )
     )
@@ -377,12 +388,7 @@ const retiredConcept: {
   (local: string): (vocabulary: Vocabulary) => boolean
   (vocabulary: Vocabulary, local: string): boolean
 } = dual(2, (vocabulary: Vocabulary, local: string): boolean =>
-  O.exists(
-    O.flatMap(conceptOf(vocabulary, local), ({ scheme, notation }) =>
-      O.flatMap(R.get(vocabulary.schemes, scheme), (term) => R.get(term.concepts, notation))
-    ),
-    (concept) => O.isSome(concept.deprecation)
-  )
+  O.exists(conceptOf(vocabulary, local), ({ concept }) => O.isSome(concept.deprecation))
 )
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -708,10 +714,7 @@ const recordFindings: {
               : [])
           ],
           subject: none,
-          tenant:
-            Property.guards.object(named) && RangeTarget.guards.class(named.range) && named.range.key === context.tenant
-              ? at
-              : none
+          tenant: Property.rangesOverClass(named, context.tenant) ? at : none
         }
       }
     })
@@ -787,7 +790,7 @@ export const ModelVariant = LiteralKit(["select", "insert", "update", "json", "j
 export type ModelVariant = typeof ModelVariant.Type
 /** A model variant name on the wire. */
 export declare namespace ModelVariant {
-  export type Encoded = ModelVariant
+  export type Encoded = "select" | "insert" | "update" | "json" | "jsonCreate" | "jsonUpdate"
 }
 
 /** A schema's own six variants, when it has all six as schema members, as a `Model.Class` does; none otherwise. */

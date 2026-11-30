@@ -112,7 +112,13 @@ export const quoted = (value: string): string =>
   )
 
 /** What a triple says of its subject: a thing, a value, or words. */
-export const ObjectNode = NodeKind.mapMembers(() => Tuple.make(IriNode, LiteralNode, TextNode)).pipe(
+export const ObjectNode = NodeKind.mapMembers(() =>
+  Tuple.make(
+    IriNode.annotateKey({ description: "A named thing" }).pipe(S.Opaque<IriNode>()),
+    LiteralNode.annotateKey({ description: "A value with a datatype" }).pipe(S.Opaque<LiteralNode>()),
+    TextNode.annotateKey({ description: "Words with a language tag" }).pipe(S.Opaque<TextNode>())
+  )
+).pipe(
   S.toTaggedUnion("kind"),
   $I.annoteSchema("ObjectNode", { description: "The object of a triple" }),
   withStatics((schema) => ({

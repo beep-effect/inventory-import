@@ -118,8 +118,12 @@ export const differenceSentence: {
 /** How a text read back differs from what the writer was given, each triple as its line. */
 export class Reparse extends S.Opaque<Reparse, { readonly brand: unique symbol }>()(
   S.Struct({
-    missing: S.Array(S.String).pipe(S.annotateKey({ description: "Given to the writer and not in the text" })),
-    extra: S.Array(S.String).pipe(S.annotateKey({ description: "In the text and not given to the writer" }))
+    missing: S.Array(S.String.annotateKey({ description: "One missing triple as a line" })).pipe(
+      S.annotateKey({ description: "Given to the writer and not in the text" })
+    ),
+    extra: S.Array(S.String.annotateKey({ description: "One extra triple as a line" })).pipe(
+      S.annotateKey({ description: "In the text and not given to the writer" })
+    )
   }).pipe($I.annoteSchema("Reparse", { description: "How a text read back differs from what was written" }))
 ) {}
 /** `Reparse` on the wire. */

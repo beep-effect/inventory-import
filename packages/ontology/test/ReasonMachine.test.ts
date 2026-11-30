@@ -37,6 +37,8 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestClock from "effect/testing/TestClock"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import {
   JarFound,
   JarNotFetched,
@@ -51,7 +53,8 @@ import { $OntologyId } from "../src/internal/identity.ts"
 
 const $I = $OntologyId.create("ReasonMachineTest")
 const bytes = new Uint8Array([23, 42, 255])
-const cacheJar = "/fake/cache/inventory-import/robot/v1.9.11/robot.jar"
+const cacheFolder = "/fake/cache/inventory-import/robot/v1.9.11"
+const cacheJar = `${cacheFolder}/robot.jar`
 const reportPath = "/fake/work/profile.txt"
 const profileReport = "the profile report"
 const config = ConfigProvider.layer(
@@ -73,13 +76,20 @@ const badSpawn = PlatformError.badArgument({
 })
 const request = RobotRequest.make({ java: "/fake/java", command: "reason", document: "<s> <p> <o> ." })
 
-type ProcessMode = "hang" | "succeed" | "fail" | "missing"
+const ProcessMode = LiteralKit(["hang", "succeed", "fail", "missing"]).pipe(
+  $I.annoteSchema("ProcessMode", { description: "How the fake subprocess responds to a spawn" })
+)
+type ProcessMode = typeof ProcessMode.Type
 
 interface FixtureShape {
   readonly operations: Ref.Ref<ReadonlyArray<ReadonlyArray<unknown>>>
   readonly status: Ref.Ref<number>
   readonly signals: Ref.Ref<ReadonlyArray<AbortSignal>>
   readonly failWrite: Ref.Ref<boolean>
+  readonly cacheReady: Ref.Ref<boolean>
+  readonly jarPublished: Ref.Ref<boolean>
+  readonly spawning: Deferred.Deferred<void>
+  readonly allowSpawn: Deferred.Deferred<void>
   readonly started: Deferred.Deferred<void>
   readonly released: Ref.Ref<number>
   readonly process: Ref.Ref<ProcessMode>
@@ -92,10 +102,26 @@ const fixture = Effect.gen(function* () {
   const status: FixtureShape["status"] = yield* Ref.make(200)
   const signals: FixtureShape["signals"] = yield* Ref.make<ReadonlyArray<AbortSignal>>([])
   const failWrite: FixtureShape["failWrite"] = yield* Ref.make(false)
+  const cacheReady = yield* Ref.make(false)
+  const jarPublished = yield* Ref.make(false)
+  const spawning = yield* Deferred.make<void>()
+  const allowSpawn = yield* Deferred.make<void>()
   const started: FixtureShape["started"] = yield* Deferred.make<void>()
   const released: FixtureShape["released"] = yield* Ref.make(0)
   const process: FixtureShape["process"] = yield* Ref.make<ProcessMode>("hang")
-  return Fixture.of({ operations, status, signals, failWrite, started, released, process })
+  return Fixture.of({
+    operations,
+    status,
+    signals,
+    failWrite,
+    cacheReady,
+    jarPublished,
+    spawning,
+    allowSpawn,
+    started,
+    released,
+    process
+  })
 })
 
 const fakeHttp = Layer.effect(HttpClient.HttpClient)(
@@ -120,12 +146,18 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
   Effect.gen(function* () {
     const state = yield* Fixture
     return FileSystem.makeNoop({
-      makeDirectory: () => Effect.void,
+      makeDirectory: (path, options) =>
+        Ref.update(state.operations, A.append(["mkdir", path, options])).pipe(
+          Effect.andThen(Ref.set(state.cacheReady, path === cacheFolder && options?.recursive === true))
+        ),
       readDirectory: (directory) =>
         Ref.update(state.operations, A.append(["directory", directory])).pipe(Effect.as(["zulu-17", "adoptium-21"])),
       readFile: (path) =>
         Ref.update(state.operations, A.append(["read", path])).pipe(
-          Effect.andThen(path === cacheJar ? Effect.succeed(bytes) : Effect.fail(badWrite))
+          Effect.andThen(Ref.get(state.jarPublished)),
+          Effect.flatMap((published) =>
+            path === cacheJar && published ? Effect.succeed(bytes) : Effect.fail(badWrite)
+          )
         ),
       readFileString: (path) =>
         Ref.get(state.released).pipe(
@@ -136,10 +168,15 @@ const fakeFs = Layer.effect(FileSystem.FileSystem)(
       writeFileString: (path, document) => Ref.update(state.operations, A.append(["document", path, document])),
       writeFile: (path, contents) =>
         Ref.update(state.operations, A.append(["write", path, contents])).pipe(
-          Effect.andThen(Ref.get(state.failWrite)),
-          Effect.flatMap((fail) => (fail ? Effect.fail(badWrite) : Effect.void))
+          Effect.andThen(Effect.zip(Ref.get(state.cacheReady), Ref.get(state.failWrite))),
+          Effect.flatMap(([ready, fail]) =>
+            ready && !fail && path === `${cacheJar}.part` ? Effect.void : Effect.fail(badWrite)
+          )
         ),
-      rename: (from, to) => Ref.update(state.operations, A.append(["rename", from, to]))
+      rename: (from, to) =>
+        Ref.update(state.operations, A.append(["rename", from, to])).pipe(
+          Effect.andThen(Ref.set(state.jarPublished, from === `${cacheJar}.part` && to === cacheJar))
+        )
     })
   })
 )
@@ -158,15 +195,25 @@ const fakeSpawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner)(
         if (ChildProcess.isStandardCommand(command)) {
           yield* Ref.update(state.operations, A.append(["spawn", command.command, command.args, command.options.cwd]))
         }
+        yield* Deferred.succeed(state.spawning, undefined)
         const mode = yield* Ref.get(state.process)
-        if (mode === "missing") {
-          return yield* badSpawn
-        }
+        const exited = (code: number) =>
+          Effect.succeed({
+            exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(code)),
+            isRunning: Effect.succeed(false)
+          })
+        const outcome = yield* ProcessMode.match(mode, {
+          hang: () =>
+            Deferred.await(state.allowSpawn).pipe(
+              Effect.as({ exitCode: Effect.never, isRunning: Effect.succeed(true) })
+            ),
+          succeed: () => exited(0),
+          fail: () => exited(7),
+          missing: () => Effect.fail(badSpawn)
+        })
         const handle = ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(1),
-          exitCode:
-            mode === "hang" ? Effect.never : Effect.succeed(ChildProcessSpawner.ExitCode(mode === "succeed" ? 0 : 7)),
-          isRunning: Effect.succeed(mode === "hang"),
+          ...outcome,
           kill: () => Effect.void,
           stdin: Sink.drain,
           stdout: output("stdout"),
@@ -195,16 +242,25 @@ const liveUnderTest = machineLayer.pipe(
   Layer.provideMerge(Layer.effect(Fixture)(fixture))
 )
 
-layer(liveUnderTest)("the reasoner machine", (it) => {
-  it.effect(
-    "stops a hanging process at the deadline and releases its scope",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+layer(liveUnderTest, { buildPerTest: true })("the reasoner machine", (it) => {
+  it.effect.each(["immediate", "delayed"])(
+    "stops a hanging process at the deadline and releases its scope (%s spawn)",
+    Effect.fnUntraced(function* (spawn): Effect.fn.Return<void, never, Machine | Fixture> {
       const machine = yield* Machine
       const state = yield* Fixture
       yield* Ref.set(state.process, "hang")
       yield* Ref.set(state.released, 0)
       yield* Ref.set(state.operations, [])
+      if (spawn === "immediate") {
+        yield* Deferred.succeed(state.allowSpawn, undefined)
+      }
       const running = yield* Effect.forkChild(machine.robot(request))
+      if (spawn === "delayed") {
+        yield* Deferred.await(state.spawning)
+        const started = yield* Deferred.isDone(state.started)
+        expect(started).toBe(false)
+        yield* Deferred.succeed(state.allowSpawn, undefined)
+      }
       yield* Deferred.await(state.started)
       yield* TestClock.adjust("301 seconds")
       const result = yield* Fiber.join(running)
@@ -312,6 +368,7 @@ layer(liveUnderTest)("the reasoner machine", (it) => {
       const machine = yield* Machine
       const state = yield* Fixture
       yield* Ref.set(state.operations, [])
+      yield* Ref.set(state.jarPublished, true)
       const jar = yield* machine.jar
       const operations = yield* Ref.get(state.operations)
       expect(operations).toStrictEqual([["read", cacheJar]])
@@ -359,15 +416,38 @@ layer(liveUnderTest)("the reasoner machine", (it) => {
       const refused = yield* Effect.flip(machine.fetch(pin.url)).pipe(Effect.orDie)
       const failed = yield* Ref.get(state.operations)
       expect(refused).toEqual(JarNotFetched.make({ url: pin.url, reason: Formatter.format(badWrite) }))
-      expect(failed).toEqual([["write", staged, bytes]])
+      expect(failed).toEqual([
+        ["mkdir", cacheFolder, { recursive: true }],
+        ["write", staged, bytes]
+      ])
 
       yield* Ref.set(state.operations, [])
       yield* Ref.set(state.failWrite, false)
       yield* machine.fetch(pin.url)
       const published = yield* Ref.get(state.operations)
       expect(published).toEqual([
+        ["mkdir", cacheFolder, { recursive: true }],
         ["write", staged, bytes],
         ["rename", staged, final]
+      ])
+    })
+  )
+
+  it.effect(
+    "creates the fresh cache recursively before staging and publishing the jar",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | JarNotFetched, Machine | Fixture> {
+      const machine = yield* Machine
+      const state = yield* Fixture
+      const pin = yield* robotPin
+      const initial = yield* machine.jar
+      expect(initial).toEqual(O.none())
+      yield* machine.fetch(pin.url)
+      const operations = yield* Ref.get(state.operations)
+      expect(operations).toStrictEqual([
+        ["read", cacheJar],
+        ["mkdir", cacheFolder, { recursive: true }],
+        ["write", `${cacheJar}.part`, bytes],
+        ["rename", `${cacheJar}.part`, cacheJar]
       ])
     })
   )
@@ -375,7 +455,7 @@ layer(liveUnderTest)("the reasoner machine", (it) => {
 
 interface LifecycleShape {
   readonly ready: Deferred.Deferred<ChildProcessSpawner.ChildProcessHandle>
-  readonly releasing: Deferred.Deferred<readonly [directory: string, exit: string]>
+  readonly releasing: Deferred.Deferred<readonly [directory: string, pid: ChildProcessSpawner.ProcessId, exit: string]>
 }
 
 class Lifecycle extends Context.Service<Lifecycle, LifecycleShape>()($I`Lifecycle`) {}
@@ -389,7 +469,8 @@ const lifecycleServices = Layer.effectContext(
     const fs = yield* FileSystem.FileSystem
     const real = yield* ChildProcessSpawner.ChildProcessSpawner
     const ready = yield* Deferred.make<ChildProcessSpawner.ChildProcessHandle>()
-    const releasing = yield* Deferred.make<readonly [directory: string, exit: string]>()
+    const releasing =
+      yield* Deferred.make<readonly [directory: string, pid: ChildProcessSpawner.ProcessId, exit: string]>()
     const spawner = ChildProcessSpawner.make(
       Effect.fnUntraced(function* (command): Effect.fn.Return<
         ChildProcessSpawner.ChildProcessHandle,
@@ -431,7 +512,7 @@ const lifecycleServices = Layer.effectContext(
                 : yield* Effect.result(handle.exitCode).pipe(
                     Effect.map(Result.match({ onSuccess: String, onFailure: (error) => String(error.cause) }))
                   )
-              yield* Deferred.succeed(releasing, [directory, exit])
+              yield* Deferred.succeed(releasing, [directory, handle.pid, exit])
             }
           })
         )
@@ -450,9 +531,9 @@ const lifecycleMachine = machineLayer.pipe(
   Layer.provide(Layer.effect(Fixture)(fixture))
 )
 
-layer(lifecycleMachine)("the reasoner with the real Bun spawner", (it) => {
-  it.effect(
-    "force-kills a child that ignores SIGTERM before releasing the temporary directory",
+layer(lifecycleMachine, { buildPerTest: true })("the reasoner with the real Bun spawner", (it) => {
+  it.effect.each([1, 2])(
+    "force-kills a child that ignores SIGTERM before releasing the temporary directory (attempt %i)",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Cause.TimeoutError | PlatformError.PlatformError,
@@ -461,11 +542,15 @@ layer(lifecycleMachine)("the reasoner with the real Bun spawner", (it) => {
       const machine = yield* Machine
       const fs = yield* FileSystem.FileSystem
       const { ready, releasing } = yield* Lifecycle
+      const alreadyReady = yield* Deferred.isDone(ready)
+      const alreadyReleasing = yield* Deferred.isDone(releasing)
+      expect([alreadyReady, alreadyReleasing]).toStrictEqual([false, false])
       const running = yield* Effect.forkChild(machine.robot(request))
-      yield* Deferred.await(ready).pipe(Effect.timeout("8 seconds"), TestClock.withLive)
+      const child = yield* Deferred.await(ready).pipe(Effect.timeout("8 seconds"), TestClock.withLive)
       yield* TestClock.adjust("301 seconds")
       const result = yield* Fiber.join(running)
-      const [directory, exit] = yield* Deferred.await(releasing)
+      const [directory, pid, exit] = yield* Deferred.await(releasing)
+      expect(pid).toBe(child.pid)
       const exists = yield* fs.exists(directory)
       expect(result).toStrictEqual(RobotResult.make({ code: 1, output: "stopped after 5m" }))
       expect(exit).toContain("SIGKILL")

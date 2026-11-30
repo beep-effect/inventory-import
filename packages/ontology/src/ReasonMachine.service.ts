@@ -30,20 +30,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { MachineShape, RobotRequest } from "./Reason.service.ts"
 import { JarFound, JarNotFetched, JavaFound, Machine, RobotResult, robotPin } from "./Reason.service.ts"
-import { $OntologyId } from "./internal/identity.ts"
-
-const $I = $OntologyId.create("ReasonMachine")
-
-const ProcessResult = S.TaggedUnion({
-  Exited: {
-    code: S.Int.pipe(S.annotateKey({ description: "The subprocess exit code" })),
-    stdout: S.String.pipe(S.annotateKey({ description: "The contents of standard output" })),
-    stderr: S.String.pipe(S.annotateKey({ description: "The contents of standard error" }))
-  },
-  Stopped: {
-    reason: S.String.pipe(S.annotateKey({ description: "Why the subprocess could not finish" }))
-  }
-}).pipe($I.annoteSchema("ProcessResult", { description: "The subprocess output or the reason it stopped" }))
+import { ProcessResult } from "./internal/ProcessResult.schema.ts"
 
 const vendorFolder = "/usr/lib/jvm"
 

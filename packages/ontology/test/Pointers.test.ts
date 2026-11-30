@@ -181,14 +181,8 @@ const inspect = Effect.fn("inspect")(function* (
 const gate = (overrides: GateOverrides) => Effect.map(inspect(overrides), named)
 
 /** A class's six variants as Enrolled.data.ts maps them. */
-const sixOf = <C extends Record<ModelVariant, S.Top>>(model: C) => ({
-  select: model.select,
-  insert: model.insert,
-  update: model.update,
-  json: model.json,
-  jsonCreate: model.jsonCreate,
-  jsonUpdate: model.jsonUpdate
-})
+const sixOf = <C extends Record<ModelVariant, S.Top>>(model: C) =>
+  R.fromEntries(A.map(ModelVariant.literals, (name) => [name, model[name]] as const))
 
 /** Section 6.5's P13 plant as a class: Activity's fields with the tenant and actor properties swapped. */
 class Swapped extends Model.Class<Swapped>("Swapped")(
@@ -334,6 +328,24 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
+  it.effect(
+    "P7: a datatype value step refuses a field that is a union of literals",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const mark = aboutPath([{ property: "inv:membershipOf", node: "inv:Person" }, { property: "inv:name" }])
+      const inspectName = (name: S.Top) =>
+        inspect({
+          enrolled: { ...enrolled, [member]: memberWith({ name: name.annotateKey(mark) }) },
+          placements: placedAs(member, "name", mark)
+        })
+      const accepted = yield* inspectName(DisplayName)
+      expect(accepted).toStrictEqual([])
+      const found = yield* inspectName(S.Literals(["Ravi", "Dana"]))
+      expect(A.map(found, ({ rule, entry, field, detail }) => [rule, entry, field, detail])).toStrictEqual([
+        ["P7", member, O.some("name"), "inv:name is a datatype property, fed by a union of literals"]
+      ])
+    })
+  )
+
   it.effect("P7: the grant step without reverse, so grantedTo runs from the member to the grant", () =>
     Effect.gen(function* () {
       const mark = aboutPath([
@@ -463,12 +475,14 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P10: Enrolled.data.ts's update is another variant of the class, not its own update", () =>
+  it.effect("P10: a foreign json mapping leaves AuditTrail bound to the enrolled class's own json", () =>
     Effect.gen(function* () {
-      const found = yield* gate({
-        variants: { ...variants, [activity]: { ...sixOf(Activity), update: Activity.insert } }
+      const found = yield* inspect({
+        variants: { ...variants, [activity]: { ...sixOf(Activity), json: Activity.insert } }
       })
-      expect(found).toEqual([["P10", activity, ""]])
+      expect(A.map(found, ({ rule, entry, field, detail }) => [rule, entry, field, detail])).toStrictEqual([
+        ["P10", activity, O.none(), "Enrolled.data.ts's json is not the class's own variant"]
+      ])
     })
   )
 

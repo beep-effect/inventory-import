@@ -54,6 +54,7 @@ import {
 } from "../src/Reason.service.ts"
 import { BlankNode, ParsedNode, ParsedTriple, TurtleRefused } from "../src/Turtle.rules.ts"
 import { BooleanLexical, DateTimeLexical, WriteRefused } from "../src/Write.rules.ts"
+import { ProcessResult } from "../src/internal/ProcessResult.schema.ts"
 import { Property } from "../src/internal/terms.ts"
 import { NotAsked } from "./support/ask.ts"
 
@@ -138,4 +139,12 @@ describe("round-two schema generation", () => {
       new TestSchema.Asserts(schema).arbitrary().verifyGeneration({ runs: 30 })
     })
   }
+})
+
+describe("subprocess result generation", () => {
+  it("generates valid results from the union and both member schemas", () => {
+    new TestSchema.Asserts(ProcessResult).arbitrary().verifyGeneration({ runs: 30 })
+    new TestSchema.Asserts(ProcessResult.cases.Exited).arbitrary().verifyGeneration({ runs: 30 })
+    new TestSchema.Asserts(ProcessResult.cases.Stopped).arbitrary().verifyGeneration({ runs: 30 })
+  })
 })

@@ -20,15 +20,22 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestConsole from "effect/testing/TestConsole"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ClassTerm, IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
@@ -47,8 +54,9 @@ import restriction from "../fixtures/negative/gate3-type.ttl?raw"
 import committedGraph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
 import committedOwl from "../generated/inventory.owl.ttl?raw"
 import committedSkos from "../generated/inventory.skos.ttl?raw"
-import type { ConstructFinding, FileKind } from "../src/Constructs.rules.ts"
+import type { FileKind } from "../src/Constructs.rules.ts"
 import {
+  ConstructFinding,
   ConstructInput,
   Difference,
   constructFindings,
@@ -58,6 +66,7 @@ import {
 } from "../src/Constructs.rules.ts"
 import { generatedFiles } from "../src/Generated.data.ts"
 import { Iri, IriNode, ObjectNode, TextNode, Triple, byCodePoint, link, literal, text } from "../src/Graph.schema.ts"
+import type { LiftRefused } from "../src/Lift.rules.ts"
 import {
   ProjectContext,
   Projection,
@@ -71,6 +80,8 @@ import type { TurtleRefused } from "../src/Turtle.rules.ts"
 import { BlankNode, ParsedTriple, parseTurtle, readTurtle } from "../src/Turtle.rules.ts"
 import type { WriteRefused } from "../src/Write.rules.ts"
 import { writeTurtle } from "../src/Write.rules.ts"
+import { write } from "../src/commands/Write.command.ts"
+import { $OntologyId } from "../src/internal/identity.ts"
 import { constructsVocabulary } from "./support/constructs.ts"
 
 const owlPath = "generated/inventory.owl.ttl"
@@ -101,6 +112,60 @@ const refusedAsOwl = Effect.fn("refusedAsOwl")(function* (
   const { vocabulary } = yield* threadContext
   const statements = yield* parseTurtle(vocabulary.base, text)
   return named(constructFindings(ConstructInput.make({ kind: "owl", vocabulary, statements })))
+})
+
+const $I = $OntologyId.create("GeneratedTest")
+interface WritesShape {
+  readonly writes: Ref.Ref<ReadonlyArray<readonly [string, string]>>
+}
+class Writes extends Context.Service<Writes, WritesShape>()($I`Writes`) {}
+
+const recordingWrites = Layer.effectContext(
+  Effect.gen(function* () {
+    const writes: WritesShape["writes"] = yield* Ref.make<ReadonlyArray<readonly [string, string]>>([])
+    const fs = FileSystem.makeNoop({
+      makeDirectory: () => Effect.void,
+      writeFileString: (path, text) => Ref.update(writes, A.append([path, text] as const))
+    })
+    return Context.make(Writes, Writes.of({ writes })).pipe(Context.add(FileSystem.FileSystem, fs))
+  })
+)
+
+layer(Layer.mergeAll(recordingWrites, Path.layer))("the write command", (it) => {
+  it.effect(
+    "writes all three committed texts at the package destinations and reports their triple counts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | PlatformError.PlatformError
+      | PlatformError.BadArgument
+      | S.SchemaError
+      | LiftRefused
+      | TurtleRefused
+      | WriteRefused,
+      Writes | Path.Path | FileSystem.FileSystem
+    > {
+      const path = yield* Path.Path
+      const root = yield* path.fromFileUrl(new URL("../", import.meta.url))
+      const { writes } = yield* Writes
+      const start = (yield* TestConsole.logLines).length
+      yield* write()
+      const entries = R.toEntries(committed)
+      const recorded = yield* Ref.get(writes)
+      expect(recorded).toStrictEqual(A.map(entries, ([destination, file]) => [path.join(root, destination), file.text]))
+      const { vocabulary } = yield* threadContext
+      const reported = yield* Effect.forEach(
+        entries,
+        ([destination, file]) =>
+          Effect.map(
+            readTurtle(vocabulary.base, file.text),
+            (triples) => `wrote packages/ontology/${destination}: ${triples.length} triples`
+          ),
+        { concurrency: 1 }
+      )
+      const logs = yield* TestConsole.logLines
+      expect(A.drop(logs, start)).toStrictEqual(reported)
+    })
+  )
 })
 
 describe("gate 1, byte-compare", () => {
@@ -367,14 +432,32 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     })
   )
 
-  it.effect("ban 5: a key on Tenant is refused by the predicate list, and its list by the blank-node guard", () =>
+  it.effect("ban 5: a key on Tenant is refused by the predicate list", () =>
     Effect.gen(function* () {
       const findings = yield* refusedAsOwl(hasKey)
       expect(A.filter(findings, ([rule]) => rule === "predicate")).toContainEqual([
         "predicate",
         `${RdfVocab.owl.iri}${"hasKey"}`
       ])
-      expect(A.some(findings, ([rule]) => rule === "blank")).toBe(true)
+    })
+  )
+
+  it.effect.each(["subject", "object"])(
+    "Gate 3 refuses an isolated blank %s",
+    Effect.fnUntraced(function* (position): Effect.fn.Return<void, S.SchemaError> {
+      const { vocabulary } = yield* threadContext
+      const node = IriNode.make({ iri: `${vocabulary.namespace}Member` })
+      const blank = BlankNode.make({ id: "isolated" })
+      const statement = ParsedTriple.make({
+        subject: position === "subject" ? blank : node,
+        predicate: term("rdfs", "subClassOf"),
+        object: position === "object" ? blank : node
+      })
+      expect(
+        constructFindings(ConstructInput.make({ kind: "owl", vocabulary, statements: [statement] }))
+      ).toStrictEqual([
+        ConstructFinding.make({ rule: "blank", about: "_:isolated", detail: "the file holds a blank node" })
+      ])
     })
   )
 
@@ -570,6 +653,26 @@ describe("the writer", () => {
       expect(A.filter(Str.split(written, "\n"), Str.startsWith("@prefix"))).toStrictEqual([
         "@prefix ex: <https://example.org/ontology/> ."
       ])
+    })
+  )
+
+  it.effect(
+    "uses the longest namespace that leaves a legal local name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WriteRefused> {
+      const short = "https://example.org/ontology/"
+      const long = `${short}catalog`
+      const predicate = `${short}related`
+      const written = yield* writeTurtle(
+        Projection.make({
+          header: ["overlapping namespaces", "a legal local name"],
+          prefixes: { ex: short, catalog: long },
+          sections: [[link(`${long}Member`, predicate, `${long}1`)]],
+          predicates: [predicate]
+        })
+      )
+      expect(written).toBe(
+        `# overlapping namespaces\n# a legal local name\n\n@prefix catalog: <${long}> .\n@prefix ex: <${short}> .\n\ncatalog:Member ex:related ex:catalog1 .\n`
+      )
     })
   )
 

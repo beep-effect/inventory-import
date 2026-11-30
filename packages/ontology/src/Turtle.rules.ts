@@ -66,13 +66,25 @@ export declare namespace BlankNode {
   }
 }
 
-const ParsedSubject = S.Union([
-  IriNode.annotateKey({ description: "A named subject" }).pipe(S.Opaque<IriNode>()),
-  BlankNode.annotateKey({ description: "An unnamed subject" }).pipe(S.Opaque<BlankNode>())
-]).pipe($I.annoteSchema("ParsedSubject", { description: "An IRI or blank node in subject position" }))
+const ParsedSubject = ParsedKind.pick(["iri", "blank"])
+  .mapMembers(() =>
+    Tuple.make(
+      IriNode.annotateKey({ description: "A named subject" }).pipe(S.Opaque<IriNode>()),
+      BlankNode.annotateKey({ description: "An unnamed subject" }).pipe(S.Opaque<BlankNode>())
+    )
+  )
+  .pipe(
+    S.toTaggedUnion("kind"),
+    $I.annoteSchema("ParsedSubject", { description: "An IRI or blank node in subject position" })
+  )
 
 /** An object as a Turtle text states it: one of a graph's three, or a blank node. */
-export const ParsedNode = ParsedKind.mapMembers(() => Tuple.make(...ObjectNode.members, BlankNode)).pipe(
+export const ParsedNode = ParsedKind.mapMembers(() =>
+  Tuple.make(
+    ...ObjectNode.members,
+    BlankNode.annotateKey({ description: "An unnamed object" }).pipe(S.Opaque<BlankNode>())
+  )
+).pipe(
   S.toTaggedUnion("kind"),
   $I.annoteSchema("ParsedNode", { description: "A subject or an object as a Turtle text states it" })
 )
@@ -93,7 +105,7 @@ export class ParsedTriple extends S.Opaque<ParsedTriple, { readonly brand: uniqu
 ) {
   /** Convert a statement to a graph triple if neither end is a blank node. */
   static readonly toTripleOption = (triple: ParsedTriple): O.Option<Triple> =>
-    ParsedNode.guards.iri(triple.subject) && !ParsedNode.guards.blank(triple.object)
+    ParsedSubject.guards.iri(triple.subject) && !ParsedNode.guards.blank(triple.object)
       ? Triple.makeOption({ subject: triple.subject.iri, predicate: triple.predicate, object: triple.object })
       : O.none()
 }

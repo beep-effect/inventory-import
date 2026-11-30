@@ -518,10 +518,15 @@ describe("gate 8, the must-fail cases of CQ-P06", () => {
     Effect.gen(function* () {
       const context = yield* threadContext
       const n = yield* names
-      const rows = yield* S.decodeUnknownEffect(S.Array(S.Record(S.String, S.String)))(threadRows)
-      const changed = A.map(rows, (row) => (row["id"] === "test_RaviWorks" ? { ...row, role: "editor" } : row))
-      expect(changed).not.toStrictEqual(rows)
-      const graph = yield* graphOf(context, Member, changed, threadHandWritten)
+      const members = S.Array(Member)
+      const rows = yield* S.decodeUnknownEffect(members)(threadRows)
+      const changed = A.map(rows, (row) =>
+        row.id === "test_RaviWorks" ? Member.make({ ...row, role: "editor" }) : row
+      )
+      expect(A.map(rows, (row) => row.role)).toStrictEqual(["admin", "viewer"])
+      expect(A.map(changed, (row) => row.role)).toStrictEqual(["editor", "viewer"])
+      const encoded = yield* S.encodeEffect(members)(changed)
+      const graph = yield* graphOf(context, Member, encoded, threadHandWritten)
       const answer = yield* asked(graph, membersAndRoles, membersVariables)
       expect(answer).toStrictEqual([
         raviRow(n.person, n.works, n.raviWorks, n.editor, raviEmail),

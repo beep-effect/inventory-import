@@ -26,7 +26,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertFailure, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -51,8 +51,7 @@ import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
 
 import type { Triple } from "../src/Graph.schema.ts"
 import { IriNode, linesOf, link, literal, without } from "../src/Graph.schema.ts"
-import type { LiftRefused } from "../src/Lift.rules.ts"
-import { LiftContext, lift } from "../src/Lift.rules.ts"
+import { LiftContext, LiftRefused, lift } from "../src/Lift.rules.ts"
 import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"
 import { $OntologyId } from "../src/internal/identity.ts"
@@ -283,6 +282,49 @@ describe("the lift", () => {
     })
   )
 
+  it.effect(
+    "lifts a decoded scope notation only when its field points at the range scheme",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
+      const context = yield* threadContext
+      const value = yield* ravi
+      const encoded = yield* S.encodeEffect(Member)(value)
+      const { inv, data } = yield* names
+      const grant = `${data(value.organizationId, "Member", value.id)}/role`
+      const path = aboutPath([
+        { property: "inv:grantedTo", node: "inv:Grant", reverse: true, fixed: [] },
+        { property: "inv:grantScope" }
+      ])
+      const scope = memberWith({
+        role: S.String.annotate(aboutScheme("inv:GrantScopeKindScheme")).annotateKey(path)
+      })
+      const selected = yield* S.decodeEffect(scope)({ ...encoded, role: "organization" })
+      const triples = yield* lift(context, scope, selected)
+      expect(triples).toContainEqual(link(grant, inv("grantScope"), inv("GrantScopeKindScheme-organization")))
+
+      const wrong = memberWith({ role: S.String.annotate(aboutScheme("inv:MemberRoleScheme")).annotateKey(path) })
+      const wrongValue = yield* S.decodeEffect(wrong)(encoded)
+      const wrongScope = yield* Effect.result(lift(context, wrong, wrongValue))
+      assertFailure(
+        wrongScope,
+        LiftRefused.make({
+          field: O.some("role"),
+          reason: "grantScope's range does not admit the concept MemberRoleScheme-admin"
+        })
+      )
+
+      const bare = memberWith({ role: S.String.annotateKey(path) })
+      const bareValue = yield* S.decodeEffect(bare)({ ...encoded, role: "organization" })
+      const noScope = yield* Effect.result(lift(context, bare, bareValue))
+      assertFailure(
+        noScope,
+        LiftRefused.make({
+          field: O.some("role"),
+          reason: "grantScope ranges over a scheme the field's schema does not point at"
+        })
+      )
+    })
+  )
+
   it.effect("writes no grant when role's mark says the field stands for no term", () =>
     Effect.gen(function* () {
       const context = yield* threadContext
@@ -329,6 +371,28 @@ describe("the lift", () => {
       const bare = memberWith({ name: S.String })
       const refusal = yield* Effect.flip(lift(context, bare, member))
       expect(refusal.field).toStrictEqual(O.some("name"))
+    })
+  )
+
+  it.effect(
+    "names the marked field when its property is absent from the vocabulary",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused> {
+      const context = yield* threadContext
+      const value = yield* ravi
+      const encoded = yield* S.encodeEffect(Member)(value)
+      const schema = memberWith({ name: DisplayName.annotateKey(aboutProperty("inv:name")) })
+      const record = yield* S.decodeEffect(schema)(encoded)
+      const { data, inv } = yield* names
+      const member = data(value.organizationId, "Member", value.id)
+      const triples = yield* lift(context, schema, record)
+      expect(triples).toContainEqual(literal(member, inv("name"), encoded.name, xsd("string")))
+      const { name: _removed, ...datatypeProperties } = context.vocabulary.datatypeProperties
+      const vocabulary = Vocabulary.make({ ...context.vocabulary, datatypeProperties })
+      const refused = yield* Effect.result(lift(LiftContext.make({ ...context, vocabulary }), schema, record))
+      assertFailure(
+        refused,
+        LiftRefused.make({ field: O.some("name"), reason: "inv:name is no property of the vocabulary" })
+      )
     })
   )
 

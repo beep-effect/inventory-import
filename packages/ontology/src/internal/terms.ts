@@ -12,8 +12,10 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
+import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import type { Vocabulary } from "@beep/vocabulary/Model"
 import { RangeTarget, XsdDatatype } from "@beep/vocabulary/Model"
 import { MarkReading, readSchemaMark } from "@beep/vocabulary/Pointer"
@@ -46,9 +48,22 @@ class DatatypeProperty extends S.Opaque<DatatypeProperty, { readonly brand: uniq
 ) {}
 
 /** A property of the vocabulary as the rules read it. */
-export const Property = PropertyKind.mapMembers(() => [ObjectProperty, DatatypeProperty] as const).pipe(
+export const Property = PropertyKind.mapMembers(() =>
+  Tuple.make(
+    ObjectProperty.annotateKey({ description: "A relation with a class or scheme range" }).pipe(
+      S.Opaque<ObjectProperty>()
+    ),
+    DatatypeProperty.annotateKey({ description: "An attribute with a datatype range" }).pipe(
+      S.Opaque<DatatypeProperty>()
+    )
+  )
+).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("Property", { description: "A vocabulary property and the constraints on its values" })
+  $I.annoteSchema("Property", { description: "A vocabulary property and the constraints on its values" }),
+  withStatics((schema) => ({
+    rangesOverClass: (property: ObjectProperty | DatatypeProperty, key: string): boolean =>
+      schema.guards.object(property) && RangeTarget.guards.class(property.range) && property.range.key === key
+  }))
 )
 /** Runtime type of {@link Property}. */
 export type Property = typeof Property.Type

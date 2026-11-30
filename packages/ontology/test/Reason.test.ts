@@ -26,6 +26,8 @@ import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import entryIsPerson from "../fixtures/reason/entry-is-person.ttl?raw"
 import entryIsTenant from "../fixtures/reason/entry-is-tenant.ttl?raw"
 import entryNamesMember from "../fixtures/reason/entry-names-member.ttl?raw"
@@ -86,7 +88,7 @@ const caseData = (approved: JarFound) => {
   const jarDefault = Effect.succeedSome(approved)
   class CaseData extends S.Opaque<CaseData, { readonly brand: unique symbol }>()(
     S.Struct({
-      javas: S.Array(JavaFound).pipe(
+      javas: S.Array(JavaFound.annotateKey({ description: "One Java candidate" }).pipe(S.Opaque<JavaFound>())).pipe(
         S.annotateKey({ description: "The Java versions offered to the gate" }),
         S.withConstructorDefault(Effect.succeed([java27, java17]))
       ),
@@ -127,7 +129,7 @@ interface FixtureShape {
   readonly pin: RobotLock
   readonly data: Ref.Ref<CaseData>
   readonly answer: Ref.Ref<RobotAnswer>
-  readonly defect: Ref.Ref<O.Option<string>>
+  readonly defect: Ref.Ref<O.Option<Invariant>>
   readonly calls: Ref.Ref<ReadonlyArray<string>>
   readonly fetches: Ref.Ref<ReadonlyArray<string>>
 }
@@ -142,7 +144,7 @@ const fixtureLayer = Layer.effect(Fixture)(
     const pin = yield* robotPin
     const data = yield* Ref.make(defaultData(pin).make({}))
     const answer = yield* Ref.make(defaultAnswer)
-    const defect = yield* Ref.make(O.none<string>())
+    const defect = yield* Ref.make(O.none<Invariant>())
     const calls = yield* Ref.make<ReadonlyArray<string>>([])
     const fetches = yield* Ref.make<ReadonlyArray<string>>([])
     return Fixture.of({ pin, data, answer, defect, calls, fetches })
@@ -357,6 +359,31 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   )
 
   it.effect(
+    "JavaNotPinned round-trips a positive major and rejects zero and negative majors",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, JavaNotPinned> {
+      const diagnostic = JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] })
+      const encoded = { ...diagnostic }
+      const asserts = new TestSchema.Asserts(JavaNotPinned)
+      yield* asserts.decoding().succeedEffect(encoded, diagnostic)
+      yield* asserts.encoding().succeedEffect(diagnostic, encoded)
+      for (const major of [0, -1]) {
+        const failure = yield* S.decodeEffect(JavaNotPinned)({ ...encoded, major }).pipe(Effect.flip)
+        expect(failure).toBeInstanceOf(S.SchemaError)
+      }
+    })
+  )
+
+  it.effect(
+    "keeps the pin-decode error and fallback sentence together",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RobotLock> {
+      const failure = yield* S.decodeUnknownEffect(RobotLock)({ ...lock, javaMajor: "seventeen" }).pipe(Effect.flip)
+      expect(refusalSentence(failure)).toBe(
+        'robot.lock.json is not a pin, or the gate stopped for a reason of its own: SchemaError(Expected number\n  at ["javaMajor"])'
+      )
+    })
+  )
+
+  it.effect(
     "JarNotPinned keeps zero and positive byte counts numeric on the wire",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, JarNotPinned> {
       const asserts = new TestSchema.Asserts(JarNotPinned)
@@ -433,13 +460,14 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
       const cases = [
         {
-          defect: O.none<string>(),
+          defect: O.none<Invariant>(),
           expected:
             "reason FAIL  gate 9, the reasoner:\nJava 17 is not installed, and the pin names it (decision 113). Looked at /opt/none/bin/java: no Java answers there. Install Java 17 or set JAVA_HOME to it."
         },
         {
-          defect: O.some("the probe stopped"),
-          expected: "reason FAIL  gate 9, the reasoner stopped:\nthe probe stopped"
+          defect: Invariant.makeOption({ message: "the probe stopped" }),
+          expected:
+            "reason FAIL  gate 9, the reasoner stopped:\n@beep/inventory/kernel/Invariant/Invariant: the probe stopped"
         }
       ]
       for (const { defect, expected } of cases) {
@@ -452,6 +480,8 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
         expect(exit.cause.reasons).toHaveLength(1)
         const refusal = Cause.findErrorOption(exit.cause)
         assertSome(refusal, GateFailed.make({ gate: "reason" }))
+        const reported = yield* TestConsole.errorLines
+        expect(A.drop(reported, stderr)).toStrictEqual([expected])
         yield* sayEnding(exit.cause)
         const logs = yield* TestConsole.logLines
         const errors = yield* TestConsole.errorLines

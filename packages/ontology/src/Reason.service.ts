@@ -17,6 +17,7 @@ import * as ByteSize from "effect/ByteSize"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual, identity, pipe } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -48,6 +49,7 @@ const $I = $OntologyId.create("Reason")
 const Sha256 = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
   $I.annoteSchema("Sha256", { description: "A SHA-256 digest in lower-case hexadecimal" })
 )
+const JavaMajor = S.Int.check(S.isGreaterThan(0)).annotate({ description: "A positive Java major version" })
 const ObservedJarBytes = S.ByteSizeFromNumber.check(S.isLessThanOrEqualToBigInt(BigInt(Number.MAX_SAFE_INTEGER))).pipe(
   $I.annoteSchema("ObservedJarBytes", { description: "The byte count of a jar on the machine" })
 )
@@ -78,9 +80,7 @@ export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbo
       S.annotateKey({ description: "The jar's size in bytes" })
     ),
     sha256: Sha256.pipe(S.annotateKey({ description: "The sha256 of the jar's bytes, in lower-case hex" })),
-    javaMajor: S.Int.check(S.isGreaterThan(0)).pipe(
-      S.annotateKey({ description: "The major version of the Java that runs the jar" })
-    )
+    javaMajor: JavaMajor.pipe(S.annotateKey({ description: "The major version of the Java that runs the jar" }))
   },
   { description: "The pin of the reasoner's two tools" }
 ) {}
@@ -159,8 +159,10 @@ export declare namespace RobotResult {
 export class JavaNotPinned extends S.TaggedError<JavaNotPinned, { readonly brand: unique symbol }>($I`JavaNotPinned`)(
   "JavaNotPinned",
   {
-    major: S.Int.pipe(S.annotateKey({ description: "The major version the pin names" })),
-    found: S.Array(S.String).pipe(S.annotateKey({ description: "Each place looked at and what answered there" }))
+    major: JavaMajor.pipe(S.annotateKey({ description: "The major version the pin names" })),
+    found: S.Array(S.String.annotateKey({ description: "One rendered Java probe" })).pipe(
+      S.annotateKey({ description: "Each place looked at and what answered there" })
+    )
   },
   $I.annoteError<JavaNotPinned>("JavaNotPinned", { description: "No Java of the pinned major version is installed." })
 ) {}
@@ -582,6 +584,8 @@ const reasonOne: {
   })
 )
 
+type ReasonRefusal = S.SchemaError | JavaNotPinned | JarNotFetched | JarNotPinned | RunRefused
+
 /**
  * Gate 9: reads the pin, holds Java and the jar to it, and makes every run. Answers the lines of its report, one for
  * the tools, naming the version the Java that ran said it is, and one for each run, each naming the forbidden
@@ -594,7 +598,7 @@ const reasonOne: {
  */
 export const reason = Effect.fn("ontology.reason")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
-  S.SchemaError | JavaNotPinned | JarNotFetched | JarNotPinned | RunRefused,
+  ReasonRefusal,
   Machine
 > {
   const pin = yield* robotPin
@@ -612,18 +616,14 @@ export const reason = Effect.fn("ontology.reason")(function* (): Effect.fn.Retur
  *
  * @example refusalSentence(JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] })) // "Java 17 is not installed: …"
  */
-export const refusalSentence = (refusal: unknown): string => {
-  if (S.is(JavaNotPinned)(refusal)) {
-    return `Java ${refusal.major} is not installed, and the pin names it (decision 113). Looked at ${A.join(refusal.found, "; ")}. Install Java ${refusal.major} or set JAVA_HOME to it.`
-  }
-  if (S.is(JarNotFetched)(refusal)) {
-    return `The reasoner's jar is not on this machine and could not be fetched from ${refusal.url}: ${refusal.reason}`
-  }
-  if (S.is(JarNotPinned)(refusal)) {
-    return `The reasoner's jar is not the approved file (decision 112): its sha256 is ${refusal.found} over ${ByteSize.toNumberUnsafe(refusal.bytes)} bytes, and the pin names ${refusal.expected}. Delete it and run again to fetch the pinned one.`
-  }
-  if (S.is(RunRefused)(refusal)) {
-    return `${refusal.run}: ${refusal.reason}.\n${refusal.output}`
-  }
-  return `robot.lock.json is not a pin, or the gate stopped for a reason of its own: ${String(refusal)}`
-}
+export const refusalSentence = Match.typeTags<ReasonRefusal, string>()({
+  JavaNotPinned: (refusal) =>
+    `Java ${refusal.major} is not installed, and the pin names it (decision 113). Looked at ${A.join(refusal.found, "; ")}. Install Java ${refusal.major} or set JAVA_HOME to it.`,
+  JarNotFetched: (refusal) =>
+    `The reasoner's jar is not on this machine and could not be fetched from ${refusal.url}: ${refusal.reason}`,
+  JarNotPinned: (refusal) =>
+    `The reasoner's jar is not the approved file (decision 112): its sha256 is ${refusal.found} over ${ByteSize.toNumberUnsafe(refusal.bytes)} bytes, and the pin names ${refusal.expected}. Delete it and run again to fetch the pinned one.`,
+  RunRefused: (refusal) => `${refusal.run}: ${refusal.reason}.\n${refusal.output}`,
+  SchemaError: (refusal) =>
+    `robot.lock.json is not a pin, or the gate stopped for a reason of its own: ${String(refusal)}`
+})

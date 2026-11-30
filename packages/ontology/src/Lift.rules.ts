@@ -551,10 +551,7 @@ export const lift: {
     const isTenant = (field: Field): boolean =>
       O.exists(
         O.flatMap(termOf(field), (key) => propertyOf(vocabulary, key)),
-        (property) =>
-          Property.guards.object(property) &&
-          RangeTarget.guards.class(property.range) &&
-          property.range.key === context.tenant
+        (property) => Property.rangesOverClass(property, context.tenant)
       )
     const ids = A.filter(fields, isId)
     const id = A.head(ids)
@@ -578,31 +575,31 @@ export const lift: {
       fields,
       Effect.fnUntraced(function* (field): Effect.fn.Return<ReadonlyArray<Triple>, LiftRefused> {
         const at = O.some(field.name)
-        if (isId(field) || MarkReading.guards.noTerm(field.mark)) {
+        if (isId(field)) {
           return []
         }
-        if (MarkReading.guards.term(field.mark)) {
-          const property = yield* propertyNamed(context, at, field.mark.term)
-          const predicate = yield* iriOf(context, at, field.mark.term)
-          if (Property.guards.datatype(property)) {
-            return yield* literalsOf(property, field, subject, predicate, valueOf(field), encodedOf(field))
-          }
-          const object = yield* objectOf(context, organization, property, field, valueOf(field))
-          return [link(subject, predicate, object)]
-        }
-        if (MarkReading.guards.path(field.mark)) {
-          return yield* pathTriples(
-            context,
-            organization,
-            subject,
-            field,
-            field.mark.path,
-            valueOf(field),
-            encodedOf(field),
-            { fields, termOf, valueOf }
-          )
-        }
-        return yield* refused(at, "the field carries no mark the lift can follow")
+        const unreadable = () => refused(at, "the field carries no mark the lift can follow")
+        return yield* MarkReading.match(field.mark, {
+          none: unreadable,
+          several: unreadable,
+          malformed: unreadable,
+          noTerm: () => Effect.succeed([]),
+          term: Effect.fnUntraced(function* ({ term }): Effect.fn.Return<ReadonlyArray<Triple>, LiftRefused> {
+            const property = yield* propertyNamed(context, at, term)
+            const predicate = yield* iriOf(context, at, term)
+            if (Property.guards.datatype(property)) {
+              return yield* literalsOf(property, field, subject, predicate, valueOf(field), encodedOf(field))
+            }
+            const object = yield* objectOf(context, organization, property, field, valueOf(field))
+            return [link(subject, predicate, object)]
+          }),
+          path: ({ path }) =>
+            pathTriples(context, organization, subject, field, path, valueOf(field), encodedOf(field), {
+              fields,
+              termOf,
+              valueOf
+            })
+        })
       }),
       { concurrency: 1 }
     )
