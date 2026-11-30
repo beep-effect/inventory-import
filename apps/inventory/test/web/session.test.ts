@@ -217,8 +217,9 @@ describe("who is signed in, asked again", () => {
     })
   )
 
-  it.live("says so first, and is left only when the person presses Reload", () =>
-    Effect.gen(function* () {
+  it.live(
+    "says so first, and is left only when the person presses Reload",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       MutableRef.set(pressesAtOnce, false)
       yield* Effect.addFinalizer(() => Effect.sync(() => MutableRef.set(pressesAtOnce, true)))
       const { sayError } = yield* Effect.promise(() => import("@inventory/client/SayError"))
@@ -247,7 +248,7 @@ describe("who is signed in, asked again", () => {
         yield* settle
         expect([t.page.left, t.onPurpose]).toEqual([["/"], ["left on purpose"]])
       }
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
   it.live("a page the browser brings back after it was left is loaded again", () =>
