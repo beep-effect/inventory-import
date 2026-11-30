@@ -4,7 +4,7 @@ title: Module taxonomy
 description: Whether the per-unit module shape tried on RPCs in beep-effect (one unit, role-named files, a contract door and a handler door) gives @alchemy.run/domain blocks, and the rest of this repository, one consistent structure. A reading from source and experiments run: the whole catalog model written to the shape verifies against the package's lock, with one trial block of each kind to come, and a registry of kinds refuses sixteen of the two contexts' 173 files.
 status: graduated
 stage: graduated
-next: Benjamin reads the goal `ui-grammar` (the same grammar for the UI and client packages) before anything of it is built; `module-kinds` and `module-kinds-everywhere` are done
+next: the goal `ui-grammar` takes the same grammar to the UI and client packages, its stored keys pinned first, then a pilot Benjamin reads; `module-kinds` and `module-kinds-everywhere` are done
 goals: [module-kinds, module-kinds-everywhere, ui-grammar]
 ---
 
@@ -420,3 +420,5 @@ rest of 6, and 7, are open.
   answers and read them against the laws, running nothing. Eight of the answers came from what they found.
 - 2026-11-29: graduated a third time, to the goal [ui-grammar](../../goals/ui-grammar/SPEC.md): a pilot, then the
   laws, then each package in its turn. Nothing of it is built until he has read it.
+- 2026-11-29: he read the goal and said it is what he decided; its first step, the tests that pin what is stored,
+  may begin.

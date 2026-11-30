@@ -1,0 +1,202 @@
+/**
+ * Where one import's draft keeps what the person did in this browser, pinned byte for byte: the key of a tab's waiting
+ * rows, the key an older page kept them under for every tab, the key of the take-backs a member dismissed, the key of
+ * the review's saved progress, and the name of the lock a tab claims before it takes up another tab's rows. A key that
+ * changes leaves what was kept under the old one behind, and the person's rows are lost without a word.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { vi } from "vitest"
+
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { thisTab } from "@inventory/client/TabAtoms"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
+
+import {
+  claimDraft,
+  dismissalsKey,
+  keepWaiting,
+  keptWaiting,
+  takeBackDismissals,
+  takeUpGoneTabs
+} from "../src/Draft.atoms.ts"
+import type { Waiting } from "../src/Draft.state.ts"
+import { Side } from "../src/Draft.state.ts"
+import { reviewUntickedAt } from "../src/ReviewDraft.atoms.ts"
+import { importId, registryFor, registryStart } from "./support/catalog.ts"
+import { memberOf, memberStart } from "./support/session.ts"
+
+// The browser: the storage every tab shares, this tab's own (its id is "tab-here"), and its locks, which a test turns
+// on. The locks give every lock asked for but a take-up's claim, which they refuse: what is claimed is only named.
+// No real wait: the fibers are given turns until what the test waits for has happened, and no more than a
+// thousand, so a wait that never ends fails on the line below it and not on the test's time.
+const until = (done: () => boolean): Effect.Effect<void> => Effect.repeat(Effect.yieldNow, { until: done, times: 1000 })
+
+const browser = vi.hoisted(() => {
+  const kept: Record<string, string> = {}
+  const tab: Record<string, string> = { "inventory:tab": "tab-here" }
+  const asked: Array<string> = []
+  const navigator: Record<string, unknown> = {}
+  const locks = {
+    request: (name: string, _options: unknown, callback: (lock: { readonly name: string } | null) => unknown) => {
+      asked.push(name)
+      return callback(Str.startsWith("inventory-kept:")(name) ? null : { name })
+    }
+  }
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: navigator })
+  Object.assign(globalThis, {
+    window: {
+      location: { pathname: "/", search: "" },
+      localStorage: {
+        getItem: (key: string) => StorageTwin.getItem(kept, key),
+        setItem: (key: string, value: string) => {
+          kept[key] = value
+        },
+        removeItem: (key: string) => {
+          delete kept[key]
+        },
+        key: (index: number) => {
+          let at = 0
+          for (const key in kept) {
+            if (at === index) return key
+            at += 1
+          }
+          return null
+        },
+        get length() {
+          let count = 0
+          for (const _key in kept) count += 1
+          return count
+        }
+      },
+      sessionStorage: {
+        getItem: (key: string) => StorageTwin.getItem(tab, key),
+        setItem: (key: string, value: string) => {
+          tab[key] = value
+        }
+      },
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined
+    }
+  })
+  return { kept, asked, navigator, locks }
+})
+
+const out = decisionFromFlags({ out: true })
+const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
+
+/** A page of the app for Dana, on a browser that kept nothing yet. */
+const page = (): AtomRegistry.AtomRegistry => {
+  for (const key of R.keys(browser.kept)) delete browser.kept[key]
+  return registryFor({ ...registryStart, endpoints: {}, signedIn: dana.pipe((who) => Atom.make(who), O.some) })
+}
+
+const waiting: Waiting = {
+  rows: {
+    "row-1": Side.make({ decision: O.some(out), madeOn: 4, here: true, overtaken: false, refused: O.none() })
+  },
+  lines: {},
+  confirms: O.some(0),
+  leftOver: O.none()
+}
+const waitingText =
+  `{"waits":{"row-1":{"decision":{"out":true},"madeOn":4,"seen":[null],"here":true,"overtaken":false,` +
+  `"refused":null}},"lines":{},"confirms":0,"leftOver":false,"rows":{},"madeOn":{},"fileName":"items_messy.csv"}`
+
+// The import of `importId`, 00000000-0000-4000-8000-000000000001, escaped in the last part of each key.
+const ownKey = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3Awaiting%3Atab-here"
+const goneKey = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3Awaiting%3Atab-gone"
+const olderKey = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3Awaiting"
+
+describe("one tab's waiting rows", () => {
+  it("are kept under the member's scope, then import:<id>:waiting:<tab>", () => {
+    const registry = page()
+    claimDraft({ registry, id: importId })
+    expect(keptWaiting({ registry, id: importId })).toEqual(O.none())
+    keepWaiting({ registry, id: importId, waits: O.some(waiting), fileName: O.some("items_messy.csv") })
+    expect(browser.kept).toEqual({ [ownKey]: waitingText })
+    registry.dispose()
+  })
+
+  it("kept under that key, are what the tab reads back after a reload", () => {
+    const registry = page()
+    browser.kept[ownKey] = waitingText
+    expect(keptWaiting({ registry, id: importId })).toEqual(O.some(waiting))
+    registry.dispose()
+  })
+})
+
+describe("rows another page kept", () => {
+  it("under the older key with no tab, are taken up where the browser has no locks", () => {
+    const registry = page()
+    browser.kept[olderKey] = waitingText
+    browser.kept[goneKey] = waitingText
+    const taken: Array<Waiting> = []
+    takeUpGoneTabs({ registry, id: importId, take: (kept) => taken.push(kept) })
+    // Without locks no tab can be told gone: only the older page's entry is taken, and erased.
+    expect(taken).toEqual([waiting])
+    expect(R.keys(browser.kept)).toEqual([goneKey])
+    registry.dispose()
+  })
+
+  it.live(
+    "under another tab's key, are claimed by a lock named inventory-kept: and the key",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      browser.navigator["locks"] = browser.locks
+      browser.asked.length = 0
+      const registry = page()
+      // The tab's id is its own once it holds its lock.
+      expect(registry.get(thisTab)).toEqual(O.none())
+      browser.kept[goneKey] = waitingText
+      yield* until(() => O.isSome(registry.get(thisTab)))
+      takeUpGoneTabs({ registry, id: importId, take: () => undefined })
+      yield* until(() => A.some(browser.asked, Str.startsWith("inventory-kept:")))
+      expect(A.filter(browser.asked, Str.startsWith("inventory-kept:"))).toEqual([
+        "inventory-kept:progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3Awaiting%3Atab-gone"
+      ])
+      expect(registry.get(thisTab)).toEqual(O.some("tab-here"))
+      registry.dispose()
+      delete browser.navigator["locks"]
+    })
+  )
+})
+
+describe("the take-backs a member dismissed", () => {
+  it("are kept under import:<id>:takenBack, as a bare list", () => {
+    const key = dismissalsKey({ actor: { organizationId: "org_prairie", id: "mem_dana" }, id: importId })
+    expect(key).toBe("progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3AtakenBack")
+    const registry = page()
+    registry.set(takeBackDismissals(key), O.some(["4:unitCost:accept"]))
+    expect(browser.kept).toEqual({ [key]: `["4:unitCost:accept"]` })
+    registry.dispose()
+  })
+
+  it("kept as a bare list, are read back after a reload", () => {
+    const key = "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3AtakenBack"
+    const registry = page()
+    browser.kept[key] = `["4:unitCost:accept"]`
+    expect(registry.get(takeBackDismissals(key))).toEqual(O.some(["4:unitCost:accept"]))
+    registry.dispose()
+  })
+})
+
+describe("the review's saved progress", () => {
+  it("is kept under import:<id>", () => {
+    const registry = page()
+    registry.set(reviewUntickedAt(importId)(0), { "group-1": ["row-1"] })
+    expect(R.keys(browser.kept)).toEqual([
+      "progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001"
+    ])
+    registry.dispose()
+  })
+})

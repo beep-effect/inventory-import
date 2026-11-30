@@ -2,6 +2,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -76,6 +77,9 @@ layer(Logger.layer([preloadLogger]))("the speculative phone drawer load", (it) =
     )
   )
 })
+
+/** The time a write of saved progress is saved at here: one fixed time, since nothing here reads it. */
+const savedAt = (_registry: AtomRegistry.AtomRegistry): DateTime.Utc => DateTime.makeUnsafe(0)
 
 /** A key as the page hears it. */
 type Key = {
@@ -639,7 +643,7 @@ describe("the review region's atoms", () => {
   it("keeps a fix-group untick through saved progress and applies the fix only to the ticked rows", () => {
     const scope = O.some({ organizationId: "prairie", memberId: "dana", screen: "import:fix-ticks" })
     const progress = progressOf(scope)
-    const unticked = scope.pipe(Atom.make, progressUnticked)
+    const unticked = scope.pipe(Atom.make, progressUnticked(savedAt))
     const first = onPage({ ...startWorld, unticked })
     const group = firstGroup(first)
     const [untickedRow, tickedRow] = group.rowIds
@@ -647,7 +651,9 @@ describe("the review region's atoms", () => {
     assertDefined(tickedRow)
     first.regionTable.groupActions.toggle(untickedRow)
     expect(first.told).toEqual([])
-    first.registry.update(progress, (before) => progressWith({ before, change: { decided: 2 } }))
+    first.registry.update(progress, (before) =>
+      progressWith({ before, change: { decided: 2 }, now: savedAt(first.registry) })
+    )
     first.settle()
     first.leave()
 

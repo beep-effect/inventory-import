@@ -1,5 +1,8 @@
 /**
- * `db migrate`'s decision of what to apply. Wrangler is a stand-in that answers from what the test gives it and
+ * The `db` group run through the app's command line (`Command.runWith`, read through `TestConsole`), for the cases
+ * step 2's proof compared: `db migrate` on a fresh state, a second run, a blank secret, a `.dev.vars` with no last
+ * line break and a database made by earlier migrations; `db reset`; and `db accounts`. `db migrate`'s decision of
+ * what to apply. Wrangler is a stand-in that answers from what the test gives it and
  * writes down each run it was asked for, so these show what the command runs, in which order, what it stops on and
  * what it prints, never that wrangler does what its help says (the old script and the command were compared on a real
  * local database: goals/commands-only/PLAN.md, "Step 2, as built").
@@ -19,16 +22,21 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import type * as CliError from "effect/cli/CliError"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import { verifyPassword } from "better-auth/crypto"
+
+import { seededAccounts, testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { AppShape, ToolAnswer } from "../src/App.service.ts"
 import { App } from "../src/App.service.ts"
 import type { CommandFailed, ToolUnstarted } from "../src/Cli.errors.ts"
 import { ToolExited } from "../src/Cli.errors.ts"
-import { migrate } from "../src/commands/Db/Migrate.command.ts"
+import { dbCommand } from "../src/commands/Db/Db.command.ts"
 import {
   appliedCount,
   appliedSentence,
@@ -38,7 +46,10 @@ import {
   seededSentence,
   withSecret
 } from "../src/commands/Db/Migrate.rules.ts"
-import { built, printed } from "./support/folder.ts"
+import type { Tree } from "./support/folder.ts"
+import { built, cliOf, planted, printed } from "./support/folder.ts"
+
+const db = cliOf(dbCommand)
 
 /** What the stand-in wrangler answers: its exit code and what it printed. */
 const answer = (said: ToolAnswer): ToolAnswer => said
@@ -46,21 +57,26 @@ const twoApplied = answer({ code: 0, stdout: "│ 0001_init.sql │ ✅ │\n│
 
 /** What a run with a stand-in wrangler did: the runs asked for, what was printed, and how it ended. */
 interface Run {
-  readonly result: Result.Result<void, CommandFailed | ToolExited | ToolUnstarted>
+  readonly result: Result.Result<void, CommandFailed | ToolExited | ToolUnstarted | CliError.CliError>
   readonly runs: ReadonlyArray<ReadonlyArray<string>>
   readonly out: ReadonlyArray<string>
   readonly err: string
   readonly devVars: O.Option<string>
+  readonly devVarsMode: O.Option<number>
+  readonly stateLeft: boolean
 }
 
 const ran = Effect.fn("ran")(
   function* (input: {
     readonly devVars: O.Option<string>
     readonly answers: (args: ReadonlyArray<string>) => ToolAnswer
-  }): Effect.fn.Return<Run, never, FileSystem.FileSystem | Path.Path | SecureRandom.SecureRandom | Scope.Scope> {
+    readonly args?: ReadonlyArray<string>
+    readonly tree?: Tree
+  }): Effect.fn.Return<Run, never, NodeServices.NodeServices | SecureRandom.SecureRandom | Scope.Scope> {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-migrate-" }).pipe(Effect.orDie)
+    yield* planted({ root, tree: O.getOrElse(O.fromUndefinedOr(input.tree), () => ({})) })
     if (O.isSome(input.devVars)) {
       yield* fs.writeFileString(path.join(root, ".dev.vars"), input.devVars.value).pipe(Effect.orDie)
     }
@@ -82,10 +98,16 @@ const ran = Effect.fn("ran")(
     const writeErr: AppShape["writeErr"] = (text) =>
       Effect.sync(() => MutableRef.update(written, (before) => `${before}${text}`))
     const standIn = App.of({ dir, file, installed, capture, attach, started, running, exists, writeErr })
-    const result = yield* Effect.result(migrate().pipe(Effect.provideService(App, standIn)))
+    const args = O.getOrElse(O.fromUndefinedOr(input.args), () => ["db", "migrate"])
+    const result = yield* Effect.result(db(args).pipe(Effect.provideService(App, standIn)))
     const devVars = yield* fs.readFileString(path.join(root, ".dev.vars")).pipe(Effect.option)
+    const devVarsMode = yield* fs.stat(path.join(root, ".dev.vars")).pipe(
+      Effect.map((info) => info.mode & 0o777),
+      Effect.option
+    )
+    const stateLeft = yield* fs.exists(path.join(root, ".wrangler", "state")).pipe(Effect.orDie)
     const { out } = yield* printed
-    return { result, runs: MutableRef.get(runs), out, err: MutableRef.get(written), devVars }
+    return { result, runs: MutableRef.get(runs), out, err: MutableRef.get(written), devVars, devVarsMode, stateLeft }
   },
   built(Layer.mergeAll(NodeServices.layer, TestConsole.layer, SecureRandom.layerWebCrypto))
 )
@@ -158,6 +180,91 @@ describe("db migrate", () => {
         expect(run.result).toEqual(Result.fail(ToolExited.make({ tool: "wrangler", code: 7 })))
       })
     )
+  )
+})
+
+const quiet = (args: ReadonlyArray<string>) =>
+  isMigrations(args) ? twoApplied : answer({ code: 0, stdout: "", stderr: "" })
+
+describe("db migrate, its development secret", () => {
+  it.effect("writes .dev.vars for its owner alone", () =>
+    ran({ devVars: O.none(), answers: quiet }).pipe(
+      Effect.map((run) => {
+        expect(run.devVarsMode).toEqual(O.some(0o600))
+        expect(run.err).toBe("")
+      })
+    )
+  )
+
+  it.effect("fills in a blank secret and says so, leaving the rest of the file", () =>
+    ran({ devVars: O.some("A=1\nBETTER_AUTH_SECRET="), answers: quiet }).pipe(
+      Effect.map((run) => {
+        expect(run.out).toEqual([appliedSentence(2), seededSentence, secretSentence])
+        expect(O.getOrUndefined(run.devVars)).toMatch(/^A=1\nBETTER_AUTH_SECRET=[A-Za-z0-9+/]{43}=$/)
+        expect(run.result).toEqual(Result.succeed(undefined))
+      })
+    )
+  )
+
+  it.effect("adds the secret on a line of its own to a .dev.vars with no last line break", () =>
+    ran({ devVars: O.some("A=1"), answers: quiet }).pipe(
+      Effect.map((run) => {
+        expect(run.out).toEqual([appliedSentence(2), seededSentence, secretSentence])
+        expect(O.getOrUndefined(run.devVars)).toMatch(
+          /^A=1\n# Written by `bun run dev` for local sign-in\.\nBETTER_AUTH_SECRET=[A-Za-z0-9+/]{43}=\n$/
+        )
+      })
+    )
+  )
+})
+
+describe("db reset", () => {
+  it.effect("removes the local database, then migrates an empty one as db migrate does", () =>
+    ran({
+      devVars: O.none(),
+      answers: quiet,
+      args: ["db", "reset"],
+      tree: { ".wrangler/state/v3/d1/db.sqlite": "rows" }
+    }).pipe(
+      Effect.map((run) => {
+        expect(run.stateLeft).toBe(false)
+        expect(run.runs).toEqual([
+          ["bun", wrangler, "d1", "migrations", "apply", "DB", "--local"],
+          ["bun", wrangler, "d1", "execute", "--file", "seeds/organizations.sql", "DB", "--local"],
+          ["bun", wrangler, "d1", "execute", "--file", "seeds/accounts.sql", "DB", "--local"]
+        ])
+        expect(run.out).toEqual([appliedSentence(2), seededSentence, secretSentence])
+        expect(run.result).toEqual(Result.succeed(undefined))
+      })
+    )
+  )
+})
+
+describe("db accounts", () => {
+  it.effect(
+    "prints the seed, each account's password hashed so Better Auth verifies it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const run = yield* ran({ devVars: O.none(), answers: quiet, args: ["db", "accounts"] })
+      expect(run.result).toEqual(Result.succeed(undefined))
+      expect(run.runs).toEqual([])
+      const lines = A.flatMap(run.out, Str.split("\n"))
+      expect(A.take(lines, 2)).toEqual([
+        "-- Test accounts, written by `bun cli/src/bin.main.ts db accounts`. Applied locally by `bun run db:migrate`; never to production.",
+        `-- Every account's password is '${testAccountPassword}'. Re-running it changes nothing (INSERT OR IGNORE, guarded UPDATE).`
+      ])
+      const hashes = A.getSomes(
+        A.map(lines, (line) =>
+          O.flatMap(O.fromNullOr(/'credential', '[^']*', '([^']+)'/.exec(line)), (found) => A.get(found, 1))
+        )
+      )
+      expect(A.length(hashes)).toBe(A.length(seededAccounts))
+      const verified = yield* Effect.forEach(
+        hashes,
+        (hash) => Effect.promise(() => verifyPassword({ hash, password: testAccountPassword })),
+        { concurrency: 1 }
+      )
+      expect(A.every(verified, (ok) => ok)).toBe(true)
+    })
   )
 })
 

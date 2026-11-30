@@ -30,6 +30,7 @@ import {
   NoImportThere,
   ReviewMovedOn
 } from "@inventory/catalog-domain/Import/Import.rejection"
+import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
@@ -58,6 +59,8 @@ import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.eve
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 
 import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
+import type { ImportReviewRead } from "../src/Draft/ImportReview.query.ts"
+import { ImportReview } from "../src/Draft/ImportReview.query.ts"
 import { MyStepUnder } from "../src/Draft/MyStepUnder.query.ts"
 import { MySteps } from "../src/Draft/MySteps.query.ts"
 import { columnsByHeading, uomUnitOfMeasure, uomUoM } from "./columnTexts.ts"
@@ -274,25 +277,71 @@ const confirm = (seen: number) =>
     ...counts
   })
 
+/**
+ * Each row of `ImportReview` as a check reads it: the row, the change of the act that last shaped it, and whose it
+ * was, with the place the answer includes.
+ */
+const reviewed = (read: ImportReviewRead) => ({
+  place: read.place.change,
+  rows: A.map(read.decisions, (row) => [row.row, row.holds, row.by] as const)
+})
+
 it.effect("ImportActs records a row act and both parts of a group act once before its undo", () => {
   const rowAct = { change: 1, step: "d1", by: "ana", flags: leftOut }
   const count = GroupCounted.Event.make({ change: 2, step: "g1", rows: 2, label: danasLabel, by: "ana", top: 2 })
   const groupAct = groupDecided({ change: 2, rows: danasRows, count: 2, label: danasLabel })
   const undoCount = GroupCounted.Event.make({ ...count, change: 3, label: "undo", top: 0 })
+  const rowUndo = undoneToNothing({ change: 4, step: "u1", actor: "ana" })
+  // After each act, what the screen follows moves with it: the stream appends exactly the act's entries (a group act
+  // its two, the memory host delivering the group's record before the import's count), the import's status moves to
+  // the act's change, and the review the Review step opens on holds the rows the act left decided.
   return story(
     Story.given(life, staged),
     Story.provide(CurrentActor, ana),
+    Story.streamed(ImportActs, life),
+    Story.view(ImportStatus, life, { status: "Open", changes: 0 }),
+    Story.query(ImportReview, { importId: id }, (read) => expect(reviewed(read)).toEqual({ place: 0, rows: [] })),
     Story.when(act({ step: rowAct.step, saw: 0, sawGroup: 0, covered: false, flags: rowAct.flags })),
     Story.then(row12, decided(rowAct)),
     Story.then(life, counted(rowAct)),
+    Story.streamed(ImportActs, life, counted(rowAct)),
+    Story.streamed(ImportActs, life),
+    Story.view(ImportStatus, life, { status: "Open", changes: 1, lastGroup: 0 }),
+    Story.query(ImportReview, { importId: id }, (read) =>
+      expect(reviewed(read)).toEqual({ place: 1, rows: [["row-12", 1, "ana"]] })
+    ),
     Story.when(group({ seen: 1, rows: danasRows, count: 2, label: danasLabel })),
     Story.then(g1, groupAct),
     Story.then(life, count),
+    Story.streamed(ImportActs, life, groupAct, count),
+    Story.streamed(ImportActs, life),
+    Story.view(ImportStatus, life, { status: "Open", changes: 2, lastGroup: 2, topGroup: 2 }),
+    Story.query(ImportReview, { importId: id }, (read) =>
+      expect(reviewed(read)).toEqual({
+        place: 2,
+        rows: [
+          ["row-1", 2, "ana"],
+          ["row-12", 1, "ana"],
+          ["row-2", 2, "ana"]
+        ]
+      })
+    ),
     Story.when(undoGroup({ undo: 2 })),
     Story.then(life, undoCount),
     Story.then(g1, GroupUndone.Event.make({ change: 3 })),
-    Story.streamed(ImportActs, life, counted(rowAct), groupAct, count, undoCount),
-    Story.streamed(ImportActs, life)
+    Story.streamed(ImportActs, life, undoCount),
+    Story.streamed(ImportActs, life),
+    Story.view(ImportStatus, life, { status: "Open", changes: 3, lastGroup: 3, topGroup: 0 }),
+    Story.query(ImportReview, { importId: id }, (read) =>
+      expect(reviewed(read)).toEqual({ place: 3, rows: [["row-12", 1, "ana"]] })
+    ),
+    Story.when(undo({ undo: 1, step: "u1", sawGroup: 3 })),
+    Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 1, step: "u1", by: "ana" })),
+    Story.then(life, rowUndo),
+    Story.streamed(ImportActs, life, rowUndo),
+    Story.streamed(ImportActs, life),
+    Story.view(ImportStatus, life, { status: "Open", changes: 4 }),
+    Story.query(ImportReview, { importId: id }, (read) => expect(reviewed(read)).toEqual({ place: 4, rows: [] }))
   )
 })
 

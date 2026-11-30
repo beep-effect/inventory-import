@@ -1,5 +1,5 @@
 /**
- * A package's tarball as `vendor/alchemy/repin.py` read and wrote it with Python's `tarfile` and `gzip`, byte for
+ * A package's tarball as the Python script the repin replaced read and wrote it with Python's `tarfile` and `gzip`, byte for
  * byte: the members read from the registry's archive, and the archive written back out in the pax format with no pax
  * header of the reader's own, then framed as Python's `GzipFile` frames it (no name, no time, level 6's flags, the
  * CRC-32 and the size). The deflate between the frame's ends is not here: it is `Deflate.service.ts`.
