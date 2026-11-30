@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
@@ -14,6 +15,7 @@ import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 import * as Domain from "@alchemy.run/domain"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
+import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -24,23 +26,28 @@ import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsWritten from "../Import/commands/MarkItemsWritten.command.ts"
+import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
+import { ItemWriteSkip, ItemWriteTotals, skippedWrites } from "../Import/values/ItemWriteTotals.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
+import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { Item } from "./Item.aggregate.ts"
 import { ItemRows } from "./ItemRows.projection.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
+import * as ReplaceItem from "./commands/ReplaceItem.command.ts"
 
 const itemText = S.fromJsonString(ItemFields)
 const pieceSize = 64
 
 const result = {
-  created: S.Natural.annotateKey({ description: "New items actually created by the confirm" }),
-  updated: S.Natural.annotateKey({ description: "Stored items actually replaced by the confirm" }),
+  ...ItemWriteTotals.fields,
   already: S.Natural.annotateKey({ description: "Rows whose items were already stored" }),
   notImported: S.Natural.annotateKey({ description: "Rows that did not write an item and were not already there" })
 }
 
-const pieceResult = S.Array(CreateItem.Outcome)
+const WriteOutcome = S.TaggedUnion({ Created: {}, Updated: {}, Skipped: { detail: ItemWriteSkip } })
+type WriteOutcome = typeof WriteOutcome.Type
+const pieceResult = S.Array(WriteOutcome)
 
 /** The work for one confirm, with an execution key scoped by organization and confirm id. */
 export class CreateItems extends Domain.Saga(
@@ -78,7 +85,7 @@ export const CreateItemsLive = CreateItems.toLayer(
       const accepted = yield* imports.get(Import.ref(importId))
       const staged = yield* plans.get({ organizationId, commandId: confirmId })
       if (
-        !ImportState.guards.Imported(accepted) ||
+        (!ImportState.guards.Imported(accepted) && !ImportState.guards.Open(accepted)) ||
         accepted.organizationId !== organizationId ||
         !O.contains(accepted.confirmedPlan, confirmId) ||
         O.isNone(staged) ||
@@ -87,42 +94,58 @@ export const CreateItemsLive = CreateItems.toLayer(
         return yield* Effect.die(Invariant.make({ message: "The confirmed import has no matching staged plan" }))
       }
       const { rows } = staged.value.plan
-      if (A.some(rows, PlannedRow.guards.update)) {
-        return yield* Effect.die(Invariant.make({ message: "A replacement needs its staged item version" }))
-      }
+      const versions = R.fromEntries(A.map(staged.value.replacements, ({ row, version }) => [row, version] as const))
       const actor = Actor.make({ organizationId, memberId: by, role: "editor", agent: O.none() })
-      const ready = A.filter(rows, PlannedRow.guards.ready)
+      const writes = A.filter(rows, PlannedRow.isAnyOf(["ready", "update"]))
       const write = Effect.fn("CreateItems.writeRow")(
         function* (
-          row: (typeof ready)[number]
+          row: PlannedReady | PlannedUpdate
         ): Effect.fn.Return<
-          CreateItem.Outcome,
+          WriteOutcome,
           S.SchemaError | ConsistencyTimeout | Effect.Error<ReturnType<typeof items.send<CreateItem.Command>>>,
           CurrentActor
         > {
           const commandId = `${confirmId}/${row.rowNumber}/${row.part}`
+          const key = rowId({ rowNumber: row.rowNumber, part: O.liftPredicate((part: number) => part > 0)(row.part) })
           const fields = yield* S.encodeEffect(itemText)(row.item)
-          const receipt = yield* items.send(
-            CreateItem.Command.make({
-              organizationId,
-              sku: skuKey(row.item),
-              fields,
-              version: commandId,
-              importId,
-              confirm: confirmId,
-              row: row.rowNumber,
-              part: row.part
-            }),
-            { commandId }
-          )
-          yield* itemRows.caughtUp(receipt)
-          return receipt.reply.outcome
+          const input = {
+            organizationId,
+            sku: skuKey(row.item),
+            fields,
+            version: commandId,
+            importId,
+            confirm: confirmId
+          }
+          if (PlannedRow.guards.ready(row)) {
+            const receipt = yield* items.send(
+              CreateItem.Command.make({ ...input, row: row.rowNumber, part: row.part }),
+              { commandId }
+            )
+            yield* itemRows.caughtUp(receipt)
+            return CreateItem.Outcome.is.Created(receipt.reply.outcome)
+              ? WriteOutcome.cases.Created.make({})
+              : WriteOutcome.cases.Skipped.make({ detail: ItemWriteSkip.make({ row: key, why: "alreadyThere" }) })
+          }
+          const recorded = O.flatten(R.get(versions, key))
+          const changed = WriteOutcome.cases.Skipped.make({
+            detail: ItemWriteSkip.make({ row: key, why: "changedSince" })
+          })
+          if (O.isNone(recorded)) return changed
+          const replaced = yield* items
+            .send(ReplaceItem.Command.make({ ...input, expect: recorded.value }), { commandId })
+            .pipe(
+              Effect.asSome,
+              Effect.catchTags({ ChangedSince: () => Effect.succeedNone, ItemNotFound: () => Effect.succeedNone })
+            )
+          if (O.isNone(replaced)) return changed
+          yield* itemRows.caughtUp(replaced.value)
+          return WriteOutcome.cases.Updated.make({})
         },
         Effect.orDie,
         Effect.provideService(CurrentActor, actor)
       )
       const pieces = yield* Effect.forEach(
-        A.chunksOf(ready, pieceSize),
+        A.chunksOf(writes, pieceSize),
         (rows, index) =>
           Activity.make({
             name: `CreateItems.rows/${index}`,
@@ -131,20 +154,33 @@ export const CreateItemsLive = CreateItems.toLayer(
           }),
         { concurrency: 1 }
       )
-      const created = A.filter(A.flatten(pieces), CreateItem.Outcome.is.Created).length
+      const outcomes = A.flatten(pieces)
+      const totals = ItemWriteTotals.make({
+        created: A.filter(outcomes, WriteOutcome.guards.Created).length,
+        updated: A.filter(outcomes, WriteOutcome.guards.Updated).length,
+        skipped: A.map(A.filter(outcomes, WriteOutcome.guards.Skipped), ({ detail }) => detail)
+      })
       yield* Activity.make({
         name: "CreateItems.finished",
         execute: imports
-          .send(MarkItemsWritten.Command.make({ importId, plan: confirmId }), {
+          .send(MarkItemsWritten.Command.make({ importId, plan: confirmId, ...totals }), {
             commandId: `items-written/${confirmId}`
           })
-          .pipe(Effect.provideService(CurrentActor, actor), Effect.orDie, Effect.asVoid)
+          .pipe(
+            Effect.provideService(CurrentActor, actor),
+            Effect.orDie,
+            Effect.flatMap((receipt) =>
+              A.some(receipt.events, S.is(ItemsWritten.Event))
+                ? Effect.void
+                : Effect.die(Invariant.make({ message: "The confirmed import did not record item write completion" }))
+            )
+          )
       })
+      const skipped = skippedWrites(totals)
       return {
-        created,
-        updated: 0,
-        already: ready.length - created + A.filter(rows, PlannedRow.guards.already).length,
-        notImported: A.filter(rows, PlannedRow.guards.notImported).length
+        ...totals,
+        already: A.filter(rows, PlannedRow.guards.already).length + skipped.alreadyThere,
+        notImported: A.filter(rows, PlannedRow.guards.notImported).length + skipped.changedSince
       }
     })
   })

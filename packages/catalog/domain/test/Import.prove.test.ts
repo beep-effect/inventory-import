@@ -44,9 +44,9 @@ layer(NodeServices.layer)("Import", (it) => {
         "MatchColumn 50",
         "RecordSuggestion 114",
         "ConfirmImport 58",
-        "MarkItemsWritten 46",
+        "MarkItemsWritten 62",
         "TakeBackImport 78",
-        "ReopenImport 46",
+        "ReopenImport 50",
         "RemoveImport 50"
       ])
       // The two events no command of the import records: the four decisions do, and their tests prove it.
