@@ -75,8 +75,12 @@ const contextOf = (output: O.Option<string>) =>
     onSome: (line) => Effect.map(decodeHookOutput(line), (decoded) => decoded.hookSpecificOutput.additionalContext)
   })
 
-const writePayload = (file: string, content: string) =>
+const writePayload: {
+  (content: string): (file: string) => Effect.Effect<string, S.SchemaError, never>
+  (file: string, content: string): Effect.Effect<string, S.SchemaError, never>
+} = dual(2, (file: string, content: string): Effect.Effect<string, S.SchemaError, never> =>
   encodeJson({ session_id: "s1", tool_name: "Write", tool_input: { file_path: file, content } })
+)
 
 interface SourceFile {
   readonly root: string

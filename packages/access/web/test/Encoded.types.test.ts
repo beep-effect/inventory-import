@@ -7,11 +7,13 @@
 
 import { describe, expectTypeOf, it } from "vitest"
 
-import type * as M0 from "@inventory/access-web/Session"
+import type * as M0 from "@inventory/access-web/AddPerson"
+import type * as M1 from "@inventory/access-web/Session"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
-    expectTypeOf<M0.SessionUnreadable.Encoded>().toEqualTypeOf<typeof M0.SessionUnreadable.Encoded>()
-    expectTypeOf<M0.SwitchRefused.Encoded>().toEqualTypeOf<typeof M0.SwitchRefused.Encoded>()
+    expectTypeOf<M0.AddPersonForm.Encoded>().toEqualTypeOf<typeof M0.AddPersonForm.Encoded>()
+    expectTypeOf<M1.SessionUnreadable.Encoded>().toEqualTypeOf<typeof M1.SessionUnreadable.Encoded>()
+    expectTypeOf<M1.SwitchRefused.Encoded>().toEqualTypeOf<typeof M1.SwitchRefused.Encoded>()
   })
 })

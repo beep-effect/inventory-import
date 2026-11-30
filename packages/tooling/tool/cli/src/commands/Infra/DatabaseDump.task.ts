@@ -19,7 +19,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
@@ -246,13 +246,16 @@ const stateRead = (options: Pick<DumpOptions, "stage" | "previewProfile" | "prod
   profileFor(options)
 ]
 
-const wrangler = (account: string, args: ReadonlyArray<string>) => [
+const wrangler: {
+  (account: string): (args: ReadonlyArray<string>) => ReadonlyArray<string>
+  (args: ReadonlyArray<string>, account: string): ReadonlyArray<string>
+} = dual(2, (args: ReadonlyArray<string>, account: string): ReadonlyArray<string> => [
   `CLOUDFLARE_ACCOUNT_ID=${account}`,
   "bunx",
   "wrangler",
   "d1",
   ...args
-]
+])
 
 /**
  * What `--dry-run` prints: the steps of a dump in order, word for word where the words are known before a run.
@@ -271,8 +274,12 @@ export const dumpDryRun = (options: DumpOptions): ReadonlyArray<string> => [
   'How to load it into a new stage: docs/operations.md, "A dump of a stage\'s database".'
 ]
 
-const failed = (what: string, said: string) =>
+const failed: {
+  (said: string): (what: string) => Effect.Effect<never, DumpStopped, never>
+  (what: string, said: string): Effect.Effect<never, DumpStopped, never>
+} = dual(2, (what: string, said: string): Effect.Effect<never, DumpStopped, never> =>
   stop(`${what} did not answer as expected. Nothing was written. It said: ${Str.trim(said)}`)
+)
 
 /**
  * Takes the dump, or prints its steps.
@@ -316,7 +323,7 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
 
   const listing = yield* workstation.ask(
     "env",
-    wrangler(accountId, ["execute", databaseName, "--remote", "--json", "--command", tablesQuery])
+    wrangler(["execute", databaseName, "--remote", "--json", "--command", tablesQuery], accountId)
   )
   if (listing.code !== 0) {
     return yield* failed("wrangler (is it logged in to this account? bunx wrangler whoami)", listing.stderr)
@@ -345,15 +352,18 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
   const exported = yield* workstation
     .hand(
       "env",
-      wrangler(accountId, [
-        "export",
-        databaseName,
-        "--remote",
-        "--no-schema",
-        ...A.flatMap(tables, (table) => ["--table", table]),
-        "--output",
-        file
-      ])
+      wrangler(
+        [
+          "export",
+          databaseName,
+          "--remote",
+          "--no-schema",
+          ...A.flatMap(tables, (table) => ["--table", table]),
+          "--output",
+          file
+        ],
+        accountId
+      )
     )
     .pipe(Effect.timeoutOption(Duration.minutes(exportMinutes)))
   const finished = O.exists(exported, (code) => code === 0)

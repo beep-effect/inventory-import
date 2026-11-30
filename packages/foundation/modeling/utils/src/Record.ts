@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/src/Record.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/src/Record.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Record helpers and typed constructors.
  *
@@ -9,8 +9,6 @@ import { dual } from "effect/Function";
 import * as R from "effect/Record";
 
 /**
- * Re-export of all helpers from `effect/Record`.
- *
  * **Example** (Import Record helpers)
  *
  * ```ts

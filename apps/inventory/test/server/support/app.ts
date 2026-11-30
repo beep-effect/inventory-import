@@ -11,14 +11,17 @@
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -33,6 +36,7 @@ import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import type * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServer from "effect/http/HttpServer"
 import type * as SqlClient from "effect/sql/SqlClient"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 
@@ -401,7 +405,13 @@ export interface TestFetchShape {
   readonly handle: (request: Request) => Effect.Effect<Response>
 }
 
-/** The app as the Worker serves it: security headers included. `dispose` runs when the test block ends. */
+/**
+ * The app as the Worker serves it: security headers included. `dispose` runs when the test block ends. The app runs in
+ * a runtime of its own (`HttpRouter.toWebHandler`), so it is handed the console of the test that builds it: under
+ * `it.effect` and `layer(...)` that is `TestConsole`, and the app's logs are read there (`loggedSince`) instead of
+ * printed. Merged, not only provided: the HTTP layer writes its own lines (a response sent, a failure reported) from
+ * the request's fiber, which runs in what the app's layer makes.
+ */
 export class TestFetch extends Context.Service<TestFetch, TestFetchShape>()(
   "@inventory/app/test/server/support/app/TestFetch"
 ) {
@@ -409,8 +419,9 @@ export class TestFetch extends Context.Service<TestFetch, TestFetchShape>()(
     Layer.effect(
       TestFetch,
       Effect.gen(function* () {
+        const console = yield* Console.Console
         const running = yield* Effect.acquireRelease(
-          Effect.sync(() => toServe(app)),
+          Effect.sync(() => toServe(app.pipe(Layer.provideMerge(Layer.succeed(Console.Console, console))))),
           (running) => running.dispose
         )
         const handle: TestFetchShape["handle"] = running.serve
@@ -418,6 +429,21 @@ export class TestFetch extends Context.Service<TestFetch, TestFetchShape>()(
       })
     )
 }
+
+/** How many lines the test's console holds now: the mark `loggedSince` reads from, since a `layer(...)` block shares one. */
+export const logMark: Effect.Effect<number> = Effect.map(TestConsole.logLines, A.length)
+
+/**
+ * What was logged since `mark`, as one text: each value the console was given, a line each. A log line of the default
+ * format is several values (its heading, the message, each annotation), so a test reads the text, not the count.
+ */
+export const loggedSince = (mark: number): Effect.Effect<string> =>
+  Effect.map(TestConsole.logLines, (lines) =>
+    A.join(
+      A.map(A.drop(lines, mark), (line) => (P.isString(line) ? line : Formatter.format(line))),
+      "\n"
+    )
+  )
 
 /** A response's body as text: the platform's promise, taken in. */
 export const textOf = (response: Response): Effect.Effect<string> => Effect.promise(() => response.text())

@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { Repo } from "../src/Repo.service.ts"
@@ -43,9 +44,18 @@ const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n 
 
 const empties = (source: string) => readListed({ file: "packages/x/src/a.ts", source }, emptinessTests).found
 
-const headers = (file: string, source: string) => readListed({ file, source }, headersBroken).found
+const headers: {
+  (source: string): (file: string) => ReadonlyArray<number>
+  (file: string, source: string): ReadonlyArray<number>
+} = dual(2, (file: string, source: string): ReadonlyArray<number> => readListed({ file, source }, headersBroken).found)
 
-const natives = (file: string, source: string) => readListed({ file, source }, nativeArrayCalls).found
+const natives: {
+  (source: string): (file: string) => ReadonlyArray<number>
+  (file: string, source: string): ReadonlyArray<number>
+} = dual(
+  2,
+  (file: string, source: string): ReadonlyArray<number> => readListed({ file, source }, nativeArrayCalls).found
+)
 
 describe("laws empty-checks (I2)", () => {
   it("refuses a .length compared with zero or one, either way round, and through an optional chain", () => {

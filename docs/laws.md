@@ -96,14 +96,17 @@ profile, its copied tests included, with no override.
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })`, a helper returning `XShape` or a `Pick` of it ends `return { member, … }` the
   same way, and an endpoint group names each endpoint as a `const` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
-  states `Effect.fn.Return<A, E, R>` (`fn-return:check`); every named generator of two values or more is `dual`, its
+  states `Effect.fn.Return<A, E, R>`, and no function returns `Effect.gen(…)` but is written `Effect.fn` or
+  `Effect.fnUntraced` (`fn-return:check`; the wrapped generators' ledger, `ledgers/fn-gen.json`, holds the tests'
+  `it.effect` callbacks and only falls until goals/fn-gen-everywhere deletes it); every named generator of two values or more is `dual`, its
   subject first, and so is every plain function named at module scope but a React hook (`dual:check`, beside its
   older rule on helpers that name their subject; the plain functions' ledger, `ledgers/dual.json`, only falls until
   goals/dual-everywhere deletes it); every exported schema
   exports its type and a written-out `Encoded` under its own name, and no code writes `typeof X.Type` or
   `typeof X.Encoded` but R4's own line and the drift test (`schema-types:check`); no named `S.Struct` or
   `S.TaggedStruct`, each an `S.Opaque` class (`opaque-structs:check`); and each package whose schemas write `Encoded`
-  out holds its generated `test/Encoded.types.test.ts`, current (`encoded:check`; `bun run beep laws encoded --write`).
+  out has a generated `test/Encoded.types.test.ts`, git-ignored and written by `//#encoded:write` before its
+  type-check, which is the gate (`bun run beep laws encoded --write` writes them by hand).
   goals/shape-rules emptied their ledgers and deleted them (2026-11-29), so each refuses every place but the
   exceptions named in its source (`ShapeRules.check.ts`, `Shapes.check.ts`); adding one is Benjamin's.
 - **Idioms** (Benjamin, 2026-11-29; `docs/standards/idioms.md` and SF-10 in `docs/standards/schema-first.md`): an
@@ -131,8 +134,12 @@ profile, its copied tests included, with no override.
   `Effect.ignoreCause` or a promise's `.catch(() => {})` (`swallow:check`); and every error class with a 4xx
   `httpApiStatus` declares `[ErrorReporter.severity]`, Warn for a 409 and a 429 and Info for the rest, so a refusal
   is one line at that level with no stack (`reporting:check`); and `Effect.die` takes an `Invariant`
-  (`@inventory/kernel/Invariant`) or another tagged error, never a string or a template (`die:check`). None has a
-  ledger or an exception, and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
+  (`@inventory/kernel/Invariant`) or another tagged error, never a string or a template (`die:check`); and browser
+  code (the app's `src/web`, a context's `web` package, `packages/client`, `packages/review` and the UI package) runs
+  on the page's runtime, never through a global `Effect.runFork`, `runPromise`, `runPromiseExit`, `runSync`,
+  `runSyncExit` or `runCallback` (`runs:check`; the `*With` forms, which name their context, pass). None has a
+  ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/internal/reader.worker.ts`,
+  which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
   each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).
 - **Time in a test is `TestClock`'s** (Benjamin, 2026-11-29; `docs/standards/engineering.md`, "Tests",
   goals/test-services): no test waits in real time, through `Effect.sleep` or a call of `setTimeout` (bare or through

@@ -1,0 +1,420 @@
+/**
+ * A press prepares the plan from the memory host's projected draft, and the server Api decides the command.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import type { RpcClientError } from "effect/rpc/RpcClientError"
+import * as TestClock from "effect/testing/TestClock"
+
+import * as InMemory from "@alchemy.run/domain/InMemory"
+import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
+import type { RuntimeContext } from "alchemy/RuntimeContext"
+
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { confirmPicture, digestOf } from "@inventory/catalog-domain/Confirm/ConfirmDigest.rules"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
+import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
+import { prepareConfirm } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
+import { ConfirmStillSaving } from "@inventory/catalog-domain/Confirm/ConfirmStillSaving.rejection"
+import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
+import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
+import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
+import { DraftRead } from "@inventory/catalog-domain/Draft/values/DraftRead.value"
+import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import type { CountsDoNotAddUp } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import type { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import type { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { Invariant } from "@inventory/kernel/Invariant"
+
+import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
+import { CatalogServerApi } from "../src/CatalogServer.api.ts"
+import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
+import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
+import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
+import { EveryoneStillIn, sessionAs } from "./session.ts"
+
+const importId = ImportId.make("00000000-0000-4000-8000-000000000016")
+const commandId = ConfirmId.make("00000000-0000-4000-8000-000000000017")
+const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const isGroupRows = (input: DraftRowsInput) => S.is(GroupDecided.Event)(input.event)
+
+type Hosted = {
+  readonly drafts: DraftStoreShape
+  readonly plans: Context.Service.Shape<typeof ConfirmPlanStore>
+  readonly member: Context.Service.Shape<typeof CatalogMemberApi.Client>
+  readonly server: Context.Service.Shape<typeof CatalogServerApi.Client>
+  readonly readLastChange: Effect.Effect<number>
+  readonly drain: Effect.Effect<void>
+  readonly releaseGroup: Effect.Effect<void>
+  readonly commits: () => number
+}
+
+/** A manual memory host, optionally holding just the draft writes from the group's own stream. */
+const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Return<Hosted, S.SchemaError, Scope.Scope> {
+  const memory = InMemory.make({ manual: true })
+  const store = yield* Layer.build(draftRowsMemory)
+  const plans = yield* Layer.build(ConfirmPlanStoreMemory)
+  const drafts = Context.get(store, DraftStore)
+  const draftStoreLayer = Layer.sync(DraftStore, () => {
+    const organizationOf: DraftStoreShape["organizationOf"] = drafts.organizationOf
+    const mySteps: DraftStoreShape["mySteps"] = drafts.mySteps
+    const undoLevel: DraftStoreShape["undoLevel"] = drafts.undoLevel
+    const facts: DraftStoreShape["facts"] = drafts.facts
+    const compared: DraftStoreShape["compared"] = drafts.compared
+    const read: DraftStoreShape["read"] = drafts.read
+    const write: DraftStoreShape["write"] = drafts.write
+    return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, read, write })
+  })
+  const held = yield* Ref.make<ReadonlyArray<Effect.Effect<void>>>([])
+  const projection = DraftRows.toLayer(
+    Effect.gen(function* () {
+      const real = yield* DraftRows
+      return Effect.fn("Test.deliverDraft")(function* (
+        batch: ReadonlyArray<DraftRowsInput>
+      ): Effect.fn.Return<void, never, RuntimeContext> {
+        const ordinary = A.filter(batch, (input) => !isGroupRows(input))
+        const group = A.filter(batch, isGroupRows)
+        if (A.isReadonlyArrayNonEmpty(group)) {
+          const runtime = yield* Effect.context<RuntimeContext>()
+          const release = real.handle(group).pipe(Effect.provideContext(runtime))
+          yield* Ref.update(held, A.append(release))
+        }
+        yield* real.handle(ordinary)
+      })
+    }),
+    { version: 1 }
+  ).pipe(Layer.provide(DraftRowsLive))
+  const handlers = holdGroup ? Layer.merge(CatalogHandlers, projection) : CatalogHandlers
+  const state = Context.get(store, DraftRowsMemory).ref
+  yield* Ref.update(state, (state) => ({
+    ...state,
+    compared: HashMap.set(state.compared, importId, {
+      table: confirmTable,
+      storedItems: A.map(confirmStock, fieldsOf),
+      createdIds: [],
+      suggestions: []
+    })
+  }))
+  const model = yield* Layer.build(
+    Catalog.layer(handlers).pipe(
+      Layer.provide(memory.layer),
+      Layer.provide(EveryoneStillIn),
+      Layer.provide(itemRowsMemory),
+      Layer.provide(draftStoreLayer)
+    )
+  )
+  const over = Layer.merge(sessionAs(ana), Layer.succeedContext(model))
+  const memberContext = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
+  const serverContext = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
+  const member = Context.get(memberContext, CatalogMemberApi.Client)
+  const server = Context.get(serverContext, CatalogServerApi.Client)
+  const imports = Context.get(model, Import)
+  const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(unstocked.mapping))
+  yield* server.StageImport({ importId, fileName: confirmTable.fileName, rows: 4, columns }).pipe(Effect.orDie)
+  yield* memory.control.drain
+  yield* member
+    .DecideRow({
+      importId,
+      row: RowId.make("row-3"),
+      step: "replace-bolt",
+      sawGroup: 0,
+      covered: false,
+      asItReads: false,
+      opening: 0,
+      saw: 0,
+      sawUndone: 0,
+      flags: '{"stored":"replace"}',
+      madeOn: 0,
+      label: "Replace the stored bolt"
+    })
+    .pipe(Effect.orDie)
+  yield* memory.control.drain
+  return {
+    drafts,
+    plans: Context.get(plans, ConfirmPlanStore),
+    member,
+    server,
+    readLastChange: Effect.map(imports.get(Import.ref(importId)), (state) =>
+      ImportState.guards.Open(state) ? state.changes : 0
+    ),
+    drain: memory.control.drain,
+    releaseGroup: Effect.flatMap(Ref.getAndSet(held, []), (waiting) =>
+      Effect.forEach(waiting, (deliver) => deliver, { concurrency: 1, discard: true })
+    ),
+    commits: () => memory.control.commits.length
+  }
+})
+
+const press = (host: Hosted) => ({
+  importId,
+  commandId,
+  seen: 1,
+  shown: "screen digest",
+  readLastChange: host.readLastChange,
+  readStoredItems: Effect.succeed(confirmStock),
+  readAuthor: (memberId: string) => Effect.succeedSome(`Member ${memberId}`),
+  timeout: "50 millis" as const
+})
+
+type PrepareInput = Parameters<typeof prepareConfirm<never, never>>[0]
+type PrepareEffect = ReturnType<typeof prepareConfirm<never, never>>
+type Prepared = Effect.Effect<Effect.Success<PrepareEffect>, Effect.Error<PrepareEffect>>
+/** What the server answers an accepted confirm with: what a refused press's test fails with once flipped. */
+type ConfirmReceipt = Effect.Success<ReturnType<Hosted["server"]["ConfirmImport"]>>
+
+const prepare: {
+  (host: Hosted): (input: PrepareInput) => Prepared
+  (input: PrepareInput, host: Hosted): Prepared
+} = dual(2, (input: PrepareInput, host: Hosted): Prepared =>
+  prepareConfirm(input).pipe(
+    Effect.provideService(DraftStore, host.drafts),
+    Effect.provideService(ConfirmPlanStore, host.plans)
+  )
+)
+
+describe("preparing a confirm press on the memory host", () => {
+  it.effect(
+    "the server accepts the prepared command with the review's four counts and replays its receipt",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | ConfirmStillSaving
+      | ConsistencyTimeout
+      | CountsDoNotAddUp
+      | ImportNotFound
+      | Invariant
+      | Cause.NoSuchElementError
+      | NotOpen
+      | NotPermitted
+      | NotSignedIn
+      | NotWhatWasShown
+      | PlanBehind
+      | ReviewMovedOn
+      | RpcClientError
+      | S.SchemaError,
+      Scope.Scope
+    > {
+      const host = yield* hosted(false)
+      const current = reviewForConfirm({ storedItems: confirmStock, out: false })
+      const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: confirmStock }))
+      const command = yield* prepare({ ...press(host), shown }, host)
+      const { counts } = current
+      const confirmed = {
+        change: 2,
+        created: counts.ready - counts.updates,
+        updated: counts.updates,
+        already: counts.already,
+        notImported: counts.out + counts.needs,
+        by: ana.memberId
+      }
+      expect([confirmed.created, confirmed.updated, confirmed.already, confirmed.notImported]).toEqual([1, 1, 1, 1])
+      expect(command.planAt).toBe(1)
+      const saved = yield* Effect.flatMap(host.plans.get(commandId), Effect.fromOption)
+      expect(saved.replacements).toEqual([
+        { row: "row-3", itemId: "00000000-0000-4000-8000-000000000003", revision: 1 }
+      ])
+      const before = host.commits()
+      const receipt = yield* host.server.ConfirmImport(command, { commandId })
+      const replay = yield* prepare({ ...press(host), shown }, host)
+      expect(replay).toEqual(command)
+      const repeated = yield* host.server.ConfirmImport(replay, { commandId })
+      expect(repeated).toEqual(receipt)
+      expect(host.commits()).toBe(before + 1)
+      yield* host.drain
+      const history = yield* host.member.ImportStatus.list(importId)
+      expect(
+        A.map(
+          A.filter(history.entries, (entry) => S.is(ImportConfirmed.Event)(entry.event)),
+          (entry) => entry.event
+        )
+      ).toEqual([ImportConfirmed.Event.make(confirmed)])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a stale seen wins over a digest mismatch, and a current press with that mismatch is refused too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      ConfirmStillSaving | ImportNotFound | Invariant | S.SchemaError | ConfirmReceipt,
+      Scope.Scope
+    > {
+      const host = yield* hosted(false)
+      const before = host.commits()
+      // The screen's picture is one change behind, and its digest differs from the new plan's.
+      const command = yield* prepare({ ...press(host), seen: 0 }, host)
+      expect(command.planAt).toBe(1)
+      expect(command.plan).not.toBe(command.shown)
+      const staleRefusal = yield* Effect.flip(host.server.ConfirmImport(command, { commandId }))
+      expect(staleRefusal).toEqual(ReviewMovedOn.make({ last: 1 }))
+      const otherId = ConfirmId.make("00000000-0000-4000-8000-000000000018")
+      const current = yield* prepare({ ...press(host), commandId: otherId }, host)
+      const digestRefusal = yield* Effect.flip(host.server.ConfirmImport(current, { commandId: otherId }))
+      expect(digestRefusal).toEqual(NotWhatWasShown.make({}))
+      expect(host.commits()).toBe(before)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "the bound expires with no plan when the draft's place is one change behind",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Success<Prepared> | S.SchemaError, Scope.Scope> {
+      const host = yield* hosted(false)
+      const read: DraftStoreShape["read"] = (id) =>
+        Effect.map(host.drafts.read(id), (written) =>
+          DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "open" }) })
+        )
+      const comparisons = yield* Ref.make(0)
+      const readStoredItems = Effect.as(
+        Ref.update(comparisons, (count) => count + 1),
+        confirmStock
+      )
+      const pending = yield* prepare(
+        { ...press(host), readStoredItems },
+        { ...host, drafts: { ...host.drafts, read } }
+      ).pipe(Effect.flip, Effect.forkScoped)
+      yield* TestClock.adjust("49 millis")
+      expect(pending.pollUnsafe()).toBeUndefined()
+      const compared = yield* Ref.get(comparisons)
+      expect(compared).toBe(0)
+      yield* TestClock.adjust("1 millis")
+      const refused = yield* Fiber.join(pending)
+      expect(refused).toEqual(ConfirmStillSaving.make({}))
+      const unstaged = yield* host.plans.get(commandId)
+      expect(unstaged).toEqual(O.none())
+    }, Effect.scoped),
+    { timeout: 3000 }
+  )
+
+  it.effect(
+    "a group count does not release the plan until the group's rows are written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | ConfirmStillSaving
+      | ConfirmedSince
+      | ConsistencyTimeout
+      | ImportNotFound
+      | Invariant
+      | MatchedSince
+      | Cause.NoSuchElementError
+      | NotOpen
+      | NotPermitted
+      | NotSignedIn
+      | ReviewMovedOn
+      | RpcClientError
+      | S.SchemaError
+      | StepTaken,
+      Scope.Scope
+    > {
+      const host = yield* hosted(true)
+      yield* host.member.DecideGroup({
+        importId,
+        step: "leave-out-two",
+        opening: 0,
+        seen: 1,
+        madeOn: 0,
+        patch: '[{"kind":"leaveOut"}]',
+        rows: '[["row-2","row-3"]]',
+        count: 2,
+        label: "2 rows"
+      })
+      yield* host.drain
+      const committed = yield* host.readLastChange
+      const written = yield* host.drafts.read(importId)
+      expect(committed).toBe(2)
+      expect(written.place.change).toBe(1)
+      const facts = yield* host.drafts.facts(importId)
+      expect(A.some(A.filter(facts, DraftFact.guards.Counted), (fact) => fact.change === 2 && fact.group)).toBe(true)
+      expect(A.some(facts, DraftFact.guards.Group)).toBe(false)
+      const pending = yield* prepare({ ...press(host), seen: 2, timeout: "100 millis" }, host).pipe(Effect.forkScoped)
+      yield* TestClock.adjust("25 millis")
+      expect(pending.pollUnsafe()).toBeUndefined()
+      const unstaged = yield* host.plans.get(commandId)
+      expect(unstaged).toEqual(O.none())
+      yield* host.releaseGroup
+      const released = yield* host.drafts.read(importId)
+      expect(released.place.change).toBe(2)
+      yield* TestClock.adjust("25 millis")
+      const command = yield* Fiber.join(pending)
+      expect(command.planAt).toBe(2)
+      expect([command.created, command.updated, command.already, command.notImported]).toEqual([0, 0, 1, 3])
+      const saved = yield* Effect.flatMap(host.plans.get(commandId), Effect.fromOption)
+      expect(A.map(A.filter(saved.plan.rows, PlannedRow.guards.notImported), (row) => row.rowNumber)).toEqual([2, 3, 5])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "planAt names the rows read even when the place has advanced since the wait",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      ConfirmStillSaving | ImportNotFound | Invariant | S.SchemaError,
+      Scope.Scope
+    > {
+      const host = yield* hosted(false)
+      const reads = yield* Ref.make(0)
+      const read: DraftStoreShape["read"] = Effect.fn("Test.readDraft")(
+        function* (importId): Effect.fn.Return<DraftRead> {
+          const number = yield* Ref.getAndUpdate(reads, (count) => count + 1)
+          const written = yield* host.drafts.read(importId)
+          return number === 0
+            ? DraftRead.make({ ...written, place: DraftPlace.make({ change: 0, standing: "open" }) })
+            : written
+        }
+      )
+      const input = { ...press(host), seen: 0, readLastChange: Effect.succeed(0) }
+      const command = yield* prepare(input, { ...host, drafts: { ...host.drafts, read } })
+      expect(command.planAt).toBe(1)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "staging the same command id twice keeps the first plan and returns it to both callers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      ConfirmStillSaving | ImportNotFound | Invariant | Cause.NoSuchElementError | S.SchemaError,
+      Scope.Scope
+    > {
+      const host = yield* hosted(false)
+      yield* prepare(press(host), host)
+      const staged = yield* Effect.flatMap(host.plans.get(commandId), Effect.fromOption)
+      const changed = StagedConfirmPlan.make({ ...staged, planAt: 2, digest: "different" })
+      const answer = yield* host.plans.stage(changed)
+      const saved = yield* host.plans.get(commandId)
+      expect(answer).toEqual(staged)
+      expect(saved).toEqual(O.some(staged))
+    }, Effect.scoped)
+  )
+})

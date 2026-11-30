@@ -69,13 +69,16 @@ export const reached = (draft: Draft): Draft =>
  * picture. A row with parts from before and after a match, or over what a match may have left, is the server's to judge
  * first.
  */
-const rides = (draft: Draft, side: Side, rowId: string): boolean => {
+const rides: {
+  (side: Side, rowId: string): (draft: Draft) => boolean
+  (draft: Draft, side: Side, rowId: string): boolean
+} = dual(3, (draft: Draft, side: Side, rowId: string): boolean => {
   const theirs = R.get(heldDecisions(draft), rowId)
   return (
     O.isNone(matchWithin(draft, side)) &&
     (side.live || sameDecision(side.decision, theirs) || hasDecision(side.seen, theirs))
   )
-}
+})
 
 /**
  * Sends the confirm, when the screen holds a picture with nothing of the person's on its way over it: it names that

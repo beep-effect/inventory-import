@@ -11,6 +11,7 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -33,6 +34,7 @@ import { functionalUpdate, useTable } from "@tanstack/react-table"
 import * as React from "react"
 
 import { stringify } from "@inventory/ui/Json"
+import { pageRuntime } from "@inventory/ui/PageRuntime"
 import { location } from "@inventory/ui/Route"
 import type { DataTableConfig, DataTableConfigInput } from "@inventory/ui/components/data-table/data-table-config"
 import {
@@ -190,50 +192,78 @@ function configFor(key: string) {
 // The columns with their config applied, kept while the columns and the config are the same objects.
 const configured = new WeakMap<object, WeakMap<object, unknown>>()
 
-function configuredColumns<TData extends RowData>(
-  columns: readonly ColumnDef<DataTableFeatures, TData>[],
-  builtConfig: { readonly columns: DataTableConfig["columns"] }
-): readonly ColumnDef<DataTableFeatures, TData>[] {
-  const byConfig = configured.get(columns) ?? new WeakMap<object, unknown>()
-  configured.set(columns, byConfig)
-  const kept = byConfig.get(builtConfig)
-  if (kept !== undefined) return kept as readonly ColumnDef<DataTableFeatures, TData>[]
-  const made = A.map(columns, (column) => applyColumnConfig(column, builtConfig.columns))
-  byConfig.set(builtConfig, made)
-  return made
-}
+const configuredColumns: {
+  (builtConfig: {
+    readonly columns: DataTableConfig["columns"]
+  }): <TData extends RowData>(
+    columns: readonly ColumnDef<DataTableFeatures, TData>[]
+  ) => readonly ColumnDef<DataTableFeatures, TData>[]
+  <TData extends RowData>(
+    columns: readonly ColumnDef<DataTableFeatures, TData>[],
+    builtConfig: Pick<DataTableConfig, "columns">
+  ): readonly ColumnDef<DataTableFeatures, TData>[]
+} = dual(
+  2,
+  <TData extends RowData>(
+    columns: readonly ColumnDef<DataTableFeatures, TData>[],
+    builtConfig: Pick<DataTableConfig, "columns">
+  ): readonly ColumnDef<DataTableFeatures, TData>[] => {
+    const byConfig = configured.get(columns) ?? new WeakMap<object, unknown>()
+    configured.set(columns, byConfig)
+    const kept = byConfig.get(builtConfig)
+    if (kept !== undefined) return kept as readonly ColumnDef<DataTableFeatures, TData>[]
+    const made = A.map(columns, (column) => applyColumnConfig(column, builtConfig.columns))
+    byConfig.set(builtConfig, made)
+    return made
+  }
+)
 
 // The column sets already checked against their config, so a development warning is said once for each.
 const checked = new WeakMap<object, WeakSet<object>>()
 const noConfig = {}
 
-function warnOfConfig<TData extends RowData>(
-  columns: readonly ColumnDef<DataTableFeatures, TData>[],
-  configProp: DataTableConfigInput | undefined,
-  builtConfig: { readonly columns: DataTableConfig["columns"] } | undefined
-) {
-  if (!import.meta.env.DEV) return
-  const against = builtConfig ?? configProp ?? noConfig
-  const seen = checked.get(columns) ?? new WeakSet<object>()
-  checked.set(columns, seen)
-  if (seen.has(against)) return
-  seen.add(against)
-  if (configProp !== undefined && builtConfig === undefined && "columns" in configProp) {
-    Effect.runSync(
+type BuiltConfig = { readonly columns: DataTableConfig["columns"] }
+
+const warnOfConfig: {
+  (
+    configProp: DataTableConfigInput | undefined,
+    builtConfig: BuiltConfig | undefined
+  ): <TData extends RowData>(columns: readonly ColumnDef<DataTableFeatures, TData>[]) => void
+  <TData extends RowData>(
+    columns: readonly ColumnDef<DataTableFeatures, TData>[],
+    configProp: DataTableConfigInput | undefined,
+    builtConfig: BuiltConfig | undefined
+  ): void
+} = dual(
+  3,
+  <TData extends RowData>(
+    columns: readonly ColumnDef<DataTableFeatures, TData>[],
+    configProp: DataTableConfigInput | undefined,
+    builtConfig: BuiltConfig | undefined
+  ): void => {
+    if (!import.meta.env.DEV) return
+    const against = builtConfig ?? configProp ?? noConfig
+    const seen = checked.get(columns) ?? new WeakSet<object>()
+    checked.set(columns, seen)
+    if (seen.has(against)) return
+    seen.add(against)
+    if (configProp !== undefined && builtConfig === undefined && "columns" in configProp) {
+      pageRuntime().runSync(
+        Effect.logWarning(
+          "useDataTable: an inline config ignores `columns`. Pass the config through createDataTableConfig, or set the filter and sorting on the column defs."
+        )
+      )
+    }
+    if (builtConfig === undefined) return
+    const unmatchedIds = getUnmatchedConfigIds(builtConfig.columns, columns)
+    if (A.isReadonlyArrayEmpty(unmatchedIds)) return
+    pageRuntime().runSync(
       Effect.logWarning(
-        "useDataTable: an inline config ignores `columns`. Pass the config through createDataTableConfig, or set the filter and sorting on the column defs."
+        `useDataTable: the config has no matching column for ${unmatchedIds.map((columnId) => `"${columnId}"`).join(", ")}. Rename the config key or add the column.`
       )
     )
   }
-  if (builtConfig === undefined) return
-  const unmatchedIds = getUnmatchedConfigIds(builtConfig.columns, columns)
-  if (A.isReadonlyArrayEmpty(unmatchedIds)) return
-  Effect.runSync(
-    Effect.logWarning(
-      `useDataTable: the config has no matching column for ${unmatchedIds.map((columnId) => `"${columnId}"`).join(", ")}. Rename the config key or add the column.`
-    )
-  )
-}
+)
 
 const filterIdsKept = new WeakMap<object, string[]>()
 
@@ -248,30 +278,36 @@ function filterableIdsOf(config: DataTableStateConfig): string[] {
 // The page as the table holds it: the same object while the page and its size are the same.
 const lastPagination = new WeakMap<object, PaginationState>()
 
-function paginationOf(config: DataTableStateConfig, page: number, perPage: number): PaginationState {
+const paginationOf: {
+  (page: number, perPage: number): (config: DataTableStateConfig) => PaginationState
+  (config: DataTableStateConfig, page: number, perPage: number): PaginationState
+} = dual(3, (config: DataTableStateConfig, page: number, perPage: number): PaginationState => {
   const last = lastPagination.get(config.stateParsers)
   if (last !== undefined && last.pageIndex === page - 1 && last.pageSize === perPage) return last
   const next = { pageIndex: page - 1, pageSize: perPage }
   lastPagination.set(config.stateParsers, next)
   return next
-}
+})
 
 // Filters keep the order they were added in, as upstream's URL keys did; kept while the filter state is the same.
 const urlFiltersKept = new WeakMap<TableStateRecord, WeakMap<object, ColumnFilterItem[]>>()
 
-function urlFiltersOf(config: DataTableStateConfig, filterState: TableStateRecord): ColumnFilterItem[] {
+const urlFiltersOf: {
+  (filterState: TableStateRecord): (config: DataTableStateConfig) => ColumnFilterItem[]
+  (config: DataTableStateConfig, filterState: TableStateRecord): ColumnFilterItem[]
+} = dual(2, (config: DataTableStateConfig, filterState: TableStateRecord): ColumnFilterItem[] => {
   const byParsers = urlFiltersKept.get(filterState) ?? new WeakMap<object, ColumnFilterItem[]>()
   urlFiltersKept.set(filterState, byParsers)
   const kept = byParsers.get(config.filterParsers)
   if (kept !== undefined) return kept
-  const filterParams = tableStateValues(config.filterParsers, filterState)
+  const filterParams = tableStateValues(filterState, config.filterParsers)
   const made = sortColumnFiltersByIds(
     getColumnFilters(filterableIdsOf(config), filterParams),
     tableStateKeys(filterState)
   )
   byParsers.set(config.filterParsers, made)
   return made
-}
+})
 
 /**
  * The table's state from what it is kept in: the address when `urlState` is on, the table's own atoms otherwise, and
@@ -286,9 +322,9 @@ function dataTableNow(input: {
   readonly draft: O.Option<FiltersDraft>
 }): DataTableNow {
   const { config, urlState, params, draft } = input
-  const queryState = urlState ? tableStateFromAddress(config.stateParsers, config.urlKeys, params) : input.query
-  const filterState = urlState ? tableStateFromAddress(config.filterParsers, config.urlKeys, params) : input.filters
-  const { page, perPage, sort, joinOperator, search } = tableStateValues(config.stateParsers, queryState)
+  const queryState = urlState ? tableStateFromAddress(params, config.stateParsers, config.urlKeys) : input.query
+  const filterState = urlState ? tableStateFromAddress(params, config.filterParsers, config.urlKeys) : input.filters
+  const { page, perPage, sort, joinOperator, search } = tableStateValues(queryState, config.stateParsers)
   const urlFilters = urlFiltersOf(config, filterState)
   const urlFiltersKey = getColumnFiltersKey(urlFilters)
   const columnFilters = draft.pipe(
@@ -340,18 +376,18 @@ export function dataTableStore(input: {
 
   const setQueryState = (update: ParserUpdate<DataTableStateConfig["stateParsers"]>) => {
     if (urlState) {
-      writeTableState(config.stateParsers, config.urlKeys, update)
+      writeTableState(update, config.stateParsers, config.urlKeys)
       return
     }
-    registry.set(atoms.query, updateTableState(config.stateParsers, registry.get(atoms.query), update))
+    registry.set(atoms.query, updateTableState(registry.get(atoms.query), config.stateParsers, update))
   }
 
   const setFilterParams = (update: Record<string, ColumnFilterItem[] | null>) => {
     if (urlState) {
-      writeTableState(config.filterParsers, config.urlKeys, update)
+      writeTableState(update, config.filterParsers, config.urlKeys)
       return
     }
-    registry.set(atoms.filters, updateTableState(config.filterParsers, registry.get(atoms.filters), update))
+    registry.set(atoms.filters, updateTableState(registry.get(atoms.filters), config.filterParsers, update))
   }
 
   function writeFilters(activeFilters: AddressFilters) {
@@ -481,7 +517,7 @@ function useDataTable<TData extends RowData>({
 }: UseDataTableProps<TData>) {
   const isServer = mode === "server"
   const builtConfig = getIsDataTableConfig(configProp) ? configProp : undefined
-  const config = builtConfig ?? configFor(getConfigInputKey(columns, configProp))
+  const config = builtConfig ?? configFor(getConfigInputKey(columns, configProp ?? {}))
   const { enableGlobalFilter, pageSizeOptions } = config
   const tableColumns = builtConfig === undefined ? columns : configuredColumns(columns, builtConfig)
   warnOfConfig(columns, configProp, builtConfig)

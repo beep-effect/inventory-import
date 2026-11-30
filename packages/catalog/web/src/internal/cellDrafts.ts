@@ -9,6 +9,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -74,8 +75,12 @@ export const dimensionsCell = (boxes: DimensionsDraft.Encoded): string =>
     unit: boxes.unit
   })
 
-const capture = (expression: RegExp, text: string): O.Option<string> =>
+const capture: {
+  (expression: RegExp): (text: string) => O.Option<string>
+  (text: string, expression: RegExp): O.Option<string>
+} = dual(2, (text: string, expression: RegExp): O.Option<string> =>
   O.flatMap(O.fromNullOr(expression.exec(text)), (found) => O.fromUndefinedOr(found[1]))
+)
 
 /**
  * Whatever of a dimensions cell can be read: the whole cell when it is JSON, else each measurement found in a cell
@@ -98,12 +103,12 @@ export const dimensionsDraft = (text: string): DimensionsDraft =>
     onNone: () => {
       let draft: DimensionsDraft = DimensionsDraft.make({})
       for (const key of Tuple.make("length", "width", "height")) {
-        O.map(capture(new RegExp(`"${key}"\\s*:\\s*"?([^",}\\s]+)`), text), (value) => {
+        O.map(capture(text, new RegExp(`"${key}"\\s*:\\s*"?([^",}\\s]+)`)), (value) => {
           draft = DimensionsDraft.make({ ...draft, [key]: value }, { disableChecks: true })
         })
       }
       O.map(
-        O.filter(capture(/"unit"\s*:\s*"?([^",}\s]+)/, text), (unit) => unit === "in"),
+        O.filter(capture(text, /"unit"\s*:\s*"?([^",}\s]+)/), (unit) => unit === "in"),
         () => {
           draft = DimensionsDraft.make({ ...draft, unit: "in" }, { disableChecks: true })
         }
@@ -168,16 +173,16 @@ const vendorFound = (piece: string): VendorDraft => {
     },
     { disableChecks: true }
   )
-  O.map(capture(/"vendor_name"\s*:\s*"([^"]*)/, piece), (name) => {
+  O.map(capture(piece, /"vendor_name"\s*:\s*"([^"]*)/), (name) => {
     draft = VendorDraft.make({ ...draft, name }, { disableChecks: true })
   })
-  O.map(capture(/"vendor_sku"\s*:\s*"([^"]*)/, piece), (sku) => {
+  O.map(capture(piece, /"vendor_sku"\s*:\s*"([^"]*)/), (sku) => {
     draft = VendorDraft.make({ ...draft, sku }, { disableChecks: true })
   })
-  O.map(capture(/"unit_cost"\s*:\s*(-?\d+(?:\.\d+)?)/, piece), (cost) => {
+  O.map(capture(piece, /"unit_cost"\s*:\s*(-?\d+(?:\.\d+)?)/), (cost) => {
     draft = VendorDraft.make({ ...draft, cost: `${Number(cost)}` }, { disableChecks: true })
   })
-  O.map(capture(/"lead_time_days"\s*:\s*(-?\d+(?:\.\d+)?)/, piece), (lead) => {
+  O.map(capture(piece, /"lead_time_days"\s*:\s*(-?\d+(?:\.\d+)?)/), (lead) => {
     draft = VendorDraft.make({ ...draft, lead: `${Number(lead)}` }, { disableChecks: true })
   })
   return draft

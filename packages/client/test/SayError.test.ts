@@ -82,7 +82,7 @@ const failures: ReadonlyArray<readonly [string, unknown]> = [
 
 describe("saying a failure", () => {
   it("never shows a status code, a URL, a stack or provider text", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     for (const [what, error] of failures) {
       const said = sayError(error, { fields: {} })
       const words = A.join([said.title, said.sentence, ...said.problems], " ")
@@ -92,7 +92,7 @@ describe("saying a failure", () => {
   })
 
   it("names every refused field at once, in the screen's words", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     const said = sayError(
       HttpApiError.BadRequestProblem.make({
         detail: "Request validation failed",
@@ -114,12 +114,13 @@ describe("saying a failure", () => {
   })
 
   it("says who is not signed in by its cause: another member in this browser reads as such, no session as before", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     const reason = "This page was opened for somebody else than is signed in now. Load the page again."
     expect(sayError(NotSignedIn.make({ reason, cause: "another member" }), { fields: {} })).toEqual({
       title: "We could not tell who you are",
       sentence: "You are signed in as someone else in this browser. Reload to carry on as them.",
-      problems: []
+      problems: [],
+      reference: O.none()
     })
     expect(sayError(NotSignedIn.make({ reason: "Sign in to continue." }), { fields: {} }).sentence).toBe(
       "Reload the page. If it happens again, sign in again."
@@ -127,7 +128,7 @@ describe("saying a failure", () => {
   })
 
   it("says the model's trouble in one of five sentences, never the provider's", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     // The app installs the contract's `modelSentences`; any five sentences show the rule.
     const modelSentences = {
       noKey: "No key is set.",
@@ -154,7 +155,7 @@ describe("saying a cause", () => {
   })
 
   it("says a typed failure in its own words, and keeps it itself", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     const busy = DraftBusy.make({ reason: "Try again in a moment." })
     expect(failureOf(Cause.fail(busy))).toEqual(O.some(busy))
     expect(O.map(sayCause(Cause.fail(busy), { fields: {} }), (said) => said.title)).toEqual(
@@ -163,7 +164,7 @@ describe("saying a cause", () => {
   })
 
   it("says a defect as a server error is said, never 'try again', and never its own text", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     const crash = new TypeError("Cannot read properties of undefined (reading 'rows') at ReviewGrid.tsx:12")
     const said = sayCause(Cause.die(crash), { fields: {} })
     expect(O.map(said, (said) => said.title)).toEqual(O.some("Something went wrong on our side"))
@@ -172,7 +173,7 @@ describe("saying a cause", () => {
   })
 
   it("keeps a defect that has words of its own: a sentence travelling as a defect is still said", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     const sentence = { reason: "It was not sent. Switch back and try again." }
     expect(O.map(sayCause(Cause.die(sentence), { fields: {} }), (said) => said.sentence)).toEqual(
       O.some(sentence.reason)
@@ -180,7 +181,7 @@ describe("saying a cause", () => {
   })
 
   it("says the failure of a cause that holds a failure beside a defect", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     const both = Cause.combine(Cause.die(new TypeError("boom")), Cause.fail(DraftBusy.make({ reason: "Try again." })))
     expect(O.map(sayCause(both, { fields: {} }), (said) => said.sentence)).toEqual(O.some("Try again."))
   })
@@ -199,10 +200,10 @@ describe("a request whose every try was overtaken", () => {
     "This import, or items it would change, kept being changed (in another tab, by someone else, by another import or on the Items page) while your request was worked out, so nothing was written. Try again in a moment."
   ]
   it("is said under a title true of each, with the server's reason: what kept changing, and to try again", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     for (const reason of reasons) {
       const said = sayError(DraftBusy.make({ reason }), { fields: {} })
-      expect(said).toEqual({ title: "Nothing was written", sentence: reason, problems: [] })
+      expect(said).toEqual({ title: "Nothing was written", sentence: reason, problems: [], reference: O.none() })
       // The title names neither the import nor the items: one of the sentences says the import did not change.
       expect(said.title).not.toMatch(/import|item/i)
     }
@@ -225,13 +226,14 @@ class FileNotKept extends S.TaggedError<FileNotKept, { readonly brand: unique sy
 
 describe("a file that was not read or kept", () => {
   it("says the file's problem and what to do, the reader's sentence, and that progress is not kept", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     expect(
       sayError(FileProblem.make({ problem: "items.csv is empty.", todo: "Choose another file." }), { fields: {} })
     ).toEqual({
       title: "The file was not read",
       sentence: "items.csv is empty. Choose another file.",
-      problems: []
+      problems: [],
+      reference: O.none()
     })
     expect(
       sayError(ReadFailed.make({ message: "The file could not be opened. Try again." }), { fields: {} }).sentence
@@ -266,11 +268,12 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
   const moved = FileMoved.make({ cause: new DOMException("The requested file could not be read", "NotReadableError") })
 
   it("says a newer version is out, and to reload: the decided words, never 'Something went wrong'", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     expect(sayError(unloaded, { fields: {} })).toEqual({
       title: "A newer version is out",
       sentence: "Reload to carry on.",
-      problems: []
+      problems: [],
+      reference: O.none()
     })
     expect(newerVersion).toEqual(sayError(unloaded, { fields: {} }))
     // A chunk that did not load inside an orDie keeps its words: it is not a bug.
@@ -278,17 +281,18 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
   })
 
   it("says the file was moved or changed, and to choose it again", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     expect(sayError(moved, { fields: {} })).toEqual({
       title: "The file was not read",
       sentence: "The file was moved or changed, choose it again.",
-      problems: []
+      problems: [],
+      reference: O.none()
     })
     expect(sayCause(Cause.fail(moved), { fields: {} })).toEqual(O.some(sayError(moved, { fields: {} })))
   })
 
   it("toasts a chunk that did not load with the Reload button, which reloads only when pressed", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     toasted.length = 0
     toastError(unloaded, { lead: O.none() })
     toastCause(Cause.fail(unloaded), { lead: O.none() })
@@ -417,7 +421,7 @@ describe("a model's call that failed before its handler answered", () => {
   })
 
   it("says today's sentences: not reached, our side, could not be read", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     const unreached = sayError(
       new HttpClientError.HttpClientError({
         reason: new HttpClientError.TransportError({ request, cause: new TypeError("Failed to fetch") })
@@ -437,7 +441,7 @@ describe("a model's call that failed before its handler answered", () => {
   // A 5xx does not say whether a command was stored before its answer was lost, so its words never promise that
   // nothing changed (Benjamin, 2026-11-27): they say to reload and look before pressing again.
   it("never says nothing was changed for a server error, of the app's request or a model's call", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
     for (const error of [answered(500), answered(503), rpcOver(answered(502))]) {
       const said = sayError(error, { fields: {} })
       expect(said.sentence).not.toMatch(/nothing was changed/i)
@@ -452,7 +456,7 @@ describe("a model's call that failed before its handler answered", () => {
   effectIt.live("over the kit's HTTP client, is asked again and said as today's for a 503, a 502 or a 429 served", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        vi.spyOn(console, "error").mockImplementation(() => undefined)
+        vi.spyOn(console, "log").mockImplementation(() => undefined)
         const ourSide = sayError(answered(500), { fields: {} })
         const tooMany = sayError(answered(429), { fields: {} })
         const seen: Array<readonly [number, boolean, unknown]> = []
@@ -472,7 +476,7 @@ describe("a model's call that failed before its handler answered", () => {
   effectIt.live("says a failure its Api does not declare as the server's own, from what the client receives", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        vi.spyOn(console, "error").mockImplementation(() => undefined)
+        vi.spyOn(console, "log").mockImplementation(() => undefined)
         const host = yield* Layer.build(Layer.mergeAll(CountingHost, noExpiry.pipe(judging).layer, signing(true)))
         const api = yield* CountingApi.clientInProcess.pipe(Effect.provideContext(host))
         const cause = yield* api.Break({ counterId: CounterIds.press }).pipe(Effect.sandbox, Effect.flip)
@@ -492,6 +496,8 @@ describe("a model's refusal", () => {
   installRejectionSentences(TooHigh, {
     TooHigh: () => ({ title: "This counter is not shown", sentence: "Its total is over a hundred." })
   })
+  // Said while the file is collected, before any test's spy: its raw failure is kept off the console here too.
+  vi.spyOn(console, "log").mockImplementation(() => undefined)
   const fallback = sayError(undefined, { fields: {} })
 
   it("is said in its web package's words, for every refusal of the Api's commands and of every view it serves", () => {
@@ -500,8 +506,13 @@ describe("a model's refusal", () => {
     expect(served).toEqual([[TooHigh]])
     const said = A.map([BelowZero.make({ total: 3 }), TooHigh.make()], (refusal) => sayError(refusal, { fields: {} }))
     expect(said).toEqual([
-      { title: "Not enough on the counter", sentence: "It holds 3. Take less.", problems: [] },
-      { title: "This counter is not shown", sentence: "Its total is over a hundred.", problems: [] }
+      { title: "Not enough on the counter", sentence: "It holds 3. Take less.", problems: [], reference: O.none() },
+      {
+        title: "This counter is not shown",
+        sentence: "Its total is over a hundred.",
+        problems: [],
+        reference: O.none()
+      }
     ])
     for (const one of said) {
       expect(one).not.toEqual(fallback)
@@ -530,7 +541,8 @@ describe("a model's refusal", () => {
     expect(said).toEqual({
       title: "This is taking longer than usual",
       sentence: "The page has not caught up yet. Reload it in a moment to see what is stored before trying again.",
-      problems: []
+      problems: [],
+      reference: O.none()
     })
     expect(`${said.title} ${said.sentence}`).not.toMatch(/nothing (was|has been) changed|try again,|went wrong/i)
   })

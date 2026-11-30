@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/test/Array.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/test/Array.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { it } from "@effect/vitest";
 import { A, O } from "@beep/utils";
 import { describe, expect } from "@effect/vitest";
@@ -25,11 +25,6 @@ describe("@beep/utils Array.mapNonEmpty", () => {
     const result = A.mapNonEmpty(nonEmpty, (_, i) => i);
     expect(result).toEqual([0, 1, 2]);
   });
-
-  it("throws on empty array at runtime", () => {
-    const empty: A.NonEmptyReadonlyArray<number> = [] as unknown as A.NonEmptyReadonlyArray<number>;
-    expect(() => A.mapNonEmpty(empty, (x) => x)).toThrow();
-  });
 });
 
 describe("@beep/utils Array.flatMapNonEmpty", () => {
@@ -50,11 +45,6 @@ describe("@beep/utils Array.flatMapNonEmpty", () => {
     const result = A.flatMapNonEmpty(nonEmpty, (_, i): A.NonEmptyReadonlyArray<number> => [i]);
     expect(result).toEqual([0, 1, 2]);
   });
-
-  it("throws on empty array at runtime", () => {
-    const empty: A.NonEmptyReadonlyArray<number> = [] as unknown as A.NonEmptyReadonlyArray<number>;
-    expect(() => A.flatMapNonEmpty(empty, (x): A.NonEmptyReadonlyArray<number> => [x])).toThrow();
-  });
 });
 
 describe("@beep/utils Array.mapNonEmptyReadonly", () => {
@@ -70,11 +60,6 @@ describe("@beep/utils Array.mapNonEmptyReadonly", () => {
     );
     expect(result).toEqual([2, 4, 6]);
   });
-
-  it("throws on empty array at runtime", () => {
-    const empty: A.NonEmptyReadonlyArray<number> = [] as unknown as A.NonEmptyReadonlyArray<number>;
-    expect(() => A.mapNonEmptyReadonly(empty, (x) => x)).toThrow();
-  });
 });
 
 describe("@beep/utils Array.flatMapNonEmptyReadonly", () => {
@@ -89,11 +74,6 @@ describe("@beep/utils Array.flatMapNonEmptyReadonly", () => {
       A.flatMapNonEmptyReadonly((x): A.NonEmptyReadonlyArray<number> => [x, x * 2])
     );
     expect(result).toEqual([1, 2, 2, 4, 3, 6]);
-  });
-
-  it("throws on empty array at runtime", () => {
-    const empty: A.NonEmptyReadonlyArray<number> = [] as unknown as A.NonEmptyReadonlyArray<number>;
-    expect(() => A.flatMapNonEmptyReadonly(empty, (x): A.NonEmptyReadonlyArray<number> => [x])).toThrow();
   });
 });
 

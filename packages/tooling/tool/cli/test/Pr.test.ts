@@ -2,6 +2,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -106,17 +107,37 @@ const standingIn = Effect.fn("test.standingIn")(function* <A, E>(run: {
   return { result, github }
 })
 
-const withStandIns = <A, E>(
-  open: ReadonlyArray<PullRequest>,
-  effect: Effect.Effect<A, E, Repo | GitHub | SessionSources>,
-  table: SourceTable = SESSION.table
-) => standingIn({ open, scenario: () => effect, table })
+type PrRun<A> = { readonly result: A; readonly github: StandInGitHub }
+type WithStandInsOptions = { readonly table?: SourceTable }
+
+const withStandIns: {
+  (
+    open: ReadonlyArray<PullRequest>,
+    options: WithStandInsOptions
+  ): <A, E>(
+    effect: Effect.Effect<A, E, Repo | GitHub | SessionSources>
+  ) => Effect.Effect<PrRun<A>, E, Repo | GitHub | GitHubFixture | SessionSources | SessionFixture>
+  <A, E>(
+    effect: Effect.Effect<A, E, Repo | GitHub | SessionSources>,
+    open: ReadonlyArray<PullRequest>,
+    options: WithStandInsOptions
+  ): Effect.Effect<PrRun<A>, E, Repo | GitHub | GitHubFixture | SessionSources | SessionFixture>
+} = dual(
+  3,
+  <A, E>(
+    effect: Effect.Effect<A, E, Repo | GitHub | SessionSources>,
+    open: ReadonlyArray<PullRequest>,
+    { table = SESSION.table }: WithStandInsOptions
+  ): Effect.Effect<PrRun<A>, E, Repo | GitHub | GitHubFixture | SessionSources | SessionFixture> =>
+    standingIn({ open, scenario: () => effect, table })
+)
 
 const request = openRequest({
   title: O.some("feat: the demo"),
   bodyFile: O.some("body.md"),
   base: "main",
-  draft: false
+  draft: false,
+  sweep: false
 })
 
 const BODY = "## What changed\n\nThe demo plan.\n\nGenerated with Claude Code\n"
@@ -133,7 +154,7 @@ prFixtures("pr open", (it) => {
           const repo = yield* Repo
           yield* onBranch({ branch: "feat/demo", pushed: true })
           yield* repo.write(repo.join(repo.root, "body.md"), BODY)
-          const { result, github } = yield* withStandIns([], openPr(request))
+          const { result, github } = yield* withStandIns(openPr(request), [], {})
           const created = yield* Ref.get(github.created)
           const writes = yield* Ref.get(github.writes)
           expect(A.map(created, (made) => [made.title, made.body, made.base, made.head, made.draft])).toEqual([
@@ -198,7 +219,7 @@ prFixtures("pr open", (it) => {
         yield* onBranch({ branch: "feat/demo", pushed: true })
         yield* repo.write(repo.join(repo.root, "body.md"), BODY)
         const open = pullRequest({ number: 7, body: "Written by hand in the browser.\r\n", head: "feat/demo" })
-        const { result, github } = yield* withStandIns([open], openPr(request))
+        const { result, github } = yield* withStandIns(openPr(request), [open], {})
         const created = yield* Ref.get(github.created)
         const writes = yield* Ref.get(github.writes)
         expect(created).toEqual([])
@@ -221,12 +242,60 @@ prFixtures("pr open", (it) => {
     )
   )
 
+  it.effect("a sweep opens labelled `sweep` while no other sweep is open", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onBranch({ branch: "chore/sweep", pushed: true })
+        yield* repo.write(repo.join(repo.root, "body.md"), BODY)
+        const { result, github } = yield* withStandIns(openPr(openRequest({ ...request, sweep: true })), [], {})
+        const created = yield* Ref.get(github.created)
+        const sweeps = yield* Ref.get(github.sweeps)
+        expect(prOutcomeIs.Opened(result)).toBe(true)
+        expect(A.map(created, (made) => made.labels)).toEqual([["sweep"]])
+        expect(A.map(sweeps, (pr) => pr.headRefName)).toEqual(["chore/sweep"])
+      })
+    )
+  )
+
+  it.effect(
+    "refuses a second sweep while one is open, naming it, and opens nothing; a plain pull request still opens",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onBranch({ branch: "chore/second-sweep", pushed: true })
+          yield* repo.write(repo.join(repo.root, "body.md"), BODY)
+          const other = pullRequest({ number: 41, body: BODY, head: "chore/first-sweep" })
+          const { result: refused, github } = yield* standingIn({
+            open: [other],
+            table: SESSION.table,
+            scenario: (github) =>
+              Ref.set(github.sweeps, [other]).pipe(
+                Effect.andThen(openPr(openRequest({ ...request, sweep: true })).pipe(Effect.flip))
+              )
+          })
+          expect(refused.message).toBe(
+            "pr open: #41 (chore/first-sweep) is the sweep open now, and one sweep is open at a time (docs/standards/sweeps.md). Open this one once it has merged or closed: https://github.com/example/repo/pull/41"
+          )
+          const none = yield* Ref.get(github.created)
+          expect(none).toEqual([])
+          const plain = yield* openPr(request).pipe(withEnv(SESSION.env))
+          expect(prOutcomeIs.Opened(plain)).toBe(true)
+          const created = yield* Ref.get(github.created)
+          expect(A.map(created, (made) => made.labels)).toEqual([[]])
+        })
+      )
+  )
+
   it.effect("refuses a branch origin does not have, naming the push, and opens nothing", () =>
     inTree(
       {},
       Effect.gen(function* () {
         yield* onBranch({ branch: "feat/demo", pushed: false })
-        const { result: refused, github } = yield* withStandIns([], openPr(request).pipe(Effect.flip))
+        const { result: refused, github } = yield* withStandIns(openPr(request).pipe(Effect.flip), [], {})
         const created = yield* Ref.get(github.created)
         expect(refused.message).toBe(
           "pr open: origin has no feat/demo. Push it first: `git push -u origin feat/demo`, then run this again."
@@ -242,7 +311,7 @@ prFixtures("pr open", (it) => {
       Effect.gen(function* () {
         yield* onBranch({ branch: "feat/demo", pushed: true })
         yield* commit({ file: "goals/demo/SPEC.md", subject: "docs(goals): the demo spec" })
-        const { result } = yield* withStandIns([], openPr(request).pipe(Effect.flip))
+        const { result } = yield* withStandIns(openPr(request).pipe(Effect.flip), [], {})
         expect(Str.startsWith("pr open: origin/feat/demo is at ")(result.message)).toBe(true)
         expect(Str.endsWith("Push first: `git push -u origin feat/demo`, then run this again.")(result.message)).toBe(
           true
@@ -256,9 +325,9 @@ prFixtures("pr open", (it) => {
       {},
       Effect.gen(function* () {
         yield* onBranch({ branch: "release/0.7", pushed: true })
-        const release = yield* withStandIns([], openPr(request).pipe(Effect.flip))
+        const release = yield* withStandIns(openPr(request).pipe(Effect.flip), [], {})
         yield* git("switch", "-q", "main")
-        const main = yield* withStandIns([], openPr(request).pipe(Effect.flip))
+        const main = yield* withStandIns(openPr(request).pipe(Effect.flip), [], {})
         expect(
           Str.startsWith("pr open: a pull request comes from a work branch, never release/0.7.")(release.result.message)
         ).toBe(true)
@@ -276,8 +345,10 @@ prFixtures("pr open", (it) => {
         const repo = yield* Repo
         yield* onBranch({ branch: "feat/demo", pushed: true })
         yield* repo.write(repo.join(repo.root, "body.md"), BODY)
-        const { result, github } = yield* withStandIns([], openPr(request), {
-          t3: { "thread-1": { fails: "exit 1: database is locked" } }
+        const { result, github } = yield* withStandIns(openPr(request), [], {
+          table: {
+            t3: { "thread-1": { fails: "exit 1: database is locked" } }
+          }
         })
         const writes = yield* Ref.get(github.writes)
         expect(prOutcomeIs.Opened(result)).toBe(true)
@@ -300,8 +371,9 @@ prFixtures("pr open", (it) => {
       Effect.gen(function* () {
         yield* onBranch({ branch: "feat/demo", pushed: true })
         const { result } = yield* withStandIns(
+          openPr(openRequest({ ...request, title: O.none() })).pipe(Effect.flip),
           [],
-          openPr(openRequest({ ...request, title: O.none() })).pipe(Effect.flip)
+          {}
         )
         expect(result.message).toBe(
           "pr open: no pull request is open for feat/demo; opening one needs --title and --body-file."
@@ -433,7 +505,7 @@ const recordingGitHub = Effect.fn("test.recordingGitHub")(function* (stdout: str
 })
 
 const body = '--looks-like-a-flag\nA "quoted" line\n\nLast line.\n'
-const creation = newPullRequest({ title: "A change", body, base: "main", head: "work", draft: true })
+const creation = newPullRequest({ title: "A change", body, base: "main", head: "work", draft: true, labels: ["sweep"] })
 
 describe("GitHubLive", () => {
   it.effect("patches the requested pull request with the entire body on stdin", () =>
@@ -476,7 +548,9 @@ describe("GitHubLive", () => {
               "main",
               "--head",
               "work",
-              "--draft"
+              "--draft",
+              "--label",
+              "sweep"
             ],
             stdin: O.some(body)
           }

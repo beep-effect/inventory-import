@@ -25,6 +25,7 @@ import { member } from "@inventory/client/MemberAtoms"
 import { isTransient, sayError } from "@inventory/client/SayError"
 import { hasRole } from "@inventory/kernel/Role"
 import { isNarrow } from "@inventory/ui/ContentWidth"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { location, navigate } from "@inventory/ui/Route"
 import { barSlot as barSlotAtom } from "@inventory/ui/ShellSlots"
 import { ReviewSkeleton, TablePageSkeleton, someColumns } from "@inventory/ui/Skeletons"
@@ -120,6 +121,7 @@ function NotReadAgain(props: { readonly importId: ImportId; readonly error: unkn
               {isTransient(props.error)
                 ? " It is read again by itself every half minute, and at once when the connection comes back."
                 : ""}
+              <ReferenceLine reference={sayError(props.error, { fields: {} }).reference} />
             </p>
             <Button variant="outline" size="xs" onClick={() => again(props.importId)}>
               Read it now

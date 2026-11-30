@@ -26,6 +26,7 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
@@ -117,9 +118,12 @@ const world = () => {
   const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
   const sent: Array<string> = []
   const finished = Deferred.makeUnsafe<Result.Result<ImportView, FileProblem>>()
+  // Whether each request was handed the page's registry: without it the API's client names no member.
+  const named: Array<boolean> = []
   const step = <A>(name: string, answer: A) =>
-    Effect.sync(() => {
+    Effect.map(Effect.serviceOption(AtomRegistry.AtomRegistry), (page) => {
       sent.push(name)
+      named.push(O.isSome(page))
       return Result.succeed(answer)
     })
   // The stand-in holds only the endpoints an upload calls: the rest of the client is never reached.
@@ -174,12 +178,29 @@ const world = () => {
     yield* settle
   })
   const state = () => registry.get(uploadState)
-  return { session, registry, sent, ended, reader, says, begin, chunk, switched, state, finished }
+  return { session, registry, sent, named, ended, reader, says, begin, chunk, switched, state, finished }
 }
 
 describe("an upload", () => {
-  it.live("waits while who is signed in is asked again, and goes on once it is the member who started it", () =>
-    Effect.gen(function* () {
+  it.live(
+    "sends each request with the page's registry, so the API's client names the member its page is for",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = world()
+      t.begin()
+      yield* settle
+      t.chunk(0)
+      t.chunk(1)
+      yield* settle
+      expect(t.sent).toEqual(["begin", "chunk", "chunk"])
+      expect(t.named).toEqual([true, true, true])
+      t.says(ReadMessage.Crashed({ message: "Enough.", cause: [] }))
+      yield* settle
+    })
+  )
+
+  it.live(
+    "waits while who is signed in is asked again, and goes on once it is the member who started it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       t.begin()
       yield* settle
@@ -196,8 +217,9 @@ describe("an upload", () => {
     })
   )
 
-  it.live("is not sent as anybody else: the page is left, and nothing more of it goes", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is not sent as anybody else: the page is left, and nothing more of it goes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       t.begin()
       yield* settle
@@ -215,8 +237,9 @@ describe("an upload", () => {
     })
   )
 
-  it.live("is deleted on the server when the person closes the page in the middle of it", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is deleted on the server when the person closes the page in the middle of it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       t.begin()
       yield* settle
@@ -228,8 +251,9 @@ describe("an upload", () => {
     })
   )
 
-  it.live("is stopped and said in another organization the person switches to, its file kept where it was chosen", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is stopped and said in another organization the person switches to, its file kept where it was chosen",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       t.begin()
       yield* settle
@@ -249,8 +273,9 @@ describe("an upload", () => {
     })
   )
 
-  it.live("that was being prepared says where its import went, and puts nothing of it in the other organization", () =>
-    Effect.gen(function* () {
+  it.live(
+    "that was being prepared says where its import went, and puts nothing of it in the other organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       t.begin()
       yield* settle
@@ -273,8 +298,9 @@ describe("an upload", () => {
     })
   )
 
-  it.live("that failed says so to whoever started it, and nothing in another organization", () =>
-    Effect.gen(function* () {
+  it.live(
+    "that failed says so to whoever started it, and nothing in another organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       t.says(ReadMessage.Crashed({ message: '"items.csv" could not be read.', cause: [] }))
       yield* settle
@@ -289,8 +315,9 @@ describe("an upload", () => {
 const ended = (fiber: Fiber.Fiber<unknown, unknown>): boolean => O.isSome(O.fromUndefinedOr(fiber.pollUnsafe()))
 
 describe("an upload, when the person presses another organization", () => {
-  it.live("still sending: is stopped and what reached the server deleted, as her, before the switch is sent", () =>
-    Effect.gen(function* () {
+  it.live(
+    "still sending: is stopped and what reached the server deleted, as her, before the switch is sent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       t.begin()
       yield* settle
@@ -310,8 +337,9 @@ describe("an upload, when the person presses another organization", () => {
     })
   )
 
-  it.live("being prepared: the switch waits for its answer, and a refusal is said with its own reason", () =>
-    Effect.gen(function* () {
+  it.live(
+    "being prepared: the switch waits for its answer, and a refusal is said with its own reason",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       t.begin()
       yield* settle
@@ -338,8 +366,9 @@ describe("an upload, when the person presses another organization", () => {
     })
   )
 
-  it.live("being prepared and arrived: said as listed in the organization it was chosen in, and not opened", () =>
-    Effect.gen(function* () {
+  it.live(
+    "being prepared and arrived: said as listed in the organization it was chosen in, and not opened",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       t.begin()
       yield* settle
@@ -372,8 +401,9 @@ const stops = (stop: { readonly reader: { readonly onerror: unknown }; readonly 
 }
 
 describe("an upload whose reader failed", () => {
-  it.live("crashed: the page writes the crash's whole cause once, with its stack, and says the reader's sentence", () =>
-    Effect.gen(function* () {
+  it.live(
+    "crashed: the page writes the crash's whole cause once, with its stack, and says the reader's sentence",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const t = world()
       const crash = yield* S.encodeEffect(ReaderCause)(
         Cause.die(new DOMException("The reader broke on a cell", "InvalidStateError"))
@@ -398,8 +428,9 @@ describe("an upload whose reader failed", () => {
     })
   )
 
-  it.live("stopped with an error: one record of it, with the line it names", () =>
-    Effect.gen(function* () {
+  it.live(
+    "stopped with an error: one record of it, with the line it names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       const stopped = Object.assign(new Event("error"), {
         message: "Uncaught TypeError: a cell was not text",
@@ -419,8 +450,9 @@ describe("an upload whose reader failed", () => {
     })
   )
 
-  it.live("its code did not load: a newer version is out, said with Reload, the file kept, and no error line", () =>
-    Effect.gen(function* () {
+  it.live(
+    "its code did not load: a newer version is out, said with Reload, the file kept, and no error line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       const lines = yield* logged(
         Effect.gen(function* () {
@@ -436,8 +468,9 @@ describe("an upload whose reader failed", () => {
     })
   )
 
-  it.live("a chunk of its code did not load: the same, from the worker's own word", () =>
-    Effect.gen(function* () {
+  it.live(
+    "a chunk of its code did not load: the same, from the worker's own word",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const t = world()
       const error = yield* S.encodeEffect(ChunkNotLoaded)(
         ChunkNotLoaded.make({ cause: new DOMException("Failed to fetch dynamically imported module", "NetworkError") })
@@ -448,8 +481,9 @@ describe("an upload whose reader failed", () => {
     })
   )
 
-  it.live("the file moved on disk: said in its own words, and not kept to continue", () =>
-    Effect.gen(function* () {
+  it.live(
+    "the file moved on disk: said in its own words, and not kept to continue",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const t = world()
       const error = yield* S.encodeEffect(FileMoved)(
         FileMoved.make({ cause: new DOMException("The requested file could not be read", "NotReadableError") })

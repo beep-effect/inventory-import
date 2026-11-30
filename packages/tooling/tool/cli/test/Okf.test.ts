@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { render } from "../src/Report.schema.ts"
@@ -12,11 +13,16 @@ const validatorPath = ".agents/skills/okf-open-knowledge-format/scripts/validate
 // A stand-in for the vendored validator: it answers from a file in the bundle it is given.
 const validator = '#!/usr/bin/env bash\ncat "$1/answer"\nexit "$(cat "$1/code")"\n'
 
-const bundle = (name: string, answer: string, code = "0") => ({
+type BundleOptions = { readonly code?: string }
+
+const bundle: {
+  (answer: string, options: BundleOptions): (name: string) => Readonly<Record<string, string>>
+  (name: string, answer: string, options: BundleOptions): Readonly<Record<string, string>>
+} = dual(3, (name: string, answer: string, { code = "0" }: BundleOptions): Readonly<Record<string, string>> => ({
   [`${name}/a.md`]: "",
   [`${name}/answer`]: answer,
   [`${name}/code`]: code
-})
+}))
 const good = "W1: a warning\nFiles scanned: 1\nBundle is OKF v0.2 conformant\n"
 
 describe("docs check", () => {
@@ -25,9 +31,9 @@ describe("docs check", () => {
       const report = yield* inTree(
         {
           [validatorPath]: validator,
-          ...bundle("docs", good),
-          ...bundle("explorations", good),
-          ...bundle("goals", good)
+          ...bundle("docs", good, {}),
+          ...bundle("explorations", good, {}),
+          ...bundle("goals", good, {})
         },
         Effect.map(okf(false), render(okfSentence))
       )
@@ -48,9 +54,9 @@ describe("docs check", () => {
       const report = yield* inTree(
         {
           [validatorPath]: validator,
-          ...bundle("docs", good),
-          ...bundle("explorations", "E1: no frontmatter\nFiles scanned: 1\n", "1"),
-          ...bundle("goals", good)
+          ...bundle("docs", good, {}),
+          ...bundle("explorations", "E1: no frontmatter\nFiles scanned: 1\n", { code: "1" }),
+          ...bundle("goals", good, {})
         },
         Effect.map(okf(false), render(okfSentence))
       )
@@ -65,7 +71,7 @@ describe("docs check", () => {
   it.effect("refuses a validator that says conformant after scanning nothing", () =>
     Effect.gen(function* () {
       const report = yield* inTree(
-        { [validatorPath]: validator, ...bundle("docs", "Files scanned: 0\nBundle is OKF v0.2 conformant\n") },
+        { [validatorPath]: validator, ...bundle("docs", "Files scanned: 0\nBundle is OKF v0.2 conformant\n", {}) },
         Effect.map(okf(false), render(okfSentence))
       )
       expect(A.last(printed(report))).toEqual(
@@ -99,9 +105,9 @@ describe("docs check", () => {
         const scanned = (files: number) => `Files scanned: ${files}\nBundle is OKF v0.2 conformant\n`
         const goals = (answer: string) => ({
           [validatorPath]: validator,
-          ...bundle("docs", `${warned("a.md", "done")}${scanned(1)}`),
-          ...bundle("explorations", scanned(1)),
-          ...bundle("goals", `${answer}${scanned(2)}`),
+          ...bundle("docs", `${warned("a.md", "done")}${scanned(1)}`, {}),
+          ...bundle("explorations", scanned(1), {}),
+          ...bundle("goals", `${answer}${scanned(2)}`, {}),
           "goals/README.md":
             "- `SPEC.md`: frontmatter `type: Goal`, `status` (`active`, `done` or\n  `dropped`) and `from`.\n"
         })

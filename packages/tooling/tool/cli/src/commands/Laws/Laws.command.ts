@@ -31,6 +31,8 @@ import {
   dieSentence,
   reporting,
   reportingSentence,
+  runs,
+  runsSentence,
   squash,
   squashSentence,
   swallow,
@@ -60,6 +62,8 @@ import {
   dualGeneratorsSentence,
   dualPlain,
   dualPlainSentence,
+  fnGenSentence,
+  fnGens,
   fnReturnSentence,
   fnReturns,
   opaqueStructs,
@@ -370,6 +374,18 @@ export const dieCommand = Command.make("die", { files }, (flags) =>
 )
 
 /**
+ * `laws runs [file...]`: browser code runs an Effect on the page's runtime, never through a global `Effect.run*`
+ * (goals/failures-said, step 5), the reader worker's entry excepted. Given files it reads only those.
+ */
+export const runsCommand = Command.make("runs", { files }, (flags) =>
+  Effect.flatMap(runs(flags.files), emit(runsSentence))
+).pipe(
+  Command.withDescription(
+    "No Effect.runFork, runPromise or runSync on the default runtime in browser code: the page's runtime runs it"
+  )
+)
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -386,10 +402,16 @@ export const serviceShapeCommand = Command.make("service-shape", {}, () =>
   Effect.flatMap(serviceShapes, emit(serviceShapeSentence))
 ).pipe(Command.withDescription("Every service's shape is a named XShape interface and its layers name each member"))
 
-/** `laws fn-return`: every Effect.fn generator states its return type (R2). */
+/** `laws fn-return`: every generator is an Effect.fn and states its return type (R2). */
 export const fnReturnCommand = Command.make("fn-return", {}, () =>
-  Effect.flatMap(fnReturns, emit(fnReturnSentence))
-).pipe(Command.withDescription("Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>"))
+  Effect.flatMap(Effect.all([fnReturns, fnGens], { concurrency: 1 }), ([typed, wrapped]) =>
+    emit((line: Line) => line)([...A.map(typed, fnReturnSentence), ...A.map(wrapped, fnGenSentence)])
+  )
+).pipe(
+  Command.withDescription(
+    "Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>, and no function returns Effect.gen"
+  )
+)
 
 /** `laws schema-types`: every exported schema exports its types under its own name (R4, R5). */
 export const schemaTypesCommand = Command.make("schema-types", {}, () =>
@@ -476,6 +498,7 @@ export const lawsCommand = Command.make("laws").pipe(
     swallowCommand,
     reportingCommand,
     dieCommand,
+    runsCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,

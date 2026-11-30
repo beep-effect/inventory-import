@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/test/Struct.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/test/Struct.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { it } from "@effect/vitest";
 import { Str, Struct } from "@beep/utils";
 import { assert, describe, expect, expectTypeOf } from "@effect/vitest";
@@ -154,8 +154,7 @@ describe("@beep/utils Struct.mapPathLazy", () => {
   });
 });
 
-describe("Struct raw-path runtime compatibility", () => {
-  // These inputs exercise the runtime fallback outside the typed options API.
+describe("Struct raw-path runtime fallback outside the typed options API", () => {
   it("maps a raw string path", () => {
     const source = { profile: { name: "beep" } };
     const renderName = (value: unknown) => `${value}!`;

@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/src/Str.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/src/Str.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * String helpers for type-preserving prefixes, suffixes, case conversion, and
  * predicates.
@@ -831,8 +831,6 @@ export const replaceAllWith: {
   ): string => globalSearchPattern(searchValue)[Symbol.replace](self, replacer)
 );
 /**
- * Re-export of all helpers from `effect/String`.
- *
  * **Example** (Call a re-exported helper)
  *
  * ```ts

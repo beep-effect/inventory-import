@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -25,12 +26,16 @@ import { LookupFailed, PullRequest, T3Thread } from "../../src/commands/Pr/Sourc
 /** How a stand-in source answers one lookup: with a value, a failure, or never. */
 export type Answer<A> = { readonly ok: A } | { readonly fails: string } | "hangs"
 
-const answered = <A>(lookup: string, answer: Answer<A>): Effect.Effect<A, LookupFailed> =>
+const answered: {
+  <A>(answer: Answer<A>): (lookup: string) => Effect.Effect<A, LookupFailed>
+  <A>(lookup: string, answer: Answer<A>): Effect.Effect<A, LookupFailed>
+} = dual(2, <A>(lookup: string, answer: Answer<A>): Effect.Effect<A, LookupFailed> =>
   answer === "hangs"
     ? Effect.never
     : "ok" in answer
       ? Effect.succeed(answer.ok)
       : Effect.fail(LookupFailed.make({ lookup, reason: answer.fails }))
+)
 
 /** What each stand-in source answers; a lookup the table does not name finds nothing. */
 export interface SourceTable {
@@ -159,6 +164,8 @@ export const pullRequest = (fields: { readonly number: number; readonly body: st
 /** A stand-in GitHub, and what it was asked to do. */
 interface GitHubFixtureShape {
   readonly prs: Ref.Ref<ReadonlyArray<PullRequest>>
+  /** The open pull requests labelled `sweep`. */
+  readonly sweeps: Ref.Ref<ReadonlyArray<PullRequest>>
   readonly created: Ref.Ref<ReadonlyArray<NewPullRequest>>
   readonly writes: Ref.Ref<ReadonlyArray<{ readonly number: number; readonly body: string }>>
   readonly service: GitHubShape
@@ -169,6 +176,7 @@ export type StandInGitHub = GitHubFixtureShape
 /** A GitHub that holds pull requests in memory, and what it was asked to write. */
 const standInGitHub = Effect.fn("test.standInGitHub")(function* (): Effect.fn.Return<GitHubFixtureShape> {
   const prs = yield* Ref.make<ReadonlyArray<PullRequest>>([])
+  const sweeps = yield* Ref.make<ReadonlyArray<PullRequest>>([])
   const created = yield* Ref.make<ReadonlyArray<NewPullRequest>>(A.empty())
   const writes = yield* Ref.make<ReadonlyArray<{ readonly number: number; readonly body: string }>>(A.empty())
   const openFor: GitHubShape["openFor"] = (branch) =>
@@ -176,6 +184,7 @@ const standInGitHub = Effect.fn("test.standInGitHub")(function* (): Effect.fn.Re
       Ref.get(prs),
       A.findFirst((pr) => pr.headRefName === branch)
     )
+  const openSweeps: GitHubShape["openSweeps"] = Ref.get(sweeps)
   const view: GitHubShape["view"] = (number) =>
     Ref.get(prs).pipe(
       Effect.map(A.findFirst((pr) => pr.number === number)),
@@ -188,7 +197,9 @@ const standInGitHub = Effect.fn("test.standInGitHub")(function* (): Effect.fn.Re
     const before = yield* Ref.get(created)
     const number = 100 + A.length(before)
     yield* Ref.update(created, A.append(request))
-    yield* Ref.update(prs, A.append(pullRequest({ number, body: request.body, head: request.head })))
+    const made = pullRequest({ number, body: request.body, head: request.head })
+    yield* Ref.update(prs, A.append(made))
+    if (A.contains(request.labels, "sweep")) yield* Ref.update(sweeps, A.append(made))
     return number
   })
   const setBody: GitHubShape["setBody"] = Effect.fn("test.setBody")(function* (
@@ -200,7 +211,7 @@ const standInGitHub = Effect.fn("test.standInGitHub")(function* (): Effect.fn.Re
       A.map((pr) => (pr.number === update.number ? PullRequest.make({ ...pr, body: update.body }) : pr))
     )
   })
-  return { prs, created, writes, service: GitHub.of({ openFor, view, create, setBody }) }
+  return { prs, sweeps, created, writes, service: GitHub.of({ openFor, openSweeps, view, create, setBody }) }
 })
 
 /** The in-memory pull requests and recorded calls for one test. */

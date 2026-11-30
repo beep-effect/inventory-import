@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/src/DateTime.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/src/DateTime.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * DateTime helpers and Effect DateTime re-exports.
  *
@@ -33,8 +33,6 @@ export const makeUnsafeUtc = <A extends Parameters<typeof DateTime.make>[0]>(inp
   DateTime.makeUnsafe(input).pipe(DateTime.toUtc);
 
 /**
- * Re-export of all helpers from `effect/DateTime`.
- *
  * **Example** (Import DateTime module helpers)
  *
  * ```ts

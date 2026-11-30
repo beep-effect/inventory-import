@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 
 import { faultSentence, leftSentence } from "../src/commands/Laws/EffectImports.schema.ts"
@@ -26,7 +27,10 @@ const installed: Installed = {
   functionNames: ["pipe", "dual"]
 }
 // The statements are put together from two halves, so the rule does not read this file's fixtures as its imports.
-const from = (clause: string, source: string) => `import ${clause} from "${source}"`
+const from: {
+  (source: string): (clause: string) => string
+  (clause: string, source: string): string
+} = dual(2, (clause: string, source: string): string => `import ${clause} from "${source}"`)
 const lines = (all: ReadonlyArray<string>) => A.join(all, "\n")
 const said = (hit: Hit) => `${hit.inComment ? "in a comment, " : ""}${faultSentence(hit.fault)}`
 const sentences = (source: string) => A.map(judgeCode(installed)("a.ts", source), said)

@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -47,7 +48,23 @@ const detectingCase = Effect.fn("test.detecting")(function* (found: {
   return { ...detected, asked }
 })
 
-const detecting = (env: Readonly<Record<string, string>>, table: SourceTable) => detectingCase({ env, table })
+type Detection = Detected & { readonly asked: ReadonlyArray<string> }
+
+const detecting: {
+  (
+    table: SourceTable
+  ): (env: Readonly<Record<string, string>>) => Effect.Effect<Detection, never, SessionSources | SessionFixture>
+  (
+    env: Readonly<Record<string, string>>,
+    table: SourceTable
+  ): Effect.Effect<Detection, never, SessionSources | SessionFixture>
+} = dual(
+  2,
+  (
+    env: Readonly<Record<string, string>>,
+    table: SourceTable
+  ): Effect.Effect<Detection, never, SessionSources | SessionFixture> => detectingCase({ env, table })
+)
 
 /**
  * Waits for `fiber` while moving the test clock past the lookup budget, a little real time between moves so a

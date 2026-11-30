@@ -169,7 +169,7 @@ function DataTableFilterMenuContent<TData extends RowData>({
 
     table.addColumnFilter({
       ...getDefaultFilter(column),
-      filterId: generateId({ length: 8 })
+      filterId: generateId({ length: 8 }, {})
     })
   }
 
@@ -505,7 +505,7 @@ function FilterOperatorSelector({
       onValueChange={(operator: FilterOperator) =>
         onFilterUpdate(filter.filterId, {
           operator,
-          value: coerceFilterValue(operator, filter.value)
+          value: coerceFilterValue(filter.value, operator)
         })
       }
     >
