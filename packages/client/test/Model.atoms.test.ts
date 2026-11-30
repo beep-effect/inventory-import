@@ -107,10 +107,14 @@ const watchingFor = (who: O.Option<Member>) =>
   ).pipe(Layer.provide(Domain.protocolInProcess(CountingApi)))
 
 const counting = makeModelAtoms(CountingApi.Client, { liveClient: watchingFor })
-const bump = counting.command<BumpInput>()((api, input, sent) => api.Bump(input, sent), { reactivityKeys: O.none() })
+const bump = counting.command<BumpInput>()((api, input, sent) => api.Bump(input, sent), {
+  reactivityKeys: O.none(),
+  shows: O.none()
+})
 /** The same command, naming what it changes for the HTTP reads that show it. */
 const bumpShown = counting.command<BumpInput>()((api, input, sent) => api.Bump(input, sent), {
-  reactivityKeys: O.some(["counter totals"])
+  reactivityKeys: O.some(["counter totals"]),
+  shows: O.none()
 })
 const total = counting.watched((api, counter: CounterId) => api.CounterTotal.watch(counter))
 
@@ -784,7 +788,7 @@ const refusedFirst = (refusals: number) => {
   )
   const press = counting.command<BumpInput>()(
     (api, input, options) => Effect.andThen(refusedNow, api.Bump(input, options)),
-    { reactivityKeys: O.none() }
+    { reactivityKeys: O.none(), shows: O.none() }
   )
   return { sent, press }
 }
@@ -890,7 +894,10 @@ interface TakeInput {
   readonly by: number
 }
 
-const take = counting.command<TakeInput>()((api, input, sent) => api.Take(input, sent), { reactivityKeys: O.none() })
+const take = counting.command<TakeInput>()((api, input, sent) => api.Take(input, sent), {
+  reactivityKeys: O.none(),
+  shows: O.none()
+})
 
 /**
  * The model hosted on a memory host whose control the test holds (`commits`: every event it stored, by stream), its
