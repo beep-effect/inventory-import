@@ -1,6 +1,6 @@
 /**
  * The pure parts of `beep mutants patches`: what a copy's vitest report comes to, how a mutant's old text is found and
- * replaced, and every line the run prints, word for word as `packages/patches/mutants/run.py` printed them.
+ * replaced, and every line the run prints, word for word as the Python script it replaced printed them.
  *
  * @packageDocumentation
  */

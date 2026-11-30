@@ -2,7 +2,7 @@
  * `vendor alchemy check`: the Alchemy packages kept as files are the ones `vendor/alchemy/sources.json` names, hash
  * for hash, and the root's `overrides`, every workspace's version, the lockfile and the README's table agree with it.
  * It changes nothing and needs no network. Each problem is printed on standard error as `  wrong: …`, then the count,
- * and the run fails; otherwise one sentence says what agreed. Every sentence is `vendor/alchemy/repin.py --check`'s;
+ * and the run fails; otherwise one sentence says what agreed. Every sentence is the one the Python script it replaced printed for `--check`;
  * the rules are `problems` (`AlchemyPin.rules.ts`).
  *
  * @packageDocumentation

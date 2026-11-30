@@ -1,7 +1,7 @@
 /**
  * `mutants patches`: runs the mutants of a patch that teaches the prover something, each one wrong reading, against
- * the patch's test (`packages/patches`, docs/patches.md). It replaces `packages/patches/mutants/run.py`, and says what
- * it said, on standard output, with the same exit codes.
+ * the patch's test (`packages/patches`, docs/patches.md). It replaces the Python script the package ran before (goals/commands-only, step 7),
+ * and says what it said, on standard output, with the same exit codes.
  *
  * A patch that adds a model of a library's function to the prover is right only if the model is the function. Its
  * test proves a small aggregate through it; a mutant is one text replaced in one file of the installed package, which
