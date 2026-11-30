@@ -669,7 +669,7 @@ function QueueBody(props: QueueProps & { readonly region: Region }) {
   const labels = useAtomValue(queueOf.labels)
   const list = useAtomValue(region.list)
   const columns = useAtomValue(region.input.columns)
-  const excluded = useAtomValue(region.ui).excluded
+  const excluded = useAtomValue(region.excluded)
   const kinds = useAtomValue(region.kinds)
   const words = useAtomValue(region.words)
   const readOnly = useAtomValue(region.input.readOnly)

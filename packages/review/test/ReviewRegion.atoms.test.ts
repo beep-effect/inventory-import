@@ -36,7 +36,10 @@ import { unsafeAssert } from "@beep/unsafe-assert"
 import { Action, choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
 import type { ReviewState, RowView } from "@inventory/review/ReviewTypes"
 import { Act, ActPart, Entry, Fix, Problem, ProblemKind, ReviewRow, Step, Why } from "@inventory/review/ReviewTypes"
+import type { UntickedRows } from "@inventory/review/SavedProgress"
+import { progressOf, progressUnticked, progressWith } from "@inventory/review/SavedProgressHook"
 import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 import { Wanted, preloadPhoneDrawer, regionAtom, regionTableAtom } from "../src/ReviewRegion.atoms.ts"
@@ -85,6 +88,7 @@ type Key = {
 // page's key listeners and its next frames kept so the test can raise a key and let a frame pass, and the toasts
 // kept, so the test can press the Undo a bulk step offers.
 const page = vi.hoisted(() => {
+  const items: Record<string, string> = {}
   const keys: Array<(event: Key) => void> = []
   let frames: Array<() => void> = []
   Object.assign(globalThis, {
@@ -101,7 +105,20 @@ const page = vi.hoisted(() => {
       // No canvas: a text's width is then its length, which is all a width needs to be here.
       createElement: () => ({ getContext: () => null })
     },
-    window: { innerWidth: 1440, addEventListener: () => undefined, removeEventListener: () => undefined },
+    window: {
+      innerWidth: 1440,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      localStorage: {
+        getItem: (key: string) => StorageTwin.getItem(items, key),
+        setItem: (key: string, value: string) => {
+          items[key] = value
+        },
+        removeItem: (key: string) => {
+          delete items[key]
+        }
+      }
+    },
     HTMLElement: class {},
     requestAnimationFrame: (next: () => void) => frames.push(next)
   })
@@ -178,6 +195,7 @@ const makeWorld = (given: {
   readonly rows: ReadonlyArray<ReviewRow>
   /** False for a caller that takes the acts and keeps no state of its own: what it is handed changes nothing here. */
   readonly keeps?: boolean
+  readonly unticked?: Atom.Writable<UntickedRows>
 }) => {
   // The registry as the app makes it: an atom nobody mounts is kept for its idle time, unless it has none of its own.
   const tasks: Array<() => void> = []
@@ -222,6 +240,7 @@ const makeWorld = (given: {
       recheck: Atom.make(O.some(recheck)),
       decisions: held,
       onState: decisions,
+      ...(P.isUndefined(given.unticked) ? {} : { unticked: given.unticked }),
       onAct,
       problemKinds: Atom.make(given.kinds),
       ruleFixes: Atom.make<"propose" | "apply">("propose"),
@@ -608,7 +627,69 @@ describe("the review region's atoms", () => {
     assertDefined(rowId)
     at.regionTable.groupActions.toggle(rowId)
     expect(at.told).toHaveLength(0)
-    expect(at.registry.get(at.region.ui).excluded.pipe((set) => [...set])).toEqual([])
+    expect([...at.registry.get(at.region.excluded)]).toEqual([])
+  })
+
+  it("keeps a fix-group untick through saved progress and applies the fix only to the ticked rows", () => {
+    const scope = O.some({ organizationId: "prairie", memberId: "dana", screen: "import:fix-ticks" })
+    const progress = progressOf(scope)
+    const unticked = scope.pipe(Atom.make, progressUnticked)
+    const first = onPage({ ...startWorld, unticked })
+    const group = firstGroup(first)
+    const [untickedRow, tickedRow] = group.rowIds
+    assertDefined(untickedRow)
+    assertDefined(tickedRow)
+    first.regionTable.groupActions.toggle(untickedRow)
+    expect(first.told).toEqual([])
+    first.registry.update(progress, (before) => progressWith({ before, change: { decided: 2 } }))
+    first.settle()
+    first.leave()
+
+    const reopened = onPage({ ...startWorld, unticked })
+    expect(reopened.registry.get(unticked)).toEqual({ [group.id]: [untickedRow] })
+    expect([...reopened.registry.get(reopened.region.excluded)]).toEqual([untickedRow])
+    expect(O.map(reopened.registry.get(progress), (saved) => saved.decided)).toEqual(O.some(2))
+    reopened.regionTable.groupActions.accept(group.id)
+    const after = reopened.told[0]
+    assertDefined(after)
+    expect(HashMap.has(after.decisions, untickedRow)).toBe(false)
+    expect(HashMap.has(after.decisions, tickedRow)).toBe(true)
+
+    reopened.regionTable.groupActions.toggle(untickedRow)
+    expect(reopened.registry.get(unticked)).toEqual({})
+    reopened.regionTable.groupActions.toggle(untickedRow)
+    reopened.registry.set(progress, O.none())
+    reopened.settle()
+    expect(reopened.registry.get(reopened.region.unticked)).toEqual({})
+    const reset = onPage({ ...startWorld, unticked })
+    expect([...reset.registry.get(reset.region.excluded)]).toEqual([])
+  })
+
+  it("drops saved unticks for absent groups and rows that leave their group", () => {
+    const first = world(startWorld)
+    const group = firstGroup(first)
+    const [rowId] = group.rowIds
+    assertDefined(rowId)
+    const unticked = Atom.make<UntickedRows>({
+      [group.id]: [rowId, "missing-row"],
+      "missing-group": [rowId]
+    })
+    const at = onPage({ ...startWorld, unticked })
+    expect(at.registry.get(unticked)).toEqual({ [group.id]: [rowId] })
+    at.region.change(() => ({ picked: O.some("all") }))
+    expect(at.registry.get(unticked)).toEqual({ [group.id]: [rowId] })
+
+    at.registry.set(
+      at.rowSource,
+      A.filter(at.rows, (row) => row.id !== rowId)
+    )
+    expect(at.registry.get(unticked)).toEqual({})
+    at.registry.set(at.rowSource, at.rows)
+    expect([...at.registry.get(at.region.excluded)]).toEqual([])
+
+    at.regionTable.groupActions.toggle(rowId)
+    at.registry.set(at.rowSource, [])
+    expect(at.registry.get(unticked)).toEqual({})
   })
 
   it("works the rows out once per change of the decisions, and not for a change that is not theirs", () => {

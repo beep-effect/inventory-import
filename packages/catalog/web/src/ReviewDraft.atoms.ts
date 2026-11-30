@@ -45,8 +45,9 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { hasRole } from "@inventory/kernel/Role"
 import { restored, saved } from "@inventory/review/ReviewDraft"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
+import type { UntickedRows } from "@inventory/review/SavedProgress"
 import { restoredReview, storedReview } from "@inventory/review/SavedProgress"
-import { dropFile, progressOf, progressWith } from "@inventory/review/SavedProgressHook"
+import { dropFile, progressOf, progressUnticked, progressWith } from "@inventory/review/SavedProgressHook"
 import { navigate } from "@inventory/ui/Route"
 
 import { call, callWrite, catalogRuntime } from "./Catalog.runtime.ts"
@@ -792,5 +793,19 @@ export const reviewStateAt = perKey((id: ImportId) =>
     )
   })
 )
+
+/** The current region keeps its fix-group ticks with the rest of this import's saved progress. */
+export const reviewUntickedAt = perKey((id: ImportId) => {
+  const source = progressUnticked(Atom.map(member, (signedIn) => scopeFor(signedIn, id)))
+  return perKey((epoch: number) => {
+    const read = whileCurrent({ id, epoch, source })
+    return Atom.writable(
+      (get) => get(read),
+      (ctx, next: UntickedRows) => {
+        if (ctx.get(regionEpoch(id)) === epoch) ctx.set(source, next)
+      }
+    )
+  })
+})
 
 export { draftOf }

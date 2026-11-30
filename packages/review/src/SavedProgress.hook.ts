@@ -16,7 +16,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import type { ProgressScope } from "./SavedProgress.schema.ts"
+import type { ProgressScope, UntickedRows } from "./SavedProgress.schema.ts"
 import { SavedProgress, progressKey } from "./SavedProgress.schema.ts"
 import { fileDatabase } from "./internal/browser.ts"
 import { keptRuntime } from "./internal/keptStore.ts"
@@ -141,6 +141,16 @@ export const progressWith = (input: {
     onSome: (before) => O.some(SavedProgress.make({ ...before, ...input.change, savedAt: now }))
   })
 }
+
+/** Reads and writes fix-group ticks in the same scoped progress as the rest of the review. */
+export const progressUnticked = (scope: Atom.Atom<O.Option<ProgressScope>>): Atom.Writable<UntickedRows> =>
+  Atom.writable(
+    (get) => O.match(get(progressOf(get(scope))), { onNone: () => ({}), onSome: (progress) => progress.unticked }),
+    (ctx, unticked) => {
+      const at = progressOf(ctx.get(scope))
+      ctx.set(at, progressWith({ before: ctx.get(at), change: { step: "review", unticked } }))
+    }
+  )
 
 /**
  * Whether the browser would not keep the file chosen under one key (`FileNotKept`): true from the save that failed

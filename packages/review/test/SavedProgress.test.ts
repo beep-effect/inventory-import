@@ -153,6 +153,30 @@ class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
 ) {}
 
 describe("saved progress", () => {
+  it.effect("decodes old progress with every row ticked and round-trips unticked rows by fix group", () =>
+    Effect.gen(function* () {
+      const old: SavedProgress.Encoded = {
+        version: 1,
+        step: "review",
+        file: null,
+        review: null,
+        decided: 0,
+        needed: 3,
+        savedAt: "2026-11-29T12:00:00.000Z"
+      }
+      const decoded = yield* S.decodeEffect(SavedProgress)(old)
+      expect(decoded.unticked).toEqual({})
+
+      const unticked = { "unit:each": ["row-1", "row-3"], "cost:30.46": ["row-2"] }
+      const withTicks = SavedProgress.make({ ...decoded, unticked })
+      const codec = S.fromJsonString(SavedProgress)
+      const text = yield* S.encodeEffect(codec)(withTicks)
+      const read = yield* S.decodeEffect(codec)(text)
+      expect(read).toEqual(withTicks)
+      expect(read.unticked).toEqual(unticked)
+    })
+  )
+
   it.prop(
     "gives two different people, organizations or screens two different keys",
     { a: Scope, b: Scope },
