@@ -50,6 +50,7 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import type { TestClient } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
+import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 type SaveAnswer = HttpApiEndpoint.Success<(typeof Api.groups.imports.endpoints)["decide"]>["Type"]
@@ -147,7 +148,7 @@ const seeded = Effect.gen(function* () {
     .commit({
       params: { id: first.id },
       payload: ConfirmRequest.make(
-        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
@@ -408,14 +409,14 @@ const seededSacks = Effect.gen(function* () {
       .commit({
         params: at,
         payload: ConfirmRequest.make(
-          { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+          { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
           { disableChecks: true }
         )
       })
       .pipe(marcus)
     const done = yield* client.imports.get({ params: at }).pipe(marcus)
     return {
-      takeBack: client.imports.takeBack({ params: at, payload: { confirms: done.takeBack.confirms } }).pipe(marcus)
+      takeBack: client.imports.takeBack({ params: at, payload: takeBackOf(done) }).pipe(marcus)
     }
   })
   const stored = (rows: ReadonlyArray<string>) =>
@@ -668,7 +669,7 @@ layer(TypedApp)("a row that waited across a match whose take-backs a confirm let
         .commit({
           params,
           payload: ConfirmRequest.make(
-            { revision: before.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(before), revision: before.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })

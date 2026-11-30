@@ -28,6 +28,10 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { jsonPieces, piece } from "./internal/pieces.ts"
 
+// A planned row as its JSON piece holds it: who decided it is an Option, written as JSON's own shape for one, so a
+// row read back is the row staged.
+const PlannedRowJson = S.toCodecJson(PlannedRow)
+
 class PlanKey extends S.Opaque<PlanKey, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: S.String.annotateKey({ description: "Organization that owns the plan" }),
@@ -70,7 +74,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
           WHERE organizationId = ${organizationId} AND commandId = ${commandId} AND kind = ${kind}
           ORDER BY position`
       })
-    const readRows = readPieces("rows", PlannedRow)
+    const readRows = readPieces("rows", PlannedRowJson)
     const readReplacements = readPieces("replacements", StagedReplacement)
 
     const seal = D1.statement({
@@ -124,11 +128,11 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
       plan: { commandId, seen, shown, planAt, digest, plan, replacements }
     }): Effect.fn.Return<StagedConfirmPlan, D1Error | S.SchemaError> {
       const key = PlanKey.make({ organizationId, commandId })
-      const rows = yield* jsonPieces(plan.rows, { of: PlannedRow, most: 500 })
+      const rows = yield* jsonPieces(plan.rows, { of: PlannedRowJson, most: 500 })
       const compared = yield* jsonPieces(replacements, { of: StagedReplacement, most: 500 })
       const stagedAt = yield* Clock.currentTimeMillis
       yield* batch([
-        ...writePieces(key, "rows", PlannedRow, rows),
+        ...writePieces(key, "rows", PlannedRowJson, rows),
         ...writePieces(key, "replacements", StagedReplacement, compared),
         seal(PlanHeader.make({ ...key, importId: plan.draft, stagedAt, seen, shown, planAt, digest }))
       ])

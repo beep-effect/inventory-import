@@ -90,6 +90,7 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { UsageServerClient as UsageServerClientOf } from "../../src/server/Models.service.ts"
 import { stage } from "../server/support/files.ts"
+import { pressed } from "../server/support/press.ts"
 import { beginUpload, finishUpload, sendChunk, upload } from "../server/support/upload.ts"
 
 // A personal stage: the dev stack's guard lets only `alchemy dev` (here, the harness's `dev: true`) start one.
@@ -376,7 +377,7 @@ test(
     const confirmed = yield* client.imports.commit({
       params: { id: staged.id },
       payload: ConfirmRequest.make(
-        { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+        { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
@@ -386,6 +387,19 @@ test(
     )
     const items = yield* client.items.list()
     deepStrictEqual(items.length, 25)
+    // The confirm reached the model's Worker as the member whose cookie the page sent (host-18): recorded by them,
+    // under the press's own id, with its items marked written.
+    const me = yield* client.identity.me()
+    const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
+    const history = yield* member.ImportStatus.list(staged.id, { headers: { cookie: sent, origin: url } })
+    deepStrictEqual(
+      A.map(history.entries, ({ event }) => [event._tag, P.hasProperty(event, "by") ? event.by : undefined]),
+      [
+        ["ImportStaged", me.id],
+        ["ImportConfirmed", me.id],
+        ["ItemsWritten", undefined]
+      ]
+    )
 
     // The secret the stack minted, read from its state, is in no file under the runtime's folder.
     // The service is the effect that opens the store.

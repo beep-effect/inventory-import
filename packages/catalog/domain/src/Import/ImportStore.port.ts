@@ -263,11 +263,13 @@ export interface ImportStoreShape {
   }
   /**
    * Opens a confirmed or taken-back import again for its rows to be decided. Items it created and still has are
-   * untouched. Opening one that is open already writes nothing.
+   * untouched. Opening one that is open already writes nothing. With `audit`, the batch also writes the "Reopened an
+   * import" line; without it, the line is the catalog model's to write (`DraftRows` on `ImportReopened`), and writing
+   * it here as well would say it twice.
    */
   readonly reopen: {
-    (actor: Member): (self: Draft) => Effect.Effect<void>
-    (self: Draft, actor: Member): Effect.Effect<void>
+    (actor: Member, options: { readonly audit: boolean }): (self: Draft) => Effect.Effect<void>
+    (self: Draft, actor: Member, options: { readonly audit: boolean }): Effect.Effect<void>
   }
   /** Every changed value the organization's imports wrote, newest import first. */
   readonly changes: (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<ChangeRecord>>

@@ -318,7 +318,11 @@ describe("the decisions of a draft", () => {
         S.SchemaError | SchemaIssue.Issue | ConfirmRequest | DecisionDelta | SaveRequest
       > {
         const wire = yield* S.encodeEffect(RowDecision)(decision)
+        // A confirm's press (its id and what its screen named) rides along; the others do not read it.
         const baseline = {
+          commandId: "0b5d3c0e-6a4c-4f8e-9a3e-2f6f1b7c9d10",
+          seen: 0,
+          shown: "",
           madeOn: { [setId]: 2 },
           revision: 2,
           set: { [setId]: wire },

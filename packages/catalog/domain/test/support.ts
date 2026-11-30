@@ -12,16 +12,19 @@ import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { inject } from "vitest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { RemoveRequest, TakeBackRequest } from "@inventory/catalog-contract/Import/Press.payload"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
@@ -184,3 +187,16 @@ declare module "vitest" {
  */
 export const runsOf = (counts: { readonly full: number; readonly short: number }): number =>
   inject("propertyRuns") === "short" ? counts.short : counts.full
+
+/**
+ * A new press of Confirm, spread into `ConfirmRequest.make`: its own id, and what it names of the import. The twins
+ * run without the catalog's model, which alone reads `seen` and `shown`, so only the id matters here.
+ */
+export const confirmPress = () => ({ commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()), seen: 0, shown: "" })
+
+/** A new press of Take back, over the twins. */
+export const takeBackPress = (): TakeBackRequest =>
+  TakeBackRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: 0 })
+
+/** A new press of Remove, over the twins. */
+export const removePress = (): RemoveRequest => RemoveRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: 0 })

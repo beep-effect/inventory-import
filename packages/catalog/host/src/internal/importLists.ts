@@ -402,20 +402,23 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   })
 
   const reopen: ImportStoreShape["reopen"] = dual(
-    2,
-    Effect.fn("Imports.reopen")(function* (draft: Draft, actor: Member): Effect.fn.Return<void, D1Error> {
+    3,
+    Effect.fn("Imports.reopen")(function* (
+      draft: Draft,
+      actor: Member,
+      options: { readonly audit: boolean }
+    ): Effect.fn.Return<void, D1Error> {
       const at = yield* now
       const activity = yield* random.uuidV4()
       const detail =
         draft.status === "takenBack"
           ? `${draft.fileName}: to review again after it was taken back`
           : `${draft.fileName}: to fix the rows that were not imported`
-      yield* batch([
-        reopenedLine(
-          ReopenRequest.make({ ...acting(actor), id: draft.id, activity, detail, at }, { disableChecks: true })
-        ),
-        reopenDraft(Scope.make({ org: actor.organizationId, id: draft.id }, { disableChecks: true }))
-      ])
+      const line = reopenedLine(
+        ReopenRequest.make({ ...acting(actor), id: draft.id, activity, detail, at }, { disableChecks: true })
+      )
+      const open = reopenDraft(Scope.make({ org: actor.organizationId, id: draft.id }, { disableChecks: true }))
+      yield* batch(options.audit ? [line, open] : [open])
     }, Effect.orDie)
   )
 

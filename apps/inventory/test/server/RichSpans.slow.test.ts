@@ -33,6 +33,7 @@ import { RedactedParams } from "../../src/server/Observability.layer.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 const ended: Array<Tracer.NativeSpan> = []
@@ -123,7 +124,7 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
 
         const params = { id: staged.id }
         const payload = ConfirmRequest.make(
-          { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+          { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
           { disableChecks: true }
         )
         yield* client.imports.commit({ params, payload }).pipe(marcus)
@@ -192,7 +193,7 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
         })
 
         const view = yield* client.imports.get({ params }).pipe(marcus)
-        yield* client.imports.takeBack({ params, payload: { confirms: view.takeBack.confirms } }).pipe(marcus)
+        yield* client.imports.takeBack({ params, payload: takeBackOf(view) }).pipe(marcus)
         expect(lastOf("Imports.takeBack")).toMatchObject({
           "import.id": staged.id,
           "import.take_back.confirms": 1,
