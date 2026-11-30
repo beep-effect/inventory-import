@@ -276,8 +276,9 @@ const askedAgain = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
 })
 
 describe("the review while who is signed in is asked again", () => {
-  it.live("stays drawn, and what is decided meanwhile waits; the same member's goes once they are known", () =>
-    Effect.gen(function* () {
+  it.live(
+    "stays drawn, and what is decided meanwhile waits; the same member's goes once they are known",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* askedAgain(importNo(91))
       t.decide("row-7")
       yield* passes(longEnough)
@@ -293,8 +294,9 @@ describe("the review while who is signed in is asked again", () => {
     })
   )
 
-  it.live("somebody else: the page is left, nothing of hers is sent, and the page they load has nothing of hers", () =>
-    Effect.gen(function* () {
+  it.live(
+    "somebody else: the page is left, nothing of hers is sent, and the page they load has nothing of hers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(92)
       const t = yield* askedAgain(id)
       t.decide("row-7")
@@ -329,8 +331,9 @@ describe("the review while who is signed in is asked again", () => {
     })
   )
 
-  it.live("not answered: nothing is sent on what the page last knew, and it goes once it is answered", () =>
-    Effect.gen(function* () {
+  it.live(
+    "not answered: nothing is sent on what the page last knew, and it goes once it is answered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* askedAgain(importNo(93))
       t.decide("row-7")
       yield* t.session.fail()
@@ -346,8 +349,9 @@ describe("the review while who is signed in is asked again", () => {
     })
   )
 
-  it.live("a confirm pressed meanwhile is not made until it is known, and then as the member who pressed it", () =>
-    Effect.gen(function* () {
+  it.live(
+    "a confirm pressed meanwhile is not made until it is known, and then as the member who pressed it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(94)
       const t = page(id, dana)
       yield* until("the review drawn", t.onScreen, 1_000)
@@ -364,30 +368,29 @@ describe("the review while who is signed in is asked again", () => {
 
   it.live(
     "another organization she chose here: the review of the one left is not drawn there, and nothing is sent",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(95)
-        const t = page(id, dana)
-        yield* until("the review drawn", t.onScreen, 1_000)
-        t.decide("row-2")
-        yield* until("row 2 sent", () => A.isReadonlyArrayNonEmpty(t.saves), 1_000)
-        const requiredEntry1 = A.get(t.saves, 0)
-        assertTrue(O.isSome(requiredEntry1), "expected t.saves[0]")
-        yield* Deferred.fail(requiredEntry1.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
-        // The failure lands, and the row waits to be sent again.
-        yield* passes(100)
-        t.session.choose("org_northline")
-        t.registry.refresh(t.session.signedIn)
-        yield* until("who is signed in asked again", () => t.session.times() > 0, 1_000)
-        t.server.current = { ...t.server.current, notFoundIn: O.some("org_northline") }
-        yield* t.session.answer(
-          memberOf({ ...memberStart, id: "mem_dana_northline", organization: "org_northline", account: "mem_dana" })
-        )
-        yield* until("the import drawn as gone", () => t.drew[t.drew.length - 1] === "gone", 1_000)
-        yield* passes(longEnough)
-        expect([t.session.left.times, t.drew[t.drew.length - 1], A.length(t.saves)]).toEqual([0, "gone", 1])
-        expect(A.length(keptOf(id, "mem_dana"))).toBe(1)
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(95)
+      const t = page(id, dana)
+      yield* until("the review drawn", t.onScreen, 1_000)
+      t.decide("row-2")
+      yield* until("row 2 sent", () => A.isReadonlyArrayNonEmpty(t.saves), 1_000)
+      const requiredEntry1 = A.get(t.saves, 0)
+      assertTrue(O.isSome(requiredEntry1), "expected t.saves[0]")
+      yield* Deferred.fail(requiredEntry1.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
+      // The failure lands, and the row waits to be sent again.
+      yield* passes(100)
+      t.session.choose("org_northline")
+      t.registry.refresh(t.session.signedIn)
+      yield* until("who is signed in asked again", () => t.session.times() > 0, 1_000)
+      t.server.current = { ...t.server.current, notFoundIn: O.some("org_northline") }
+      yield* t.session.answer(
+        memberOf({ ...memberStart, id: "mem_dana_northline", organization: "org_northline", account: "mem_dana" })
+      )
+      yield* until("the import drawn as gone", () => t.drew[t.drew.length - 1] === "gone", 1_000)
+      yield* passes(longEnough)
+      expect([t.session.left.times, t.drew[t.drew.length - 1], A.length(t.saves)]).toEqual([0, "gone", 1])
+      expect(A.length(keptOf(id, "mem_dana"))).toBe(1)
+    })
   )
 })
 
@@ -408,8 +411,9 @@ describe("an import not found while it is open", () => {
     })
   )
 
-  it.live("removed: says so once, asks nobody who is signed in, and is never drawn again", () =>
-    Effect.gen(function* () {
+  it.live(
+    "removed: says so once, asks nobody who is signed in, and is never drawn again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(96)
       const t = page(id, dana)
       yield* until("the review drawn", t.onScreen, 1_000)
@@ -425,8 +429,9 @@ describe("an import not found while it is open", () => {
     })
   )
 
-  it.live("in another organization: asked once for each answer that said so, with no loop and no redraw", () =>
-    Effect.gen(function* () {
+  it.live(
+    "in another organization: asked once for each answer that said so, with no loop and no redraw",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(97)
       const t = page(id, dana)
       // Read more than a second ago: shown again, it would be asked again behind it.

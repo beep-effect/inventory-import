@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { privatePaths, privatePathsSentence } from "../src/commands/Laws/PrivatePaths.check.ts"
@@ -22,8 +23,9 @@ const refused =
   "err: private-paths:check FAIL  a home path or a private folder is named in the scratchpad (the repository is public): write a path from the repository's root, or a placeholder, at:"
 
 describe("laws private-paths", () => {
-  it.effect("passes paths from the repository's root and folders of the repository named .claude", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes paths from the repository's root and folders of the repository named .claude",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "scratchpad/experiments/idea/NOTE.md":
@@ -38,8 +40,9 @@ describe("laws private-paths", () => {
     })
   )
 
-  it.effect("names the file and line of each home path and private folder, never the path", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names the file and line of each home path and private folder, never the path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "scratchpad/experiments/idea/Idea.ts": `export const one = 1\nexport const file = "${home("rows.csv")}"\n`,

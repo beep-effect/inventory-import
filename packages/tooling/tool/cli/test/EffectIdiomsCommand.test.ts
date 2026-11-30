@@ -14,7 +14,9 @@ import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import type { PlatformError } from "effect/PlatformError"
 import * as Result from "effect/Result"
+import type { Scope } from "effect/Scope"
 import * as Str from "effect/String"
 import type * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
@@ -93,8 +95,9 @@ const fixtureRepository = Effect.gen(function* () {
 })
 
 layer(TestLayer, { timeout: "180 seconds" })((it) => {
-  it.effect("summarises, writes, checks and looks up the module index of the installed packages", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "summarises, writes, checks and looks up the module index of the installed packages",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError | RunError, Scope | RunServices> {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const root = yield* fixtureRepository
@@ -127,8 +130,9 @@ layer(TestLayer, { timeout: "180 seconds" })((it) => {
     })
   )
 
-  it.effect("refuses --write with --check, lists the valid needs for an unknown one and prints usage", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses --write with --check, lists the valid needs for an unknown one and prints usage",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError | RunError, Scope | RunServices> {
       const root = yield* fixtureRepository
       const refused = yield* runFailing(root, ["index", "--write", "--check"])
       expect(refused).toBe("beep effect-idioms index: pass --write or --check, not both.")

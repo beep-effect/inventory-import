@@ -1,8 +1,0 @@
-{
-  "packages/review/test/DraftFormat.test.ts": 6,
-  "packages/review/test/EditText.test.ts": 2,
-  "packages/review/test/Review.test.ts": 3,
-  "packages/review/test/ReviewDecision.property.test.ts": 4,
-  "packages/review/test/ReviewRegion.atoms.test.ts": 1,
-  "packages/review/test/SavedProgress.test.ts": 7
-}

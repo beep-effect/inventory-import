@@ -245,8 +245,10 @@ describe("the fold, over any instances", () => {
     }
   )
 
-  it.effect.prop("gives a decision that is stored and read back the same", [Generated], ([generated]) =>
-    Effect.gen(function* () {
+  it.effect.prop(
+    "gives a decision that is stored and read back the same",
+    [Generated],
+    Effect.fnUntraced(function* ([generated]): Effect.fn.Return<void, S.SchemaError> {
       for (const decision of R.values(fold(instancesOf(Generated.make(generated))))) {
         const stored = yield* S.encodeEffect(RowDecision)(decision)
         const read = yield* S.decodeEffect(RowDecision)(stored)

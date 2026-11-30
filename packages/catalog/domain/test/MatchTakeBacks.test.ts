@@ -34,6 +34,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -46,6 +47,8 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
@@ -138,8 +141,23 @@ describe("what a match took back from the stored decisions", () => {
   layer(App)(
     "is kept by field and kind, named in every view and in the audit line, and let go at the confirm",
     (it) => {
-      it.effect("a SKU re-match: the Replaces and Keep-storeds, and the keeps of one of two, each with its rows", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "a SKU re-match: the Replaces and Keep-storeds, and the keeps of one of two, each with its rows",
+        Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          | FileProblem
+          | Forbidden
+          | UploadNotFound
+          | AlreadyImported
+          | ColumnNotFound
+          | DraftBusy
+          | ImportNotFound
+          | RevisionAhead
+          | AcceptsTakenBack
+          | DraftMoved
+          | Cause.NoSuchElementError,
+          SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+        > {
           const { imports, view, params } = yield* seeded(reviewed)
           const set = flags({
             "row-3": { stored: "replace" },
@@ -217,8 +235,23 @@ describe("what a match took back from the stored decisions", () => {
         })
       )
 
-      it.effect("names at most 200 rows, the first in the file's order, and counts them all", () =>
-        Effect.gen(function* () {
+      it.effect(
+        "names at most 200 rows, the first in the file's order, and counts them all",
+        Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          | FileProblem
+          | Forbidden
+          | UploadNotFound
+          | AlreadyImported
+          | ColumnNotFound
+          | DraftBusy
+          | ImportNotFound
+          | RevisionAhead
+          | AcceptsTakenBack
+          | DraftMoved
+          | Cause.NoSuchElementError,
+          SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        > {
           const many = tableOf(
             A.makeBy(205, (index) => ({ ...item, sku: `DDD-${1000 + index}`, name: `Part ${index}`, unit_cost: "1" })),
             "many.csv"
@@ -267,152 +300,207 @@ describe("a Replace across a re-match of another column", () => {
   layer(App)("Refuse if it changes the row", (it) => {
     it.effect(
       "is taken back when the row stops reading under the new column, though no difference of that field changed",
-      () =>
-        Effect.gen(function* () {
-          // Row 3 differs from its stored item on the name only; its cost reads 3 as stored. "Net cost" says "call".
-          const { imports, view, params } = yield* seeded(reviewed)
-          const replace = flags({ "row-3": { stored: "replace" } })
-          yield* imports
-            .decide({
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | ImportView
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        // Row 3 differs from its stored item on the name only; its cost reads 3 as stored. "Net cost" says "call".
+        const { imports, view, params } = yield* seeded(reviewed)
+        const replace = flags({ "row-3": { stored: "replace" } })
+        yield* imports
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-3": view.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(marcus))
+        const matched = yield* imports
+          .match({ params, payload: { field: "unitCost", column: O.some(column("Net cost")) } })
+          .pipe(as(dana))
+        expect(R.get(matched.decisions, "row-3")).toEqual(O.some(decisionFromFlags({})))
+        expect(A.map(matched.takenBack, (entry) => [entry.field, entry.kind, entry.rows])).toEqual([
+          ["unitCost", "stored", ["row-3"]]
+        ])
+        // A save of the same Replace made before the match is refused the same way.
+        const saved = yield* imports
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-3": view.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(marcus))
+        expect(saved.notApplied).toEqual([{ rowId: "row-3", field: "unitCost", kind: "stored" }])
+        // A confirm carrying it is refused, in words that name the column matched again and the rows resting on it.
+        const refused = yield* Effect.flip(
+          imports
+            .commit({
               params,
-              payload: SaveRequest.make(
-                { over: {}, madeOn: { "row-3": view.revision }, set: replace, clear: [] },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-          const matched = yield* imports
-            .match({ params, payload: { field: "unitCost", column: O.some(column("Net cost")) } })
-            .pipe(as(dana))
-          expect(R.get(matched.decisions, "row-3")).toEqual(O.some(decisionFromFlags({})))
-          expect(A.map(matched.takenBack, (entry) => [entry.field, entry.kind, entry.rows])).toEqual([
-            ["unitCost", "stored", ["row-3"]]
-          ])
-          // A save of the same Replace made before the match is refused the same way.
-          const saved = yield* imports
-            .decide({
-              params,
-              payload: SaveRequest.make(
-                { over: {}, madeOn: { "row-3": view.revision }, set: replace, clear: [] },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-          expect(saved.notApplied).toEqual([{ rowId: "row-3", field: "unitCost", kind: "stored" }])
-          // A confirm carrying it is refused, in words that name the column matched again and the rows resting on it.
-          const refused = yield* Effect.flip(
-            imports
-              .commit({
-                params,
-                payload: ConfirmRequest.make(
-                  {
-                    revision: saved.revision,
-                    madeOn: { "row-3": view.revision },
-                    set: replace,
-                    clear: []
-                  },
-                  { disableChecks: true }
-                )
-              })
-              .pipe(as(marcus))
-          )
-          expect(S.is(AcceptsTakenBack)(refused) ? [refused.reason, refused.accepts] : refused).toEqual([
-            "Unit cost was matched again after you decided 1 row that rests on it. Nothing was imported: look at the row it changed, then confirm again.",
-            [{ rowId: "row-3", field: "unitCost", kind: "stored" }]
-          ])
-        })
-    )
-
-    it.effect(
-      "is taken back when the row read and agreed with its stored item, and stops reading: no difference on either side",
-      () =>
-        Effect.gen(function* () {
-          // Row 2 says exactly what the stored item says under "unit_cost"; under "Net cost" its cost does not read.
-          const agreeing = tableOf(
-            [{ ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "call" }],
-            "agreeing.csv"
-          )
-          const { imports, view, params } = yield* seeded(agreeing)
-          yield* imports
-            .decide({
-              params,
-              payload: SaveRequest.make(
+              payload: ConfirmRequest.make(
                 {
-                  over: {},
-                  madeOn: { "row-2": view.revision },
-                  set: flags({ "row-2": { stored: "keep" } }),
+                  revision: saved.revision,
+                  madeOn: { "row-3": view.revision },
+                  set: replace,
                   clear: []
                 },
                 { disableChecks: true }
               )
             })
             .pipe(as(marcus))
-          const matched = yield* imports
-            .match({ params, payload: { field: "unitCost", column: O.some(column("Net cost")) } })
-            .pipe(as(dana))
-          expect(R.get(matched.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
-        })
+        )
+        expect(S.is(AcceptsTakenBack)(refused) ? [refused.reason, refused.accepts] : refused).toEqual([
+          "Unit cost was matched again after you decided 1 row that rests on it. Nothing was imported: look at the row it changed, then confirm again.",
+          [{ rowId: "row-3", field: "unitCost", kind: "stored" }]
+        ])
+      })
+    )
+
+    it.effect(
+      "is taken back when the row read and agreed with its stored item, and stops reading: no difference on either side",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        // Row 2 says exactly what the stored item says under "unit_cost"; under "Net cost" its cost does not read.
+        const agreeing = tableOf(
+          [{ ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "call" }],
+          "agreeing.csv"
+        )
+        const { imports, view, params } = yield* seeded(agreeing)
+        yield* imports
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              {
+                over: {},
+                madeOn: { "row-2": view.revision },
+                set: flags({ "row-2": { stored: "keep" } }),
+                clear: []
+              },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(marcus))
+        const matched = yield* imports
+          .match({ params, payload: { field: "unitCost", column: O.some(column("Net cost")) } })
+          .pipe(as(dana))
+        expect(R.get(matched.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
+      })
     )
 
     it.effect(
       "is taken back when one match moves two fields and the row stops reading under both: the row is judged as a whole",
-      () =>
-        Effect.gen(function* () {
-          // Row 2 reads (cost 4.58, quantity 10) and differs from its stored item on the name and the cost.
-          const table = tableOf(
-            [{ ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "4.58", "Net cost": "9.99" }],
-            "displaced.csv"
-          )
-          const replace = flags({ "row-2": { stored: "replace" } })
-          const { imports, view, params } = yield* seeded(table)
-          yield* imports
-            .decide({
-              params,
-              payload: SaveRequest.make(
-                { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-          // The quantity is pointed at the cost's column: "4.58" is no count, and the cost reads no column.
-          const matched = yield* imports
-            .match({ params, payload: { field: "quantityOnHand", column: O.some(column("unit_cost")) } })
-            .pipe(as(dana))
-          expect(R.get(matched.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
-          expect(A.map(matched.takenBack, (entry) => [entry.kind, entry.rows])).toEqual([["stored", ["row-2"]]])
-          // A save of the same Replace made before it is refused the same way, after the cost reads a column again too.
-          const saved = yield* imports
-            .decide({
-              params,
-              payload: SaveRequest.make(
-                { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-          expect(A.map(saved.notApplied, (taken) => [taken.rowId, taken.kind])).toEqual([["row-2", "stored"]])
-          yield* imports
-            .match({ params, payload: { field: "unitCost", column: O.some(column("Net cost")) } })
-            .pipe(as(dana))
-          const later = yield* imports
-            .decide({
-              params,
-              payload: SaveRequest.make(
-                { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-          expect(A.map(later.notApplied, (taken) => [taken.rowId, taken.kind])).toEqual([["row-2", "stored"]])
-        })
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
+        // Row 2 reads (cost 4.58, quantity 10) and differs from its stored item on the name and the cost.
+        const table = tableOf(
+          [{ ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "4.58", "Net cost": "9.99" }],
+          "displaced.csv"
+        )
+        const replace = flags({ "row-2": { stored: "replace" } })
+        const { imports, view, params } = yield* seeded(table)
+        yield* imports
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(marcus))
+        // The quantity is pointed at the cost's column: "4.58" is no count, and the cost reads no column.
+        const matched = yield* imports
+          .match({ params, payload: { field: "quantityOnHand", column: O.some(column("unit_cost")) } })
+          .pipe(as(dana))
+        expect(R.get(matched.decisions, "row-2")).toEqual(O.some(decisionFromFlags({})))
+        expect(A.map(matched.takenBack, (entry) => [entry.kind, entry.rows])).toEqual([["stored", ["row-2"]]])
+        // A save of the same Replace made before it is refused the same way, after the cost reads a column again too.
+        const saved = yield* imports
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(marcus))
+        expect(A.map(saved.notApplied, (taken) => [taken.rowId, taken.kind])).toEqual([["row-2", "stored"]])
+        yield* imports
+          .match({ params, payload: { field: "unitCost", column: O.some(column("Net cost")) } })
+          .pipe(as(dana))
+        const later = yield* imports
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(marcus))
+        expect(A.map(later.notApplied, (taken) => [taken.rowId, taken.kind])).toEqual([["row-2", "stored"]])
+      })
     )
   })
 })
 
 describe("which field was matched by hand, and whether the field named reads a column since", () => {
   layer(App)("is kept with what a match took back", (it) => {
-    it.effect("a field that lost its column to another, a field cleared, and one matched to another column", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a field that lost its column to another, a field cleared, and one matched to another column",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { imports, view, params } = yield* seeded(reviewed)
         const accepted = flags({ "row-2": { accepted: ["uom", "name"] } })
         const accept = (on: number) =>
@@ -449,8 +537,23 @@ describe("which field was matched by hand, and whether the field named reads a c
       })
     )
 
-    it.effect("an entry stored before either was kept still reads, beside one with both", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "an entry stored before either was kept still reads, beside one with both",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | ColumnNotFound
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+      > {
         const { imports, view, params } = yield* seeded(reviewed)
         const ref = yield* CatalogMemoryRef
         const older = '{"revision":1,"by":"Dana Whitfield","field":"uom","kind":"accept","count":1,"rows":["row-4"]}'
@@ -482,8 +585,22 @@ describe("which field was matched by hand, and whether the field named reads a c
 
 describe("a draft that keeps changing under a request", () => {
   layer(App)("is a typed refusal after the same number of tries in the match and the save", (it) => {
-    it.effect("the twin's match gives up after `draftTries`, never retrying without end", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "the twin's match gives up after `draftTries`, never retrying without end",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+      > {
         const { imports, view, params } = yield* seeded(reviewed)
         yield* imports
           .decide({
@@ -525,8 +642,29 @@ describe("a draft that keeps changing under a request", () => {
       })
     )
 
-    it.effect("the match and the save answer `DraftBusy`, with nothing written", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "the match and the save answer `DraftBusy`, with nothing written",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | ImportView
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | {
+            readonly revision: number
+            readonly changed: boolean
+            readonly notApplied: ReadonlyArray<StaleAccept>
+            readonly decidedSince: ReadonlyArray<DecidedSince>
+          }
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { params } = yield* seeded(reviewed)
         const inner = yield* ImportStore
         const tried = MutableRef.make(0)
@@ -600,8 +738,29 @@ describe("a draft that keeps changing under a request", () => {
       })
     )
 
-    it.effect("a save and a confirm whose items kept changing say so, not that the import did", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a save and a confirm whose items kept changing say so, not that the import did",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | ImportView
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | {
+            readonly revision: number
+            readonly changed: boolean
+            readonly notApplied: ReadonlyArray<StaleAccept>
+            readonly decidedSince: ReadonlyArray<DecidedSince>
+          }
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { view, params } = yield* seeded(reviewed)
         const inner = yield* ImportStore
         // A store whose every save and confirm finds an item its judgement read changed since.
@@ -664,8 +823,28 @@ describe("a draft that keeps changing under a request", () => {
 
 describe("a madeOn key that names no row of the save", () => {
   layer(App)("is not read", (it) => {
-    it.effect("a save and a confirm are judged on the rows they set only, and not refused for a key beside them", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a save and a confirm are judged on the rows they set only, and not refused for a key beside them",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | {
+            readonly revision: number
+            readonly changed: boolean
+            readonly notApplied: ReadonlyArray<StaleAccept>
+            readonly decidedSince: ReadonlyArray<DecidedSince>
+          }
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { imports, view, params } = yield* seeded(reviewed)
         const set = flags({ "row-2": { out: true } })
         const saved = yield* imports
@@ -892,8 +1071,13 @@ describe("what changes between a judgement of the decisions and its write", () =
 
   // Each on its own twins: the item one stocks must not be there already when the other is judged.
   layer(App)("an item stocked between a save's judgement and its write", (it) => {
-    it.effect("the save is worked out again, and the item stocked takes nothing back: the Replace stands", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "the save is worked out again, and the item stocked takes nothing back: the Replace stands",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        RevisionAhead | WindowedError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { imports, view, params, tries } = yield* windowed("decide", "stock")
         const saved = yield* imports
           .decide({
@@ -912,8 +1096,13 @@ describe("what changes between a judgement of the decisions and its write", () =
   })
 
   layer(App)("an item stocked between a confirm's judgement and its write", (it) => {
-    it.effect("the confirm is worked out again, the item stocked takes nothing back, and it is imported", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "the confirm is worked out again, the item stocked takes nothing back, and it is imported",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        RevisionAhead | AcceptsTakenBack | DraftMoved | WindowedError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { imports, view, params, matched, tries } = yield* windowed("commit", "stock")
         const confirmed = yield* imports
           .commit({
@@ -935,8 +1124,13 @@ describe("what changes between a judgement of the decisions and its write", () =
   })
 
   layer(App)("a suggestion stored between a save's judgement and its write", (it) => {
-    it.effect("the save is worked out again: storing a suggestion moves no revision, and is still caught", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "the save is worked out again: storing a suggestion moves no revision, and is still caught",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        RevisionAhead | WindowedError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { imports, view, params, tries } = yield* windowed("decide", "suggest")
         const saved = yield* imports
           .decide({
@@ -953,8 +1147,13 @@ describe("what changes between a judgement of the decisions and its write", () =
   })
 
   layer(App)("a suggestion stored between a confirm's judgement and its write", (it) => {
-    it.effect("the confirm is worked out again, and imported", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "the confirm is worked out again, and imported",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        RevisionAhead | AcceptsTakenBack | DraftMoved | WindowedError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+      > {
         const { imports, view, params, matched, tries } = yield* windowed("commit", "suggest")
         const confirmed = yield* imports
           .commit({

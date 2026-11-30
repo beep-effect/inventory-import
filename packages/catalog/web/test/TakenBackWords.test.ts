@@ -145,8 +145,9 @@ const takenBack = [
 const decides = DraftEvent.Decided({ changes: { "row-7": O.some(replaced), "row-9": O.some(keepStored) } })
 
 describe("a Replace and a Keep-stored taken back because another column than the SKU was matched again", () => {
-  it.live("are named by a save's answer, with the field and the rows, and each row is undecided again", () =>
-    Effect.gen(function* () {
+  it.live(
+    "are named by a save's answer, with the field and the rows, and each row is undecided again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world(importNo(91), {})
       yield* settle
       page.said.length = 0
@@ -169,8 +170,9 @@ describe("a Replace and a Keep-stored taken back because another column than the
     })
   )
 
-  it.live("are named by a confirm's refusal, in the toast and above the review, where nothing was imported", () =>
-    Effect.gen(function* () {
+  it.live(
+    "are named by a confirm's refusal, in the toast and above the review, where nothing was imported",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(92)
       const t = world(id, {})
       yield* settle
@@ -204,8 +206,9 @@ describe("a Replace and a Keep-stored taken back because another column than the
     })
   )
 
-  it.live("are named from the import's view above the review: who matched which field, and the rows", () =>
-    Effect.gen(function* () {
+  it.live(
+    "are named from the import's view above the review: who matched which field, and the rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(93)
       const t = world(id, { takenBack })
       t.registry.mount(takeBacksNamed(id))

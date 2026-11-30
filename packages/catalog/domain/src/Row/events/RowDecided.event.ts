@@ -48,7 +48,7 @@ export class Event extends Domain.Event(
  * **Details**
  *
  * The decision it replaces goes under it in full, and the one under that is sealed onto `below`. Once `below` is past
- * `MOST_BELOW` characters the history is let go and `below` becomes `CUT`. The row's last undo is carried on.
+ * `MOST_BELOW` characters (asked of `belowSize`) the history is let go and `below` becomes `CUT`. The row's last undo is carried on.
  *
  * **Example** (A second decision keeps the first under it)
  *
@@ -83,8 +83,14 @@ export class Event extends Domain.Event(
 export const evolve: {
   (e: Event): (s: RowState.State) => RowState.State
   (s: RowState.State, e: Event): RowState.State
-} = dual(2, (s: RowState.State, e: Event): RowState.State =>
-  RowState.Decided.make({
+} = dual(2, (s: RowState.State, e: Event): RowState.State => {
+  const below =
+    !RowState.guards.Decided(s) || s.under.change === 0
+      ? ""
+      : s.belowSize > MOST_BELOW
+        ? CUT
+        : seal({ level: s.under, below: s.below })
+  return RowState.Decided.make({
     importId: e.importId,
     organizationId: e.organizationId,
     change: e.change,
@@ -107,12 +113,8 @@ export const evolve: {
           labelSize: s.label.length
         })
       : noLevel,
-    below:
-      !RowState.guards.Decided(s) || s.under.change === 0
-        ? ""
-        : s.below.length > MOST_BELOW
-          ? CUT
-          : seal({ level: s.under, below: s.below }),
+    below,
+    belowSize: below.length,
     undone: s.undone
   })
-)
+})

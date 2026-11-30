@@ -54,8 +54,9 @@ const marcusInNorthline = memberOf({
 })
 
 describe("the person's own switch, as the tests' page has it", () => {
-  it.live("is her own account in the organization she chose: the page goes on, as her member there", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is her own account in the organization she chose: the page goes on, as her member there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* page()
       t.session.choose("org_northline")
       t.ask()
@@ -66,8 +67,9 @@ describe("the person's own switch, as the tests' page has it", () => {
     })
   )
 
-  it.live("answered for another account in that organization: the page is left", () =>
-    Effect.gen(function* () {
+  it.live(
+    "answered for another account in that organization: the page is left",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* page()
       t.session.choose("org_northline")
       t.ask()
@@ -78,8 +80,9 @@ describe("the person's own switch, as the tests' page has it", () => {
     })
   )
 
-  it.live("is over with the answer it got: somebody else there later leaves the page", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is over with the answer it got: somebody else there later leaves the page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* page()
       t.session.choose("org_northline")
       t.ask()
@@ -94,8 +97,9 @@ describe("the person's own switch, as the tests' page has it", () => {
     })
   )
 
-  it.live("is over with any answer: one for the member she had ends it, and the next in Northline is not hers", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is over with any answer: one for the member she had ends it, and the next in Northline is not hers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* page()
       t.session.choose("org_northline")
       t.ask()

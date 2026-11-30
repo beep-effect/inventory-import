@@ -1,7 +1,8 @@
 /**
  * What a dimensions or vendors cell of the file holds, as the fields of the form that fixes it: read from whole JSON,
- * or found piece by piece in a cell that was cut off, so the form opens with what the file says and never empty.
- * The one thing not to break: nothing here decides a value; the domain's readers check what the form saves.
+ * or found piece by piece in a cell that was cut off, so the form opens with what the file says and never empty; and
+ * the cell's JSON written back from those fields, as Save writes it. The one thing not to break: nothing here decides
+ * a value; the domain's readers check what the form saves (`Dimensions.form.ts`, `Vendors.form.ts`).
  *
  * @packageDocumentation
  */
@@ -14,6 +15,9 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
+
+import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
+import { stringify } from "@inventory/ui/Json"
 
 /** The cell's JSON, or nothing where it is not JSON (a cell cut off): then it is read piece by piece. */
 const parsed = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
@@ -42,9 +46,9 @@ export class DimensionsDraft extends S.Opaque<DimensionsDraft, { readonly brand:
       S.annotateKey({ description: "Height as typed or recovered from the file" }),
       S.withConstructorDefault(Effect.succeed(""))
     ),
-    unit: S.String.pipe(
-      S.annotateKey({ description: "The dimensions unit; old cells naming none were read as cm" }),
-      S.withConstructorDefault(Effect.succeed("cm"))
+    unit: Dimensions.fields.unit.pipe(
+      S.annotateKey({ description: "The dimensions unit, cm or in; old cells naming none were read as cm" }),
+      S.withConstructorDefault(Effect.succeed("cm" as const))
     )
   }).annotate({ description: "The form fields recovered from a dimensions cell, including a cell cut short" })
 ) {}
@@ -53,9 +57,23 @@ export declare namespace DimensionsDraft {
     readonly length: string
     readonly width: string
     readonly height: string
-    readonly unit: string
+    readonly unit: "cm" | "in"
   }
 }
+
+/**
+ * The dimensions as the brief's JSON text, from the boxes as typed: each box a number when it holds one, and the
+ * typed text otherwise, for the reader to say what is wrong with it.
+ *
+ * @example dimensionsCell({ length: "31.2", width: "41.4", height: "2", unit: "cm" }) // '{"length":31.2,...,"unit":"cm"}'
+ */
+export const dimensionsCell = (boxes: DimensionsDraft.Encoded): string =>
+  stringify({
+    length: numberOrText(boxes.length),
+    width: numberOrText(boxes.width),
+    height: numberOrText(boxes.height),
+    unit: boxes.unit
+  })
 
 const capture: {
   (expression: RegExp): (text: string) => O.Option<string>
@@ -91,8 +109,8 @@ export const dimensionsDraft = (text: string): DimensionsDraft =>
       }
       O.map(
         O.filter(capture(text, /"unit"\s*:\s*"?([^",}\s]+)/), (unit) => unit === "in"),
-        (unit) => {
-          draft = DimensionsDraft.make({ ...draft, unit }, { disableChecks: true })
+        () => {
+          draft = DimensionsDraft.make({ ...draft, unit: "in" }, { disableChecks: true })
         }
       )
       return draft
@@ -200,3 +218,18 @@ export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
     VendorDraft.make({ ...vendor, preferred: O.contains(preferred, index) }, { disableChecks: true })
   )
 }
+
+/**
+ * The vendors as the brief's JSON text, from the lines as typed: the name trimmed, an empty SKU or lead time as null,
+ * an empty cost left out, and a number where a box holds one (the typed text otherwise, for the reader to refuse).
+ */
+export const vendorsCell = (lines: ReadonlyArray<VendorDraft.Encoded>): string =>
+  stringify(
+    A.map(lines, (line) => ({
+      vendor_name: Str.trim(line.name),
+      vendor_sku: Str.isEmpty(Str.trim(line.sku)) ? null : Str.trim(line.sku),
+      ...(Str.isEmpty(Str.trim(line.cost)) ? {} : { unit_cost: numberOrText(line.cost) }),
+      lead_time_days: Str.isEmpty(Str.trim(line.lead)) ? null : numberOrText(line.lead),
+      is_preferred: line.preferred
+    }))
+  )

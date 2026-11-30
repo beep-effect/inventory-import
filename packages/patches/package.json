@@ -9,7 +9,7 @@
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
     "lint": "oxlint --quiet test",
-    "mutants": "python3 -I mutants/run.py",
+    "mutants": "beep-cli mutants patches",
     "test": "vitest run"
   },
   "dependencies": {

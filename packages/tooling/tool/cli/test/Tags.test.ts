@@ -3,7 +3,9 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { tags, tagsSentence } from "../src/commands/Laws/Tags.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -249,15 +251,17 @@ function xsOf(e: Upload) { return [e] }
 `
 
 describe("laws tags", () => {
-  it.effect("passes guards, matches, a tag looked for with in, a tag handed on as a value, and constructors", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes guards, matches, a tag looked for with in, a tag handed on as a value, and constructors",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "packages/catalog/web/src/Step.tsx": given }, inRepository)
       expect(printed(report)).toEqual([clean])
     })
   )
 
-  it.effect("refuses every comparison of a tag by hand and a switch over one, each at its line", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses every comparison of a tag by hand and a switch over one, each at its line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { "packages/catalog/web/src/Step.tsx": byHand, "packages/client/test/Step.test.ts": byHand },
         inRepository
@@ -280,8 +284,9 @@ describe("laws tags", () => {
     })
   )
 
-  it.effect("refuses a tag read into a name or a pattern, a tag handed to a call, and a case built by hand", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a tag read into a name or a pattern, a tag handed to a call, and a case built by hand",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "packages/catalog/web/src/Step.ts": hidden }, inRepository)
       expect(report.failed).toBe(true)
       const file = "packages/catalog/web/src/Step.ts"
@@ -299,8 +304,9 @@ describe("laws tags", () => {
     })
   )
 
-  it.effect("refuses a tag through a default, a method, a key, a template, a function that hands it back", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a tag through a default, a method, a key, a template, a function that hands it back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "packages/catalog/web/src/Step.ts": flowed }, inRepository)
       expect(report.failed).toBe(true)
       const file = "packages/catalog/web/src/Step.ts"
@@ -316,8 +322,9 @@ describe("laws tags", () => {
     })
   )
 
-  it.effect("refuses a case picked from another type, a tag not written out and a case typed here", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a case picked from another type, a tag not written out and a case typed here",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "packages/review/src/internal/Grid.ts": picked }, inRepository)
       const literal = "an object built with a _tag key: use the case's own constructor or .make"
       expect(A.drop(printed(report), 1)).toEqual([
@@ -328,8 +335,9 @@ describe("laws tags", () => {
     })
   )
 
-  it.effect("excepts no file: a ledger of counts at the root changes nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "excepts no file: a ledger of counts at the root changes nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/catalog/domain/src/Rules.ts"
       const report = yield* inTree({ [file]: byHand, "tags-ledger.json": json({ files: { [file]: 8 } }) }, inRepository)
       expect(report.failed).toBe(true)
@@ -338,8 +346,9 @@ describe("laws tags", () => {
     })
   )
 
-  it.effect("refuses tags joined, the join itself and every use of it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses tags joined, the join itself and every use of it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { "packages/catalog/web/src/Step.ts": joined, "packages/catalog/web/test/Step.test.ts": joined },
         inRepository
@@ -379,8 +388,9 @@ describe("laws tags", () => {
     })
   )
 
-  it.effect("refuses a value that holds a tag in every check: a record, a list, a spread, a loop, a reassignment", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a value that holds a tag in every check: a record, a list, a spread, a loop, a reassignment",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/catalog/web/src/Step.ts"
       const report = yield* inTree({ [file]: held }, inRepository)
       expect(report.failed).toBe(true)
@@ -398,8 +408,9 @@ describe("laws tags", () => {
     })
   )
 
-  it.effect("refuses P.isTagged with a tag as a string, curried, by its key and by another name", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses P.isTagged with a tag as a string, curried, by its key and by another name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/foundation/modeling/xlsx/src/internal/sheet.ts"
       const report = yield* inTree({ [file]: isTagged }, inRepository)
       expect(report.failed).toBe(true)
@@ -414,8 +425,9 @@ describe("laws tags", () => {
     })
   )
 
-  it.effect("refuses a tag through an assignment, a list, a record, a hoisted function, a method, a sentence", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a tag through an assignment, a list, a record, a hoisted function, a method, a sentence",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/catalog/web/test/Step.test.ts"
       const report = yield* inTree({ [file]: carried }, inRepository)
       expect(report.failed).toBe(true)
@@ -435,8 +447,9 @@ describe("laws tags", () => {
     })
   )
 
-  it.effect("passes the same shapes when what flows is not a tag, and a sentence handed on as words", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes the same shapes when what flows is not a tag, and a sentence handed on as words",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/catalog/web/src/Steady.ts": steadyShapes,
@@ -448,8 +461,9 @@ describe("laws tags", () => {
     })
   )
 
-  it.effect("refuses a union built by hand in the module that types it, and in a test", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a union built by hand in the module that types it, and in a test",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { "packages/catalog/web/src/Answer.ts": typedHere, "packages/catalog/web/test/Answer.test.ts": typedHere },
         inRepository
@@ -464,8 +478,9 @@ describe("laws tags", () => {
     })
   )
 
-  it.effect("reads our own code and every test, the server's and the model's too; the vendored kit keeps its own", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads our own code and every test, the server's and the model's too; the vendored kit keeps its own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/catalog/domain/src/Rules.ts": byHand,
@@ -493,13 +508,15 @@ describe("laws tags", () => {
     })
   )
 
-  it.effect("fails when git cannot list the files: nothing checked is not nothing found", () =>
-    Effect.gen(function* () {
-      const repo = yield* Repo
-      const found = yield* tags()
-      void repo
-      return render(tagsSentence)(found)
-    }).pipe(
+  it.effect(
+    "fails when git cannot list the files: nothing checked is not nothing found",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<Report, RepoError, Repo> {
+        const repo = yield* Repo
+        const found = yield* tags()
+        void repo
+        return render(tagsSentence)(found)
+      },
       (rule) => inTree({ "packages/catalog/web/src/Step.tsx": byHand }, rule),
       Effect.map((report) => {
         expect(report.failed).toBe(true)

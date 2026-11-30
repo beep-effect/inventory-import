@@ -322,8 +322,9 @@ const page: {
 )
 
 describe("the waiting rows this browser keeps", () => {
-  it.live("are cleared under the member who decided them when the save answers after a switch of organization", () =>
-    Effect.gen(function* () {
+  it.live(
+    "are cleared under the member who decided them when the save answers after a switch of organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(61)
       const t = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
       t.open(viewAt({ id, revision: 12 }))
@@ -343,8 +344,9 @@ describe("the waiting rows this browser keeps", () => {
     })
   )
 
-  it.live("are one member's: another member opening the same import in this browser sends none and shows none", () =>
-    Effect.gen(function* () {
+  it.live(
+    "are one member's: another member opening the same import in this browser sends none and shows none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(62)
       const first = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
       first.open(viewAt({ id, revision: 4 }))
@@ -365,8 +367,9 @@ describe("the waiting rows this browser keeps", () => {
     })
   )
 
-  it.live("are erased with the import when it is removed", () =>
-    Effect.gen(function* () {
+  it.live(
+    "are erased with the import when it is removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(63)
       const t = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
       const view = viewAt({ id, revision: 4, fileName: "a.csv" })
@@ -383,8 +386,9 @@ describe("the waiting rows this browser keeps", () => {
     })
   )
 
-  it.live("of an import found closed are sent nowhere, named by the result, and dropped once it has named them", () =>
-    Effect.gen(function* () {
+  it.live(
+    "of an import found closed are sent nowhere, named by the result, and dropped once it has named them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(64)
       const t = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
       t.open(viewAt({ id, revision: 4 }))
@@ -416,8 +420,9 @@ describe("the waiting rows this browser keeps", () => {
 })
 
 describe("the question before the page is left", () => {
-  it.live("is asked while rows wait to be sent, wherever the person is, and not once the app leaves on purpose", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is asked while rows wait to be sent, wherever the person is, and not once the app leaves on purpose",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       emptyStorage()
       const id = importNo(65)
       const t = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
@@ -439,8 +444,9 @@ describe("the question before the page is left", () => {
     })
   )
 
-  it.live("is not asked for rows that are only to be named: they are never sent", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is not asked for rows that are only to be named: they are never sent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       emptyStorage()
       const id = importNo(66)
       const t = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
@@ -457,8 +463,9 @@ describe("the question before the page is left", () => {
     })
   )
 
-  it.live("is not asked for rows of an import removed meanwhile: they are erased at page start", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is not asked for rows of an import removed meanwhile: they are erased at page start",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       emptyStorage()
       const id = importNo(67)
       const first = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
@@ -480,63 +487,62 @@ describe("the question before the page is left", () => {
 describe("rows that wait after a save refused for nobody signed in (G3)", () => {
   it.live(
     "wait, kept under the member who decided them; are never sent as whoever signs in next; and go once that member is signed in again",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        const id = importNo(68)
-        const server: MutableRef.MutableRef<{
-          readonly signedOut: boolean
-          readonly removed: boolean
-          readonly view: O.Option<ImportView>
-          readonly in: string
-        }> = MutableRef.make<{
-          readonly signedOut: boolean
-          readonly removed: boolean
-          readonly view: O.Option<ImportView>
-          readonly in: string
-        }>({
-          ...serverStart,
-          signedOut: true,
-          removed: false,
-          view: O.some(viewAt({ id, revision: 4 }))
-        })
-        const t = page(id, dana, server, O.none())
-        const leave = t.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        t.decide("row-2")
-        yield* settle
-        // Through the runner: the server's refusal is not a refusal of the row. Nothing is on hold, the row waits, kept
-        // under Dana's key, and who is signed in is asked again (the tab then shows the sign-in page).
-        expect([
-          A.length(t.saves),
-          t.registry.get(reviewLines(id)),
-          t.registry.get(rowsNotSaved(id)),
-          R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie")),
-          t.asked.times
-        ]).toEqual([1, {}, 1, true, 1])
-        // Signed out: the workspace goes. Marcus signs in on this page, and opens the import.
-        leave()
-        t.registry.set(t.who, O.none())
-        yield* settle
-        server.current = { ...server.current, signedOut: false }
-        t.registry.set(t.who, person("mem_marcus", "org_prairie"))
-        const asMarcus = t.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        // Nothing of Dana's is sent as Marcus, or kept under his key; hers stays kept for her.
-        expect([
-          A.length(t.saves),
-          R.has(browser.kept, keyOf(id, "mem_marcus", "org_prairie")),
-          R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))
-        ]).toEqual([1, false, true])
-        // Dana signs in again and opens the import: the picture the step reads checks the row, and it is sent.
-        asMarcus()
-        t.registry.set(t.who, O.none())
-        yield* settle
-        t.registry.set(t.who, dana)
-        t.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        expect(A.map(t.saves, (save) => R.keys(save.payload.set))).toEqual([["row-2"], ["row-2"]])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      const id = importNo(68)
+      const server: MutableRef.MutableRef<{
+        readonly signedOut: boolean
+        readonly removed: boolean
+        readonly view: O.Option<ImportView>
+        readonly in: string
+      }> = MutableRef.make<{
+        readonly signedOut: boolean
+        readonly removed: boolean
+        readonly view: O.Option<ImportView>
+        readonly in: string
+      }>({
+        ...serverStart,
+        signedOut: true,
+        removed: false,
+        view: O.some(viewAt({ id, revision: 4 }))
       })
+      const t = page(id, dana, server, O.none())
+      const leave = t.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      t.decide("row-2")
+      yield* settle
+      // Through the runner: the server's refusal is not a refusal of the row. Nothing is on hold, the row waits, kept
+      // under Dana's key, and who is signed in is asked again (the tab then shows the sign-in page).
+      expect([
+        A.length(t.saves),
+        t.registry.get(reviewLines(id)),
+        t.registry.get(rowsNotSaved(id)),
+        R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie")),
+        t.asked.times
+      ]).toEqual([1, {}, 1, true, 1])
+      // Signed out: the workspace goes. Marcus signs in on this page, and opens the import.
+      leave()
+      t.registry.set(t.who, O.none())
+      yield* settle
+      server.current = { ...server.current, signedOut: false }
+      t.registry.set(t.who, person("mem_marcus", "org_prairie"))
+      const asMarcus = t.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      // Nothing of Dana's is sent as Marcus, or kept under his key; hers stays kept for her.
+      expect([
+        A.length(t.saves),
+        R.has(browser.kept, keyOf(id, "mem_marcus", "org_prairie")),
+        R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))
+      ]).toEqual([1, false, true])
+      // Dana signs in again and opens the import: the picture the step reads checks the row, and it is sent.
+      asMarcus()
+      t.registry.set(t.who, O.none())
+      yield* settle
+      t.registry.set(t.who, dana)
+      t.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      expect(A.map(t.saves, (save) => R.keys(save.payload.set))).toEqual([["row-2"], ["row-2"]])
+    })
   )
 })
 
@@ -569,87 +575,85 @@ const taken = [
 describe("what a match took back from saved decisions", () => {
   it.live(
     "is named from the view until the person dismisses it; the dismissal is kept per person and import in this browser",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        const id = importNo(70)
-        const view = viewAt({ id, revision: 5, takenBack: taken })
-        const t = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
-        t.open(view)
-        t.registry.mount(takeBacksNamed(id))
-        yield* settle
-        expect(t.registry.get(takeBacksNamed(id))).toEqual(taken)
-        const requiredEntry2 = A.get(taken, 0)
-        assertTrue(O.isSome(requiredEntry2), "expected taken[0]")
-        t.registry.set(dismissTakeBack(id), requiredEntry2.value)
-        expect(t.registry.get(takeBacksNamed(id))).toEqual([taken[1]])
-        // The page loaded again: still dismissed for Dana; named to Lee, who has not dismissed it.
-        const again = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
-        again.open(view)
-        again.registry.mount(takeBacksNamed(id))
-        const lee = page(
-          id,
-          person("mem_lee", "org_prairie"),
-          MutableRef.make({ ...serverStart, signedOut: false, removed: false }),
-          O.none()
-        )
-        lee.open(view)
-        lee.registry.mount(takeBacksNamed(id))
-        yield* settle
-        expect([again.registry.get(takeBacksNamed(id)), lee.registry.get(takeBacksNamed(id))]).toEqual([
-          [taken[1]],
-          taken
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      const id = importNo(70)
+      const view = viewAt({ id, revision: 5, takenBack: taken })
+      const t = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
+      t.open(view)
+      t.registry.mount(takeBacksNamed(id))
+      yield* settle
+      expect(t.registry.get(takeBacksNamed(id))).toEqual(taken)
+      const requiredEntry2 = A.get(taken, 0)
+      assertTrue(O.isSome(requiredEntry2), "expected taken[0]")
+      t.registry.set(dismissTakeBack(id), requiredEntry2.value)
+      expect(t.registry.get(takeBacksNamed(id))).toEqual([taken[1]])
+      // The page loaded again: still dismissed for Dana; named to Lee, who has not dismissed it.
+      const again = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
+      again.open(view)
+      again.registry.mount(takeBacksNamed(id))
+      const lee = page(
+        id,
+        person("mem_lee", "org_prairie"),
+        MutableRef.make({ ...serverStart, signedOut: false, removed: false }),
+        O.none()
+      )
+      lee.open(view)
+      lee.registry.mount(takeBacksNamed(id))
+      yield* settle
+      expect([again.registry.get(takeBacksNamed(id)), lee.registry.get(takeBacksNamed(id))]).toEqual([
+        [taken[1]],
+        taken
+      ])
+    })
   )
 })
 
 describe("rows on hold and the values seen, through the browser's storage", () => {
   it.live(
     "come back after a reload: a waiting row the picture shows decided elsewhere meanwhile is on a line with theirs, a refused row keeps its reason, and nothing is sent while they ask",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        const id = importNo(69)
-        const first = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
-        first.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        // Row 3's save is refused; row 2's then fails on the network.
-        first.decide("row-3")
-        yield* settle
-        const requiredEntry3 = A.get(first.saves, 0)
-        assertTrue(O.isSome(requiredEntry3), "expected first.saves[0]")
-        yield* Deferred.fail(
-          requiredEntry3.value.answer,
-          ImportNotFound.make({ reason: "It is gone.", organizationId: OrganizationId.make("org_prairie") })
-        )
-        yield* settle
-        first.decide("row-2")
-        yield* settle
-        const requiredEntry4 = A.get(first.saves, 1)
-        assertTrue(O.isSome(requiredEntry4), "expected first.saves[1]")
-        yield* Deferred.fail(requiredEntry4.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
-        yield* settle
-        const refused = R.get(first.registry.get(reviewLines(id)), "row-3")
-        expect(O.isSome(refused)).toBe(true)
-        // The page is loaded again; Lee has kept row 2 meanwhile (revision 5).
-        const kept = decisionFromFlags({ kept: true })
-        const later = viewAt({ id, revision: 5, decisions: { "row-2": kept } })
-        const again = page(
-          id,
-          dana,
-          MutableRef.make({ ...serverStart, signedOut: false, removed: false, view: O.some(later) }),
-          O.none()
-        )
-        again.open(later)
-        yield* settle
-        const lines = again.registry.get(reviewLines(id))
-        expect([R.get(lines, "row-3"), O.map(R.get(lines, "row-2"), (one) => one.theirs)]).toEqual([
-          refused,
-          O.some(kept).pipe(O.some, O.some)
-        ])
-        expect(again.saves).toEqual([])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      const id = importNo(69)
+      const first = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
+      first.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      // Row 3's save is refused; row 2's then fails on the network.
+      first.decide("row-3")
+      yield* settle
+      const requiredEntry3 = A.get(first.saves, 0)
+      assertTrue(O.isSome(requiredEntry3), "expected first.saves[0]")
+      yield* Deferred.fail(
+        requiredEntry3.value.answer,
+        ImportNotFound.make({ reason: "It is gone.", organizationId: OrganizationId.make("org_prairie") })
+      )
+      yield* settle
+      first.decide("row-2")
+      yield* settle
+      const requiredEntry4 = A.get(first.saves, 1)
+      assertTrue(O.isSome(requiredEntry4), "expected first.saves[1]")
+      yield* Deferred.fail(requiredEntry4.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
+      yield* settle
+      const refused = R.get(first.registry.get(reviewLines(id)), "row-3")
+      expect(O.isSome(refused)).toBe(true)
+      // The page is loaded again; Lee has kept row 2 meanwhile (revision 5).
+      const kept = decisionFromFlags({ kept: true })
+      const later = viewAt({ id, revision: 5, decisions: { "row-2": kept } })
+      const again = page(
+        id,
+        dana,
+        MutableRef.make({ ...serverStart, signedOut: false, removed: false, view: O.some(later) }),
+        O.none()
+      )
+      again.open(later)
+      yield* settle
+      const lines = again.registry.get(reviewLines(id))
+      expect([R.get(lines, "row-3"), O.map(R.get(lines, "row-2"), (one) => one.theirs)]).toEqual([
+        refused,
+        O.some(kept).pipe(O.some, O.some)
+      ])
+      expect(again.saves).toEqual([])
+    })
   )
 })
 
@@ -659,180 +663,177 @@ const keptDecision = decisionFromFlags({ kept: true })
 describe("a waiting row, whose it is and when it may go, through the runner", () => {
   it.live(
     "a row that waits is sent with what it may be written over when the step is drawn again, and the server's word that somebody decided it since puts it on a line with theirs",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        const id = importNo(71)
-        const server: MutableRef.MutableRef<{
-          readonly signedOut: boolean
-          readonly removed: boolean
-          readonly view: O.Option<ImportView>
-          readonly in: string
-        }> = MutableRef.make<{
-          readonly signedOut: boolean
-          readonly removed: boolean
-          readonly view: O.Option<ImportView>
-          readonly in: string
-        }>({
-          ...serverStart,
-          signedOut: false,
-          removed: false,
-          view: O.some(viewAt({ id, revision: 4 }))
-        })
-        const t = page(id, dana, server, O.none())
-        const leave = t.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        // Row 2 left out; its save fails on the server: it waits, at revision 4.
-        t.decide("row-2")
-        yield* settle
-        const requiredEntry5 = A.get(t.saves, 0)
-        assertTrue(O.isSome(requiredEntry5), "expected t.saves[0]")
-        yield* Deferred.fail(requiredEntry5.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
-        yield* settle
-        // To the Match step: the Review step leaves; the import page keeps the view of revision 4.
-        leave()
-        yield* settle
-        // Lee keeps row 2 meanwhile (revision 5).
-        server.current = {
-          ...server.current,
-          view: O.some(viewAt({ id, revision: 5, decisions: { "row-2": keptDecision } }))
-        }
-        // Back to Review: the step is drawn again over the view the tab held. Nothing is judged before it goes: the row
-        // goes, written only over what the server may hold of it (nothing, when it was decided, or the save that failed).
-        t.registry.mount(followDraft(id))
-        yield* settle
-        expect(A.map(t.saves, (save) => save.payload.over)).toEqual([{}, { "row-2": [O.none(), O.some(out)] }])
-        // The server holds Lee's decision, which is none of those: it writes nothing, and says so.
-        const requiredEntry6 = A.get(t.saves, 1)
-        assertTrue(O.isSome(requiredEntry6), "expected t.saves[1]")
-        yield* Deferred.succeed(requiredEntry6.value.answer, {
-          revision: 5,
-          changed: false,
-          notApplied: [],
-          decidedSince: [DecidedSince.make({ rowId: "row-2", theirs: O.some(keptDecision) })]
-        })
-        yield* settle
-        expect(O.map(R.get(t.registry.get(reviewLines(id)), "row-2"), (one) => one.theirs)).toEqual(
-          O.some(keptDecision).pipe(O.some, O.some)
-        )
-        expect(A.length(t.saves)).toBe(2)
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      const id = importNo(71)
+      const server: MutableRef.MutableRef<{
+        readonly signedOut: boolean
+        readonly removed: boolean
+        readonly view: O.Option<ImportView>
+        readonly in: string
+      }> = MutableRef.make<{
+        readonly signedOut: boolean
+        readonly removed: boolean
+        readonly view: O.Option<ImportView>
+        readonly in: string
+      }>({
+        ...serverStart,
+        signedOut: false,
+        removed: false,
+        view: O.some(viewAt({ id, revision: 4 }))
       })
+      const t = page(id, dana, server, O.none())
+      const leave = t.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      // Row 2 left out; its save fails on the server: it waits, at revision 4.
+      t.decide("row-2")
+      yield* settle
+      const requiredEntry5 = A.get(t.saves, 0)
+      assertTrue(O.isSome(requiredEntry5), "expected t.saves[0]")
+      yield* Deferred.fail(requiredEntry5.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
+      yield* settle
+      // To the Match step: the Review step leaves; the import page keeps the view of revision 4.
+      leave()
+      yield* settle
+      // Lee keeps row 2 meanwhile (revision 5).
+      server.current = {
+        ...server.current,
+        view: O.some(viewAt({ id, revision: 5, decisions: { "row-2": keptDecision } }))
+      }
+      // Back to Review: the step is drawn again over the view the tab held. Nothing is judged before it goes: the row
+      // goes, written only over what the server may hold of it (nothing, when it was decided, or the save that failed).
+      t.registry.mount(followDraft(id))
+      yield* settle
+      expect(A.map(t.saves, (save) => save.payload.over)).toEqual([{}, { "row-2": [O.none(), O.some(out)] }])
+      // The server holds Lee's decision, which is none of those: it writes nothing, and says so.
+      const requiredEntry6 = A.get(t.saves, 1)
+      assertTrue(O.isSome(requiredEntry6), "expected t.saves[1]")
+      yield* Deferred.succeed(requiredEntry6.value.answer, {
+        revision: 5,
+        changed: false,
+        notApplied: [],
+        decidedSince: [DecidedSince.make({ rowId: "row-2", theirs: O.some(keptDecision) })]
+      })
+      yield* settle
+      expect(O.map(R.get(t.registry.get(reviewLines(id)), "row-2"), (one) => one.theirs)).toEqual(
+        O.some(keptDecision).pipe(O.some, O.some)
+      )
+      expect(A.length(t.saves)).toBe(2)
+    })
   )
 
   it.live(
     "a confirm pressed by someone else signed in on this page never carries the rows of the member who decided them",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        const id = importNo(72)
-        // The import, as the server answers it for whoever is signed in.
-        const t = page(
-          id,
-          dana,
-          MutableRef.make({
-            ...serverStart,
-            signedOut: false,
-            removed: false,
-            view: O.some(viewAt({ id, revision: 4 }))
-          }),
-          O.none()
-        )
-        t.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        t.decide("row-2")
-        yield* settle
-        const requiredEntry7 = A.get(t.saves, 0)
-        assertTrue(O.isSome(requiredEntry7), "expected t.saves[0]")
-        yield* Deferred.fail(requiredEntry7.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
-        yield* settle
-        // Marcus signs in on this page, and presses the confirm on a screen that still shows Dana's row 2 left out.
-        t.registry.set(t.who, marcus)
-        yield* settle
-        browser.said.length = 0
-        t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
-        yield* settle
-        // The button said what that screen showed: nothing is confirmed, row 2 is not imported unseen. The screen is
-        // drawn again for Marcus (row 2 as the server holds it), and says why.
-        expect([t.commits, t.registry.get(shownDecisions(id)), browser.said]).toEqual([
-          [],
-          O.some({}),
-          ["Nothing was imported"]
-        ])
-        // Dana's row stays kept for her.
-        expect(R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))).toBe(true)
-        // Marcus presses again, on what he now sees: that is confirmed.
-        t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
-        yield* settle
-        expect(A.map(t.commits, (commit) => [commit.revision, R.keys(commit.set)])).toEqual([[4, []]])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      const id = importNo(72)
+      // The import, as the server answers it for whoever is signed in.
+      const t = page(
+        id,
+        dana,
+        MutableRef.make({
+          ...serverStart,
+          signedOut: false,
+          removed: false,
+          view: O.some(viewAt({ id, revision: 4 }))
+        }),
+        O.none()
+      )
+      t.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      t.decide("row-2")
+      yield* settle
+      const requiredEntry7 = A.get(t.saves, 0)
+      assertTrue(O.isSome(requiredEntry7), "expected t.saves[0]")
+      yield* Deferred.fail(requiredEntry7.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
+      yield* settle
+      // Marcus signs in on this page, and presses the confirm on a screen that still shows Dana's row 2 left out.
+      t.registry.set(t.who, marcus)
+      yield* settle
+      browser.said.length = 0
+      t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
+      yield* settle
+      // The button said what that screen showed: nothing is confirmed, row 2 is not imported unseen. The screen is
+      // drawn again for Marcus (row 2 as the server holds it), and says why.
+      expect([t.commits, t.registry.get(shownDecisions(id)), browser.said]).toEqual([
+        [],
+        O.some({}),
+        ["Nothing was imported"]
+      ])
+      // Dana's row stays kept for her.
+      expect(R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))).toBe(true)
+      // Marcus presses again, on what he now sees: that is confirmed.
+      t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
+      yield* settle
+      expect(A.map(t.commits, (commit) => [commit.revision, R.keys(commit.set)])).toEqual([[4, []]])
+    })
   )
 
   it.live(
     "a decision by someone else signed in on this page is made on the picture the screen shows, never on none",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        const id = importNo(73)
-        const t = page(
-          id,
-          dana,
-          MutableRef.make({
-            ...serverStart,
-            signedOut: false,
-            removed: false,
-            view: O.some(viewAt({ id, revision: 4 }))
-          }),
-          O.none()
-        )
-        t.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        t.decide("row-2")
-        yield* settle
-        const requiredEntry8 = A.get(t.saves, 0)
-        assertTrue(O.isSome(requiredEntry8), "expected t.saves[0]")
-        yield* Deferred.fail(requiredEntry8.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
-        yield* settle
-        t.registry.set(t.who, marcus)
-        yield* settle
-        t.decide("row-3")
-        yield* settle
-        const requiredEntry9 = A.get(t.saves, A.length(t.saves) - 1)
-        assertTrue(O.isSome(requiredEntry9), "expected t.saves[A.length(t.saves) - 1]")
-        const last = requiredEntry9.value.payload
-        expect([R.keys(last.set), last.madeOn]).toEqual([["row-3"], { "row-3": 4 }])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      const id = importNo(73)
+      const t = page(
+        id,
+        dana,
+        MutableRef.make({
+          ...serverStart,
+          signedOut: false,
+          removed: false,
+          view: O.some(viewAt({ id, revision: 4 }))
+        }),
+        O.none()
+      )
+      t.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      t.decide("row-2")
+      yield* settle
+      const requiredEntry8 = A.get(t.saves, 0)
+      assertTrue(O.isSome(requiredEntry8), "expected t.saves[0]")
+      yield* Deferred.fail(requiredEntry8.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
+      yield* settle
+      t.registry.set(t.who, marcus)
+      yield* settle
+      t.decide("row-3")
+      yield* settle
+      const requiredEntry9 = A.get(t.saves, A.length(t.saves) - 1)
+      assertTrue(O.isSome(requiredEntry9), "expected t.saves[A.length(t.saves) - 1]")
+      const last = requiredEntry9.value.payload
+      expect([R.keys(last.set), last.madeOn]).toEqual([["row-3"], { "row-3": 4 }])
+    })
   )
 
   it.live(
     "a read of the import that answers not found erases nothing kept: the import may be another organization's now",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        const id = importNo(74)
-        const server = MutableRef.make({ ...serverStart, signedOut: false, removed: false, in: "org_northline" })
-        const t = page(id, dana, server, O.none())
-        t.open(viewAt({ id, revision: 4 }))
-        t.registry.mount(notices)
-        yield* settle
-        t.decide("row-2")
-        yield* settle
-        expect(R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))).toBe(true)
-        // Another tab switched the session's organization: this one's read of the import answers not found there.
-        server.current = { ...server.current, removed: true }
-        importView(id).askAgain(t.registry, O.none())
-        yield* settle
-        // Everything stays, the row and its place on the screen; only who is signed in is asked.
-        expect([
-          R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie")),
-          t.asked.times > 0,
-          t.registry.get(shownDecisions(id)),
-          t.registry.get(notices)
-        ]).toEqual([true, true, O.some({ "row-2": out }), []])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      const id = importNo(74)
+      const server = MutableRef.make({ ...serverStart, signedOut: false, removed: false, in: "org_northline" })
+      const t = page(id, dana, server, O.none())
+      t.open(viewAt({ id, revision: 4 }))
+      t.registry.mount(notices)
+      yield* settle
+      t.decide("row-2")
+      yield* settle
+      expect(R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))).toBe(true)
+      // Another tab switched the session's organization: this one's read of the import answers not found there.
+      server.current = { ...server.current, removed: true }
+      importView(id).askAgain(t.registry, O.none())
+      yield* settle
+      // Everything stays, the row and its place on the screen; only who is signed in is asked.
+      expect([
+        R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie")),
+        t.asked.times > 0,
+        t.registry.get(shownDecisions(id)),
+        t.registry.get(notices)
+      ]).toEqual([true, true, O.some({ "row-2": out }), []])
+    })
   )
 
-  it.live("a save answered that the import was too busy waits to be sent again: it is never held as refused", () =>
-    Effect.gen(function* () {
+  it.live(
+    "a save answered that the import was too busy waits to be sent again: it is never held as refused",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       emptyStorage()
       const id = importNo(75)
       const t = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
@@ -850,49 +851,49 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
 
   it.live(
     "rows that wait for their member are said as not sent because someone else is signed in, when someone else is",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        browser.said.length = 0
-        const id = importNo(76)
-        const server: MutableRef.MutableRef<{
-          readonly signedOut: boolean
-          readonly removed: boolean
-          readonly view: O.Option<ImportView>
-          readonly in: string
-        }> = MutableRef.make<{
-          readonly signedOut: boolean
-          readonly removed: boolean
-          readonly view: O.Option<ImportView>
-          readonly in: string
-        }>({
-          ...serverStart,
-          signedOut: false,
-          removed: false
-        })
-        const t = page(id, dana, server, O.none())
-        t.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        t.decide("row-2")
-        yield* settle
-        const requiredEntry11 = A.get(t.saves, 0)
-        assertTrue(O.isSome(requiredEntry11), "expected t.saves[0]")
-        yield* Deferred.fail(requiredEntry11.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
-        yield* settle
-        // Marcus signs in on this page; the import read for him finds Dana's row waiting.
-        server.current = { ...server.current, view: O.some(viewAt({ id, revision: 4 })) }
-        t.registry.set(t.who, marcus)
-        yield* settle
-        expect(A.length(t.saves)).toBe(1)
-        expect(A.filter(browser.said, (title) => Str.startsWith("Not saved")(title))).toEqual([
-          "Not saved yet",
-          "Not saved: someone else is signed in"
-        ])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      browser.said.length = 0
+      const id = importNo(76)
+      const server: MutableRef.MutableRef<{
+        readonly signedOut: boolean
+        readonly removed: boolean
+        readonly view: O.Option<ImportView>
+        readonly in: string
+      }> = MutableRef.make<{
+        readonly signedOut: boolean
+        readonly removed: boolean
+        readonly view: O.Option<ImportView>
+        readonly in: string
+      }>({
+        ...serverStart,
+        signedOut: false,
+        removed: false
       })
+      const t = page(id, dana, server, O.none())
+      t.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      t.decide("row-2")
+      yield* settle
+      const requiredEntry11 = A.get(t.saves, 0)
+      assertTrue(O.isSome(requiredEntry11), "expected t.saves[0]")
+      yield* Deferred.fail(requiredEntry11.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
+      yield* settle
+      // Marcus signs in on this page; the import read for him finds Dana's row waiting.
+      server.current = { ...server.current, view: O.some(viewAt({ id, revision: 4 })) }
+      t.registry.set(t.who, marcus)
+      yield* settle
+      expect(A.length(t.saves)).toBe(1)
+      expect(A.filter(browser.said, (title) => Str.startsWith("Not saved")(title))).toEqual([
+        "Not saved yet",
+        "Not saved: someone else is signed in"
+      ])
+    })
   )
 
-  it.live("the take-backs a person dismissed go with the import when it is removed", () =>
-    Effect.gen(function* () {
+  it.live(
+    "the take-backs a person dismissed go with the import when it is removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       emptyStorage()
       const id = importNo(77)
       const view = viewAt({ id, revision: 5, takenBack: taken })
@@ -916,143 +917,141 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
 
   it.live(
     "a new owner's rows are kept under their key from the first one, and their own entry this page had not read is taken in, never erased",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        const id = importNo(78)
-        const server: MutableRef.MutableRef<{
-          readonly signedOut: boolean
-          readonly removed: boolean
-          readonly view: O.Option<ImportView>
-          readonly in: string
-        }> = MutableRef.make<{
-          readonly signedOut: boolean
-          readonly removed: boolean
-          readonly view: O.Option<ImportView>
-          readonly in: string
-        }>({
-          ...serverStart,
-          signedOut: false,
-          removed: false,
-          view: O.some(viewAt({ id, revision: 4 }))
-        })
-        // Marcus left row 5 out on this tab earlier; its save failed, and it is kept for him.
-        const before = page(id, marcus, server, O.none())
-        before.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        before.decide("row-5")
-        yield* settle
-        const requiredEntry13 = A.get(before.saves, 0)
-        assertTrue(O.isSome(requiredEntry13), "expected before.saves[0]")
-        yield* Deferred.fail(requiredEntry13.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
-        yield* settle
-        // The page is loaded again: Dana opens the Review step, with nothing of hers pending.
-        const t = page(id, dana, server, O.none())
-        t.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        // Marcus signs in on the page and leaves row 3 out; its save fails.
-        t.registry.set(t.who, marcus)
-        yield* settle
-        t.decide("row-3")
-        yield* settle
-        const rowsKept = () =>
-          O.exists(R.get(browser.kept, keyOf(id, "mem_marcus", "org_prairie")), Str.includes('"row-3"'))
-        const fiveKept = () =>
-          O.exists(R.get(browser.kept, keyOf(id, "mem_marcus", "org_prairie")), Str.includes('"row-5"'))
-        expect([rowsKept(), fiveKept()]).toEqual([true, true])
-        for (const save of t.saves) yield* Deferred.fail(save.answer, HttpApiError.InternalServerErrorProblem.make({}))
-        yield* settle
-        expect([rowsKept(), fiveKept()]).toEqual([true, true])
-        // A reload, as Marcus: both rows come back, and are sent once the import's picture has checked them.
-        const again = page(id, marcus, server, O.none())
-        again.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        expect(A.map(again.saves, (save) => A.sort(R.keys(save.payload.set), Str.Order))).toEqual([["row-3", "row-5"]])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      const id = importNo(78)
+      const server: MutableRef.MutableRef<{
+        readonly signedOut: boolean
+        readonly removed: boolean
+        readonly view: O.Option<ImportView>
+        readonly in: string
+      }> = MutableRef.make<{
+        readonly signedOut: boolean
+        readonly removed: boolean
+        readonly view: O.Option<ImportView>
+        readonly in: string
+      }>({
+        ...serverStart,
+        signedOut: false,
+        removed: false,
+        view: O.some(viewAt({ id, revision: 4 }))
       })
+      // Marcus left row 5 out on this tab earlier; its save failed, and it is kept for him.
+      const before = page(id, marcus, server, O.none())
+      before.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      before.decide("row-5")
+      yield* settle
+      const requiredEntry13 = A.get(before.saves, 0)
+      assertTrue(O.isSome(requiredEntry13), "expected before.saves[0]")
+      yield* Deferred.fail(requiredEntry13.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
+      yield* settle
+      // The page is loaded again: Dana opens the Review step, with nothing of hers pending.
+      const t = page(id, dana, server, O.none())
+      t.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      // Marcus signs in on the page and leaves row 3 out; its save fails.
+      t.registry.set(t.who, marcus)
+      yield* settle
+      t.decide("row-3")
+      yield* settle
+      const rowsKept = () =>
+        O.exists(R.get(browser.kept, keyOf(id, "mem_marcus", "org_prairie")), Str.includes('"row-3"'))
+      const fiveKept = () =>
+        O.exists(R.get(browser.kept, keyOf(id, "mem_marcus", "org_prairie")), Str.includes('"row-5"'))
+      expect([rowsKept(), fiveKept()]).toEqual([true, true])
+      for (const save of t.saves) yield* Deferred.fail(save.answer, HttpApiError.InternalServerErrorProblem.make({}))
+      yield* settle
+      expect([rowsKept(), fiveKept()]).toEqual([true, true])
+      // A reload, as Marcus: both rows come back, and are sent once the import's picture has checked them.
+      const again = page(id, marcus, server, O.none())
+      again.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      expect(A.map(again.saves, (save) => A.sort(R.keys(save.payload.set), Str.Order))).toEqual([["row-3", "row-5"]])
+    })
   )
 
   it.live(
     "a confirm that waited on a save goes as the member who pressed it or not at all, when someone else signed in meanwhile",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        browser.said.length = 0
-        const id = importNo(79)
-        const t = page(
-          id,
-          dana,
-          MutableRef.make({
-            ...serverStart,
-            signedOut: false,
-            removed: false,
-            view: O.some(viewAt({ id, revision: 4 }))
-          }),
-          O.none()
-        )
-        t.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        // Dana leaves row 2 out, and presses the confirm while its save is out: the confirm waits.
-        t.decide("row-2")
-        yield* settle
-        t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
-        yield* settle
-        // Marcus signs in on this page; then Dana's save answers, and the confirm that waited for it is due.
-        t.registry.set(t.who, marcus)
-        yield* settle
-        yield* t.answer(0, 5)
-        yield* settle
-        expect([t.commits, A.contains(browser.said, "Not imported: someone else is signed in")]).toEqual([[], true])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      browser.said.length = 0
+      const id = importNo(79)
+      const t = page(
+        id,
+        dana,
+        MutableRef.make({
+          ...serverStart,
+          signedOut: false,
+          removed: false,
+          view: O.some(viewAt({ id, revision: 4 }))
+        }),
+        O.none()
+      )
+      t.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      // Dana leaves row 2 out, and presses the confirm while its save is out: the confirm waits.
+      t.decide("row-2")
+      yield* settle
+      t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
+      yield* settle
+      // Marcus signs in on this page; then Dana's save answers, and the confirm that waited for it is due.
+      t.registry.set(t.who, marcus)
+      yield* settle
+      yield* t.answer(0, 5)
+      yield* settle
+      expect([t.commits, A.contains(browser.said, "Not imported: someone else is signed in")]).toEqual([[], true])
+    })
   )
 
   it.live(
     "while who is signed in is asked again after a save refused for nobody signed in, nothing of the draft is sent: the answer decides",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        const id = importNo(80)
-        const server: MutableRef.MutableRef<{
-          readonly signedOut: boolean
-          readonly removed: boolean
-          readonly view: O.Option<ImportView>
-          readonly in: string
-        }> = MutableRef.make<{
-          readonly signedOut: boolean
-          readonly removed: boolean
-          readonly view: O.Option<ImportView>
-          readonly in: string
-        }>({
-          ...serverStart,
-          signedOut: true,
-          removed: false,
-          view: O.some(viewAt({ id, revision: 4 }))
-        })
-        const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
-        const t = page(id, dana, server, O.some(session))
-        t.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        t.decide("row-2")
-        yield* settle
-        // Refused for nobody signed in: who is signed in is asked again, and has not answered.
-        expect([A.length(t.saves), session.times(), t.registry.get(session.asked)]).toEqual([1, 1, true])
-        // The cookie is Marcus's now; the page still says Dana. She presses Save again: the save waits for the answer.
-        server.current = { ...server.current, signedOut: false }
-        t.registry.set(draftEvents(id), DraftEvent.SaveAgain())
-        yield* settle
-        expect(A.length(t.saves)).toBe(1)
-        // The answer: Marcus. The page is left, never his; nothing of Dana's goes as him, and her row stays kept for her.
-        yield* session.answer(memberOf({ ...memberStart, account: "mem_marcus", id: "mem_marcus" }))
-        yield* settle
-        expect([
-          A.length(t.saves),
-          session.left.times,
-          R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))
-        ]).toEqual([1, 1, true])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      const id = importNo(80)
+      const server: MutableRef.MutableRef<{
+        readonly signedOut: boolean
+        readonly removed: boolean
+        readonly view: O.Option<ImportView>
+        readonly in: string
+      }> = MutableRef.make<{
+        readonly signedOut: boolean
+        readonly removed: boolean
+        readonly view: O.Option<ImportView>
+        readonly in: string
+      }>({
+        ...serverStart,
+        signedOut: true,
+        removed: false,
+        view: O.some(viewAt({ id, revision: 4 }))
       })
+      const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
+      const t = page(id, dana, server, O.some(session))
+      t.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      t.decide("row-2")
+      yield* settle
+      // Refused for nobody signed in: who is signed in is asked again, and has not answered.
+      expect([A.length(t.saves), session.times(), t.registry.get(session.asked)]).toEqual([1, 1, true])
+      // The cookie is Marcus's now; the page still says Dana. She presses Save again: the save waits for the answer.
+      server.current = { ...server.current, signedOut: false }
+      t.registry.set(draftEvents(id), DraftEvent.SaveAgain())
+      yield* settle
+      expect(A.length(t.saves)).toBe(1)
+      // The answer: Marcus. The page is left, never his; nothing of Dana's goes as him, and her row stays kept for her.
+      yield* session.answer(memberOf({ ...memberStart, account: "mem_marcus", id: "mem_marcus" }))
+      yield* settle
+      expect([
+        A.length(t.saves),
+        session.left.times,
+        R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))
+      ]).toEqual([1, 1, true])
+    })
   )
 
-  it.live("a save held while who is signed in is asked again goes once the answer is its member", () =>
-    Effect.gen(function* () {
+  it.live(
+    "a save held while who is signed in is asked again goes once the answer is its member",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       emptyStorage()
       const id = importNo(81)
       const server: MutableRef.MutableRef<{
@@ -1090,40 +1089,39 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
 
   it.live(
     "a confirm pressed while who is signed in is asked again waits for the answer, and is not made as someone else",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        const id = importNo(82)
-        const server: MutableRef.MutableRef<{
-          readonly signedOut: boolean
-          readonly removed: boolean
-          readonly view: O.Option<ImportView>
-          readonly in: string
-        }> = MutableRef.make<{
-          readonly signedOut: boolean
-          readonly removed: boolean
-          readonly view: O.Option<ImportView>
-          readonly in: string
-        }>({
-          ...serverStart,
-          signedOut: true,
-          removed: false,
-          view: O.some(viewAt({ id, revision: 4 }))
-        })
-        const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
-        const t = page(id, dana, server, O.some(session))
-        t.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        t.decide("row-2")
-        yield* settle
-        server.current = { ...server.current, signedOut: false }
-        t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
-        yield* settle
-        expect(t.commits).toEqual([])
-        yield* session.answer(memberOf({ ...memberStart, account: "mem_marcus", id: "mem_marcus" }))
-        yield* settle
-        expect([t.commits, R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))]).toEqual([[], true])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      const id = importNo(82)
+      const server: MutableRef.MutableRef<{
+        readonly signedOut: boolean
+        readonly removed: boolean
+        readonly view: O.Option<ImportView>
+        readonly in: string
+      }> = MutableRef.make<{
+        readonly signedOut: boolean
+        readonly removed: boolean
+        readonly view: O.Option<ImportView>
+        readonly in: string
+      }>({
+        ...serverStart,
+        signedOut: true,
+        removed: false,
+        view: O.some(viewAt({ id, revision: 4 }))
       })
+      const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
+      const t = page(id, dana, server, O.some(session))
+      t.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      t.decide("row-2")
+      yield* settle
+      server.current = { ...server.current, signedOut: false }
+      t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
+      yield* settle
+      expect(t.commits).toEqual([])
+      yield* session.answer(memberOf({ ...memberStart, account: "mem_marcus", id: "mem_marcus" }))
+      yield* settle
+      expect([t.commits, R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie"))]).toEqual([[], true])
+    })
   )
 })
 
@@ -1133,143 +1131,141 @@ describe("an import removed meanwhile (the rows kept for it, named; Benjamin, 20
 
   it.live(
     "page start: its kept rows are let go and named, row by row, to the member they belong to, until dismissed",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        const id = importNo(83)
-        const first = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
-        first.open(viewAt({ id, revision: 4, fileName: "items_messy.csv" }))
-        yield* settle
-        first.decide("row-31")
-        first.decide("row-12")
-        yield* settle
-        // A colleague removes the import; the page is loaded again.
-        browser.listeners["beforeunload"] = []
-        const gone = { ...serverStart, signedOut: false, removed: true }
-        const again = page(id, dana, MutableRef.make(gone), O.none())
-        again.registry.mount(askBeforeLeaving)
-        again.registry.mount(notices)
-        yield* settle
-        const said = [
-          {
-            title: "items_messy.csv was removed",
-            text: "Your decisions on it that were not saved went with it. Row 12: you left out; Row 31: you left out."
-          }
-        ]
-        expect([leaving(), R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie")), says(again)]).toEqual([
-          false,
-          false,
-          said
-        ])
-        // Not to Marcus, on the same tab; and to Dana again after a reload, until she dismisses it.
-        const other = page(id, marcus, MutableRef.make(gone), O.none())
-        other.registry.mount(notices)
-        const reloaded = page(id, dana, MutableRef.make(gone), O.none())
-        reloaded.registry.mount(notices)
-        yield* settle
-        expect([says(other), says(reloaded)]).toEqual([[], said])
-        const requiredEntry14 = A.get(reloaded.registry.get(notices), 0)
-        assertTrue(O.isSome(requiredEntry14), "expected reloaded.registry.get(notices)[0]")
-        reloaded.registry.set(dismissNotice, requiredEntry14.value)
-        const after = page(id, dana, MutableRef.make(gone), O.none())
-        after.registry.mount(notices)
-        yield* settle
-        expect([says(reloaded), says(after)]).toEqual([[], []])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      const id = importNo(83)
+      const first = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
+      first.open(viewAt({ id, revision: 4, fileName: "items_messy.csv" }))
+      yield* settle
+      first.decide("row-31")
+      first.decide("row-12")
+      yield* settle
+      // A colleague removes the import; the page is loaded again.
+      browser.listeners["beforeunload"] = []
+      const gone = { ...serverStart, signedOut: false, removed: true }
+      const again = page(id, dana, MutableRef.make(gone), O.none())
+      again.registry.mount(askBeforeLeaving)
+      again.registry.mount(notices)
+      yield* settle
+      const said = [
+        {
+          title: "items_messy.csv was removed",
+          text: "Your decisions on it that were not saved went with it. Row 12: you left out; Row 31: you left out."
+        }
+      ]
+      expect([leaving(), R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie")), says(again)]).toEqual([
+        false,
+        false,
+        said
+      ])
+      // Not to Marcus, on the same tab; and to Dana again after a reload, until she dismisses it.
+      const other = page(id, marcus, MutableRef.make(gone), O.none())
+      other.registry.mount(notices)
+      const reloaded = page(id, dana, MutableRef.make(gone), O.none())
+      reloaded.registry.mount(notices)
+      yield* settle
+      expect([says(other), says(reloaded)]).toEqual([[], said])
+      const requiredEntry14 = A.get(reloaded.registry.get(notices), 0)
+      assertTrue(O.isSome(requiredEntry14), "expected reloaded.registry.get(notices)[0]")
+      reloaded.registry.set(dismissNotice, requiredEntry14.value)
+      const after = page(id, dana, MutableRef.make(gone), O.none())
+      after.registry.mount(notices)
+      yield* settle
+      expect([says(reloaded), says(after)]).toEqual([[], []])
+    })
   )
 
   it.live(
     "page start: not found in another organization than the rows' erases nothing, and the question before leaving stays",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        const id = importNo(84)
-        const first = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
-        first.open(viewAt({ id, revision: 4 }))
-        yield* settle
-        first.decide("row-2")
-        yield* settle
-        browser.listeners["beforeunload"] = []
-        // Another tab switched the session to Northline after this page's session had answered Prairie.
-        const again = page(
-          id,
-          dana,
-          MutableRef.make({ ...serverStart, signedOut: false, removed: true, in: "org_northline" }),
-          O.none()
-        )
-        again.registry.mount(askBeforeLeaving)
-        again.registry.mount(notices)
-        yield* settle
-        expect([leaving(), R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie")), says(again)]).toEqual([
-          true,
-          true,
-          []
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      const id = importNo(84)
+      const first = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())
+      first.open(viewAt({ id, revision: 4 }))
+      yield* settle
+      first.decide("row-2")
+      yield* settle
+      browser.listeners["beforeunload"] = []
+      // Another tab switched the session to Northline after this page's session had answered Prairie.
+      const again = page(
+        id,
+        dana,
+        MutableRef.make({ ...serverStart, signedOut: false, removed: true, in: "org_northline" }),
+        O.none()
+      )
+      again.registry.mount(askBeforeLeaving)
+      again.registry.mount(notices)
+      yield* settle
+      expect([leaving(), R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie")), says(again)]).toEqual([
+        true,
+        true,
+        []
+      ])
+    })
   )
 
   it.live(
     "while its page is open: what waits and what is on hold is named and let go, and nothing asks before the page is left",
-    () =>
-      Effect.gen(function* () {
-        emptyStorage()
-        browser.listeners["beforeunload"] = []
-        const id = importNo(85)
-        const server = MutableRef.make({
-          ...serverStart,
-          signedOut: false,
-          removed: false,
-          view: O.some(viewAt({ id, revision: 4, fileName: "items_messy.csv" }))
-        })
-        const t = page(id, dana, server, O.none())
-        t.registry.mount(askBeforeLeaving)
-        t.registry.mount(notices)
-        t.open(viewAt({ id, revision: 4, fileName: "items_messy.csv" }))
-        yield* settle
-        // Row 3 is refused (on hold), row 2 waits after a failed save.
-        t.decide("row-3")
-        yield* settle
-        const requiredEntry15 = A.get(t.saves, 0)
-        assertTrue(O.isSome(requiredEntry15), "expected t.saves[0]")
-        yield* Deferred.fail(
-          requiredEntry15.value.answer,
-          ImportNotFound.make({ reason: "No.", organizationId: OrganizationId.make("org_prairie") })
-        )
-        yield* settle
-        t.decide("row-2")
-        yield* settle
-        const requiredEntry16 = A.get(t.saves, 1)
-        assertTrue(O.isSome(requiredEntry16), "expected t.saves[1]")
-        yield* Deferred.fail(requiredEntry16.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
-        yield* settle
-        expect([leaving(), says(t)]).toEqual([true, []])
-        const asked = t.asked.times
-        server.current = { ...server.current, removed: true }
-        importView(id).askAgain(t.registry, O.none())
-        yield* settle
-        expect([
-          leaving(),
-          R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie")),
-          t.asked.times - asked,
-          says(t)
-        ]).toEqual([
-          false,
-          false,
-          0,
-          [
-            {
-              title: "items_messy.csv was removed",
-              text: "Your decisions on it that were not saved went with it. Row 2: you left out; Row 3: you left out."
-            }
-          ]
-        ])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      emptyStorage()
+      browser.listeners["beforeunload"] = []
+      const id = importNo(85)
+      const server = MutableRef.make({
+        ...serverStart,
+        signedOut: false,
+        removed: false,
+        view: O.some(viewAt({ id, revision: 4, fileName: "items_messy.csv" }))
       })
+      const t = page(id, dana, server, O.none())
+      t.registry.mount(askBeforeLeaving)
+      t.registry.mount(notices)
+      t.open(viewAt({ id, revision: 4, fileName: "items_messy.csv" }))
+      yield* settle
+      // Row 3 is refused (on hold), row 2 waits after a failed save.
+      t.decide("row-3")
+      yield* settle
+      const requiredEntry15 = A.get(t.saves, 0)
+      assertTrue(O.isSome(requiredEntry15), "expected t.saves[0]")
+      yield* Deferred.fail(
+        requiredEntry15.value.answer,
+        ImportNotFound.make({ reason: "No.", organizationId: OrganizationId.make("org_prairie") })
+      )
+      yield* settle
+      t.decide("row-2")
+      yield* settle
+      const requiredEntry16 = A.get(t.saves, 1)
+      assertTrue(O.isSome(requiredEntry16), "expected t.saves[1]")
+      yield* Deferred.fail(requiredEntry16.value.answer, HttpApiError.InternalServerErrorProblem.make({}))
+      yield* settle
+      expect([leaving(), says(t)]).toEqual([true, []])
+      const asked = t.asked.times
+      server.current = { ...server.current, removed: true }
+      importView(id).askAgain(t.registry, O.none())
+      yield* settle
+      expect([
+        leaving(),
+        R.has(browser.kept, keyOf(id, "mem_dana", "org_prairie")),
+        t.asked.times - asked,
+        says(t)
+      ]).toEqual([
+        false,
+        false,
+        0,
+        [
+          {
+            title: "items_messy.csv was removed",
+            text: "Your decisions on it that were not saved went with it. Row 2: you left out; Row 3: you left out."
+          }
+        ]
+      ])
+    })
   )
 })
 
 describe("what the runner asks for while nobody looks", () => {
-  it.live("Save again pressed off the review with no picture held reads the import, then sends what waits on it", () =>
-    Effect.gen(function* () {
+  it.live(
+    "Save again pressed off the review with no picture held reads the import, then sends what waits on it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       emptyStorage()
       const id = importNo(91)
       // The import is not read yet: the step is drawn, and the person's row waits with no picture under it.
@@ -1305,8 +1301,9 @@ describe("what the runner asks for while nobody looks", () => {
     })
   )
 
-  it.live("not found in another organization than the rows': who is signed in is asked once per answer", () =>
-    Effect.gen(function* () {
+  it.live(
+    "not found in another organization than the rows': who is signed in is asked once per answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       emptyStorage()
       const id = importNo(92)
       const server: MutableRef.MutableRef<{
@@ -1337,8 +1334,9 @@ describe("what the runner asks for while nobody looks", () => {
     })
   )
 
-  it.live("the question before the page is left counts the rows of every organization this tab kept", () =>
-    Effect.gen(function* () {
+  it.live(
+    "the question before the page is left counts the rows of every organization this tab kept",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       emptyStorage()
       const id = importNo(93)
       const first = page(id, dana, MutableRef.make({ ...serverStart, signedOut: false, removed: false }), O.none())

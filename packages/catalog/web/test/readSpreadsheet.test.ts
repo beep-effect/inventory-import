@@ -15,6 +15,8 @@ import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/Workboo
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import type { ReadSpreadsheetInput } from "@inventory/catalog-web/Spreadsheet"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk"
+import type { FileMoved } from "@inventory/client/File"
 import { sayError } from "@inventory/client/SayError"
 
 // Reads real files from test/fixtures/spreadsheet (generated outside the repo; invented fabrication-shop stock) and
@@ -55,8 +57,9 @@ const texts = (row: Row): ReadonlyArray<string> => A.map(row.cells, (cell) => ce
 const rowNumbers = (table: SpreadsheetTable): ReadonlyArray<number> => A.map(table.rows, (row) => row.rowNumber)
 
 describe("CSV", () => {
-  it.effect("reads UTF-8 with a byte-order mark, dropping only the mark", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads UTF-8 with a byte-order mark, dropping only the mark",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -68,8 +71,9 @@ describe("CSV", () => {
     })
   )
 
-  it.effect("reads UTF-8 without a mark the same way", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads UTF-8 without a mark the same way",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -80,8 +84,9 @@ describe("CSV", () => {
     })
   )
 
-  it.effect("reads a non-UTF-8 file as Windows-1252 and says so, naming the rows to check", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a non-UTF-8 file as Windows-1252 and says so, naming the rows to check",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -95,8 +100,9 @@ describe("CSV", () => {
     })
   )
 
-  it.effect("detects semicolons with CRLF line ends and keeps decimal commas as text", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "detects semicolons with CRLF line ends and keeps decimal commas as text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -108,8 +114,9 @@ describe("CSV", () => {
     })
   )
 
-  it.effect("detects tabs", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "detects tabs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -120,8 +127,9 @@ describe("CSV", () => {
     })
   )
 
-  it.effect("keeps quoted commas, doubled quotes and line breaks, and counts rows as Excel shows them", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps quoted commas, doubled quotes and line breaks, and counts rows as Excel shows them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -137,8 +145,9 @@ describe("CSV", () => {
     })
   )
 
-  it.effect("reads LF and CRLF files to the same rows", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads LF and CRLF files to the same rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const lf = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -154,8 +163,9 @@ describe("CSV", () => {
     })
   )
 
-  it.effect("names duplicate and empty headers, keeps spaces, pads short rows and keeps extra cells apart", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names duplicate and empty headers, keeps spaces, pads short rows and keeps extra cells apart",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -190,8 +200,9 @@ describe("CSV", () => {
     })
   )
 
-  it.effect("fails on a quote that never closes, naming the row", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails on a quote that never closes, naming the row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* problemOf({
         onProgress: () => {},
         sheet: O.none(),
@@ -203,8 +214,9 @@ describe("CSV", () => {
     })
   )
 
-  it.effect("keeps a quote in the middle of an unquoted field as it is", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps a quote in the middle of an unquoted field as it is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -215,8 +227,9 @@ describe("CSV", () => {
     })
   )
 
-  it.effect("cells are text or empty: a CSV has no types, and nothing is converted", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "cells are text or empty: a CSV has no types, and nothing is converted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -232,8 +245,9 @@ describe("CSV", () => {
 })
 
 describe("Workbook", () => {
-  it.effect("picks the visible sheet with the most data, says why, and lists every sheet", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "picks the visible sheet with the most data, says why, and lists every sheet",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -258,8 +272,9 @@ describe("Workbook", () => {
     })
   )
 
-  it.effect("reads the sheet the person chose, even a hidden one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads the sheet the person chose, even a hidden one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         file: fixture("sheets.xlsx", "sheets.xlsx"),
@@ -271,8 +286,9 @@ describe("Workbook", () => {
     })
   )
 
-  it.effect("an empty sheet, if chosen, is an empty file naming the sheet", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an empty sheet, if chosen, is an empty file naming the sheet",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* problemOf({
         onProgress: () => {},
         file: fixture("sheets.xlsx", "sheets.xlsx"),
@@ -285,8 +301,9 @@ describe("Workbook", () => {
 
   const messy = readSpreadsheet({ onProgress: () => {}, sheet: O.none(), file: fixture("messy.xlsx", "messy.xlsx") })
 
-  it.effect("finds the header under title rows and a merged title, and shows the title text", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "finds the header under title rows and a merged title, and shows the title text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(table.headerRowNumber).toBe(4)
       const above = noteOf(table, "rowsAboveHeader")
@@ -301,8 +318,9 @@ describe("Workbook", () => {
     })
   )
 
-  it.effect("returns dates as ISO text from the stored value, never guessing day and month", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "returns dates as ISO text from the stored value, never guessing day and month",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(rowAt(table, 5).cells[5]).toEqual({ type: "date", text: "2026-03-04" })
       expect(rowAt(table, 6).cells[5]).toEqual({ type: "date", text: "2026-03-04", shown: "3/4/2026" })
@@ -311,8 +329,9 @@ describe("Workbook", () => {
     })
   )
 
-  it.effect("reads 1904-based workbooks to the same dates", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads 1904-based workbooks to the same dates",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -322,8 +341,9 @@ describe("Workbook", () => {
     })
   )
 
-  it.effect("keeps text that looks like a number, and shows a number formatted with leading zeros", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps text that looks like a number, and shows a number formatted with leading zeros",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(rowAt(table, 5).cells[7]).toEqual({ type: "text", text: "00123" })
       expect(rowAt(table, 7).cells[2]).toEqual({ type: "text", text: "2000" })
@@ -333,8 +353,9 @@ describe("Workbook", () => {
     })
   )
 
-  it.effect("returns numbers as plain decimals without floating-point noise, and money with its display", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "returns numbers as plain decimals without floating-point noise, and money with its display",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(rowAt(table, 5).cells[3]).toEqual({ type: "number", text: "12.5", shown: "$12.50" })
       expect(rowAt(table, 6).cells[3]).toEqual({ type: "number", text: "0.3", formula: "=0.1+0.2" })
@@ -344,8 +365,9 @@ describe("Workbook", () => {
     })
   )
 
-  it.effect("reads formulas as their stored result, with a note", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads formulas as their stored result, with a note",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(rowAt(table, 5).cells[4]).toEqual({ type: "number", text: "1500", shown: "$1,500.00", formula: "=C5*D5" })
       expect(O.map(noteOf(table, "formulas"), (n) => n.message)).toEqual(
@@ -354,8 +376,9 @@ describe("Workbook", () => {
     })
   )
 
-  it.effect("keeps error cells as errors, never as blanks", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps error cells as errors, never as blanks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(rowAt(table, 8).cells[2]).toEqual({ type: "error", text: "#N/A", formula: "=NA()" })
       expect(rowAt(table, 8).cells[4]).toEqual({ type: "error", text: "#DIV/0!", formula: "=C8/0" })
@@ -363,24 +386,27 @@ describe("Workbook", () => {
     })
   )
 
-  it.effect("drops a blank row inside the data with a note, and keeps Excel's row numbers after it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "drops a blank row inside the data with a note, and keeps Excel's row numbers after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(rowNumbers(table)).toEqual([5, 6, 7, 8, 10, 11, 12])
       expect(O.map(noteOf(table, "blankRows"), (n) => n.rows)).toEqual(O.some([9]))
     })
   )
 
-  it.effect("reads a hidden row like any other and marks it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a hidden row like any other and marks it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(rowAt(table, 10).hidden).toBe(true)
       expect(O.map(noteOf(table, "hiddenRows"), (n) => n.rows)).toEqual(O.some([10]))
     })
   )
 
-  it.effect("keeps a total row as a row, flagged, and stops at a second table further down", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps a total row as a row, flagged, and stops at a second table further down",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(texts(rowAt(table, 12))[0]).toBe("Total")
       expect(O.map(noteOf(table, "totalRow"), (n) => n.rows)).toEqual(O.some([12]))
@@ -388,16 +414,18 @@ describe("Workbook", () => {
     })
   )
 
-  it.effect("ignores trailing empty rows and columns that only carry formatting", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "ignores trailing empty rows and columns that only carry formatting",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* messy
       expect(table.columns.length).toBe(8)
       expect(A.every(table.rows, (row) => A.isReadonlyArrayEmpty(row.extra))).toBe(true)
     })
   )
 
-  it.effect("reads a workbook written by LibreOffice as well", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a workbook written by LibreOffice as well",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -418,8 +446,9 @@ describe("Workbook", () => {
 describe("Failures a person can act on", () => {
   const failure = (file: File) => problemOf({ onProgress: () => {}, sheet: O.none(), file })
 
-  it.effect("wrong type: an old .xls says to save it as .xlsx or CSV", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "wrong type: an old .xls says to save it as .xlsx or CSV",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* failure(fixture("old-format.xls", "old-format.xls"))
       expect(S.is(FileProblem)(error)).toBe(true)
       expect(error).toMatchObject({ kind: "wrongType", fileName: "old-format.xls" })
@@ -427,8 +456,12 @@ describe("Failures a person can act on", () => {
     })
   )
 
-  it.effect("wrong type: a letter saved as .txt, its commas making ragged rows, is said to be plain text", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "wrong type: a letter saved as .txt, its commas making ragged rows, is said to be plain text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      FileProblem | ChunkNotLoaded | FileMoved | SpreadsheetTable
+    > {
       const error = yield* failure(textFile("Dear Sam, thanks for the order, see you soon\nBest, Pat\n", "letter.txt"))
       expect(error).toMatchObject({ kind: "wrongType", fileName: "letter.txt" })
       expect(error.problem).toContain("plain text")
@@ -442,16 +475,18 @@ describe("Failures a person can act on", () => {
     })
   )
 
-  it.effect("unreadable: a password-protected workbook says how to remove the password", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "unreadable: a password-protected workbook says how to remove the password",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* failure(fixture("password.xlsx", "password.xlsx"))
       expect(error.kind).toBe("unreadable")
       expect(error.todo).toContain("remove the password")
     })
   )
 
-  it.effect("wrong type: not a spreadsheet at all, whatever its name says", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "wrong type: not a spreadsheet at all, whatever its name says",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* failure(new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31])], "stock.csv"))
       expect(error).toMatchObject({
         kind: "wrongType",
@@ -468,8 +503,9 @@ describe("Failures a person can act on", () => {
     })
   )
 
-  it.effect("unreadable: a damaged workbook", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "unreadable: a damaged workbook",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const whole = bytesOf("fixtures/spreadsheet/sheets.xlsx")
       const head = yield* failure(new File([whole.subarray(0, 3000)], "cut.xlsx"))
       expect(head).toMatchObject({ kind: "unreadable", problem: expect.stringContaining("damaged or incomplete") })
@@ -480,8 +516,9 @@ describe("Failures a person can act on", () => {
     })
   )
 
-  it.effect("empty: a file of no bytes, one of blank rows, and a workbook with nothing in it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "empty: a file of no bytes, one of blank rows, and a workbook with nothing in it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const nothing = yield* failure(textFile("", "empty.csv"))
       expect(nothing).toMatchObject({
         kind: "empty",
@@ -493,8 +530,9 @@ describe("Failures a person can act on", () => {
     })
   )
 
-  it.effect("too large, before anything is parsed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "too large, before anything is parsed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* failure(new File([new Uint8Array(3 * 1024 * 1024 + 1)], "big.xlsx"))
       // 3 MB of zeros is not a workbook; the size guard for .xlsx needs real zip bytes, so check CSV's 10 MB guard.
       expect(error.kind).toBe("wrongType")
@@ -507,8 +545,9 @@ describe("Failures a person can act on", () => {
     })
   )
 
-  it.effect("no header row, naming the sheet", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "no header row, naming the sheet",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SpreadsheetTable> {
       const error = yield* failure(fixture("no-header.xlsx", "no-header.xlsx"))
       expect(error).toMatchObject({ kind: "noHeaderRow", problem: expect.stringContaining('the sheet "Sheet1"') })
     })
@@ -516,8 +555,9 @@ describe("Failures a person can act on", () => {
 })
 
 describe("A file whose name lies about its content", () => {
-  it.effect("a workbook named .csv is read as a workbook, with a note", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a workbook named .csv is read as a workbook, with a note",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -530,8 +570,9 @@ describe("A file whose name lies about its content", () => {
     })
   )
 
-  it.effect("CSV text named .xlsx is read as CSV, with a note", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "CSV text named .xlsx is read as CSV, with a note",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),
@@ -544,8 +585,9 @@ describe("A file whose name lies about its content", () => {
 })
 
 describe("The sample files", () => {
-  it.effect("the clean file is 25 items under the schema's own headings, the messy one 16 columns", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the clean file is 25 items under the schema's own headings, the messy one 16 columns",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const clean = yield* readSpreadsheet({
         onProgress: () => {},
         sheet: O.none(),

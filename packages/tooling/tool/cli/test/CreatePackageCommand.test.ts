@@ -13,6 +13,8 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import type { PlatformError } from "effect/PlatformError"
+import type { Scope } from "effect/Scope"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -46,8 +48,13 @@ layer(TestLayer)((it) => {
     ],
     [["pricing", "--family", "bogus"], 'Invalid value for flag --family: "bogus"']
   ] as const) {
-    it.effect(`refuses ${A.join(args, " ")} and writes nothing`, () =>
-      Effect.gen(function* () {
+    it.effect(
+      `refuses ${A.join(args, " ")} and writes nothing`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        PlatformError,
+        Scope | Digest.Digest | Command.Environment
+      > {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         const root = yield* fs.makeTempDirectoryScoped({ prefix: "create-package-" })

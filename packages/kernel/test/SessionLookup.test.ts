@@ -54,8 +54,9 @@ describe("a session's verdict", () => {
     }
   )
 
-  it.effect("round-trips a verdict with a branded Member", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "round-trips a verdict with a branded Member",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       expectTypeOf<SessionVerdict["member"]>().toEqualTypeOf<Member>()
       const verdict = SessionVerdict.judged({ member: dana, at, sessionEnds: O.none() })
       const encoded = yield* S.encodeEffect(SessionVerdict)(verdict)
