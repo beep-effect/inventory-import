@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import { Repo } from "../src/Repo.service.ts"
@@ -26,9 +27,47 @@ const thrown = `a throw statement: write ${instead}`
 const inExample = `a throw statement in a doc comment's example: show ${instead}`
 const helperOutside = "@beep/test-throw is named outside a test: only a test double may throw, and only through it"
 
+type OffOptions = { readonly rules?: string }
+
 /** A comment that turns rules off, put together here so this file holds none itself: the laws read it too. */
-const off = (tool: "oxlint" | "eslint", scope: "" | "-next-line" | "-line", rules = "") =>
-  Str.trim(`${tool}-disable${scope} ${rules}`)
+const off: {
+  (
+    scope: "" | "-next-line" | "-line",
+    options: OffOptions
+  ): (
+    tool: "oxlint" | "eslint"
+  ) =>
+    | `oxlint-disable ${string}`
+    | `oxlint-disable-next-line ${string}`
+    | `oxlint-disable-line ${string}`
+    | `eslint-disable ${string}`
+    | `eslint-disable-next-line ${string}`
+    | `eslint-disable-line ${string}`
+  (
+    tool: "oxlint" | "eslint",
+    scope: "" | "-next-line" | "-line",
+    options: OffOptions
+  ):
+    | `oxlint-disable ${string}`
+    | `oxlint-disable-next-line ${string}`
+    | `oxlint-disable-line ${string}`
+    | `eslint-disable ${string}`
+    | `eslint-disable-next-line ${string}`
+    | `eslint-disable-line ${string}`
+} = dual(
+  3,
+  (
+    tool: "oxlint" | "eslint",
+    scope: "" | "-next-line" | "-line",
+    { rules = "" }: OffOptions
+  ):
+    | `oxlint-disable ${string}`
+    | `oxlint-disable-next-line ${string}`
+    | `oxlint-disable-line ${string}`
+    | `eslint-disable ${string}`
+    | `eslint-disable-next-line ${string}`
+    | `eslint-disable-line ${string}` => Str.trim(`${tool}-disable${scope} ${rules}`)
+)
 
 // What replaces a throw statement, and the word where it is no statement: an Error built and not thrown, a
 // generator's `.throw`, a key, a string, a comment, a name, and `Effect.die` in a doc comment's example.
@@ -233,11 +272,11 @@ describe("laws throw", () => {
   it.effect("refuses a comment that turns a rule against throw off, and is not turned off by it", () =>
     Effect.gen(function* () {
       const file = "packages/client/src/Tab.ts"
-      const silenced = `// ${off("eslint", "-next-line", "no-throw-literal")}
+      const silenced = `// ${off("eslint", "-next-line", { rules: "no-throw-literal" })}
 throw "no"
-/* ${off("oxlint", "")} */
-// ${off("oxlint", "-line", "typescript/only-throw-error -- legacy")}
-// ${off("eslint", "-next-line", "no-console")}
+/* ${off("oxlint", "", {})} */
+// ${off("oxlint", "-line", { rules: "typescript/only-throw-error -- legacy" })}
+// ${off("eslint", "-next-line", { rules: "no-console" })}
 throw new Error("no")
 `
       const report = yield* inTree({ [file]: silenced }, inRepository)

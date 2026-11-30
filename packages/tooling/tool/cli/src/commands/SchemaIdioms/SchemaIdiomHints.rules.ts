@@ -170,17 +170,17 @@ const isObjectExpression = (expression: Expression): expression is ObjectExpress
 const isCallExpression = (expression: Expression): expression is CallExpression => expression.type === "CallExpression"
 
 const isAlias: {
-  (expression: Expression): (scope: ScanScope) => boolean
-  (scope: ScanScope, expression: Expression): boolean
-} = dual(2, (scope: ScanScope, expression: Expression): boolean => {
+  (scope: ScanScope): (expression: Expression) => boolean
+  (expression: Expression, scope: ScanScope): boolean
+} = dual(2, (expression: Expression, scope: ScanScope): boolean => {
   const node = unwrap(expression)
   return node.type === "Identifier" && HashSet.has(scope.aliases, node.name)
 })
 
 const isIdentityComposer: {
-  (expression: Expression): (scope: ScanScope) => boolean
-  (scope: ScanScope, expression: Expression): boolean
-} = dual(2, (scope: ScanScope, expression: Expression): boolean => {
+  (scope: ScanScope): (expression: Expression) => boolean
+  (expression: Expression, scope: ScanScope): boolean
+} = dual(2, (expression: Expression, scope: ScanScope): boolean => {
   const node = unwrap(expression)
   return node.type === "Identifier" && Str.startsWith(IDENTITY_COMPOSER_PREFIX)(node.name) && scope.boundOnce(node.name)
 })
@@ -193,14 +193,14 @@ const calleeMember = (call: CallExpression): O.Option<readonly [object: Expressi
 }
 
 const aliasMember: {
-  (expression: Expression): (scope: ScanScope) => O.Option<string>
-  (scope: ScanScope, expression: Expression): O.Option<string>
-} = dual(2, (scope: ScanScope, expression: Expression): O.Option<string> => {
+  (scope: ScanScope): (expression: Expression) => O.Option<string>
+  (expression: Expression, scope: ScanScope): O.Option<string>
+} = dual(2, (expression: Expression, scope: ScanScope): O.Option<string> => {
   const node = unwrap(expression)
   return node.type === "MemberExpression" &&
     !node.computed &&
     node.property.type === "Identifier" &&
-    isAlias(scope, node.object)
+    isAlias(node.object, scope)
     ? O.some(node.property.name)
     : O.none()
 })
@@ -212,12 +212,12 @@ const preservesType =
       Match.type<Expression>().pipe(
         Match.discriminators("type")({
           MemberExpression: (node) =>
-            O.exists(aliasMember(scope, node), (name) => HashSet.has(OPTIONAL_WRAPPERS, name)),
+            O.exists(aliasMember(node, scope), (name) => HashSet.has(OPTIONAL_WRAPPERS, name)),
           CallExpression: (node) =>
             O.exists(calleeMember(node), ([object, name]) =>
-              isAlias(scope, object)
+              isAlias(object, scope)
                 ? HashSet.has(PIPE_PRESERVING, name)
-                : HashSet.has(ANNOTATION_HELPERS, name) && isIdentityComposer(scope, object)
+                : HashSet.has(ANNOTATION_HELPERS, name) && isIdentityComposer(object, scope)
             )
         }),
         Match.orElse(constFalse)
@@ -225,44 +225,44 @@ const preservesType =
     )
 
 const methodPreserves: {
-  (name: string, args: ReadonlyArray<Argument>): (scope: ScanScope) => boolean
-  (scope: ScanScope, name: string, args: ReadonlyArray<Argument>): boolean
-} = dual(3, (scope: ScanScope, name: string, args: ReadonlyArray<Argument>): boolean =>
+  (scope: ScanScope, args: ReadonlyArray<Argument>): (name: string) => boolean
+  (name: string, scope: ScanScope, args: ReadonlyArray<Argument>): boolean
+} = dual(3, (name: string, scope: ScanScope, args: ReadonlyArray<Argument>): boolean =>
   name === "pipe" ? A.every(args, preservesType(scope)) : HashSet.has(METHOD_PRESERVING, name)
 )
 
 const primitiveOf: {
-  (expression: Expression, hop: boolean): (scope: ScanScope) => O.Option<Primitive>
-  (scope: ScanScope, expression: Expression, hop: boolean): O.Option<Primitive>
-} = dual(3, (scope: ScanScope, expression: Expression, hop: boolean): O.Option<Primitive> =>
+  (scope: ScanScope, hop: boolean): (expression: Expression) => O.Option<Primitive>
+  (expression: Expression, scope: ScanScope, hop: boolean): O.Option<Primitive>
+} = dual(3, (expression: Expression, scope: ScanScope, hop: boolean): O.Option<Primitive> =>
   Match.type<Expression>().pipe(
     Match.discriminators("type")({
       Identifier: (node) =>
         hop
           ? pipe(
               HashMap.get(scope.definitions, node.name),
-              O.flatMap((definition) => primitiveOf(scope, definition, false)),
+              O.flatMap((definition) => primitiveOf(definition, scope, false)),
               O.map(({ head }): Primitive => ({ head, via: O.some(node.name) }))
             )
           : O.none(),
       MemberExpression: (node) =>
         pipe(
-          aliasMember(scope, node),
+          aliasMember(node, scope),
           O.flatMap((name) => HashMap.get(PRIMITIVE_HEADS, name)),
           O.map((head): Primitive => ({ head, via: O.none() }))
         ),
       CallExpression: (node) =>
         O.flatMap(calleeMember(node), ([object, name]) =>
-          isAlias(scope, object)
+          isAlias(object, scope)
             ? HashSet.has(OPTIONAL_WRAPPERS, name) && A.length(node.arguments) === 1
               ? pipe(
                   A.head(node.arguments),
                   O.flatMap(argumentExpression),
-                  O.flatMap((argument) => primitiveOf(scope, argument, hop))
+                  O.flatMap((argument) => primitiveOf(argument, scope, hop))
                 )
               : O.none()
-            : methodPreserves(scope, name, node.arguments)
-              ? primitiveOf(scope, object, hop)
+            : methodPreserves(name, scope, node.arguments)
+              ? primitiveOf(object, scope, hop)
               : O.none()
         )
     }),
@@ -271,14 +271,14 @@ const primitiveOf: {
 )
 
 const fieldsOf: {
-  (call: CallExpression): (scope: ScanScope) => O.Option<ObjectExpression>
-  (scope: ScanScope, call: CallExpression): O.Option<ObjectExpression>
-} = dual(2, (scope: ScanScope, call: CallExpression): O.Option<ObjectExpression> => {
+  (scope: ScanScope): (call: CallExpression) => O.Option<ObjectExpression>
+  (call: CallExpression, scope: ScanScope): O.Option<ObjectExpression>
+} = dual(2, (call: CallExpression, scope: ScanScope): O.Option<ObjectExpression> => {
   const callee = unwrap(call.callee)
   const index =
     callee.type === "CallExpression"
-      ? O.flatMap(aliasMember(scope, callee.callee), (name) => HashMap.get(CURRIED_CONTAINERS, name))
-      : O.flatMap(aliasMember(scope, callee), (name) => HashMap.get(DIRECT_CONTAINERS, name))
+      ? O.flatMap(aliasMember(callee.callee, scope), (name) => HashMap.get(CURRIED_CONTAINERS, name))
+      : O.flatMap(aliasMember(callee, scope), (name) => HashMap.get(DIRECT_CONTAINERS, name))
   return pipe(
     index,
     O.filter(() => !call.optional),
@@ -399,7 +399,7 @@ const carrierOf =
         O.filter(isCallExpression),
         O.map((receiver): readonly [string, Carrier] => [
           spanKey(receiver),
-          { outer, preserving: methodPreserves(scope, name, call.arguments) }
+          { outer, preserving: methodPreserves(name, scope, call.arguments) }
         ])
       )
     )
@@ -562,7 +562,7 @@ export const schemaIdiomHintsOfParse: {
   const containers = A.filter(calls, (call: CallExpression) => !rewritten(spanKey(call)))
   const properties = A.filter(
     A.flatMap(containers, (call) =>
-      O.match(fieldsOf(scope, call), {
+      O.match(fieldsOf(call, scope), {
         onNone: A.empty<ObjectProperty>,
         onSome: effectiveFields
       })
@@ -574,7 +574,7 @@ export const schemaIdiomHintsOfParse: {
       pipe(
         O.Do,
         O.bind("field", () => propertyName(property)),
-        O.bind("primitive", () => primitiveOf(scope, property.value, true)),
+        O.bind("primitive", () => primitiveOf(property.value, scope, true)),
         O.bind("tell", ({ field, primitive }) => tellFor(field, primitive.head)),
         O.map(({ field, primitive, tell }) =>
           SchemaIdiomHint.make({

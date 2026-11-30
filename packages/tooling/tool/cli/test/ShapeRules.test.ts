@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -33,7 +34,14 @@ import {
 } from "../src/commands/Laws/internal/shapesCode.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
-const lines = (source: string, offsets: typeof servicesUnshaped) => readListed({ file: "a.ts", source }, offsets).found
+const lines: {
+  (offsets: typeof servicesUnshaped): (source: string) => ReadonlyArray<number>
+  (source: string, offsets: typeof servicesUnshaped): ReadonlyArray<number>
+} = dual(
+  2,
+  (source: string, offsets: typeof servicesUnshaped): ReadonlyArray<number> =>
+    readListed({ file: "a.ts", source }, offsets).found
+)
 
 describe("laws service-shape (R1)", () => {
   it("passes a named shape and a layer that names each member", () => {
