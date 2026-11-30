@@ -26,6 +26,7 @@ import {
   faultSentence,
   leftSentence
 } from "../src/commands/Laws/EffectImports.schema.ts"
+import { EventPropsFinding, eventPropsSentence } from "../src/commands/Laws/EventProps.check.ts"
 import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
 import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.check.ts"
 import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
@@ -166,6 +167,46 @@ members<StrictFinding>("quality strict", StrictFinding, strictSentence, {
   Below: [
     StrictFinding.cases.Below.make({ total: 22, ceilingFile: "strict-ceiling.json" }),
     'err: check:strict FAIL  the count fell to 22: set "ceiling" to 22 in strict-ceiling.json'
+  ]
+})
+
+/** The event-props law's words: what it reads, and what each refused prop is. */
+const eventPropsRead =
+  "the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; the files in ledgers/event-props.json are listed"
+
+members<EventPropsFinding>("laws event-props", EventPropsFinding, eventPropsSentence, {
+  Clean: [
+    EventPropsFinding.cases.Clean.make({ listed: 0 }),
+    `out: event-props:check OK  every prop named on<X> is a function (${eventPropsRead})`
+  ],
+  Refused: [
+    EventPropsFinding.cases.Refused.make({ broken: true }),
+    `err: event-props:check FAIL  a prop named on<X> is not a function. Write what each line says instead (${eventPropsRead}):`
+  ],
+  Unlisted: [
+    EventPropsFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  At: [
+    EventPropsFinding.cases.At.make({
+      place: "packages/review/src/internal/schema/props.ts:54",
+      prop: "onState",
+      kind: "atom",
+      written: "Atom.Writable<unknown, ReviewState>"
+    }),
+    "err: packages/review/src/internal/schema/props.ts:54  the prop onState takes an atom (Atom.Writable<unknown, ReviewState>), and a prop named on<X> is a function the component calls when something happens: name the prop for the atom it takes, or give it a function type; see docs/standards/building-screens.md"
+  ],
+  Standing: [
+    EventPropsFinding.cases.Standing.make({ file: "a.ts", grew: true, words: "breaks the rule in 3 places" }),
+    "err: a.ts  breaks the rule in 3 places"
+  ],
+  Ledger: [
+    EventPropsFinding.cases.Ledger.make({ said: "a ledger only loses files" }),
+    "err: a ledger only loses files"
+  ],
+  Unread: [
+    EventPropsFinding.cases.Unread.make({ place: "a.ts:2", why: "the file could not be parsed" }),
+    "err: a.ts:2  the file could not be parsed"
   ]
 })
 
