@@ -1,0 +1,5 @@
+{
+  "apps/inventory/test/web/root.test.ts": 1,
+  "apps/inventory/test/web/session.test.ts": 2,
+  "apps/inventory/test/web/workspace.test.ts": 1
+}

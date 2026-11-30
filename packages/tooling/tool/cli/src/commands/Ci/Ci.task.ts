@@ -21,6 +21,7 @@ import * as Str from "effect/String"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { packageFolders } from "../Laws/internal/ledger.ts"
 import {
   baseCandidates,
   ghWarning,
@@ -51,8 +52,27 @@ import { BaseCandidate, CacheSettings, RobotPin, SecurityReport } from "./Ci.sch
 import { CiGitHub, commentEdit, issueRef, labelQuery, newComment, newIssue } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
-/** Where the ledgers are, from the root: every one HEAD keeps is a file a base must hold. */
-const ledgersFolder = "packages/tooling/tool/cli/ledgers/"
+/** A committed ledger part, either at the root or under a folder to check against the workspaces. */
+const ledgerPart = /^(?:(.+)\/)?ledgers\/([^/]+\.json)$/
+
+/** The law names with at least one ledger part in a committed tree. */
+const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const packages = packageFolders(files)
+  return A.dedupe(
+    A.flatMap(files, (file) => {
+      const match = ledgerPart.exec(file)
+      const folder = match?.[1]
+      const name = match?.[2]
+      return name !== undefined && (folder === undefined || A.contains(packages, folder)) ? [name] : []
+    })
+  )
+}
+
+/** The paths in a commit, with a failed git lookup treated as a missing tree. */
+const treeFiles = (commit: string) =>
+  Repo.use((repo) => repo.run("git", ["ls-tree", "-r", "-z", "--name-only", commit])).pipe(
+    Effect.map((answer) => (answer.code === 0 ? A.filter(Str.split("\0")(answer.stdout), Str.isNonEmpty) : []))
+  )
 
 /** The defaults law's baseline, which a base must hold beside the ledgers. */
 const defaultsBaseline = "defaults-baseline.json"
@@ -86,20 +106,20 @@ const gitSays = Effect.fn("Ci.gitSays")(function* (
   )
 })
 
-/** Whether a commit is fetched and holds every one of `files`. */
+/** Whether a commit holds the defaults baseline and at least one part of each law's ledger. */
 const holdsAll = Effect.fn("Ci.holdsAll")(function* (input: {
   readonly commit: string
-  readonly files: ReadonlyArray<string>
+  readonly laws: ReadonlyArray<string>
 }): Effect.fn.Return<boolean, never, Repo> {
-  if (!(yield* gitSays(["cat-file", "-e", `${input.commit}^{commit}`]))) return false
-  for (const file of input.files) if (!(yield* gitSays(["cat-file", "-e", `${input.commit}:${file}`]))) return false
-  return true
+  const files = yield* treeFiles(input.commit).pipe(Effect.orElseSucceed(() => []))
+  const names = ledgerNames(files)
+  return A.contains(files, defaultsBaseline) && A.every(input.laws, (law) => A.contains(names, law))
 })
 
 /** What git answers of one candidate: whether it holds the ledgers, whether HEAD holds it, and where they meet. */
 const askedOf = Effect.fn("Ci.askedOf")(function* (input: {
   readonly commit: string
-  readonly files: ReadonlyArray<string>
+  readonly laws: ReadonlyArray<string>
 }): Effect.fn.Return<BaseCandidate, never, Repo> {
   const repo = yield* Repo
   const holds = yield* holdsAll(input)
@@ -109,7 +129,7 @@ const askedOf = Effect.fn("Ci.askedOf")(function* (input: {
     Effect.map((answer) => (answer.code === 0 ? O.some(Str.trim(answer.stdout)) : O.none<string>())),
     Effect.orElseSucceed(() => O.none<string>())
   )
-  const joined = O.isSome(met) && (yield* holdsAll({ commit: met.value, files: input.files })) ? met : O.none<string>()
+  const joined = O.isSome(met) && (yield* holdsAll({ commit: met.value, laws: input.laws })) ? met : O.none<string>()
   return BaseCandidate.make({ commit: input.commit, holds, ancestor, joined })
 })
 
@@ -124,7 +144,6 @@ export const ledgerBaseStep = Effect.fn("Ci.ledgerBase")(function* (): Effect.fn
   RepoError,
   Repo | Runner | CiGitHub
 > {
-  const repo = yield* Repo
   const runner = yield* Runner
   const github = yield* CiGitHub
   const branch = yield* setting("GITHUB_REF_NAME").pipe(Effect.orElseSucceed(() => ""))
@@ -139,11 +158,11 @@ export const ledgerBaseStep = Effect.fn("Ci.ledgerBase")(function* (): Effect.fn
         )
       )
     )
-  const listed = yield* repo.run("git", ["ls-tree", "--name-only", "HEAD", ledgersFolder])
-  const files = A.append(A.filter(Str.split("\n")(listed.stdout), Str.isNonEmpty), defaultsBaseline)
+  const files = yield* treeFiles("HEAD")
+  const laws = ledgerNames(files)
   const candidates = yield* Effect.forEach(
     baseCandidates({ branch, passed, before }),
-    (commit) => askedOf({ commit, files }),
+    (commit) => askedOf({ commit, laws }),
     { concurrency: 1 }
   )
   const base = ledgerBase(candidates)
