@@ -9,12 +9,17 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
+import * as FileSystem from "effect/FileSystem"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -74,13 +79,30 @@ const withVitest = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
 const ProcessIds = S.Tuple([S.Int, S.Int])
 
+/**
+ * The stand-in's two process ids, once it has renamed `ready.json` into its folder: the folder is watched, so the test
+ * waits on the file system's own event and not on a clock. The file is looked for once the watch is installed, so a
+ * rename made before then is read at once and one made after is an event.
+ */
 const waitForReady = Effect.fn("test.waitForReady")(function* (
   path: string
-): Effect.fn.Return<readonly [number, number], RepoError, Repo> {
+): Effect.fn.Return<readonly [number, number], RepoError | PlatformError.PlatformError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
-  if (yield* repo.exists(path)) return yield* repo.json(ProcessIds)(path)
-  yield* Effect.sleep("20 millis")
-  return yield* waitForReady(path)
+  const fs = yield* FileSystem.FileSystem
+  const there = repo.exists(path)
+  const installed = yield* Deferred.make<void>()
+  const appeared = yield* fs
+    .watch(repo.dirname(path), { onReady: () => Deferred.doneUnsafe(installed, Effect.void) })
+    .pipe(
+      Stream.mapEffect(() => there),
+      Stream.filter(identity),
+      Stream.runHead,
+      Effect.forkChild
+    )
+  yield* Deferred.await(installed)
+  if (yield* there) yield* Fiber.interrupt(appeared)
+  else yield* Fiber.join(appeared)
+  return yield* repo.json(ProcessIds)(path)
 })
 
 describe("the mutants' Vitest service", () => {
