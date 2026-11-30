@@ -22,7 +22,8 @@
     "./Chunk": "./src/Chunk.browser.ts",
     "./PageRuntime": "./src/PageRuntime.browser.ts",
     "./File": "./src/File.browser.ts",
-    "./Locks": "./src/Locks.browser.ts"
+    "./Locks": "./src/Locks.browser.ts",
+    "./TestWorld": "./test/TestWorld.fixture.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
