@@ -30,7 +30,7 @@ the lock (`test/Proving.test.ts`).
 | | Rules | How far each is known to hold |
 | --- | --- | --- |
 | The import's own (`Import`) | 29 | Proved for every state and every input, for each of its seven commands and for all four decisions |
-| The row's own (`Row`) | 6 | Proved, for both decisions that record on a row |
+| The row's own (`Row`) | 7 | Proved, for both decisions that record on a row |
 | An act on a group's own (`Group`) | 9 | Proved, for both decisions that record on a group |
 | The item's own (`Item`) | 12 | Proved for every state and every input, for each of its four commands |
 | An act on a row (`DecideRow`) | 26 | Proved |
@@ -44,7 +44,7 @@ the lock (`test/Proving.test.ts`).
 **A proved rule says what never happens.** It is proved from the code of `decide` and `evolve`, for every state the
 schemas and the invariants allow and every input, not sampled by a test.
 
-**No rule says that a valid act is taken.** A `decide` that refused everything would keep all 148. That an act is
+**No rule says that a valid act is taken.** A `decide` that refused everything would keep all 149. That an act is
 recorded, with the events it should record, is held by tests: the stories (`test/Review.story.test.ts`,
 `test/Group.story.test.ts` and `test/Item.story.test.ts`, 81 of them, one at least for each of the fifteen commands),
 and the property that drives the model with the review region's own presses

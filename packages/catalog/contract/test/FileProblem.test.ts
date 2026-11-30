@@ -1,110 +1,321 @@
 /**
- * A problem in the person's file is data, not a request error. The rule that would hurt if wrong: a server step that
- * stages a file answers 200 with a `StagingOutcome` holding either what it made or the `FileProblem`, so the screen
- * can say what is wrong and what to do; a 4xx would reach the screen as "This was not accepted". Sent through a real
- * HttpApi in memory, so the status and the body are what a browser gets.
+ * Upload routes return file problems as HTTP 200 data, while a malformed request receives a field-level HTTP 400.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertExitFailure, assertFailure } from "@effect/vitest/utils"
+import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
-import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
-import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
+import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServer from "effect/http/HttpServer"
 
+import { ImportsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
 import {
   FileProblem,
   fileProblem,
-  fileProblemTitles
+  fileProblemTitle
 } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-class Staged extends S.Opaque<Staged, { readonly brand: unique symbol }>()(S.Struct({ rows: S.Int })) {}
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { CurrentActor } from "@inventory/kernel/Actor"
+import { Identity } from "@inventory/kernel/Identity"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
+import { Member } from "@inventory/kernel/Member"
+import { DisplayName } from "@inventory/kernel/Text"
 
-class StagingApi extends HttpApi.make("staging").add(
-  HttpApiGroup.make("files").add(
-    HttpApiEndpoint.post("stage", "/stage", {
-      payload: S.Struct({ fileName: S.String.check(S.isMaxLength(200)), rows: S.Int }),
-      success: StagingOutcome(Staged)
-    })
-  )
-) {}
+const fileName = "items.csv"
+const id = ImportId.make("00000000-0000-4000-8000-000000000001")
+const actor = Member.make({
+  id: MemberId.make("00000000-0000-4000-8000-000000000002"),
+  name: DisplayName.make("Import tester"),
+  role: "editor",
+  organizationId: OrganizationId.make("00000000-0000-4000-8000-000000000003"),
+  organizationName: DisplayName.make("Test stockroom")
+})
 
-// A staging step as a handler writes one: the file's problem is `Result.fail`, never an error of the endpoint.
-const FilesLive = HttpApiBuilder.group(StagingApi, "files", (handlers) =>
-  handlers.handle("stage", ({ payload }) =>
-    Effect.succeed(
-      payload.rows === 0
-        ? Result.fail(fileProblem.noRows({ fileName: payload.fileName }))
-        : Result.succeed(Staged.make({ rows: payload.rows }))
-    )
-  )
+const testIdentity = Context.make(
+  Identity,
+  Identity.of((effect) => Effect.provideService(effect, CurrentActor, actor))
 )
 
-const send = (body: unknown) =>
+const UploadApi = HttpApi.make("uploadTest")
+  .add(ImportsApi)
+  .middleware(HttpApiMiddleware.ProblemDetails)
+  .annotate(HttpApi.PayloadParseOptions, { errors: "all" })
+
+const unexpected = () => Effect.die(Invariant.make({ message: "The upload test called an unrelated endpoint" }))
+const refusedFile = "long-headings.csv"
+const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
+  handlers
+    .handle("open", unexpected)
+    .handle("past", unexpected)
+    .handle("changes", unexpected)
+    .handle("beginUpload", ({ payload }) =>
+      Effect.succeed(
+        payload.head.fileName === refusedFile
+          ? Result.fail(fileProblem.tooLong({ fileName: refusedFile, part: "headings" }))
+          : Result.succeed({ id })
+      )
+    )
+    .handle("putChunk", () => Effect.succeed(Result.fail(fileProblem.noRows({ fileName }))))
+    .handle("finishUpload", () => Effect.succeed(Result.fail(fileProblem.noRows({ fileName }))))
+    .handle("discardUpload", unexpected)
+    .handle("get", unexpected)
+    .handle("table", unexpected)
+    .handle("match", unexpected)
+    .handle("suggest", unexpected)
+    .handle("decide", unexpected)
+    .handle("commit", unexpected)
+    .handle("takeBack", unexpected)
+    .handle("reopen", unexpected)
+    .handle("remove", unexpected)
+)
+
+class UploadTestError extends S.TaggedError<UploadTestError, { readonly brand: unique symbol }>()(
+  "UploadTestError",
+  {
+    operation: S.Literals(["handle request", "read JSON body", "dispose handler"]),
+    cause: S.Defect({ includeStack: true })
+  },
+  { description: "A rejected promise while exercising the upload routes" }
+) {}
+
+const uploadFailure = (operation: UploadTestError["operation"]) => (cause: unknown) =>
+  UploadTestError.make({ operation, cause })
+
+const acquireHandler = Effect.sync(() =>
+  UploadApi.pipe(
+    HttpApiBuilder.layer,
+    Layer.provide(ImportsLive),
+    Layer.provide(Layer.succeedContext(testIdentity)),
+    Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
+    Layer.provide(HttpServer.layerServices),
+    HttpRouter.toWebHandler
+  )
+).pipe(
+  Effect.map(({ handler, dispose }) => ({
+    handle: (request: Request) =>
+      Effect.tryPromise({ try: () => handler(request), catch: uploadFailure("handle request") }),
+    dispose: Effect.tryPromise({ try: dispose, catch: uploadFailure("dispose handler") })
+  }))
+)
+
+const sendWith = (acquire: typeof acquireHandler) => (request: Request) =>
   Effect.acquireUseRelease(
-    Effect.sync(() =>
-      StagingApi.pipe(
-        HttpApiBuilder.layer,
-        Layer.provide(FilesLive),
-        Layer.provide(HttpServer.layerServices),
-        HttpRouter.toWebHandler
-      )
-    ),
-    Effect.fnUntraced(function* ({
-      handler
-    }): Effect.fn.Return<{ readonly status: number; readonly json: unknown }, S.SchemaError> {
-      const text = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(body)
-      const response = yield* Effect.promise(() =>
-        handler(
-          new Request("http://localhost/stage", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: text
-          })
-        )
-      )
-      const json: unknown = yield* Effect.promise(() => response.json())
+    acquire,
+    Effect.fnUntraced(function* ({ handle }): Effect.fn.Return<{ status: number; json: unknown }, UploadTestError> {
+      const response = yield* handle(request)
+      const json: unknown = yield* Effect.tryPromise({
+        try: () => response.json(),
+        catch: uploadFailure("read JSON body")
+      })
       return { status: response.status, json }
     }),
-    ({ dispose }) => Effect.promise(() => dispose())
+    ({ dispose }) => dispose
   )
 
-describe("a file that cannot be staged", () => {
+const send = sendWith(acquireHandler)
+
+const JsonText = S.fromJsonString(S.Unknown)
+const uploadUrl = "http://localhost/imports/uploads"
+
+describe("the published upload routes", () => {
   it.effect(
-    "is answered with 200 and its problem as data, and a file that can with what was made",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      // The body is the outcome as the wire carries it: each value built with its constructor, then encoded as JSON.
-      const wire = S.encodeEffect(S.toCodecJson(StagingOutcome(Staged)))
-      const empty = yield* send({ fileName: "items.csv", rows: 0 })
+    "encode a successful start and staging problems as HTTP 200, and reject too few pieces",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | UploadTestError> {
+      const start = yield* S.encodeEffect(UploadStart)(
+        UploadStart.make({
+          key: UploadKey.make("items-upload"),
+          head: UploadHead.make({
+            fileName,
+            kind: "csv",
+            sheet: O.none(),
+            headerRowNumber: 1,
+            columns: [StagedColumn.make({ index: 0, letter: "A", label: "SKU" })],
+            notes: []
+          }),
+          rowCount: 501,
+          chunkCount: 2
+        })
+      )
+      const headers = { "content-type": "application/json" }
+      const startBody = yield* S.encodeEffect(JsonText)(start)
+      const started = yield* send(new Request(uploadUrl, { method: "POST", headers, body: startBody }))
+      expect(started.status).toBe(200)
+      expect(started.json).toHaveProperty("_tag", "Success")
+      expect(started.json).toHaveProperty("success", { id })
+
+      const refusalBody = yield* S.encodeEffect(JsonText)({
+        ...start,
+        head: { ...start.head, fileName: refusedFile }
+      })
+      const refused = yield* send(new Request(uploadUrl, { method: "POST", headers, body: refusalBody }))
+      expect(refused.status).toBe(200)
+      const expected = yield* S.decodeEffect(JsonText)(
+        String.raw`{"_tag":"Failure","failure":{"_tag":"FileProblem","kind":"tooLarge","fileName":"${refusedFile}","problem":"\"long-headings.csv\" has notes or headings too long to store.","todo":"Shorten the column names and choose it again."}}`
+      )
+      expect(refused.json).toEqual(expected)
+
+      const chunk = yield* S.encodeEffect(UploadChunk)(
+        UploadChunk.make({ seq: 0, rows: [StagedRow.make({ rowNumber: 2, cells: [] })] })
+      )
+      const chunkBody = yield* S.encodeEffect(JsonText)(chunk)
       const problem = FileProblem.make({
         kind: "empty",
-        fileName: "items.csv",
+        fileName,
         problem: '"items.csv" has column names but no rows under them.',
         todo: "Choose the file that holds the rows to import."
       })
-      expect(empty).toEqual({ status: 200, json: yield* wire(Result.fail(problem)) })
-      const made = yield* send({ fileName: "items.csv", rows: 12 })
-      expect(made).toEqual({ status: 200, json: yield* wire(Result.succeed(Staged.make({ rows: 12 }))) })
+      const put = yield* send(new Request(`${uploadUrl}/${id}/chunks`, { method: "PUT", headers, body: chunkBody }))
+      const finish = yield* send(new Request(`${uploadUrl}/${id}/finish`, { method: "POST" }))
+      for (const response of [put, finish]) {
+        expect(response.status).toBe(200)
+        expect(response.json).toHaveProperty("_tag", "Failure")
+        expect(response.json).toHaveProperty("failure", problem)
+      }
+
+      const invalidBody = yield* S.encodeEffect(JsonText)({ ...start, chunkCount: 1 })
+      const invalid = yield* send(new Request(uploadUrl, { method: "POST", headers, body: invalidBody }))
+      expect(invalid.status).toBe(400)
+      expect(invalid.json).toMatchObject({
+        errors: [
+          {
+            path: ["payload", "chunkCount"],
+            message: "1 pieces cannot carry 501 rows: each carries one row at least and 500 at most"
+          }
+        ]
+      })
     })
   )
 
   it.effect(
-    "reads back as the same problem, with a heading for each kind",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const outcome = StagingOutcome(Staged)
-      const problem = fileProblem.tooManyRows({ fileName: "stock.xlsx", rows: 60_000, limit: 50_000 })
-      const encoded = yield* S.encodeEffect(S.toCodecJson(outcome))(Result.fail(problem))
-      const decoded = yield* S.decodeEffect(S.toCodecJson(outcome))(encoded)
-      expect(Result.isFailure(decoded) && S.is(FileProblem)(decoded.failure)).toBe(true)
-      expect(decoded).toEqual(Result.fail(problem))
-      expect(fileProblemTitles[problem.kind]).toBe("This file is too large")
+    "identifies a rejected JSON read and still disposes the handler",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const disposed = yield* Ref.make(false)
+      const response = new Response("not JSON")
+      const sendBroken = sendWith(
+        Effect.succeed({
+          handle: () => Effect.succeed(response),
+          dispose: Ref.set(disposed, true)
+        })
+      )
+      const result = yield* Effect.result(sendBroken(new Request(uploadUrl)))
+      expect(Result.isFailure(result)).toBe(true)
+      expect(result).toHaveProperty("failure.operation", "read JSON body")
+      expect(result).toHaveProperty("failure.cause", expect.any(SyntaxError))
+      const didDispose = yield* Ref.get(disposed)
+      expect(didDispose).toBe(true)
     })
   )
+
+  it.effect(
+    "returns a disposal failure after reading a successful response",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const failure = uploadFailure("dispose handler")("Disposal rejected")
+      const sendBroken = sendWith(
+        Effect.succeed({
+          handle: () => Effect.succeed(new Response("{}")),
+          dispose: Effect.fail(failure)
+        })
+      )
+      const exit = yield* Effect.exit(sendBroken(new Request(uploadUrl)))
+      assertExitFailure(exit, Cause.fail(failure))
+    })
+  )
+})
+
+describe("a file problem", () => {
+  it.effect(
+    "reads back as the same problem",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const outcome = ImportId.pipe(StagingOutcome, S.toCodecJson)
+      const problem = fileProblem.tooManyRows({ fileName: "stock.xlsx", rows: 60_000, limit: 50_000 })
+      const encoded = yield* S.encodeEffect(outcome)(Result.fail(problem))
+      const decoded = yield* S.decodeEffect(outcome)(encoded)
+      assertFailure(decoded, problem)
+      expect(S.is(FileProblem)(decoded.failure)).toBe(true)
+    })
+  )
+
+  it("gives each kind its heading, using the screen's noun for an empty file", () => {
+    expect(fileProblemTitle("empty", "items")).toBe("This file has no items")
+    expect(fileProblemTitle("empty", "invoices")).toBe("This file has no invoices")
+    expect(fileProblemTitle("wrongType", "items")).toBe("This file is not a spreadsheet")
+    expect(fileProblemTitle("noHeaderRow", "items")).toBe("No column names found")
+    expect(fileProblemTitle("tooLarge", "items")).toBe("This file is too large")
+    expect(fileProblemTitle("unreadable", "items")).toBe("This file could not be read")
+    expect(fileProblemTitle("incomplete", "items")).toBe("The file did not arrive whole")
+  })
+
+  it("reports 201 columns and tells the person which columns to delete", () => {
+    const problem = fileProblem.tooManyColumns({ fileName, columns: 201 })
+    expect(problem).toEqual(
+      FileProblem.make({
+        kind: "tooLarge",
+        fileName,
+        problem: '"items.csv" has 201 columns.',
+        todo: "Delete the ones that are not about items and choose it again."
+      })
+    )
+  })
+
+  it("tells the person which content to shorten and how to retry an incomplete upload", () => {
+    for (const [problem, kind, title, text, todo] of [
+      [
+        fileProblem.tooLong({ fileName, part: "cells" }),
+        "tooLarge",
+        "This file is too large",
+        '"items.csv" has cells too long to store.',
+        "Shorten the longest descriptions and choose it again."
+      ],
+      [
+        fileProblem.tooLong({ fileName, part: "headings" }),
+        "tooLarge",
+        "This file is too large",
+        '"items.csv" has notes or headings too long to store.',
+        "Shorten the column names and choose it again."
+      ],
+      [
+        fileProblem.incomplete({ fileName, how: "missing" }),
+        "incomplete",
+        "The file did not arrive whole",
+        'Part of "items.csv" did not reach the server.',
+        "Choose the file again."
+      ],
+      [
+        fileProblem.incomplete({ fileName, how: "order" }),
+        "incomplete",
+        "The file did not arrive whole",
+        'The rows of "items.csv" arrived out of order.',
+        "Choose the file again."
+      ],
+      [
+        fileProblem.incomplete({ fileName, how: "unsent" }),
+        "incomplete",
+        "The file did not arrive whole",
+        '"items.csv" could not be sent.',
+        "Choose the file again."
+      ]
+    ] as const) {
+      expect(problem).toMatchObject({ kind, fileName, problem: text, todo })
+      expect(fileProblemTitle(problem.kind, "items")).toBe(title)
+    }
+  })
 })

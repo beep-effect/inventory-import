@@ -68,5 +68,5 @@ export const placeLeftOut = (wasKept: boolean): RowPlace => PlaceLeftOut.make({ 
 export const isLeftOut = (decision: { readonly place: RowPlace }): boolean => RowPlace.guards.leftOut(decision.place)
 
 /** True when the person kept the row over its rivals, whether or not they then left it out (the stored `kept` flag). */
-export const hasKeep = (decision: { readonly place: RowPlace }): boolean =>
-  RowPlace.guards.kept(decision.place) || (RowPlace.guards.leftOut(decision.place) && decision.place.wasKept)
+export const hasKeep = ({ place }: S.Struct.Encoded<{ readonly place: typeof RowPlace }>): boolean =>
+  place.kind === "kept" || (place.kind === "leftOut" && place.wasKept)

@@ -36,6 +36,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import type { DraftRowsState } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
@@ -72,7 +73,6 @@ import type { NoLongerThere } from "@inventory/catalog-domain/Review/commands/De
 import type { PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 
-import { CatalogApi } from "../src/Catalog.api.ts"
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
 import { ImportActs } from "../src/Draft/ImportActs.stream.ts"

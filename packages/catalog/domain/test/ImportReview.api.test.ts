@@ -22,7 +22,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import type * as RpcClientError from "effect/rpc/RpcClientError"
+import type { RpcClientError } from "effect/rpc/RpcClientError"
 
 import type { QueryError } from "@alchemy.run/domain/Api"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
@@ -36,7 +36,10 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { DraftRowsMemoryShape } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftRowsMemory, DraftStoreMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftCompared, DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
@@ -55,20 +58,18 @@ import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportSta
 import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { ColumnsText } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import type { GroupedSince } from "@inventory/catalog-domain/Review/Review.rejection"
-import type { UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
+import type { GroupedSince, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
 import type { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
-import type { DecidedSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
-import type { NoLongerThere } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
-import type { PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import type {
+  DecidedSince,
+  NoLongerThere,
+  PutBackSince
+} from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
-import type { Session } from "../src/Actor/Session.middleware.ts"
-import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
-import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import type { ImportReview } from "../src/Draft/ImportReview.query.ts"
 import { ReviewProgress } from "../src/Draft/ImportReview.query.ts"
 import { columnsByHeading, skuInA, uomUnit, uomUnitTagsNone } from "./columnTexts.ts"
@@ -579,7 +580,7 @@ describe("ImportReview, who may read it", () => {
     "another organization's member, an import never staged, and a member removed since read the same",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError,
+      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError,
       Scope.Scope
     > {
       const { asAna, clientsAs, remove, receipt } = yield* staged
@@ -598,7 +599,7 @@ describe("ImportReview, who may read it", () => {
     "nobody signed in is refused before the import is looked at",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError,
+      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError,
       Scope.Scope
     > {
       const { clientsAs } = yield* staged

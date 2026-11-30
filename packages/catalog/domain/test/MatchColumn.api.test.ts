@@ -16,27 +16,28 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import type * as Scope from "effect/Scope"
+import type { Scope } from "effect/Scope"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
-import type { GroupedSince } from "@inventory/catalog-domain/Review/Review.rejection"
-import type { UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
-import type { DecidedSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
-import type { NoLongerThere } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
-import type { PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import type { GroupedSince, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
+import type {
+  DecidedSince,
+  NoLongerThere,
+  PutBackSince
+} from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 
-import type { Session } from "../src/Actor/Session.middleware.ts"
-import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
-import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { columnsByHand, columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { CatalogHandlersAnyone, sessionAs } from "./session.ts"
@@ -108,7 +109,7 @@ describe("A column's match, through CatalogMemberApi", () => {
       | ConfirmedSince
       | MatchedSince
       | StatusReadError,
-      Scope.Scope
+      Scope
     > {
       const { asAna, asBen, commits, status } = yield* staged
       yield* asAna.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 }, { consistency: "strong" })
@@ -148,7 +149,7 @@ describe("A column's match, through CatalogMemberApi", () => {
           readonly commits: readonly { readonly stream: string; readonly version: number }[]
         }
       | StatusReadError,
-      Scope.Scope
+      Scope
     > {
       const { asAna, asBen, commits, status } = yield* staged
       yield* asAna.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 }, { consistency: "strong" })
@@ -181,7 +182,7 @@ describe("A column's match, through CatalogMemberApi", () => {
       | ConfirmedSince
       | MatchedSince
       | StatusReadError,
-      Scope.Scope
+      Scope
     > {
       const { asAna, commits, status } = yield* staged
       yield* asAna.MatchColumn(
@@ -212,7 +213,7 @@ describe("A column's match, through CatalogMemberApi", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       AlreadyStaged | ConsistencyTimeout | NotOpen | ConfirmedSince | MatchedSince | StatusReadError,
-      Scope.Scope
+      Scope
     > {
       const { asAna, commits, status } = yield* staged
       const recorded = commits()

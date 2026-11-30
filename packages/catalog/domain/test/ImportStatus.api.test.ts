@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import type * as Cause from "effect/Cause"
+import type { NoSuchElementError } from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -24,7 +24,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
-import type * as RpcClientError from "effect/rpc/RpcClientError"
+import type { RpcClientError } from "effect/rpc/RpcClientError"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import type { ClientOf, QueryError, Servable } from "@alchemy.run/domain/Api"
@@ -32,7 +32,10 @@ import * as Read from "@alchemy.run/domain/Read"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -40,6 +43,7 @@ import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import type { CountsDoNotAddUp } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
@@ -57,12 +61,8 @@ import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
-import type { Session } from "../src/Actor/Session.middleware.ts"
-import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
-import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
 import type { MySteps } from "../src/Draft/MySteps.query.ts"
-import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
 import { columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { noSession, sessionAs } from "./session.ts"
@@ -196,7 +196,7 @@ describe("ImportActs, read in process through Session", () => {
       | NotOpen
       | ConfirmedSince
       | MatchedSince
-      | RpcClientError.RpcClientError,
+      | RpcClientError,
       Scope.Scope
     > {
       const { clientsAs, draftsApplied, remove } = yield* hosted
@@ -255,8 +255,8 @@ describe("ImportActs, read in process through Session", () => {
       | NotOpen
       | ConfirmedSince
       | MatchedSince
-      | RpcClientError.RpcClientError
-      | Cause.NoSuchElementError,
+      | RpcClientError
+      | NoSuchElementError,
       Scope.Scope
     > {
       const { clientsAs, asAna, draftsApplied, receipts, remove } = yield* stagedAndMatched
@@ -497,7 +497,7 @@ describe("ImportStatus, read in process through Session", () => {
       | NotOpen
       | ConfirmedSince
       | MatchedSince
-      | RpcClientError.RpcClientError,
+      | RpcClientError,
       Scope.Scope
     > {
       const { clientsAs } = yield* stagedAndMatched
@@ -526,7 +526,7 @@ describe("ImportStatus, read in process through Session", () => {
       | NotOpen
       | ConfirmedSince
       | MatchedSince
-      | RpcClientError.RpcClientError,
+      | RpcClientError,
       Scope.Scope
     > {
       const { clientsAs, asAna, receipts } = yield* stagedAndMatched
