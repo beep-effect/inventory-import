@@ -110,6 +110,11 @@ export const UploadState = S.TaggedUnion({
   Cancelling: { fileName: S.String, uploadId: S.OptionFromNullOr(ImportId) },
   /** The file itself cannot be staged, found by the reader or by the server: what is wrong and what to do. */
   Refused: { problem: FileProblem },
+  /**
+   * A chunk of the reader's code did not load: the page is older than the server (a deploy). The screen says so with a
+   * Reload button, and the chosen file is kept to continue after the reload.
+   */
+  Outdated: { fileName: S.String },
   /** Something that is not the file stopped it (the network, the server, the browser): the sentence says what to do. */
   Failed: {
     fileName: S.String,
@@ -169,6 +174,13 @@ export declare namespace UploadState {
       readonly problem: FileProblem.Encoded
     }
   }
+  export type Outdated = Extract<UploadState, { readonly _tag: "Outdated" }>
+  export namespace Outdated {
+    export interface Encoded {
+      readonly _tag: "Outdated"
+      readonly fileName: string
+    }
+  }
   export type Failed = Extract<UploadState, { readonly _tag: "Failed" }>
   export namespace Failed {
     export interface Encoded {
@@ -185,6 +197,7 @@ export declare namespace UploadState {
     | Preparing.Encoded
     | Cancelling.Encoded
     | Refused.Encoded
+    | Outdated.Encoded
     | Failed.Encoded
 }
 
@@ -236,11 +249,13 @@ export const fileNameOf: (state: UploadState) => string = UploadState.match({
   Saving: (state) => state.fileName,
   Preparing: (state) => state.fileName,
   Cancelling: (state) => state.fileName,
+  Outdated: (state) => state.fileName,
   Failed: (state) => state.fileName
 })
 
 /** True while Cancel still stops something: the file is being read or its rows saved. */
 export const isStoppable = UploadState.isAnyOf(["Reading", "Saving"])
 
-/** True from the moment a file is chosen until its upload has ended: arrived, cancelled, failed or refused. */
-export const isBusy = (state: UploadState): boolean => !UploadState.isAnyOf(["Idle", "Failed", "Refused"])(state)
+/** True from the moment a file is chosen until its upload has ended: arrived, cancelled, failed, refused or outdated. */
+export const isBusy = (state: UploadState): boolean =>
+  !UploadState.isAnyOf(["Idle", "Failed", "Refused", "Outdated"])(state)

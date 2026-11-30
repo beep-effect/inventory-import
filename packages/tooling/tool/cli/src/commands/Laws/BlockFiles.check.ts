@@ -77,7 +77,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -247,7 +247,10 @@ export const blockFilesSentence: (finding: BlockFilesFinding) => Line = BlockFil
 })
 
 /** A count and its noun, one or many. */
-const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
+const plural: {
+  (one: string, many: string): (count: number) => string
+  (count: number, one: string, many: string): string
+} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
 
 /** The registry's kinds that name a block of a model, each with what declares it as a reader writes it. */
 const blocks: Readonly<Record<string, string>> = R.getSomes(R.map(kinds, (kind) => kind.block))
@@ -334,7 +337,10 @@ const extensionOf = (file: string): string =>
     { onNone: () => "ts", onSome: identity }
   )
 
-const has = (blocks: ReadonlyArray<BlockAt>, kind: string): boolean => A.some(blocks, (block) => block.kind === kind)
+const has: {
+  (kind: string): (blocks: ReadonlyArray<BlockAt>) => boolean
+  (blocks: ReadonlyArray<BlockAt>, kind: string): boolean
+} = dual(2, (blocks: ReadonlyArray<BlockAt>, kind: string): boolean => A.some(blocks, (block) => block.kind === kind))
 
 /** What declares a kind, as a reader writes it. */
 const declarerOf = (kind: string): string =>
@@ -350,31 +356,45 @@ const homeOf = (kind: string): O.Option<string> => (R.has(blocks, kind) ? O.some
  * Whether a model's block may sit in a file with this ending: under an ending that keeps it, beside the block the
  * ending names when the file declares it, or a port under none.
  */
-const keptBy = (ending: O.Option<string>, kind: string, blocks: ReadonlyArray<BlockAt>): boolean => {
+const keptBy: {
+  (ending: O.Option<string>, kind: string): (blocks: ReadonlyArray<BlockAt>) => boolean
+  (blocks: ReadonlyArray<BlockAt>, ending: O.Option<string>, kind: string): boolean
+} = dual(3, (blocks: ReadonlyArray<BlockAt>, ending: O.Option<string>, kind: string): boolean => {
   const kinds = O.flatMap(ending, (word) => R.get(holds, word))
   const besideOwn = O.exists(
     ending,
     (word) => has(blocks, word) && O.exists(R.get(besideItsOwn, word), (beside) => A.contains(beside, kind))
   )
   return kind === "port" ? O.isNone(kinds) : besideOwn || O.exists(kinds, (held) => A.contains(held, kind))
-}
+})
 
 /** The block's own name, or the file's when it gave none. */
-const nameOf = (file: string, block: BlockAt): string =>
+const nameOf: {
+  (block: BlockAt): (file: string) => string
+  (file: string, block: BlockAt): string
+} = dual(2, (file: string, block: BlockAt): string =>
   O.match(block.name, { onNone: () => stemOf(file), onSome: identity })
+)
 
 /**
  * The stem of the file a block moves to: its tag when its kind's file is named for one (an event's, a command's), and
  * its own name otherwise.
  */
-const stemFor = (file: string, block: BlockAt): string =>
+const stemFor: {
+  (block: BlockAt): (file: string) => string
+  (file: string, block: BlockAt): string
+} = dual(2, (file: string, block: BlockAt): string =>
   R.has(roles, block.kind) ? O.getOrElse(block.tag, () => nameOf(file, block)) : nameOf(file, block)
+)
 
 /**
  * Where a block's own file goes from the file that holds it now, as a refusal says it: beside it, or in the folder its
  * kind takes (decision 25a), reached from a file that sits in another kind's folder by `../`.
  */
-const placeFor = (file: string, stem: string, word: string, extension: string): string => {
+const placeFor: {
+  (stem: string, word: string, extension: string): (file: string) => string
+  (file: string, stem: string, word: string, extension: string): string
+} = dual(4, (file: string, stem: string, word: string, extension: string): string => {
   const name = `${stem}.${word}.${extension}`
   const here = pipe(
     Str.split("/")(file),
@@ -388,34 +408,52 @@ const placeFor = (file: string, stem: string, word: string, extension: string): 
     onSome: (folder) =>
       here === folder ? `${name}, beside this file` : inAKindsFolder ? `../${folder}/${name}` : `${folder}/${name}`
   })
-}
+})
 
 /** What a file whose reserved ending is taken by something else is renamed to: a port's ending, or a payload's. */
-const freed = (file: string, blocks: ReadonlyArray<BlockAt>): string => {
+const freed: {
+  (blocks: ReadonlyArray<BlockAt>): (file: string) => string
+  (file: string, blocks: ReadonlyArray<BlockAt>): string
+} = dual(2, (file: string, blocks: ReadonlyArray<BlockAt>): string => {
   const extension = extensionOf(file)
   return has(blocks, "port")
     ? `rename it to ${stemOf(file)}.port.${extension} (a hand-written Context.Service port)`
     : `rename it to ${stemOf(file)}.payload.${extension} (a payload schema), or ${stemOf(file)}.port.${extension} if it is a hand-written Context.Service port`
-}
+})
 
 /**
  * The ending a file is renamed to: when every block it holds is of one kind, all of them out of place, none of them
  * the kind its own ending names, and it holds no other code. Otherwise each block moves to a file beside it.
  */
-const renameTo = (
-  ending: O.Option<string>,
-  blocks: ReadonlyArray<BlockAt>,
-  misplaced: ReadonlyArray<BlockAt>,
-  alone: boolean
-): O.Option<string> =>
-  O.filter(
-    O.flatMap(A.head(misplaced), (block) => homeOf(block.kind)),
-    () =>
-      alone &&
-      misplaced.length === blocks.length &&
-      A.dedupe(A.map(blocks, (block) => block.kind)).length === 1 &&
-      !O.exists(ending, (word) => has(blocks, word))
-  )
+const renameTo: {
+  (
+    ending: O.Option<string>,
+    blocks: ReadonlyArray<BlockAt>,
+    alone: boolean
+  ): (misplaced: ReadonlyArray<BlockAt>) => O.Option<string>
+  (
+    misplaced: ReadonlyArray<BlockAt>,
+    ending: O.Option<string>,
+    blocks: ReadonlyArray<BlockAt>,
+    alone: boolean
+  ): O.Option<string>
+} = dual(
+  4,
+  (
+    misplaced: ReadonlyArray<BlockAt>,
+    ending: O.Option<string>,
+    blocks: ReadonlyArray<BlockAt>,
+    alone: boolean
+  ): O.Option<string> =>
+    O.filter(
+      O.flatMap(A.head(misplaced), (block) => homeOf(block.kind)),
+      () =>
+        alone &&
+        misplaced.length === blocks.length &&
+        A.dedupe(A.map(blocks, (block) => block.kind)).length === 1 &&
+        !O.exists(ending, (word) => has(blocks, word))
+    )
+)
 
 /** The package of a context that holds a kind, as a refusal names it: "the domain", "the contract, the domain or the web". */
 const holders = (heldBy: ReadonlyArray<Layer>): string =>
@@ -441,7 +479,10 @@ const a = (layer: Layer): string =>
           : `a ${layer}`
 
 /** What the registry refuses of a file's ending in its layer, when it refuses anything. */
-const unkind = (file: string, layer: Layer): O.Option<BlockFilesFinding> => {
+const unkind: {
+  (file: string): (layer: Layer) => O.Option<BlockFilesFinding>
+  (layer: Layer, file: string): O.Option<BlockFilesFinding>
+} = dual(2, (layer: Layer, file: string): O.Option<BlockFilesFinding> => {
   const extension = extensionOf(file)
   const refused = (says: string, write: string): O.Option<BlockFilesFinding> =>
     O.some(BlockFilesFinding.cases.Unkind.make({ file, says, write }))
@@ -472,14 +513,17 @@ const unkind = (file: string, layer: Layer): O.Option<BlockFilesFinding> => {
       )
     }
   })
-}
+})
 
 /**
  * What decision 2 asks of a file whose ending is an event's or a command's and which declares one: the block's tag is
  * the file's stem, the block is exported as `Event` or `Command`, and a model's file exports `evolve` or `decide`
  * beside it. A contract's command has no `decide`: what decides it is in the model.
  */
-const shaped = (file: string, read: BlocksRead, inModel: boolean): ReadonlyArray<BlockFilesFinding> => {
+const shaped: {
+  (read: BlocksRead, inModel: boolean): (file: string) => ReadonlyArray<BlockFilesFinding>
+  (file: string, read: BlocksRead, inModel: boolean): ReadonlyArray<BlockFilesFinding>
+} = dual(3, (file: string, read: BlocksRead, inModel: boolean): ReadonlyArray<BlockFilesFinding> => {
   const stem = stemOf(file)
   const extension = extensionOf(file)
   return O.match(
@@ -529,35 +573,41 @@ const shaped = (file: string, read: BlocksRead, inModel: boolean): ReadonlyArray
       }
     }
   )
-}
+})
 
 /**
  * An import that picks `Event` or `Command` out of an event's or a command's file, which nine files answer to. In a
  * model's test `evolve` and `decide` are refused the same way (decision 25f): `tests` says the file is one.
  */
-const pickedByName = (file: string, read: BlocksRead, tests = false): ReadonlyArray<BlockFilesFinding> =>
-  A.flatMap(read.picked, (pick) =>
-    O.match(
-      O.filter(endingOf(pick.from), (ending) =>
-        O.exists(
-          R.get(roles, ending),
-          (role) => role.block === pick.imported || (tests && role.beside === pick.imported)
-        )
-      ),
-      {
-        onNone: () => A.empty<BlockFilesFinding>(),
-        onSome: () =>
-          A.of<BlockFilesFinding>(
-            BlockFilesFinding.cases.Unshaped.make({
-              file,
-              line: pick.line,
-              says: `imports ${pick.imported} by name from ${pick.from}`,
-              write: `import the file whole, \`import * as ${stemOf(pick.from)} from "${pick.from}"\`, and write ${stemOf(pick.from)}.${pick.imported}`
-            })
+const pickedByName: {
+  (read: BlocksRead, options: { readonly tests?: boolean }): (file: string) => ReadonlyArray<BlockFilesFinding>
+  (file: string, read: BlocksRead, options: { readonly tests?: boolean }): ReadonlyArray<BlockFilesFinding>
+} = dual(
+  3,
+  (file: string, read: BlocksRead, { tests = false }: { readonly tests?: boolean }): ReadonlyArray<BlockFilesFinding> =>
+    A.flatMap(read.picked, (pick) =>
+      O.match(
+        O.filter(endingOf(pick.from), (ending) =>
+          O.exists(
+            R.get(roles, ending),
+            (role) => role.block === pick.imported || (tests && role.beside === pick.imported)
           )
-      }
+        ),
+        {
+          onNone: () => A.empty<BlockFilesFinding>(),
+          onSome: () =>
+            A.of<BlockFilesFinding>(
+              BlockFilesFinding.cases.Unshaped.make({
+                file,
+                line: pick.line,
+                says: `imports ${pick.imported} by name from ${pick.from}`,
+                write: `import the file whole, \`import * as ${stemOf(pick.from)} from "${pick.from}"\`, and write ${stemOf(pick.from)}.${pick.imported}`
+              })
+            )
+        }
+      )
     )
-  )
+)
 
 /** The endings whose file is named for the one thing it declares: a value and an id (decisions 22 and 23c). */
 const namedForIt: ReadonlyArray<string> = ["value", "id"]
@@ -566,7 +616,10 @@ const namedForIt: ReadonlyArray<string> = ["value", "id"]
  * What decision 25a asks of a package's folders: a module's files of a kind that takes a folder sit in a folder named
  * for the kind, whatever their count, with the union that joins them.
  */
-const foldered = (files: ReadonlyArray<string>, folderOf: (file: string) => string): ReadonlyArray<BlockFilesFinding> =>
+const foldered: {
+  (folderOf: (file: string) => string): (files: ReadonlyArray<string>) => ReadonlyArray<BlockFilesFinding>
+  (files: ReadonlyArray<string>, folderOf: (file: string) => string): ReadonlyArray<BlockFilesFinding>
+} = dual(2, (files: ReadonlyArray<string>, folderOf: (file: string) => string): ReadonlyArray<BlockFilesFinding> =>
   A.flatMap(R.toEntries(folders), ([ending, folder]) => {
     const ofKind = A.filter(files, (file) => O.contains(endingOf(file), ending))
     const dirs = A.sort(A.dedupe(A.map(ofKind, folderOf)), Order.String)
@@ -583,12 +636,16 @@ const foldered = (files: ReadonlyArray<string>, folderOf: (file: string) => stri
           ]
     })
   })
+)
 
 /**
  * What decisions 22 and 23c ask of a domain's or a contract's `.value.ts` and `.id.ts`: the file exports the name it
  * is named for, and an id's file exports no second name written as a schema's is, with a capital.
  */
-const named = (file: string, exported: ReadonlyArray<string>): ReadonlyArray<BlockFilesFinding> =>
+const named: {
+  (exported: ReadonlyArray<string>): (file: string) => ReadonlyArray<BlockFilesFinding>
+  (file: string, exported: ReadonlyArray<string>): ReadonlyArray<BlockFilesFinding>
+} = dual(2, (file: string, exported: ReadonlyArray<string>): ReadonlyArray<BlockFilesFinding> =>
   O.match(
     O.filter(endingOf(file), (ending) => A.contains(namedForIt, ending)),
     {
@@ -620,6 +677,7 @@ const named = (file: string, exported: ReadonlyArray<string>): ReadonlyArray<Blo
       }
     }
   )
+)
 
 /** What one package's files show the law, read once: the package's one file that declares a model, when it has one. */
 interface Package {
@@ -627,12 +685,10 @@ interface Package {
 }
 
 /** Where a block with no file of its own (an event, a relation) or one of its kind (a rejection) goes in a model. */
-const besideInModel = (
-  file: string,
-  block: BlockAt,
-  blocks: ReadonlyArray<BlockAt>,
-  pkg: Package
-): O.Option<string> => {
+const besideInModel: {
+  (block: BlockAt, blocks: ReadonlyArray<BlockAt>, pkg: Package): (file: string) => O.Option<string>
+  (file: string, block: BlockAt, blocks: ReadonlyArray<BlockAt>, pkg: Package): O.Option<string>
+} = dual(4, (file: string, block: BlockAt, blocks: ReadonlyArray<BlockAt>, pkg: Package): O.Option<string> => {
   const extension = extensionOf(file)
   const commands = A.filter(blocks, (other) => other.kind === "command")
   const withItsCommand = O.map(
@@ -652,61 +708,74 @@ const besideInModel = (
             })
           )
         : O.none()
-}
+})
 
 /** The findings of one model file. */
-const inModel = (
-  file: string,
-  read: { readonly found: ReadonlyArray<BlockAt>; readonly alone: boolean },
-  pkg: Package
-): ReadonlyArray<BlockFilesFinding> => {
-  const blocks = read.found
-  const ending = endingOf(file)
-  const extension = extensionOf(file)
-  const named = O.filter(ending, (word) => R.has(alone, word))
-  const own = O.exists(named, (word) => has(blocks, word))
-  const misplaced = A.filter(blocks, (block) => !keptBy(ending, block.kind, blocks))
-  const renamedTo = renameTo(ending, blocks, misplaced, read.alone)
-  const moved = A.map(misplaced, (block) => {
-    const name = nameOf(file, block)
-    return BlockFilesFinding.cases.Misplaced.make({
-      file,
-      line: block.line,
-      name,
-      block: declarerOf(block.kind),
-      write: O.match(renamedTo, {
-        onSome: (word) =>
-          `rename the file to ${R.has(roles, word) ? stemFor(file, block) : stemOf(file)}.${word}.${extension}`,
-        onNone: () =>
-          O.match(besideInModel(file, block, blocks, pkg), {
-            onSome: identity,
-            onNone: () =>
-              O.match(homeOf(block.kind), {
-                onSome: (word) => `move it to ${placeFor(file, stemFor(file, block), word, extension)}`,
-                onNone: () => "move it out"
-              })
-          })
+const inModel: {
+  (
+    read: { readonly found: ReadonlyArray<BlockAt>; readonly alone: boolean },
+    pkg: Package
+  ): (file: string) => ReadonlyArray<BlockFilesFinding>
+  (
+    file: string,
+    read: { readonly found: ReadonlyArray<BlockAt>; readonly alone: boolean },
+    pkg: Package
+  ): ReadonlyArray<BlockFilesFinding>
+} = dual(
+  3,
+  (
+    file: string,
+    read: { readonly found: ReadonlyArray<BlockAt>; readonly alone: boolean },
+    pkg: Package
+  ): ReadonlyArray<BlockFilesFinding> => {
+    const blocks = read.found
+    const ending = endingOf(file)
+    const extension = extensionOf(file)
+    const named = O.filter(ending, (word) => R.has(alone, word))
+    const own = O.exists(named, (word) => has(blocks, word))
+    const misplaced = A.filter(blocks, (block) => !keptBy(blocks, ending, block.kind))
+    const renamedTo = renameTo(misplaced, ending, blocks, read.alone)
+    const moved = A.map(misplaced, (block) => {
+      const name = nameOf(file, block)
+      return BlockFilesFinding.cases.Misplaced.make({
+        file,
+        line: block.line,
+        name,
+        block: declarerOf(block.kind),
+        write: O.match(renamedTo, {
+          onSome: (word) =>
+            `rename the file to ${R.has(roles, word) ? stemFor(file, block) : stemOf(file)}.${word}.${extension}`,
+          onNone: () =>
+            O.match(besideInModel(file, block, blocks, pkg), {
+              onSome: identity,
+              onNone: () =>
+                O.match(homeOf(block.kind), {
+                  onSome: (word) => `move it to ${placeFor(file, stemFor(file, block), word, extension)}`,
+                  onNone: () => "move it out"
+                })
+            })
+        })
       })
     })
-  })
-  const unfilled = O.match(named, {
-    onNone: () => A.empty<BlockFilesFinding>(),
-    onSome: (word) =>
-      own || O.isSome(renamedTo)
-        ? A.empty<BlockFilesFinding>()
-        : A.of<BlockFilesFinding>(
-            BlockFilesFinding.cases.Unfilled.make({
-              file,
-              ending: `.${word}.${extension}`,
-              block: declarerOf(word),
-              write: R.has(reserved, word)
-                ? freed(file, blocks)
-                : `declare its ${declarerOf(word)} here, or give the file the ending of what it holds`
-            })
-          )
-  })
-  return A.appendAll(moved, unfilled)
-}
+    const unfilled = O.match(named, {
+      onNone: () => A.empty<BlockFilesFinding>(),
+      onSome: (word) =>
+        own || O.isSome(renamedTo)
+          ? A.empty<BlockFilesFinding>()
+          : A.of<BlockFilesFinding>(
+              BlockFilesFinding.cases.Unfilled.make({
+                file,
+                ending: `.${word}.${extension}`,
+                block: declarerOf(word),
+                write: R.has(reserved, word)
+                  ? freed(file, blocks)
+                  : `declare its ${declarerOf(word)} here, or give the file the ending of what it holds`
+              })
+            )
+    })
+    return A.appendAll(moved, unfilled)
+  }
+)
 
 /** The kinds a contract keeps in a file of their own ending: its two reserved blocks, its ports and middleware. */
 const ofTheContract = A.appendAll(R.keys(reserved), notTheLibrarys)
@@ -715,7 +784,10 @@ const ofTheContract = A.appendAll(R.keys(reserved), notTheLibrarys)
  * Whether a contract's block may sit in a file with this ending: in `.command.ts` a command with its events and
  * rejections, in `.external.ts` an external system, each alone; under any other ending a port or a middleware.
  */
-const keptByContract = (ending: O.Option<string>, kind: string): boolean =>
+const keptByContract: {
+  (kind: string): (ending: O.Option<string>) => boolean
+  (ending: O.Option<string>, kind: string): boolean
+} = dual(2, (ending: O.Option<string>, kind: string): boolean =>
   O.match(
     O.filter(ending, (word) => R.has(reserved, word)),
     {
@@ -723,73 +795,89 @@ const keptByContract = (ending: O.Option<string>, kind: string): boolean =>
       onSome: (word) => kind === word || (word === "command" && A.contains(besideItsCommand, kind))
     }
   )
+)
 
 /**
  * The findings of one contract file. `model` is the folder of the domain package beside the contract that the file's
  * own folder matches (`packages/shop/model/src/Basket` for `packages/shop/contract/src/Basket/Watch.view.ts`), when
  * the context has one.
  */
-const inContract = (
-  file: string,
-  read: { readonly found: ReadonlyArray<BlockAt>; readonly alone: boolean },
-  model: O.Option<string>
-): ReadonlyArray<BlockFilesFinding> => {
-  const blocks = read.found
-  const ending = endingOf(file)
-  const extension = extensionOf(file)
-  const misplaced = A.filter(blocks, (block) => !keptByContract(ending, block.kind))
-  const renamedTo = O.filter(renameTo(ending, blocks, misplaced, read.alone), (word) => A.contains(ofTheContract, word))
-  const commands = A.filter(blocks, (other) => other.kind === "command")
-  const command = commands.length === 1 ? A.head(commands) : O.none()
-  const moved = A.map(misplaced, (block) => {
-    const name = nameOf(file, block)
-    const declarer = declarerOf(block.kind)
-    const inTheModel = (place: string): string =>
-      O.match(model, {
-        onNone: () => `a contract declares no ${declarer}: move it to ${place} in the context's domain package`,
-        onSome: (folder) => `a contract declares no ${declarer}: move it to ${folder}/${place}`
+const inContract: {
+  (
+    read: { readonly found: ReadonlyArray<BlockAt>; readonly alone: boolean },
+    model: O.Option<string>
+  ): (file: string) => ReadonlyArray<BlockFilesFinding>
+  (
+    file: string,
+    read: { readonly found: ReadonlyArray<BlockAt>; readonly alone: boolean },
+    model: O.Option<string>
+  ): ReadonlyArray<BlockFilesFinding>
+} = dual(
+  3,
+  (
+    file: string,
+    read: { readonly found: ReadonlyArray<BlockAt>; readonly alone: boolean },
+    model: O.Option<string>
+  ): ReadonlyArray<BlockFilesFinding> => {
+    const blocks = read.found
+    const ending = endingOf(file)
+    const extension = extensionOf(file)
+    const misplaced = A.filter(blocks, (block) => !keptByContract(ending, block.kind))
+    const renamedTo = O.filter(renameTo(misplaced, ending, blocks, read.alone), (word) =>
+      A.contains(ofTheContract, word)
+    )
+    const commands = A.filter(blocks, (other) => other.kind === "command")
+    const command = commands.length === 1 ? A.head(commands) : O.none()
+    const moved = A.map(misplaced, (block) => {
+      const name = nameOf(file, block)
+      const declarer = declarerOf(block.kind)
+      const inTheModel = (place: string): string =>
+        O.match(model, {
+          onNone: () => `a contract declares no ${declarer}: move it to ${place} in the context's domain package`,
+          onSome: (folder) => `a contract declares no ${declarer}: move it to ${folder}/${place}`
+        })
+      return BlockFilesFinding.cases.Misplaced.make({
+        file,
+        line: block.line,
+        name,
+        block: declarer,
+        write: A.contains(ofTheContract, block.kind)
+          ? O.match(renamedTo, {
+              onSome: (word) => `rename the file to ${stemOf(file)}.${word}.${extension}`,
+              onNone: () => `move it to ${placeFor(file, stemFor(file, block), block.kind, extension)}`
+            })
+          : A.contains(besideItsCommand, block.kind)
+            ? O.match(command, {
+                onSome: (one) =>
+                  `move it to ${placeFor(file, stemFor(file, one), "command", extension)}, with the command that records it`,
+                onNone: () =>
+                  `a contract declares a ${declarer} only beside its command, in .command.${extension}: move it to the file of the command that ${block.kind === "event" ? "records" : "refuses with"} it`
+              })
+            : O.match(homeOf(block.kind), {
+                onSome: (word) => inTheModel(`${stemFor(file, block)}.${word}.${extension}`),
+                onNone: () =>
+                  `a contract declares no ${declarer}: move it into the relations of the model's .model.${extension}`
+              })
       })
-    return BlockFilesFinding.cases.Misplaced.make({
-      file,
-      line: block.line,
-      name,
-      block: declarer,
-      write: A.contains(ofTheContract, block.kind)
-        ? O.match(renamedTo, {
-            onSome: (word) => `rename the file to ${stemOf(file)}.${word}.${extension}`,
-            onNone: () => `move it to ${placeFor(file, stemFor(file, block), block.kind, extension)}`
-          })
-        : A.contains(besideItsCommand, block.kind)
-          ? O.match(command, {
-              onSome: (one) =>
-                `move it to ${placeFor(file, stemFor(file, one), "command", extension)}, with the command that records it`,
-              onNone: () =>
-                `a contract declares a ${declarer} only beside its command, in .command.${extension}: move it to the file of the command that ${block.kind === "event" ? "records" : "refuses with"} it`
-            })
-          : O.match(homeOf(block.kind), {
-              onSome: (word) => inTheModel(`${stemFor(file, block)}.${word}.${extension}`),
-              onNone: () =>
-                `a contract declares no ${declarer}: move it into the relations of the model's .model.${extension}`
-            })
     })
-  })
-  const unfilled = O.match(
-    O.filter(ending, (word) => R.has(reserved, word) && !has(blocks, word) && O.isNone(renamedTo)),
-    {
-      onNone: () => A.empty<BlockFilesFinding>(),
-      onSome: (word) =>
-        A.of<BlockFilesFinding>(
-          BlockFilesFinding.cases.Unfilled.make({
-            file,
-            ending: `.${word}.${extension}`,
-            block: declarerOf(word),
-            write: freed(file, blocks)
-          })
-        )
-    }
-  )
-  return A.appendAll(moved, unfilled)
-}
+    const unfilled = O.match(
+      O.filter(ending, (word) => R.has(reserved, word) && !has(blocks, word) && O.isNone(renamedTo)),
+      {
+        onNone: () => A.empty<BlockFilesFinding>(),
+        onSome: (word) =>
+          A.of<BlockFilesFinding>(
+            BlockFilesFinding.cases.Unfilled.make({
+              file,
+              ending: `.${word}.${extension}`,
+              block: declarerOf(word),
+              write: freed(file, blocks)
+            })
+          )
+      }
+    )
+    return A.appendAll(moved, unfilled)
+  }
+)
 
 /**
  * Reads every file of the domain and contract packages and holds each block to its file's ending.
@@ -837,7 +925,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
           > {
             const file = repo.relative(path, repo.root)
             const source = workspace.layer === "library" ? yield* repo.text(path) : ""
-            return { file, findings: isVendored(source) ? [] : O.toArray(unkind(file, workspace.layer)) }
+            return { file, findings: isVendored(source) ? [] : O.toArray(unkind(workspace.layer, file)) }
           }),
           { concurrency: 1 }
         )
@@ -888,11 +976,11 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
                 )
         })
         return A.flatten([
-          O.toArray(unkind(file, workspace.layer)),
+          O.toArray(unkind(workspace.layer, file)),
           declares ? declared : [],
           declares ? shaped(file, blocks, workspace.model) : [],
           declares ? named(file, blocks.exported) : [],
-          pickedByName(file, blocks)
+          pickedByName(file, blocks, {})
         ])
       })
       // A model's tests read a block file as a namespace too (decision 25f): each is asked what it picks by name, and
@@ -904,7 +992,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
         Effect.fnUntraced(function* (path): Effect.fn.Return<ReadonlyArray<BlockFilesFinding>, RepoError> {
           const file = repo.relative(path, repo.root)
           const source = yield* repo.text(path)
-          return pickedByName(file, readBlocks({ file, source }), true)
+          return pickedByName(file, readBlocks({ file, source }), { tests: true })
         }),
         { concurrency: 1 }
       )

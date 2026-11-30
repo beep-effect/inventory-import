@@ -65,6 +65,82 @@ saveFile(scope, file).pipe(
 - A promise's `.catch(() => {})` is refused too: log in the handler on the app's runtime, or make the call an Effect.
 - A message never holds row content, a secret or a person's search text.
 
+## A crash's record
+
+A crash is written once, whole, where it ends: the cause itself to `Effect.logError("what stopped", cause)`, or
+`Cause.pretty(cause)` where there is no logger. Never a second record of the same failure further up.
+
+```ts
+// The Worker's entry: the serve boundary catches every cause, logs it once and answers a bare 500.
+const unanswered = (cause: Cause.Cause<unknown>): Effect.Effect<Response> =>
+  Effect.logError("The app could not answer", cause).pipe(Effect.as(unsecuredAnswer()))
+serve(request).pipe(Effect.catchCause(unanswered))
+
+// The CLI's root: one print, and runMain told to print nothing.
+program.pipe(Effect.tapCause(sayEnding), BunRuntime.runMain({ disableErrorReporting: true }))
+```
+
+- A layer that fails to build is caught there too: `HttpRouter.toWebHandler` would otherwise drop the build failure
+  (`handlerPromise.catch(constVoid)`) and reject every request with the squashed error.
+- `runMain` without `disableErrorReporting` logs the cause itself; with `sayEnding` beside it that is a second record.
+  `sayEnding` prints nothing for what was already said (a rule's findings, a hook's refusal, help, a `CliError` with
+  its own message) and for an interrupt, a `RepoError`'s sentence alone, and `Cause.pretty` for anything else.
+- A Web Worker cannot hand the page a live `Error`: it posts the cause encoded with
+  `S.toCodecJson(S.Cause(S.Defect({ includeStack: true }), S.Defect({ includeStack: true })))` (`ReaderCause` in
+  `packages/catalog/web/src/internal/protocol.ts`), and the page decodes it and logs it once. `worker.onerror` makes the
+  same record from the event: its `error` when it is an `Error`, else its message and where.
+
+## A stack between our own ends
+
+`S.Defect()` encodes a defect as its message only; `S.Defect({ includeStack: true })` keeps its `name`, `message` and
+`stack` (`node_modules/effect/src/Schema.ts`, `Defect`). Use the second where both ends are ours and nobody outside
+reads the encoded form:
+
+- worker to page (`ReaderCause`, `ChunkNotLoaded`, `FileMoved`);
+- the cause of a wrapped driver error that is only logged (`ModelsUnreachable`, `UnreadablePage`, `CounterFailed`,
+  the D1 and Better Auth drivers' errors);
+- a cause kept for the console (`Unexpected` in `SayError.rules.ts`).
+
+Never in a schema encoded into an HTTP response body or into anything a browser reads from the server: a body that
+holds a stack tells anyone with a network tab the server's paths. Keep `S.Defect()` there, or leave the cause out.
+
+## A chunk that did not load, a file that moved
+
+Both are the person's situation, not a bug, so both are typed failures with words.
+
+```ts
+import { loadChunk } from "@inventory/client/Chunk"
+import { fileBytes } from "@inventory/client/File"
+
+const { readCsv } = yield* loadChunk(() => import("./csv.ts")) // fails ChunkNotLoaded
+const bytes = yield* fileBytes(file) // fails FileMoved
+```
+
+- `sayError` gives `ChunkNotLoaded` "A newer version is out" / "Reload to carry on." and `toastError` adds the Reload
+  action (`reloadAction`) unless the screen gave its own. The page never reloads by itself.
+- `FileMoved` reads "The file was moved or changed, choose it again." under "The file was not read".
+- In the reader worker both cross as their own messages (`Outdated`, `Moved`), never as `Crashed`. A worker script
+  that did not load fires `worker.onerror` with no message, and the page reads that as `ChunkNotLoaded` too.
+
+A screen that is its own chunk goes through `lazyScreen` (`@inventory/catalog-web/LazyScreen`, an atom read with
+`useAtomSuspense`), and a chunk fetched ahead through `prefetchChunk`:
+
+```ts
+import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
+import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
+
+// Drawn inside a Suspense as React.lazy is; where its chunk did not load, NewerVersion stands in its place.
+const MatchStep = lazyScreen(loadChunk(() => import("./MatchStep.screen.tsx")).pipe(Effect.map((m) => m.MatchStep)))
+// Fetched ahead: a chunk that does not load is logged at Debug, never an unhandled rejection.
+prefetchChunk(() => import("./ReviewStep.screen.tsx"))
+```
+
+- `lazyScreen` logs a chunk that did not load once, at Warn, and keeps the atom: the alert stays until the person
+  presses Reload.
+- It lives in `catalog-web`, the package that may import both `@inventory/client` and `@inventory/ui`; the app's
+  pages take it from there. `React.lazy` stays where a package cannot: the data-table filters in `packages/ui` and the
+  review's `PhoneDrawer` (decision "lazy-screen-missing-chunk").
+
 ## A refusal on one line
 
 A 4xx error class declares the level its refusal is logged at (`bun run reporting:check`): Warn for a 409 and a 429,

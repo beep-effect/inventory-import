@@ -14,7 +14,7 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 | --- | --- | --- | --- |
 | 1 | `sayCause` in `packages/client`; the 20 `Cause.squash` sites moved to it; laws against `Cause.squash` feeding words and `String(cause)`; the reference file begun | nothing | done |
 | 2 | `FileNotKept` said in the Upload step and logged at Warn; every `Effect.ignore` and `.catch(() => {})` names a log level, by a law | nothing | done |
-| 3 | The reader worker, `worker.onerror`, the Worker's entry and the CLI's root record their crashes; `S.Defect({ includeStack: true })` between our own ends; a missing code chunk and a moved file are typed failures with their words and a Reload button | 1 | todo |
+| 3 | The reader worker, `worker.onerror`, the Worker's entry and the CLI's root record their crashes; `S.Defect({ includeStack: true })` between our own ends; a missing code chunk and a moved file are typed failures with their words and a Reload button | 1 | done |
 | 4 | Each 4xx error class declares its reporting, by a law; `NotSentElsewhere` a typed refusal; `NotSignedIn` gains a cause and its second sentence; `Effect.die` takes an `Invariant` error, by a law | a probe that the declaration type-checks on an `S.TaggedError` | done |
 | 5 | The defect sentence gains its reference, the trace id; the browser reports defects through `/api/otlp` when telemetry is on; Warn and Error lines in every stage's browser console, with no failure object; no global `Effect.run*` in browser code, by a law | 1 | todo |
 | 6 | A failed Confirm or take-back leaves an Activity entry | nothing | done |
@@ -30,7 +30,7 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
       `bun run check` fails on a new one with the line to write.
 - [x] With browser storage refused, the Upload step says the file would need choosing again after a refresh (seen
       on screen, from a real import).
-- [ ] A reader-worker crash, a layer that fails to build and a CLI failure each print one `Cause.pretty` record with
+- [x] A reader-worker crash, a layer that fails to build and a CLI failure each print one `Cause.pretty` record with
       a stack; no HTTP response body holds a stack (a test sends the bad request).
 - [x] A 403 and a 409 each write one log line with no stack; `bun run check` fails on a 4xx error class that does
       not declare its reporting.

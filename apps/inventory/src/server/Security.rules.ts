@@ -89,7 +89,8 @@ const inlineScripts = /<script>([\s\S]*?)<\/script>/g
 /** The API reference page could not be read to hash its scripts: its body failed as it was read. */
 export class UnreadablePage extends S.TaggedError<UnreadablePage, { readonly brand: unique symbol }>()(
   "UnreadablePage",
-  { cause: S.Defect() }
+  // Server-side only: logged, never in a response, so its stack is kept.
+  { cause: S.Defect({ includeStack: true }) }
 ) {}
 
 /** The encoded form of `UnreadablePage`. */
