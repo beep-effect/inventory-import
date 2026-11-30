@@ -23,7 +23,7 @@ import * as N3 from "n3"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { Iri, IriNode, LiteralNode, TextNode, Triple } from "./Graph.schema.ts"
+import { Iri, IriNode, ObjectNode, Triple } from "./Graph.schema.ts"
 import { $OntologyId } from "./internal/identity.ts"
 
 const $I = $OntologyId.create("Turtle")
@@ -47,7 +47,9 @@ export declare namespace TurtleRefused {
   }
 }
 
-const ParsedKind = LiteralKit(["iri", "literal", "text", "blank"])
+const ParsedKind = LiteralKit([...ObjectNode.discriminants, "blank"]).pipe(
+  $I.annoteSchema("ParsedKind", { description: "A graph node or an unnamed Turtle node" })
+)
 
 /** A node with no name of its own: Turtle's `[]`, `_:b` and the cells of a `( … )` list. */
 export class BlankNode extends S.Opaque<BlankNode, { readonly brand: unique symbol }>()(
@@ -64,8 +66,25 @@ export declare namespace BlankNode {
   }
 }
 
-/** A subject or an object as a Turtle text states it: one of a graph's three, or a blank node. */
-export const ParsedNode = ParsedKind.mapMembers(() => Tuple.make(IriNode, LiteralNode, TextNode, BlankNode)).pipe(
+const ParsedSubject = ParsedKind.pick(["iri", "blank"])
+  .mapMembers(() =>
+    Tuple.make(
+      IriNode.annotateKey({ description: "A named subject" }).pipe(S.Opaque<IriNode>()),
+      BlankNode.annotateKey({ description: "An unnamed subject" }).pipe(S.Opaque<BlankNode>())
+    )
+  )
+  .pipe(
+    S.toTaggedUnion("kind"),
+    $I.annoteSchema("ParsedSubject", { description: "An IRI or blank node in subject position" })
+  )
+
+/** An object as a Turtle text states it: one of a graph's three, or a blank node. */
+export const ParsedNode = ParsedKind.mapMembers(() =>
+  Tuple.make(
+    ...ObjectNode.members,
+    BlankNode.annotateKey({ description: "An unnamed object" }).pipe(S.Opaque<BlankNode>())
+  )
+).pipe(
   S.toTaggedUnion("kind"),
   $I.annoteSchema("ParsedNode", { description: "A subject or an object as a Turtle text states it" })
 )
@@ -73,34 +92,45 @@ export const ParsedNode = ParsedKind.mapMembers(() => Tuple.make(IriNode, Litera
 export type ParsedNode = typeof ParsedNode.Type
 /** `ParsedNode` on the wire. */
 export declare namespace ParsedNode {
-  export type Encoded = IriNode.Encoded | LiteralNode.Encoded | TextNode.Encoded | BlankNode.Encoded
+  export type Encoded = ObjectNode.Encoded | BlankNode.Encoded
 }
 
 /** One statement of a Turtle text, before anything is refused. */
 export class ParsedTriple extends S.Opaque<ParsedTriple, { readonly brand: unique symbol }>()(
   S.Struct({
-    subject: ParsedNode.pipe(S.annotateKey({ description: "What the statement is about: an IRI or a blank node" })),
+    subject: ParsedSubject.pipe(S.annotateKey({ description: "What the statement is about: an IRI or a blank node" })),
     predicate: Iri.pipe(S.annotateKey({ description: "The property it states" })),
     object: ParsedNode.pipe(S.annotateKey({ description: "The thing, value, words or blank node it states" }))
   }).pipe($I.annoteSchema("ParsedTriple", { description: "One statement of a Turtle text" }))
-) {}
+) {
+  /** Convert a statement to a graph triple if neither end is a blank node. */
+  static readonly toTripleOption = (triple: ParsedTriple): O.Option<Triple> =>
+    ParsedSubject.guards.iri(triple.subject) && !ParsedNode.guards.blank(triple.object)
+      ? Triple.makeOption({ subject: triple.subject.iri, predicate: triple.predicate, object: triple.object })
+      : O.none()
+}
 /** `ParsedTriple` on the wire. */
 export declare namespace ParsedTriple {
   export interface Encoded {
-    readonly subject: ParsedNode.Encoded
+    readonly subject: IriNode.Encoded | BlankNode.Encoded
     readonly predicate: Iri.Encoded
     readonly object: ParsedNode.Encoded
   }
 }
 
-/** A term as the parser gives it, in the shape `ParsedNode` decodes: the decode lowers a language tag and checks it. */
-const nodeOf = (term: N3.Quad["subject"] | N3.Quad["object"]): O.Option<ParsedNode.Encoded> => {
+/** A resource term as the parser gives it, in the shape a Turtle subject decodes. */
+const subjectOf = (term: N3.Quad["subject"] | N3.Quad["object"]): O.Option<ParsedTriple.Encoded["subject"]> => {
   if (term.termType === "NamedNode") {
     return O.some({ kind: "iri", iri: term.value })
   }
   if (term.termType === "BlankNode") {
     return O.some({ kind: "blank", id: term.value })
   }
+  return O.none()
+}
+
+/** A term as the parser gives it: decoding lowers a language tag and checks it. */
+const nodeOf = (term: N3.Quad["object"]): O.Option<ParsedNode.Encoded> => {
   if (term.termType === "Literal") {
     return O.some(
       Str.isEmpty(term.language)
@@ -108,10 +138,8 @@ const nodeOf = (term: N3.Quad["subject"] | N3.Quad["object"]): O.Option<ParsedNo
         : { kind: "text", value: term.value, language: term.language }
     )
   }
-  return O.none()
+  return subjectOf(term)
 }
-
-const decodeParsed = S.decodeUnknownEffect(ParsedTriple)
 
 /**
  * Every statement a Turtle text makes, in the order written, its relative IRIs resolved against `base` with a
@@ -133,21 +161,26 @@ export const parseTurtle: {
       try: () => new N3.Parser({ baseIRI: `${base}/`, format: "text/turtle" }).parse(text),
       catch: (cause) => TurtleRefused.make({ reason: `the text does not parse: ${Formatter.format(cause)}` })
     })
-    const parsed: Array<ParsedTriple> = []
-    for (const quad of quads) {
-      const subject = nodeOf(quad.subject)
-      const object = nodeOf(quad.object)
-      if (O.isNone(subject) || O.isNone(object) || quad.predicate.termType !== "NamedNode") {
-        return yield* TurtleRefused.make({ reason: "the text states a quoted triple or a variable" })
-      }
-      const triple = yield* Effect.mapError(
-        decodeParsed({ subject: subject.value, predicate: quad.predicate.value, object: object.value }),
-        (cause) =>
-          TurtleRefused.make({ reason: `the text states something no graph here holds: ${Formatter.format(cause)}` })
-      )
-      parsed.push(triple)
-    }
-    return A.fromIterable(parsed)
+    return yield* Effect.forEach(
+      quads,
+      Effect.fnUntraced(function* (quad): Effect.fn.Return<ParsedTriple, TurtleRefused> {
+        const subject = subjectOf(quad.subject)
+        const object = nodeOf(quad.object)
+        if (O.isNone(subject) || O.isNone(object) || quad.predicate.termType !== "NamedNode") {
+          return yield* TurtleRefused.make({ reason: "the text states a quoted triple or a variable" })
+        }
+        return yield* Effect.mapError(
+          S.decodeEffect(ParsedTriple)({
+            subject: subject.value,
+            predicate: quad.predicate.value,
+            object: object.value
+          }),
+          (cause) =>
+            TurtleRefused.make({ reason: `the text states something no graph here holds: ${Formatter.format(cause)}` })
+        )
+      }),
+      { concurrency: 1 }
+    )
   })
 )
 
@@ -157,13 +190,7 @@ export const parseTurtle: {
  * @example asGraph(parsed) // Some(triples), or None when the text holds a blank node
  */
 export const asGraph = (parsed: ReadonlyArray<ParsedTriple>): O.Option<ReadonlyArray<Triple>> =>
-  O.all(
-    A.map(parsed, (triple) =>
-      ParsedNode.guards.iri(triple.subject) && !ParsedNode.guards.blank(triple.object)
-        ? O.some(Triple.make({ subject: triple.subject.iri, predicate: triple.predicate, object: triple.object }))
-        : O.none()
-    )
-  )
+  O.all(A.map(parsed, ParsedTriple.toTripleOption))
 
 /**
  * The triples a Turtle text states, as a graph. It fails when the text does not parse or holds a blank node.

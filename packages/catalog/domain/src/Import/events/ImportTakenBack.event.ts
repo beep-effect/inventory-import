@@ -78,6 +78,8 @@ export const evolve: {
         confirmedAt: 0,
         confirmedPlan: O.none(),
         writtenAt: 0,
+        pendingCreates: 0,
+        pendingUpdates: 0,
         inForce: e.kept,
         replaced: 0,
         standing: 0

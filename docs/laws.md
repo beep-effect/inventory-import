@@ -143,7 +143,9 @@ profile, its copied tests included, with no override.
   `Effect.annotateSpans` or an `attributes` in a span's options (`span-keys:check`; the helpers' own package is where
   those calls live); and a metric is made in a `.metrics.ts` file and labelled through `Meter.put` of
   `@beep/observability/Meter`, whose labels are the allowed subset, never by `Metric.withAttributes`
-  (`metrics:check`). None has a
+  (`metrics:check`); and a scope opened by hand (`Scope.make` of `effect/Scope`) has, in its file, the guard that
+  closes it on every exit: an `Effect.onError`, `onExit`, `ensuring`, `acquireRelease` or `acquireUseRelease` that
+  holds a `Scope.close` (`scopes:check`). None has a
   ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/internal/reader.worker.ts`,
   which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
   each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).

@@ -269,11 +269,14 @@ export const toTracedServe = <E, TE>(options: {
   const edge = ManagedRuntime.make(Layer.merge(options.telemetry, Digest.layerWebCrypto), { memoMap })
   const answer = Effect.fnUntraced(function* (request: Request): Effect.fn.Return<Response, never, RequestTelemetry> {
     const telemetry = yield* RequestTelemetry
-    const scope = yield* telemetry.begin
-    const response = yield* Effect.promise(() => handler(request, scope.context))
     // After the answer: finish this request's tracing, inside this request, so the runtime lets its I/O through.
-    yield* options.afterAnswer(scope.done)
-    return response
+    // On every exit, not only an answer: a request that died or was interrupted hands its tracing on too, so a
+    // scope `begin` opened is never left open with its exporters' fibers alive in the isolate.
+    return yield* Effect.acquireUseRelease(
+      telemetry.begin,
+      (scope) => Effect.promise(() => handler(request, scope.context)),
+      (scope) => options.afterAnswer(scope.done)
+    )
   })
   return servedIn(
     edge,

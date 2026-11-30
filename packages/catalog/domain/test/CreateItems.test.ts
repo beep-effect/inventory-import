@@ -10,41 +10,58 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
+import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
+import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 
 import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
-import { unstocked } from "./confirmFixture.ts"
+import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
+import { confirmStock, reviewForConfirm, unstocked } from "./confirmFixture.ts"
 
 class CreateItemsModel extends Domain.Model("CreateItemsModel", {
   aggregates: [Import, Item],
   projections: [ItemRows],
-  sagas: [CreateItems]
+  sagas: [CreateItems],
+  policies: [WriteOnConfirm]
 }) {}
 
 it.effect(
-  "writes each ready item once and marks the accepted import complete when the same run is requested twice",
+  "writes each remaining ready item once when another import stored one of them first",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const memory = InMemory.make({ manual: true })
     const planStore = Layer.provideMerge(
-      CreateItemsModel.layer(Layer.merge(CreateItemsLive, ItemRowsLive)).pipe(Layer.provide(memory.layer)),
+      CreateItemsModel.layer(Layer.mergeAll(CreateItemsLive, ItemRowsLive, WriteOnConfirmLive)).pipe(
+        Layer.provide(memory.layer)
+      ),
       Layer.merge(ConfirmPlanStoreMemory, itemRowsMemory)
     )
     const model = yield* Layer.build(planStore).pipe(Effect.orDie)
@@ -93,6 +110,28 @@ it.effect(
         { commandId: "prepare-test" }
       )
       .pipe(Effect.orDie)
+    const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.ready).pipe(Effect.fromOption, Effect.orDie)
+    const fields = yield* S.encodeEffect(S.fromJsonString(ItemFields))(ready.item).pipe(Effect.orDie)
+    yield* items
+      .send(
+        CreateItem.Command.make({
+          organizationId,
+          sku: "AAA-0001",
+          fields,
+          version: "other-import",
+          importId: ImportId.make("00000000-0000-4000-8000-000000000020"),
+          confirm: "other-confirm",
+          row: ready.rowNumber,
+          part: ready.part
+        })
+      )
+      .pipe(
+        Effect.provideService(
+          CurrentActor,
+          Actor.make({ organizationId, memberId: by, role: "editor", agent: O.none() })
+        ),
+        Effect.orDie
+      )
     const input = { importId, organizationId, confirmId, by }
     const first = yield* sagas.start(key, input)
     const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
@@ -104,11 +143,144 @@ it.effect(
     const finished = yield* imports.get(ref)
     const crate = yield* items.get(Item.ref(`${organizationId}/AAA-0001`))
     expect(replayed).toEqual(result)
-    expect(result).toMatchObject({ result: { created: 3, updated: 0, already: 0, notImported: 1 } })
-    expect(finished).toMatchObject({ confirmedAt: 1, writtenAt: 1 })
-    expect(crate).toMatchObject({ status: "Stored", organizationId })
+    expect(result).toMatchObject({
+      result: { created: 2, updated: 0, already: 1, notImported: 1, skipped: [{ row: "row-2", why: "alreadyThere" }] }
+    })
+    expect(finished).toMatchObject({ confirmedAt: 1, writtenAt: 1, created: 2, inForce: 2, already: 1 })
+    expect(crate).toMatchObject({ status: "Stored", organizationId, version: "other-import" })
     const stored = yield* Ref.get(Context.get(model, ItemRowsMemory).ref)
     expect(HashMap.size(stored.rows)).toBe(3)
     expect(A.map(memory.control.commits, ({ aggregate }) => aggregate)).toEqual(["Item", "Item", "Item", "Import"])
+  }, Effect.scoped)
+)
+
+it.effect(
+  "preserves an edit made after confirmation and records the replacement as not imported",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const memory = InMemory.make({ manual: true })
+    const model = yield* Layer.build(
+      CreateItemsModel.layer(Layer.mergeAll(CreateItemsLive, ItemRowsLive, WriteOnConfirmLive)).pipe(
+        Layer.provide(memory.layer),
+        Layer.provideMerge(Layer.merge(ConfirmPlanStoreMemory, itemRowsMemory))
+      )
+    ).pipe(Effect.orDie)
+    const imports = Context.get(model, Import)
+    const items = Context.get(model, Item)
+    const plans = Context.get(model, ConfirmPlanStore)
+    const sagas = Context.get(model, CreateItems)
+    const organizationId = "org_prairie"
+    const by = "ana"
+    const owner = Actor.make({ organizationId, memberId: by, role: "editor", agent: O.none() })
+    const editor = Actor.make({ ...owner, memberId: "dana" })
+    const importId = ImportId.make("00000000-0000-4000-8000-000000000018")
+    const otherImport = ImportId.make("00000000-0000-4000-8000-000000000020")
+    const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000019")
+    const plan = confirmPlan({
+      draft: importId,
+      review: reviewForConfirm({ storedItems: confirmStock, out: false }),
+      authors: {}
+    })
+    const replace = yield* A.findFirst(plan.rows, PlannedRow.guards.update).pipe(Effect.fromOption, Effect.orDie)
+    const before = yield* A.findFirst(confirmStock, (item) => item.sku === replace.sku).pipe(
+      Effect.fromOption,
+      Effect.orDie
+    )
+    const itemText = S.fromJsonString(ItemFields)
+    const original = yield* S.encodeEffect(itemText)(fieldsOf(before)).pipe(Effect.orDie)
+    const edited = yield* S.encodeEffect(itemText)(ItemFields.make({ ...before, name: "Hex bolt M8 zinc" })).pipe(
+      Effect.orDie
+    )
+    const sku = before.sku
+    yield* items
+      .send(
+        CreateItem.Command.make({
+          organizationId,
+          sku,
+          fields: original,
+          version: "reviewed",
+          importId: otherImport,
+          confirm: "seed",
+          row: 1,
+          part: 0
+        })
+      )
+      .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    yield* plans.stage({
+      organizationId,
+      plan: StagedConfirmPlan.make({
+        commandId: confirmId,
+        seen: 0,
+        planAt: 0,
+        shown: "reviewed",
+        digest: "reviewed",
+        plan,
+        replacements: [
+          StagedReplacement.make({
+            row: RowId.make("row-3"),
+            itemId: before.id,
+            revision: before.revision,
+            version: O.some("reviewed")
+          })
+        ]
+      })
+    })
+    const ref = Import.ref(importId)
+    yield* imports
+      .import(
+        ref,
+        [ImportStaged.Event.make({ organizationId, fileName: "confirm.csv", rows: 4, columns: "by heading", by })],
+        { commandId: "stage-test" }
+      )
+      .pipe(Effect.orDie)
+    yield* imports
+      .send(
+        ConfirmImport.Command.make({
+          importId,
+          planId: confirmId,
+          seen: 0,
+          planAt: 0,
+          shown: "reviewed",
+          plan: "reviewed",
+          created: 1,
+          updated: 1,
+          already: 1,
+          notImported: 1
+        }),
+        { commandId: confirmId }
+      )
+      .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    yield* items
+      .send(
+        ReplaceItem.Command.make({
+          organizationId,
+          sku,
+          expect: "reviewed",
+          fields: edited,
+          version: "edited",
+          importId: otherImport,
+          confirm: "edit"
+        })
+      )
+      .pipe(Effect.provideService(CurrentActor, editor), Effect.orDie)
+
+    const run = sagas.get(`${organizationId}/${confirmId}`)
+    const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
+    yield* Effect.repeat(tick, { times: 5 })
+    const result = yield* run.status
+    const finished = yield* imports.get(ref)
+    const stored = yield* Ref.get(Context.get(model, ItemRowsMemory).ref)
+    expect(HashMap.get(stored.rows, `${organizationId}/${sku}`)).toMatchObject(
+      O.some({ fields: edited, version: "edited" })
+    )
+    expect(result).toMatchObject({
+      result: { created: 1, updated: 0, already: 1, notImported: 2, skipped: [{ row: "row-3", why: "changedSince" }] }
+    })
+    expect(finished).toMatchObject({ created: 1, updated: 0, already: 1, notImported: 2, replaced: 0, writtenAt: 1 })
+    const takenBack = yield* imports
+      .send(TakeBackImport.Command.make({ importId, seen: 1, kept: 0, keptReplaced: 0 }))
+      .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    expect(A.filter(takenBack.events, S.is(ImportTakenBack.Event))).toEqual([
+      ImportTakenBack.Event.make({ change: 2, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by })
+    ])
   }, Effect.scoped)
 )

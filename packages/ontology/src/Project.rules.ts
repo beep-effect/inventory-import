@@ -22,14 +22,17 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { Vocabulary } from "@beep/vocabulary/Model"
-import { Deprecation, GistProperty, ParentLink, RangeTarget } from "@beep/vocabulary/Model"
+import type { XsdDatatype } from "@beep/vocabulary/Model"
+import { Deprecation, GistProperty, ParentLink, RangeTarget, Vocabulary } from "@beep/vocabulary/Model"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
-import type { Iri, Triple } from "./Graph.schema.ts"
-import { byCodePoint, link, literal, text } from "./Graph.schema.ts"
+import { Iri, Triple, byCodePoint, link, literal, text } from "./Graph.schema.ts"
+import { $OntologyId } from "./internal/identity.ts"
+
+const $I = $OntologyId.create("Project")
 
 /** The namespaces of the W3C vocabularies a generated file may name, by prefix, from the one registry. */
 export const w3 = {
@@ -51,44 +54,90 @@ export const term: {
   <P extends keyof typeof w3>(prefix: P, local: RdfVocab[P]["terms"][number]): Iri
 } = dual(2, <P extends keyof typeof w3>(prefix: P, local: RdfVocab[P]["terms"][number]): Iri => `${w3[prefix]}${local}`)
 
+/** Expand an XSD datatype CURIE through the RDF registry. */
+export const datatypeIri = (datatype: XsdDatatype): Iri => `${w3.xsd}${Str.slice(Str.length("xsd:"))(datatype)}`
+
 /**
  * What the writer turns into one file: its two comment lines, every prefix it may use, its subjects in sections, and
  * the order a subject's predicates are written in. A predicate outside that order is refused by the writer.
  */
-export type Projection = {
-  readonly header: readonly [string, string]
-  readonly prefixes: Readonly<Record<string, Iri>>
-  readonly sections: ReadonlyArray<ReadonlyArray<Triple>>
-  readonly predicates: ReadonlyArray<Iri>
+export class Projection extends S.Opaque<Projection, { readonly brand: unique symbol }>()(
+  S.Struct({
+    header: S.Tuple([
+      S.String.annotateKey({ description: "The generation command and its sources" }),
+      S.String.annotateKey({ description: "The ontology name and version" })
+    ]).pipe(S.annotateKey({ description: "The two comment lines" })),
+    prefixes: S.Record(
+      S.String.annotateKey({ description: "The prefix written before the colon" }),
+      Iri.annotateKey({ description: "The namespace abbreviated by the prefix" })
+    ).pipe(S.annotateKey({ description: "Namespaces by prefix" })),
+    sections: S.Array(
+      S.Array(Triple.annotateKey({ description: "One triple in a section" }).pipe(S.Opaque<Triple>())).annotateKey({
+        description: "One section of the file"
+      })
+    ).annotateKey({ description: "Triples grouped into ordered sections" }),
+    predicates: S.Array(Iri.annotateKey({ description: "One predicate in the writing order" })).pipe(
+      S.annotateKey({ description: "The order of predicates within each subject" })
+    )
+  }).pipe($I.annoteSchema("Projection", { description: "The ordered statements and declarations of a Turtle file" }))
+) {
+  /** Every triple of a projection, section after section. */
+  static readonly triplesOf = (projection: Projection): ReadonlyArray<Triple> => A.flatten(projection.sections)
+}
+/** `Projection` on the wire. */
+export declare namespace Projection {
+  export interface Encoded {
+    readonly header: readonly [string, string]
+    readonly prefixes: Readonly<Record<string, Iri.Encoded>>
+    readonly sections: ReadonlyArray<ReadonlyArray<Triple.Encoded>>
+    readonly predicates: ReadonlyArray<Iri.Encoded>
+  }
 }
 
 /** What a projection reads: the decoded vocabulary and the prefix its terms are written with. */
-export type ProjectContext = {
-  readonly vocabulary: Vocabulary
-  readonly prefix: string
+/** Vocabulary and CURIE prefix shared by projections and the record lift. */
+export const projectFields = {
+  vocabulary: Vocabulary.annotateKey({ description: "The vocabulary whose terms are projected or lifted" }).pipe(
+    S.Opaque<Vocabulary>()
+  ),
+  prefix: S.String.pipe(S.annotateKey({ description: "The prefix of the vocabulary's CURIEs" }))
+}
+
+/** Vocabulary and CURIE prefix on the wire. */
+export declare namespace ProjectContext {
+  export interface Encoded {
+    readonly vocabulary: Vocabulary.Encoded
+    readonly prefix: string
+  }
+}
+
+export class ProjectContext extends S.Opaque<ProjectContext, { readonly brand: unique symbol }>()(
+  S.Struct(projectFields).pipe(
+    $I.annoteSchema("ProjectContext", { description: "Vocabulary and prefix for a projection" })
+  )
+) {
+  /** The registry namespaces and the context's two vocabulary namespaces, by prefix. */
+  static readonly prefixesOf = (context: ProjectContext): Readonly<Record<string, Iri>> => ({
+    ...w3,
+    gist: context.vocabulary.gist.namespace,
+    [context.prefix]: context.vocabulary.namespace
+  })
 }
 
 /** The language every label and definition is written in (decision 11). */
 const language = "en"
 
-const prefixesOf = (context: ProjectContext): Readonly<Record<string, Iri>> => ({
-  ...w3,
-  gist: context.vocabulary.gist.namespace,
-  [context.prefix]: context.vocabulary.namespace
-})
-
 /** The name the files carry: the last segment of the base IRI. */
 const nameOf = (vocabulary: Vocabulary): string => A.lastNonEmpty(Str.split("/")(vocabulary.base))
 
-const versionOf = (vocabulary: Vocabulary): string =>
-  `${vocabulary.version.major}.${vocabulary.version.minor}.${vocabulary.version.patch}`
+const versionOf = (version: Vocabulary["version"]): string => `${version.major}.${version.minor}.${version.patch}`
 
 const headerOf: {
   (sources: string): (vocabulary: Vocabulary) => readonly [string, string]
   (vocabulary: Vocabulary, sources: string): readonly [string, string]
 } = dual(2, (vocabulary: Vocabulary, sources: string): readonly [string, string] => [
   `GENERATED by bun run ontology:write from ${sources}. Do not edit.`,
-  `${nameOf(vocabulary)} ontology ${versionOf(vocabulary)}`
+  `${nameOf(vocabulary)} ontology ${versionOf(vocabulary.version)}`
 ])
 
 /**
@@ -109,11 +158,14 @@ export const taxonomyIri = (vocabulary: Vocabulary): Iri => `${vocabulary.base}/
 const documentTriples: {
   (vocabulary: Vocabulary): (document: Iri) => ReadonlyArray<Triple>
   (document: Iri, vocabulary: Vocabulary): ReadonlyArray<Triple>
-} = dual(2, (document: Iri, vocabulary: Vocabulary): ReadonlyArray<Triple> => [
-  link(document, term("rdf", "type"), term("owl", "Ontology")),
-  link(document, term("owl", "versionIRI"), `${document}/${versionOf(vocabulary)}`),
-  literal(document, term("owl", "versionInfo"), versionOf(vocabulary), term("xsd", "string"))
-])
+} = dual(2, (document: Iri, vocabulary: Vocabulary): ReadonlyArray<Triple> => {
+  const version = versionOf(vocabulary.version)
+  return [
+    link(document, term("rdf", "type"), term("owl", "Ontology")),
+    link(document, term("owl", "versionIRI"), `${document}/${version}`),
+    literal(document, term("owl", "versionInfo"), version, term("xsd", "string"))
+  ]
+})
 
 type Described = {
   readonly prefLabel: string
@@ -140,7 +192,7 @@ const retirementOf: {
   (deprecation: Deprecation, successor: (key: string) => Iri): (subject: Iri) => ReadonlyArray<Triple>
   (subject: Iri, deprecation: Deprecation, successor: (key: string) => Iri): ReadonlyArray<Triple>
 } = dual(3, (subject: Iri, deprecation: Deprecation, successor: (key: string) => Iri): ReadonlyArray<Triple> => {
-  const since = `${deprecation.since.major}.${deprecation.since.minor}.${deprecation.since.patch}`
+  const since = versionOf(deprecation.since)
   return [
     literal(subject, term("owl", "deprecated"), "true", term("xsd", "boolean")),
     ...Deprecation.match(deprecation, {
@@ -366,7 +418,7 @@ export const owlProjection: {
       ...wordsOf(inv(key), entry),
       ...liveOrRetired(inv(key), entry.deprecation, inv, () => [
         ...domainOf(key, entry.domain),
-        link(inv(key), term("rdfs", "range"), `${w3.xsd}${Str.slice(Str.length("xsd:"))(entry.datatype)}`),
+        link(inv(key), term("rdfs", "range"), datatypeIri(entry.datatype)),
         ...gistParentOf(key, entry.subPropertyOf)
       ])
     ])
@@ -392,9 +444,9 @@ export const owlProjection: {
       ]
     })
   )
-  return {
+  return Projection.make({
     header: headerOf(vocabulary, source),
-    prefixes: prefixesOf(context),
+    prefixes: ProjectContext.prefixesOf(context),
     sections: [
       [...documentTriples(document, vocabulary), link(document, term("dcterms", "source"), vocabulary.gist.versionIri)],
       annotations,
@@ -405,7 +457,7 @@ export const owlProjection: {
       individuals
     ],
     predicates: owlPredicates
-  }
+  })
 })
 
 /**
@@ -441,12 +493,12 @@ export const skosProjection: {
       ]
     })
   )
-  return {
+  return Projection.make({
     header: headerOf(vocabulary, source),
-    prefixes: prefixesOf(context),
+    prefixes: ProjectContext.prefixesOf(context),
     sections: [documentTriples(taxonomyIri(vocabulary), vocabulary), schemes, concepts],
     predicates: skosPredicates
-  }
+  })
 })
 
 /**
@@ -463,17 +515,10 @@ export const graphProjection: {
     [...R.keys(vocabulary.objectProperties), ...R.keys(vocabulary.datatypeProperties)],
     (key): Iri => `${vocabulary.namespace}${key}`
   )
-  return {
+  return Projection.make({
     header: headerOf(vocabulary, sources),
-    prefixes: prefixesOf(context),
+    prefixes: ProjectContext.prefixesOf(context),
     sections: [graph],
     predicates: [term("rdf", "type"), ...A.sort(properties, byCodePoint)]
-  }
+  })
 })
-
-/**
- * Every triple of a projection, section after section: what the writer is given, and what a re-parse must give back.
- *
- * @example triplesOf(owlProjection(context, source)) // the OWL file's triples
- */
-export const triplesOf = (projection: Projection): ReadonlyArray<Triple> => A.flatten(projection.sections)
