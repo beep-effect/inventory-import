@@ -38,7 +38,7 @@ export class Membership extends S.Opaque<Membership, { readonly brand: unique sy
 /** The encoded value of `Membership`, written out. */
 export declare namespace Membership {
   export interface Encoded {
-    readonly organizationName: string
-    readonly role: "viewer" | "editor" | "admin"
+    readonly organizationName: DisplayName.Encoded
+    readonly role: Role.Encoded
   }
 }

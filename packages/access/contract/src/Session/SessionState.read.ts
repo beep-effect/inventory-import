@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { Member } from "@inventory/kernel/Member"
 
@@ -122,11 +123,20 @@ export declare namespace Ready {
  *
  * @category schemas
  */
-export const SessionState = SessionStatus.mapMembers(() => Tuple.make(SignedOut, NoOrganization, Ready)).pipe(
+export const SessionState = SessionStatus.mapMembers(
+  Tuple.evolve([() => SignedOut, () => NoOrganization, () => Ready])
+).pipe(
   S.toTaggedUnion("status"),
   $I.annoteSchema("SessionState", {
     description: "Who is signed in and as whom they act, and what the sign-in page offers."
-  })
+  }),
+  withStatics((schema) => ({
+    actorOf: schema.match({
+      "signed-out": O.none<Member>,
+      "no-organization": O.none<Member>,
+      ready: ({ actor }) => O.some(actor)
+    })
+  }))
 )
 
 /**
@@ -146,11 +156,15 @@ export declare namespace SessionState {
  * **Example** (Nobody is signed in)
  *
  * ```ts
+ * import * as O from "effect/Option"
+ *
  * import { actorOfSession, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
+ * import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+ *
+ * const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
  * actorOfSession(SignedOut.make({ features })) // O.none()
  * ```
  *
  * @category getters
  */
-export const actorOfSession = (state: SessionState): O.Option<Member> =>
-  state.status === "ready" ? O.some(state.actor) : O.none()
+export const actorOfSession = SessionState.actorOf

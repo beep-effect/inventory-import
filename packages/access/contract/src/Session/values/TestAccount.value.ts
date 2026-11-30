@@ -38,7 +38,7 @@ export class TestAccount extends S.Opaque<TestAccount, { readonly brand: unique 
 export declare namespace TestAccount {
   export interface Encoded {
     readonly email: AccountEmail.Encoded
-    readonly name: string
+    readonly name: DisplayName.Encoded
     readonly memberships: ReadonlyArray<Membership.Encoded>
   }
 }
