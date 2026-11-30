@@ -15,7 +15,7 @@
   ],
   "type": "module",
   "scripts": {
-    "alchemy:check": "python3 vendor/alchemy/repin.py --check",
+    "alchemy:check": "bun packages/tooling/tool/cli/src/bin.main.ts vendor alchemy check",
     "alchemy:repin": "python3 vendor/alchemy/repin.py",
     "assertions:check": "oxlint --disable-nested-config --deny-warnings -c .oxlintrc.assertions.jsonc . && bun packages/tooling/tool/cli/src/bin.main.ts laws assertions",
     "auth:schema": "bun run --cwd apps/inventory auth:schema",

@@ -3,6 +3,6 @@
   ".github/workflows/deploy.yml": 2,
   ".github/workflows/fallow.yml": 2,
   ".github/workflows/proofs-nightly.yml": 5,
-  "package.json": 2,
+  "package.json": 1,
   "vendor/alchemy/repin.py": 1
 }

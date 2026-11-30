@@ -1,0 +1,58 @@
+/**
+ * `vendor alchemy`: the Alchemy packages this repository keeps as files (`vendor/alchemy`, its README).
+ *
+ * - `vendor alchemy check [--install]`: the pin is consistent (`AlchemyCheck.check.ts`); with `--install`, then an
+ *   install of a copy of the tree with an empty cache, refused the library's registry (`AlchemyInstall.task.ts`).
+ * - `vendor alchemy repin <commit> [--no-full-check]`: moves the pin to that commit of the library's `main`
+ *   (`AlchemyRepin.task.ts`).
+ *
+ * The root's `alchemy:check` and `alchemy:repin` lines run them; everything is said on standard error.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as Argument from "effect/cli/Argument"
+import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
+
+import { alchemyCheck, readPin } from "./AlchemyCheck.check.ts"
+import { installWithoutRegistry } from "./AlchemyInstall.task.ts"
+import { alchemyRepin } from "./AlchemyRepin.task.ts"
+
+const install = Flag.Boolean("install").pipe(
+  Flag.withDescription("Then install a copy of the tree with an empty cache, refused the library's registry"),
+  Flag.withDefault(false)
+)
+
+/** `vendor alchemy check [--install]`. */
+export const alchemyCheckCommand = Command.make("check", { install }, (flags) =>
+  Effect.gen(function* () {
+    const pin = yield* readPin
+    yield* alchemyCheck(pin)
+    if (flags.install) yield* installWithoutRegistry(pin)
+  })
+).pipe(
+  Command.withDescription(
+    "Check that the Alchemy files kept match sources.json, and the overrides, workspaces, lockfile and README agree"
+  )
+)
+
+const commit = Argument.String("commit").pipe(
+  Argument.withDescription("A commit of the library's main, at least its first seven characters, or main")
+)
+const noFullCheck = Flag.Boolean("no-full-check").pipe(
+  Flag.withDescription("Leave out the last step, bun run check:full -- --force"),
+  Flag.withDefault(false)
+)
+
+/** `vendor alchemy repin <commit> [--no-full-check]`. */
+export const alchemyRepinCommand = Command.make("repin", { commit, noFullCheck }, (flags) =>
+  alchemyRepin({ commit: flags.commit, fullCheck: !flags.noFullCheck })
+).pipe(Command.withDescription("Move the Alchemy packages kept as files to another commit of the library's main"))
+
+/** The `vendor alchemy` group. */
+export const alchemyCommand = Command.make("alchemy").pipe(
+  Command.withDescription("The Alchemy packages kept as files in vendor/alchemy"),
+  Command.withSubcommands([alchemyCheckCommand, alchemyRepinCommand])
+)

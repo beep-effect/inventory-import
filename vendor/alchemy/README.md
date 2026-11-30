@@ -121,7 +121,7 @@ carried to it. One that does not, or one whose test passes on the new build with
 defect), stops the move by name. Then, on the old pin, re-make the patch for the new code or drop it, and move the pin
 again.
 
-Steps 7 and 8 alone, on what is here now:
+Steps 7 and 8 alone, on what is here now (`beep vendor alchemy check [--install]`):
 
 ```bash
 bun run alchemy:check
@@ -130,3 +130,7 @@ bun run alchemy:check
 ```bash
 bun run alchemy:check -- --install
 ```
+
+`alchemy:repin` still runs `repin.py`. `beep vendor alchemy repin <commit> [--no-full-check]` does the same move, but
+the files it rewrites are not yet the bytes `repin.py` writes: its gzip is not Python's zlib, so their hashes would
+change on a move to the same commit (`goals/commands-only/PLAN.md`, "Step 7, as built").

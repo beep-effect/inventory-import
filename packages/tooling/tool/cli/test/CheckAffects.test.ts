@@ -10,12 +10,16 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { rootCommand } from "@beep/repo-cli/Root"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { AlchemyRegistry } from "../src/commands/Alchemy/AlchemyRegistry.service.ts"
+import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
+import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
 import {
   AffectsInput,
   AffectsMatch,
@@ -191,7 +195,16 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
 const root = Command.runWith(rootCommand, { version: "0.0.0" })
 const runRoot = Effect.gen(function* () {
   const repo = yield* Repo
-  const services = Layer.mergeAll(Workstation.layer, Vitest.layer, GitHubLive, SessionSourcesLive, CheckedOutLive).pipe(
+  const services = Layer.mergeAll(
+    Workstation.layer,
+    Vitest.layer,
+    GitHubLive,
+    SessionSourcesLive,
+    CheckedOutLive,
+    AlchemyRegistry.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+    Deflate.layer,
+    RefusingProxy.layer
+  ).pipe(
     Layer.provideMerge(Repo.layer({ cwd: repo.root })),
     Layer.provideMerge(NodeServices.layer),
     Layer.provideMerge(Digest.layerWebCrypto)

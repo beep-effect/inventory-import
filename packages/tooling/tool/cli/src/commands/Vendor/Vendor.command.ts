@@ -1,5 +1,6 @@
 /**
- * `vendor`: the kit packages copied from beep-effect, and the proof that they still are what was copied.
+ * `vendor`: the kit packages copied from beep-effect, and the proof that they still are what was copied; and
+ * `vendor alchemy`, the Alchemy packages kept as files (`../Alchemy/Alchemy.command.ts`).
  *
  * @packageDocumentation
  */
@@ -9,6 +10,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { emit } from "../../Report.schema.ts"
+import { alchemyCommand } from "../Alchemy/Alchemy.command.ts"
 import { vendorCheck, vendorCheckSentence } from "./VendorCheck.check.ts"
 import { vendorSync, vendorSyncSentence } from "./VendorSync.task.ts"
 
@@ -35,6 +37,6 @@ export const vendorSyncCommand = Command.make("sync", { from, commit }, (flags) 
 
 /** The `vendor` group. */
 export const vendorCommand = Command.make("vendor").pipe(
-  Command.withDescription("The kit packages vendored from beep-effect"),
-  Command.withSubcommands([vendorCheckCommand, vendorSyncCommand])
+  Command.withDescription("The kit packages vendored from beep-effect, and the Alchemy packages kept as files"),
+  Command.withSubcommands([vendorCheckCommand, vendorSyncCommand, alchemyCommand])
 )
