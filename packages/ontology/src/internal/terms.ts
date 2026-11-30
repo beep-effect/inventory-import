@@ -9,29 +9,65 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
 
-import type { RangeTarget, Vocabulary, XsdDatatype } from "@beep/vocabulary/Model"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import type { Vocabulary } from "@beep/vocabulary/Model"
+import { RangeTarget, XsdDatatype } from "@beep/vocabulary/Model"
 import { MarkReading, readSchemaMark } from "@beep/vocabulary/Pointer"
 
-/**
- * A property of the vocabulary as the rules read it: its key, its domain, for a relation its range, and for an attribute
- * the datatype its literals are written as.
- */
-export type Property =
-  | {
-      readonly kind: "object"
-      readonly key: string
-      readonly domain: O.Option<string>
-      readonly range: RangeTarget
-    }
-  | {
-      readonly kind: "datatype"
-      readonly key: string
-      readonly domain: O.Option<string>
-      readonly datatype: XsdDatatype
-    }
+import { $OntologyId } from "./identity.ts"
+
+const $I = $OntologyId.create("PropertyRead")
+const PropertyKind = LiteralKit(["object", "datatype"]).pipe(
+  $I.annoteSchema("PropertyKind", { description: "A relation or a literal-valued property" })
+)
+const fields = {
+  key: S.String.pipe(S.annotateKey({ description: "The local name of the property" })),
+  domain: S.Option(S.String).pipe(S.annotateKey({ description: "The declared domain, if any" }))
+}
+
+class ObjectProperty extends S.Opaque<ObjectProperty, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("object"),
+    ...fields,
+    range: RangeTarget.pipe(S.annotateKey({ description: "The class or scheme of the target" }))
+  }).pipe($I.annoteSchema("ObjectProperty", { description: "A property relating two things" }))
+) {}
+
+class DatatypeProperty extends S.Opaque<DatatypeProperty, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("datatype"),
+    ...fields,
+    datatype: XsdDatatype.pipe(S.annotateKey({ description: "The datatype of the literal" }))
+  }).pipe($I.annoteSchema("DatatypeProperty", { description: "A property taking a literal value" }))
+) {}
+
+/** A property of the vocabulary as the rules read it. */
+export const Property = PropertyKind.mapMembers(() => [ObjectProperty, DatatypeProperty] as const).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("Property", { description: "A vocabulary property and the constraints on its values" })
+)
+/** Runtime type of {@link Property}. */
+export type Property = typeof Property.Type
+/** `Property` on the wire. */
+export declare namespace Property {
+  export type Encoded =
+    | {
+        readonly kind: "object"
+        readonly key: string
+        readonly domain: O.Option<string>
+        readonly range: RangeTarget.Encoded
+      }
+    | {
+        readonly kind: "datatype"
+        readonly key: string
+        readonly domain: O.Option<string>
+        readonly datatype: XsdDatatype.Encoded
+      }
+}
 
 /** A CURIE's local name when it carries the vocabulary's prefix. */
 export const localOf =
@@ -72,19 +108,21 @@ export const propertyOf: {
   (vocabulary: Vocabulary, local: string): O.Option<Property>
 } = dual(2, (vocabulary: Vocabulary, local: string): O.Option<Property> =>
   O.orElse(
-    O.map(R.get(vocabulary.objectProperties, local), (term): Property => ({
-      kind: "object",
-      key: local,
-      domain: term.domain,
-      range: term.range
-    })),
-    () =>
-      O.map(R.get(vocabulary.datatypeProperties, local), (term): Property => ({
-        kind: "datatype",
+    O.map(R.get(vocabulary.objectProperties, local), (term) =>
+      ObjectProperty.make({
         key: local,
         domain: term.domain,
-        datatype: term.datatype
-      }))
+        range: term.range
+      })
+    ),
+    () =>
+      O.map(R.get(vocabulary.datatypeProperties, local), (term) =>
+        DatatypeProperty.make({
+          key: local,
+          domain: term.domain,
+          datatype: term.datatype
+        })
+      )
   )
 )
 

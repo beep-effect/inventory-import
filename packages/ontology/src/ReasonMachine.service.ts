@@ -8,8 +8,8 @@
  * @packageDocumentation
  */
 
-import * as BunServices from "@effect/platform-bun/BunServices"
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Config from "effect/Config"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -28,8 +28,22 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import type { MachineShape } from "./Reason.service.ts"
+import type { MachineShape, RobotRequest } from "./Reason.service.ts"
 import { JarFound, JarNotFetched, JavaFound, Machine, RobotResult, robotPin } from "./Reason.service.ts"
+import { $OntologyId } from "./internal/identity.ts"
+
+const $I = $OntologyId.create("ReasonMachine")
+
+const ProcessResult = S.TaggedUnion({
+  Exited: {
+    code: S.Int.pipe(S.annotateKey({ description: "The subprocess exit code" })),
+    stdout: S.String.pipe(S.annotateKey({ description: "The contents of standard output" })),
+    stderr: S.String.pipe(S.annotateKey({ description: "The contents of standard error" }))
+  },
+  Stopped: {
+    reason: S.String.pipe(S.annotateKey({ description: "Why the subprocess could not finish" }))
+  }
+}).pipe($I.annoteSchema("ProcessResult", { description: "The subprocess output or the reason it stopped" }))
 
 const vendorFolder = "/usr/lib/jvm"
 
@@ -70,20 +84,20 @@ const machine = Effect.gen(function* () {
           ],
           { concurrency: "unbounded" }
         )
-        return { code: Number(code), stdout, stderr, error: "" }
+        return ProcessResult.cases.Exited.make({ code: Number(code), stdout, stderr })
       })
     ).pipe(
       Effect.timeoutOption(runLimit),
       Effect.map(
         O.match({
-          onNone: () => ({ code: 1, stdout: "", stderr: "", error: `stopped after ${Duration.format(runLimit)}` }),
+          onNone: () => ProcessResult.cases.Stopped.make({ reason: `stopped after ${Duration.format(runLimit)}` }),
           onSome: (ran) => ran
         })
       ),
-      Effect.catch((error) => Effect.succeed({ code: 1, stdout: "", stderr: "", error: String(error) })),
+      Effect.catch((error) => Effect.succeed(ProcessResult.cases.Stopped.make({ reason: String(error) }))),
       // A place that cannot hold a command at all (a file where a folder was expected, as GitHub's runner keeps in
       // /usr/lib/jvm) stops the spawn itself: that too is a command that did not start, not a stop of the gate.
-      Effect.catchDefect((stopped) => Effect.succeed({ code: 1, stdout: "", stderr: "", error: String(stopped) }))
+      Effect.catchDefect((stopped) => Effect.succeed(ProcessResult.cases.Stopped.make({ reason: String(stopped) })))
     )
 
   /** What `java -version` says there, or none when nothing answers. It prints to the error stream. */
@@ -91,7 +105,10 @@ const machine = Effect.gen(function* () {
     Effect.map(run(where, ["-version"], here), (asked) =>
       JavaFound.make({
         where,
-        version: asked.code === 0 ? O.flatMap(Str.match(/version "([^"]+)"/)(asked.stderr), A.get(1)) : O.none<string>()
+        version:
+          ProcessResult.guards.Exited(asked) && asked.code === 0
+            ? O.flatMap(Str.match(/version "([^"]+)"/)(asked.stderr), A.get(1))
+            : O.none<string>()
       })
     )
 
@@ -111,7 +128,7 @@ const machine = Effect.gen(function* () {
       onNone: () => Effect.succeedNone,
       onSome: (bytes) =>
         Effect.map(digest.digestHex(Digest.sha256, bytes), (sha256) =>
-          O.some(JarFound.make({ sha256, bytes: bytes.byteLength }))
+          O.some(JarFound.make({ sha256, bytes: ByteSize.bytes(bytes.byteLength) }))
         )
     })
   )
@@ -120,8 +137,14 @@ const machine = Effect.gen(function* () {
     url: string
   ): Effect.fn.Return<void, JarNotFetched> {
     const refused = (cause: unknown) => JarNotFetched.make({ url, reason: Formatter.format(cause) })
-    const response = yield* Effect.mapError(Effect.flatMap(client.get(url), HttpClientResponse.filterStatusOk), refused)
-    const bytes = yield* Effect.mapError(response.arrayBuffer, refused)
+    const bytes = yield* HttpClient.withScope(client)
+      .get(url)
+      .pipe(
+        Effect.flatMap(HttpClientResponse.filterStatusOk),
+        Effect.flatMap((response) => response.arrayBuffer),
+        Effect.scoped,
+        Effect.mapError(refused)
+      )
     // Written beside its place and moved there whole, so a fetch that stops halfway leaves no jar.
     yield* Effect.mapError(
       Effect.andThen(
@@ -132,11 +155,9 @@ const machine = Effect.gen(function* () {
     )
   })
 
-  const robot: MachineShape["robot"] = Effect.fn("reason.robot")(function* (input: {
-    readonly java: string
-    readonly command: "validate-profile" | "reason"
-    readonly document: string
-  }): Effect.fn.Return<RobotResult> {
+  const robot: MachineShape["robot"] = Effect.fn("reason.robot")(function* (
+    input: RobotRequest
+  ): Effect.fn.Return<RobotResult> {
     // The temporary folder is removed when the run's scope closes.
     return yield* Effect.scoped(
       Effect.gen(function* () {
@@ -148,9 +169,11 @@ const machine = Effect.gen(function* () {
           input.command === "validate-profile" ? ["--profile", "DL", "--output", report] : ["--reasoner", "hermit"]
         const ran = yield* run(input.java, ["-jar", jarFile, input.command, "--input", document, ...flags], work)
         const written = yield* Effect.orElseSucceed(fs.readFileString(report), () => "")
-        return RobotResult.make({
-          code: ran.code,
-          output: A.join(A.filter([ran.stdout, ran.stderr, written, ran.error], Str.isNonEmpty), "\n")
+        return ProcessResult.match(ran, {
+          Exited: ({ code, stdout, stderr }) =>
+            RobotResult.make({ code, output: A.join(A.filter([stdout, stderr, written], Str.isNonEmpty), "\n") }),
+          Stopped: ({ reason }) =>
+            RobotResult.make({ code: 1, output: A.join(A.filter([written, reason], Str.isNonEmpty), "\n") })
         })
       })
     )
@@ -160,10 +183,17 @@ const machine = Effect.gen(function* () {
 })
 
 /**
- * The machine on Bun's services, the fetch client and Web Crypto's digest.
+ * The machine on supplied filesystem, subprocess, HTTP and digest services.
  *
  * @category layers
  */
-export const machineLive = Layer.effect(Machine, Effect.orDie(machine)).pipe(
-  Layer.provide(Layer.mergeAll(BunServices.layer, FetchHttpClient.layer, Digest.layerWebCrypto))
+export const machineLayer = Layer.effect(Machine, Effect.orDie(machine))
+
+/**
+ * The reasoner's HTTP client and digest with platform services supplied by the entry point.
+ *
+ * @category layers
+ */
+export const machineLive = machineLayer.pipe(
+  Layer.provide(Layer.mergeAll(FetchHttpClient.layer, Digest.layerWebCrypto))
 )

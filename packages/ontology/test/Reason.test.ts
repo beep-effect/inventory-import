@@ -7,11 +7,14 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -21,7 +24,7 @@ import * as Str from "effect/String"
 import recordIsOrganization from "../fixtures/reason/record-is-organization.ttl?raw"
 import threadGraph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
 import { linesOf } from "../src/Graph.schema.ts"
-import type { MachineShape, RobotLock } from "../src/Reason.service.ts"
+import type { MachineShape, RobotCommand } from "../src/Reason.service.ts"
 import {
   JarFound,
   JarNotFetched,
@@ -29,10 +32,10 @@ import {
   JavaFound,
   JavaNotPinned,
   Machine,
+  RobotLock,
   RobotResult,
   Run,
   RunRefused,
-  documentOf,
   majorOf,
   packetFolder,
   reason,
@@ -42,6 +45,7 @@ import {
 } from "../src/Reason.service.ts"
 import { threadHandWritten } from "../src/Thread.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"
+import { $OntologyId } from "../src/internal/identity.ts"
 import { handWrittenFixtures, ontology, roleless, trading } from "./support/fixtures.ts"
 
 const java17 = JavaFound.make({ where: "/opt/java-17/bin/java", version: O.some("17.0.2") })
@@ -55,15 +59,27 @@ const inconsistent = RobotResult.make({
 })
 const fine = RobotResult.make({ code: 0, output: "" })
 
-type Case = {
-  readonly javas?: ReadonlyArray<JavaFound>
-  /** The jar before a fetch, and after one. */
-  readonly jar?: O.Option<JarFound>
-  readonly fetched?: O.Option<JarFound>
-  readonly fetchFails?: O.Option<string>
-  /** What ROBOT answers: by default the profile passes and the reasoner refuses the three files that state a ban. */
-  readonly robot?: (command: "validate-profile" | "reason", document: string) => RobotResult
+const $I = $OntologyId.create("ReasonTest")
+type RobotAnswer = (command: RobotCommand, document: string) => RobotResult
+
+const caseData = (approved: JarFound) => {
+  const jarDefault = Effect.succeedSome(approved)
+  return S.Struct({
+    javas: S.Array(JavaFound).pipe(
+      S.annotateKey({ description: "The Java versions offered to the gate" }),
+      S.withConstructorDefault(Effect.succeed([java27, java17]))
+    ),
+    jar: S.Option(JarFound).pipe(S.withConstructorDefault(jarDefault)),
+    fetched: S.Option(JarFound).pipe(S.withConstructorDefault(jarDefault)),
+    fetchFails: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The reason a simulated fetch fails, if any" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    )
+  }).pipe($I.annoteSchema("CaseData", { description: "The fake machine's inputs for one reasoner case" }))
 }
+
+type CaseData = S.Schema.Type<ReturnType<typeof caseData>>
+type Case = Parameters<ReturnType<typeof caseData>["make"]>[0] & { readonly robot?: RobotAnswer }
 
 const refusedFiles = [
   "test_Ravi> a inv:Tenant",
@@ -72,14 +88,66 @@ const refusedFiles = [
   "test_WorksCoPacker> a inv:Organization"
 ]
 const honest: {
-  (command: "validate-profile" | "reason"): (document: string) => RobotResult
-  (document: string, command: "validate-profile" | "reason"): RobotResult
-} = dual(2, (document: string, command: "validate-profile" | "reason"): RobotResult =>
+  (command: RobotCommand): (document: string) => RobotResult
+  (document: string, command: RobotCommand): RobotResult
+} = dual(2, (document: string, command: RobotCommand): RobotResult =>
   command === "reason" && A.some(refusedFiles, (text) => Str.includes(text)(document)) ? inconsistent : fine
 )
 
-/** Runs the gate on the machine of one case; answers what it came to, each call ROBOT got, and the fetches. */
-const gate = Effect.fn("gate")(function* (asked: Case): Effect.fn.Return<
+interface FixtureShape {
+  readonly pin: RobotLock
+  readonly data: Ref.Ref<CaseData>
+  readonly answer: Ref.Ref<RobotAnswer>
+  readonly calls: Ref.Ref<ReadonlyArray<string>>
+  readonly fetches: Ref.Ref<ReadonlyArray<string>>
+}
+
+class Fixture extends Context.Service<Fixture, FixtureShape>()($I`Fixture`) {}
+
+const defaultAnswer: RobotAnswer = (command, document) => honest(document, command)
+const defaultData = (pin: RobotLock) => caseData(JarFound.make({ sha256: pin.sha256, bytes: pin.bytes }))
+
+const fixtureLayer = Layer.effect(Fixture)(
+  Effect.gen(function* () {
+    const pin = yield* robotPin
+    const data = yield* Ref.make(defaultData(pin).make({}))
+    const answer = yield* Ref.make(defaultAnswer)
+    const calls = yield* Ref.make<ReadonlyArray<string>>([])
+    const fetches = yield* Ref.make<ReadonlyArray<string>>([])
+    return Fixture.of({ pin, data, answer, calls, fetches })
+  })
+)
+
+const fakeMachine = Layer.effect(Machine)(
+  Effect.gen(function* () {
+    const { data, answer, calls, fetches } = yield* Fixture
+    const javas: MachineShape["javas"] = Effect.map(Ref.get(data), (given) => given.javas)
+    const jar: MachineShape["jar"] = Effect.map(Effect.zip(Ref.get(fetches), Ref.get(data)), ([made, given]) =>
+      A.isReadonlyArrayEmpty(made) ? given.jar : given.fetched
+    )
+    const fetch: MachineShape["fetch"] = Effect.fnUntraced(function* (url): Effect.fn.Return<void, JarNotFetched> {
+      const { fetchFails } = yield* Ref.get(data)
+      yield* O.match(fetchFails, {
+        onNone: () => Effect.void,
+        onSome: (reason) => Effect.fail(JarNotFetched.make({ url, reason }))
+      })
+      yield* Ref.update(fetches, A.append(url))
+    })
+    const robot: MachineShape["robot"] = Effect.fnUntraced(function* ({
+      command,
+      document,
+      java
+    }): Effect.fn.Return<RobotResult> {
+      yield* Ref.update(calls, A.append(`${java} ${command}`))
+      const respond = yield* Ref.get(answer)
+      return respond(command, document)
+    })
+    return Machine.of({ javas, jar, fetch, robot })
+  })
+).pipe(Layer.provideMerge(fixtureLayer))
+
+/** Runs the gate on the machine of one case and records its independent call history. */
+const gate = Effect.fn("gate")(function* ({ robot, ...asked }: Case): Effect.fn.Return<
   {
     readonly result: Result.Result<
       ReadonlyArray<string>,
@@ -89,44 +157,15 @@ const gate = Effect.fn("gate")(function* (asked: Case): Effect.fn.Return<
     readonly fetches: ReadonlyArray<string>
     readonly pin: RobotLock
   },
-  S.SchemaError
+  never,
+  Machine | Fixture
 > {
-  const pin = yield* robotPin
-  const approved = JarFound.make({ sha256: pin.sha256, bytes: pin.bytes })
-  // What a case leaves out is the machine that passes: both Javas, the approved jar, a fetch that works, honest ROBOT.
-  const given = {
-    javas: [java27, java17],
-    jar: O.some(approved),
-    fetched: O.some(approved),
-    fetchFails: O.none(),
-    robot: ((command, document) => honest(document, command)) satisfies NonNullable<Case["robot"]>,
-    ...asked
-  }
-  const calls = yield* Ref.make<ReadonlyArray<string>>([])
-  const fetches = yield* Ref.make<ReadonlyArray<string>>([])
-  const javas: MachineShape["javas"] = Effect.succeed(given.javas)
-  const jar: MachineShape["jar"] = Effect.map(Ref.get(fetches), (made) =>
-    A.isReadonlyArrayEmpty(made) ? given.jar : given.fetched
-  )
-  const fetch: MachineShape["fetch"] = Effect.fnUntraced(function* (
-    url: string
-  ): Effect.fn.Return<void, JarNotFetched> {
-    yield* O.match(given.fetchFails, {
-      onNone: () => Effect.void,
-      onSome: (reason) => Effect.fail(JarNotFetched.make({ url, reason }))
-    })
-    yield* Ref.update(fetches, A.append(url))
-  })
-  const robot: MachineShape["robot"] = Effect.fnUntraced(function* ({
-    command,
-    document,
-    java
-  }): Effect.fn.Return<RobotResult> {
-    yield* Ref.update(calls, A.append(`${java} ${command}`))
-    return given.robot(command, document)
-  })
-  const machine = Machine.of({ javas, jar, fetch, robot })
-  const result = yield* Effect.result(Effect.provideService(reason(), Machine, machine))
+  const { pin, data, answer, calls, fetches } = yield* Fixture
+  yield* Ref.set(data, defaultData(pin).make(asked))
+  yield* Ref.set(answer, O.match(O.fromUndefinedOr(robot), { onNone: () => defaultAnswer, onSome: identity }))
+  yield* Ref.set(calls, [])
+  yield* Ref.set(fetches, [])
+  const result = yield* Effect.result(reason())
   return { result, calls: yield* Ref.get(calls), fetches: yield* Ref.get(fetches), pin }
 })
 
@@ -160,12 +199,14 @@ const swapped: {
   (one: string, other: string): (given: ReadonlyArray<Run>) => ReadonlyArray<Run>
   (given: ReadonlyArray<Run>, one: string, other: string): ReadonlyArray<Run>
 } = dual(3, (given: ReadonlyArray<Run>, one: string, other: string): ReadonlyArray<Run> => {
-  const filesOf = (name: string) => A.flatMap(A.fromOption(named(given, name)), (run) => run.files)
+  const pair = O.all([named(given, one), named(given, other)])
+  assertTrue(O.isSome(pair), "both named runs must exist")
+  const [first, second] = pair.value
   return A.map(given, (run) =>
     run.name === one
-      ? Run.make({ ...run, files: filesOf(other) })
+      ? Run.make({ ...run, files: second.files })
       : run.name === other
-        ? Run.make({ ...run, files: filesOf(one) })
+        ? Run.make({ ...run, files: first.files })
         : run
   )
 })
@@ -204,7 +245,7 @@ const unrun = (given: ReadonlyArray<Run>): ReadonlyArray<string> =>
     ([name]) => name
   )
 
-describe("gate 9, the reasoner's checks", () => {
+layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
   it.effect("passes on Java 17 and the approved jar: every run, each named for its ban or its fixture", () =>
     Effect.gen(function* () {
       const run = yield* gate({})
@@ -244,12 +285,33 @@ describe("gate 9, the reasoner's checks", () => {
         release: "v1.9.11",
         file: "robot.jar",
         url: "https://github.com/ontodev/robot/releases/download/v1.9.11/robot.jar",
-        bytes: 82708624,
+        bytes: ByteSize.bytes(82708624),
         sha256: "53cd275c8e4c0dad1fc2c1c34174876795cd7d6b6926e1444adcbb0cb3c7ab26",
         javaMajor: 17
       })
     })
   )
+
+  it.effect(
+    "round-trips the numeric pin and requires the pinned tool on the wire",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const pin = yield* robotPin
+      const encoded = yield* S.encodeEffect(RobotLock)(pin)
+      expect(encoded.bytes).toBe(82708624)
+      const { tool, ...omitted } = encoded
+      expect(tool).toBe("ROBOT")
+      expect(RobotLock.make({ ...omitted, bytes: pin.bytes }).tool).toBe("ROBOT")
+      const decode = S.decodeUnknownOption(RobotLock)
+      expect(decode(omitted)).toEqual(O.none())
+      expect(decode({ ...encoded, tool: "other" })).toEqual(O.none())
+    })
+  )
+
+  it("requires the ontology document in every decoded run", () => {
+    expect(S.decodeUnknownOption(Run)({ name: "empty", ban: "fixture", files: [], must: "consistent" })).toEqual(
+      O.none()
+    )
+  })
 
   it.effect("refusal 1: no Java is installed", () =>
     Effect.gen(function* () {
@@ -288,7 +350,7 @@ describe("gate 9, the reasoner's checks", () => {
 
   it.effect("refusal 4: the jar's bytes do not hash to the pin, kept or just fetched", () =>
     Effect.gen(function* () {
-      const other = JarFound.make({ sha256: Str.repeat(64)("0"), bytes: 82708624 })
+      const other = JarFound.make({ sha256: Str.repeat(64)("0"), bytes: ByteSize.bytes(82708624) })
       const kept = yield* refusalOf({ jar: O.some(other) })
       expect(O.exists(kept.refusal, S.is(JarNotPinned))).toBe(true)
       expect(kept.sentence).toContain("is not the approved file")
@@ -299,7 +361,9 @@ describe("gate 9, the reasoner's checks", () => {
       expect(fetched.fetches).toStrictEqual([fetched.pin.url])
       expect(fetched.calls).toStrictEqual([])
       // The right hash over another size is not the approved file either.
-      const short = yield* refusalOf({ jar: O.some(JarFound.make({ sha256: kept.pin.sha256, bytes: 1 })) })
+      const short = yield* refusalOf({
+        jar: O.some(JarFound.make({ sha256: kept.pin.sha256, bytes: ByteSize.bytes(1) }))
+      })
       expect(O.exists(short.refusal, S.is(JarNotPinned))).toBe(true)
     })
   )
@@ -319,6 +383,19 @@ describe("gate 9, the reasoner's checks", () => {
       expect(O.exists(run.refusal, S.is(RunRefused))).toBe(true)
       expect(run.sentence).toContain(
         "fixtures/reason/person-is-tenant.ttl: the reasoner must report an inconsistency, and it found the files consistent"
+      )
+    })
+  )
+
+  it.effect(
+    "refuses a zero exit even when it prints the inconsistency sentence",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Machine | Fixture> {
+      const run = yield* refusalOf({
+        robot: (command, document) =>
+          honest(document, command).code === 0 ? fine : RobotResult.make({ code: 0, output: inconsistent.output })
+      })
+      expect(O.map(O.filter(run.refusal, S.is(RunRefused)), (refused) => refused.run)).toEqual(
+        O.some("fixtures/reason/person-is-tenant.ttl")
       )
     })
   )
@@ -378,7 +455,7 @@ describe("gate 9, the reasoner's checks", () => {
               apart: Effect.map(Effect.forEach(run.files, linesIn, { concurrency: 1 }), (parts) =>
                 A.dedupe(A.flatten(parts))
               ),
-              joined: linesIn(documentOf(run))
+              joined: linesIn(Run.documentOf(run))
             },
             { concurrency: 1 }
           ),

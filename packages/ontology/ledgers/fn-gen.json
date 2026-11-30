@@ -1,7 +1,7 @@
 {
   "packages/ontology/test/Coherence.test.ts": 21,
   "packages/ontology/test/Generated.test.ts": 38,
-  "packages/ontology/test/Lift.test.ts": 33,
+  "packages/ontology/test/Lift.test.ts": 32,
   "packages/ontology/test/Pointers.test.ts": 57,
   "packages/ontology/test/Questions.test.ts": 75,
   "packages/ontology/test/Reason.test.ts": 13,

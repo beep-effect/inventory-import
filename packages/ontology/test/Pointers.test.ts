@@ -51,9 +51,10 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import enrolmentFile from "../enrolment.json" with { type: "json" }
 import { enrolled, variants } from "../src/Enrolled.data.ts"
-import type { PointerFinding, PointerInput } from "../src/Pointers.rules.ts"
-import { Enrolment, Placement, pointerFindings } from "../src/Pointers.rules.ts"
+import type { PointerFinding } from "../src/Pointers.rules.ts"
+import { CollectionEntry, Enrolment, Placement, PointerInput, pointerFindings } from "../src/Pointers.rules.ts"
 import { constructsVocabulary } from "./support/constructs.ts"
+import { memberWith, twoNodePath } from "./support/member.ts"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
 const decodeVocabulary = S.decodeUnknownEffect(Vocabulary, strict)
@@ -140,30 +141,36 @@ const placedAs: {
 const named = (findings: ReadonlyArray<PointerFinding>) =>
   A.map(findings, (found) => [found.rule, found.entry, O.match(found.field, { onNone: () => "", onSome: identity })])
 
+type GateOverrides = Partial<Omit<PointerInput, "brand">> & {
+  readonly enrolled?: Readonly<Record<string, S.Top>>
+  readonly variants?: Readonly<Record<string, Readonly<Record<string, S.Top>>>>
+}
+
 /** The real inputs, decoded; a negative overrides one of them. */
-const gate = Effect.fn("gate")(function* (
-  overrides: Partial<PointerInput>
-): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError> {
+const inspect = Effect.fn("inspect")(function* (
+  overrides: GateOverrides
+): Effect.fn.Return<ReadonlyArray<PointerFinding>, S.SchemaError> {
   const decoded = yield* decodeVocabulary(vocabulary)
   const enrolment = yield* decodeEnrolment(enrolmentFile)
-  return named(
-    pointerFindings({
+  const { enrolled: schemas, variants: modelVariants, ...metadata } = overrides
+  const schemaTable = O.match(O.fromUndefinedOr(schemas), { onNone: () => enrolled, onSome: identity })
+  const variantTable = O.match(O.fromUndefinedOr(modelVariants), { onNone: () => variants, onSome: identity })
+  return pointerFindings(
+    PointerInput.make({
       vocabulary: decoded,
       prefix: "inv",
       tenant: "Tenant",
       slices: ["party"],
       enrolment,
-      enrolled,
-      variants,
       placements,
-      ...overrides
-    })
+      ...metadata
+    }),
+    schemaTable,
+    variantTable
   )
 })
 
-/** `Member`'s fields with one replaced, pointed at `inv:Member`: a struct handed to the gate in `Member`'s place. */
-const memberWith = (fields: Partial<typeof Member.fields>) =>
-  S.Struct({ ...Member.fields, ...fields }).pipe(S.annotate(aboutClass("inv:Member")))
+const gate = (overrides: GateOverrides) => Effect.map(inspect(overrides), named)
 
 /** A class's six variants as Enrolled.data.ts maps them. */
 const sixOf = <C extends Record<"select" | "insert" | "update" | "json" | "jsonCreate" | "jsonUpdate", S.Top>>(
@@ -332,11 +339,31 @@ describe("gate 5's negatives, one rule each", () => {
         { property: "inv:grantsRole" }
       ])
       const planted = memberWith({ role: Member.fields.role.annotateKey(mark) })
-      const findings = yield* gate({
+      const findings = yield* inspect({
         enrolled: { ...enrolled, [member]: planted },
         placements: placedAs(member, "role", mark)
       })
-      expect(A.dedupe(findings)).toEqual([["P7", member, "role"]])
+      expect(named(findings)).toEqual([
+        ["P7", member, "role"],
+        ["P7", member, "role"]
+      ])
+      expect(A.map(findings, (finding) => finding.detail)).toEqual([
+        "inv:grantedTo's range is not Grant, the class of the node it makes",
+        "inv:grantedTo's domain is neither Member nor an ancestor of it"
+      ])
+    })
+  )
+
+  it.effect(
+    "P7: refuses a path taking two node steps",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const planted = memberWith({ name: DisplayName.pipe(S.annotateKey(twoNodePath)) })
+      const findings = yield* inspect({
+        enrolled: { ...enrolled, [member]: planted },
+        placements: placedAs(member, "name", twoNodePath)
+      })
+      expect(named(findings)).toEqual([["P7", member, "name"]])
+      expect(A.map(findings, (finding) => finding.detail)).toEqual(["a path takes one node step at most"])
     })
   )
 
@@ -448,6 +475,54 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
+  it.effect(
+    "P1: reports a runtime-only export and duplicate enrolment independently",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const full = yield* decodeEnrolment(enrolmentFile)
+      const withoutChoice = A.filter(full, (entry) => entry.export !== "OrganizationChoice")
+      const unmapped = yield* inspect({
+        enrolment: withoutChoice,
+        placements: A.filter(placements, (row) => row.entry !== organizationChoice)
+      })
+      expect(named(unmapped)).toEqual([["P1", organizationChoice, ""]])
+      expect(A.map(unmapped, (finding) => finding.detail)).toEqual([
+        "Enrolled.data.ts maps it, enrolment.json does not"
+      ])
+      const twice = A.appendAll(
+        full,
+        A.filter(full, (entry) => entry.export === "Role")
+      )
+      const duplicate = yield* inspect({ enrolment: twice })
+      expect(named(duplicate)).toEqual([["P1", role, ""]])
+      expect(A.map(duplicate, (finding) => finding.detail)).toEqual(["enrolment.json lists it twice"])
+    })
+  )
+
+  it.effect(
+    "P1: a well-formed collection reference names an unknown variant",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const reference = "packages/kernel/src/Activity.schema.ts#Activity.unknown"
+      const enrolment = yield* decodeEnrolment(
+        A.map(enrolmentFile, (entry) => ("of" in entry ? { ...entry, of: reference } : entry))
+      )
+      const findings = yield* inspect({ enrolment })
+      expect(named(findings)).toEqual([["P1", auditTrail, ""]])
+      expect(A.map(findings, (finding) => finding.detail)).toEqual([
+        `${reference} names no variant of an enrolled class`
+      ])
+      const encoded = {
+        file: "test/versions/v1.2/AuditTrail.read.ts",
+        export: "AuditTrail",
+        as: "collection" as const,
+        of: "test/versions/v1.2/Activity.schema.ts#Activity.unknown"
+      }
+      const decoded = yield* S.decodeEffect(CollectionEntry)(encoded)
+      expect(decoded.of).toEqual({ entry: "test/versions/v1.2/Activity.schema.ts#Activity", variant: "unknown" })
+      const roundTrip = yield* S.encodeEffect(CollectionEntry)(decoded)
+      expect(roundTrip).toEqual(encoded)
+    })
+  )
+
   it.effect("P12: the audit trail's entry names the insert variant, which is not its element", () =>
     Effect.gen(function* () {
       const enrolment = yield* decodeEnrolment(
@@ -473,6 +548,21 @@ describe("gate 5's negatives, one rule each", () => {
           ["P13", activity, "actorId"]
         ])
       })
+  )
+
+  it.effect(
+    "P13: identifies a missing placement and a placement for an unknown field",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const missing = yield* inspect({
+        placements: A.filter(placements, (row) => row.entry !== member || row.field !== "name")
+      })
+      expect(named(missing)).toEqual([["P13", member, "name"]])
+      expect(A.map(missing, (finding) => finding.detail)).toEqual(["the table gives this field no mark"])
+      const phantom = Placement.make({ entry: member, field: "phantom", mark: reading(noTerm("screen")) })
+      const extra = yield* inspect({ placements: A.append(placements, phantom) })
+      expect(named(extra)).toEqual([["P13", member, "phantom"]])
+      expect(A.map(extra, (finding) => finding.detail)).toEqual(["the table names a field the record does not have"])
+    })
   )
 
   it.effect("P13: a table row for Role, which is enrolled as a scheme, not a record", () =>
@@ -652,19 +742,21 @@ const withRecord: {
   (
     schema: S.Top,
     marks: ReadonlyArray<readonly [string, S.Annotations.Key<string>]>
-  ): (name: string) => Effect.Effect<Pick<PointerInput, "enrolment" | "enrolled" | "placements">, S.SchemaError>
+  ): (
+    name: string
+  ) => Effect.Effect<Required<Pick<GateOverrides, "enrolment" | "enrolled" | "placements">>, S.SchemaError>
   (
     name: string,
     schema: S.Top,
     marks: ReadonlyArray<readonly [string, S.Annotations.Key<string>]>
-  ): Effect.Effect<Pick<PointerInput, "enrolment" | "enrolled" | "placements">, S.SchemaError>
+  ): Effect.Effect<Required<Pick<GateOverrides, "enrolment" | "enrolled" | "placements">>, S.SchemaError>
 } = dual(
   3,
   Effect.fn("withRecord")(function* (
     name: string,
     schema: S.Top,
     marks: ReadonlyArray<readonly [string, S.Annotations.Key<string>]>
-  ): Effect.fn.Return<Pick<PointerInput, "enrolment" | "enrolled" | "placements">, S.SchemaError> {
+  ): Effect.fn.Return<Required<Pick<GateOverrides, "enrolment" | "enrolled" | "placements">>, S.SchemaError> {
     const key = `${plantedFile}#${name}`
     const enrolment = yield* decodeEnrolment([...enrolmentFile, { file: plantedFile, export: name, as: "record" }])
     const rows = A.map(marks, ([field, mark]) => Placement.make({ entry: key, field, mark: reading(mark) }))
@@ -720,7 +812,7 @@ const memberPathRecord = (path: S.Annotations.Key<string>) => {
 }
 
 /** `Member` with its role path replaced by `mark`, and P13's table holding the plant's mark. */
-const memberRoleAs = (mark: PathMark<LiftPath<string, string, string>>): Partial<PointerInput> => ({
+const memberRoleAs = (mark: PathMark<LiftPath<string, string, string>>): GateOverrides => ({
   enrolled: { ...enrolled, [member]: memberWith({ role: Member.fields.role.annotateKey(mark) }) },
   placements: placedAs(member, "role", mark)
 })
@@ -983,14 +1075,16 @@ const runRecord = (id: O.Option<S.Annotations.Key<string>>) => {
 
 /** An export enrolled as standing for no term beside the real ones, P13's table untouched. */
 const withNoTerm: {
-  (schema: S.Top): (name: string) => Effect.Effect<Pick<PointerInput, "enrolment" | "enrolled">, S.SchemaError>
-  (name: string, schema: S.Top): Effect.Effect<Pick<PointerInput, "enrolment" | "enrolled">, S.SchemaError>
+  (
+    schema: S.Top
+  ): (name: string) => Effect.Effect<Required<Pick<GateOverrides, "enrolment" | "enrolled">>, S.SchemaError>
+  (name: string, schema: S.Top): Effect.Effect<Required<Pick<GateOverrides, "enrolment" | "enrolled">>, S.SchemaError>
 } = dual(
   2,
   Effect.fn("withNoTerm")(function* (
     name: string,
     schema: S.Top
-  ): Effect.fn.Return<Pick<PointerInput, "enrolment" | "enrolled">, S.SchemaError> {
+  ): Effect.fn.Return<Required<Pick<GateOverrides, "enrolment" | "enrolled">>, S.SchemaError> {
     const key = `${plantedFile}#${name}`
     const enrolment = yield* decodeEnrolment([...enrolmentFile, { file: plantedFile, export: name, as: "noTerm" }])
     return { enrolment, enrolled: { ...enrolled, [key]: schema } }

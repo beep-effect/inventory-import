@@ -22,14 +22,16 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { Vocabulary } from "@beep/vocabulary/Model"
-import { Deprecation, GistProperty, ParentLink, RangeTarget } from "@beep/vocabulary/Model"
+import { Deprecation, GistProperty, ParentLink, RangeTarget, Vocabulary } from "@beep/vocabulary/Model"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
-import type { Iri, Triple } from "./Graph.schema.ts"
-import { byCodePoint, link, literal, text } from "./Graph.schema.ts"
+import { Iri, Triple, byCodePoint, link, literal, text } from "./Graph.schema.ts"
+import { $OntologyId } from "./internal/identity.ts"
+
+const $I = $OntologyId.create("Project")
 
 /** The namespaces of the W3C vocabularies a generated file may name, by prefix, from the one registry. */
 export const w3 = {
@@ -55,18 +57,44 @@ export const term: {
  * What the writer turns into one file: its two comment lines, every prefix it may use, its subjects in sections, and
  * the order a subject's predicates are written in. A predicate outside that order is refused by the writer.
  */
-export type Projection = {
-  readonly header: readonly [string, string]
-  readonly prefixes: Readonly<Record<string, Iri>>
-  readonly sections: ReadonlyArray<ReadonlyArray<Triple>>
-  readonly predicates: ReadonlyArray<Iri>
+export class Projection extends S.Opaque<Projection, { readonly brand: unique symbol }>()(
+  S.Struct({
+    header: S.Tuple([S.String, S.String]).pipe(S.annotateKey({ description: "The two comment lines" })),
+    prefixes: S.Record(S.String, Iri).pipe(S.annotateKey({ description: "Namespaces by prefix" })),
+    sections: Triple.pipe(S.Array, S.Array, S.annotateKey({ description: "Triples grouped into ordered sections" })),
+    predicates: S.Array(Iri).pipe(S.annotateKey({ description: "The order of predicates within each subject" }))
+  }).pipe($I.annoteSchema("Projection", { description: "The ordered statements and declarations of a Turtle file" }))
+) {}
+/** `Projection` on the wire. */
+export declare namespace Projection {
+  export interface Encoded {
+    readonly header: readonly [string, string]
+    readonly prefixes: Readonly<Record<string, Iri.Encoded>>
+    readonly sections: ReadonlyArray<ReadonlyArray<Triple.Encoded>>
+    readonly predicates: ReadonlyArray<Iri.Encoded>
+  }
 }
 
 /** What a projection reads: the decoded vocabulary and the prefix its terms are written with. */
-export type ProjectContext = {
-  readonly vocabulary: Vocabulary
-  readonly prefix: string
+/** Vocabulary and CURIE prefix shared by projections and the record lift. */
+export const projectFields = {
+  vocabulary: Vocabulary,
+  prefix: S.String.pipe(S.annotateKey({ description: "The prefix of the vocabulary's CURIEs" }))
 }
+
+/** Vocabulary and CURIE prefix on the wire. */
+export declare namespace ProjectContext {
+  export interface Encoded {
+    readonly vocabulary: Vocabulary.Encoded
+    readonly prefix: string
+  }
+}
+
+export class ProjectContext extends S.Opaque<ProjectContext, { readonly brand: unique symbol }>()(
+  S.Struct(projectFields).pipe(
+    $I.annoteSchema("ProjectContext", { description: "Vocabulary and prefix for a projection" })
+  )
+) {}
 
 /** The language every label and definition is written in (decision 11). */
 const language = "en"
@@ -392,7 +420,7 @@ export const owlProjection: {
       ]
     })
   )
-  return {
+  return Projection.make({
     header: headerOf(vocabulary, source),
     prefixes: prefixesOf(context),
     sections: [
@@ -405,7 +433,7 @@ export const owlProjection: {
       individuals
     ],
     predicates: owlPredicates
-  }
+  })
 })
 
 /**
@@ -441,12 +469,12 @@ export const skosProjection: {
       ]
     })
   )
-  return {
+  return Projection.make({
     header: headerOf(vocabulary, source),
     prefixes: prefixesOf(context),
     sections: [documentTriples(taxonomyIri(vocabulary), vocabulary), schemes, concepts],
     predicates: skosPredicates
-  }
+  })
 })
 
 /**
@@ -463,12 +491,12 @@ export const graphProjection: {
     [...R.keys(vocabulary.objectProperties), ...R.keys(vocabulary.datatypeProperties)],
     (key): Iri => `${vocabulary.namespace}${key}`
   )
-  return {
+  return Projection.make({
     header: headerOf(vocabulary, sources),
     prefixes: prefixesOf(context),
     sections: [graph],
     predicates: [term("rdf", "type"), ...A.sort(properties, byCodePoint)]
-  }
+  })
 })
 
 /**

@@ -11,17 +11,20 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 
-import type { FileKind } from "./Constructs.rules.ts"
-import type { Triple } from "./Graph.schema.ts"
+import { FileKind } from "./Constructs.rules.ts"
+import { Triple } from "./Graph.schema.ts"
 import type { LiftRefused } from "./Lift.rules.ts"
 import type { Projection } from "./Project.rules.ts"
-import { graphProjection, owlProjection, skosProjection, triplesOf } from "./Project.rules.ts"
+import { ProjectContext, graphProjection, owlProjection, skosProjection, triplesOf } from "./Project.rules.ts"
 import { threadContext, threadGraph } from "./Thread.rules.ts"
 import type { TurtleRefused } from "./Turtle.rules.ts"
 import type { WriteRefused } from "./Write.rules.ts"
 import { writeTurtle } from "./Write.rules.ts"
+import { $OntologyId } from "./internal/identity.ts"
+
+const $I = $OntologyId.create("Generated")
 
 /** The module every term comes from, as the files' first line names it. */
 const vocabularySource = "packages/kernel/src/Terms.vocab.ts"
@@ -31,11 +34,22 @@ const graphSources =
   "packages/ontology/fixtures/cq/CQ-P06.fixture.ttl and packages/ontology/fixtures/cq/CQ-P06.members.json"
 
 /** One generated file: which of the three it is, its path in this package, its triples and its text. */
-export type GeneratedFile = {
-  readonly kind: FileKind
-  readonly path: string
-  readonly triples: ReadonlyArray<Triple>
-  readonly text: string
+export class GeneratedFile extends S.Opaque<GeneratedFile, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: FileKind.pipe(S.annotateKey({ description: "Which file is generated" })),
+    path: S.String.pipe(S.annotateKey({ description: "The destination in the package" })),
+    triples: S.Array(Triple).pipe(S.annotateKey({ description: "The triples the file states" })),
+    text: S.String.pipe(S.annotateKey({ description: "The exact file contents" }))
+  }).pipe($I.annoteSchema("GeneratedFile", { description: "A generated Turtle file and its destination" }))
+) {}
+/** `GeneratedFile` on the wire. */
+export declare namespace GeneratedFile {
+  export interface Encoded {
+    readonly kind: FileKind.Encoded
+    readonly path: string
+    readonly triples: ReadonlyArray<Triple.Encoded>
+    readonly text: string
+  }
 }
 
 const fileOf: {
@@ -49,8 +63,7 @@ const fileOf: {
     projection: Projection
   ): Effect.fn.Return<GeneratedFile, WriteRefused> {
     const text = yield* writeTurtle(projection)
-    const file: GeneratedFile = { kind, path, triples: triplesOf(projection), text }
-    return file
+    return GeneratedFile.make({ kind, path, triples: triplesOf(projection), text })
   })
 )
 
@@ -63,7 +76,7 @@ export const generatedFiles = Effect.fnUntraced(function* (): Effect.fn.Return<
   readonly [GeneratedFile, GeneratedFile, GeneratedFile],
   S.SchemaError | LiftRefused | TurtleRefused | WriteRefused
 > {
-  const context = yield* threadContext
+  const context = yield* Effect.map(threadContext, ProjectContext.make)
   const graph = yield* threadGraph()
   const owl = yield* fileOf("owl", "generated/inventory.owl.ttl", owlProjection(context, vocabularySource))
   const skos = yield* fileOf("skos", "generated/inventory.skos.ttl", skosProjection(context, vocabularySource))

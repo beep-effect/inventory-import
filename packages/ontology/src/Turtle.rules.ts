@@ -23,7 +23,7 @@ import * as N3 from "n3"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { Iri, IriNode, LiteralNode, TextNode, Triple } from "./Graph.schema.ts"
+import { Iri, ObjectNode, Triple } from "./Graph.schema.ts"
 import { $OntologyId } from "./internal/identity.ts"
 
 const $I = $OntologyId.create("Turtle")
@@ -47,7 +47,9 @@ export declare namespace TurtleRefused {
   }
 }
 
-const ParsedKind = LiteralKit(["iri", "literal", "text", "blank"])
+const ParsedKind = LiteralKit([...ObjectNode.discriminants, "blank"]).pipe(
+  $I.annoteSchema("ParsedKind", { description: "A graph node or an unnamed Turtle node" })
+)
 
 /** A node with no name of its own: Turtle's `[]`, `_:b` and the cells of a `( … )` list. */
 export class BlankNode extends S.Opaque<BlankNode, { readonly brand: unique symbol }>()(
@@ -65,7 +67,7 @@ export declare namespace BlankNode {
 }
 
 /** A subject or an object as a Turtle text states it: one of a graph's three, or a blank node. */
-export const ParsedNode = ParsedKind.mapMembers(() => Tuple.make(IriNode, LiteralNode, TextNode, BlankNode)).pipe(
+export const ParsedNode = ParsedKind.mapMembers(() => Tuple.make(...ObjectNode.members, BlankNode)).pipe(
   S.toTaggedUnion("kind"),
   $I.annoteSchema("ParsedNode", { description: "A subject or an object as a Turtle text states it" })
 )
@@ -73,7 +75,7 @@ export const ParsedNode = ParsedKind.mapMembers(() => Tuple.make(IriNode, Litera
 export type ParsedNode = typeof ParsedNode.Type
 /** `ParsedNode` on the wire. */
 export declare namespace ParsedNode {
-  export type Encoded = IriNode.Encoded | LiteralNode.Encoded | TextNode.Encoded | BlankNode.Encoded
+  export type Encoded = ObjectNode.Encoded | BlankNode.Encoded
 }
 
 /** One statement of a Turtle text, before anything is refused. */
@@ -111,8 +113,6 @@ const nodeOf = (term: N3.Quad["subject"] | N3.Quad["object"]): O.Option<ParsedNo
   return O.none()
 }
 
-const decodeParsed = S.decodeUnknownEffect(ParsedTriple)
-
 /**
  * Every statement a Turtle text makes, in the order written, its relative IRIs resolved against `base` with a
  * trailing slash. Each statement is decoded, so a language tag is lowered here. It fails when the text does not
@@ -133,21 +133,26 @@ export const parseTurtle: {
       try: () => new N3.Parser({ baseIRI: `${base}/`, format: "text/turtle" }).parse(text),
       catch: (cause) => TurtleRefused.make({ reason: `the text does not parse: ${Formatter.format(cause)}` })
     })
-    const parsed: Array<ParsedTriple> = []
-    for (const quad of quads) {
-      const subject = nodeOf(quad.subject)
-      const object = nodeOf(quad.object)
-      if (O.isNone(subject) || O.isNone(object) || quad.predicate.termType !== "NamedNode") {
-        return yield* TurtleRefused.make({ reason: "the text states a quoted triple or a variable" })
-      }
-      const triple = yield* Effect.mapError(
-        decodeParsed({ subject: subject.value, predicate: quad.predicate.value, object: object.value }),
-        (cause) =>
-          TurtleRefused.make({ reason: `the text states something no graph here holds: ${Formatter.format(cause)}` })
-      )
-      parsed.push(triple)
-    }
-    return A.fromIterable(parsed)
+    return yield* Effect.forEach(
+      quads,
+      Effect.fnUntraced(function* (quad): Effect.fn.Return<ParsedTriple, TurtleRefused> {
+        const subject = nodeOf(quad.subject)
+        const object = nodeOf(quad.object)
+        if (O.isNone(subject) || O.isNone(object) || quad.predicate.termType !== "NamedNode") {
+          return yield* TurtleRefused.make({ reason: "the text states a quoted triple or a variable" })
+        }
+        return yield* Effect.mapError(
+          S.decodeEffect(ParsedTriple)({
+            subject: subject.value,
+            predicate: quad.predicate.value,
+            object: object.value
+          }),
+          (cause) =>
+            TurtleRefused.make({ reason: `the text states something no graph here holds: ${Formatter.format(cause)}` })
+        )
+      }),
+      { concurrency: 1 }
+    )
   })
 )
 
@@ -160,7 +165,7 @@ export const asGraph = (parsed: ReadonlyArray<ParsedTriple>): O.Option<ReadonlyA
   O.all(
     A.map(parsed, (triple) =>
       ParsedNode.guards.iri(triple.subject) && !ParsedNode.guards.blank(triple.object)
-        ? O.some(Triple.make({ subject: triple.subject.iri, predicate: triple.predicate, object: triple.object }))
+        ? Triple.makeOption({ subject: triple.subject.iri, predicate: triple.predicate, object: triple.object })
         : O.none()
     )
   )

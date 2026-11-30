@@ -17,19 +17,23 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, vi } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import * as oxigraph from "oxigraph"
 
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
 import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
-import { aboutClass, aboutPath, noTerm } from "@inventory/kernel/TermsPointer"
+import { aboutPath, noTerm } from "@inventory/kernel/TermsPointer"
 
 import mutantThroughPerson from "../fixtures/cq/CQ-P06.M5.rq?raw"
 import membersAndRoles from "../fixtures/cq/CQ-P06.rq?raw"
@@ -37,12 +41,12 @@ import rolesAtScope from "../fixtures/cq/CQ-P11.rq?raw"
 import { overreach, unshown } from "../src/Fixture.rules.ts"
 import type { Triple } from "../src/Graph.schema.ts"
 import { ObjectNode, byCodePoint, linesOf, link, literal, without } from "../src/Graph.schema.ts"
+import type { LiftRefused } from "../src/Lift.rules.ts"
 import { lift } from "../src/Lift.rules.ts"
 import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.rules.ts"
 import type { TurtleRefused } from "../src/Turtle.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"
-import type { NotAsked } from "./support/ask.ts"
-import { ask, askWhether } from "./support/ask.ts"
+import { NotAsked, ask, askWhether } from "./support/ask.ts"
 import {
   bareType,
   bareTypeQuery,
@@ -57,6 +61,7 @@ import {
   tenancy,
   trading
 } from "./support/fixtures.ts"
+import { memberWith } from "./support/member.ts"
 
 const type = `${RdfVocab.rdf.iri}type`
 const subClassOf = `${RdfVocab.rdfs.iri}subClassOf`
@@ -152,8 +157,7 @@ const asked: {
 )
 
 /** `Member`'s fields with `role` built afresh from `Role`, pointed at `inv:Member`: never enrolled. */
-const memberWithRole = (mark: S.Annotations.Key<Role>) =>
-  S.Struct({ ...Member.fields, role: Role.pipe(S.annotateKey(mark)) }).pipe(S.annotate(aboutClass("inv:Member")))
+const memberWithRole = (mark: S.Annotations.Key<Role>) => memberWith({ role: Role.pipe(S.annotateKey(mark)) })
 
 const tradingVariables = ["tenant", "organization"]
 const tenancyVariables = ["record", "tenants"]
@@ -629,6 +633,28 @@ describe("gate 8, what CQ-P06 asks of a node's type", () => {
 })
 
 describe("gate 8, the must-fail case of CQ-P11", () => {
+  it.effect(
+    "returns the actual scope in CQ-P11 and filters out a non-organization scope in CQ-P06",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LiftRefused | TurtleRefused | NotAsked> {
+      const { graph } = yield* parts
+      const n = yield* names
+      const grant = `${n.raviWorks}/role`
+      const scope = n.inv("SyntheticTestScope")
+      const changed = A.map(graph, (triple) =>
+        triple.subject === grant && triple.predicate === n.inv("grantScope")
+          ? link(grant, triple.predicate, scope)
+          : triple
+      )
+      const scoped = yield* asked(changed, rolesAtScope, scopeVariables)
+      const members = yield* asked(changed, membersAndRoles, membersVariables)
+      expect(scoped).toEqual([
+        [n.raviWorks, n.admin, scope],
+        [n.raviSecond, n.viewer, n.organizationScope]
+      ])
+      expect(members).toEqual([raviRow(n.person, n.second, n.raviSecond, n.viewer, raviEmail)])
+    })
+  )
+
   it.effect("with the two grantScope triples removed there is no row: a scope needs a grant that states it", () =>
     Effect.gen(function* () {
       const { graph } = yield* parts
@@ -640,6 +666,33 @@ describe("gate 8, the must-fail case of CQ-P11", () => {
     })
   )
 })
+
+const hasDisposer = (store: object): store is Disposable =>
+  Symbol.dispose in store && P.isFunction(store[Symbol.dispose])
+
+it.effect(
+  "disposes the Oxigraph store after SELECT, ASK, and a malformed query",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, NotAsked> {
+    const prototype: object = oxigraph.Store.prototype
+    assertTrue(hasDisposer(prototype), "Oxigraph exposes its store disposer")
+    yield* Effect.acquireUseRelease(
+      Effect.sync(() => vi.spyOn(prototype, Symbol.dispose)),
+      Effect.fnUntraced(function* (dispose): Effect.fn.Return<void, NotAsked> {
+        const selected = yield* ask([], "SELECT ?answer WHERE { BIND(42 AS ?answer) }", ["answer"])
+        expect(selected).toEqual([["42"]])
+        expect(dispose).toHaveBeenCalledTimes(1)
+        const answered = yield* askWhether([], "ASK { }")
+        expect(answered).toBe(true)
+        expect(dispose).toHaveBeenCalledTimes(2)
+        const refusal = yield* Effect.flip(askWhether([], "not a query")).pipe(Effect.orDie)
+        expect(S.is(NotAsked)(refusal)).toBe(true)
+        expect(refusal.reason).toBe("Error: error at 1:10: expected CONSTRUCT")
+        expect(dispose).toHaveBeenCalledTimes(3)
+      }),
+      (dispose) => Effect.sync(() => dispose.mockRestore())
+    )
+  })
+)
 
 /** CQ-P07 as committed with one clause changed: each plant below is checked to change the text. */
 const plantedStewardship: {
