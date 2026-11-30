@@ -152,7 +152,6 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
     const write: ItemRowStoreShape["write"] = Effect.fn("ItemRowStore.write")(function* (
       writes: ReadonlyArray<ItemRowWrite>
     ): Effect.fn.Return<void, D1Error | LookupError> {
-      if (A.isReadonlyArrayEmpty(writes)) return
       const statements = yield* Effect.forEach(
         writes,
         (w) =>
