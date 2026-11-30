@@ -5,6 +5,7 @@
   "apps/inventory/test/web/session.test.ts": 4,
   "apps/inventory/test/web/support/page.ts": 5,
   "apps/inventory/test/web/workspace.test.ts": 1,
+  "packages/access/web/src/People.screen.tsx": 1,
   "packages/catalog/web/src/Catalog.runtime.ts": 2,
   "packages/catalog/web/src/Draft.atoms.ts": 1,
   "packages/catalog/web/src/MatchStep.screen.tsx": 1,

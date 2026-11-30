@@ -320,8 +320,10 @@ apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own
 apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026-11-26), a second Worker that hosts the
                         models on Durable Objects, the usage model first. `src/ModelWorker.main.ts` is the Worker, its one
                         export to the stack (`@inventory/model-app/Worker`); `src/Model.route.ts` sends a path under
-                        `/member` to the member's Api and one under `/server` to the server's, and any other to a 404.
-                        `src/Models.ts` puts it together on the platform it is given (Durable Objects in the Worker,
+                        `/<model>/member` to that model's member Api and one under `/<model>/server` to its server's,
+                        for each model of `src/HostedModel.schema.ts` (`usage` today), and any other to a 404. The
+                        site's Worker forwards a page's `/api/model/<model>/member` there (`/api/model/usage/member`).
+                        `src/Models.host.ts` puts it together on the platform it is given (Durable Objects in the Worker,
                         the memory host in its test). It has no public address (`src/Address.data.ts`): the stack binds it
                         to the site's Worker as `MODEL`. Its own spans, logs and metrics go to the stage's collector,
                         by the site's rule (`src/Telemetry.ts`, host-05); its platform states how long receipts are
@@ -458,7 +460,7 @@ each package's `src`, tests, `internal/` and vendored files left out:
 | contract | 3 | `value` 43, `read` 11, `id` 6, `payload` 6, `rejection` 3, `contract` 2, `port` 1, `rules` 1 | `command`, `external`, `schema` |
 | domain | 3 | `value` 41, `rules` 24, `event` 14, `command` 12, `port` 9, `transition` 8, `handler` 7, `api` 5, `aggregate` 4, `decision` 4, `state` 4, `union` 4, `rejection` 3, `context` 2, `handlers` 2, `id` 2, `memory` 2, `middleware` 2, `model` 2, `ports` 2, `view` 2, `reference` 1 | `compaction`, `external`, `policy`, `projection`, `query`, `rewrite`, `saga`, `schema`, `sealed`, `stream` |
 | host | 2 | `adapter` 11, `host` 2, `http` 2, `test-layer` 2, `config` 1, `route` 1 | `cli`, `cron`, `mcp`, `singleton`, `toolkit` |
-| web | 2 | `screen` 14, `atoms` 6, `state` 4, `data` 2, `runtime` 2, `rules` 1 | `form` |
+| web | 2 | `screen` 14, `atoms` 6, `state` 4, `data` 2, `runtime` 2, `form` 1, `rules` 1 | none |
 | kernel | 1 | `schema` 6, `context` 2, `middleware` 2, `errors` 1, `id` 1, `port` 1, `rules` 1, `vocab` 1 | `service` |
 | driver | 3 | `schema` 4, `service` 4, `errors` 3, `test-layer` 3, `config` 2, `hook` 1 | `rules` |
 | client | 1 | `atoms` 6, `browser` 2, `runtime` 2, `rules` 1 | `schema` |

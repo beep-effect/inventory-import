@@ -2,8 +2,10 @@
  * The forwarding route (host-04) through the app's own `fetch`, its models a recording stand-in and its session
  * lookup one that counts: a call (a POST) and a live read (a WebSocket upgrade) from another site are refused
  * `CrossSiteRequest` (403) before any session is read and never reach the models; the app's own are handed to the
- * member Api, and to nothing else; a live read whose address names somebody else than the session goes on with the
- * page's member header naming the address's member, so the model's session refuses it. What it does not hold: a 101
+ * member Api of the model their address names (`/api/model/usage/member`), and to nothing else; a name the model's
+ * Worker does not host, and usage's address before host-14 (`/api/model/member`), are not found and reach nothing; a
+ * live read whose address names somebody else than the session goes on with the page's member header naming the
+ * address's member, so the model's session refuses it. What it does not hold: a 101
  * coming back with its socket (Node's `Response` takes no 101), which the harness test beside the stack test and the
  * browser hold, and the model's own refusal, which `apps/model/test` holds.
  *
@@ -41,8 +43,15 @@ const signedIn = Member.make({
   organizationName: "Example Works (test)"
 })
 
-/** What reached the models: each forwarded request's path and the page's member header the route set. */
-const forwarded = MutableRef.make<ReadonlyArray<{ readonly path: string; readonly pageMember: O.Option<string> }>>([])
+/** One request that reached the models: the model it was handed to, its path, and the page's member header set. */
+interface Forwarded {
+  readonly model: string
+  readonly path: string
+  readonly pageMember: O.Option<string>
+}
+
+/** What reached the models, in order. */
+const forwarded = MutableRef.make<ReadonlyArray<Forwarded>>([])
 /** How many times the route read a session. */
 const lookups = MutableRef.make(0)
 
@@ -50,15 +59,16 @@ const RecordingModels = Layer.sync(Models, () => {
   const usageServer: ModelsShape["usageServer"] = Effect.die(
     Invariant.make({ message: "The route never reaches the server Api." })
   )
-  const usageMember: ModelsShape["usageMember"] = Effect.fnUntraced(function* ({
+  const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
+    model,
     request,
     pageMember
   }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
     const path = O.match(HttpServerRequest.toURL(request), { onNone: () => "", onSome: (url) => url.pathname })
-    MutableRef.update(forwarded, (all) => [...all, { path, pageMember }])
+    MutableRef.update(forwarded, (all) => [...all, { model, path, pageMember }])
     return yield* Effect.succeed(HttpServerResponse.empty({ status: 204 }))
   })
-  return Models.of({ usageServer, usageMember })
+  return Models.of({ usageServer, member })
 })
 
 const CountingSessions = Layer.sync(SessionLookup, () => {
@@ -90,7 +100,7 @@ const upgrade = { upgrade: "websocket", connection: "Upgrade" }
 interface RouteAnswer {
   readonly status: number
   readonly body: Effect.Success<ReturnType<typeof jsonOf>>
-  readonly forwarded: ReadonlyArray<{ readonly path: string; readonly pageMember: O.Option<string> }>
+  readonly forwarded: ReadonlyArray<Forwarded>
   readonly lookups: number
 }
 
@@ -124,13 +134,13 @@ const sent: {
 layer(App)("the route a page reaches the models by", (it) => {
   it.effect("refuses a call and a live read from another site, before any session is read, and forwards neither", () =>
     Effect.gen(function* () {
-      const call = yield* sent("/api/model/member", { method: "POST", headers: from("other") })
-      const read = yield* sent("/api/model/member/mem_dana", {
+      const call = yield* sent("/api/model/usage/member", { method: "POST", headers: from("other") })
+      const read = yield* sent("/api/model/usage/member/mem_dana", {
         method: "GET",
         headers: { ...from("other"), ...upgrade }
       })
       // A browser too old to send Sec-Fetch-Site: its Origin decides.
-      const oldBrowser = yield* sent("/api/model/member/mem_dana", {
+      const oldBrowser = yield* sent("/api/model/usage/member/mem_dana", {
         method: "GET",
         headers: {
           origin: "https://elsewhere.example",
@@ -151,23 +161,48 @@ layer(App)("the route a page reaches the models by", (it) => {
 
   it.effect("forwards the app's own call and live read to the member Api, and nowhere else", () =>
     Effect.gen(function* () {
-      const call = yield* sent("/api/model/member", { method: "POST", headers: from("own") })
-      const read = yield* sent("/api/model/member/mem_dana", { method: "GET", headers: { ...from("own"), ...upgrade } })
+      const call = yield* sent("/api/model/usage/member", { method: "POST", headers: from("own") })
+      const read = yield* sent("/api/model/usage/member/mem_dana", {
+        method: "GET",
+        headers: { ...from("own"), ...upgrade }
+      })
       expect([call.status, call.forwarded, call.lookups]).toEqual([
         204,
-        [{ path: "/api/model/member", pageMember: O.none() }],
+        [{ model: "usage", path: "/api/model/usage/member", pageMember: O.none() }],
         0
       ])
       expect([read.status, read.forwarded, read.lookups]).toEqual([
         204,
-        [{ path: "/api/model/member/mem_dana", pageMember: O.none() }],
+        [{ model: "usage", path: "/api/model/usage/member/mem_dana", pageMember: O.none() }],
         1
       ])
       // The server Api has no address here, and a plain GET is no call.
-      const server = yield* sent("/api/model/server", { method: "POST", headers: from("own") })
-      const plainGet = yield* sent("/api/model/member", { method: "GET", headers: from("own") })
+      const server = yield* sent("/api/model/usage/server", { method: "POST", headers: from("own") })
+      const plainGet = yield* sent("/api/model/usage/member", { method: "GET", headers: from("own") })
       expect([server.status, server.forwarded]).toEqual([404, []])
       expect([plainGet.status, plainGet.forwarded]).toEqual([405, []])
+    })
+  )
+
+  it.effect(
+    "answers a model it does not host, and usage's address before host-14, as not found, and forwards neither",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const unknownCall = yield* sent("/api/model/nobody/member", { method: "POST", headers: from("own") })
+      const unknownRead = yield* sent("/api/model/nobody/member/mem_dana", {
+        method: "GET",
+        headers: { ...from("own"), ...upgrade }
+      })
+      const oldCall = yield* sent("/api/model/member", { method: "POST", headers: from("own") })
+      const oldRead = yield* sent("/api/model/member/mem_dana", {
+        method: "GET",
+        headers: { ...from("own"), ...upgrade }
+      })
+      for (const notFound of [unknownCall, unknownRead, oldCall, oldRead]) {
+        expect([notFound.status, notFound.forwarded, notFound.lookups]).toEqual([404, [], 0])
+      }
+      // Judged before the name is read: another site is refused, and not told which models there are.
+      const crossSite = yield* sent("/api/model/nobody/member", { method: "POST", headers: from("other") })
+      expect([crossSite.status, crossSite.forwarded]).toEqual([403, []])
     })
   )
 
@@ -175,15 +210,18 @@ layer(App)("the route a page reaches the models by", (it) => {
     "sends a live read for somebody else on with their name in the page's header, and one for nobody not at all",
     () =>
       Effect.gen(function* () {
-        const elsewhere = yield* sent("/api/model/member/mem_marcus", {
+        const elsewhere = yield* sent("/api/model/usage/member/mem_marcus", {
           method: "GET",
           headers: { ...from("own"), ...upgrade }
         })
         expect([elsewhere.status, elsewhere.forwarded]).toEqual([
           204,
-          [{ path: "/api/model/member/mem_marcus", pageMember: O.some("mem_marcus") }]
+          [{ model: "usage", path: "/api/model/usage/member/mem_marcus", pageMember: O.some("mem_marcus") }]
         ])
-        const nobody = yield* sent("/api/model/member", { method: "GET", headers: { ...from("own"), ...upgrade } })
+        const nobody = yield* sent("/api/model/usage/member", {
+          method: "GET",
+          headers: { ...from("own"), ...upgrade }
+        })
         expect([nobody.status, nobody.forwarded]).toEqual([404, []])
       })
   )

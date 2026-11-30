@@ -178,6 +178,15 @@ jobs:
         with:
           # The commit CI checked, not whatever main holds by now.
           ref: ${{ github.event.workflow_run.head_sha }}
+      # The guard is a command (`bun run beep ci main-head`), so node, bun and the install come first and always run.
+      # That costs an install on a run that deploys nothing because main has moved on.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
       # Staging never goes backwards: a CI run that is run again for an older commit, or one that finishes after a
       # newer commit's, deploys nothing. Only the commit main is at now deploys; an older one's turn has passed, and
       # main's own CI run deploys main. When git cannot say where main is, the job fails. `git ls-remote` lists every
@@ -186,28 +195,7 @@ jobs:
         id: head
         env:
           CHECKED: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          main="$(git ls-remote origin refs/heads/main | awk '$2 == "refs/heads/main" { print $1 }')"
-          if [ -z "$main" ]; then
-            echo "git could not say where main is, so nothing is deployed." >&2
-            exit 1
-          fi
-          if [ "$main" = "$CHECKED" ]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Not deploying $CHECKED: main is at $main now, and that commit's own CI run deploys staging."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/setup-node@v4
-        if: steps.head.outputs.deploy == 'true'
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        if: steps.head.outputs.deploy == 'true'
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-        if: steps.head.outputs.deploy == 'true'
+        run: bun run beep ci main-head "$CHECKED"
       # The plan, then the guard on it, as in the preview's job.
       - name: Show the plan
         if: steps.head.outputs.deploy == 'true'
@@ -294,6 +282,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+      # The guard is a command (`bun run beep ci release-head`), so node, bun and the install come first and always
+      # run. That costs an install on a run the guard then refuses.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
       # Asked again after the approval, which may come days after the guard ran, and on every re-run of this job (a
       # re-run takes the guard's old answer): the commit is still the head of its release branch and still carries
       # the tag. A release that a later one on its line has replaced fails here, so approving an old run cannot put
@@ -305,24 +302,7 @@ jobs:
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           CHECKED: ${{ github.event.workflow_run.head_sha }}
           TAG: ${{ needs.release-tag.outputs.tag }}
-        run: |
-          head="$(git ls-remote origin "refs/heads/$BRANCH" | awk '$2 == "refs/heads/" ENVIRON["BRANCH"] { print $1 }')"
-          tagged="$(git ls-remote origin "refs/tags/$TAG^{}" | awk '$2 == "refs/tags/" ENVIRON["TAG"] "^{}" { print $1 }')"
-          if [ -z "$head" ] || [ -z "$tagged" ]; then
-            echo "git could not say where $BRANCH and $TAG are, so nothing is deployed." >&2
-            exit 1
-          fi
-          if [ "$head" != "$CHECKED" ] || [ "$tagged" != "$CHECKED" ]; then
-            echo "Not deploying $TAG at $CHECKED: $BRANCH is at $head and $TAG at $tagged now. A later release of this line took its place." >&2
-            exit 1
-          fi
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
+        run: bun run beep ci release-head "$BRANCH" "$TAG" "$CHECKED"
       # The plan, then the guard on it, as in the preview's job.
       - name: Show the plan
         run: |

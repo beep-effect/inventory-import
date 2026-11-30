@@ -2,7 +2,7 @@
 type: Goal
 title: "failures-said"
 description: A failure says what it is, to the person in words and to whoever debugs it in a record, through Effect's Cause, Exit, S.Defect and ErrorReporter, with the standard, the laws and the skill reference that keep it so.
-status: active
+status: done
 from: explorations/observability
 ---
 

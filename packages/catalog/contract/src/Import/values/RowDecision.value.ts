@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaParser from "effect/SchemaParser"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
@@ -194,6 +195,39 @@ class RowDecisionParts extends S.Opaque<RowDecisionParts, { readonly brand: uniq
   )
 ) {}
 
+// What a generated decision is drawn from: its parts, with no check that a field is not both accepted and undone. The
+// fields undone are then the drawn ones not accepted, so every decision generated is one a person can make. Two lists
+// of fields drawn on their own often share one, and a save holds up to 50 decisions for each row that waited, so a
+// save drawn under the check alone was thrown away often enough to give up.
+class DrawnDecision extends S.Opaque<DrawnDecision, { readonly brand: unique symbol }>()(
+  S.Struct({ place: RowPlace, stored: StoredChoice, accepted: fieldList, reverted: fieldList, edits: editsByField })
+) {}
+
+// A decision's parts, read and checked by the parts' own schema, once: the declaration is there for what it generates.
+// It is equal as the parts are, field by field, so two decisions compare as they did.
+const DecisionParts = S.declareConstructor<RowDecisionParts, (typeof RowDecisionParts)["Encoded"]>()(
+  [RowDecisionParts],
+  ([parts]) => {
+    const decodeParts = SchemaParser.decodeUnknownEffect(parts)
+    return (input, _ast, options) => decodeParts(input, options)
+  },
+  {
+    identifier: "DecisionParts",
+    description: "A decision's parts, no field both accepted and undone",
+    toEquivalence: ([parts]) => parts,
+    toCodecArbitrary: () =>
+      S.link<RowDecisionParts>()(DrawnDecision, {
+        decode: SchemaGetter.transform((drawn: DrawnDecision) =>
+          RowDecisionParts.make(
+            { ...drawn, reverted: undoneOnly(drawn.reverted, drawn.accepted) },
+            { disableChecks: true }
+          )
+        ),
+        encode: SchemaGetter.forbiddenEncoding
+      })
+  }
+)
+
 /**
  * What the person has decided about one row: where it stands, what happens to a stored item with its SKU, the
  * proposals accepted or undone by field, and the values typed by field. Stored and sent as the flags a draft has
@@ -201,7 +235,7 @@ class RowDecisionParts extends S.Opaque<RowDecisionParts, { readonly brand: uniq
  */
 export const RowDecision = RowDecisionFlags.pipe(
   S.decodeTo(
-    RowDecisionParts,
+    DecisionParts,
     SchemaTransformation.transform({
       decode: (flags): (typeof RowDecisionParts)["Encoded"] => {
         const parts = partsOfFlags(flags)
