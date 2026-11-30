@@ -183,6 +183,8 @@ const ledgerHistory = Effect.fn("CiTest.ledgerHistory")(function* (): Effect.fn.
   const repo = yield* Repo
   yield* git("init", "-q", "-b", "main")
   const c0 = yield* commit("c0")
+  yield* repo.write(repo.join(repo.root, "packages/tooling/tool/cli/package.json"), "{}\n")
+  yield* repo.write(repo.join(repo.root, "packages/review/package.json"), "{}\n")
   yield* repo.write(repo.join(repo.root, "packages/tooling/tool/cli/ledgers/promises.json"), "{}\n")
   yield* repo.write(repo.join(repo.root, "packages/tooling/tool/cli/ledgers/scripts.json"), "{}\n")
   yield* repo.write(repo.join(repo.root, "defaults-baseline.json"), "{}\n")
@@ -193,6 +195,7 @@ const ledgerHistory = Effect.fn("CiTest.ledgerHistory")(function* (): Effect.fn.
   const c2 = yield* commit("c2")
   yield* repo.write(repo.join(repo.root, "packages/review/ledgers/promises.json"), "{}\n")
   yield* repo.write(repo.join(repo.root, "ledgers/scripts.json"), "{}\n")
+  yield* repo.write(repo.join(repo.root, "packages/review/test/fixtures/ledgers/example.json"), "{}\n")
   yield* git("rm", "packages/tooling/tool/cli/ledgers/promises.json", "packages/tooling/tool/cli/ledgers/scripts.json")
   yield* commit("c3")
   return { c0, c1, s1, c2 }

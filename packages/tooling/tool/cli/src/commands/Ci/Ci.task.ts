@@ -21,6 +21,7 @@ import * as Str from "effect/String"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { packageFolders } from "../Laws/internal/ledger.ts"
 import {
   baseCandidates,
   ghWarning,
@@ -51,17 +52,21 @@ import { BaseCandidate, CacheSettings, RobotPin, SecurityReport } from "./Ci.sch
 import { CiGitHub, commentEdit, issueRef, labelQuery, newComment, newIssue } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
-/** A committed ledger part, either at the root or in a workspace. */
-const ledgerPart = /^(?:(?:apps|packages)\/.+\/)?ledgers\/([^/]+\.json)$/
+/** A committed ledger part, either at the root or under a folder to check against the workspaces. */
+const ledgerPart = /^(?:(.+)\/)?ledgers\/([^/]+\.json)$/
 
 /** The law names with at least one ledger part in a committed tree. */
-const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
-  A.dedupe(
+const ledgerNames = (files: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const packages = packageFolders(files)
+  return A.dedupe(
     A.flatMap(files, (file) => {
-      const name = ledgerPart.exec(file)?.[1]
-      return name === undefined ? [] : [name]
+      const match = ledgerPart.exec(file)
+      const folder = match?.[1]
+      const name = match?.[2]
+      return name !== undefined && (folder === undefined || A.contains(packages, folder)) ? [name] : []
     })
   )
+}
 
 /** The paths in a commit, with a failed git lookup treated as a missing tree. */
 const treeFiles = (commit: string) =>
