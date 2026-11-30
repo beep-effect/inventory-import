@@ -28,6 +28,7 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import { vi } from "vitest"
 
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
@@ -155,7 +156,7 @@ it.live(
       modelApp.modelsOn({
         platform: Domain.InMemory,
         sessions: Layer.succeed(lookups.SessionLookup, lookup),
-        catalogStores: Layer.merge(draftTwin.draftRowsMemory, itemTwin.itemRowsMemory)
+        catalogStores: Layer.mergeAll(draftTwin.draftRowsMemory, itemTwin.itemRowsMemory, ConfirmPlanStoreMemory)
       })
     )
     const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)

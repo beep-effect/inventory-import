@@ -36,6 +36,7 @@ import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -45,6 +46,7 @@ import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import type { CountsDoNotAddUp } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import type { ConfirmPlanExpired } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
@@ -132,6 +134,7 @@ const hosted = Effect.gen(function* () {
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
       Layer.provide(record),
+      Layer.provide(ConfirmPlanStoreMemory),
       Layer.provide(itemRowsMemory),
       Layer.provide(draftRowsMemory)
     )
@@ -365,6 +368,7 @@ describe("ImportStatus, read in process through Session", () => {
       | ReviewMovedOn
       | PlanBehind
       | NotWhatWasShown
+      | ConfirmPlanExpired
       | CountsDoNotAddUp
       | StatusReadError,
       Scope.Scope
@@ -417,6 +421,7 @@ describe("ImportStatus, read in process through Session", () => {
       | ReviewMovedOn
       | PlanBehind
       | NotWhatWasShown
+      | ConfirmPlanExpired
       | CountsDoNotAddUp
       | NotImported
       | MoreKeptThanInForce

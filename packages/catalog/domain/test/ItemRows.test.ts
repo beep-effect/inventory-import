@@ -31,6 +31,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
@@ -140,7 +141,10 @@ const handed = (...batches: ReadonlyArray<ReadonlyArray<ItemRowsInput>>): Effect
       const built = yield* Layer.build(ItemRowsLive.pipe(Layer.provideMerge(itemRowsMemory)))
       const runtime = yield* Layer.build(RuntimeContext.phantom)
       const projection = Context.get(built, ItemRows)
-      for (const batch of batches) yield* projection.handle(batch).pipe(Effect.provideContext(runtime))
+      yield* Effect.forEach(batches, (batch) => projection.handle(batch).pipe(Effect.provideContext(runtime)), {
+        concurrency: 1,
+        discard: true
+      })
       return yield* Ref.get(Context.get(built, ItemRowsMemory).ref)
     })
   )
@@ -208,6 +212,7 @@ const hosted = Effect.gen(function* () {
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
+      Layer.provide(ConfirmPlanStoreMemory),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.succeedContext(rows)),
       Layer.provide(draftRowsMemory)

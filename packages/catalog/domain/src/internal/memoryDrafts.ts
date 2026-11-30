@@ -8,7 +8,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -28,8 +28,8 @@ import type { Member } from "@inventory/kernel/Member"
 
 import type { CatalogState } from "../Catalog.memory.ts"
 import { removedLine, reopenedLine } from "../Draft/ImportActivity.rules.ts"
-import type { ComparedAt, ImportStoreShape } from "../Import/ImportStore.port.ts"
-import { draftTries } from "../Import/ImportStore.port.ts"
+import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
+import { ComparedAt, draftTries } from "../Import/ImportStore.port.ts"
 import type { CompareAtMatch } from "../Import/Rematch.rules.ts"
 import {
   planMatch,
@@ -53,11 +53,11 @@ import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
 import type { ItemsAsRead } from "../Import/values/ItemsAsRead.value.ts"
 import { StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
+import { FlagsText } from "../values/FlagsText.value.ts"
 import type { MemDecision, MemDraft } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
 import {
   ChoicesJson,
-  DecisionJson,
   MovesJson,
   TakenBackJson,
   inForce,
@@ -111,8 +111,7 @@ export const memoryDrafts = ({
     ): Effect.fn.Return<Decided, S.SchemaError> {
       const sets = yield* Effect.forEach(
         R.toEntries(delta.set),
-        ([rowId, decision]) =>
-          Effect.map(S.encodeEffect(DecisionJson)(decision), (json) => ({ rowId, json, decision })),
+        ([rowId, decision]) => Effect.map(S.encodeEffect(FlagsText)(decision), (json) => ({ rowId, json, decision })),
         { concurrency: 1 }
       )
       return yield* Ref.modify(ref, (state): readonly [Decided, CatalogState] => {
@@ -123,7 +122,10 @@ export const memoryDrafts = ({
         if (found.value.draft.choicesJson !== draft.choicesJson) return [decisionsRematched, state]
         // Its rows that waited were compared at another revision than the draft is at, or another save has named a row
         // since (one that changed nothing moves no revision): nothing is saved.
-        const now = { revision: found.value.draft.revision, saves: found.value.saves }
+        const now = ComparedAt.make(
+          { revision: found.value.draft.revision, saves: found.value.saves },
+          { disableChecks: true }
+        )
         if (O.exists(expected, (at) => at.revision !== now.revision || at.saves !== now.saves)) {
           return [decisionsMoved, state]
         }
@@ -229,7 +231,7 @@ export const memoryDrafts = ({
             O.match(R.get(plan.rewrites, old.rowId), {
               onNone: () => Effect.succeed(old),
               onSome: (decision) =>
-                Effect.map(S.encodeEffect(DecisionJson)(decision), (encoded) => ({ ...old, json: encoded, decision }))
+                Effect.map(S.encodeEffect(FlagsText)(decision), (encoded) => ({ ...old, json: encoded, decision }))
             }),
           { concurrency: 1 }
         )
@@ -262,23 +264,17 @@ export const memoryDrafts = ({
       })
       // As the D1 store: a try overtaken by any change (a save, a match, an item) is worked out again, at most
       // `draftTries` times, then answered as busy with nothing written.
-      const settle = (triesLeft: number): Effect.Effect<ChoicesSaved, S.SchemaError> =>
-        Effect.flatMap(attempt, (done) =>
-          O.match(done, {
-            onNone: () => (triesLeft <= 1 ? Effect.succeed<ChoicesSaved>("busy") : settle(triesLeft - 1)),
-            onSome: Effect.succeed
-          })
-        )
-      return yield* settle(draftTries)
+      const done = yield* Effect.repeat(attempt, { until: O.isSome, times: draftTries - 1 })
+      return O.match(done, { onNone: (): ChoicesSaved => "busy", onSome: identity })
     }, Effect.orDie)
   )
 
   const reopenBy: {
-    (draft: Draft): (actor: Member) => Effect.Effect<void>
-    (actor: Member, draft: Draft): Effect.Effect<void>
+    (draft: Draft, audit: boolean): (actor: Member) => Effect.Effect<void>
+    (actor: Member, draft: Draft, audit: boolean): Effect.Effect<void>
   } = dual(
-    2,
-    Effect.fnUntraced(function* (actor: Member, draft: Draft): Effect.fn.Return<void> {
+    3,
+    Effect.fnUntraced(function* (actor: Member, draft: Draft, audit: boolean): Effect.fn.Return<void> {
       const id = yield* random.uuidV4()
       const at = yield* DateTime.now
       yield* Ref.update(ref, (state) => {
@@ -289,6 +285,7 @@ export const memoryDrafts = ({
           ...entry,
           draft: { ...entry.draft, status: "open", revision: entry.draft.revision + 1 }
         }))
+        if (!audit) return next
         return {
           ...next,
           activity: A.append(
@@ -448,7 +445,10 @@ export const memoryDrafts = ({
       compare: CompareAtMatch
     ) => matchColumnBy(actor, self, choice, detail, compare)
   )
-  const reopen: ImportStoreShape["reopen"] = dual(2, (self: Draft, actor: Member) => reopenBy(actor, self))
+  const reopen: ImportStoreShape["reopen"] = dual(
+    3,
+    (self: Draft, actor: Member, options: { readonly audit: boolean }) => reopenBy(actor, self, options.audit)
+  )
   const table: ImportStoreShape["table"] = dual(2, (self: Draft, organizationId: OrganizationId) => {
     const perform: {
       (draft: Draft): (organizationId: OrganizationId) => Effect.Effect<StagedTable>

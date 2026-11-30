@@ -110,7 +110,8 @@ export const EveryChangeHasItsOwnNumber: Rule = ({ before, after, command }) =>
   || ImportState.guards.Unstaged(after)
   || ImportState.guards.Removed(after)
   || after.changes
-    === before.changes + (ImportCommand.isAnyOf(["RecordSuggestion", "MarkItemsWritten"])(command) ? 0 : 1)
+    === before.changes
+      + (ImportCommand.isAnyOf(["RecordSuggestion", "MarkItemsWritten", "AuthorizeConfirmPlanExpiry"])(command) ? 0 : 1)
 
 /**
  * Only an import with at least one confirm standing is taken back.
@@ -135,6 +136,17 @@ export const OnlyAConfirmWithItemsWrittenIsTakenBack: Rule = ({ before, command 
   !ImportCommand.guards.TakeBackImport(command)
   || ImportState.guards.Unstaged(before)
   || ImportState.guards.Removed(before)
+  || before.writtenAt === before.confirmedAt
+
+/**
+ * A confirmed import can only reopen after the standing confirm has written its items.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const OnlyAConfirmWithItemsWrittenIsReopened: Rule = ({ before, command }) =>
+  !ImportCommand.guards.ReopenImport(command)
+  || !ImportState.guards.Imported(before)
   || before.writtenAt === before.confirmedAt
 
 /**
@@ -180,7 +192,7 @@ export const EveryEventSaysWhose: Asked = Effect.fn("Import.EveryEventSaysWhose"
   return A.every(
     events,
     (e) =>
-      ImportEvent.guards.ItemsWritten(e)
+      ImportEvent.isAnyOf(["ItemsWritten", "ConfirmPlanFenced"])(e)
       || (ImportEvent.guards.ActCounted(e) ? e.actor === actor.memberId : e.by === actor.memberId)
   )
 })

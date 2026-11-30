@@ -10,12 +10,14 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -38,6 +40,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
@@ -50,7 +53,7 @@ import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 
-import { as, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
+import { as, confirmPress, fiveLines, marcus, priya, stage, tableOf, takeBackPress } from "./support.ts"
 
 /** The defect a write dies with here: a bug on our side, as a D1 batch that throws would be. */
 class Broken extends S.TaggedError<Broken, { readonly brand: unique symbol }>()("Broken", { message: S.String }) {}
@@ -171,7 +174,7 @@ const brokenOf = <A, E>(exit: Exit.Exit<A, E>) =>
   )
 
 describe("a confirm or take-back that dies on our side", () => {
-  layer(App)("over the twins", (it) => {
+  layer(App, { buildPerTest: true })("over the twins", (it) => {
     it.effect(
       "a confirm that dies leaves 'Import failed, nothing was written', stores nothing, and still dies as it did",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -193,7 +196,10 @@ describe("a confirm or take-back that dies on our side", () => {
         const exit = yield* imports
           .commit({
             params,
-            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+            payload: ConfirmRequest.make(
+              { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
+              { disableChecks: true }
+            )
           })
           .pipe(as(marcus), Effect.exit)
         // The caller gets the same failure: the write's own defect, nothing in its place.
@@ -248,7 +254,10 @@ describe("a confirm or take-back that dies on our side", () => {
         const exit = yield* imports
           .commit({
             params: { id: view.id },
-            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+            payload: ConfirmRequest.make(
+              { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
+              { disableChecks: true }
+            )
           })
           .pipe(as(marcus), Effect.exit)
         expect(brokenOf(exit)).toEqual(O.some("the confirm's answer was lost"))
@@ -291,15 +300,23 @@ describe("a confirm or take-back that dies on our side", () => {
         const confirmed = yield* imports
           .commit({
             params,
-            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+            payload: ConfirmRequest.make(
+              { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
+              { disableChecks: true }
+            )
           })
           .pipe(as(marcus))
-        const storedBefore = yield* items.list().pipe(as(marcus))
+        assertTrue(O.isSome(confirmed.result))
+        expect(confirmed.result.value.created).toBe(3)
+        const created = A.map(A.filter(confirmed.result.value.rows, RowOutcome.guards.created), (row) => row.sku)
+        expect(created).toEqual(["AAA-0001", "AAA-0002", "AAA-0003"])
+        const allBefore = yield* items.list().pipe(as(marcus))
+        const storedBefore = A.filter(allBefore, (item) => A.contains(created, item.sku))
+        const itemIds = A.map(storedBefore, (item) => item.id)
+        expect(A.dedupe(itemIds)).toHaveLength(3)
         const before = yield* failedLines
         yield* breaking({ takeBack: "before" })
-        const exit = yield* imports
-          .takeBack({ params, payload: { confirms: confirmed.takeBack.confirms } })
-          .pipe(as(marcus), Effect.exit)
+        const exit = yield* imports.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus), Effect.exit)
         expect(brokenOf(exit)).toEqual(O.some("the take-back's write failed"))
         const after = yield* failedLines
         const added = A.drop(after, before.length)
@@ -307,7 +324,8 @@ describe("a confirm or take-back that dies on our side", () => {
           ["Take-back failed, nothing was changed", "back.csv", "Marcus Oyelaran"]
         ])
         expect(A.map(added, (line) => O.isSome(line.reference))).toEqual([true])
-        const storedAfter = yield* items.list().pipe(as(marcus))
+        const allAfter = yield* items.list().pipe(as(marcus))
+        const storedAfter = A.filter(allAfter, (item) => A.contains(itemIds, item.id))
         const still = yield* imports.get({ params }).pipe(as(marcus))
         expect([storedAfter, still.status]).toEqual([storedBefore, "imported"])
       })
@@ -329,7 +347,7 @@ describe("a confirm or take-back that dies on our side", () => {
             .commit({
               params,
               payload: ConfirmRequest.make(
-                { ...none, revision: view.revision - 1, madeOn: {} },
+                { ...confirmPress(), ...none, revision: view.revision - 1, madeOn: {} },
                 { disableChecks: true }
               )
             })
@@ -340,12 +358,15 @@ describe("a confirm or take-back that dies on our side", () => {
           imports
             .commit({
               params,
-              payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+              payload: ConfirmRequest.make(
+                { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
+                { disableChecks: true }
+              )
             })
             .pipe(as(priya))
         )
         expect(viewer).toBeInstanceOf(Forbidden)
-        const back = yield* Effect.flip(imports.takeBack({ params, payload: { confirms: [] } }).pipe(as(priya)))
+        const back = yield* Effect.flip(imports.takeBack({ params, payload: takeBackPress() }).pipe(as(priya)))
         expect(back).toBeInstanceOf(Forbidden)
         expect((yield* failedLines).length).toBe(before.length)
       })
@@ -362,20 +383,26 @@ describe("a confirm or take-back that dies on our side", () => {
         const view = yield* stage(tableOf({ fileName: "twice.csv", lines: fiveLines })).pipe(as(marcus))
         const before = yield* failedLines
         yield* breaking({ commit: "before", line: true })
-        const exit = yield* imports
-          .commit({
-            params: { id: view.id },
-            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
-          })
-          .pipe(as(marcus), Effect.exit)
+        const logged = MutableRef.make<ReadonlyArray<Logger.Options<unknown>>>([])
+        const logger = Logger.make((entry) => MutableRef.update(logged, (entries) => A.append(entries, entry)))
+        const exit = yield* Effect.gen(function* () {
+          const logging = yield* Layer.build(Logger.layer([logger]))
+          return yield* imports
+            .commit({
+              params: { id: view.id },
+              payload: ConfirmRequest.make(
+                { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
+                { disableChecks: true }
+              )
+            })
+            .pipe(as(marcus), Effect.provideContext(logging), Effect.exit)
+        }).pipe(Effect.scoped)
         expect(brokenOf(exit)).toEqual(O.some("the confirm's write failed"))
         expect((yield* failedLines).length).toBe(before.length)
-        // Not in silence: the line that could not be written is logged (at Warn, `Effect.ignoreCause`'s `log`), once.
-        const logged = yield* Effect.map(Effect.zip(TestConsole.logLines, TestConsole.errorLines), ([out, err]) =>
-          A.map(A.appendAll(out, err), (line) => Formatter.format(line))
+        const warnings = A.filter(MutableRef.get(logged), ({ message }) =>
+          Str.includes("The audit line of a failed write could not be written")(Formatter.format(message))
         )
-        const warned = A.filter(logged, Str.includes("The audit line of a failed write could not be written"))
-        expect(warned.length).toBe(1)
+        expect(A.map(warnings, ({ logLevel }) => logLevel)).toEqual(["Warn"])
       })
     )
   })

@@ -31,8 +31,9 @@ import { address } from "./Address.data.ts"
 import { backfillWait } from "./BackfillWait.data.ts"
 import { bindingsFromStack, boundDatabase } from "./Bindings.rules.ts"
 import { catalogStoresOn } from "./Catalog.host.ts"
+import { ConfirmPlanSweep } from "./ConfirmPlanSweep.host.ts"
 import { modelD1 } from "./Database.layer.ts"
-import { workerOn } from "./Models.host.ts"
+import { modelsOn, modelsWorker } from "./Models.host.ts"
 import { modelRetention } from "./Retention.data.ts"
 import { authDatabaseOver, secureCookiesSetting, sessionsOver } from "./SignIn.layer.ts"
 import { ModelObservability } from "./Telemetry.layer.ts"
@@ -77,7 +78,7 @@ const SessionsOnWorker = Layer.unwrap(
 )
 
 /**
- * The catalog's two stores on this Worker (`catalogStoresOn`): `DraftRows` and `ItemRows` written, and the catalog's
+ * The catalog's stores on this Worker (`catalogStoresOn`): `DraftRows` and `ItemRows` written, with confirm plans and the catalog's
  * reads answered, over the site's D1 database, the one the session lookup reads, which the stack migrates with the
  * site's migrations (`0011_item_rows.sql` among them). Read when the Worker starts, as the session lookup is; nothing is
  * queried then.
@@ -89,6 +90,17 @@ const CatalogStoresOnWorker = Layer.unwrap(
   })
 )
 
+const ModelRuntime = Effect.gen(function* () {
+  const models = modelsOn({
+    platform: DurableObjects,
+    sessions: SessionsOnWorker,
+    catalogStores: CatalogStoresOnWorker
+  })
+  const services = yield* Layer.build(Layer.mergeAll(models, CatalogStoresOnWorker, ModelObservability))
+  yield* ConfirmPlanSweep.pipe(Effect.provideContext(services))
+  return yield* modelsWorker.pipe(Effect.provideContext(services))
+}).pipe(Effect.scoped)
+
 /**
  * The model's Worker. Its Durable Objects are declared by the platform itself as each model's Layer is built, named
  * after the model: at Domain version 1 one class a model (`Usage.Domain`, `Catalog.Domain`), each block a route of it
@@ -99,10 +111,5 @@ const CatalogStoresOnWorker = Layer.unwrap(
 export default class ModelWorker extends Cloudflare.Worker<ModelWorker>()(
   "ModelWorker",
   bindingsFromStack({ main: import.meta.url, ...address }),
-  workerOn({
-    platform: DurableObjects,
-    sessions: SessionsOnWorker,
-    catalogStores: CatalogStoresOnWorker,
-    telemetry: ModelObservability
-  })
+  ModelRuntime
 ) {}

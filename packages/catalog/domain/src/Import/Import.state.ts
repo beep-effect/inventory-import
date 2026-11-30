@@ -7,12 +7,19 @@
 
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import type * as Types from "effect/Types"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
+import { ConfirmPlanHistory, unrecordedPlanHistory } from "./values/ConfirmPlanHistory.value.ts"
 
 /** Where every count of an open import starts. */
 const zero = Effect.succeed(0)
+const unrecorded = Effect.succeed(ConfirmPlanHistory.make({ accepted: unrecordedPlanHistory, fenced: "" }))
+const decodedPlanHistory = ConfirmPlanHistory.pipe(S.withDecodingDefaultTypeKey(unrecorded))
+const planHistory = decodedPlanHistory.pipe(S.withConstructorDefault(unrecorded))
 
 /**
  * What every import that was staged and not removed keeps, whatever its status. `replaced` adds each confirm's
@@ -20,6 +27,7 @@ const zero = Effect.succeed(0)
  * senders said.
  */
 const staged = {
+  planHistory,
   organizationId: S.String.pipe(S.annotateKey({ description: "The organization the import belongs to" })),
   rows: S.Natural.pipe(S.annotateKey({ description: "How many rows the file has" })),
   confirms: S.Int.pipe(
@@ -60,6 +68,7 @@ const staged = {
 /** The fields shared by staged imports on the wire. */
 declare namespace Staged {
   export interface Encoded {
+    readonly planHistory?: ConfirmPlanHistory.Encoded
     readonly organizationId: string
     readonly rows: number
     readonly confirms: number
@@ -133,6 +142,9 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag("Open"),
     ...staged,
+    planHistory: decodedPlanHistory.pipe(
+      S.withConstructorDefault(Effect.succeed(ConfirmPlanHistory.make({ accepted: "", fenced: "" })))
+    ),
     confirms: staged.confirms.pipe(S.withConstructorDefault(zero)),
     matching: staged.matching.pipe(S.withConstructorDefault(zero)),
     changes: staged.changes.pipe(S.withConstructorDefault(zero)),
@@ -253,6 +265,7 @@ export declare namespace TakenBack {
 export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag("Removed"),
+    planHistory: staged.planHistory,
     organizationId: staged.organizationId
   }).annotate({ description: "An import that was removed" })
 ) {}
@@ -260,6 +273,7 @@ export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }
 export declare namespace Removed {
   export interface Encoded {
     readonly status: "Removed"
+    readonly planHistory?: ConfirmPlanHistory.Encoded
     readonly organizationId: string
   }
 }
@@ -340,9 +354,9 @@ export const { guards, cases, isAnyOf } = State
  * @category models
  * @since 0.0.0
  */
-export const Status = S.Literals(["Unstaged", "Open", "Imported", "TakenBack", "Removed"] satisfies ReadonlyArray<
-  State["status"]
->).annotate({ description: "Where an import is in its life, as a status" })
+export const Status = LiteralKit(["Unstaged", "Open", "Imported", "TakenBack", "Removed"]).annotate({
+  description: "Where an import is in its life, as a status"
+})
 /**
  * The decoded value of `Status`: the `status` of one of `State`'s five cases.
  *
@@ -350,6 +364,9 @@ export const Status = S.Literals(["Unstaged", "Open", "Imported", "TakenBack", "
  * @since 0.0.0
  */
 export type Status = typeof Status.Type
+
+const statusMatchesState: Types.Equals<Status, State["status"]> = true
+void statusMatchesState
 /** `Status` on the wire. */
 export declare namespace Status {
   export type Encoded = "Unstaged" | "Open" | "Imported" | "TakenBack" | "Removed"

@@ -27,6 +27,7 @@ import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 
+import { WriteOnConfirm } from "../src/Item/WriteOnConfirm.policy.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
@@ -59,7 +60,6 @@ it.effect(
 it.effect(
   "Tutorial part 2: a view reads the import: nothing before a file is staged, then open with its rows",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
-    expect(A.map(Catalog.definitions.views, (view) => view.viewName)).toEqual(["ImportStatus"])
     const staged = ImportState.Open.make({ organizationId: "org_prairie", rows: 25, columns: columnsByHeading })
     yield* Story.make(Catalog, { layer: CatalogHandlersAnyone })(
       Story.provide(CurrentActor, ana),
@@ -96,7 +96,6 @@ it.effect(
   })
 )
 
-// Expected to fail while the model declares no policy; it fails the day one is declared, and becomes part 3's story.
-it.effect.fails("Tutorial part 3: a policy reacts to the import (none declared yet)", () =>
-  Effect.sync(() => expect(A.isReadonlyArrayNonEmpty(Catalog.definitions.policies)).toBe(true))
-)
+it("Tutorial part 3: the policy starts the item writer when an import is confirmed", () => {
+  expect(Catalog.definitions.policies).toContain(WriteOnConfirm)
+})

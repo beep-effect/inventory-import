@@ -503,8 +503,11 @@ contract 7, access's model 7 and contract 5, usage's model 9 and contract 3. `bu
 in a domain or a contract a key that names one file (`"./ItemStore": "./src/Item/ItemStore.port.ts"`) and a pattern
 of a kind the registry does not open to that layer. It resolves each import of a context's package, by the key as
 written or by the pattern, to its file, and the file's ending is its kind: a port, a handler, an in-memory twin, a
-policy or a saga is never loaded by a screen. Every other package keeps a key for each file it exports
-(`@inventory/client/Api`, `@inventory/ui/Theme`).
+policy or a saga is never loaded by a screen. A slice's web package may open screen, component, atoms, runtime,
+rules, data and state the same way (`exportedBy`), each only once the app reads a file of it; `packages/catalog/web`
+opens one so far, `"./*.component": "./src/*.component.tsx"`, read as
+`@inventory/catalog-web/Notices/KeptNotices.component`, and keeps a key for each of its other exported files; no law reads a web
+package's keys against the registry yet (`goals/ui-grammar`, step 6). Every other package keeps a key for each file it exports (`@inventory/client/Api`, `@inventory/ui/Theme`).
 
 A package with screens is named in two lists, or its classes are missing from the stylesheet and only the look is
 wrong: an `@source` line in `src/web/index.css` (development) and `screenPackages` in `vite.config.ts` (the build).

@@ -43,7 +43,7 @@ import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFie
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
@@ -216,16 +216,46 @@ export const columnAt =
  * `now` is the same decision with the parts the re-match takes back in any case (accepts and undone fixes of a field
  * matched again) already taken out: what the row reads as now.
  */
-export type ComparisonQuestion = {
-  readonly rowId: string
-  readonly fields: ReadonlyArray<{ readonly field: Field; readonly made: number }>
-  readonly decided: number
-  readonly then: RowDecision
-  readonly now: RowDecision
+export class ComparisonQuestion extends S.Opaque<ComparisonQuestion, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowId: S.String,
+    fields: S.Array(S.Struct({ field: Field, made: S.Finite })),
+    decided: S.Finite,
+    then: RowDecision,
+    now: RowDecision
+  }).annotate({
+    identifier: "ComparisonQuestion",
+    description: "One question about a row comparison across a re-match."
+  })
+) {}
+/** The ComparisonQuestion record on the wire. */
+export declare namespace ComparisonQuestion {
+  export interface Encoded {
+    readonly rowId: string
+    readonly fields: ReadonlyArray<{ readonly field: Field.Encoded; readonly made: number }>
+    readonly decided: number
+    readonly then: RowDecision.Encoded
+    readonly now: RowDecision.Encoded
+  }
 }
 
 /** A row whose comparison with its stored item a re-match changed, and the field it is named by. */
-export type ComparisonChanged = { readonly rowId: string; readonly field: Field }
+export class ComparisonChanged extends S.Opaque<ComparisonChanged, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowId: S.String,
+    field: Field
+  }).annotate({
+    identifier: "ComparisonChanged",
+    description: "A row whose comparison changed and the field that names it."
+  })
+) {}
+/** The ComparisonChanged record on the wire. */
+export declare namespace ComparisonChanged {
+  export interface Encoded {
+    readonly rowId: string
+    readonly field: Field.Encoded
+  }
+}
 
 const otherFields = A.filter(fields, (field) => field !== "sku")
 
@@ -284,7 +314,15 @@ export const comparisonQuestions = (input: {
     const moved = A.filter(otherFields, (field) => stale(field))
     if (A.isReadonlyArrayEmpty(moved)) return []
     const now = judgeRow({ rowId, decision, stale, changed: () => false }).decision
-    return [{ rowId, fields: A.map(moved, (field) => ({ field, made })), decided: made, then: decision, now }]
+    return [
+      ComparisonQuestion.make({
+        rowId,
+        fields: A.map(moved, (field) => ({ field, made })),
+        decided: made,
+        then: decision,
+        now
+      })
+    ]
   })
 
 /**
@@ -434,7 +472,7 @@ const changedComparisons = (
     A.map(read, ({ question, moved }) =>
       O.map(
         A.findFirst(moved, ({ was }) => O.isNone(was)),
-        ({ field }): ComparisonChanged => ({ rowId: question.rowId, field })
+        ({ field }) => ComparisonChanged.make({ rowId: question.rowId, field })
       )
     )
   )
@@ -518,7 +556,7 @@ const changedComparisons = (
           A.findFirst(pins, (pin) => A.some(own, (one) => one.field === pin.field)),
           () => A.head(pins)
         ),
-        ({ field }): ComparisonChanged => ({ rowId: question.rowId, field })
+        ({ field }) => ComparisonChanged.make({ rowId: question.rowId, field })
       )
     })
   )
@@ -604,7 +642,7 @@ const readThrough: {
   A.reduce(laid, own, (decision, part) => O.some(applyPatch(decision, part.patch)))
 )
 
-const fieldNamed = (name: string): O.Option<Field> => A.findFirst(fields, (field) => field === name)
+const fieldNamed = O.liftPredicate(S.is(Field))
 
 // What a match takes from one group part by its columns alone: an accept or an undone fix of a field it moved, and a
 // Replace, a Keep-stored or a keep that rests on the SKU when it moved the SKU.
@@ -709,13 +747,14 @@ const atMatch = (
                     O.map(O.filter(judged.row.own, ownJudged), (own) => own.decision),
                     A.filter(judged.row.laid, (part) => groupJudged(part.group))
                   ),
-                  (then, now): ComparisonQuestion => ({
-                    rowId,
-                    fields: A.map(others, (field) => ({ field, made: before.matching })),
-                    decided: before.matching,
-                    then,
-                    now
-                  })
+                  (then, now) =>
+                    ComparisonQuestion.make({
+                      rowId,
+                      fields: A.map(others, (field) => ({ field, made: before.matching })),
+                      decided: before.matching,
+                      then,
+                      now
+                    })
                 )
               )
             : []
@@ -872,7 +911,19 @@ export const stillAsRead =
   }
 
 /** One question to the file's review, and whether one try of a request found the row's comparison changed. */
-export type Answered = { readonly question: ComparisonQuestion; readonly changed: boolean }
+export class Answered extends S.Opaque<Answered, { readonly brand: unique symbol }>()(
+  S.Struct({
+    question: ComparisonQuestion,
+    changed: S.Boolean
+  }).annotate({ identifier: "Answered", description: "The outcome of a comparison question on one try." })
+) {}
+/** The Answered record on the wire. */
+export declare namespace Answered {
+  export interface Encoded {
+    readonly question: ComparisonQuestion.Encoded
+    readonly changed: boolean
+  }
+}
 
 /** Whether two decisions on a row say the same thing, field for field: the one comparison every caller uses. */
 export const sameDecision: {
@@ -921,7 +972,10 @@ export const answeredAcrossTries = (input: {
   const now = A.map(input.questions, (question): Answered => {
     const found = HashSet.has(changedRows, question.rowId)
     const before = A.findFirst(input.earlier, (old) => sameQuestion(old.question, question))
-    return { question, changed: O.match(before, { onNone: () => found, onSome: (old) => old.changed && found }) }
+    return Answered.make({
+      question,
+      changed: O.match(before, { onNone: () => found, onSome: (old) => old.changed && found })
+    })
   })
   const kept = A.filter(input.earlier, (old) => !A.some(now, (answer) => sameQuestion(answer.question, old.question)))
   const standing = HashSet.fromIterable(
@@ -948,10 +1002,32 @@ class ColumnsAsked extends S.Opaque<ColumnsAsked, { readonly brand: unique symbo
     })
   }).annotate({ description: "The columns a try was asked with" })
 ) {}
+declare namespace ColumnsAsked {
+  export interface Encoded {
+    readonly reads: ReadonlyArray<O.Option<number>>
+    readonly moves: ReadonlyArray<{
+      readonly field: Field.Encoded
+      readonly was: ColumnMove.Encoded["was"]
+      readonly column: ColumnMove.Encoded["column"]
+    }>
+  }
+}
 const sameColumns = S.toEquivalence(ColumnsAsked)
 
 /** A request's earlier tries, held: what they answered, and the columns they were asked with. */
-export type HeldTries = { readonly columns: ColumnsAsked; readonly answered: ReadonlyArray<Answered> }
+export class HeldTries extends S.Opaque<HeldTries, { readonly brand: unique symbol }>()(
+  S.Struct({
+    columns: ColumnsAsked,
+    answered: S.Array(Answered)
+  }).annotate({ identifier: "HeldTries", description: "Earlier tries and the columns their comparisons used." })
+) {}
+/** The HeldTries record on the wire. */
+export declare namespace HeldTries {
+  export interface Encoded {
+    readonly columns: ColumnsAsked.Encoded
+    readonly answered: ReadonlyArray<Answered.Encoded>
+  }
+}
 
 /**
  * One try of a match, a save or a confirm, held to its earlier tries only while it is asked with the same columns. A
@@ -985,11 +1061,23 @@ export const heldToTries = (input: {
     { onNone: A.empty<Answered>, onSome: (held) => held.answered }
   )
   const kept = answeredAcrossTries({ earlier, questions: input.questions, changed: input.changed })
-  return { changed: kept.changed, held: { columns, answered: kept.answered } }
+  return { changed: kept.changed, held: HeldTries.make({ columns, answered: kept.answered }) }
 }
 
 /** The review's answer to a match's question, and the stored items it was worked out from. */
-export type Compared = { readonly changed: ReadonlyArray<ComparisonChanged>; readonly read: ItemsAsRead }
+export class Compared extends S.Opaque<Compared, { readonly brand: unique symbol }>()(
+  S.Struct({
+    changed: S.Array(ComparisonChanged),
+    read: ItemsAsRead
+  }).annotate({ identifier: "Compared", description: "The changed comparisons and what the review read." })
+) {}
+/** The Compared record on the wire. */
+export declare namespace Compared {
+  export interface Encoded {
+    readonly changed: ReadonlyArray<ComparisonChanged.Encoded>
+    readonly read: ItemsAsRead.Encoded
+  }
+}
 
 /**
  * What a match asks the file's review, about the stored decisions it read: of the Replaces and Keep-storeds whose row
@@ -1001,10 +1089,10 @@ export type CompareAtMatch = (asked: {
   readonly choices: ReadonlyArray<MappingChoice>
   readonly moves: ReadonlyArray<ColumnMove>
   readonly questions: ReadonlyArray<ComparisonQuestion>
-}) => Effect.Effect<Compared>
+}) => Effect.Effect<S.Struct.Type<typeof Compared.fields>>
 
 /** A match that does not have the file's review at hand: no Replace is taken back for a column other than the SKU. */
-export const noComparison: CompareAtMatch = () => Effect.succeed({ changed: [], read: noItemsRead })
+export const noComparison: CompareAtMatch = () => Effect.succeed(Compared.make({ changed: [], read: noItemsRead }))
 
 // A row id's place in the file, for a `RowId` ("row-8", "row-8.2"): its row's number, then its part, a row of one item
 // (no part) before its row's second item.
@@ -1177,9 +1265,8 @@ export const planMatch = Effect.fnUntraced(function* (input: {
   const moves = [...input.moves, ...added]
   const madeOn = R.map(input.decisions, () => input.revision)
   const unkept = matchedUnkept(input)
-  const questions = A.map(
-    comparisonQuestions({ choices, moves, madeOn, set: input.decisions }),
-    (question): ComparisonQuestion => ({
+  const questions = A.map(comparisonQuestions({ choices, moves, madeOn, set: input.decisions }), (question) =>
+    ComparisonQuestion.make({
       ...question,
       decided: savedAtOf(input.savedAt, question.rowId),
       // Looked up on the revision before the match that kept no move, when one did not: that column is not known.
@@ -1193,7 +1280,7 @@ export const planMatch = Effect.fnUntraced(function* (input: {
   )
   const compared: O.Option<Compared> = A.isReadonlyArrayEmpty(questions)
     ? O.none()
-    : yield* Effect.asSome(input.compare({ choices, moves, questions }))
+    : yield* Effect.map(input.compare({ choices, moves, questions }), (answer) => O.some(Compared.make(answer)))
   const changed = O.match(compared, { onNone: A.empty, onSome: (answer) => answer.changed })
   const { applied, notApplied } = withoutStaleDecisions({ choices, moves, madeOn, set: input.decisions, changed })
   const rewrites = R.filter(

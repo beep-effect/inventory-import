@@ -67,19 +67,14 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 - **Anything timed is tested on `TestClock`**, never with a real wait: `TestClock` wherever our code reads `Clock`.
   vi's fake timers are used only where a library reads the real clock (the atom registry's idle sweep, `Atom.swr`,
   `Atom.debounce`, the vendored one-timer, Better Auth), scoped to that test, and the test says which in a comment.
-  Not held yet: goal `test-services`, pull request 4; `waits:check` does not check it.
   Check: `bun run waits:check` (`bun run beep laws waits`), part of `bun run check`: no `Effect.sleep` or `setTimeout`
   in a test, no `DateTime.nowUnsafe` in source (what it does not see is in [laws](../laws.md)). Its ledger
-  (`ledgers/waits.json`, in each package) holds the files that wait or read the wall clock today, and only
-  shrinks: a line goes in the commit that fixes its file, and none is added
+  (`ledgers/waits.json`, in each package) recorded the files that waited or read the wall clock. A line goes in
+  the commit that fixes its file, and none is added
   ([a law for real waits](../../explorations/effect-test-services/decisions/2026-11-29-a-law-for-real-waits-with-a-ledger.md)).
-  A place the law lets through is a named exception in its source, with its reason, and each is mine to give
-  ([the law has named exceptions](../../explorations/effect-test-services/decisions/2026-11-29-the-law-has-named-exceptions.md)).
-  A wait that runs long on a busy machine lets the code's next timer fire first, so the test files in the ledger fail
-  now and then on code that is right: on two pinned cores the client package's tests failed in 1 run of 8. Until the
-  ledger is empty (goal `test-services`), those four test runs try a failed test again, three times at most
-  (`realTime` in `vitest.shared.ts`), and never a property that was falsified; without it the check pinned to four
-  cores was red in two runs of three.
+  I chose to leave its exceptions list empty
+  ([the waits law ends with no exception](../../explorations/effect-test-services/decisions/2026-11-30-the-law-ends-with-no-exception.md)).
+  A failed test ends on its first try.
 - **What a command or a log prints is tested through `TestConsole`**, which `it.effect` already provides: the test
   reads `TestConsole.logLines` or `errorLines`. `Effect.logError` lands in `logLines`, not `errorLines`, and the lines
   are shared by the tests of an `it.layer` block. A command's output is tested at its seams (`emit`, `check run`,

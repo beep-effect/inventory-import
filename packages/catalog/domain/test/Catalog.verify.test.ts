@@ -198,16 +198,23 @@ layer(NodeServices.layer)("Catalog", (it) => {
       const proved = yield* lockedProved()
       // The number docs/verify.md states for the rules that must stay proved. It is read from the lock as it stood
       // before this run: a rule added or taken out on purpose changes it here and there, with the lock.
-      expect(proved.length).toBe(150)
+      expect(proved.length).toBe(151)
       const report = yield* Verify.report(Catalog, {
         apis: [CatalogApi],
         story: replay,
         source: new URL("../src/Catalog.model.ts", import.meta.url),
         depth: DEPTH,
         lock: "./Catalog.lock.json",
-        require: { proved }
+        require: { proved },
+        // Explore cannot follow a policy that reads an aggregate client. ImportsTwin and the Worker stack
+        // exercise this exact registered route from ConfirmImport through ItemsWritten.
+        allow: { skipped: ["WriteOnConfirm"] }
       })
       const said = Verify.render(report)
+      expect(
+        A.map(report.explored.skipped, (entry) => entry.policy),
+        said
+      ).toEqual(["WriteOnConfirm"])
       // The bound a checked rule and a reached rule stand on.
       expect(report.explored.depth, said).toBe(DEPTH)
       // Nothing is left undone: no rule broken, none the lock holds differently, none required to be proved and only

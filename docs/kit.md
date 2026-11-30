@@ -23,7 +23,7 @@ and the decisions behind them in `DECISIONS.md`.
 | A list the server pages (records, anything a second import adds to) | `DataTable` + `useDataTable` with `urlState`, the toolbar's one search box (`TableSearch`), sort and filter menus, the table assistant | `packages/foundation/ui-system/ui/src/components/data-table/`, `packages/catalog/web/src/ItemsPage.screen.tsx` |
 | A list the page already holds (people, a result's rows) | `RecordsTable`: the same data table in client mode, cards on a phone | `packages/foundation/ui-system/ui/src/components/data-table/data-table-records.tsx` |
 | A spreadsheet to edit in bulk | `DataGrid` + `useDataGrid` from the tablecn registry (TanStack Table 9, virtualised) | `packages/foundation/ui-system/ui/src/components/data-grid/` |
-| Something on its way | `PageHeaderSkeleton`, `TableSkeleton`, `TablePageSkeleton`, `ReviewSkeleton`, `UploadSkeleton`, `StepsSkeleton` in the real boxes | `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`) |
+| Something on its way | `TableSkeleton`, `TablePageSkeleton`, `ReviewSkeleton`, `UploadSkeleton`, `StepsSkeleton` in the real boxes; `PageHeaderSkeleton` beside the header's parts and `ViewsSkeleton` beside `Views` | `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`), `@inventory/ui/PageHeader` (`PageHeader.component.tsx`), `@inventory/ui/Views` (`Views.component.tsx`) |
 | A failure, in words | `sayError(error)`: title, sentence and every problem; `toastError`; `answeredByLine` for which path answered | `@inventory/client/SayError`; `answeredByLine` in `packages/catalog/web/src/internal/answeredBy.ts` |
 | A form and its problems | `@inventory/form`: declare it through the context's `makeForms` factory and open it with the definition's `useForm` | [Forms standard](standards/forms.md), `packages/catalog/web/src/ItemEdit.form.ts` and `ItemEditor.screen.tsx` |
 | Reading and writing the API | `makeApiAtoms(tag)`: `query` (a read as an atom), `write`, `ask`, `send`; `invalidate(keys)`; `optimisticWrite`; each package's keys | `@inventory/client/Api`, `@inventory/client/OptimisticAtoms`; `packages/catalog/web/src/Catalog.data.ts`, `packages/access/web/src/Access.data.ts` |
@@ -361,8 +361,8 @@ const save = useAtomSet(saveRecord)
   the server words `AiUnavailable` with too: no key, a key refused or out of credit, busy, a bad answer, not
   answering), and
   `answeredByLine(answeredBy)` says which path answered ("Answered by the rules: …").
-- **Loading, empty, error, data**: a skeleton in the real boxes while it loads (`@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`): the page
-  header, a table's frame and header with 36px rows, the review's bands, the upload), a sentence and what to do when
+- **Loading, empty, error, data**: a skeleton in the real boxes while it loads (`@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`): a table's
+  frame and header with 36px rows, the review's bands, the upload; the page header's is `PageHeaderSkeleton` in `@inventory/ui/PageHeader`), a sentence and what to do when
   empty, `sayError` with "Try again" (disabled while it refetches) on error.
 
 ## Tables

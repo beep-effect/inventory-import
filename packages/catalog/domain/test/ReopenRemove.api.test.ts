@@ -22,6 +22,7 @@ import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -31,6 +32,7 @@ import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { CountsDoNotAddUp } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import type { ConfirmPlanExpired } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import type { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
@@ -78,6 +80,7 @@ const staged = Effect.gen(function* () {
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
+      Layer.provide(ConfirmPlanStoreMemory),
       Layer.provide(itemRowsMemory),
       Layer.provide(Layer.succeedContext(drafts))
     )
@@ -166,6 +169,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ReviewMovedOn
       | PlanBehind
       | NotWhatWasShown
+      | ConfirmPlanExpired
       | CountsDoNotAddUp
       | NotClosed
       | ItemsStillBeingWritten
@@ -230,6 +234,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ReviewMovedOn
       | PlanBehind
       | NotWhatWasShown
+      | ConfirmPlanExpired
       | CountsDoNotAddUp
       | NotImported
       | ItemsStillBeingWritten
@@ -294,6 +299,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ReviewMovedOn
       | PlanBehind
       | NotWhatWasShown
+      | ConfirmPlanExpired
       | CountsDoNotAddUp
       | NotClosed
       | ItemsStillBeingWritten

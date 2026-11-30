@@ -22,16 +22,19 @@ import type { Invariant } from "@inventory/kernel/Invariant"
 
 import { reviewDraft } from "../Draft/DraftReview.rules.ts"
 import { DraftStore } from "../Draft/DraftStore.port.ts"
+import type { DraftRead } from "../Draft/values/DraftRead.value.ts"
 import type { ImportNotFound } from "../Import/Import.rejection.ts"
 import { notThere } from "../Import/ImportReader.rules.ts"
 import * as ConfirmImport from "../Import/commands/ConfirmImport.command.ts"
 import type { Digest } from "../Import/values/Digest.value.ts"
 import { ItemRowStore } from "../Item/ItemRowStore.port.ts"
 import { itemKeyOf } from "../Item/ItemText.schema.ts"
+import type { Review } from "../Review/Review.rules.ts"
 import type { Change } from "../values/Change.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { confirmPlan, plannedItems } from "./Confirm.rules.ts"
+import type { ConfirmPictureRow } from "./ConfirmDigest.rules.ts"
 import { confirmPicture, digestOf } from "./ConfirmDigest.rules.ts"
 import { ConfirmPlanStore } from "./ConfirmPlanStore.port.ts"
 import { ConfirmStillSaving } from "./ConfirmStillSaving.rejection.ts"
@@ -58,6 +61,51 @@ export const waitForDraftRows = Effect.fn("Confirm.waitForDraftRows")(function* 
       orElse: () => Effect.fail(ConfirmStillSaving.make({}))
     })
   )
+})
+
+/**
+ * What a confirm would do now, as the plan reads it: the rows `DraftRows` has written, reviewed with the facts and
+ * what they are compared against, and that review's digest. The plan's builder and the view's press read it through
+ * this one function, so a screen shown the view's digest is refused only when something changed in between.
+ */
+const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
+  readonly importId: ImportKey
+  readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>>
+}): Effect.fn.Return<
+  {
+    readonly written: DraftRead
+    readonly current: Review
+    readonly picture: ReadonlyArray<ConfirmPictureRow>
+    readonly digest: Digest
+  },
+  Invariant,
+  DraftStore
+> {
+  const drafts = yield* DraftStore
+  const written = yield* drafts.read(input.importId)
+  const facts = yield* drafts.facts(input.importId)
+  const compared = yield* drafts.compared({ importId: input.importId })
+  const storedItems = yield* input.readStoredItems
+  const { current } = reviewDraft({
+    written,
+    facts,
+    compared: { ...compared, storedItems: A.map(storedItems, fieldsOf) }
+  })
+  const picture = confirmPicture({ rows: current.rows, storedItems })
+  const digest = yield* digestOf(picture)
+  return { written, current, picture, digest }
+})
+
+/**
+ * What a press of the import names now: the last change `DraftRows` has written of it, and the digest of what a
+ * confirm would do (`readPicture`). The server answers it with the import's view; the screen sends it back.
+ */
+export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: {
+  readonly importId: ImportKey
+  readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>>
+}): Effect.fn.Return<{ readonly seen: Change; readonly shown: Digest }, Invariant, DraftStore> {
+  const { written, digest } = yield* readPicture(input)
+  return { seen: written.place.change, shown: digest }
 })
 
 /**
@@ -98,17 +146,9 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
         ...input,
         readPlace: Effect.map(drafts.read(input.importId), (read) => read.place.change)
       })
-      const written = yield* drafts.read(input.importId)
-      const facts = yield* drafts.facts(input.importId)
-      const compared = yield* drafts.compared({ importId: input.importId })
-      const storedItems = yield* input.readStoredItems
-      const { current } = reviewDraft({
-        written,
-        facts,
-        compared: { ...compared, storedItems: A.map(storedItems, fieldsOf) }
-      })
-      const picture = confirmPicture({ rows: current.rows, storedItems })
-      const digest = yield* digestOf(picture)
+      const { written, current, picture, digest } = yield* readPicture(input).pipe(
+        Effect.provideService(DraftStore, drafts)
+      )
       const names = yield* Effect.forEach(
         A.dedupe(A.map(written.decisions, (row) => row.by)),
         (by) =>
@@ -155,9 +195,9 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
     planAt: staged.planAt,
     plan: staged.digest,
     planId: staged.commandId,
-    created: A.filter(items, PlannedRow.guards.ready).length,
-    updated: A.filter(items, PlannedRow.guards.update).length,
-    already: A.filter(staged.plan.rows, PlannedRow.guards.already).length,
-    notImported: A.filter(staged.plan.rows, PlannedRow.guards.notImported).length
+    created: A.countBy(items, PlannedRow.guards.ready),
+    updated: A.countBy(items, PlannedRow.guards.update),
+    already: A.countBy(staged.plan.rows, PlannedRow.guards.already),
+    notImported: A.countBy(staged.plan.rows, PlannedRow.guards.notImported)
   })
 })

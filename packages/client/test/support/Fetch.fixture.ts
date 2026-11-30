@@ -1,5 +1,5 @@
 /**
- * A browser fetch stand-in that records the request options and returns the test's native response.
+ * A browser fetch stand-in that records the request (its address and options) and returns the test's native response.
  *
  * @packageDocumentation
  */
@@ -11,13 +11,13 @@ import * as Effect from "effect/Effect"
 export const makeFetch =
   (fixture: {
     readonly context: Context.Context<never>
-    readonly observe: (init: RequestInit) => void
+    readonly observe: (init: RequestInit, input: RequestInfo | URL) => void
     readonly response: Response
   }) =>
-  (_input: RequestInfo | URL, init: RequestInit): Promise<Response> =>
+  (input: RequestInfo | URL, init: RequestInit): Promise<Response> =>
     Effect.runPromiseWith(fixture.context)(
       Effect.sync(() => {
-        fixture.observe(init)
+        fixture.observe(init, input)
         return fixture.response
       })
     )

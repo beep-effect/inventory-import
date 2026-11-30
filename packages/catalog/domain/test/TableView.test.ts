@@ -94,6 +94,19 @@ describe("the command a model may answer", () => {
     expect(Result.isFailure(check([SearchChange.make({ kind: "search", text: "bolt" })]))).toBe(true)
   })
 
+  it("discards an operand supplied to an emptiness filter on Price", () => {
+    const filter = FilterChange.make({ column: "price", operator: "isEmpty", values: ["10"] })
+    expect(check([filter])).toEqual(Result.succeed([{ ...filter, values: [] }]))
+  })
+
+  it("refuses a Price comparison with no operand, even after a valid sort", () => {
+    const filter = FilterChange.make({ column: "price", operator: "gt", values: [] })
+    const sort = SortChange.make({ column: "price", direction: "asc" })
+    const refusal = Result.fail("The filter on Price had nothing to compare with, so nothing was changed.")
+    expect(check([filter])).toEqual(refusal)
+    expect(check([sort, filter])).toEqual(refusal)
+  })
+
   it("spells a list value as the table does", () => {
     expect(
       check([FilterChange.make({ kind: "filter", column: "unit", operator: "inArray", values: ["box", "BOX"] })])
@@ -164,7 +177,18 @@ describe("the fixed rules", () => {
     expect(Result.isFailure(checkCommand({ changes: searched, columns: items, searchable: false }))).toBe(true)
     // Past the bound on purpose: `checkCommand` is what refuses it.
     const tooLong = [SearchChange.make({ text: Str.repeat(201)("x") }, { disableChecks: true })]
-    expect(Result.isFailure(checkCommand({ changes: tooLong, columns: items, searchable: true }))).toBe(true)
+    const unknownColumn = Result.fail(
+      "The answer named a column this table does not have (“undefined”), so nothing was changed."
+    )
+    expect(checkCommand({ changes: tooLong, columns: items, searchable: true })).toEqual(unknownColumn)
+    expect(checkCommand({ changes: tooLong, columns: items, searchable: false })).toEqual(unknownColumn)
+    const limit = Str.repeat(200)("x")
+    const maximum = [SearchChange.make({ text: limit })]
+    expect(checkCommand({ changes: maximum, columns: items, searchable: true })).toEqual(Result.succeed(maximum))
+    expect(checkCommand({ changes: maximum, columns: items, searchable: false })).toEqual(
+      Result.fail("This table has no search box; ask for a filter on a column instead, so nothing was changed.")
+    )
+    expect(read("nonsense xyz then nonsense abc")).toEqual(Result.fail("The rules could not read “nonsense xyz”."))
   })
 
   it("read 'only' and a yes-or-no column by its heading, its first words, or after 'not'", () => {
@@ -195,6 +219,25 @@ describe("the fixed rules", () => {
     const answer = readFlag("only preferred")
     assertTrue(Result.isSuccess(answer), "expected the tested value to be present")
     expect(Result.isSuccess(checkCommand({ changes: answer.success, columns: flagged, searchable: false }))).toBe(true)
+  })
+
+  it("keeps the earliest matching heading and prefers a boolean for the same heading", () => {
+    const select = column({
+      id: "select",
+      label: "Active links",
+      type: "select",
+      operators: ["inArray"],
+      values: ["Yes", "No"]
+    })
+    const flag = column({ id: "flag", label: "Active", type: "boolean", operators: ["eq"] })
+    const exactFlag = column({ id: "exact", label: "Active links", type: "boolean", operators: ["eq"] })
+    const prompt = "only active links"
+    expect(readByRules({ prompt, columns: [flag, select] })).toEqual(
+      Result.succeed([{ kind: "filter", column: "select", operator: "inArray", values: ["Yes"] }])
+    )
+    expect(readByRules({ prompt, columns: [select, exactFlag] })).toEqual(
+      Result.succeed([{ kind: "filter", column: "exact", operator: "eq", values: ["true"] }])
+    )
   })
 
   it("read every request the README, the box's hint and its suggestions offer on the Items table", () => {

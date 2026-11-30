@@ -71,7 +71,9 @@ import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -90,6 +92,7 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { UsageServerClient as UsageServerClientOf } from "../../src/server/Models.service.ts"
 import { stage } from "../server/support/files.ts"
+import { pressed } from "../server/support/press.ts"
 import { beginUpload, finishUpload, sendChunk, upload } from "../server/support/upload.ts"
 
 // A personal stage: the dev stack's guard lets only `alchemy dev` (here, the harness's `dev: true`) start one.
@@ -373,10 +376,11 @@ test(
     const table = yield* stage(new File([clean], "items_clean.csv"))
     const staged = yield* upload({ client, table })
     deepStrictEqual([staged.progress.rows, staged.progress.ready], [25, 25])
+    const press = pressed(staged)
     const confirmed = yield* client.imports.commit({
       params: { id: staged.id },
       payload: ConfirmRequest.make(
-        { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+        { ...press, revision: staged.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
@@ -386,6 +390,29 @@ test(
     )
     const items = yield* client.items.list()
     deepStrictEqual(items.length, 25)
+    // The confirm reached the model's Worker as the member whose cookie the page sent (host-18): recorded by them,
+    // under the press's own id, with its items marked written.
+    const me = yield* client.identity.me()
+    const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
+    const headers = { cookie: sent, origin: url }
+    const completion = yield* member.ImportStatus.events(staged.id, { headers }).pipe(
+      Stream.filter((entry) => P.hasProperty(entry, "event") && S.is(ItemsWritten.Event)(entry.event)),
+      Stream.runHead,
+      Effect.timeout("30 seconds")
+    )
+    assertSome(
+      O.map(completion, (entry) => (P.hasProperty(entry, "event") ? entry.event : entry)),
+      ItemsWritten.Event.make({ plan: press.commandId, created: 25, updated: 0, skipped: [] })
+    )
+    const history = yield* member.ImportStatus.list(staged.id, { headers })
+    deepStrictEqual(
+      A.map(history.entries, ({ event }) => [event._tag, P.hasProperty(event, "by") ? event.by : undefined]),
+      [
+        ["ImportStaged", me.id],
+        ["ImportConfirmed", me.id],
+        ["ItemsWritten", undefined]
+      ]
+    )
 
     // The secret the stack minted, read from its state, is in no file under the runtime's folder.
     // The service is the effect that opens the store.
@@ -468,7 +495,7 @@ test(
       modelsOn({
         platform: Domain.InMemory,
         sessions: sessionsOverSite(url),
-        catalogStores: Layer.merge(draftRowsMemory, itemRowsMemory)
+        catalogStores: Layer.mergeAll(draftRowsMemory, itemRowsMemory, ConfirmPlanStoreMemory)
       })
     )
     const hosted = Context.get(built, HostedModels)
@@ -598,12 +625,12 @@ const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
   const table = yield* stage(new File([clean], "finish-retry.csv"))
   const { id, chunks } = yield* beginUpload({ client, table, key: O.none() })
   yield* Effect.forEach(chunks, (_, seq) => sendChunk({ client, id, chunks, seq }), { concurrency: 1, discard: true })
-  yield* finishUpload({ client, id }).pipe(Effect.asVoid)
+  const first = yield* finishUpload({ client, id })
   const retried = yield* finishUpload({ client, id })
-  deepStrictEqual(
-    [retried.id, retried.fileName, retried.progress.rows, retried.progress.ready],
-    [id, table.fileName, 25, 25]
-  )
+  // The retry answers what the lost first answer said. How many of the 25 rows are Ready depends on what earlier
+  // tests stored for this account (the first test confirms the same items), so the counts are compared, not fixed.
+  deepStrictEqual([first.id, first.fileName, first.progress.rows], [id, table.fileName, 25])
+  deepStrictEqual([retried.id, retried.fileName, retried.progress], [first.id, first.fileName, first.progress])
   const rows = yield* client.imports.table({ params: { id } }).pipe(Effect.orDie)
   deepStrictEqual(rows.rows, table.rows)
   const uploads = yield* client.activity.recent().pipe(Effect.orDie)

@@ -17,6 +17,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -27,6 +28,7 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import type * as Api from "@alchemy.run/domain/Api"
 
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -101,6 +103,13 @@ const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>
         updated: 0,
         already: 0,
         notImported: 0
+      })
+    ),
+  AuthorizeConfirmPlanExpiry: (client) =>
+    answer(
+      client.AuthorizeConfirmPlanExpiry({
+        importId,
+        plan: ConfirmId.make("00000000-0000-4000-8000-000000000025")
       })
     ),
   MarkItemsWritten: (client) =>
@@ -187,18 +196,14 @@ const itemCases: Readonly<Record<string, (client: Client) => Effect.Effect<unkno
 }
 
 /** The name of an entry an Api serves: a command's tag, a view's, stream's or query's name. */
-const nameOf = (entry: Api.Servable): string => {
-  switch (entry.kind) {
-    case "Command":
-      return entry.tag
-    case "View":
-      return entry.viewName
-    case "Stream":
-      return entry.streamName
-    case "Query":
-      return entry.queryName
-  }
-}
+const nameOf = Match.type<Api.Servable>().pipe(
+  Match.discriminatorsExhaustive("kind")({
+    Command: (entry) => entry.tag,
+    View: (entry) => entry.viewName,
+    Stream: (entry) => entry.streamName,
+    Query: (entry) => entry.queryName
+  })
+)
 
 /**
  * The model on a memory host of its own, and the record of every event a command committed. `clientAs` builds a client
@@ -315,6 +320,7 @@ describe("CatalogApi, served in process through Session", () => {
         MatchColumn: "accepted",
         RecordSuggestion: "accepted",
         ConfirmImport: "ReviewMovedOn",
+        AuthorizeConfirmPlanExpiry: "accepted",
         MarkItemsWritten: "accepted",
         TakeBackImport: "NotImported",
         ReopenImport: "NotClosed",

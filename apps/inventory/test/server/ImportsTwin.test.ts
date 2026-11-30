@@ -24,6 +24,7 @@ import * as Str from "effect/String"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
+import * as TestClock from "effect/testing/TestClock"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
@@ -77,6 +78,7 @@ import { digits } from "../support/cost.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { inMemoryHandlers } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 const marcus = Member.make({
@@ -143,7 +145,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         const confirmed = yield* client.imports.commit({
           params,
           payload: ConfirmRequest.make(
-            { revision: saved.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(staged), revision: saved.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -196,7 +198,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         const second = yield* client.imports.commit({
           params: { id: again.id },
           payload: ConfirmRequest.make(
-            { revision: again.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(again), revision: again.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -206,7 +208,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         expect([secondResult.created, secondResult.already, secondResult.notImported]).toEqual([1, 155, 44])
 
         // Taking the first import back removes its 155 and keeps the second's one.
-        const back = yield* client.imports.takeBack({ params, payload: { confirms: confirmed.takeBack.confirms } })
+        const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) })
         const taken = A.filter(back.history, ImportEvent.guards.TakenBack)
         expect(A.map(taken, (event) => [event.removed, event.kept])).toEqual([[155, 0]])
         const left = yield* client.items.list()
@@ -320,10 +322,12 @@ it.effect(
       readAuthor: () => Effect.succeedSome(marcus.name)
     }).pipe(Effect.provideContext(services), Effect.orDie)
     const confirmed = yield* server.ConfirmImport(prepared, { commandId }).pipe(Effect.orDie)
-    yield* memory.control.drain
+    const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
+    yield* Effect.repeat(tick, { times: 5 })
     const status = yield* member.ImportStatus.get(importId, { atLeast: confirmed.commits }).pipe(Effect.orDie)
     expect(status).toMatchObject({
       status: "Imported",
+      writtenAt: 3,
       created: 155,
       updated: 0,
       already: 0,

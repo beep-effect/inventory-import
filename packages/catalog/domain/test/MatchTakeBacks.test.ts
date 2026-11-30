@@ -52,7 +52,7 @@ import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllow
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import { stillAsRead, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-domain/Import/Rematch.rules"
+import { Compared, stillAsRead, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-domain/Import/Rematch.rules"
 import type { ChoicesSaved } from "@inventory/catalog-domain/Import/values/ChoicesSaved.value"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
@@ -66,10 +66,13 @@ import type { Forbidden } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 
-import { as, dana, marcus, stagedTableOf } from "./support.ts"
+import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
+import { as, confirmPress, dana, marcus, stagedTableOf } from "./support.ts"
 import { stage } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
+const WithDoubles = Layer.provideMerge(instrumentedImports, App)
+type InstrumentedNeeds = Effect.Services<typeof importsEndpoints> | InstrumentedImports
 
 const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "Alt code", "Net cost"] as const
 type Line = Partial<Record<(typeof headings)[number], string>>
@@ -128,7 +131,7 @@ const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Ret
     .commit({
       params: { id: first.id },
       payload: ConfirmRequest.make(
-        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
@@ -224,7 +227,7 @@ describe("what a match took back from the stored decisions", () => {
             .commit({
               params,
               payload: ConfirmRequest.make(
-                { revision: again.revision, madeOn: {}, set: {}, clear: [] },
+                { ...confirmPress(), revision: again.revision, madeOn: {}, set: {}, clear: [] },
                 { disableChecks: true }
               )
             })
@@ -353,6 +356,7 @@ describe("a Replace across a re-match of another column", () => {
               params,
               payload: ConfirmRequest.make(
                 {
+                  ...confirmPress(),
                   revision: saved.revision,
                   madeOn: { "row-3": view.revision },
                   set: replace,
@@ -584,241 +588,252 @@ describe("which field was matched by hand, and whether the field named reads a c
 })
 
 describe("a draft that keeps changing under a request", () => {
-  layer(App)("is a typed refusal after the same number of tries in the match and the save", (it) => {
-    it.effect(
-      "the twin's match gives up after `draftTries`, never retrying without end",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | AlreadyImported
-        | DraftBusy
-        | ImportNotFound
-        | RevisionAhead
-        | AcceptsTakenBack
-        | DraftMoved
-        | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
-      > {
-        const { imports, view, params } = yield* seeded(reviewed)
-        yield* imports
-          .decide({
-            params,
-            payload: SaveRequest.make(
-              {
-                over: {},
-                madeOn: { "row-3": view.revision },
-                set: flags({ "row-3": { stored: "replace" } }),
-                clear: []
-              },
-              { disableChecks: true }
-            )
-          })
-          .pipe(as(marcus))
-        const store = yield* ImportStore
-        const ref = yield* CatalogMemoryRef
-        const found = yield* store.find(view.id, dana.organizationId)
-        const draft = O.getOrThrow(found)
-        // Every time the review is asked, somebody changes the catalog: every try is overtaken.
-        const asked = MutableRef.make(0)
-        const answer = yield* store.matchColumn(
-          draft,
-          dana,
-          { field: "unitCost", column: O.some(column("Net cost")) },
-          "Unit cost",
-          () =>
-            Effect.as(
-              Effect.andThen(
-                Effect.sync(() => MutableRef.update(asked, (n) => n + 1)),
-                Ref.update(ref, (state) => ({ ...state, activity: [...state.activity] }))
-              ),
-              { changed: [], read: noItemsRead }
-            )
-        )
-        expect([answer, MutableRef.get(asked)]).toEqual(["busy", draftTries])
-        // Nothing was written.
-        expect((yield* imports.get({ params }).pipe(as(marcus))).revision).toBe(draft.revision)
-      })
-    )
-
-    it.effect(
-      "the match and the save answer `DraftBusy`, with nothing written",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | ImportView
-        | AlreadyImported
-        | DraftBusy
-        | ImportNotFound
-        | {
-            readonly revision: number
-            readonly changed: boolean
-            readonly notApplied: ReadonlyArray<StaleAccept>
-            readonly decidedSince: ReadonlyArray<DecidedSince>
-          }
-        | RevisionAhead
-        | AcceptsTakenBack
-        | DraftMoved
-        | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
-      > {
-        const { params } = yield* seeded(reviewed)
-        const inner = yield* ImportStore
-        const tried = MutableRef.make(0)
-        // A store whose every try is overtaken: a match always busy, a save always finding the columns matched again.
-        const overtaken = ImportStore.of({
-          ...inner,
-          matchColumn: dual(
-            5,
-            (
-              self: Parameters<ImportStore["Service"]["matchColumn"]>[0],
-              actor: Parameters<ImportStore["Service"]["matchColumn"]>[1],
-              choice: Parameters<ImportStore["Service"]["matchColumn"]>[2],
-              detail: Parameters<ImportStore["Service"]["matchColumn"]>[3],
-              compare: Parameters<ImportStore["Service"]["matchColumn"]>[4]
-            ) => {
-              const perform = Effect.fn("overtaken.matchColumn")(function* (
-                ..._args: Parameters<ImportStore["Service"]["matchColumn"]>
-              ): Effect.fn.Return<ChoicesSaved> {
-                return yield* Effect.succeed("busy" as const)
-              })
-              return perform(self, actor, choice, detail, compare)
-            }
-          ),
-          decide: dual(
-            5,
-            (
-              self: Parameters<ImportStore["Service"]["decide"]>[0],
-              actor: Parameters<ImportStore["Service"]["decide"]>[1],
-              delta: Parameters<ImportStore["Service"]["decide"]>[2],
-              read: Parameters<ImportStore["Service"]["decide"]>[3],
-              expected: Parameters<ImportStore["Service"]["decide"]>[4]
-            ) => {
-              const perform = Effect.fn("overtaken.decide")(function* (
-                ..._args: Parameters<ImportStore["Service"]["decide"]>
-              ): Effect.fn.Return<Decided> {
-                MutableRef.update(tried, (n) => n + 1)
-                return yield* Effect.succeed(decisionsRematched)
-              })
-              return perform(self, actor, delta, read, expected)
-            }
+  layer(WithDoubles, { buildPerTest: true })(
+    "is a typed refusal after the same number of tries in the match and the save",
+    (it) => {
+      it.effect(
+        "the twin's match gives up after `draftTries`, never retrying without end",
+        Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          | FileProblem
+          | Forbidden
+          | UploadNotFound
+          | AlreadyImported
+          | DraftBusy
+          | ImportNotFound
+          | RevisionAhead
+          | AcceptsTakenBack
+          | DraftMoved
+          | Cause.NoSuchElementError,
+          | SecureRandom.SecureRandom
+          | ImportStore
+          | SuggestionStore
+          | ModelAllowance
+          | Answerer
+          | InstrumentedImports
+          | CatalogMemoryRef
+        > {
+          const { imports, view, params } = yield* seeded(reviewed)
+          yield* imports
+            .decide({
+              params,
+              payload: SaveRequest.make(
+                {
+                  over: {},
+                  madeOn: { "row-3": view.revision },
+                  set: flags({ "row-3": { stored: "replace" } }),
+                  clear: []
+                },
+                { disableChecks: true }
+              )
+            })
+            .pipe(as(marcus))
+          const store = yield* ImportStore
+          const ref = yield* CatalogMemoryRef
+          const found = yield* store.find(view.id, dana.organizationId)
+          const draft = O.getOrThrow(found)
+          // Every time the review is asked, somebody changes the catalog: every try is overtaken.
+          const asked = MutableRef.make(0)
+          const answer = yield* store.matchColumn(
+            draft,
+            dana,
+            { field: "unitCost", column: O.some(column("Net cost")) },
+            "Unit cost",
+            () =>
+              Effect.as(
+                Effect.andThen(
+                  Effect.sync(() => MutableRef.update(asked, (n) => n + 1)),
+                  Ref.update(ref, (state) => ({ ...state, activity: [...state.activity] }))
+                ),
+                Compared.make({ changed: [], read: noItemsRead })
+              )
           )
+          expect([answer, MutableRef.get(asked)]).toEqual(["busy", draftTries])
+          // Nothing was written.
+          expect((yield* imports.get({ params }).pipe(as(marcus))).revision).toBe(draft.revision)
         })
-        const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, overtaken))
-        const saving = yield* Effect.flip(
-          imports
-            .decide({
-              params,
-              payload: SaveRequest.make(
-                { over: {}, madeOn: {}, set: flags({ "row-2": { out: true } }), clear: [] },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-        )
-        const matching = yield* Effect.flip(
-          imports.match({ params, payload: { field: "sku", column: O.some(column("Alt code")) } }).pipe(as(dana))
-        )
-        expect([S.is(DraftBusy)(saving), MutableRef.get(tried), S.is(DraftBusy)(matching)]).toEqual([
-          true,
-          draftTries,
-          true
-        ])
-        // The save gave up because the import kept being matched; the match cannot tell which kept changing.
-        expect([
-          S.is(DraftBusy)(saving) ? saving.reason : "",
-          S.is(DraftBusy)(matching) ? matching.reason : ""
-        ]).toEqual([
-          "This import kept being changed (in another tab or by someone else) while your request was worked out, so nothing was written. Try again in a moment.",
-          "This import, or items it would change, kept being changed (in another tab, by someone else, by another import or on the Items page) while your request was worked out, so nothing was written. Try again in a moment."
-        ])
-      })
-    )
+      )
 
-    it.effect(
-      "a save and a confirm whose items kept changing say so, not that the import did",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | ImportView
-        | AlreadyImported
-        | DraftBusy
-        | ImportNotFound
-        | {
-            readonly revision: number
-            readonly changed: boolean
-            readonly notApplied: ReadonlyArray<StaleAccept>
-            readonly decidedSince: ReadonlyArray<DecidedSince>
-          }
-        | RevisionAhead
-        | AcceptsTakenBack
-        | DraftMoved
-        | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
-      > {
-        const { view, params } = yield* seeded(reviewed)
-        const inner = yield* ImportStore
-        // A store whose every save and confirm finds an item its judgement read changed since.
-        const overtaken = ImportStore.of({
-          ...inner,
-          decide: dual(
-            5,
-            (
-              self: Parameters<ImportStore["Service"]["decide"]>[0],
-              actor: Parameters<ImportStore["Service"]["decide"]>[1],
-              delta: Parameters<ImportStore["Service"]["decide"]>[2],
-              read: Parameters<ImportStore["Service"]["decide"]>[3],
-              expected: Parameters<ImportStore["Service"]["decide"]>[4]
-            ) => {
-              const perform = Effect.fn("overtaken.decide")(function* (
-                ..._args: Parameters<ImportStore["Service"]["decide"]>
-              ): Effect.fn.Return<Decided> {
-                return yield* Effect.succeed(decisionsItemsChanged)
-              })
-              return perform(self, actor, delta, read, expected)
+      it.effect(
+        "the match and the save answer `DraftBusy`, with nothing written",
+        Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          | FileProblem
+          | Forbidden
+          | UploadNotFound
+          | ImportView
+          | AlreadyImported
+          | DraftBusy
+          | ImportNotFound
+          | {
+              readonly revision: number
+              readonly changed: boolean
+              readonly notApplied: ReadonlyArray<StaleAccept>
+              readonly decidedSince: ReadonlyArray<DecidedSince>
             }
-          ),
-          commit: Effect.fn("overtaken.commit")(function* (): Effect.fn.Return<Confirmed> {
-            return yield* Effect.succeed(confirmItemsChanged)
+          | RevisionAhead
+          | AcceptsTakenBack
+          | DraftMoved
+          | Cause.NoSuchElementError,
+          SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
+        > {
+          const { params } = yield* seeded(reviewed)
+          const inner = yield* ImportStore
+          const tried = MutableRef.make(0)
+          // A store whose every try is overtaken: a match always busy, a save always finding the columns matched again.
+          const overtaken = ImportStore.of({
+            ...inner,
+            matchColumn: dual(
+              5,
+              (
+                self: Parameters<ImportStore["Service"]["matchColumn"]>[0],
+                actor: Parameters<ImportStore["Service"]["matchColumn"]>[1],
+                choice: Parameters<ImportStore["Service"]["matchColumn"]>[2],
+                detail: Parameters<ImportStore["Service"]["matchColumn"]>[3],
+                compare: Parameters<ImportStore["Service"]["matchColumn"]>[4]
+              ) => {
+                const perform = Effect.fn("overtaken.matchColumn")(function* (
+                  ..._args: Parameters<ImportStore["Service"]["matchColumn"]>
+                ): Effect.fn.Return<ChoicesSaved> {
+                  return yield* Effect.succeed("busy" as const)
+                })
+                return perform(self, actor, choice, detail, compare)
+              }
+            ),
+            decide: dual(
+              5,
+              (
+                self: Parameters<ImportStore["Service"]["decide"]>[0],
+                actor: Parameters<ImportStore["Service"]["decide"]>[1],
+                delta: Parameters<ImportStore["Service"]["decide"]>[2],
+                read: Parameters<ImportStore["Service"]["decide"]>[3],
+                expected: Parameters<ImportStore["Service"]["decide"]>[4]
+              ) => {
+                const perform = Effect.fn("overtaken.decide")(function* (
+                  ..._args: Parameters<ImportStore["Service"]["decide"]>
+                ): Effect.fn.Return<Decided> {
+                  MutableRef.update(tried, (n) => n + 1)
+                  return yield* Effect.succeed(decisionsRematched)
+                })
+                return perform(self, actor, delta, read, expected)
+              }
+            )
           })
+          const fixture = yield* InstrumentedImports
+          const imports = fixture.withImportStore(overtaken)
+          const saving = yield* Effect.flip(
+            imports
+              .decide({
+                params,
+                payload: SaveRequest.make(
+                  { over: {}, madeOn: {}, set: flags({ "row-2": { out: true } }), clear: [] },
+                  { disableChecks: true }
+                )
+              })
+              .pipe(as(marcus))
+          )
+          const matching = yield* Effect.flip(
+            imports.match({ params, payload: { field: "sku", column: O.some(column("Alt code")) } }).pipe(as(dana))
+          )
+          expect([S.is(DraftBusy)(saving), MutableRef.get(tried), S.is(DraftBusy)(matching)]).toEqual([
+            true,
+            draftTries,
+            true
+          ])
+          // The save gave up because the import kept being matched; the match cannot tell which kept changing.
+          expect([
+            S.is(DraftBusy)(saving) ? saving.reason : "",
+            S.is(DraftBusy)(matching) ? matching.reason : ""
+          ]).toEqual([
+            "This import kept being changed (in another tab or by someone else) while your request was worked out, so nothing was written. Try again in a moment.",
+            "This import, or items it would change, kept being changed (in another tab, by someone else, by another import or on the Items page) while your request was worked out, so nothing was written. Try again in a moment."
+          ])
         })
-        const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, overtaken))
-        const saving = yield* Effect.flip(
-          imports
-            .decide({
-              params,
-              payload: SaveRequest.make(
-                { over: {}, madeOn: {}, set: flags({ "row-2": { out: true } }), clear: [] },
-                { disableChecks: true }
-              )
+      )
+
+      it.effect(
+        "a save and a confirm whose items kept changing say so, not that the import did",
+        Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          | FileProblem
+          | Forbidden
+          | UploadNotFound
+          | ImportView
+          | AlreadyImported
+          | DraftBusy
+          | ImportNotFound
+          | {
+              readonly revision: number
+              readonly changed: boolean
+              readonly notApplied: ReadonlyArray<StaleAccept>
+              readonly decidedSince: ReadonlyArray<DecidedSince>
+            }
+          | RevisionAhead
+          | AcceptsTakenBack
+          | DraftMoved
+          | Cause.NoSuchElementError,
+          SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
+        > {
+          const { view, params } = yield* seeded(reviewed)
+          const inner = yield* ImportStore
+          // A store whose every save and confirm finds an item its judgement read changed since.
+          const overtaken = ImportStore.of({
+            ...inner,
+            decide: dual(
+              5,
+              (
+                self: Parameters<ImportStore["Service"]["decide"]>[0],
+                actor: Parameters<ImportStore["Service"]["decide"]>[1],
+                delta: Parameters<ImportStore["Service"]["decide"]>[2],
+                read: Parameters<ImportStore["Service"]["decide"]>[3],
+                expected: Parameters<ImportStore["Service"]["decide"]>[4]
+              ) => {
+                const perform = Effect.fn("overtaken.decide")(function* (
+                  ..._args: Parameters<ImportStore["Service"]["decide"]>
+                ): Effect.fn.Return<Decided> {
+                  return yield* Effect.succeed(decisionsItemsChanged)
+                })
+                return perform(self, actor, delta, read, expected)
+              }
+            ),
+            commit: Effect.fn("overtaken.commit")(function* (): Effect.fn.Return<Confirmed> {
+              return yield* Effect.succeed(confirmItemsChanged)
             })
-            .pipe(as(marcus))
-        )
-        const confirming = yield* Effect.flip(
-          imports
-            .commit({
-              params,
-              payload: ConfirmRequest.make(
-                { revision: view.revision, madeOn: {}, set: {}, clear: [] },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-        )
-        const words =
-          "Items this would change kept being changed elsewhere (by another import, on the Items page or by a take-back), or suggestions kept arriving for this import, while your request was worked out, so nothing was written. The import itself did not change. Try again in a moment."
-        expect([
-          S.is(DraftBusy)(saving) ? saving.reason : "",
-          S.is(DraftBusy)(confirming) ? confirming.reason : ""
-        ]).toEqual([words, words])
-      })
-    )
-  })
+          })
+          const fixture = yield* InstrumentedImports
+          const imports = fixture.withImportStore(overtaken)
+          const saving = yield* Effect.flip(
+            imports
+              .decide({
+                params,
+                payload: SaveRequest.make(
+                  { over: {}, madeOn: {}, set: flags({ "row-2": { out: true } }), clear: [] },
+                  { disableChecks: true }
+                )
+              })
+              .pipe(as(marcus))
+          )
+          const confirming = yield* Effect.flip(
+            imports
+              .commit({
+                params,
+                payload: ConfirmRequest.make(
+                  { ...confirmPress(), revision: view.revision, madeOn: {}, set: {}, clear: [] },
+                  { disableChecks: true }
+                )
+              })
+              .pipe(as(marcus))
+          )
+          const words =
+            "Items this would change kept being changed elsewhere (by another import, on the Items page or by a take-back), or suggestions kept arriving for this import, while your request was worked out, so nothing was written. The import itself did not change. Try again in a moment."
+          expect([
+            S.is(DraftBusy)(saving) ? saving.reason : "",
+            S.is(DraftBusy)(confirming) ? confirming.reason : ""
+          ]).toEqual([words, words])
+        })
+      )
+    }
+  )
 })
 
 describe("a madeOn key that names no row of the save", () => {
@@ -867,6 +882,7 @@ describe("a madeOn key that names no row of the save", () => {
             params,
             payload: ConfirmRequest.make(
               {
+                ...confirmPress(),
                 revision: saved.revision,
                 madeOn: { "row-2": saved.revision, "not-a-row": 999_999 },
                 set,
@@ -965,7 +981,7 @@ describe("what changes between a judgement of the decisions and its write", () =
     | Cause.NoSuchElementError
     | UploadNotFound
   /** What `windowed` needs: the ports the imports endpoints are built on. */
-  type WindowedNeeds = Effect.Services<typeof importsEndpoints>
+  type WindowedNeeds = InstrumentedNeeds
   /**
    * The file staged and its cost matched to "Net cost"; once, just before the store's save or confirm (`step`), the
    * stocking import is confirmed (`stock`) or a suggestion is stored for the import (`suggest`). `tries` counts the
@@ -994,7 +1010,7 @@ describe("what changes between a judgement of the decisions and its write", () =
         .commit({
           params: { id: first.id },
           payload: ConfirmRequest.make(
-            { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+            { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -1064,19 +1080,20 @@ describe("what changes between a judgement of the decisions and its write", () =
           return yield* inner.commit(write)
         })
       })
-      const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, windowedStore))
+      const fixture = yield* InstrumentedImports
+      const imports = fixture.withImportStore(windowedStore)
       return { imports, view, params, matched, tries }
     })
   )
 
   // Each on its own twins: the item one stocks must not be there already when the other is judged.
-  layer(App)("an item stocked between a save's judgement and its write", (it) => {
+  layer(WithDoubles, { buildPerTest: true })("an item stocked between a save's judgement and its write", (it) => {
     it.effect(
       "the save is worked out again, and the item stocked takes nothing back: the Replace stands",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         RevisionAhead | WindowedError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { imports, view, params, tries } = yield* windowed("decide", "stock")
         const saved = yield* imports
@@ -1095,13 +1112,13 @@ describe("what changes between a judgement of the decisions and its write", () =
     )
   })
 
-  layer(App)("an item stocked between a confirm's judgement and its write", (it) => {
+  layer(WithDoubles, { buildPerTest: true })("an item stocked between a confirm's judgement and its write", (it) => {
     it.effect(
       "the confirm is worked out again, the item stocked takes nothing back, and it is imported",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         RevisionAhead | AcceptsTakenBack | DraftMoved | WindowedError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { imports, view, params, matched, tries } = yield* windowed("commit", "stock")
         const confirmed = yield* imports
@@ -1109,6 +1126,7 @@ describe("what changes between a judgement of the decisions and its write", () =
             params,
             payload: ConfirmRequest.make(
               {
+                ...confirmPress(),
                 revision: matched.revision,
                 madeOn: { "row-2": view.revision },
                 set: replace,
@@ -1123,13 +1141,13 @@ describe("what changes between a judgement of the decisions and its write", () =
     )
   })
 
-  layer(App)("a suggestion stored between a save's judgement and its write", (it) => {
+  layer(WithDoubles, { buildPerTest: true })("a suggestion stored between a save's judgement and its write", (it) => {
     it.effect(
       "the save is worked out again: storing a suggestion moves no revision, and is still caught",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         RevisionAhead | WindowedError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { imports, view, params, tries } = yield* windowed("decide", "suggest")
         const saved = yield* imports
@@ -1146,33 +1164,37 @@ describe("what changes between a judgement of the decisions and its write", () =
     )
   })
 
-  layer(App)("a suggestion stored between a confirm's judgement and its write", (it) => {
-    it.effect(
-      "the confirm is worked out again, and imported",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        RevisionAhead | AcceptsTakenBack | DraftMoved | WindowedError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
-      > {
-        const { imports, view, params, matched, tries } = yield* windowed("commit", "suggest")
-        const confirmed = yield* imports
-          .commit({
-            params,
-            payload: ConfirmRequest.make(
-              {
-                revision: matched.revision,
-                madeOn: { "row-2": view.revision },
-                set: replace,
-                clear: []
-              },
-              { disableChecks: true }
-            )
-          })
-          .pipe(as(marcus))
-        expect([confirmed.status, MutableRef.get(tries)]).toEqual(["imported", 2])
-      })
-    )
-  })
+  layer(WithDoubles, { buildPerTest: true })(
+    "a suggestion stored between a confirm's judgement and its write",
+    (it) => {
+      it.effect(
+        "the confirm is worked out again, and imported",
+        Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          RevisionAhead | AcceptsTakenBack | DraftMoved | WindowedError,
+          SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
+        > {
+          const { imports, view, params, matched, tries } = yield* windowed("commit", "suggest")
+          const confirmed = yield* imports
+            .commit({
+              params,
+              payload: ConfirmRequest.make(
+                {
+                  ...confirmPress(),
+                  revision: matched.revision,
+                  madeOn: { "row-2": view.revision },
+                  set: replace,
+                  clear: []
+                },
+                { disableChecks: true }
+              )
+            })
+            .pipe(as(marcus))
+          expect([confirmed.status, MutableRef.get(tries)]).toEqual(["imported", 2])
+        })
+      )
+    }
+  )
 })
 
 describe("what a judgement read, and whether it is still so", () => {

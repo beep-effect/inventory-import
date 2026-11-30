@@ -34,6 +34,7 @@ import type { RequestExports } from "../../src/server/RequestTelemetry.service.t
 import { Collector, RequestTelemetry } from "../../src/server/RequestTelemetry.service.ts"
 import { TestApp, afterAnswerInto, settingsLayer, settled, testOrigin, testSettings } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { pressed } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 /** Whether a span ended because its fiber was interrupted, and for no other reason. */
@@ -42,6 +43,9 @@ const endedInterrupted = (span: Tracer.NativeSpan): boolean =>
     Started: () => false,
     Ended: ({ exit }) => Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)
   })
+
+/** A span of the model's live read of an import's rows, which its caller closes once it has answered. */
+const answeredLiveRead = (span: Tracer.NativeSpan): boolean => span.attributes.get("rpc.method") === "ImportReview"
 
 /** The Worker's per-request tracing, with `collector` standing in for the exporters. */
 const telemetryInto = (collector: O.Option<() => Effect.Effect<RequestExports>>) =>
@@ -138,7 +142,7 @@ it.live("a Confirm whose client leaves still writes every row and records its re
       const staged = yield* upload({ client: api, table })
       const params = { id: staged.id }
       const payload = ConfirmRequest.make(
-        { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+        { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
       // The client leaves as the store begins its write: after the review, before the batch.
@@ -147,8 +151,9 @@ it.live("a Confirm whose client leaves still writes every row and records its re
       yield* api.imports.commit({ params, payload })
       expect(left()).toBe(true)
       MutableRef.set(leaveAt, O.none())
-      // Nothing of the Confirm was stopped. (The upload before it ends a live read of its own once it has answered.)
-      expect(A.filter(A.drop(spans, before), endedInterrupted)).toEqual([])
+      // Nothing of the Confirm was stopped. (The upload before it ends a live read of its own once it has answered, and
+      // so does the confirm's wait for the model's rows, `ImportReview`, host-18: its caller closes it once answered.)
+      expect(A.filter(A.drop(spans, before), (span) => endedInterrupted(span) && !answeredLiveRead(span))).toEqual([])
       // The write, as its own span says it, and the handler's result around it.
       expect(lastOf({ spans, name: "Imports.commit" })).toMatchObject({
         "import.id": staged.id,

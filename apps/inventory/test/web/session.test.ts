@@ -38,6 +38,7 @@ import { matchedByPerson, notMatched } from "@inventory/catalog-contract/Import/
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import type { Query } from "@inventory/client/Api"
@@ -1076,7 +1077,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
     modelApp.modelsOn({
       platform: Domain.InMemory,
       sessions: Layer.succeed(lookups.SessionLookup, lookup),
-      catalogStores: Layer.merge(draftTwin.draftRowsMemory, itemTwin.itemRowsMemory)
+      catalogStores: Layer.mergeAll(draftTwin.draftRowsMemory, itemTwin.itemRowsMemory, ConfirmPlanStoreMemory)
     })
   )
   const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)
