@@ -17,16 +17,18 @@ import { seed } from "./support.ts"
 const empty = { accounts: [], memberships: [], lines: [] }
 
 describe("the access twin's initial state", () => {
-  it.effect("constructs and decodes empty tables when a seed leaves them out", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "constructs and decodes empty tables when a seed leaves them out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       expect(AccessMemoryState.make({})).toEqual(empty)
       const decoded = yield* S.decodeEffect(AccessMemoryState)({})
       expect(decoded).toEqual(empty)
     })
   )
 
-  it.effect("preserves supplied accounts and memberships through constructor and decoding defaults", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "preserves supplied accounts and memberships through constructor and decoding defaults",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const accounts = yield* Effect.forEach(
         seed.accounts,
         (account) => Effect.map(S.decodeEffect(EmailToFind)(account.email), (emailKey) => ({ ...account, emailKey })),

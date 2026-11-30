@@ -405,8 +405,9 @@ const q = S.optionalKey(S.String).pipe(S.check(() => S.withDecodingDefaultKey(Ef
 })
 
 describe("the baseline", () => {
-  it.effect("a file may hold what its baseline names, and a file with fewer is said without failing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a file may hold what its baseline names, and a file with fewer is said without failing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const said = yield* inTree(
         { [held]: `export const a = (x?: number) => x ?? 0\n`, [baselineFile]: baseline({ [held]: [2, 0, 0, 0] }, {}) },
         run(false, {})
@@ -418,8 +419,9 @@ describe("the baseline", () => {
     })
   )
 
-  it.effect("a file the baseline does not name may hold none, and the place is said with what to write", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a file the baseline does not name may hold none, and the place is said with what to write",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const said = yield* inTree(
         {
           "packages/a/src/new.ts": `export const a = (x: string) =>\n  x.trim()\n`,
@@ -439,8 +441,9 @@ describe("the baseline", () => {
     })
   )
 
-  it.effect("over its baseline, a file is told the place its committed version does not have", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "over its baseline, a file is told the place its committed version does not have",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const said = yield* inTree(
         { [held]: twoFallbacks, [baselineFile]: baseline({ [held]: [2, 0, 0, 0] }, {}) },
         Effect.gen(function* () {
@@ -479,8 +482,9 @@ describe("the baseline", () => {
     })
   )
 
-  it.effect("a test is told the asserts that narrow", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a test is told the asserts that narrow",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const said = yield* inTree(
         {
           "packages/a/test/A.test.ts": `export const a = (x?: number) => x === undefined\n`,
@@ -495,8 +499,9 @@ describe("the baseline", () => {
     })
   )
 
-  it.effect("the vendored kit, the tooling and files that are not named are left alone", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the vendored kit, the tooling and files that are not named are left alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const said = yield* inTree(
         {
           "packages/kit/vendor.json": "{}",
@@ -533,8 +538,9 @@ describe("new places still only fall", () => {
     )
   })
 
-  it.effect("records the fuller reader once, refuses growth for every addition, and permits reductions", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "records the fuller reader once, refuses growth for every addition, and permits reductions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const optional = "packages/a/contract/src/Optional.ts"
       const fallback = "packages/a/domain/src/Fallback.ts"
       const guard = "packages/a/host/test/Guard.test.ts"
@@ -554,13 +560,12 @@ describe("new places still only fall", () => {
           const initial = yield* defaults([], { write: false, exempt: [] })
           const grew = yield* Effect.forEach(
             R.toEntries(sources),
-            ([file, source]) =>
-              Effect.gen(function* () {
-                yield* repo.write(repo.join(repo.root, file), source + Str.replace("const a", "const b")(source))
-                const refused = yield* defaults([], { write: true, exempt: [] })
-                yield* repo.write(repo.join(repo.root, file), source)
-                return printed(render(defaultsSentence)(refused))
-              }),
+            Effect.fnUntraced(function* ([file, source]): Effect.fn.Return<string[], RepoError | S.SchemaError, Repo> {
+              yield* repo.write(repo.join(repo.root, file), source + Str.replace("const a", "const b")(source))
+              const refused = yield* defaults([], { write: true, exempt: [] })
+              yield* repo.write(repo.join(repo.root, file), source)
+              return printed(render(defaultsSentence)(refused))
+            }),
             { concurrency: 1 }
           )
           yield* Effect.forEach(R.keys(sources), (file) => repo.write(repo.join(repo.root, file), "const a = 1\n"), {
@@ -593,8 +598,9 @@ describe("new places still only fall", () => {
 })
 
 describe("the exemptions", () => {
-  it.effect("exempts only the absence of a Cell, keeping its other kinds and other files counted", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "exempts only the absence of a Cell, keeping its other kinds and other files counted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const spreadsheet = "packages/catalog/domain/src/Reading/values/Cell.value.ts"
       const sibling = "packages/catalog/domain/src/Reading/values/Other.value.ts"
       const absence = `export const Cell = S.Struct({ shown: S.optionalKey(S.String), formula: S.optionalKey(S.String) })\n`
@@ -638,8 +644,9 @@ describe("the exemptions", () => {
   }
   const exempt = [{ file: reader, kinds: ["normalise" as const], why: "a cell's reader" }]
 
-  it.effect("a file named keeps the kinds named and no other, and the same code elsewhere is refused", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a file named keeps the kinds named and no other, and the same code elsewhere is refused",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const named = yield* inTree(tree, run(false, { exempt }))
       deepStrictEqual(named, [
         "out: defaults:check OK  2 files hold to the baseline (still held: 1 fallback, 0 absence, 0 unwrap, 0 normalise)"
@@ -664,40 +671,40 @@ describe("the exemptions", () => {
 
   it.effect(
     "an exemption for a file that is not there fails the run over the tree, and not one over a named file",
-    () =>
-      Effect.gen(function* () {
-        const gone = [{ file: "packages/a/src/gone.ts", kinds: ["normalise" as const], why: "was a reader" }]
-        const said = yield* inTree(tree, run(false, { exempt: [...exempt, ...gone] }))
-        deepStrictEqual(said, [
-          `err: defaults:check FAIL  ${baselineFile}, or what the law reads, does not hold:`,
-          "err: packages/a/src/gone.ts  is named in the law's exemptions but is not a file the law reads: take it off the list (Defaults.check.ts)"
-        ])
-        // Deleted and not staged: git's index still lists the file, and the exemption is an orphan all the same.
-        const deleted = yield* inTree(
-          tree,
-          Effect.gen(function* () {
-            const repo = yield* Repo
-            yield* onMain()
-            yield* repo.run("rm", [reader], { cwd: repo.root })
-            const found = yield* defaults([], { write: true, exempt })
-            return printed(render(defaultsSentence)(found))
-          })
-        )
-        strictEqual(
-          A.some(deleted, (line) => Str.startsWith(`err: ${reader}  is named in the law's exemptions`)(line)),
-          true
-        )
-        const oneFile = yield* inTree(tree, run(false, { only: ["packages/a/src/other.ts"], exempt: gone }))
-        deepStrictEqual(oneFile, [
-          "out: defaults:check OK  1 files hold to the baseline (still held: 0 fallback, 0 absence, 0 unwrap, 0 normalise)"
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
+      const gone = [{ file: "packages/a/src/gone.ts", kinds: ["normalise" as const], why: "was a reader" }]
+      const said = yield* inTree(tree, run(false, { exempt: [...exempt, ...gone] }))
+      deepStrictEqual(said, [
+        `err: defaults:check FAIL  ${baselineFile}, or what the law reads, does not hold:`,
+        "err: packages/a/src/gone.ts  is named in the law's exemptions but is not a file the law reads: take it off the list (Defaults.check.ts)"
+      ])
+      // Deleted and not staged: git's index still lists the file, and the exemption is an orphan all the same.
+      const deleted = yield* inTree(
+        tree,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          yield* repo.run("rm", [reader], { cwd: repo.root })
+          const found = yield* defaults([], { write: true, exempt })
+          return printed(render(defaultsSentence)(found))
+        })
+      )
+      strictEqual(
+        A.some(deleted, (line) => Str.startsWith(`err: ${reader}  is named in the law's exemptions`)(line)),
+        true
+      )
+      const oneFile = yield* inTree(tree, run(false, { only: ["packages/a/src/other.ts"], exempt: gone }))
+      deepStrictEqual(oneFile, [
+        "out: defaults:check OK  1 files hold to the baseline (still held: 0 fallback, 0 absence, 0 unwrap, 0 normalise)"
+      ])
+    })
   )
 })
 
 describe("against main", () => {
-  it.effect("refuses a count raised above main's, and a file main's baseline does not name; follows a rename", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a count raised above main's, and a file main's baseline does not name; follows a rename",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const start = { [held]: twoFallbacks, [baselineFile]: baseline({ [held]: [2, 0, 0, 0] }, {}) }
       const three = `${twoFallbacks}export const c = (z?: string) => z ?? ""\n`
       // The same commit raises the file's places and its count: main still holds it at 2.
@@ -869,8 +876,9 @@ describe("against main", () => {
 })
 
 describe("--write", () => {
-  it.effect("records the tree when there is no baseline yet, then only lowers", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "records the tree when there is no baseline yet, then only lowers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const said = yield* inTree(
         { [held]: twoFallbacks, "packages/a/src/clean.ts": `export const a = 1\n` },
         Effect.gen(function* () {
@@ -909,43 +917,43 @@ describe("--write", () => {
 
   it.effect(
     "a baseline written before the reader counted more is said, written anew, and not held to the old one",
-    () =>
-      Effect.gen(function* () {
-        // Main's baseline was written when only \`??\` was counted: one place. The reader counts two here.
-        const older = ["??"]
-        const source = `export const a = (x?: number, y?: string) => [x ?? 0, y || ""]\n`
-        const said = yield* inTree(
-          { [held]: source, [baselineFile]: baseline({ [held]: [1, 0, 0, 0] }, { reads: older }) },
-          Effect.gen(function* () {
-            const repo = yield* Repo
-            yield* onMain()
-            const beforeFound = yield* defaults([], { write: false, exempt: [] })
-            const before = printed(render(defaultsSentence)(beforeFound))
-            const wroteFound = yield* defaults([], { write: true, exempt: [] })
-            const wrote = printed(render(defaultsSentence)(wroteFound))
-            const stored = yield* repo.text(repo.join(repo.root, baselineFile))
-            const afterFound = yield* defaults([], { write: false, exempt: [] })
-            const after = printed(render(defaultsSentence)(afterFound))
-            return { before, wrote, stored, after }
-          })
-        )
-        strictEqual(
-          A.some(said.before, (line) =>
-            Str.startsWith(`err: ${baselineFile} was written before the law counted what it counts now`)(line)
-          ),
-          true
-        )
-        deepStrictEqual(said.wrote, ["out: defaults:check OK  defaults-baseline.json lowered: it names 1 files"])
-        strictEqual(Str.includes(`"${held}": [2, 0, 0, 0]`)(said.stored), true)
-        // Main still holds the file at 1, of fewer things: the count of 2 is not refused as raised.
-        deepStrictEqual(said.after, [
-          "out: defaults:check OK  1 files hold to the baseline (still held: 2 fallback, 0 absence, 0 unwrap, 0 normalise)"
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
+      // Main's baseline was written when only \`??\` was counted: one place. The reader counts two here.
+      const older = ["??"]
+      const source = `export const a = (x?: number, y?: string) => [x ?? 0, y || ""]\n`
+      const said = yield* inTree(
+        { [held]: source, [baselineFile]: baseline({ [held]: [1, 0, 0, 0] }, { reads: older }) },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          const beforeFound = yield* defaults([], { write: false, exempt: [] })
+          const before = printed(render(defaultsSentence)(beforeFound))
+          const wroteFound = yield* defaults([], { write: true, exempt: [] })
+          const wrote = printed(render(defaultsSentence)(wroteFound))
+          const stored = yield* repo.text(repo.join(repo.root, baselineFile))
+          const afterFound = yield* defaults([], { write: false, exempt: [] })
+          const after = printed(render(defaultsSentence)(afterFound))
+          return { before, wrote, stored, after }
+        })
+      )
+      strictEqual(
+        A.some(said.before, (line) =>
+          Str.startsWith(`err: ${baselineFile} was written before the law counted what it counts now`)(line)
+        ),
+        true
+      )
+      deepStrictEqual(said.wrote, ["out: defaults:check OK  defaults-baseline.json lowered: it names 1 files"])
+      strictEqual(Str.includes(`"${held}": [2, 0, 0, 0]`)(said.stored), true)
+      // Main still holds the file at 1, of fewer things: the count of 2 is not refused as raised.
+      deepStrictEqual(said.after, [
+        "out: defaults:check OK  1 files hold to the baseline (still held: 2 fallback, 0 absence, 0 unwrap, 0 normalise)"
+      ])
+    })
   )
 
-  it.effect("takes no file", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "takes no file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const said = yield* inTree({ [held]: twoFallbacks }, run(true, { only: [held] }))
       strictEqual(said.length, 1)
       strictEqual(
@@ -961,8 +969,9 @@ describe("main's baseline written for a reader that counted less", () => {
   // what this reader finds in the file as it stood on main.
   const older = ["??"]
 
-  it.effect("passes code nobody changed, and refuses a place written since", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes code nobody changed, and refuses a place written since",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const widened = yield* inTree(
         { [held]: twoFallbacks, [baselineFile]: baseline({}, { reads: older }) },
         run(false, { after: { [baselineFile]: baseline({ [held]: [2, 0, 0, 0] }, {}) } })
@@ -986,8 +995,9 @@ describe("main's baseline written for a reader that counted less", () => {
     })
   )
 
-  it.effect("holds each kind to its own count there, not to the larger of main's line and the code", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds each kind to its own count there, not to the larger of main's line and the code",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       // Main's line allows 2 fallbacks; the code there holds 1 fallback and 1 absence. The file now holds 2 and 1: each
       // kind is above one of the two, so a larger-of-both per kind would let a place written since through.
       const there = `export const a = (x?: number, y?: number) => [x ?? 0, y === undefined]
@@ -1007,8 +1017,9 @@ describe("main's baseline written for a reader that counted less", () => {
     })
   )
 
-  it.effect("credits a moved file from its old name's code", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "credits a moved file from its old name's code",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const moved = "packages/a/src/moved.ts"
       const said = yield* inTree(
         { [held]: twoFallbacks, [baselineFile]: baseline({ [held]: [1, 0, 0, 0] }, { reads: older }) },
@@ -1027,8 +1038,9 @@ describe("main's baseline written for a reader that counted less", () => {
     })
   )
 
-  it.effect("gives no credit to a file the law did not read there (a registry component moved into its reach)", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "gives no credit to a file the law did not read there (a registry component moved into its reach)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const registry = "packages/foundation/ui-system/ui/src/components/tour.tsx"
       const moved = "packages/foundation/ui-system/ui/src/tour-moved.tsx"
       const said = yield* inTree(
@@ -1052,8 +1064,9 @@ describe("main's baseline written for a reader that counted less", () => {
     })
   )
 
-  it.effect("refuses to compare when git cannot list the files there, rather than reading an empty list", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses to compare when git cannot list the files there, rather than reading an empty list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const said = yield* inTree(
         { [held]: twoFallbacks, [baselineFile]: baseline({}, { reads: older }) },
         Effect.gen(function* () {
@@ -1105,8 +1118,9 @@ describe("what git lists", () => {
   // A path git would quote (a letter outside ASCII) is read only when git is asked for its lists split by NUL.
   const quoted = "packages/a/src/café.ts"
 
-  it.effect("reads a file whose name git quotes", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a file whose name git quotes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const said = yield* inTree(
         { [baselineFile]: baseline({}, {}) },
         run(false, { after: { [quoted]: twoFallbacks } })
@@ -1118,8 +1132,9 @@ describe("what git lists", () => {
     })
   )
 
-  it.effect("credits a file whose name git quotes from main's code, whatever colour git is told to print in", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "credits a file whose name git quotes from main's code, whatever colour git is told to print in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const said = yield* inTree(
         { [quoted]: twoFallbacks, [baselineFile]: baseline({}, { reads: ["??"] }) },
         Effect.gen(function* () {
@@ -1137,8 +1152,9 @@ describe("what git lists", () => {
     })
   )
 
-  it.effect("takes an empty vendor.json at the base as a kit the law did not read", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "takes an empty vendor.json at the base as a kit the law did not read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const kept = "packages/k/src/kept.ts"
       const said = yield* inTree(
         { "packages/k/vendor.json": "", [kept]: twoFallbacks, [baselineFile]: baseline({}, { reads: ["??"] }) },
@@ -1162,8 +1178,9 @@ describe("what git lists", () => {
     })
   )
 
-  it.effect("takes a line off for a file git ignores, as CI would, though one is on the disk", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "takes a line off for a file git ignores, as CI would, though one is on the disk",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const stray = "packages/a/src/stray.ts"
       const said = yield* inTree(
         { [held]: twoFallbacks, [baselineFile]: baseline({ [held]: [2, 0, 0, 0], [stray]: [1, 0, 0, 0] }, {}) },
@@ -1179,8 +1196,9 @@ describe("what git lists", () => {
     })
   )
 
-  it.effect("names the move when a moved file is over because a file is at its old name again", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names the move when a moved file is over because a file is at its old name again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const moved = "packages/a/src/moved.ts"
       const said = yield* inTree(
         { [held]: twoFallbacks, [baselineFile]: baseline({ [held]: [2, 0, 0, 0] }, {}) },
@@ -1211,8 +1229,9 @@ describe("what git lists", () => {
 describe("what git says of a move, and when it cannot say", () => {
   const moved = "packages/a/src/moved.ts"
 
-  it.effect("follows a rename from a name git quotes", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "follows a rename from a name git quotes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const quoted = "packages/a/src/café.ts"
       const said = yield* inTree(
         { [quoted]: twoFallbacks, [baselineFile]: baseline({ [quoted]: [2, 0, 0, 0] }, {}) },
@@ -1231,8 +1250,9 @@ describe("what git says of a move, and when it cannot say", () => {
     })
   )
 
-  it.effect("does not blame the move for a moved file over a line of its own", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "does not blame the move for a moved file over a line of its own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const three = `${twoFallbacks}export const c = (z?: string) => z ?? ""\n`
       const said = yield* inTree(
         { [held]: twoFallbacks, [baselineFile]: baseline({ [held]: [2, 0, 0, 0] }, {}) },
@@ -1261,8 +1281,9 @@ describe("what git says of a move, and when it cannot say", () => {
     })
   )
 
-  it.effect("refuses to compare when git cannot make the empty tree the base's files are listed from", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses to compare when git cannot make the empty tree the base's files are listed from",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const said = yield* inTree(
         { [held]: twoFallbacks, [baselineFile]: baseline({}, { reads: ["??"] }) },
         Effect.gen(function* () {
@@ -1310,8 +1331,9 @@ describe("what git says of a move, and when it cannot say", () => {
 })
 
 describe("when git cannot list today's files", () => {
-  it.effect("says what git said, trimmed, and checks nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says what git said, trimmed, and checks nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const said = yield* inTree(
         { [held]: twoFallbacks, [baselineFile]: baseline({ [held]: [2, 0, 0, 0] }, {}) },
         Effect.gen(function* () {

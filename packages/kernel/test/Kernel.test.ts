@@ -7,6 +7,8 @@
 
 import { describe, expect, expectTypeOf, it, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
+import type { Brand } from "effect/Brand"
+import type { NoSuchElementError } from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -49,8 +51,9 @@ const attempt: {
 })
 
 describe("requireRole", () => {
-  it.effect("an agent capped at viewer cannot write for an admin", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an agent capped at viewer cannot write for an admin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue | Member> {
       const run = yield* AgentRun.makeEffect({ agent: "Proposer", maxRole: "viewer" })
       const refused = yield* attempt("admin", O.some(run), "editor")
       expect(S.is(Forbidden)(refused)).toBe(true)
@@ -59,8 +62,9 @@ describe("requireRole", () => {
     })
   )
 
-  it.effect("an agent capped at admin still cannot exceed a viewer it acts for", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an agent capped at admin still cannot exceed a viewer it acts for",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue | Member> {
       const run = yield* AgentRun.makeEffect({ agent: "Assistant", maxRole: "admin" })
       const refused = yield* attempt("viewer", O.some(run), "editor")
       expect(refused.reason).toBe(
@@ -70,8 +74,9 @@ describe("requireRole", () => {
     })
   )
 
-  it.effect("gives the person's reason when both the person and the agent are viewers", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "gives the person's reason when both the person and the agent are viewers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue | Member> {
       const run = yield* AgentRun.makeEffect({ agent: "Assistant", maxRole: "viewer" })
       const refused = yield* attempt("viewer", O.some(run), "editor")
       expect(refused.required).toBe("editor")
@@ -81,23 +86,26 @@ describe("requireRole", () => {
     })
   )
 
-  it.effect("a viewer with no agent is refused a write", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a viewer with no agent is refused a write",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Member> {
       const refused = yield* attempt("viewer", O.none(), "editor")
       expect(refused.required).toBe("editor")
     })
   )
 
-  it.effect("an editor with no agent is allowed to write", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an editor with no agent is allowed to write",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Forbidden> {
       const expected = person("editor")
       const actor = yield* requireRole("editor").pipe(Effect.provideService(CurrentActor, expected))
       expect(actor).toBe(expected)
     })
   )
 
-  it.effect("an agent within both roles is allowed, and acts as the person", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an agent within both roles is allowed, and acts as the person",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Forbidden> {
       const expected = person("admin")
       const actor = yield* requireRole("editor").pipe(
         asAgent(AgentRun.make({ agent: "Assistant", maxRole: "editor" })),
@@ -124,8 +132,9 @@ describe("asAgent", () => {
     logged = Logger.formatStructured.log(options).annotations
   })
   layer(Logger.layer([logger]))("agent telemetry", (it) => {
-    it.effect("records the agent's name and role cap on the span and log", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "records the agent's name and role cap on the span and log",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, NoSuchElementError> {
         const span = yield* Effect.log("Inside the agent run").pipe(Effect.andThen(Effect.currentSpan), asAgent(run))
         expect(span.name).toBe("Agent.run")
         expect([span.attributes.get("agent.name"), span.attributes.get("agent.maxRole")]).toEqual([
@@ -141,8 +150,9 @@ describe("asAgent", () => {
 describe("RequestSource codec", () => {
   const request = { method: "POST", own: ["https://inventory.example"] }
 
-  it.effect("round-trips omitted headers", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "round-trips omitted headers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(RequestSource)(request)
       assertNone(decoded.fetchSite)
       assertNone(decoded.origin)
@@ -154,23 +164,26 @@ describe("RequestSource codec", () => {
   it.effect.each([
     { header: "fetchSite", input: { ...request, fetchSite: undefined } },
     { header: "origin", input: { ...request, origin: undefined } }
-  ])("refuses explicit undefined at $header", ({ header, input }) =>
-    Effect.gen(function* () {
+  ])(
+    "refuses explicit undefined at $header",
+    Effect.fnUntraced(function* ({ header, input }): Effect.fn.Return<void, RequestSource> {
       const refused = yield* S.decodeUnknownEffect(RequestSource)(input).pipe(Effect.flip)
       expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([{ path: [header] }])
     })
   )
 
-  it.effect.each([1, 16])("accepts a method of length %i", (length) =>
-    Effect.gen(function* () {
+  it.effect.each([1, 16])(
+    "accepts a method of length %i",
+    Effect.fnUntraced(function* (length): Effect.fn.Return<void, S.SchemaError> {
       const method = Str.repeat(length)("x")
       const decoded = yield* S.decodeEffect(RequestSource)({ ...request, method })
       expect(decoded.method).toBe(method)
     })
   )
 
-  it.effect.each([0, 17])("refuses a method of length %i", (length) =>
-    Effect.gen(function* () {
+  it.effect.each([0, 17])(
+    "refuses a method of length %i",
+    Effect.fnUntraced(function* (length): Effect.fn.Return<void, RequestSource> {
       const refused = yield* S.decodeEffect(RequestSource)({ ...request, method: Str.repeat(length)("x") }).pipe(
         Effect.flip
       )
@@ -209,15 +222,17 @@ describe("RequestSource.allows", () => {
     { method: "POST", fetchSite: "SAME-ORIGIN", origin: app, own }
   ]
 
-  it.effect.each(allowed)("allows %j", (source) =>
-    Effect.gen(function* () {
+  it.effect.each(allowed)(
+    "allows %j",
+    Effect.fnUntraced(function* (source): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(RequestSource)(source)
       expect(RequestSource.allows(decoded)).toBe(true)
     })
   )
 
-  it.effect.each(refused)("refuses %j", (source) =>
-    Effect.gen(function* () {
+  it.effect.each(refused)(
+    "refuses %j",
+    Effect.fnUntraced(function* (source): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(RequestSource)(source)
       expect(RequestSource.allows(decoded)).toBe(false)
     })
@@ -234,8 +249,9 @@ describe("Activity", () => {
     detail: "Created 11 items from items.csv",
     createdAt: "2026-11-18T09:30:00.000Z"
   }
-  it.effect("reads a stored NULL agent as None and stores None as NULL", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a stored NULL agent as None and stores None as NULL",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const stored = yield* S.decodeEffect(Activity)({ ...row, agent: null, reference: null })
       assertNone(stored.agent)
       assertNone(stored.reference)
@@ -244,8 +260,9 @@ describe("Activity", () => {
       expect([back.agent, back.reference]).toEqual([null, null])
     })
   )
-  it.effect("a line made without a reference has none; a failed attempt's carries its trace id", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a line made without a reference has none; a failed attempt's carries its trace id",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const made = Activity.make({
         id: ActivityId.make(row.id),
         organizationId: OrganizationId.make(row.organizationId),
@@ -269,8 +286,9 @@ describe("Activity", () => {
       expect(Exit.isFailure(refused)).toBe(true)
     })
   )
-  it.effect("round-trips a stored named agent", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "round-trips a stored named agent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const named = { ...row, agent: "Assistant", reference: null }
       const stored = yield* S.decodeEffect(Activity)(named)
       assertSome(stored.agent, "Assistant")
@@ -278,8 +296,9 @@ describe("Activity", () => {
       expect(encoded).toStrictEqual(named)
     })
   )
-  it.effect("round-trips the API's line with no agent key, or a named agent", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "round-trips the API's line with no agent key, or a named agent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const none = yield* S.decodeEffect(Activity.json)(row)
       assertNone(none.agent)
       expect(DateTime.toEpochMillis(none.createdAt)).toBe(Date.UTC(2026, 10, 18, 9, 30))
@@ -292,8 +311,9 @@ describe("Activity", () => {
     })
   )
 
-  it.effect("reads a JSON null agent as None and omits it when encoding", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a JSON null agent as None and omits it when encoding",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(Activity.json)({ ...row, agent: null })
       assertNone(decoded.agent)
       const encoded = yield* S.encodeEffect(Activity.json)(decoded)
@@ -303,8 +323,9 @@ describe("Activity", () => {
 
   const longestAction = Str.repeat(120)("a")
   const longestDetail = Str.repeat(4_000)("d")
-  it.effect("accepts the longest action and a detail that is empty or at its limit", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "accepts the longest action and a detail that is empty or at its limit",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const empty = yield* S.decodeEffect(Activity.json)({ ...row, action: longestAction, detail: "" })
       expect(empty).toMatchObject({ action: longestAction, detail: "" })
       const full = yield* S.decodeEffect(Activity.json)({ ...row, detail: longestDetail })
@@ -316,8 +337,22 @@ describe("Activity", () => {
     { name: "an empty action", field: "action", value: "" },
     { name: "an overlong action", field: "action", value: Str.repeat(121)("a") },
     { name: "an overlong detail", field: "detail", value: Str.repeat(4_001)("d") }
-  ])("refuses $name", ({ field, value }) =>
-    Effect.gen(function* () {
+  ])(
+    "refuses $name",
+    Effect.fnUntraced(function* ({ field, value }): Effect.fn.Return<
+      void,
+      {
+        readonly id: string & Brand<"ActivityId">
+        readonly organizationId: string & Brand<"OrganizationId">
+        readonly actorId: string & Brand<"MemberId">
+        readonly actorName: string
+        readonly action: string
+        readonly detail: string
+        readonly agent: O.Option<string>
+        readonly reference: O.Option<string & Brand<"TraceId">>
+        readonly createdAt: DateTime.Utc
+      }
+    > {
       const refused = yield* S.decodeEffect(Activity.json)({ ...row, [field]: value }).pipe(Effect.flip)
       const { issues } = SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue)
       expect(issues).toMatchObject([{ path: [field] }])

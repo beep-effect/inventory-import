@@ -1,6 +1,7 @@
 /**
  * `mutants <package>`: a domain package's mutants, each one change to its source that its proof or its stories must
  * notice, run in copies of the package (`Mutants.task.ts`; the catalog's `packages/catalog/domain/mutants/README.md`).
+ * `mutants patches` runs the patches' mutants instead (`PatchMutants.command.ts`).
  *
  * @packageDocumentation
  */
@@ -14,6 +15,7 @@ import * as Flag from "effect/cli/Flag"
 import { emit } from "../../Report.schema.ts"
 import type { MutantsFinding } from "./Mutants.task.ts"
 import { mutants, mutantsSentence } from "./Mutants.task.ts"
+import { patchMutantsCommand } from "./PatchMutants.command.ts"
 
 const folder = Argument.String("package").pipe(
   Argument.withDescription("The domain package's folder, from where the command is run: packages/catalog/domain, or .")
@@ -61,7 +63,7 @@ const said = (finding: MutantsFinding) => {
   return line.to === "out" ? Console.log(line.text) : Console.error(line.text)
 }
 
-/** `mutants <package> --all | --sample | --only <keys> | --list`. */
+/** `mutants <package> --all | --sample | --only <keys> | --list`, and `mutants patches` for the patches' mutants. */
 export const mutantsCommand = Command.make(
   "mutants",
   { folder, all, sample, list, only, except, jobs, keep, baseline, nice, timeout, proofLimit },
@@ -69,5 +71,6 @@ export const mutantsCommand = Command.make(
 ).pipe(
   Command.withDescription(
     "Run a domain package's mutants, each one change to its source in a copy, against its proof and the stories"
-  )
+  ),
+  Command.withSubcommands([patchMutantsCommand])
 )

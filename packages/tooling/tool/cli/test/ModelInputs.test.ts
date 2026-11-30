@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { globFits, modelInputs, modelInputsSentence } from "../src/commands/Laws/ModelInputs.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -27,8 +28,9 @@ const tree = (inputs: string) => ({
 })
 
 describe("laws model-inputs", () => {
-  it.effect("refuses a file the model imports that no input of verify reads, naming the glob to add", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a file the model imports that no input of verify reads, naming the glob to add",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         tree('"src/**/*.model.ts", "src/**/*.aggregate.ts"'),
         Effect.map(modelInputs(), render(modelInputsSentence))
@@ -42,8 +44,9 @@ describe("laws model-inputs", () => {
     })
   )
 
-  it.effect("passes once the globs read every file the model reaches", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes once the globs read every file the model reaches",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         tree('"src/**/*.{model,aggregate,view}.ts", "src/Sum.ts"'),
         Effect.map(modelInputs(), render(modelInputsSentence))
@@ -55,8 +58,9 @@ describe("laws model-inputs", () => {
   )
 
   // Before, this refusal advised adding "src/**/*.view.ts", which the ! glob would still take out.
-  it.effect("takes out what a ! glob names, and names that glob to remove or narrow", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "takes out what a ! glob names, and names that glob to remove or narrow",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         tree('"src/**", "!src/**/*.view.ts"'),
         Effect.map(modelInputs(), render(modelInputsSentence))
@@ -71,32 +75,32 @@ describe("laws model-inputs", () => {
   // import(), refused an import naming no file, and held prove and the mutants as it holds verify.
   it.effect(
     "follows a .js written for .ts, a file outside src, and a type import(), and refuses an import of no file",
-    () =>
-      Effect.gen(function* () {
-        const report = yield* inTree(
-          {
-            "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),
-            "packages/shop/turbo.json": json({ tasks: { verify: { inputs: ["src/**/*.model.ts"] } } }),
-            "packages/shop/src/Shop.model.ts":
-              'import { a } from "./A.js"\nimport { b } from "../lib/B.ts"\nexport type D = typeof import("./D.ts")\nimport { m } from "./Missing.ts"\n',
-            "packages/shop/src/A.js": "export const a = 0\n",
-            "packages/shop/src/A.ts": "export const a = 1\n",
-            "packages/shop/lib/B.ts": "export const b = 1\n",
-            "packages/shop/src/D.ts": "export const d = 1\n"
-          },
-          Effect.map(modelInputs(), render(modelInputsSentence))
-        )
-        expect(A.drop(printed(report), 1)).toEqual([
-          'err:   packages/shop/src/Shop.model.ts imports "./Missing.ts", which names no file: write the path of the file it means',
-          'err:   packages/shop/src/A.ts, which packages/shop/src/Shop.model.ts imports, is in no input of verify in packages/shop/turbo.json: add "src/A.ts" to its inputs',
-          'err:   packages/shop/lib/B.ts, which packages/shop/src/Shop.model.ts imports, is in no input of verify in packages/shop/turbo.json: add "lib/B.ts" to its inputs',
-          'err:   packages/shop/src/D.ts, which packages/shop/src/Shop.model.ts imports, is in no input of verify in packages/shop/turbo.json: add "src/D.ts" to its inputs'
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),
+          "packages/shop/turbo.json": json({ tasks: { verify: { inputs: ["src/**/*.model.ts"] } } }),
+          "packages/shop/src/Shop.model.ts":
+            'import { a } from "./A.js"\nimport { b } from "../lib/B.ts"\nexport type D = typeof import("./D.ts")\nimport { m } from "./Missing.ts"\n',
+          "packages/shop/src/A.js": "export const a = 0\n",
+          "packages/shop/src/A.ts": "export const a = 1\n",
+          "packages/shop/lib/B.ts": "export const b = 1\n",
+          "packages/shop/src/D.ts": "export const d = 1\n"
+        },
+        Effect.map(modelInputs(), render(modelInputsSentence))
+      )
+      expect(A.drop(printed(report), 1)).toEqual([
+        'err:   packages/shop/src/Shop.model.ts imports "./Missing.ts", which names no file: write the path of the file it means',
+        'err:   packages/shop/src/A.ts, which packages/shop/src/Shop.model.ts imports, is in no input of verify in packages/shop/turbo.json: add "src/A.ts" to its inputs',
+        'err:   packages/shop/lib/B.ts, which packages/shop/src/Shop.model.ts imports, is in no input of verify in packages/shop/turbo.json: add "lib/B.ts" to its inputs',
+        'err:   packages/shop/src/D.ts, which packages/shop/src/Shop.model.ts imports, is in no input of verify in packages/shop/turbo.json: add "src/D.ts" to its inputs'
+      ])
+    })
   )
 
-  it.effect("holds prove from each decision, the mutants from the model, and walks an Api's own imports", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds prove from each decision, the mutants from the model, and walks an Api's own imports",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const narrow = ["src/**/*.{model,api,decision}.ts"]
       const report = yield* inTree(
         {
@@ -130,8 +134,9 @@ describe("laws model-inputs", () => {
 
   // Each case below passed before the law read $TURBO_DEFAULT$ as the package's own files, walked from each code file a
   // task's inputs read, cut a ?query or #hash, read an import() of a template, and mapped .cjs to .cts.
-  it.effect("reads $TURBO_DEFAULT$ as the package's own files, never one reached through ../", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads $TURBO_DEFAULT$ as the package's own files, never one reached through ../",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),
@@ -152,8 +157,9 @@ describe("laws model-inputs", () => {
   // other: a story's helper outside the package, or a file of a workspace it depends on reached by a path, can change
   // and replay an old pass. Its dependency's files come into the hash only through a task it depends on, never
   // because the package declares it.
-  it.effect("reads a task with no inputs as the package's own files, and refuses what its walks reach outside", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a task with no inputs as the package's own files, and refuses what its walks reach outside",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/shop/package.json": json({
@@ -185,8 +191,9 @@ describe("laws model-inputs", () => {
     })
   )
 
-  it.effect("walks from every code file a task's inputs read: a proof, a helper, a mutant", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "walks from every code file a task's inputs read: a proof, a helper, a mutant",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),
@@ -219,8 +226,9 @@ describe("laws model-inputs", () => {
 
   // Before, a story file the mutants file names, and what it imports, passed when no input of the mutants' tasks read
   // it: the walk started only from files the inputs already match, and turbo replayed an old run when it changed.
-  it.effect("walks the mutants' tasks from every file their mutants file names, and refuses one that is no file", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "walks the mutants' tasks from every file their mutants file names, and refuses one that is no file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const inputs = ["src/**/*.decision.ts", "test/**/*.prove.test.ts", "mutants/**"]
       const report = yield* inTree(
         {
@@ -262,8 +270,9 @@ describe("laws model-inputs", () => {
     })
   )
 
-  it.effect("cuts a ?query and a #hash off before the path is resolved, and holds the file itself", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "cuts a ?query and a #hash off before the path is resolved, and holds the file itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),
@@ -282,8 +291,9 @@ describe("laws model-inputs", () => {
     })
   )
 
-  it.effect("reads an import() of a template with nothing put into it, and a .cjs written for its .cts", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads an import() of a template with nothing put into it, and a .cjs written for its .cts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),

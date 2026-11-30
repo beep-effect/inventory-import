@@ -223,8 +223,9 @@ const sheetJsCells = (sheet: WorkSheet | undefined) =>
 
 const large = XlsxReadOptions.make({ limits: XlsxLimits.make({}) })
 
-it.effect("keeps sheet values distinct and preserves gaps in both directions", () =>
-  Effect.gen(function* () {
+it.effect(
+  "keeps sheet values distinct and preserves gaps in both directions",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxStringifyError | XlsxParseError> {
     const firstMarker = XlsxText.make({ text: "First sheet" })
     const marker = XlsxText.make({ text: "Second sheet" })
     const expected = [

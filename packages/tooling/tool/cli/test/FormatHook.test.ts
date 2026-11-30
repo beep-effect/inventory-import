@@ -36,15 +36,17 @@ const editOf = Effect.fn("editOf")(function* (input: {
 })
 
 describe("laws format-hook", () => {
-  it.effect("formats the file an edit wrote with its checkout's oxfmt", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "formats the file an edit wrote with its checkout's oxfmt",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const after = yield* inTree({ "src/a.ts": "const a=1\n" }, editOf({ file: "src/a.ts", withOxfmt: true }))
       expect(after).toEqual([true, "formatted\n"])
     })
   )
 
-  it.effect("runs nothing for a Markdown file, a checkout with no oxfmt or a payload it cannot read", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "runs nothing for a Markdown file, a checkout with no oxfmt or a payload it cannot read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const markdown = yield* inTree({ "notes.md": "# a\n" }, editOf({ file: "notes.md", withOxfmt: true }))
       const bare = yield* inTree({ "src/a.ts": "const a=1\n" }, editOf({ file: "src/a.ts", withOxfmt: false }))
       const unread = yield* inTree(
