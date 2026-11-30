@@ -27,7 +27,7 @@ the exploration's [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS
 | 11 | Drop `tsc -b` from the app's build if `check` covers it; the CLI's at-scale tests to its slow project; `docs/standards/engineering.md` and CLAUDE.md say what CI now carries; ten runs after, beside the baseline | under a minute together | the rest | done [notes](history/2026-11-29-status-notes.md) |
 | 12 | Run the root laws faster: `check laws` starts about 50 commands one after another, 109 s on a documents-only pull request (#204, run 46305908929), the longest about 9 s | about a minute of `rest` on every pull request, if they run side by side | nothing | todo |
 | 13 | The proofs back under 7.5 minutes with nothing replayed: the slowest model part takes 520 to 779 s on the runs of 2026-11-29, and `@inventory/catalog-domain#prove` alone 485 to 751 s, against 207 to 344 s for `catalog-model#prove` in "Ten runs after" | the 4 to 5 minutes the proofs now add over the check | nothing | todo |
-| 14 | Two boxes from the experiments, written as they ask: the build artifact's file list with a `.dev.vars` present (step 7 gives counts), and each seed's failing output (step 4 gives a line a seed) | nothing; two acceptance lines | nothing | todo |
+| 14 | Two boxes from the experiments, written as they ask: the build artifact's file list with a `.dev.vars` present (step 7 gives counts), and each seed's failing output (step 4 gives a line a seed) | nothing; two acceptance lines | nothing | done ["Step 14"](#step-14-the-two-boxes) |
 
 Steps 1 to 8 and 10 wait on nothing of Benjamin's. Every estimate is capped by the other job: steps 2 and 3 reach their
 figures together, not apart.
@@ -383,6 +383,223 @@ the file into every task, and `version-sync` holds its major to `engines.node`. 
 same file, so inside this repository `node` is 22.23.4 where it was 24.22.1: that is the point of the pin, and it is
 the one thing here that changes what his machine runs. Not checked at run time: a machine with no version manager
 runs whatever Node it has under the pin's hash.
+
+## Step 14, the two boxes
+
+Both run on 2026-11-29, from main at f1a4c582, in scratch worktrees removed after.
+
+### The build's stored result, with a `.dev.vars` present
+
+`apps/inventory/.dev.vars` made for the experiment with one marker line (no real one was read), then
+`turbo run build --filter=@inventory/app --force --cache-dir=<an empty folder>`. Turbo stored one result,
+`f06df1abbf82aca4.tar.zst`, of 97 entries: 91 files and
+6 folders. None is a `.dev.vars` or a `.env` (`tar --zstd -tf`, searched for
+`dev.vars` and `.env`), while `apps/inventory/dist/inventory/.dev.vars` was on disk after the build, as "Step 7"
+says. The marker and that copy were deleted after. Fewer files than step 7's 114: today's build has fewer assets.
+
+<details>
+<summary>The 97 entries of the stored result</summary>
+
+```text
+apps/inventory/.turbo/turbo-build.log
+apps/inventory/dist/
+apps/inventory/dist/client/
+apps/inventory/dist/client/.assetsignore
+apps/inventory/dist/client/LICENSE-brand.txt
+apps/inventory/dist/client/LICENSE-fonts.txt
+apps/inventory/dist/client/_headers
+apps/inventory/dist/client/apple-touch-icon.png
+apps/inventory/dist/client/assets/
+apps/inventory/dist/client/assets/Access.data-BVwnZPGd.js
+apps/inventory/dist/client/assets/ActivityPage.screen-DjqWdadA.js
+apps/inventory/dist/client/assets/Code.component-BPNmUfBQ.js
+apps/inventory/dist/client/assets/Csv-CKwtUEKp.js
+apps/inventory/dist/client/assets/ImportPage.screen-pKbKsopw.js
+apps/inventory/dist/client/assets/ItemsPage.screen-Bw1kCzHc.js
+apps/inventory/dist/client/assets/ListTable.component-tRYoDQyi.js
+apps/inventory/dist/client/assets/MatchStep.screen-CKb0sHUM.js
+apps/inventory/dist/client/assets/NotImported.rules-BSNVJ4Cg.js
+apps/inventory/dist/client/assets/NotSet.component-Dlj2Tv3R.js
+apps/inventory/dist/client/assets/Otlp.layer-BEFAKL30.js
+apps/inventory/dist/client/assets/PastImports.screen-Dk4qXn46.js
+apps/inventory/dist/client/assets/People.screen-BFHq9Dqc.js
+apps/inventory/dist/client/assets/PhoneDrawer-DxojL7cF.js
+apps/inventory/dist/client/assets/ProposedValue.component-DgHxCNJh.js
+apps/inventory/dist/client/assets/ResultStep.screen-Ce5yl7Dz.js
+apps/inventory/dist/client/assets/ReviewDraft.atoms-C7SFSbLO.js
+apps/inventory/dist/client/assets/ReviewStep.screen-CCAP9iqG.js
+apps/inventory/dist/client/assets/SavedProgress.hook-Cita9TL0.js
+apps/inventory/dist/client/assets/Session.decode-92fcBUTI.js
+apps/inventory/dist/client/assets/SheetLayout.rules-CWsahcme.js
+apps/inventory/dist/client/assets/Skeletons.component-XI5eph8I.js
+apps/inventory/dist/client/assets/Workspace.component-CuhuC43V.js
+apps/inventory/dist/client/assets/alert-dialog-Bg9ha_2E.js
+apps/inventory/dist/client/assets/badge-qGWbIptZ.js
+apps/inventory/dist/client/assets/browser-CW411k3I.js
+apps/inventory/dist/client/assets/browserClient-Crm_o_Up.js
+apps/inventory/dist/client/assets/calendar-i2xfXJkw.js
+apps/inventory/dist/client/assets/collapsible-DLPDKGB_.js
+apps/inventory/dist/client/assets/csv-6h6yH_dn.js
+apps/inventory/dist/client/assets/data-table-C00is_qD.js
+apps/inventory/dist/client/assets/data-table-date-filter-Ceuj_uus.js
+apps/inventory/dist/client/assets/data-table-filter-menu-BqNTK9PC.js
+apps/inventory/dist/client/assets/data-table-records-5FpB0wYc.js
+apps/inventory/dist/client/assets/data-table-slider-filter-2sxoq1Vg.js
+apps/inventory/dist/client/assets/data-table-sort-menu-BAhu0WN1.js
+apps/inventory/dist/client/assets/data-table-toolbar-C44OpdxC.js
+apps/inventory/dist/client/assets/data-table-view-options-COdkYZyb.js
+apps/inventory/dist/client/assets/dialog-jeGyWYvL.js
+apps/inventory/dist/client/assets/dropdown-menu-CXcZZbnA.js
+apps/inventory/dist/client/assets/format-_-dB8nTV.js
+apps/inventory/dist/client/assets/heldCsv-BQyiWr9z.js
+apps/inventory/dist/client/assets/ibm-plex-sans-latin-wght-normal-IvpUvPa2.woff2
+apps/inventory/dist/client/assets/index-Dnxubrbf.css
+apps/inventory/dist/client/assets/index-d5jgv8V_.js
+apps/inventory/dist/client/assets/itemText-BxSingIy.js
+apps/inventory/dist/client/assets/jetbrains-mono-latin-wght-normal-B9CIFXIH.woff2
+apps/inventory/dist/client/assets/native-select-DE9kOrmx.js
+apps/inventory/dist/client/assets/progress-Cf2OnuM6.js
+apps/inventory/dist/client/assets/reader.worker-BP2SLl7b.js
+apps/inventory/dist/client/assets/result-D7Bqv_LI.js
+apps/inventory/dist/client/assets/rotate-ccw-clock-CpChZ_cZ.js
+apps/inventory/dist/client/assets/route-DogGeqgj.js
+apps/inventory/dist/client/assets/sortable-BWNoR2Gk.js
+apps/inventory/dist/client/assets/sparkles-Cx7-8Zze.js
+apps/inventory/dist/client/assets/xlsx-BvyN_C95.js
+apps/inventory/dist/client/favicon-32.png
+apps/inventory/dist/client/favicon.svg
+apps/inventory/dist/client/index.html
+apps/inventory/dist/client/robots.txt
+apps/inventory/dist/client/samples/
+apps/inventory/dist/client/samples/items_clean.csv
+apps/inventory/dist/client/samples/items_messy.csv
+apps/inventory/dist/client/theme-init.js
+apps/inventory/dist/inventory/
+apps/inventory/dist/inventory/assets/
+apps/inventory/dist/inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js
+apps/inventory/dist/inventory/assets/bun-sqlite-dialect-C1xgdqho-qRWlwyoM.js.map
+apps/inventory/dist/inventory/assets/compiled-query-DzDs87o3.js
+apps/inventory/dist/inventory/assets/compiled-query-DzDs87o3.js.map
+apps/inventory/dist/inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js
+apps/inventory/dist/inventory/assets/d1-sqlite-dialect-CFQyWgtB-YKgYcCfP.js.map
+apps/inventory/dist/inventory/assets/dist-ClgusCZB.js
+apps/inventory/dist/inventory/assets/dist-ClgusCZB.js.map
+apps/inventory/dist/inventory/assets/dist-DUu6ulqF.js
+apps/inventory/dist/inventory/assets/dist-DUu6ulqF.js.map
+apps/inventory/dist/inventory/assets/factory-DZhPgtO7.js
+apps/inventory/dist/inventory/assets/factory-DZhPgtO7.js.map
+apps/inventory/dist/inventory/assets/kysely-adapter-BSKVzO7o.js
+apps/inventory/dist/inventory/assets/node-sqlite-dialect-CiKW5kGp.js
+apps/inventory/dist/inventory/assets/node-sqlite-dialect-CiKW5kGp.js.map
+apps/inventory/dist/inventory/assets/sqlite-adapter-CEcQHYfO.js
+apps/inventory/dist/inventory/assets/sqlite-adapter-CEcQHYfO.js.map
+apps/inventory/dist/inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js
+apps/inventory/dist/inventory/assets/sqlite-introspector-DeY-XxNH-CSCV4RaC.js.map
+apps/inventory/dist/inventory/index.js
+apps/inventory/dist/inventory/index.js.map
+apps/inventory/dist/inventory/wrangler.json
+```
+
+</details>
+
+### Each seed's failing output
+
+Each of the ten seeds played again at 1,000 runs against the code before its fix, as "Step 4" did:
+`bunx vitest run test/Draft.machine.test.ts -t "seed <seed>"` in `packages/catalog/web`, at the commit named, with
+the folder named taken from the commit before. At 5ae91943 and 518babdb the test had no seed loop, so one seeded
+copy of the property the seed was found by was added for the run. Every seed failed after the same number of runs as
+"Step 4" recorded. What follows is fast-check's report for each: the line that did not hold, the shrunk ordering, and
+the line that replays it.
+
+Seed `-876652368938065`, against 9b6ac36d, `src` from 9b6ac36d^:
+
+```text
+Property falsified after 92 run(s) and 31 shrink(s)
+row c: the line says some({"place":{"kind":"leftOut","wasKept":false},"stored":{"kind":"undecided"},"accepted":[],"reverted":[],"edits":{}}) was decided since by someone else or another tab, and only this tab wrote it: expected false to be true // Object.is equality
+Ordering: {"_tag":"Reload"}, {"_tag":"TakeUp","row":"c","to":"acceptedOut","beside":"refused","as":"waiting"}, {"_tag":"OtherAnswerSent"}, {"_tag":"OtherAnswerArrives"}, {"_tag":"SettleAll","which":"first"}, {"_tag":"ServerTakesSave","which":"last"}, {"_tag":"Decide","row":"a","to":"kept"}, {"_tag":"SaveFails","which":"last"}, {"_tag":"Decide","row":"a","to":"nothing"}, {"_tag":"SaveRefused","which":"last"}, {"_tag":"Match"}, {"_tag":"Decide","row":"b","to":"acceptedOut"}, {"_tag":"Decide","row":"c","to":"accepted"}
+Replay: [0,"-876652368938065",91,5,[4,1,0,2,8,6,1,0,2,1,0,0,1,6,0,1,0,0,0,1,1,1,0,1,0,1,1,0,10,0,7],"PropertyError"]
+```
+
+Seed `-5255366521312007`, against 9b6ac36d, `src` from 9b6ac36d^:
+
+```text
+Property falsified after 870 run(s) and 9 shrink(s)
+row b: the line says some({"place":{"kind":"leftOut","wasKept":false},"stored":{"kind":"undecided"},"accepted":[],"reverted":[],"edits":{}}) was decided since by someone else or another tab, and only this tab wrote it: expected false to be true // Object.is equality
+Ordering: {"_tag":"SomeoneConfirms"}, {"_tag":"Decide","row":"a","to":"empty"}, {"_tag":"SaveRefused","which":"last"}, {"_tag":"Decide","row":"b","to":"out"}, {"_tag":"SomeoneReopens"}, {"_tag":"ServerTakesRead"}, {"_tag":"ServerTakesSave","which":"last"}, {"_tag":"SaveFails","which":"last"}, {"_tag":"ReadArrives"}, {"_tag":"PressConfirm"}, {"_tag":"Decide","row":"b","to":"kept"}
+Replay: [0,"-5255366521312007",869,52,[4,3,8,8,9,20,12,6,11],"PropertyError"]
+```
+
+Seed `369148268449177`, against 5ae91943, the property seeded:
+
+```text
+Property falsified after 651 run(s) and 9 shrink(s)
+after everything landed, a row of the person's still waits: expected false to be true // Object.is equality
+Ordering: {"_tag":"PressConfirm"}, {"_tag":"Decide","row":"a","to":"kept"}, {"_tag":"SomeoneElse","row":"c","to":"kept"}, {"_tag":"OtherAnswerSent"}, {"_tag":"ServerTakesConfirm"}, {"_tag":"OtherAnswerArrives"}, {"_tag":"Decide","row":"b","to":"out"}, {"_tag":"ConfirmAnswers"}, {"_tag":"SomeoneElse","row":"a","to":"out"}, {"_tag":"Decide","row":"c","to":"nothing"}, {"_tag":"PressConfirm"}, {"_tag":"ServerTakesSave"}, {"_tag":"Leave"}, {"_tag":"ServerTakesRead"}, {"_tag":"ReadArrives"}
+Replay: [0,"369148268449177",650,39,[4,7,2,15,5,4,24,6,5],"PropertyError"]
+```
+
+Seed `-2416120108841983`, against 5ae91943, the property seeded:
+
+```text
+Property falsified after 762 run(s) and 6 shrink(s)
+after everything landed, a row of the person's still waits: expected false to be true // Object.is equality
+Ordering: {"_tag":"Decide","row":"a","to":"out"}, {"_tag":"Decide","row":"b","to":"out"}, {"_tag":"SaveFails"}, {"_tag":"SomeoneElse","row":"a","to":"out"}, {"_tag":"SomeoneElse","row":"b","to":"kept"}, {"_tag":"OtherAnswerSent"}, {"_tag":"OtherAnswerArrives"}, {"_tag":"PressConfirm"}, {"_tag":"Decide","row":"a","to":"kept"}
+Replay: [0,"-2416120108841983",761,46,[5,27,12,12,18,19],"PropertyError"]
+```
+
+Seed `5903557278919753`, against 518babdb, the property seeded:
+
+```text
+Property falsified after 526 run(s) and 20 shrink(s)
+{"row":"a","value":some({"place":{"kind":"leftOut","wasKept":false},"stored":{"kind":"undecided"},"accepted":[],"reverted":[],"edits":{}}),"here":false} is not on the server, waiting, on a line or named: expected false to be true // Object.is equality
+Ordering: {"_tag":"TakeUp","row":"a","to":"out","beside":"no","as":"waiting"}, {"_tag":"Decide","row":"a","to":"acceptedOut"}, {"_tag":"TakeUp","row":"a","to":"acceptedOut","beside":"refused","as":"waiting"}, {"_tag":"Decide","row":"a","to":"accepted"}, {"_tag":"Decide","row":"a","to":"acceptedOut"}, {"_tag":"Reload"}
+Replay: [0,"5903557278919753",525,32,[3,8,11,12,3,4,4,1,1,0,1,9,0,6,1,0,5,0,2,5],"PropertyError"]
+```
+
+Seed `-7675454253259129`, against b7d94590, `src` from b7d94590^:
+
+```text
+Property falsified after 499 run(s) and 18 shrink(s)
+row b: she picked some({"place":{"kind":"leftOut","wasKept":false},"stored":{"kind":"undecided"},"accepted":[],"reverted":[],"edits":{}}), and the server holds some({"place":{"kind":"open"},"stored":{"kind":"undecided"},"accepted":["unitCost"],"reverted":[],"edits":{}}) with no line: expected false to be true // Object.is equality
+Ordering: {"_tag":"SomeoneElse","row":"b","to":"acceptedOut"}, {"_tag":"Match"}, {"_tag":"SomeoneConfirms"}, {"_tag":"PressConfirm"}, {"_tag":"ConfirmFails"}, {"_tag":"TakeUp","row":"b","to":"accepted","beside":"another","as":"landed"}, {"_tag":"OtherAnswerSent"}, {"_tag":"SomeoneReopens"}, {"_tag":"SomeoneElse","row":"b","to":"accepted"}, {"_tag":"SettleAll","which":"theirs"}
+Replay: [0,"-7675454253259129",498,30,[0,8,1,1,3,0,1,5,2,3,0,6,12,10,0,0,10,10],"PropertyError"]
+```
+
+Seed `7065129212828743`, against b7d94590, `src` from b7d94590^:
+
+```text
+Property falsified after 374 run(s) and 25 shrink(s)
+row c: the line says some({"place":{"kind":"leftOut","wasKept":false},"stored":{"kind":"undecided"},"accepted":["unitCost"],"reverted":[],"edits":{}}) was decided since by someone else or another tab, and only this tab wrote it: expected false to be true // Object.is equality
+Ordering: {"_tag":"SomeoneElse","row":"a","to":"out"}, {"_tag":"Decide","row":"c","to":"acceptedOut"}, {"_tag":"ServerTakesSave","which":"last"}, {"_tag":"SaveAnswers","which":"last"}, {"_tag":"Match"}, {"_tag":"Match"}, {"_tag":"TakeUp","row":"a","to":"acceptedOut","beside":"another","as":"waiting"}, {"_tag":"Settle","row":"a","which":"theirs"}, {"_tag":"TakeUp","row":"c","to":"nothing","beside":"another","as":"refused"}
+Replay: [0,"7065129212828743",373,22,[0,13,3,6,0,1,0,4,5,0,1,1,0,5,8,0,0,0,2,6,4,10,0,6,0],"PropertyError"]
+```
+
+Seed `-5469710740912195`, against b7d94590, `src` from b7d94590^:
+
+```text
+Property falsified after 6 run(s) and 15 shrink(s)
+row a is sent as the server refused it: expected true to be false // Object.is equality
+Ordering: {"_tag":"TakeUp","row":"a","to":"accepted","beside":"another","as":"landed"}, {"_tag":"Leave"}, {"_tag":"OtherAnswerSent"}, {"_tag":"SomeoneElse","row":"a","to":"out"}, {"_tag":"OtherAnswerArrives"}, {"_tag":"Settle","row":"a","which":"first"}, {"_tag":"ComeBack"}, {"_tag":"SomeoneElse","row":"a","to":"kept"}, {"_tag":"TakeUp","row":"a","to":"accepted","beside":"no","as":"waiting"}, {"_tag":"SaveRefused","which":"last"}
+Replay: [0,"-5469710740912195",5,0,[18,10,0,0,1,2,1,4,6,0,17,14,3,1,1],"PropertyError"]
+```
+
+Seed `1376949052012291`, against 1a8ecfc1, `draftWorld.ts` from 1a8ecfc1^:
+
+```text
+Property falsified after 237 run(s) and 16 shrink(s)
+row a waited and goes as a live press: expected true to be false // Object.is equality
+Ordering: {"_tag":"ReturnToTab"}, {"_tag":"Decide","row":"a","to":"out"}, {"_tag":"TakeUp","row":"a","to":"out","beside":"refused","as":"waiting"}, {"_tag":"ServerTakesSave","which":"last"}, {"_tag":"ServerTakesRead"}, {"_tag":"ReadArrives"}, {"_tag":"Decide","row":"a","to":"kept"}
+Replay: [0,"1376949052012291",236,14,[3,4,4,7,0,10,8,10,1,3,3,10,4,8,4,0],"PropertyError"]
+```
+
+Seed `22`, against 4ee66ba0, `draftWorld.ts` from 4ee66ba0^:
+
+```text
+Property falsified after 907 run(s) and 9 shrink(s)
+row a is sent as the server refused it: expected true to be false // Object.is equality
+Ordering: {"_tag":"TakeUp","row":"a","to":"accepted","beside":"another","as":"refused"}, {"_tag":"SomeoneConfirms"}, {"_tag":"SomeoneReopens"}, {"_tag":"Settle","row":"a","which":"first"}, {"_tag":"OtherAnswerSent"}, {"_tag":"Decide","row":"a","to":"accepted"}, {"_tag":"TakeUp","row":"a","to":"out","beside":"no","as":"refused"}, {"_tag":"OtherAnswerArrives"}, {"_tag":"Reload"}
+Replay: [0,"22",906,54,[3,14,11,14,9,8,8,8,8],"PropertyError"]
+```
 
 ## Step 8, the slow tests replayed and the live one run
 

@@ -69,7 +69,8 @@ Three things carry it, in this order of return:
 - [x] `Draft.machine.test.ts` no longer sets the run's length: `catalog-web:test` under 200 s on CI over five runs.
 - [x] An edit to one CLI source file changes the hash of no proof task, and an edit to `@beep/schema` changes the
       hash of every one: both shown with `turbo run ... --dry=json` and written in PLAN.
-- [ ] `turbo run build` with a `.dev.vars` present stores no `.dev.vars`: the artifact's file list in PLAN.
+- [x] `turbo run build` with a `.dev.vars` present stores no `.dev.vars`: the artifact's file list in PLAN
+      ("Step 14").
 - [x] `envMode` is strict and `bun run check:full` passes locally and on CI: a variable set in the shell and not
       listed (tried with `AI_ENABLED=false`) changes neither a task's hash nor what the task sees.
 - Moved to [ci-cache](../ci-cache/SPEC.md) on 2026-11-29: this repository reads and writes its own team on the Worker
@@ -82,8 +83,8 @@ Three things carry it, in this order of return:
 - [x] No `actions/cache` step for turbo's results is left in `ci.yml`.
 - [x] The one live suite runs every time (`test:live`, never cached). Moved to [ci-cache](../ci-cache/SPEC.md) on
       2026-11-29: `test:slow` replaying on CI.
-- [ ] The 8 seeds' orderings are pinned and each fails against the code before its fix: the commits and the
-      failing output in PLAN.
+- [x] The 8 seeds' orderings are pinned and each fails against the code before its fix: the commits and the
+      failing output in PLAN (ten seeds, "Step 4" and "Step 14").
 - [ ] Median run on pull requests at most 420 s over ten runs after the last step, against 673 s before, with the
       before and after in PLAN.
 - [ ] `bun run check:full` passes at every commit, and `docs/standards/engineering.md` says what CI now carries.
