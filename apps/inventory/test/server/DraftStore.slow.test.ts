@@ -1,0 +1,433 @@
+/**
+ * The DraftRows port exercised on fresh local D1, with the same writes read from its memory twin.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as SqlClient from "effect/sql/SqlClient"
+
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import type { DraftCompared, DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
+import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
+import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
+import { DraftActivity } from "@inventory/catalog-domain/Draft/values/DraftActivity.value"
+import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
+import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
+import type { DraftRead } from "@inventory/catalog-domain/Draft/values/DraftRead.value"
+import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
+import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
+import { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
+import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
+import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+import { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel.value"
+import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
+import { noLevel } from "@inventory/catalog-domain/values/Level.value"
+import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
+
+import { TestDatabase } from "./support/app.ts"
+import { stage } from "./support/files.ts"
+
+const dana = "mem_dana"
+const marcus = "mem_marcus"
+const fileName = "draft-rows.csv"
+const at = "2026-11-17T00:00:00.000Z"
+const org = "org_prairie"
+const upload = {
+  by: dana,
+  action: "Uploaded a file",
+  detail: "draft-rows.csv: 2 rows staged, nothing imported yet"
+} as const
+const reopened = {
+  by: marcus,
+  action: "Reopened an import",
+  detail: "draft-rows.csv: to fix the rows that were not imported"
+} as const
+const removed = {
+  by: dana,
+  action: "Removed an import",
+  detail: "draft-rows.csv: 2 rows, every item it created had been taken back"
+} as const
+
+const rowTwo = RowId.make("row-2")
+const rowThree = RowId.make("row-3")
+const accept = decisionFromFlags(RowDecisionFlags.make({ accepted: ["uom"] }))
+const flags = '{"accepted":["uom"]}'
+const firstStep = DecisionStep.cases.Row.make({
+  step: "own",
+  label: "Accept UOM",
+  change: 1,
+  row: rowTwo,
+  flags,
+  inForce: true,
+  undone: false,
+  undoneAt: 0,
+  redo: false
+})
+const under = UndoLevel.make({ row: rowTwo, next: noLevel, below: "" })
+const ownStep = DecisionHistory.make({ by: dana, entry: firstStep, under: O.some(under) })
+const groupStep = DecisionHistory.make({
+  by: marcus,
+  entry: DecisionStep.cases.Group.make({
+    step: "group",
+    label: "Accept UOM",
+    change: 2,
+    group: 2,
+    inForce: true,
+    undone: false,
+    undoneAt: 0,
+    redo: false
+  }),
+  under: O.none()
+})
+const undoneStep = DecisionHistory.make({
+  by: dana,
+  entry: DecisionStep.cases.Row.make({ ...firstStep, inForce: false, undone: true, undoneAt: 3, redo: true }),
+  under: O.none()
+})
+const part = TakenBack.make({ rowId: rowThree, field: "uom", kind: "accept", matching: 1, group: O.some(2) })
+
+const scenario = (importId: ImportId) => {
+  const draft = (seq: number, change: number, fields: Partial<DraftWrite>) =>
+    DraftWrite.make({
+      importId,
+      place: InputPlace.make({ stream: `Import/${importId}`, seq }),
+      at: DraftPlace.make({ change, standing: "open" }),
+      start: O.none(),
+      facts: [],
+      decisions: [],
+      cleared: [],
+      history: [],
+      decisionHistory: [],
+      takenBack: [],
+      ...fields
+    })
+  return {
+    start: draft(1, 0, {
+      start: O.some(
+        DraftStart.make({
+          organizationId: org,
+          fileName,
+          needsAtStart: 1,
+          activity: DraftUploadActivity.make(upload)
+        })
+      ),
+      facts: [DraftFact.cases.Matched.make({ matching: 0, change: 0, columns: "[]" })]
+    }),
+    act: draft(2, 1, {
+      facts: [
+        DraftFact.cases.Own.make({
+          row: rowTwo,
+          act: 1,
+          step: "own",
+          label: "Accept UOM",
+          actor: dana,
+          holds: 1,
+          by: dana,
+          madeOn: 0,
+          flags,
+          redoes: O.none()
+        })
+      ],
+      decisions: [DecisionRow.make({ row: rowTwo, decision: accept, holds: 1, by: dana })],
+      history: [
+        HistoryRow.make({
+          change: 1,
+          step: "own",
+          row: rowTwo,
+          label: "Accept UOM",
+          holds: 1,
+          by: dana,
+          actor: dana,
+          flags,
+          madeOn: 0
+        })
+      ],
+      decisionHistory: [ownStep]
+    }),
+    counted: draft(3, 1, {
+      facts: [DraftFact.cases.Counted.make({ group: true, change: 2, redoes: O.none() })],
+      decisionHistory: [ownStep]
+    }),
+    group: draft(1, 1, {
+      place: InputPlace.make({ stream: `Group/${importId}/group`, seq: 1 }),
+      facts: [
+        DraftFact.cases.Group.make({
+          step: "group",
+          by: marcus,
+          change: 2,
+          madeOn: 0,
+          label: "Accept UOM",
+          patch: '{"accepted":["uom"]}',
+          rows: '["row-3"]'
+        })
+      ],
+      decisions: [DecisionRow.make({ row: rowThree, decision: accept, holds: 2, by: marcus })],
+      decisionHistory: [ownStep]
+    }),
+    undo: draft(4, 3, {
+      facts: [DraftFact.cases.Counted.make({ change: 3, group: false, redoes: O.none() })],
+      cleared: [rowTwo],
+      decisionHistory: [undoneStep, groupStep]
+    }),
+    match: draft(5, 4, {
+      facts: [DraftFact.cases.Matched.make({ matching: 1, change: 4, columns: "[]" })],
+      cleared: [rowThree],
+      takenBack: [part, part],
+      decisionHistory: [undoneStep, groupStep]
+    }),
+    close: draft(6, 5, {
+      facts: [DraftFact.cases.Stood.make({ change: 5, standing: "imported" })],
+      at: DraftPlace.make({ change: 5, standing: "imported" })
+    }),
+    reopen: draft(7, 6, { activity: O.some(DraftActivity.make(reopened)) }),
+    remove: draft(8, 7, {
+      activity: O.some(DraftActivity.make(removed)),
+      removes: true,
+      at: DraftPlace.make({ change: 7, standing: "removed" })
+    })
+  }
+}
+
+const snapshot = Effect.fn("DraftStoreTest.snapshot")(function* (input: {
+  readonly store: DraftStoreShape
+  readonly id: ImportId
+}): Effect.fn.Return<{
+  readonly organization: O.Option<string>
+  readonly facts: ReadonlyArray<DraftFact>
+  readonly compared: DraftCompared
+  readonly read: DraftRead
+  readonly steps: ReadonlyArray<DecisionStep>
+  readonly newestOnly: ReadonlyArray<DecisionStep>
+  readonly beforeUndo: ReadonlyArray<DecisionStep>
+  readonly colleagueSteps: ReadonlyArray<DecisionStep>
+  readonly undo: O.Option<UndoLevel>
+  readonly colleagueUndo: O.Option<UndoLevel>
+}> {
+  const { store, id } = input
+  const organization = yield* store.organizationOf(id)
+  const facts = yield* store.facts(id)
+  const compared = yield* store.compared(id)
+  const read = yield* store.read(id)
+  const steps = yield* store.mySteps(id, dana, Infinity, 10)
+  const newestOnly = yield* store.mySteps(dana, 100, 1)(id)
+  const beforeUndo = yield* store.mySteps(id, dana, 3, 10)
+  const colleagueSteps = yield* store.mySteps(id, marcus, 100, 10)
+  const undo = yield* store.undoLevel(id, dana, 1)
+  const colleagueUndo = yield* store.undoLevel(marcus, 1)(id)
+  return { organization, facts, compared, read, steps, newestOnly, beforeUndo, colleagueSteps, undo, colleagueUndo }
+})
+
+const draftDatabase = DraftStoreD1.pipe(Layer.provide(SecureRandom.layerWebCrypto), Layer.provideMerge(TestDatabase))
+
+layer(draftDatabase)("DraftStore on D1", (it) => {
+  it.effect("round-trips the same start, row act, group, undo, match, reopen and removal as the twin", () =>
+    Effect.gen(function* () {
+      const d1 = yield* DraftStore
+      const sql = yield* SqlClient.SqlClient
+      const memory = yield* Layer.build(draftRowsMemory)
+      const twin = Context.get(memory, DraftStore)
+      const { ref } = Context.get(memory, DraftRowsMemory)
+      const table = yield* stage(
+        new File(
+          ["SKU,Name,Category,UOM,Unit Cost\nABC-1234,Bracket,components,EA,1.20\nABC-5555,Clamp,components,EA,2.00"],
+          fileName
+        )
+      )
+      const { rows, ...head } = table
+      const headJson = yield* S.encodeEffect(StagedHeadJson)(StagedHead.make(head))
+      const rowsJson = yield* S.encodeEffect(StagedRow.pipe(S.Array, S.fromJsonString))(rows)
+
+      for (const order of ["count-first", "group-first"]) {
+        const generated = yield* Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
+        const writes = scenario(generated)
+        const same = Effect.gen(function* () {
+          const actual = yield* snapshot({ store: d1, id: generated })
+          const expected = yield* snapshot({ store: twin, id: generated })
+          expect(actual).toEqual(expected)
+          return actual
+        })
+        yield* same
+        const { start } = writes
+        // The legacy upload path owns the staged head and chunks. A projection start on a fresh draft may land first.
+        yield* d1.write([start, start])
+        yield* twin.write([start])
+        yield* same
+        yield* sql`UPDATE importDraft SET headJson = ${headJson}, rowCount = ${rows.length}
+          WHERE organizationId = ${org} AND id = ${generated}`
+        yield* sql`INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
+          VALUES (${org}, ${generated}, 0, ${rowsJson})`
+        yield* sql`INSERT INTO importOutcome (organizationId, importId, rowNumber, part, sku, name, outcome, reason)
+          VALUES (${org}, ${generated}, 2, 0, 'ABC-1234', 'Bracket', 'created', '')`
+        yield* Ref.update(ref, (s) => ({
+          ...s,
+          compared: HashMap.set(s.compared, generated, {
+            table,
+            storedItems: [],
+            createdIds: ["row-2"],
+            suggestions: []
+          })
+        }))
+        yield* same
+
+        const countFirst = order === "count-first"
+        const group = DraftWrite.make({
+          ...writes.group,
+          at: DraftPlace.make({ change: countFirst ? 2 : 1, standing: "open" }),
+          decisionHistory: countFirst ? [ownStep, groupStep] : [ownStep]
+        })
+        const counted = DraftWrite.make({
+          ...writes.counted,
+          at: DraftPlace.make({ change: countFirst ? 1 : 2, standing: "open" }),
+          decisionHistory: countFirst ? [ownStep] : [ownStep, groupStep]
+        })
+        const cases = [
+          ["row act", writes.act],
+          ["first group input", countFirst ? counted : group],
+          ["second group input", countFirst ? group : counted],
+          ["undo", writes.undo],
+          ["match that names one part", writes.match],
+          ["close", writes.close],
+          ["reopen", writes.reopen],
+          ["remove", writes.remove]
+        ] as const
+        for (const [label, write] of cases) {
+          yield* twin.write([write])
+          yield* d1.write(label === "row act" || label === "remove" ? [write, write] : [write])
+          const actual = yield* same
+          if (label === "row act") {
+            expect(actual.undo).toEqual(O.some(under))
+            expect(actual.colleagueUndo).toEqual(O.none())
+          }
+          if (label === "second group input") {
+            expect(actual.read.place.change).toBe(2)
+            expect(A.map(actual.read.decisions, (row) => row.row)).toEqual(["row-2", "row-3"])
+          }
+          if (label === "undo") {
+            expect(actual.beforeUndo).toEqual([])
+            expect(A.map(actual.steps, (step) => step.undoneAt)).toEqual([3])
+          }
+          if (label === "match that names one part") {
+            expect(actual.read.takenBack).toHaveLength(1)
+            expect(actual.read.decisions).toEqual([])
+            yield* d1.write([writes.act])
+            yield* same
+          }
+        }
+
+        const markers = yield* sql`SELECT seq FROM projectionMarker
+          WHERE organizationId = ${org} AND projection = 'DraftRows' AND importId = ${generated}`
+        expect(markers).toHaveLength(9)
+        const drafts = yield* sql`SELECT id FROM importDraft WHERE organizationId = ${org} AND id = ${generated}`
+        const chunks = yield* sql`SELECT seq FROM importChunk WHERE organizationId = ${org} AND importId = ${generated}`
+        const facts = yield* sql`SELECT payload FROM importDraftFact
+          WHERE organizationId = ${org} AND importId = ${generated}`
+        expect([drafts, chunks, facts]).toEqual([[], [], []])
+      }
+    })
+  )
+
+  it.effect("reads a staged file, stored items, created rows and suggestions from the same organization", () =>
+    Effect.gen(function* () {
+      const d1 = yield* DraftStore
+      const sql = yield* SqlClient.SqlClient
+      const newId = Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
+      const id = yield* newId
+      const otherId = yield* newId
+      const table = yield* stage(
+        new File(["SKU,Name,Category,UOM,Unit Cost\nABC-1234,Bracket,components,EA,1.20"], fileName)
+      )
+      const { rows, ...head } = table
+      const headJson = yield* S.encodeEffect(StagedHeadJson)(StagedHead.make(head))
+      const rowsJson = yield* S.encodeEffect(StagedRow.pipe(S.Array, S.fromJsonString))(rows)
+
+      const tenants = [
+        { organization: org, id, member: dana, name: "Dana Whitfield", item: "Prairie bracket" },
+        { organization: "org_northline", id: otherId, member: "mem_tom", name: "Tom Becker", item: "Northline bracket" }
+      ]
+      for (const tenant of tenants) {
+        const { organization, id, member, name, item } = tenant
+        const batchId = yield* newId
+        const itemId = yield* newId
+        yield* sql`INSERT INTO importDraft
+          (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt)
+          VALUES (${organization}, ${id}, ${member}, ${name}, ${fileName}, ${headJson}, 1, 'open', ${at})`
+        yield* sql`INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
+          VALUES (${organization}, ${id}, 0, ${rowsJson})`
+        yield* sql`INSERT INTO importBatch (organizationId, id, importId, confirmedById, confirmedByName, confirmedAt)
+          VALUES (${organization}, ${batchId}, ${id}, ${member}, ${name}, ${at})`
+        yield* sql`INSERT INTO item (organizationId, id, sku, skuKey, name, category, uom, unitCost, importId, batchId,
+            sourceRow, createdById, createdBy, createdAt)
+          VALUES (${organization}, ${itemId}, 'ABC-1234', 'ABC-1234', ${item}, 'components', 'EA', '1.20',
+            ${id}, ${batchId}, 2, ${member}, ${name}, ${at})`
+      }
+      yield* sql`INSERT INTO importOutcome (organizationId, importId, rowNumber, part, sku, name, outcome, reason)
+        VALUES (${org}, ${id}, 2, 1, 'ABC-1234', 'Prairie bracket', 'created', '')`
+      const suggestion = yield* newId
+      yield* sql`INSERT INTO importSuggestion (organizationId, id, importId, kind, rowId, rowNumber, field,
+          fromValue, toValue, madeBy, confidence, basis, askedById, createdAt)
+        VALUES (${org}, ${suggestion}, ${id}, 'name', 'row-2', 2, 'name', '', 'Bracket',
+          'model', 'medium', 'From the file', ${dana}, ${at})`
+      const { start } = scenario(id)
+      yield* d1.write([start])
+      const own = yield* d1.compared(id)
+      const other = yield* d1.compared(otherId)
+      expect(own.table).toEqual(table)
+      expect(A.map(own.storedItems, (item) => item.name)).toEqual(["Prairie bracket"])
+      expect(own.createdIds).toEqual(["row-2.1"])
+      expect(A.map(own.suggestions, (line) => line.id)).toEqual([suggestion])
+      expect(A.map(other.storedItems, (item) => item.name)).toEqual(["Northline bracket"])
+      expect(other.createdIds).toEqual([])
+      expect(other.suggestions).toEqual([])
+    })
+  )
+
+  it.effect("snapshots each member's name when writing today's Activity and leaves removal redelivery inert", () =>
+    Effect.gen(function* () {
+      const d1 = yield* DraftStore
+      const sql = yield* SqlClient.SqlClient
+      const id = yield* Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
+      const { start, reopen: openAgain, remove } = scenario(id)
+      const old = yield* sql`SELECT id FROM activity WHERE organizationId = ${org}`
+      yield* d1.write([start, start])
+      yield* sql`UPDATE member SET name = 'Dana at removal' WHERE organizationId = ${org} AND id = ${dana}`
+      yield* d1.write([openAgain, remove, remove])
+
+      // A row created later under the same key is not part of the earlier removal.
+      yield* sql`INSERT INTO importDraft
+        (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt)
+        VALUES (${org}, ${id}, ${dana}, 'Dana at removal', 'replacement.csv', '', 0, 'open', ${at})`
+      yield* sql`INSERT INTO importChunk (organizationId, importId, seq, rowsJson) VALUES (${org}, ${id}, 0, '[]')`
+      yield* d1.write([remove])
+      const drafts = yield* sql`SELECT id FROM importDraft WHERE organizationId = ${org} AND id = ${id}`
+      const chunks = yield* sql`SELECT seq FROM importChunk WHERE organizationId = ${org} AND importId = ${id}`
+      expect(drafts).toEqual([{ id }])
+      expect(chunks).toEqual([{ seq: 0 }])
+      const current = yield* sql`SELECT id, actorId, actorName, action, detail FROM activity
+        WHERE organizationId = ${org} ORDER BY rowid`
+      expect(A.map(A.drop(current, old.length), ({ id: _id, ...line }) => line)).toEqual([
+        { actorId: dana, actorName: "Dana Whitfield", action: upload.action, detail: upload.detail },
+        { actorId: marcus, actorName: "Marcus Oyelaran", action: reopened.action, detail: reopened.detail },
+        { actorId: dana, actorName: "Dana at removal", action: removed.action, detail: removed.detail }
+      ])
+    })
+  )
+})

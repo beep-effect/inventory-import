@@ -49,7 +49,10 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         "importChange",
         "importChunk",
         "importDecision",
+        "importDecisionHistory",
         "importDraft",
+        "importDraftFact",
+        "importDraftTakenBack",
         "importOutcome",
         "importReplaced",
         "importSuggestion",
@@ -58,7 +61,8 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         "importWriteList",
         "item",
         "member",
-        "modelCall"
+        "modelCall",
+        "projectionMarker"
       ])
       for (const table of tenant) {
         const columns = yield* SqlSchema.findAll({
@@ -151,6 +155,51 @@ layer(TestDatabase)("tenancy in the database", (it) => {
           WHERE itemSearch MATCH 'bracket' AND organizationId = 'org_northline'`
       })(undefined)
       expect(indexed[0]?.n).toBe(0)
+    })
+  )
+
+  it.effect("scopes every new projection table to the import's organization", () =>
+    Effect.gen(function* () {
+      const sql = yield* D1Client.D1Client
+      const id = "projection-tenancy"
+      const prairie = "org_prairie"
+      const northline = "org_northline"
+      yield* sql`INSERT INTO importDraft (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status,
+          createdAt)
+        VALUES (${prairie}, ${id}, 'mem_dana', 'Dana Whitfield', 'items.csv', '', 0, 'open', ${at})`
+      const fact = (org: string) => sql`INSERT INTO importDraftFact
+        (organizationId, importId, kind, stream, seq, position, payload)
+        VALUES (${org}, ${id}, 'fact', ${id}, 1, 0, '{}')`
+      const step = (org: string) => sql`INSERT INTO importDecisionHistory
+        (organizationId, importId, position, memberId, changeNumber, latestChange, payload)
+        VALUES (${org}, ${id}, 0, 'mem_dana', 1, 1, '{}')`
+      const part = (org: string) => sql`INSERT INTO importDraftTakenBack (organizationId, importId, payload)
+        VALUES (${org}, ${id}, '{}')`
+      for (const insert of [fact, step, part]) {
+        const error = yield* refused(insert(northline))
+        expect(error).toContain("FOREIGN KEY constraint failed")
+        yield* insert(prairie)
+      }
+      const otherMember = yield* refused(sql`UPDATE importDecisionHistory SET memberId = 'mem_tom'
+        WHERE organizationId = ${prairie} AND importId = ${id}`)
+      expect(otherMember).toContain("FOREIGN KEY constraint failed")
+      yield* sql`INSERT INTO projectionMarker (organizationId, projection, stream, seq, importId)
+        VALUES (${prairie}, 'DraftRows', ${id}, 1, ${id})`
+      const duplicate =
+        yield* refused(sql`INSERT INTO projectionMarker (organizationId, projection, stream, seq, importId)
+        VALUES (${prairie}, 'DraftRows', ${id}, 1, ${id})`)
+      expect(duplicate).toContain("UNIQUE constraint failed")
+      for (const table of ["projectionMarker", "importDraftFact", "importDecisionHistory", "importDraftTakenBack"]) {
+        const other =
+          yield* sql`SELECT importId FROM ${sql(table)} WHERE organizationId = ${northline} AND importId = ${id}`
+        const own =
+          yield* sql`SELECT importId FROM ${sql(table)} WHERE organizationId = ${prairie} AND importId = ${id}`
+        expect(other).toEqual([])
+        expect(own).toEqual([{ importId: id }])
+      }
+      // The same event coordinates are an independent key in another organization.
+      yield* sql`INSERT INTO projectionMarker (organizationId, projection, stream, seq, importId)
+        VALUES (${northline}, 'DraftRows', ${id}, 1, ${id})`
     })
   )
 })
