@@ -259,9 +259,9 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
       const state = yield* Ref.get(ref)
       return O.match(HashMap.get(state.facts, importId), { onNone: A.empty<DraftFact>, onSome: identity })
     })
-    const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(function* (
-      importId: string
-    ): Effect.fn.Return<DraftCompared> {
+    const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(function* ({
+      importId
+    }: Parameters<DraftStoreShape["compared"]>[0]): Effect.fn.Return<DraftCompared> {
       const state = yield* Ref.get(ref)
       return O.match(HashMap.get(state.compared, importId), { onNone: () => noFile, onSome: identity })
     })

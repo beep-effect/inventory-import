@@ -92,7 +92,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
       })
       const written = yield* drafts.read(input.importId)
       const facts = yield* drafts.facts(input.importId)
-      const compared = yield* drafts.compared(input.importId)
+      const compared = yield* drafts.compared({ importId: input.importId })
       const storedItems = yield* input.readStoredItems
       const { current } = reviewDraft({
         written,
