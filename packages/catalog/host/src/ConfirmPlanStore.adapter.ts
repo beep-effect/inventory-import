@@ -36,7 +36,8 @@ import { jsonPieces, piece } from "./internal/pieces.ts"
 const PieceKind = LiteralKit(["rows", "replacements"])
 type PieceKind = typeof PieceKind.Type
 
-const rowCodec = S.revealCodec(PlannedRow)
+// The plan pieces store each row's optional author in its JSON representation.
+const rowCodec = S.toCodecJson(PlannedRow)
 const replacementCodec = S.revealCodec(StagedReplacement)
 type PieceSchemas = {
   readonly [PieceKind.Enum.rows]: typeof rowCodec

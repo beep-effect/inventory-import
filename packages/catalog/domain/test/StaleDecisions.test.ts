@@ -69,7 +69,7 @@ import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/Suggestion
 import type { Forbidden } from "@inventory/kernel/AccessError"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
-import { as, dana, marcus, stage, stagedTableOf } from "./support.ts"
+import { as, confirmPress, dana, marcus, stage, stagedTableOf } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 const WithDoubles = Layer.provideMerge(instrumentedImports, App)
@@ -153,7 +153,7 @@ const seeded = Effect.gen(function* () {
     .commit({
       params: { id: first.id },
       payload: ConfirmRequest.make(
-        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
@@ -223,7 +223,10 @@ const scenario = Effect.fn("scenario")(function* (input: {
     imports
       .commit({
         params: { id: saving.id },
-        payload: ConfirmRequest.make({ revision: afterSave.revision, madeOn, set, clear: [] }, { disableChecks: true })
+        payload: ConfirmRequest.make(
+          { ...confirmPress(), revision: afterSave.revision, madeOn, set, clear: [] },
+          { disableChecks: true }
+        )
       })
       .pipe(as(marcus))
   )
@@ -763,7 +766,7 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
           .commit({
             params: { id: first.id },
             payload: ConfirmRequest.make(
-              { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+              { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
               { disableChecks: true }
             )
           })
@@ -1094,7 +1097,10 @@ describe("a field matched by hand to the column it already reads", () => {
         const confirmed = yield* imports
           .commit({
             params,
-            payload: ConfirmRequest.make({ revision: after.revision, madeOn, set, clear: [] }, { disableChecks: true })
+            payload: ConfirmRequest.make(
+              { ...confirmPress(), revision: after.revision, madeOn, set, clear: [] },
+              { disableChecks: true }
+            )
           })
           .pipe(as(marcus))
         expect(confirmed.status).toBe("imported")
@@ -1322,7 +1328,7 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
             .commit({
               params,
               payload: ConfirmRequest.make(
-                { revision: saved.revision, madeOn, set, clear: [] },
+                { ...confirmPress(), revision: saved.revision, madeOn, set, clear: [] },
                 { disableChecks: true }
               )
             })
@@ -1497,7 +1503,7 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
           .commit({
             params,
             payload: ConfirmRequest.make(
-              { revision: other.revision, madeOn: {}, set: {}, clear: [] },
+              { ...confirmPress(), revision: other.revision, madeOn: {}, set: {}, clear: [] },
               { disableChecks: true }
             )
           })
@@ -1593,7 +1599,7 @@ describe("a match worked out again because something changed between two tries",
                 .commit({
                   params: { id: first.id },
                   payload: ConfirmRequest.make(
-                    { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+                    { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
                     { disableChecks: true }
                   )
                 })
@@ -1688,7 +1694,7 @@ describe("a match worked out again because something changed between two tries",
               .commit({
                 params: { id: first.id },
                 payload: ConfirmRequest.make(
-                  { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+                  { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
                   { disableChecks: true }
                 )
               })
@@ -1735,7 +1741,7 @@ describe("a match worked out again because something changed between two tries",
           .commit({
             params: { id: first.id },
             payload: ConfirmRequest.make(
-              { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+              { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
               { disableChecks: true }
             )
           })
@@ -1807,7 +1813,7 @@ describe("a save worked out again because something it read changed, and a colum
           .commit({
             params: { id: first.id },
             payload: ConfirmRequest.make(
-              { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+              { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
               { disableChecks: true }
             )
           })

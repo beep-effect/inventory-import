@@ -58,7 +58,7 @@ import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 
-import { as, marcus, stage, stagedTableOf } from "./support.ts"
+import { as, confirmPress, marcus, stage, stagedTableOf } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 
@@ -244,7 +244,7 @@ const storedFor = Effect.fn("storedFor")(function* (
     .commit({
       params: { id: first.id },
       payload: ConfirmRequest.make(
-        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
         { disableChecks: true }
       )
     })
