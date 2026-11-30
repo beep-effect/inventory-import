@@ -75,7 +75,7 @@ profile, its copied tests included, with no override.
   (`packages/foundation/typing/unsafe-assert`), a dependency-free foundation package owned here, outside the hashed
   kit. Use it only for a library typing gap that cannot be expressed by the library's types. It performs no runtime
   check. Each call needs an approved, nonempty string-literal reason in
-  `packages/tooling/tool/cli/ledgers/unsafe-asserts.json`, counted by file and exact reason. `assertions:check` refuses
+  `ledgers/unsafe-asserts.json` of the package that holds the file, counted by file and exact reason. `assertions:check` refuses
   unlisted calls, stale entries, indirect helper values and counts or reasons added against the branch's base, even when source and ledger
   change together. The first ledger is a proposal for Benjamin's approval; later approvals only decrease. Fewer than
   15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call (its target type inferred, no
@@ -157,7 +157,7 @@ profile, its copied tests included, with no override.
   `TestClock.withLive`; `vi.useFakeTimers({ shouldAdvanceTime: true })`, which moves with the real clock; a wait in
   the code a test calls, ours or a library's; and in source, `Date.now()`, `new Date()` with no argument and
   `performance.now()`. A test may read the wall clock. Whether to refuse any of these is Benjamin's decision. Its
-  ledger (`packages/tooling/tool/cli/ledgers/waits.json`) holds the files that wait or read the wall clock today and
+  ledger (`ledgers/waits.json`, in each package) holds the files that wait or read the wall clock today and
   only shrinks, compared with main's as the bans' ledgers are; a place it lets through for good is a named exception
   in its source (`waitsExceptions` in `Laws/Waits.check.ts`), with its reason. It names none yet, and adding one is
   Benjamin's decision.

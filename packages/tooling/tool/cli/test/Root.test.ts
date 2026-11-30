@@ -47,6 +47,7 @@ const mounted = [
   "check",
   "ci",
   "config-sync",
+  "conflicts",
   "create-package",
   "decisions",
   "deps",

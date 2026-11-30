@@ -1,0 +1,5 @@
+{
+  "packages/catalog/web/test/support/catalog.ts": {
+    "HttpApiClient endpoint methods quantify over responseMode and select conditional return types; these test stand-ins implement only the decoded response mode used by the catalog screens, and tests provide every endpoint they exercise.": 1
+  }
+}
