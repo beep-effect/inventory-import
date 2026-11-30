@@ -3,6 +3,7 @@ import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Logger from "effect/Logger"
@@ -157,13 +158,14 @@ const passFrames = () => {
   }
 }
 
+type KeyModifiers = { readonly ctrl: boolean; readonly shift: boolean }
+
 /** Raises a key on the page; says whether somebody took it. */
 const noModifiers = { ctrl: false, shift: false }
-const press = (
-  key: string,
-  held: { readonly ctrl: boolean; readonly shift: boolean },
-  target: EventTarget | null
-): boolean => {
+const press: {
+  (held: KeyModifiers, target: EventTarget | null): (key: string) => boolean
+  (key: string, held: KeyModifiers, target: EventTarget | null): boolean
+} = dual(3, (key: string, held: KeyModifiers, target: EventTarget | null): boolean => {
   const defaultPrevented = MutableRef.make(false)
   const event: Key = {
     key,
@@ -181,7 +183,7 @@ const press = (
   }
   for (const heard of [...page.keys]) heard(event)
   return event.defaultPrevented
-}
+})
 
 /** A node to hand the region's section callback: the region only asks whether it was given one. */
 const node = new HTMLElement()

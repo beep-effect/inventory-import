@@ -45,19 +45,25 @@ const openFiles = Effect.callback<IDBDatabase, FileNotKept>((resume) => {
 })
 
 /** One request in its own transaction, answered once the transaction is complete (written, not only queued). */
-const inFiles = <A>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<A>) =>
-  Effect.acquireUseRelease(
-    openFiles,
-    (db) =>
-      Effect.callback<A, FileNotKept>((resume) => {
-        const transaction = db.transaction(files, mode)
-        const request = use(transaction.objectStore(files))
-        transaction.oncomplete = () => resume(Effect.succeed(request.result))
-        transaction.onerror = () => resume(Effect.fail(FileNotKept.make()))
-        transaction.onabort = () => resume(Effect.fail(FileNotKept.make()))
-      }),
-    (db) => Effect.sync(() => db.close())
-  )
+const inFiles: {
+  <A>(use: (store: IDBObjectStore) => IDBRequest<A>): (mode: IDBTransactionMode) => Effect.Effect<A, FileNotKept>
+  <A>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<A>): Effect.Effect<A, FileNotKept>
+} = dual(
+  2,
+  <A>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<A>): Effect.Effect<A, FileNotKept> =>
+    Effect.acquireUseRelease(
+      openFiles,
+      (db) =>
+        Effect.callback<A, FileNotKept>((resume) => {
+          const transaction = db.transaction(files, mode)
+          const request = use(transaction.objectStore(files))
+          transaction.oncomplete = () => resume(Effect.succeed(request.result))
+          transaction.onerror = () => resume(Effect.fail(FileNotKept.make()))
+          transaction.onabort = () => resume(Effect.fail(FileNotKept.make()))
+        }),
+      (db) => Effect.sync(() => db.close())
+    )
+)
 
 /** Keeps the chosen file for one scope, replacing the one kept before. */
 export const saveFile: {

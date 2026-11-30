@@ -37,8 +37,12 @@ const isActionUndo = Action.guards.undo
 const isActionRedo = Action.guards.redo
 
 /** The set with `id` taken out when it was in, put in when it was not: a tick or a fold pressed again. */
-const flip = (set: HashSet.HashSet<string>, id: string): HashSet.HashSet<string> =>
+const flip: {
+  (id: string): (set: HashSet.HashSet<string>) => HashSet.HashSet<string>
+  (set: HashSet.HashSet<string>, id: string): HashSet.HashSet<string>
+} = dual(2, (set: HashSet.HashSet<string>, id: string): HashSet.HashSet<string> =>
   HashSet.has(set, id) ? HashSet.remove(set, id) : HashSet.add(set, id)
+)
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&

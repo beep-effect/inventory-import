@@ -273,81 +273,96 @@ export interface Region {
   readonly saveNotImported: (fileName: string) => void
 }
 
-const facetsOf = (
-  facetColumns: ReadonlyArray<ReviewColumn>,
-  facetPicked: RegionUi["facetPicked"],
-  views: ReadonlyArray<RowView>,
-  list: ReadonlyArray<RowView>
-): ReadonlyArray<Facet> =>
-  A.map(facetColumns, (column) => {
-    // Spellings that differ only by spaces around them or by capitals ("Packaging" and "packaging") read the
-    // same: one choice that holds both, named by the spelling most rows have.
-    const found = MutableHashMap.empty<
-      string,
-      {
-        readonly values: MutableHashSet.MutableHashSet<string>
-        readonly n: number
-        readonly spellings: Record<string, number>
-      }
-    >()
-    const keyOf = (value: string): string => ReviewText.facet(value)
-    for (const view of views) {
-      const text = TotalCells.text(view.cells, column.id)
-      if (O.isNone(text)) continue
-      const value = text.value
-      const key = keyOf(value)
-      if (Str.isEmpty(key)) continue
-      const entry = O.match(MutableHashMap.get(found, key), {
-        onNone: () => ({ ...FacetStart.make({}), values: MutableHashSet.empty<string>() }),
-        onSome: identity
-      })
-      MutableHashSet.add(entry.values, value)
-      const spelling = ReviewText.comparison(value)
-      entry.spellings[spelling] = O.match(O.fromUndefinedOr(entry.spellings[spelling]), {
-        onNone: () => CountStart.make({}).value + 1,
-        onSome: (count) => count + 1
-      })
-      MutableHashMap.set(found, key, entry)
-    }
-    for (const view of list) {
-      const text = TotalCells.text(view.cells, column.id)
-      if (O.isNone(text)) continue
-      const key = keyOf(text.value)
-      O.map(MutableHashMap.get(found, key), (entry) => {
-        MutableHashMap.set(found, key, { ...entry, n: entry.n + 1 })
-      })
-    }
-    const options = pipe(
-      A.fromIterable(found),
-      A.map(([key, entry]) =>
-        FacetOption.make({
-          key,
-          label: A.reduce(
-            A.sort(
-              R.toEntries(entry.spellings),
-              Order.mapInput(Order.flip(Order.Number), ([, count]) => count)
-            ),
-            key,
-            (label, [spelling], at) => (at === 0 ? spelling : label)
-          ),
-          values: [...entry.values],
-          n: entry.n
+const facetsOf: {
+  (
+    facetPicked: RegionUi["facetPicked"],
+    views: ReadonlyArray<RowView>,
+    list: ReadonlyArray<RowView>
+  ): (facetColumns: ReadonlyArray<ReviewColumn>) => ReadonlyArray<Facet>
+  (
+    facetColumns: ReadonlyArray<ReviewColumn>,
+    facetPicked: RegionUi["facetPicked"],
+    views: ReadonlyArray<RowView>,
+    list: ReadonlyArray<RowView>
+  ): ReadonlyArray<Facet>
+} = dual(
+  4,
+  (
+    facetColumns: ReadonlyArray<ReviewColumn>,
+    facetPicked: RegionUi["facetPicked"],
+    views: ReadonlyArray<RowView>,
+    list: ReadonlyArray<RowView>
+  ): ReadonlyArray<Facet> =>
+    A.map(facetColumns, (column) => {
+      // Spellings that differ only by spaces around them or by capitals ("Packaging" and "packaging") read the
+      // same: one choice that holds both, named by the spelling most rows have.
+      const found = MutableHashMap.empty<
+        string,
+        {
+          readonly values: MutableHashSet.MutableHashSet<string>
+          readonly n: number
+          readonly spellings: Record<string, number>
+        }
+      >()
+      const keyOf = (value: string): string => ReviewText.facet(value)
+      for (const view of views) {
+        const text = TotalCells.text(view.cells, column.id)
+        if (O.isNone(text)) continue
+        const value = text.value
+        const key = keyOf(value)
+        if (Str.isEmpty(key)) continue
+        const entry = O.match(MutableHashMap.get(found, key), {
+          onNone: () => ({ ...FacetStart.make({}), values: MutableHashSet.empty<string>() }),
+          onSome: identity
         })
-      ),
-      A.sort(
-        Order.mapInput(
-          (a: string, b: string) => Str.localeCompare(b, [], { sensitivity: "base" })(a),
-          (option: { readonly label: string }) => option.label
+        MutableHashSet.add(entry.values, value)
+        const spelling = ReviewText.comparison(value)
+        entry.spellings[spelling] = O.match(O.fromUndefinedOr(entry.spellings[spelling]), {
+          onNone: () => CountStart.make({}).value + 1,
+          onSome: (count) => count + 1
+        })
+        MutableHashMap.set(found, key, entry)
+      }
+      for (const view of list) {
+        const text = TotalCells.text(view.cells, column.id)
+        if (O.isNone(text)) continue
+        const key = keyOf(text.value)
+        O.map(MutableHashMap.get(found, key), (entry) => {
+          MutableHashMap.set(found, key, { ...entry, n: entry.n + 1 })
+        })
+      }
+      const options = pipe(
+        A.fromIterable(found),
+        A.map(([key, entry]) =>
+          FacetOption.make({
+            key,
+            label: A.reduce(
+              A.sort(
+                R.toEntries(entry.spellings),
+                Order.mapInput(Order.flip(Order.Number), ([, count]) => count)
+              ),
+              key,
+              (label, [spelling], at) => (at === 0 ? spelling : label)
+            ),
+            values: [...entry.values],
+            n: entry.n
+          })
+        ),
+        A.sort(
+          Order.mapInput(
+            (a: string, b: string) => Str.localeCompare(b, [], { sensitivity: "base" })(a),
+            (option: { readonly label: string }) => option.label
+          )
         )
       )
-    )
-    // A choice whose value is no longer in the file (the person fixed the last row that had it) is dropped.
-    const picked = A.filter(
-      O.match(R.get(facetPicked, column.id), { onNone: A.empty<string>, onSome: identity }),
-      (key) => MutableHashMap.has(found, key)
-    )
-    return { column, options, picked }
-  })
+      // A choice whose value is no longer in the file (the person fixed the last row that had it) is dropped.
+      const picked = A.filter(
+        O.match(R.get(facetPicked, column.id), { onNone: A.empty<string>, onSome: identity }),
+        (key) => MutableHashMap.has(found, key)
+      )
+      return { column, options, picked }
+    })
+)
 
 /** Makes one region's atoms from what its caller gives it. */
 const makeRegion: {

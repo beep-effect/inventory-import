@@ -170,30 +170,31 @@ interface Keep {
  * Holds `held` in `registry` for `keepUnwatched`, then lets it go and calls `done`. Letting go early stops the timer.
  * Once nothing holds a read, the registry lets it go after its own idle time (400 ms in the app).
  */
-const keepFor = (
-  registry: AtomRegistry.AtomRegistry,
-  held: Atom.Atom<unknown>,
-  keeping: Keeping,
-  done: () => void
-): Keep => {
-  const release = registry.mount(held)
-  const timer = pageRuntime().runFork(
-    Effect.sleep(keeping === "page" ? Duration.infinity : keepUnwatched).pipe(
-      Effect.andThen(
-        Effect.sync(() => {
-          release()
-          done()
-        })
+const keepFor: {
+  (held: Atom.Atom<unknown>, keeping: Keeping, done: () => void): (registry: AtomRegistry.AtomRegistry) => Keep
+  (registry: AtomRegistry.AtomRegistry, held: Atom.Atom<unknown>, keeping: Keeping, done: () => void): Keep
+} = dual(
+  4,
+  (registry: AtomRegistry.AtomRegistry, held: Atom.Atom<unknown>, keeping: Keeping, done: () => void): Keep => {
+    const release = registry.mount(held)
+    const timer = pageRuntime().runFork(
+      Effect.sleep(keeping === "page" ? Duration.infinity : keepUnwatched).pipe(
+        Effect.andThen(
+          Effect.sync(() => {
+            release()
+            done()
+          })
+        )
       )
     )
-  )
-  return {
-    letGo: () => {
-      pageRuntime().runFork(timer.pipe(Fiber.interrupt))
-      release()
+    return {
+      letGo: () => {
+        pageRuntime().runFork(timer.pipe(Fiber.interrupt))
+        release()
+      }
     }
   }
-}
+)
 
 /** What a sign-out names, so each registry lets go of what it holds for the person (`givenHeld`). */
 const everyRead: Reactivity.KeysInput = ["every read held, for anyone"]
