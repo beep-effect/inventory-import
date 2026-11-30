@@ -119,16 +119,20 @@ named `on<X>` is a function. A package exports one pattern key for each kind it 
   actions under the title on a phone.
 - [ ] Each UI kind's row of `Kinds.schema.ts` states what its file holds, and `bun run beep laws block-files`
   refuses a file that holds something else. Its ledger is empty.
-- [ ] `git ls-files 'packages/*/web/src/internal' packages/client/src/internal packages/review/src/internal
-  'packages/foundation/ui-system/*/src/internal'` lists `identity.ts` files only.
+- [ ] `git ls-files 'packages/*/web/src/internal/**' packages/client/src/internal packages/review/src/internal
+  'packages/foundation/ui-system/*/src/internal/**'` lists `identity.ts` files only, and `bun run beep laws
+  block-files` holds it with an empty ledger. (The command as first written listed nothing for its two patterns,
+  which match no file below a folder.)
 - [ ] No `.screen.tsx` declares a second component, and every component a `.component.tsx` exports is named for its
   stem; the law's ledger is empty.
 - [ ] No atom is built outside a `.atoms.ts` or a `.runtime.ts` file, and `Atom.family` is called only in the
   foundation package that holds `perKey`; the law's ledger is empty.
-- [ ] Every web `.state.ts` exports `State`, `Message`, `initial` and `update`; the upload's and the item editor's
-  transitions are in `update`, their tests passing.
+- [ ] Every web `.state.ts` exports `State`, `Message`, `Intent`, `initial` and `update` and is read whole as
+  `<Stem>State`, [as the decision says](../../explorations/module-taxonomy/decisions/2026-11-29-a-web-state-file-has-one-shape.md);
+  the upload's and the item editor's transitions are in `update`, their tests passing.
 - [ ] Every UI package's `exports` are pattern keys, but for the exceptions the law names (the vendored files, the
-  stylesheets, the test helper, the test fixtures); `bun run beep laws exports` passes.
+  stylesheets, the test helper, the test fixtures); `bun run beep laws pattern-keys` passes with an empty ledger,
+  and `bun run beep laws exports` passes.
 - [ ] The shared browser package exists, made by `create-package --family foundation --kind browser`; the app
   installs one page runtime; no `browser.ts` is written twice.
 - [ ] The four conventions hold by law: `<Component>Props`, `on<X>` a function, `test/<Module>/`, `...Words` a table.
@@ -147,6 +151,10 @@ pilot tells more than a guess would.
   [opens seven](../../explorations/ideal-architecture/decisions/2026-11-30-a-slices-web-package-opens-the-kinds-the-app-reads.md).
 - How a skeleton beside its component marks itself: `ViewsSkeleton` has a slot of its own, `PageHeaderSkeleton`
   carries the header's slots. Asked with step 6's law of a component's names.
+- Whether a module-level `const X = lazyScreen(...)` in a screen is a second component (research 05, ruling R1):
+  five in two screens today.
+- Whether the law of where an atom is built reads tests, whether the words law reads types and schema classes, and
+  where a test of a root file or of several modules sits.
 - Which files may sit at the root of a package that has module folders: only those whose stem is the context's
   name, as in the domain, or others too.
 - A table of columns whose cells draw JSX (the Items, Result, People and Activity tables): the cells as named
