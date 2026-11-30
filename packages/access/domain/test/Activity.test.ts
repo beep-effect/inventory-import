@@ -61,3 +61,12 @@ layer(accessMemory({ ...seed, lines }))("the audit trail", (it) => {
     })
   )
 })
+
+layer(accessMemory({ ...seed, lines: [worksLine(1)] }))("an organization with no audit lines", (it) => {
+  it.effect("counts zero when only another organization has activity", () =>
+    activityCount().pipe(
+      as(elena),
+      Effect.map((count) => expect(count).toBe(0))
+    )
+  )
+})

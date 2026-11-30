@@ -62,8 +62,8 @@ layer(accessMemory(seed))("the session", (it) => {
     Effect.gen(function* () {
       const refused = yield* O.none().pipe(actorOf, Effect.flip)
       expect(refused.reason).toBe("Sign in to continue.")
-      const state = yield* sessionState({ user: O.none(), features })
-      expect(state).toEqual({ status: "signed-out", features })
+      const state = yield* sessionState({ user: O.none(), features: withOffer })
+      expect(state).toEqual({ status: "signed-out", features: withOffer })
     })
   )
 

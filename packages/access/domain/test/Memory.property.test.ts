@@ -4,12 +4,16 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it, layer } from "@effect/vitest"
+import { assert, describe, expect, it, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Layer from "effect/Layer"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -22,10 +26,36 @@ import {
   MemoryMembership,
   accessMemory
 } from "@inventory/access-domain/Access.memory"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { dana, samAccount } from "./support.ts"
 
 const empty = { accounts: [], memberships: [], lines: [] }
+
+layer(accessMemory())("the access twin without a seed", (it) => {
+  it.effect(
+    "builds with empty tables",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AccessMemoryRef> {
+      const ref = yield* AccessMemoryRef
+      const state = yield* Ref.get(ref)
+      expect(state).toEqual(empty)
+    })
+  )
+})
+
+it.effect(
+  "dies with a sanitized invariant defect when the seed email is invalid",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const marker = "private-seed-email-marker"
+    const invalidSeed = accessMemory({ accounts: [{ ...samAccount, email: marker }] })
+    const outcome = yield* Layer.build(invalidSeed).pipe(Effect.scoped, Effect.exit)
+    assert(Exit.isFailure(outcome))
+    expect(Cause.findDefect(outcome.cause)).toEqual(
+      Result.succeed(Invariant.make({ message: "Invalid access memory seed" }))
+    )
+    expect(Cause.pretty(outcome.cause)).not.toContain(marker)
+  })
+)
 
 describe("the access twin's initial state", () => {
   it.effect("constructs and decodes empty tables when a seed leaves them out", () =>

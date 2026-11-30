@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 
 import type { Activity } from "@inventory/kernel/Activity"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { AccessPorts } from "./Access.ports.ts"
 import { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
@@ -59,8 +60,8 @@ export const accessMemory = (seed?: AccessSeedInput.Encoded): Layer.Layer<Access
     Layer.provideMerge(
       Layer.unwrap(
         S.decodeEffect(AccessSeedInput)({ ...seed }).pipe(
-          Effect.map((state) => AccessMemoryRef.layer(AccessMemoryState.make(state))),
-          Effect.orDie
+          Effect.catchTag("SchemaError", () => Effect.die(Invariant.make({ message: "Invalid access memory seed" }))),
+          Effect.map((state) => AccessMemoryRef.layer(AccessMemoryState.make(state)))
         )
       )
     )

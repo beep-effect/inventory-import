@@ -88,6 +88,19 @@ it.effect("refuses to encode an invitation as unrestricted sign-up", () =>
     .failEffect(SignUpInvited.make({ emails: ["open"] }), "Invitations must be lowercase SIGN_UP email tokens")
 )
 
+it.effect("refuses to encode an invitation whose email changes under normalization", () =>
+  setting
+    .encoding()
+    .failEffect(
+      SignUpInvited.make({ emails: ["ADA@example.com"] }),
+      "Invitations must be lowercase SIGN_UP email tokens"
+    )
+)
+
+it.effect.prop("encodes every generated sign-up setting", [Arbitrary.schema(SignUpSetting)], ([rule]) =>
+  S.encodeEffect(SignUpSetting)(rule).pipe(Effect.asVoid)
+)
+
 it.effect(
   "accepts a 254-character invitation and refuses a 255-character invitation",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {

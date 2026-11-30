@@ -20,7 +20,7 @@ import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUs
 
 import { PeopleAction, Said } from "../src/internal/peopleAudit.ts"
 
-for (const [name, schema] of [
+it.each([
   ["AccessSeedInput", AccessSeedInput],
   ["Account", Account],
   ["AdminCandidate", AdminCandidate],
@@ -45,8 +45,6 @@ for (const [name, schema] of [
   ["RemoveWrite.removed", RemoveWrite.cases.removed],
   ["RemoveWrite.lastAdmin", RemoveWrite.cases.lastAdmin],
   ["RemoveWrite.missing", RemoveWrite.cases.missing]
-] as const) {
-  it(`${name} generates only valid values`, () => {
-    new TestSchema.Asserts(schema).arbitrary().verifyGeneration()
-  })
-}
+] as const)("%s generates only valid values", (_name, schema) => {
+  new TestSchema.Asserts(schema).arbitrary().verifyGeneration()
+})
