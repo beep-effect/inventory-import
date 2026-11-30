@@ -51,11 +51,17 @@ const invalid = (problem: O.Option<string>) => (O.isSome(problem) ? { "aria-inva
 const Said = (props: { readonly problem: O.Option<string> }) =>
   O.match(props.problem, { onNone: () => null, onSome: (said) => <FieldError>{said}</FieldError> })
 
-/** A box of text: a name, digits, a date. */
-const TextField = (props: {
+/**
+ * A box of text: a name, digits, a date, an email. `type` and `autoComplete` are the input's own, so an email box
+ * gets the phone's email keyboard and a box for somebody else's email is not filled with the person's own.
+ */
+export const TextField = (props: {
   readonly label: string
   readonly hint?: string
   readonly inputMode?: "decimal" | "numeric"
+  readonly type?: "text" | "email" | "password"
+  readonly autoComplete?: string
+  readonly required?: boolean
 }) => {
   const field = useFieldContext<string>()
   const problem = useProblem()
@@ -67,6 +73,9 @@ const TextField = (props: {
         id={id}
         name={field.name}
         value={field.state.value}
+        type={props.type}
+        autoComplete={props.autoComplete}
+        required={props.required}
         inputMode={props.inputMode}
         onChange={(event) => field.handleChange(event.target.value)}
         onBlur={field.handleBlur}
@@ -79,7 +88,7 @@ const TextField = (props: {
 }
 
 /** A box of longer text. */
-const LongTextField = (props: { readonly label: string }) => {
+export const LongTextField = (props: { readonly label: string }) => {
   const field = useFieldContext<string>()
   const problem = useProblem()
   const id = React.useId()
@@ -99,12 +108,18 @@ const LongTextField = (props: { readonly label: string }) => {
   )
 }
 
-/** One of a listed set. The list is the schema's literals, so a choice outside it cannot be made. */
-const ChoiceField = <Choice extends string>(props: {
+/**
+ * One of a listed set. The list is the schema's literals, so a choice outside it cannot be made; `labelOf` words each
+ * choice for the person ("Editor: can import"), and a choice is shown as itself without it. A problem a refusal put on
+ * the box is said under it, as a text box's is.
+ */
+export const ChoiceField = <Choice extends string>(props: {
   readonly label: string
   readonly choices: ReadonlyArray<Choice>
+  readonly labelOf?: (choice: Choice) => string
 }) => {
   const field = useFieldContext<Choice>()
+  const problem = useProblem()
   const id = React.useId()
   return (
     <Field>
@@ -119,19 +134,22 @@ const ChoiceField = <Choice extends string>(props: {
             (choice) => field.handleChange(choice)
           )
         }
+        onBlur={field.handleBlur}
+        {...invalid(problem)}
       >
         {A.map(props.choices, (choice) => (
           <NativeSelectOption key={choice} value={choice}>
-            {choice}
+            {props.labelOf === undefined ? choice : props.labelOf(choice)}
           </NativeSelectOption>
         ))}
       </NativeSelect>
+      <Said problem={problem} />
     </Field>
   )
 }
 
 /** A yes or a no. */
-const SwitchField = (props: { readonly label: string }) => {
+export const SwitchField = (props: { readonly label: string }) => {
   const field = useFieldContext<boolean>()
   const problem = useProblem()
   const id = React.useId()

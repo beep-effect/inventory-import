@@ -410,9 +410,9 @@ describe("what is typed, chosen or open", () => {
   it.live("is one member's: kept when the same member is asked again, and gone in another organization", () =>
     Effect.gen(function* () {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
-      const [people, activity, upload, uploading, assistant, machine] = yield* Effect.all(
+      const [addPerson, activity, upload, uploading, assistant, machine] = yield* Effect.all(
         [
-          Effect.promise(() => import("@inventory/access-web/People")),
+          Effect.promise(() => import("@inventory/access-web/AddPerson")),
           Effect.promise(() => import("../../src/web/pages/ActivityPage.screen.tsx")),
           Effect.promise(() => import("@inventory/catalog-web/UploadStep")),
           Effect.promise(() => import("@inventory/catalog-web/Upload")),
@@ -429,9 +429,7 @@ describe("what is typed, chosen or open", () => {
         return () => registry.get(atom) === value
       }
       const states = [
-        held(people.addOpen, true),
-        held(people.addEmail, "wen@example.com"),
-        held(people.addRole, "viewer"),
+        held(addPerson.addOpen, true),
         held(activity.chosenView, O.some("events" as const)),
         held(upload.uploadProblem, O.some("items.csv is no longer kept in this browser.")),
         held(assistant.assistantOf("Items"), { open: true, prompt: "Only oak" }),

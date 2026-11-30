@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -45,12 +46,19 @@ class BadRequest extends S.TaggedError<BadRequest, { readonly brand: unique symb
 class Offline extends S.TaggedError<Offline, { readonly brand: unique symbol }>()("Offline", {}) {}
 
 const forms = makeForms({
-  say: (error) =>
-    S.is(Offline)(error)
-      ? "You are offline. Nothing was saved."
-      : P.isString(error)
-        ? `Something went wrong: ${error}.`
-        : "Something went wrong.",
+  say: (cause) =>
+    cause.pipe(
+      Cause.findErrorOption,
+      O.match({
+        onSome: (error) => (S.is(Offline)(error) ? "You are offline. Nothing was saved." : "Something went wrong."),
+        onNone: () =>
+          Result.match(Cause.findDefect(cause), {
+            onFailure: () => "Something went wrong.",
+            onSuccess: (defect) => (P.isString(defect) ? `Something went wrong: ${defect}.` : "Something went wrong.")
+          })
+      }),
+      O.some
+    ),
   issues: (error) => (S.is(BadRequest)(error) ? O.some(error.issues) : O.none())
 })
 
@@ -291,7 +299,7 @@ describe("a refusal put back on the form", () => {
     )
   })
 
-  it("says a defect of the form, handing the app's words the defect itself", () => {
+  it("says a defect of the form, handing the app's words the cause it came in", () => {
     expect(supplierForm.refusal(Cause.die("boom"))).toEqual(saidOfForm("Something went wrong: boom."))
   })
 

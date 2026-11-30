@@ -100,11 +100,13 @@ export const problemsOf = (issues: ReadonlyArray<PathIssue>): Problems =>
 const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
 
 /**
- * What the layer cannot know and is handed once, by the package that owns the words: the sentence for any failure
- * (`sayError` in the app), and the issues a failure carries when the server refused the request box by box.
+ * What the layer cannot know and is handed once, by the package that owns the words: the sentence for a failed
+ * submit, from the cause it failed with (`sayCause` in the app, which says a defect of a write as one that may have
+ * gone through), none when the cause holds nothing to say; and the issues a failure carries when the server refused
+ * the request box by box.
  */
 export interface Words {
-  readonly say: (error: unknown) => string
+  readonly say: (cause: Cause.Cause<unknown>) => O.Option<string>
   readonly issues: (error: unknown) => O.Option<ReadonlyArray<PathIssue>>
 }
 
@@ -278,25 +280,27 @@ const define =
         })
       )
 
+    /** The app's sentence for a cause, said of the form; nothing when the app has nothing to say of it. */
+    const saidOfCause = (cause: Cause.Cause<E | Unreadable>): Problems =>
+      O.match(words.say(cause), { onNone: () => noProblems, onSome: saidOfForm })
+
     /**
      * A failed submit as `Problems`: what could not be read, else the server's own issues by path, else the fields
-     * the definition mapped the failure's tag to, else the app's sentence for it, said of the form. A defect is said
-     * in the app's words too, and an interrupt says nothing: the person cancelled or left.
+     * the definition mapped the failure's tag to, else the app's sentence for its cause, said of the form. A defect
+     * is said in the app's words too, handed the cause it came in, and an interrupt says nothing: the person
+     * cancelled or left.
      */
     const refusal = (cause: Cause.Cause<E | Unreadable>): Problems =>
       Cause.hasInterruptsOnly(cause)
         ? noProblems
         : O.match(Cause.findErrorOption(cause), {
-            onNone: () =>
-              saidOfForm(
-                words.say(Result.match(Cause.findDefect(cause), { onFailure: identity, onSuccess: identity }))
-              ),
+            onNone: () => saidOfCause(cause),
             onSome: (error) =>
               S.is(Unreadable)(error)
                 ? error.problems
                 : O.match(
                     O.orElse(O.map(words.issues(error), problemsOf), () => mapped(error)),
-                    { onNone: () => saidOfForm(words.say(error)), onSome: identity }
+                    { onNone: () => saidOfCause(cause), onSome: identity }
                   )
           })
 

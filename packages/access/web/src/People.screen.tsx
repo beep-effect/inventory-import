@@ -11,24 +11,20 @@ import { useAtom, useAtomMount, useAtomRefresh, useAtomSet, useAtomValue } from 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
-import { toast } from "sonner"
 
-import { AddPerson as AddPersonCommand, ChangeRole } from "@inventory/access-contract/People/People.payload"
+import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
-import { ofMember } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
 import { failureOf, sayError } from "@inventory/client/SayError"
 import type { MemberId } from "@inventory/kernel/Ids"
@@ -61,12 +57,12 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@inventory/ui/components/dialog"
-import { Field, FieldGroup, FieldLabel } from "@inventory/ui/components/field"
-import { Input } from "@inventory/ui/components/input"
+import { FieldGroup } from "@inventory/ui/components/field"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 
 import type { AccessApiClient, AccessClient } from "./Access.runtime.ts"
 import { accessApi, accessKeys } from "./Access.runtime.ts"
+import { addOpen, addPersonForm } from "./AddPerson.form.ts"
 import { actor as signedIn } from "./Session.atoms.ts"
 
 /** A person as the table shows them: with whether their role is being saved. */
@@ -78,11 +74,17 @@ const personOf = ({ saving: _saving, ...person }: PersonRow): Person => Person.m
 /** A role as one word, as the Role column's filter and the rows of people who cannot change it show it. */
 const roleWords: Record<Role, string> = { viewer: "Viewer", editor: "Editor", admin: "Admin" }
 
-const roles: ReadonlyArray<{ readonly value: Role; readonly label: string }> = [
-  { value: "viewer", label: "Viewer: can look" },
-  { value: "editor", label: "Editor: can import" },
-  { value: "admin", label: "Admin: can manage people" }
-]
+/** A role as a choice reads: the role and what it may do. */
+const roleChoices: Record<Role, string> = {
+  viewer: "Viewer: can look",
+  editor: "Editor: can import",
+  admin: "Admin: can manage people"
+}
+
+const roles: ReadonlyArray<{ readonly value: Role; readonly label: string }> = A.map(Role.literals, (value) => ({
+  value,
+  label: roleChoices[value]
+}))
 
 /** The people of the organization, as the server has them, with each optimistic change on top while it is saved. */
 const people = shown(
@@ -138,41 +140,14 @@ const remove = optimisticWrite({
   settled: O.some(accessKeys.activity)
 })
 
-/** The add form: whether it is open, and what the person signed in has typed in it. */
-export const addOpen = ofMember(() => false)
-export const addEmail = ofMember(() => "")
-export const addRole = ofMember((): Role => "editor")
-
 /**
- * Adding a person. Not optimistic: only the server knows whose email it is. Through the command's schema, which trims
- * the email and lower-cases it: the rule is said once, there. Who is in the organization and the audit trail change.
+ * The dialog that adds a person by the email they signed up with. Not optimistic: only the server knows whose email it
+ * is. Its boxes are the Add person form's (`AddPerson.form.ts`), opened blank each time the dialog opens; closing it
+ * lets go of an add on its way, as before.
  */
-const addPerson = accessApi.write<{ readonly email: string; readonly role: Role }>()(
-  (api, input) =>
-    S.decodeEffect(AddPersonCommand)(input).pipe(Effect.flatMap((payload) => api.people.add({ payload }))),
-  { reactivityKeys: O.some([...accessKeys.people, ...accessKeys.activity]) }
-)
-
-/**
- * The form that adds a person by the email they signed up with. Not optimistic: only the server knows whose email it
- * is. The button says it is adding while it waits, and an email nobody signed up with comes back as data, said
- * beside the email so it can be corrected in place.
- */
-function AddPerson() {
-  const emailId = React.useId()
-  const roleId = React.useId()
+function AddPersonDialog() {
   const [open, setOpen] = useAtom(addOpen)
-  const [email, setEmail] = useAtom(addEmail)
-  const [role, setRole] = useAtom(addRole)
-  const result = useAtomValue(addPerson)
-  const add = useAtomSet(addPerson, { mode: "promiseExit" })
-  const reset = useAtomSet(addPerson)
-  const pending = result.waiting
-  const problem = O.flatMap(
-    O.filter(AsyncResult.value(result), () => !pending),
-    Result.getFailure
-  )
-  const failed = !pending && AsyncResult.isFailure(result) ? failureOf(result.cause) : O.none()
+  const reset = useAtomSet(addPersonForm.submit)
   return (
     <Dialog
       open={open}
@@ -185,80 +160,48 @@ function AddPerson() {
         <Button>Add a person</Button>
       </DialogTrigger>
       <DialogContent>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            void add({ email, role }).then((exit) => {
-              if (!Exit.isSuccess(exit) || Result.isFailure(exit.value)) return
-              toast.success(`${exit.value.success.name} added as ${exit.value.success.role}`)
-              setOpen(false)
-              setEmail("")
-            })
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Add a person</DialogTitle>
-            <DialogDescription>They sign up first. Then add them here by the email they used.</DialogDescription>
-          </DialogHeader>
-          <FieldGroup className="my-4">
-            <Field>
-              <FieldLabel htmlFor={emailId}>Email</FieldLabel>
-              <Input
-                id={emailId}
-                type="email"
-                required
-                autoComplete="off"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={roleId}>Role</FieldLabel>
-              <NativeSelect
-                id={roleId}
-                value={role}
-                onChange={(event) => {
-                  const role = event.target.value
-                  if (S.is(Role)(role)) setRole(role)
-                }}
-              >
-                {A.map(roles, (entry) => (
-                  <NativeSelectOption key={entry.value} value={entry.value}>
-                    {entry.label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </Field>
-            {O.match(problem, {
-              onNone: () => null,
-              onSome: (problem) => (
-                <Alert variant="destructive">
-                  <AlertTitle>Not added</AlertTitle>
-                  <AlertDescription>
-                    <p>{problem.problem}</p>
-                    <p>{problem.todo}</p>
-                  </AlertDescription>
-                </Alert>
-              )
-            })}
-            {O.match(failed, {
-              onNone: () => null,
-              onSome: (failed) => (
-                <Alert variant="destructive">
-                  <AlertTitle>Not added</AlertTitle>
-                  <AlertDescription>{sayError(failed, { fields: {} }).sentence}</AlertDescription>
-                </Alert>
-              )
-            })}
-          </FieldGroup>
-          <DialogFooter>
-            <Button type="submit" disabled={pending}>
-              {pending ? "Adding" : "Add"}
-            </Button>
-          </DialogFooter>
-        </form>
+        <AddPersonFields />
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * The form inside the dialog. The button says it is adding while it waits, a box shows its problem on Save, and an
+ * email nobody signed up with comes back as data, said on the email box so it can be corrected in place.
+ */
+function AddPersonFields() {
+  const form = addPersonForm.useForm({ initial: {} })
+  const waiting = useAtomValue(addPersonForm.submit, (result) => result.waiting)
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        void form.handleSubmit()
+      }}
+    >
+      <form.AppForm>
+        <DialogHeader>
+          <DialogTitle>Add a person</DialogTitle>
+          <DialogDescription>They sign up first. Then add them here by the email they used.</DialogDescription>
+        </DialogHeader>
+        <FieldGroup className="my-4">
+          <form.AppField name="email">
+            {(field) => <field.TextField label="Email" type="email" autoComplete="off" required />}
+          </form.AppField>
+          <form.AppField name="role">
+            {(field) => (
+              <field.ChoiceField label="Role" choices={Role.literals} labelOf={(role) => roleChoices[role]} />
+            )}
+          </form.AppField>
+          <form.FormProblem title="Not added" />
+        </FieldGroup>
+        <DialogFooter>
+          <form.SubmitButton waiting={waiting}>{waiting ? "Adding" : "Add"}</form.SubmitButton>
+        </DialogFooter>
+      </form.AppForm>
+    </form>
   )
 }
 
@@ -421,7 +364,7 @@ export function PeoplePage() {
             () => (O.isNone(error) ? O.some("loading") : O.none())
           )
         })}
-        actions={admin ? <AddPerson /> : undefined}
+        actions={admin ? <AddPersonDialog /> : undefined}
       />
       {O.match(error, {
         onSome: (error) => (
