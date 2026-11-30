@@ -16,6 +16,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Manifest } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
@@ -38,8 +39,9 @@ describe("packageTasksOf", () => {
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
 layer(here)("on this repository", (it) => {
-  it.effect("the two halves are every task check:ci names, and no other", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the two halves are every task check:ci names, and no other",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const root = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
       const script = O.getOrElse(R.get(root.scripts, "check:ci"), () => "")
