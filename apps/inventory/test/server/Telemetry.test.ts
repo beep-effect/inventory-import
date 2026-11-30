@@ -155,42 +155,40 @@ const page: {
   (path: string, init: RequestInit): Request
 } = dual(2, (path: string, init: RequestInit): Request => new Request(`${testOrigin}${path}`, init))
 
-it.live("on: each request sends its traces, logs and metrics after it has answered", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      collectorSeen.reset()
-      const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
-      for (const path of ["/api/v1/identity/me", "/api/v1/activity", "/api/v1/system/status"]) {
-        const answer = yield* served.serve(page(path, {}))
-        expect(answer.status).toBe(200)
-      }
-      yield* settled(served.pending)
-      const count = (signal: string) => A.filter(collectorSeen.sent, (path) => path === `/v1/${signal}`).length
-      expect([count("traces"), count("metrics")]).toEqual([3, 3])
-      expect(count("logs")).toBeLessThanOrEqual(3)
-    })
-  )
+it.live(
+  "on: each request sends its traces, logs and metrics after it has answered",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+    for (const path of ["/api/v1/identity/me", "/api/v1/activity", "/api/v1/system/status"]) {
+      const answer = yield* served.serve(page(path, {}))
+      expect(answer.status).toBe(200)
+    }
+    yield* settled(served.pending)
+    const count = (signal: string) => A.filter(collectorSeen.sent, (path) => path === `/v1/${signal}`).length
+    expect([count("traces"), count("metrics")]).toEqual([3, 3])
+    expect(count("logs")).toBeLessThanOrEqual(3)
+  }, Effect.scoped)
 )
 
-it.live("on: every batch names this isolate as one instance, so its counters are one series", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      collectorSeen.reset()
-      const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
-      for (const path of ["/api/v1/identity/me", "/api/v1/activity"]) yield* served.serve(page(path, {}))
-      yield* settled(served.pending)
-      const instances = A.dedupe(
-        A.flatMap(collectorSeen.bodies, (body) =>
-          A.flatMap(
-            A.fromIterable(Str.matchAll(/"key":"service\.instance\.id","value":\{"stringValue":"([^"]+)"/g)(body)),
-            (m) => A.fromNullishOr(m[1])
-          )
+it.live(
+  "on: every batch names this isolate as one instance, so its counters are one series",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+    for (const path of ["/api/v1/identity/me", "/api/v1/activity"]) yield* served.serve(page(path, {}))
+    yield* settled(served.pending)
+    const instances = A.dedupe(
+      A.flatMap(collectorSeen.bodies, (body) =>
+        A.flatMap(
+          A.fromIterable(Str.matchAll(/"key":"service\.instance\.id","value":\{"stringValue":"([^"]+)"/g)(body)),
+          (m) => A.fromNullishOr(m[1])
         )
       )
-      expect(collectorSeen.bodies.length).toBeGreaterThanOrEqual(4)
-      expect(instances.length).toBe(1)
-    })
-  )
+    )
+    expect(collectorSeen.bodies.length).toBeGreaterThanOrEqual(4)
+    expect(instances.length).toBe(1)
+  }, Effect.scoped)
 )
 
 /** The collector's header, as the site's settings hold it: the standard OTLP variable, its value URL-encoded. */
@@ -346,21 +344,20 @@ it.effect(
   })
 )
 
-it.live("off, the default: nothing is sent, and the page is told so without a failed request", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      collectorSeen.reset()
-      const served = yield* serving(testSettings)
-      const me = yield* served.serve(page("/api/v1/identity/me", {}))
-      const status = yield* Effect.flatMap(served.serve(page("/api/otlp/status", {})), jsonOf)
-      const forward = yield* served.serve(page("/api/otlp/v1/traces", { method: "POST", body: "{}" }))
-      yield* settled(served.pending)
-      expect({ me: me.status, status, forward: forward.status }).toEqual({
-        me: 200,
-        status: { on: false },
-        forward: 404
-      })
-      expect(collectorSeen.sent).toEqual([])
+it.live(
+  "off, the default: nothing is sent, and the page is told so without a failed request",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    const served = yield* serving(testSettings)
+    const me = yield* served.serve(page("/api/v1/identity/me", {}))
+    const status = yield* Effect.flatMap(served.serve(page("/api/otlp/status", {})), jsonOf)
+    const forward = yield* served.serve(page("/api/otlp/v1/traces", { method: "POST", body: "{}" }))
+    yield* settled(served.pending)
+    expect({ me: me.status, status, forward: forward.status }).toEqual({
+      me: 200,
+      status: { on: false },
+      forward: 404
     })
-  )
+    expect(collectorSeen.sent).toEqual([])
+  }, Effect.scoped)
 )

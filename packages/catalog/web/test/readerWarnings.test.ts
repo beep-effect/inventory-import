@@ -11,8 +11,11 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { readerWarnings, stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk"
+import type { FileMoved } from "@inventory/client/File"
 
 import { built, workbookStart } from "./xlsxCorpus.ts"
 
@@ -33,8 +36,9 @@ const staged = (file: File) =>
 const kinds = (notes: ReadonlyArray<{ readonly kind: string }>) => A.map(notes, (note) => note.kind)
 
 describe("the reader's warnings shown on the Review step", () => {
-  it.effect("a cell a workbook gets wrong is a warning that names the cell; a format that is not shown is not", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a cell a workbook gets wrong is a warning that names the cell; a format that is not shown is not",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const rows =
         row(2, `<c r="C2" s="1"><v>4</v></c><c r="D2" t="s"><v>900</v></c>`) + row(3, `<c r="C3" s="1"><v>5</v></c>`)
       const bytes = yield* built({ ...workbookStart, sheet: sheetOf(heading + rows), codes: ["# ?/?"] })
@@ -47,8 +51,9 @@ describe("the reader's warnings shown on the Review step", () => {
     })
   )
 
-  it.effect("a CSV that is not UTF-8 is a warning that names the row; its delimiter is not", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a CSV that is not UTF-8 is a warning that names the row; its delimiter is not",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       // "Café" as Excel's "CSV (Comma delimited)" writes it: one byte, 0xE9, which is not UTF-8.
       const head = new TextEncoder().encode("SKU;Name;Quantity\nABC-1001;Caf")
       const tail = new TextEncoder().encode(" bolt;4\nABC-1002;Nut;5\n")
@@ -60,8 +65,9 @@ describe("the reader's warnings shown on the Review step", () => {
     })
   )
 
-  it.effect("a file read at its word has none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a file read at its word has none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, FileProblem | ChunkNotLoaded | FileMoved> {
       const table = yield* staged(new File(["SKU,Name,Quantity\nABC-1001,Bolt,4\n"], "stock.csv"))
       expect(readerWarnings(table)).toEqual([])
     })

@@ -26,18 +26,8 @@ import { openPage, pageStart, signedInAs } from "./support/page.ts"
 import { openRoot, settle } from "./support/root.ts"
 
 // Drawn on a server, where no effect runs: what a component mounts is told as it is drawn.
-const drawing = vi.hoisted(() => {
-  const mounted: Array<unknown> = []
-  return { mounted }
-})
-vi.mock("@effect/atom-react", (original) =>
-  original<typeof import("@effect/atom-react")>().then((all) => ({
-    ...all,
-    useAtomMount: (atom: unknown) => {
-      drawing.mounted.push(atom)
-    }
-  }))
-)
+const mounted: Array<unknown> = []
+vi.mock("@effect/atom-react", { spy: true })
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
 }))
@@ -89,7 +79,10 @@ const load: {
     page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
     yield* AtomRegistry.getResult(registry, session.session, { suspendOnWaiting: true }).pipe(Effect.orDie)
     const drawn = Effect.suspend(() => {
-      drawing.mounted.length = 0
+      mounted.length = 0
+      vi.mocked(atomReact.useAtomMount).mockImplementation((atom) => {
+        mounted.push(atom)
+      })
       return Effect.promise(() =>
         ReactDOMStatic.prerender(
           React.createElement(atomReact.RegistryContext, { value: registry }, React.createElement(workspace.default))
@@ -153,7 +146,7 @@ describe("the workspace", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* load("/people", {})
       yield* t.drawn
-      expect(A.some(drawing.mounted, (atom) => atom === t.imports.askBeforeLeaving)).toBe(true)
+      expect(A.some(mounted, (atom) => atom === t.imports.askBeforeLeaving)).toBe(true)
     })
   )
 })

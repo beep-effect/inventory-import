@@ -13,6 +13,7 @@ import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -29,45 +30,48 @@ import { ana, hal } from "./session.ts"
 /** Thursday 2026-11-26, 10:00 UTC, as milliseconds: day 20,783 since 1970-01-01. */
 const thursdayMorning = Date.UTC(2026, 10, 26, 10)
 
+type TakeCallEffect = ReturnType<Effect.Success<typeof UsageServerApi.Client>["TakeCall"]>
+type AllowanceReadEffect = ReturnType<Effect.Success<typeof UsageMemberApi.Client>["AllowanceToday"]["get"]>
+
 describe("the usage model's Apis in process, as one member", () => {
   it.effect(
     "take forty calls for the member's organization in a day, refuse the forty-first, and leave another's",
-    () =>
-      Effect.gen(function* () {
-        yield* TestClock.setTime(thursdayMorning)
-        const hostLayer = yield* usageInMemory
-        const host = yield* Layer.build(hostLayer)
-        const asMember = <ROut, RIn>(client: Layer.Layer<ROut, never, RIn>) =>
-          Effect.provide(Layer.provide(client, Layer.succeedContext(host)))
-        const takeAs = (actor: typeof ana) =>
-          Effect.service(UsageServerApi.Client).pipe(
-            Effect.flatMap((usage) => usage.TakeCall({ organizationId: actor.organizationId, purpose: "view" })),
-            asMember(inProcess(UsageServerApi, actor)),
-            Effect.scoped
-          )
-        const taken = yield* Effect.forEach(
-          A.makeBy(40, () => ana),
-          takeAs,
-          { concurrency: 1 }
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<TakeCallEffect | AllowanceReadEffect> | Effect.Success<TakeCallEffect>,
+      Scope.Scope
+    > {
+      yield* TestClock.setTime(thursdayMorning)
+      const hostLayer = yield* usageInMemory
+      const host = yield* Layer.build(hostLayer)
+      const asMember = <ROut, RIn>(client: Layer.Layer<ROut, never, RIn>) =>
+        Effect.provide(Layer.provide(client, Layer.succeedContext(host)))
+      const takeAs = (actor: typeof ana) =>
+        Effect.service(UsageServerApi.Client).pipe(
+          Effect.flatMap((usage) => usage.TakeCall({ organizationId: actor.organizationId, purpose: "view" })),
+          asMember(inProcess(UsageServerApi, actor)),
+          Effect.scoped
         )
-        const refused = yield* takeAs(ana).pipe(Effect.flip)
-        expect([taken.length, refused]).toEqual([40, DayUsedUp.make({ day: 20_783 })])
-        // The other organization: nothing taken from it, and its first call counts one.
-        const readAs = (
-          actor: typeof hal,
-          after: ReadonlyArray<{ readonly stream: string; readonly version: number }>
-        ) =>
-          Effect.service(UsageMemberApi.Client).pipe(
-            Effect.flatMap((usage) => usage.AllowanceToday.get(actor.organizationId, { atLeast: after })),
-            asMember(inProcess(UsageMemberApi, actor)),
-            Effect.scoped
-          )
-        const untouched = yield* readAs(hal, [])
-        const first = yield* takeAs(hal)
-        const harbor = yield* readAs(hal, [first])
-        const prairie = yield* readAs(ana, A.takeRight(taken, 1))
-        expect([untouched, harbor, prairie]).toEqual([null, { day: 20_783, taken: 1 }, { day: 20_783, taken: 40 }])
-      }).pipe(Effect.scoped)
+      const taken = yield* Effect.forEach(
+        A.makeBy(40, () => ana),
+        takeAs,
+        { concurrency: 1 }
+      )
+      const refused = yield* takeAs(ana).pipe(Effect.flip)
+      expect([taken.length, refused]).toEqual([40, DayUsedUp.make({ day: 20_783 })])
+      // The other organization: nothing taken from it, and its first call counts one.
+      const readAs = (actor: typeof hal, after: ReadonlyArray<{ readonly stream: string; readonly version: number }>) =>
+        Effect.service(UsageMemberApi.Client).pipe(
+          Effect.flatMap((usage) => usage.AllowanceToday.get(actor.organizationId, { atLeast: after })),
+          asMember(inProcess(UsageMemberApi, actor)),
+          Effect.scoped
+        )
+      const untouched = yield* readAs(hal, [])
+      const first = yield* takeAs(hal)
+      const harbor = yield* readAs(hal, [first])
+      const prairie = yield* readAs(ana, A.takeRight(taken, 1))
+      expect([untouched, harbor, prairie]).toEqual([null, { day: 20_783, taken: 1 }, { day: 20_783, taken: 40 }])
+    })
   )
 
   it("cannot reach the model with its session left out: a client without it still needs it", () => {

@@ -7,53 +7,105 @@
  * from its bindings is the harness test's (`apps/inventory/test/stack`). The one thing not to break: every model of
  * the Worker is provided the one platform it is given, so they share one platform and one workflow engine
  * (`@alchemy.run/domain/src/Cloudflare/index.ts`, `layerDurableObjects`), and the session in front of them is the
- * Worker's (`Session.layer.ts`), never one a caller chooses.
+ * Worker's (`Session.layer.ts`), never one a caller chooses. And each model is built in a context of its own: a built
+ * model is one service, `Model.Internals` (`@alchemy.run/domain/src/Model.ts:83-123`), which its Apis read when they
+ * are resolved (`@alchemy.run/domain/src/Api.ts:730-734`), so two models merged into one context would leave the
+ * first one's Apis reading the second's (seen: "TakeCall is served, but no hosted aggregate handles it").
  *
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
+import type { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
+import { CatalogHosted, catalogServed } from "./Catalog.host.ts"
 import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"
-import { UsageSession } from "./Session.layer.ts"
+import { CatalogSession, UsageSession } from "./Session.layer.ts"
 import { UsageHosted, usageServed } from "./Usage.host.ts"
+
+/** The usage model with the Worker's session in front of it. */
+const usageModel = Layer.merge(UsageSession, UsageHosted)
+
+/** The catalog's model with the Worker's session in front of it. */
+const catalogModel = Layer.merge(CatalogSession, CatalogHosted)
+
+/**
+ * Each model the Worker hosts, built, in a context of its own: what its Apis are resolved in, and what an in-process
+ * client of it is given.
+ *
+ * @category models
+ */
+export interface HostedModelsShape {
+  /** The usage model, its session and its internals. */
+  readonly usage: Context.Context<Layer.Success<typeof usageModel>>
+  /** The catalog's model, its session and its internals. */
+  readonly catalog: Context.Context<Layer.Success<typeof catalogModel>>
+}
+
+/**
+ * The models of the Worker, each built on the one platform, the one session lookup and the catalog's stores.
+ *
+ * @category services
+ */
+export class HostedModels extends Context.Service<HostedModels, HostedModelsShape>()(
+  "@inventory/model-app/Models.host/HostedModels"
+) {}
 
 /**
  * Every model of the Worker on `platform`, with the Worker's session in front of each, every session and every guarded
- * read judged by `sessions`, the one session lookup: the usage model now, the catalog's at move 3 and the access
- * model's at move 6, each on this same platform. This is what the Worker exports apart from its platform, so a test
- * builds it whole on the memory host.
+ * read judged by `sessions`, the one session lookup: the usage model and the catalog's (host-14), the access model's
+ * at move 6. The platform, the lookup and the stores are built once and each model is built over them, so they share
+ * one platform and one workflow engine, and each keeps its own context. The catalog's projections and queries write
+ * and read `catalogStores`: the two stores on D1 in the Worker (`catalogStoresOn`), on a test database or their twins
+ * in a test. This is what the Worker exports apart from its platform, so a test builds it whole on the memory host.
  */
-export const modelsOn = <A, E, R, E2, R2>(host: {
+export const modelsOn = <A, E, R, E2, R2, E3, R3>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
-}) => Layer.mergeAll(UsageSession, UsageHosted).pipe(Layer.provide(Layer.merge(host.platform, host.sessions)))
+  readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore, E3, R3>
+}) =>
+  Layer.effect(
+    HostedModels,
+    Effect.gen(function* () {
+      const shared = yield* Layer.build(Layer.mergeAll(host.platform, host.sessions, host.catalogStores))
+      const usage: HostedModelsShape["usage"] = yield* Layer.build(usageModel).pipe(Effect.provideContext(shared))
+      const catalog: HostedModelsShape["catalog"] = yield* Layer.build(catalogModel).pipe(Effect.provideContext(shared))
+      return HostedModels.of({ usage, catalog })
+    })
+  )
 
 /**
  * What the Worker answers: its `fetch`, with each model it hosts at that model's two addresses (`Model.route.ts`): the
- * usage model now, the catalog's joining as one more entry once it is hosted (move 3). Resolved once, when the Worker
- * starts, on the services `modelsOn` provides.
+ * usage model and the catalog's, each model's Apis resolved in its own context. Resolved once, when the Worker
+ * starts, on the models `modelsOn` provides.
  */
 export const modelsWorker = Effect.gen(function* () {
-  const hosted: HostedApis = { usage: yield* usageServed }
+  const models = yield* HostedModels
+  const hosted: HostedApis = {
+    usage: yield* Effect.provideContext(usageServed, models.usage),
+    catalog: yield* Effect.provideContext(catalogServed, models.catalog)
+  }
   return { fetch: routeByModel(hosted) }
 })
 
 /**
- * The Worker's answer on its host's `platform` and `sessions`, with its `telemetry` exporter: what
+ * The Worker's answer on its host's `platform`, `sessions` and `catalogStores`, with its `telemetry` exporter: what
  * `Effect.provide(Layer.merge(modelsOn(host), telemetry))` does, the library's own form
  * (`DomainCloudflare.layerDurableObjects`'s example), written out: the models and the exporter built in a scope of the
  * Worker's start, and its `fetch` given their services. The type-check reserves `Effect.provide` with a Layer for an
  * entry point it cannot tell this is. The exporter is the Worker's (`Telemetry.layer.ts`), or none in a test, which records
  * its spans with a tracer of its own.
  */
-export const workerOn = <A, E, R, E2, R2, E3, R3>(host: {
+export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
+  readonly catalogStores: Layer.Layer<DraftStore | ItemRowStore, E4, R4>
   readonly telemetry: Layer.Layer<never, E3, R3>
 }) =>
   Layer.merge(modelsOn(host), host.telemetry).pipe(

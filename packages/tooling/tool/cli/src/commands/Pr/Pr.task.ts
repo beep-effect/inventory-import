@@ -28,6 +28,8 @@ import { merged, packetsOf, renderFooter, stamp } from "./Provenance.rules.ts"
 import type { Role } from "./Provenance.schema.ts"
 import type { Packet } from "./Provenance.schema.ts"
 import { Place, PrNumber } from "./Provenance.schema.ts"
+import { revertedMessage } from "./Reverts.rules.ts"
+import { revertedOnto } from "./Reverts.task.ts"
 import type { Detected } from "./Session.task.ts"
 import { detectSession } from "./Session.task.ts"
 import { SessionSources } from "./SessionSources.service.ts"
@@ -234,6 +236,9 @@ class OpenRequest extends S.Opaque<OpenRequest, { readonly brand: unique symbol 
     draft: S.Boolean.pipe(S.annotateKey({ description: "Whether to open the pull request as a draft" })),
     sweep: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the pull request is a sweep, which opens only while no other is open" })
+    ),
+    revert: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the pull request undoes changes of its base on purpose" })
     )
   }).pipe($I.annoteSchema("OpenRequest", { description: "A request to open or stamp a pull request" }))
 ) {}
@@ -260,6 +265,17 @@ const oneSweep = Effect.fn("Pr.oneSweep")(function* (branch: string): Effect.fn.
   }
 })
 
+/**
+ * The refusal when the branch holds a file as it was before a change its base already has, which merging it would
+ * undo (goals/merge-conflicts; pull request 263 put 13 files back that way).
+ */
+const notReverting = Effect.fn("Pr.notReverting")(function* (base: string): Effect.fn.Return<void, RepoError, Repo> {
+  const reverted = yield* revertedOnto(base)
+  if (A.isReadonlyArrayNonEmpty(reverted)) {
+    return yield* RepoError.make({ path: base, message: revertedMessage({ base, reverted }) })
+  }
+})
+
 /** A body file's text. */
 const bodyText = Effect.fn("Pr.bodyText")(function* (file: string): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
@@ -267,7 +283,8 @@ const bodyText = Effect.fn("Pr.bodyText")(function* (file: string): Effect.fn.Re
 })
 
 /**
- * `pr open`: refuses unless the branch's head is on origin, and a sweep while another sweep is open; opens the pull
+ * `pr open`: refuses unless the branch's head is on origin, a branch that puts a file back to its copy before a change
+ * its base has (unless `revert`), and a sweep while another sweep is open; opens the pull
  * request with the body (labelled `sweep` when it is one) and stamps it `opened`, or, when one is open for the branch,
  * leaves its title, body text and labels alone and stamps it again.
  *
@@ -279,6 +296,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
   const github = yield* GitHub
   const branch = yield* currentBranch
   yield* pushed(branch)
+  if (!request.revert) yield* notReverting(`origin/${request.base}`)
   if (request.sweep) yield* oneSweep(branch)
   const open = yield* github.openFor(branch)
   if (O.isSome(open)) {

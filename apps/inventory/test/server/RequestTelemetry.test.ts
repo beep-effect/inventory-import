@@ -80,83 +80,81 @@ const serving = (collector: O.Option<(scope: Scope.Scope) => Effect.Effect<Trace
     (served) => served.dispose
   )
 
-it.live("gives each request its own exporters, and closes them after the answer, once its spans have ended", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const exports: Array<Exported> = []
-      const served = yield* serving(
-        O.some((scope) =>
-          Effect.gen(function* () {
-            const spans: Array<string> = []
-            const ended = MutableRef.make(0)
-            const closed = MutableRef.make(false)
-            const mine: Exported = {
-              spans,
-              get ended() {
-                return MutableRef.get(ended)
-              },
-              get closed() {
-                return MutableRef.get(closed)
-              }
+it.live(
+  "gives each request its own exporters, and closes them after the answer, once its spans have ended",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const exports: Array<Exported> = []
+    const served = yield* serving(
+      O.some(
+        Effect.fnUntraced(function* (scope: Scope.Scope): Effect.fn.Return<Tracer.Tracer> {
+          const spans: Array<string> = []
+          const ended = MutableRef.make(0)
+          const closed = MutableRef.make(false)
+          const mine: Exported = {
+            spans,
+            get ended() {
+              return MutableRef.get(ended)
+            },
+            get closed() {
+              return MutableRef.get(closed)
             }
-            exports.push(mine)
-            yield* Scope.addFinalizer(
-              scope,
-              Effect.sync(() => {
-                MutableRef.set(closed, true)
-              })
-            )
-            return Tracer.make({
-              span: (options) => {
-                const span = new Tracer.NativeSpan(options)
-                spans.push(options.name)
-                const end = span.end.bind(span)
-                span.end = (endTime, exit) => {
-                  MutableRef.update(ended, (count) => count + 1)
-                  end(endTime, exit)
-                }
-                return span
-              }
+          }
+          exports.push(mine)
+          yield* Scope.addFinalizer(
+            scope,
+            Effect.sync(() => {
+              MutableRef.set(closed, true)
             })
+          )
+          return Tracer.make({
+            span: (options) => {
+              const span = new Tracer.NativeSpan(options)
+              spans.push(options.name)
+              const end = span.end.bind(span)
+              span.end = (endTime, exit) => {
+                MutableRef.update(ended, (count) => count + 1)
+                end(endTime, exit)
+              }
+              return span
+            }
           })
-        )
+        })
       )
-      for (const path of ["/api/v1/identity/me", "/api/v1/activity", "/api/v1/system/status"]) {
-        const answer = yield* served.serve(new Request(`${testOrigin}${path}`))
-        expect(answer.status).toBe(200)
-      }
-      // Three requests, three exporters, each with its own request's spans and nobody else's.
-      expect(exports.length).toBe(3)
-      // The first span of each is its request's own server span ("GET"), then the middleware and the handler.
-      expect(A.map(exports, (one) => A.take(one.spans, 3))).toEqual([
-        ["GET", "SameOrigin", "Identity"],
-        ["GET", "SameOrigin", "Identity"],
-        ["GET", "SameOrigin", "Identity"]
-      ])
-      expect(exports[0]?.spans).toContain("identity.me")
-      expect(exports[1]?.spans).toContain("Activities.recent")
-      expect(exports[1]?.spans).not.toContain("identity.me")
-      // What was handed to `waitUntil` closes each one, and only after every span it was given has ended.
-      expect(served.pending.length).toBe(3)
-      yield* settled(served.pending)
-      for (const one of exports) {
-        expect(one.closed).toBe(true)
-        expect(one.ended).toBe(one.spans.length)
-      }
-    })
-  )
+    )
+    for (const path of ["/api/v1/identity/me", "/api/v1/activity", "/api/v1/system/status"]) {
+      const answer = yield* served.serve(new Request(`${testOrigin}${path}`))
+      expect(answer.status).toBe(200)
+    }
+    // Three requests, three exporters, each with its own request's spans and nobody else's.
+    expect(exports.length).toBe(3)
+    // The first span of each is its request's own server span ("GET"), then the middleware and the handler.
+    expect(A.map(exports, (one) => A.take(one.spans, 3))).toEqual([
+      ["GET", "SameOrigin", "Identity"],
+      ["GET", "SameOrigin", "Identity"],
+      ["GET", "SameOrigin", "Identity"]
+    ])
+    expect(exports[0]?.spans).toContain("identity.me")
+    expect(exports[1]?.spans).toContain("Activities.recent")
+    expect(exports[1]?.spans).not.toContain("identity.me")
+    // What was handed to `waitUntil` closes each one, and only after every span it was given has ended.
+    expect(served.pending.length).toBe(3)
+    yield* settled(served.pending)
+    for (const one of exports) {
+      expect(one.closed).toBe(true)
+      expect(one.ended).toBe(one.spans.length)
+    }
+  }, Effect.scoped)
 )
 
-it.live("off, the default: nothing is built, and the request answers as before", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const served = yield* serving(O.none())
-      const answer = yield* served.serve(new Request(`${testOrigin}/api/v1/identity/me`))
-      expect(answer.status).toBe(200)
-      expect(answer.headers.get("cache-control")).toBe("no-store")
-      yield* settled(served.pending)
-    })
-  )
+it.live(
+  "off, the default: nothing is built, and the request answers as before",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const served = yield* serving(O.none())
+    const answer = yield* served.serve(new Request(`${testOrigin}/api/v1/identity/me`))
+    expect(answer.status).toBe(200)
+    expect(answer.headers.get("cache-control")).toBe("no-store")
+    yield* settled(served.pending)
+  }, Effect.scoped)
 )
 
 it.effect(

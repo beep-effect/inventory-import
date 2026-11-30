@@ -248,7 +248,7 @@
       },
       "DecideRow.AndWhatWasBelowStaysBelow": {
         "kind": "transition",
-        "source": "({ before, after, command }) =>\n        !RowState.guards.Decided(before.row) ||\n        changesNothing({ row: before.row, command }) ||\n        !RowState.guards.Decided(after.row) ||\n        after.row.below ===\n          (before.row.under.change === 0\n            ? \"\"\n            : before.row.below.length > MOST_BELOW\n              ? CUT\n              : seal({ level: before.row.under, below: before.row.below }))"
+        "source": "({ before, after, command }) =>\n  !RowState.guards.Decided(before.row)\n  || changesNothing({ row: before.row, command })\n  || !RowState.guards.Decided(after.row)\n  || after.row.below\n    === (before.row.under.change === 0\n      ? \"\"\n      : before.row.belowSize > MOST_BELOW\n        ? CUT\n        : seal({ level: before.row.under, below: before.row.below }))"
       },
       "DecideRow.OnlyItsOwnOrganizationChangesTheRow": {
         "kind": "transition",
@@ -689,6 +689,10 @@
       "Import.ASuggestionNamesItsAgent": {
         "kind": "transition",
         "source": "Effect.fn(\"Import.ASuggestionNamesItsAgent\")(function* ({\n  events\n}): Effect.fn.Return<boolean, never, CurrentActor> {\n  const actor = yield* CurrentActor\n  return A.every(\n    events,\n    (e) =>\n      !ImportEvent.guards.SuggestionRecorded(e) ||\n      (O.isSome(actor.agent) ? O.isSome(e.agent) && e.agent.value === actor.agent.value.agent : O.isNone(e.agent))\n  )\n})"
+      },
+      "Row.ARowKeepsTheSizeOfBelow": {
+        "kind": "transition",
+        "source": "({ after }) =>\n  !RowState.guards.Decided(after) || after.belowSize === after.below.length"
       }
     }
   }

@@ -99,11 +99,18 @@ export const registryFor = (input: {
 }): AtomRegistry.AtomRegistry => {
   // The stand-in holds only the endpoints the test calls: the rest of the client is never reached.
   const client = catalogClientWith(input.endpoints)
-  const run: CatalogBinding["call"] = (use) => Effect.runPromise(use(client))
+  const run: CatalogBinding["call"] = (use) => use(client)
   const callWrite =
     input.writesRetried === true ? makeApi(ManagedRuntime.make(catalogLayer(client)), CatalogClient).callWrite : run
   const runtime = ManagedRuntime.make(Layer.empty)
-  configureCatalog({ call: run, callWrite, fork: (use) => runtime.runFork(use(client)), runtime, apiPrefix: "/api/v1" })
+  configureCatalog({
+    call: run,
+    callWrite,
+    fork: (use) => runtime.runFork(use(client)),
+    runtime,
+    apiPrefix: "/api/v1",
+    model: O.none()
+  })
   return AtomRegistry.make({
     initialValues: [
       provideApi(catalogLayer(client)),

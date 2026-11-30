@@ -65,52 +65,50 @@ describe("the outcome rows a confirm stores", () => {
   it.effect.prop(
     "every planned row is written, with a reason exactly when its item is not, and a name exactly when a person left it out",
     [Arbitrary.schema(PlannedRow)],
-    ([plan]) =>
-      Effect.gen(function* () {
-        const row = yield* S.encodeEffect(OutcomeInsert)(outcomeInsertOf(plan))
-        expect([row.rowNumber, row.part, row.sku, row.name]).toEqual([plan.rowNumber, plan.part, plan.sku, plan.name])
-        PlannedRow.match(plan, {
-          ready: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["ready", "", null]),
-          update: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["update", "", null]),
-          already: (already) =>
-            expect([row.status, row.reason, row.decidedBy]).toEqual(["already", already.reason, null]),
-          notImported: (out) => {
-            expect([row.status, row.reason, row.decidedBy]).toEqual(["notImported", out.reason, out.decidedBy.kind])
-            // A person with no recorded name is stored as a person and no name: never as someone else's.
-            expect(O.fromNullOr(row.decidedByName)).toEqual(
-              DecidedBy.guards.person(out.decidedBy) ? out.decidedBy.name : O.none()
-            )
-          }
-        })
-      }),
+    Effect.fnUntraced(function* ([plan]): Effect.fn.Return<void, S.SchemaError> {
+      const row = yield* S.encodeEffect(OutcomeInsert)(outcomeInsertOf(plan))
+      expect([row.rowNumber, row.part, row.sku, row.name]).toEqual([plan.rowNumber, plan.part, plan.sku, plan.name])
+      PlannedRow.match(plan, {
+        ready: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["ready", "", null]),
+        update: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["update", "", null]),
+        already: (already) =>
+          expect([row.status, row.reason, row.decidedBy]).toEqual(["already", already.reason, null]),
+        notImported: (out) => {
+          expect([row.status, row.reason, row.decidedBy]).toEqual(["notImported", out.reason, out.decidedBy.kind])
+          // A person with no recorded name is stored as a person and no name: never as someone else's.
+          expect(O.fromNullOr(row.decidedByName)).toEqual(
+            DecidedBy.guards.person(out.decidedBy) ? out.decidedBy.name : O.none()
+          )
+        }
+      })
+    }),
     runs
   )
 
   it.effect.prop(
     "a stored row of any version is read: its outcome and reason as stored, and a person named only by a name one can read",
     [Arbitrary.schema(StoredByAnyVersion)],
-    ([stored]) =>
-      Effect.gen(function* () {
-        const columns = yield* S.encodeEffect(StoredByAnyVersion)(stored)
-        const read = yield* S.decodeEffect(OutcomeRow)(columns)
-        const shown = storedOutcome(read)
-        expect([shown.outcome, shown.rowNumber, shown.sku, shown.name]).toEqual([
-          stored.outcome,
-          stored.rowNumber,
-          stored.sku,
-          stored.name
-        ])
-        expect(shown.part).toEqual(stored.part === 0 ? O.none() : O.some(stored.part))
-        const hasReason = stored.outcome === "already" || stored.outcome === "notImported"
-        expect(outcomeReasonOf(shown)).toEqual(hasReason ? O.some(stored.reason) : O.none())
-        if (RowOutcome.guards.notImported(shown)) {
-          const named = DecidedBy.guards.person(shown.decidedBy) ? shown.decidedBy.name : O.none()
-          const byAPerson = O.filter(stored.decidedBy, (who) => who === "person")
-          // A row a person left out stays a person's, with or without a name: it never reads as nobody's.
-          expect(DecidedBy.guards.person(shown.decidedBy)).toBe(O.isSome(byAPerson))
-          expect(named).toEqual(O.flatMap(byAPerson, () => O.filter(stored.decidedByName, readable)))
-        }
-      }),
+    Effect.fnUntraced(function* ([stored]): Effect.fn.Return<void, S.SchemaError> {
+      const columns = yield* S.encodeEffect(StoredByAnyVersion)(stored)
+      const read = yield* S.decodeEffect(OutcomeRow)(columns)
+      const shown = storedOutcome(read)
+      expect([shown.outcome, shown.rowNumber, shown.sku, shown.name]).toEqual([
+        stored.outcome,
+        stored.rowNumber,
+        stored.sku,
+        stored.name
+      ])
+      expect(shown.part).toEqual(stored.part === 0 ? O.none() : O.some(stored.part))
+      const hasReason = stored.outcome === "already" || stored.outcome === "notImported"
+      expect(outcomeReasonOf(shown)).toEqual(hasReason ? O.some(stored.reason) : O.none())
+      if (RowOutcome.guards.notImported(shown)) {
+        const named = DecidedBy.guards.person(shown.decidedBy) ? shown.decidedBy.name : O.none()
+        const byAPerson = O.filter(stored.decidedBy, (who) => who === "person")
+        // A row a person left out stays a person's, with or without a name: it never reads as nobody's.
+        expect(DecidedBy.guards.person(shown.decidedBy)).toBe(O.isSome(byAPerson))
+        expect(named).toEqual(O.flatMap(byAPerson, () => O.filter(stored.decidedByName, readable)))
+      }
+    }),
     runs
   )
 })
@@ -340,33 +338,31 @@ describe("a stored reason longer than the result reads", () => {
   it.effect.prop(
     "whose every quote opens a cell after a label or closes it before its words, each field named once, keeps every problem's sentence whole, each long cell said",
     [Arbitrary.schema(S.Array(PlainProblem).check(S.isMinLength(1), S.isMaxLength(5)))],
-    ([drawn]) =>
-      Effect.gen(function* () {
-        const problems = eachFieldOnce(drawn)
-        const stored = reasonOf(problems, false)
-        const read = yield* readReason(stored)
-        expect(read).toBe(stored.length <= maxReason ? stored : reasonOf(problems, true))
-      }),
+    Effect.fnUntraced(function* ([drawn]): Effect.fn.Return<void, S.SchemaError> {
+      const problems = eachFieldOnce(drawn)
+      const stored = reasonOf(problems, false)
+      const read = yield* readReason(stored)
+      expect(read).toBe(stored.length <= maxReason ? stored : reasonOf(problems, true))
+    }),
     { arbitrary: { runs: 300 } }
   )
 
   it.effect.prop(
     "of any form, shows every character the reading before it showed",
     [Arbitrary.schema(S.Array(AnyProblem).check(S.isMinLength(1), S.isMaxLength(5)))],
-    ([problems]) =>
-      Effect.gen(function* () {
-        const stored = reasonOf(problems, false)
-        const read = yield* readReason(stored)
-        const before = readAt(stored, pairing)
-        const readShows = HashSet.fromIterable(read === before ? shownAt(stored, pairing) : shownAt(stored, '"'))
-        // The read is one of the two readings, and it shows every character of the reason the pairing showed, in a
-        // cell or out of one.
-        expect([
-          read.length <= maxReason,
-          read === before || read === readAt(stored, '"'),
-          A.filter(shownAt(stored, pairing), (at) => !HashSet.has(readShows, at))
-        ]).toEqual([true, true, []])
-      }),
+    Effect.fnUntraced(function* ([problems]): Effect.fn.Return<void, S.SchemaError> {
+      const stored = reasonOf(problems, false)
+      const read = yield* readReason(stored)
+      const before = readAt(stored, pairing)
+      const readShows = HashSet.fromIterable(read === before ? shownAt(stored, pairing) : shownAt(stored, '"'))
+      // The read is one of the two readings, and it shows every character of the reason the pairing showed, in a
+      // cell or out of one.
+      expect([
+        read.length <= maxReason,
+        read === before || read === readAt(stored, '"'),
+        A.filter(shownAt(stored, pairing), (at) => !HashSet.has(readShows, at))
+      ]).toEqual([true, true, []])
+    }),
     { arbitrary: { runs: 500 } }
   )
 
@@ -385,8 +381,9 @@ describe("a stored reason longer than the result reads", () => {
     `Category " ${Str.repeat(3000)("y")}" is not one of the 5 categories. Unit of measure " zz" is not one of EA, KG. Vendor 1 (${Str.repeat(3763)("v")}) has no unit cost. SKU "a" has spaces around it. Name " bb" has spaces around it. Tags " q" are not lower case, each once.`,
     `SKU "a" has spaces around it. First received " ${Str.repeat(3000)("B")}" is not a day on the calendar. ${Str.repeat(3783)("z")}. Category "c" is not one of them. Tags " d" are not lower case, each once. Active " e" is not true or false.`,
     `SKU "${Str.repeat(3000)("A")}" has spaces around it. Name " ${Str.repeat(3000)("B")}" has spaces around it. ${Str.repeat(3720)("z")}. Vendor 1 (Acme) has no unit cost.`
-  ])("whose cell reads as sentences, reads as the pairing did: %#", (stored) =>
-    Effect.gen(function* () {
+  ])(
+    "whose cell reads as sentences, reads as the pairing did: %#",
+    Effect.fnUntraced(function* (stored): Effect.fn.Return<void, S.SchemaError> {
       const read = yield* readReason(stored)
       expect(read).toBe(readAt(stored, pairing))
     })
@@ -399,26 +396,27 @@ describe("a stored reason longer than the result reads", () => {
     ` ${Str.repeat(fill)("z")}. Unit of measure "${unit}" is not one of the 5 categories. Category "${Str.repeat(category)(" y")}" is not one of EA. Tags "${tags}" are not lower case, each once. Name "${name}" has spaces around it.`
   it.effect.each([atTheCut(3816, "😀", 26, "😀", "(((")])(
     "cut where a character more of it would show past the cut, reads as the pairing did: %#",
-    (stored) =>
-      Effect.gen(function* () {
-        const read = yield* readReason(stored)
-        expect(read).toBe(readAt(stored, pairing))
-      })
+    Effect.fnUntraced(function* (stored): Effect.fn.Return<void, S.SchemaError> {
+      const read = yield* readReason(stored)
+      expect(read).toBe(readAt(stored, pairing))
+    })
   )
   it.effect.each([
     atTheCut(3724, "(((", 60, "(((", ""),
     atTheCut(3823, "y", 26, "y", " y"),
     atTheCut(3841, " y", 12, " y", "y"),
     `${Str.repeat(3807)("q")}. Unit of measure "😀" is not one of EA. Tags " ${Str.repeat(23)("y")}😀" are not lower case, each once. SKU "(((${Str.repeat(23)("😀")}" has spaces around it. Name " 😀" has spaces around it.`
-  ])("cut where it shows all the pairing showed, to the character, is read exactly: %#", (stored) =>
-    Effect.gen(function* () {
+  ])(
+    "cut where it shows all the pairing showed, to the character, is read exactly: %#",
+    Effect.fnUntraced(function* (stored): Effect.fn.Return<void, S.SchemaError> {
       const read = yield* readReason(stored)
       expect([read, read === readAt(stored, pairing)]).toEqual([readAt(stored, '"'), false])
     })
   )
 
-  it.effect("whose next cell starts with a space, is read exactly where the pairing ran the two cells into one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "whose next cell starts with a space, is read exactly where the pairing ran the two cells into one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const [sku, name] = [Str.repeat(3000)("a"), ` ${Str.repeat(3000)("b")}`]
       const stored = `SKU "${sku}" has spaces around it. Name "${name}" has spaces around it.`
       const read = yield* readReason(stored)
@@ -459,11 +457,10 @@ describe("a stored reason longer than the result reads", () => {
   it.effect.prop(
     "with no quoted value to shorten, is cut at its end to the length the result reads",
     [Arbitrary.schema(Unquoted)],
-    ([unquoted]) =>
-      Effect.gen(function* () {
-        const read = yield* readReason(Str.repeat(unquoted.times)(unquoted.character))
-        expect(read).toBe(`${copiesWithin(unquoted.character, maxReason - 1)}…`)
-      }),
+    Effect.fnUntraced(function* ([unquoted]): Effect.fn.Return<void, S.SchemaError> {
+      const read = yield* readReason(Str.repeat(unquoted.times)(unquoted.character))
+      expect(read).toBe(`${copiesWithin(unquoted.character, maxReason - 1)}…`)
+    }),
     { arbitrary: { runs: 50 } }
   )
 })

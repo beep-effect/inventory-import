@@ -26,7 +26,6 @@
   "apps/inventory/test/server/ReachableSources.test.ts": 1,
   "apps/inventory/test/server/RefusalLines.test.ts": 2,
   "apps/inventory/test/server/Rematch.slow.test.ts": 15,
-  "apps/inventory/test/server/RequestTelemetry.test.ts": 1,
   "apps/inventory/test/server/SignUp.slow.test.ts": 2,
   "apps/inventory/test/server/Spans.test.ts": 1,
   "apps/inventory/test/server/StagePassword.slow.test.ts": 4,
@@ -39,8 +38,5 @@
   "apps/inventory/test/server/WriteLimits.slow.test.ts": 9,
   "apps/inventory/test/stack/Stack.slow.test.ts": 1,
   "apps/inventory/test/web/modelTrace.test.ts": 1,
-  "apps/inventory/test/web/root.test.ts": 1,
-  "apps/inventory/test/web/session.test.ts": 28,
-  "apps/inventory/test/web/traceContext.test.ts": 1,
-  "apps/inventory/test/web/workspace.test.ts": 3
+  "apps/inventory/test/web/traceContext.test.ts": 1
 }

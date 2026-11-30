@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { exactExports, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -8,8 +9,9 @@ import { inTree, json, printed } from "./support/tree.ts"
 const manifest = (exports: Record<string, unknown>) => json({ name: "@inventory/ui", exports })
 
 describe("laws exports", () => {
-  it.effect("passes when every component and hook has one exact entry", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes when every component and hook has one exact entry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/foundation/ui-system/ui/package.json": manifest({
@@ -27,8 +29,9 @@ describe("laws exports", () => {
     })
   )
 
-  it.effect("names a wildcard, an entry with no file, and a file with no entry", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names a wildcard, an entry with no file, and a file with no entry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/foundation/ui-system/ui/package.json": manifest({

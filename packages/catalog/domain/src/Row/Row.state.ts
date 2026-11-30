@@ -5,7 +5,10 @@
  * @packageDocumentation
  */
 
+import { identity } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
@@ -69,25 +72,38 @@ export declare namespace Undecided {
   }
 }
 
+const decidedFields = {
+  status: S.tag("Decided"),
+  ...reached,
+  ...decision,
+  change: Change.pipe(S.annotateKey({ description: "The change of its import that recorded the decision" })),
+  under: Level,
+  below: S.String.pipe(S.annotateKey({ description: "Every decision below that one, sealed into one text" })),
+  belowSize: S.Int.pipe(S.annotateKey({ description: "How long `below` is" })),
+  undone: Undone
+}
+
 /**
  * **Details**
  *
  * It holds the decision under the current one in full, as `under`, and the ones below that sealed into one text, as
- * `below`.
+ * `below`, with that text's length as `belowSize`. The prover uses the number to decide when to cut the history.
+ * The codec fills in the length when reading a snapshot written before the field existed.
  *
  * @category models
  * @since 0.0.0
  */
 export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }>()(
-  S.Struct({
-    status: S.tag("Decided"),
-    ...reached,
-    ...decision,
-    change: Change.pipe(S.annotateKey({ description: "The change of its import that recorded the decision" })),
-    under: Level,
-    below: S.String.pipe(S.annotateKey({ description: "Every decision below that one, sealed into one text" })),
-    undone: Undone
-  }).annotate({ description: "A row that holds a decision" })
+  S.Struct({ ...decidedFields, belowSize: S.OptionFromOptionalKey(decidedFields.belowSize) }).pipe(
+    S.decodeTo(S.toType(S.Struct(decidedFields)), {
+      decode: SchemaGetter.transform((row) => ({
+        ...row,
+        belowSize: O.match(row.belowSize, { onNone: () => row.below.length, onSome: identity })
+      })),
+      encode: SchemaGetter.transform((row) => ({ ...row, belowSize: O.some(row.belowSize) }))
+    }),
+    S.annotate({ description: "A row that holds a decision" })
+  )
 ) {}
 /** `Decided` on the wire. */
 export declare namespace Decided {
@@ -103,6 +119,7 @@ export declare namespace Decided {
     readonly label: string
     readonly under: Level.Encoded
     readonly below: string
+    readonly belowSize?: number
     readonly undone: Undone.Encoded
   }
 }
@@ -185,6 +202,7 @@ export const onItsMatching = (decision: { readonly flags: string; readonly madeO
  *   label: "Keep",
  *   under: Level.noLevel,
  *   below: "",
+ *   belowSize: 0,
  *   undone: Undone.noUndo
  * })
  *
@@ -221,6 +239,7 @@ export const leavesAsItIs = (act: { readonly row: State; readonly flags: string;
  *   label: "Keep",
  *   under: Level.noLevel,
  *   below: "",
+ *   belowSize: 0,
  *   undone: Undone.noUndo
  * })
  * const untouched = RowState.Untouched.make({ undone: Undone.noUndo })
@@ -259,6 +278,7 @@ export const sawIt = (act: { readonly row: State; readonly command: { readonly s
  *   label: "Keep",
  *   under: Level.noLevel,
  *   below: "",
+ *   belowSize: 0,
  *   undone: Undone.noUndo
  * })
  *

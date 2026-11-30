@@ -32,7 +32,7 @@ describe("the page's registry", () => {
       vi.resetModules()
       const time = yield* testTime
       const api = yield* Effect.promise(() => import("../../src/web/lib/Api.runtime.ts"))
-      vi.doMock(import("../../src/web/lib/Api.runtime.ts"), () => ({
+      vi.doMock("../../src/web/lib/Api.runtime.ts", () => ({
         ...api,
         appLayer: Layer.merge(api.appLayer, time)
       }))
