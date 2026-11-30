@@ -48,8 +48,9 @@ layer(
     })
   )
 )("the API reference page", (it) => {
-  it.effect("is served with a policy that allows its own two scripts by hash and nothing else", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is served with a policy that allows its own two scripts by hash and nothing else",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const page = yield* send({ method: "GET", body: O.none(), actingAs: O.none(), headers: {}, path: "/api/v1/docs" })
       expect(page.status).toBe(200)
       expect(page.headers.get("content-type")).toContain("text/html")

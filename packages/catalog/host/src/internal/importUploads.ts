@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -16,6 +17,8 @@ import type * as SqlError from "effect/sql/SqlError"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
+import * as Meter from "@beep/observability/Meter"
+import * as Span from "@beep/observability/Span"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -30,6 +33,7 @@ import { abandonedAfterMinutes, maxChunkChars } from "@inventory/catalog-domain/
 import type { Member } from "@inventory/kernel/Member"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import { uploadPieceChars, uploadPieceDuration } from "../Upload.metrics.ts"
 import type { ImportReads } from "./importReads.ts"
 import { AbandonedBefore, Acting, UploadInsert } from "./importRows.ts"
 
@@ -68,6 +72,41 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
         ON CONFLICT (organizationId, actorId, requestKey) DO NOTHING`
   })
 
+  // What the span says: the sizes the browser announced, the upload's id once there is one, and `refused` for a file
+  // whose headings are too long to store. Never the file's name.
+  const beginSpan = <E, R>(
+    effect: Effect.Effect<Result.Result<ImportId, FileProblem>, E, R>,
+    _head: StagedHead,
+    _actor: Member,
+    _key: string,
+    counts: { readonly rowCount: number; readonly chunkCount: number }
+  ) =>
+    effect.pipe(
+      Span.before({ "upload.rows": counts.rowCount, "upload.chunks": counts.chunkCount }),
+      Span.after(Result.match({ onFailure: () => ({}), onSuccess: (id) => ({ "import.id": id }) })),
+      Span.outcome(Result.isFailure)
+    )
+  // One piece: which upload, which piece and how many rows; the body adds its size. `refused` for cells too long.
+  const chunkSpan = <E, R>(
+    effect: Effect.Effect<Result.Result<void, FileProblem>, E, R>,
+    upload: Upload,
+    _actor: Member,
+    seq: number,
+    rows: ReadonlyArray<StagedRow>
+  ) =>
+    effect.pipe(
+      Effect.orDie,
+      Span.before({ "import.id": upload.id, "upload.seq": seq, "upload.rows": rows.length }),
+      Span.outcome(Result.isFailure)
+    )
+  // The upload becoming an import: `finished`, or `gone` when another request finished or dropped it first.
+  const finishSpan = <E, R>(effect: Effect.Effect<boolean, E, R>, upload: Upload) =>
+    effect.pipe(
+      Span.before({ "import.id": upload.id }),
+      Span.after((finished) => ({ "import.result": finished ? "finished" : "gone" })),
+      Span.outcome((finished) => !finished)
+    )
+
   const beginUpload: ImportStoreShape["beginUpload"] = dual(
     4,
     Effect.fn("Imports.beginUpload")(function* (
@@ -100,7 +139,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
       // The upload this key started: the one just written, or the one an earlier begin with the same key wrote.
       const started = yield* findUploadByKey({ org, actor: actor.id, key: uploadKey }).pipe(Effect.orDie)
       return Result.succeed(started.id)
-    })
+    }, beginSpan)
   )
 
   const insertChunk = D1.statement({
@@ -128,14 +167,19 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
       rows: ReadonlyArray<StagedRow>
     ): Effect.fn.Return<Result.Result<void, FileProblem>, S.SchemaError | D1Error> {
       const json = yield* S.encodeEffect(RowsJson)(rows)
+      yield* Span.note({ "upload.chars": json.length })
+      yield* Meter.put(uploadPieceChars, {}, json.length)
       if (json.length > maxChunkChars) {
         return Result.fail(fileProblem.tooLong({ fileName: upload.fileName, part: "cells" }))
       }
+      const started = yield* Clock.currentTimeMillis
       yield* run(
         insertChunk({ org: actor.organizationId, actor: actor.id, id: upload.id, seq, rowCount: rows.length, rows })
       )
+      const stored = yield* Clock.currentTimeMillis
+      yield* Meter.put(uploadPieceDuration, {}, stored - started)
       return Result.succeed(undefined)
-    }, Effect.orDie)
+    }, chunkSpan)
   )
 
   const uploadChunks: ImportStoreShape["uploadChunks"] = dual(
@@ -227,7 +271,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
       ]).pipe(Effect.orDie)
       // The last statement returns the upload's id only when this batch was the one that finished it.
       return A.isReadonlyArrayNonEmpty(dropped)
-    })
+    }, finishSpan)
   )
 
   const discardUpload: ImportStoreShape["discardUpload"] = dual(

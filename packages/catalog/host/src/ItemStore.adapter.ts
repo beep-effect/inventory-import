@@ -28,6 +28,7 @@ import type * as Statement from "effect/sql/Statement"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
+import * as Span from "@beep/observability/Span"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
@@ -518,6 +519,8 @@ export const ItemStoreD1 = Layer.effect(
       ): Effect.fn.Return<ReadonlyArray<WordMatch>, S.SchemaError | SqlError.SqlError> {
         const words = searchWords(search)
         const checks = wordsToCheck(words)
+        // The counts only: a word a person typed is theirs, and stays out of the spans and the logs.
+        yield* Span.note({ "items.search.words": words.length })
         if (!A.isReadonlyArrayNonEmpty(checks)) return plan({ words, found: [] })
         const answers = yield* asTyped(
           AsTypedRequest.make({ org: organizationId, phrases: A.map(checks, phrase) }, { disableChecks: true })
@@ -525,13 +528,28 @@ export const ItemStoreD1 = Layer.effect(
         const found = A.filter(checks, (word) =>
           A.some(answers, (answer) => answer.found && answer.phrase === phrase(word))
         )
-        // The count only: a word a person typed is theirs, and stays out of the logs.
         const close = checks.length - found.length
+        yield* Span.note({ "items.search.close": close })
         if (close > 0)
           yield* Effect.logDebug(`Search: ${close} of ${checks.length} words read with one letter different`)
         return plan({ words, found })
       })
     )
+
+    // What the span says: how many filters and sorts, which page of what size, and what came back. Never a filter's
+    // value or a search word.
+    const pageSpan = <E, R>(effect: Effect.Effect<ItemPage, E, R>, query: ItemQuery) =>
+      effect.pipe(
+        Effect.orDie,
+        Span.before({
+          "items.filters": query.filters.length,
+          "items.sorts": query.sorting.length,
+          "items.page": query.page,
+          "items.per_page": query.perPage
+        }),
+        Span.after((found) => ({ "items.total": found.total, "db.response.returned_rows": found.data.length })),
+        Span.outcome()
+      )
 
     const page: ItemStoreShape["page"] = dual(
       2,
@@ -577,7 +595,7 @@ export const ItemStoreD1 = Layer.effect(
           { data: A.map(data, storedItem), total, pageCount: Math.ceil(total / self.perPage) },
           { disableChecks: true }
         )
-      }, Effect.orDie)
+      }, pageSpan)
     )
 
     const facets: ItemStoreShape["facets"] = Effect.fn("Items.facets")(function* (

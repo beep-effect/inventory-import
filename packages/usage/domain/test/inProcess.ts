@@ -22,10 +22,9 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { Actor } from "@inventory/usage-domain/Actor/Actor.context"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session, SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
-import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-import { EveryoneStillIn } from "./session.ts"
+import { AllowanceTodayAnyone } from "./session.ts"
 
 /** Both halves of the model's session, which a client here is given and so no longer needs. */
 type Halves = Session | RpcMiddleware.ForClient<Session>
@@ -52,9 +51,8 @@ export const sessionOf = (actor: Actor) =>
  */
 export const usageInMemory = Effect.clockWith((clock) =>
   Effect.succeed(
-    Usage.layer(AllowanceTodayLive).pipe(
-      Layer.provide(InMemory.make({ now: () => clock.currentTimeMillisUnsafe() }).layer),
-      Layer.provide(EveryoneStillIn)
+    Usage.layer(AllowanceTodayAnyone).pipe(
+      Layer.provide(InMemory.make({ now: () => clock.currentTimeMillisUnsafe() }).layer)
     )
   )
 )

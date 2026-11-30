@@ -526,6 +526,12 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: ["kernel", "library"],
     importedBy: everyone
   }),
+  metrics: Kind.make({
+    declares: "metric instruments, each once, and nothing else",
+    heldBy: ["domain", "host", "driver", "app", "library"],
+    importedBy: everyone,
+    exportedBy: ["domain"]
+  }),
   component: Kind.make({
     declares: "React components that are no screen",
     heldBy: ["review", "app", "library"],

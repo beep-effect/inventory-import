@@ -26,6 +26,7 @@ import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
+import { pageRuntime } from "@inventory/client/PageRuntime"
 import { failureOf, sayError } from "@inventory/client/SayError"
 import type { MemberId } from "@inventory/kernel/Ids"
 import { Role, hasRole } from "@inventory/kernel/Role"
@@ -105,7 +106,7 @@ type RoleChangeFailure = Effect.Error<ReturnType<AccessApiClient["people"]["setR
  * A role change, shown at once and put back, with the reason, if the server refuses (the last admin of an
  * organization cannot become a viewer). It writes an audit line, so the activity is asked again.
  */
-const sendRoleChange = Effect.fn("People.setRole")(function* (
+const sendRoleChange = Effect.fn("PeopleScreen.setRole")(function* (
   input: RoleChange
 ): Effect.fn.Return<Person, RoleChangeFailure, AtomRegistry.AtomRegistry | AccessClient> {
   const registry = yield* AtomRegistry.AtomRegistry
@@ -179,7 +180,13 @@ function AddPersonFields() {
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        void form.handleSubmit()
+        // TanStack checks the boxes, then hands what was typed to the form's own submit, which says its own failures;
+        // its Promise is taken in as an Effect on the page's runtime, and anything else that stops it is logged.
+        pageRuntime().runFork(
+          Effect.promise(() => form.handleSubmit()).pipe(
+            Effect.ignoreCause({ log: "Error", message: "Add a person's form stopped before it was sent" })
+          )
+        )
       }}
     >
       <form.AppForm>

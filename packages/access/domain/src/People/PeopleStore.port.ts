@@ -11,18 +11,19 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import type { Activity } from "@inventory/kernel/Activity"
-import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Activity } from "@inventory/kernel/Activity"
+import type { OrganizationId } from "@inventory/kernel/Ids"
+import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
-import type { Role } from "@inventory/kernel/Role"
+import { Role } from "@inventory/kernel/Role"
 
 import { $AccessDomainId } from "../internal/identity.ts"
-import type { AccessMemoryState } from "../internal/memory.ts"
-import { AccessMemoryRef, MemoryMembership } from "../internal/memory.ts"
-import { keepsAnAdmin } from "./LastAdmin.rules.ts"
+import { AccessMemoryRef, AccessMemoryState, MemoryMembership } from "../internal/memory.ts"
+import { AdminCandidate, keepsAnAdmin } from "./LastAdmin.rules.ts"
 import { Account } from "./values/Account.value.ts"
 import { AddWrite } from "./values/AddWrite.value.ts"
 import { RemoveWrite } from "./values/RemoveWrite.value.ts"
@@ -30,6 +31,55 @@ import { RoleWrite } from "./values/RoleWrite.value.ts"
 
 // Spans of this port are named `People.<method>`, in memory as on D1: the names the traces have always carried.
 const $I = $AccessDomainId.create("People/PeopleStore")
+
+/** The account, its new membership and the audit line written with it. */
+export class AddPersonWrite extends S.Opaque<AddPersonWrite, { readonly brand: unique symbol }>()(
+  S.Struct({ member: MemberId, account: Account, role: Role, audit: Activity.pipe(S.toType) }).pipe(
+    $I.annoteSchema("AddPersonWrite", { description: "The account and role to add with an audit line" })
+  )
+) {}
+
+/** An add write at the schema boundary. */
+export declare namespace AddPersonWrite {
+  export interface Encoded {
+    readonly member: MemberId.Encoded
+    readonly account: Account.Encoded
+    readonly role: Role.Encoded
+    readonly audit: Activity
+  }
+}
+
+/** The target and both roles, with the audit line to record if the role changes. */
+export class SetRoleWrite extends S.Opaque<SetRoleWrite, { readonly brand: unique symbol }>()(
+  S.Struct({ member: MemberId, role: Role, before: Role, audit: Activity.pipe(S.toType) }).pipe(
+    $I.annoteSchema("SetRoleWrite", { description: "The member's requested role, previous role, and audit line" })
+  )
+) {}
+
+/** A role write at the schema boundary. */
+export declare namespace SetRoleWrite {
+  export interface Encoded {
+    readonly member: MemberId.Encoded
+    readonly role: Role.Encoded
+    readonly before: Role.Encoded
+    readonly audit: Activity
+  }
+}
+
+/** The member to remove and the audit line to write with the removal. */
+export class RemovePersonWrite extends S.Opaque<RemovePersonWrite, { readonly brand: unique symbol }>()(
+  S.Struct({ member: MemberId, audit: Activity.pipe(S.toType) }).pipe(
+    $I.annoteSchema("RemovePersonWrite", { description: "The member to remove with an audit line" })
+  )
+) {}
+
+/** A removal write at the schema boundary. */
+export declare namespace RemovePersonWrite {
+  export interface Encoded {
+    readonly member: MemberId.Encoded
+    readonly audit: Activity
+  }
+}
 
 /**
  * What the people store does: read an organization's people, and add, change or remove one with its audit line.
@@ -47,24 +97,14 @@ export interface PeopleStoreShape {
   /** The account that signed up with this email, matched whatever its case (the email given is lower-cased). */
   readonly accountByEmail: (email: AccountEmail) => Effect.Effect<O.Option<Account>>
   /** Adds the account as `member` with `role`; the audit line is written only if the member is. */
-  readonly add: (write: {
-    readonly member: MemberId
-    readonly account: Account
-    readonly role: Role
-    readonly audit: Activity
-  }) => Effect.Effect<AddWrite>
+  readonly add: (write: AddPersonWrite) => Effect.Effect<AddWrite>
   /** Gives `member` the role, unless that would leave no admin; the audit line is written only if the role changed. */
-  readonly setRole: (write: {
-    readonly member: MemberId
-    readonly role: Role
-    readonly before: Role
-    readonly audit: Activity
-  }) => Effect.Effect<RoleWrite>
+  readonly setRole: (write: SetRoleWrite) => Effect.Effect<RoleWrite>
   /**
    * Removes `member`, unless that would leave no admin. The row stays (the audit trail and their imports point at
    * it); unlinking the account ends their access at once.
    */
-  readonly remove: (write: { readonly member: MemberId; readonly audit: Activity }) => Effect.Effect<RemoveWrite>
+  readonly remove: (write: RemovePersonWrite) => Effect.Effect<RemoveWrite>
 }
 
 /**
@@ -91,14 +131,17 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
         })
       }
       const inOrganization = (state: AccessMemoryState, organization: OrganizationId) =>
-        A.filter(state.memberships, (row) => !row.removed && row.member.organizationId === organization)
+        A.filter(state.memberships, (row) => MemoryMembership.isCurrentIn(row, organization))
       const candidates = (state: AccessMemoryState, organization: OrganizationId) =>
         A.map(
           A.filter(state.memberships, (row) => row.member.organizationId === organization),
-          (row) => ({ memberId: row.member.id, role: row.member.role, linked: O.isSome(row.userId) })
+          (row) => AdminCandidate.make({ memberId: row.member.id, role: row.member.role, linked: O.isSome(row.userId) })
         )
       const found = (state: AccessMemoryState, organization: OrganizationId, member: MemberId) =>
-        A.findFirst(inOrganization(state, organization), (row) => row.member.id === member)
+        A.findFirst(
+          state.memberships,
+          (row) => MemoryMembership.isCurrentIn(row, organization) && row.member.id === member
+        )
 
       const list: PeopleStoreShape["list"] = Effect.fn("People.list")(function* (
         organization: OrganizationId
@@ -124,8 +167,11 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
       const add: PeopleStoreShape["add"] = Effect.fn("People.add")(function* (write): Effect.fn.Return<AddWrite> {
         const organization = write.audit.organizationId
         return yield* Ref.modify(ref, (state): readonly [AddWrite, AccessMemoryState] => {
-          const mine = inOrganization(state, organization)
-          const existing = A.findFirst(mine, (row) => O.isSome(row.userId) && row.userId.value === write.account.userId)
+          const existing = A.findFirst(
+            state.memberships,
+            (row) =>
+              MemoryMembership.isCurrentIn(row, organization) && MemoryMembership.isLinkedTo(row, write.account.userId)
+          )
           if (O.isSome(existing)) {
             return [AddWrite.cases.alreadyMember.make({ existing: O.some(personOf(state, existing.value)) }), state]
           }
@@ -145,11 +191,11 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
             joinedAt: O.some(write.audit.createdAt),
             removed: false
           })
-          const next = {
+          const next = AccessMemoryState.make({
             ...state,
             memberships: A.append(state.memberships, row),
             lines: A.append(state.lines, write.audit)
-          }
+          })
           return [AddWrite.cases.added.make({ person: personOf(next, row) }), next]
         })
       })
@@ -165,16 +211,13 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
               next: O.some(write.role)
             })
             if (!allowed) return [RoleWrite.cases.lastAdmin.make({}), state]
-            const changed: MemoryMembership = {
-              ...row.value,
-              member: Member.make({ ...row.value.member, role: write.role })
-            }
-            const next = {
+            const changed = MemoryMembership.withRole(row.value, write.role)
+            const next = AccessMemoryState.make({
               ...state,
               memberships: A.map(state.memberships, (each) => (each === row.value ? changed : each)),
               // Asked for the role they have: nothing changed, so nothing is recorded.
               lines: write.before === write.role ? state.lines : A.append(state.lines, write.audit)
-            }
+            })
             return [RoleWrite.cases.changed.make({ person: personOf(next, changed) }), next]
           })
         }
@@ -191,14 +234,14 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
               next: O.none()
             })
             if (!allowed) return [RemoveWrite.cases.lastAdmin.make({}), state]
-            const gone: MemoryMembership = { ...row.value, userId: O.none(), removed: true }
+            const gone = MemoryMembership.retire(row.value)
             return [
               RemoveWrite.cases.removed.make({}),
-              {
+              AccessMemoryState.make({
                 ...state,
                 memberships: A.map(state.memberships, (each) => (each === row.value ? gone : each)),
                 lines: A.append(state.lines, write.audit)
-              }
+              })
             ]
           })
         }

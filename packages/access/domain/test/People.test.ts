@@ -6,41 +6,68 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertDefined, assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import type { NoSuchElementError } from "effect/Cause"
+import * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as TestClock from "effect/testing/TestClock"
 
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
-import type { Person } from "@inventory/access-contract/People/values/Person.value"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
+import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { AccessMemoryRef, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { addPerson, changeRole, listPeople, removePerson } from "@inventory/access-domain/People/People.handler"
-import type { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
-import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import { actorOf } from "@inventory/access-domain/Session/Session.handler"
-import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
+import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
+import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
+import { Account } from "@inventory/access-domain/People/values/Account.value"
+import { AddWrite } from "@inventory/access-domain/People/values/AddWrite.value"
+import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.value"
+import { RoleWrite } from "@inventory/access-domain/People/values/RoleWrite.value"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { actorOf, sessionState } from "@inventory/access-domain/Session/Session.handler"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import type { CurrentActor } from "@inventory/kernel/Actor"
-import { OrganizationId, UserId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
+import { Member } from "@inventory/kernel/Member"
+import type { Role } from "@inventory/kernel/Role"
+import { DisplayName } from "@inventory/kernel/Text"
 
-import { as, dana, elena, marcus, priya, seed } from "./support.ts"
+import {
+  as,
+  dana,
+  danaAccount,
+  danaAtSupply,
+  elena,
+  elenaAccount,
+  marcus,
+  marcusAccount,
+  priya,
+  samAccount,
+  seed,
+  signedIn
+} from "./support.ts"
 
 const App = Layer.mergeAll(accessMemory(seed), SecureRandom.layerWebCrypto)
+const updatedMarcus = { ...marcusAccount, name: DisplayName.make("Marcus A. Oyelaran") }
+const renamedAccount = {
+  ...seed,
+  accounts: A.map(seed.accounts, (account) => (account.userId === updatedMarcus.userId ? updatedMarcus : account))
+}
 const add: {
   (
-    role: "viewer" | "editor" | "admin"
+    role: Role
   ): (
     email: string
   ) => Effect.Effect<
@@ -50,7 +77,7 @@ const add: {
   >
   (
     email: string,
-    role: "viewer" | "editor" | "admin"
+    role: Role
   ): Effect.Effect<
     Result.Result<Person, AddPersonProblem>,
     Forbidden | S.SchemaError,
@@ -60,7 +87,7 @@ const add: {
   2,
   (
     email: string,
-    role: "viewer" | "editor" | "admin"
+    role: Role
   ): Effect.Effect<
     Result.Result<Person, AddPersonProblem>,
     Forbidden | S.SchemaError,
@@ -95,26 +122,52 @@ const reads: {
 const lines = Effect.map(recentActivity(), (found) => A.map(found, (line) => `${line.action}: ${line.detail}`))
 
 describe("people", () => {
-  layer(App)("adding", (it) => {
+  layer(Layer.mergeAll(accessMemory(renamedAccount), SecureRandom.layerWebCrypto))("adding", (it) => {
     it.effect(
       "everyone sees the list; only an admin adds, and an add is one audit line",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        S.SchemaError | Forbidden | NoSuchElementError | AddPersonProblem | Result.Result<Person, AddPersonProblem>,
+        | S.SchemaError
+        | Forbidden
+        | Cause.NoSuchElementError
+        | AddPersonProblem
+        | Result.Result<Person, AddPersonProblem>,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const seen = yield* listPeople().pipe(as(priya))
-        expect(A.map(seen, (person) => [person.name, person.role, person.email])).toEqual([
-          ["Dana Whitfield", "admin", O.some("dana@example-works.test")],
-          ["Marcus Oyelaran", "editor", O.some("marcus@example-works.test")],
-          ["Priya Raman", "viewer", O.none()]
+        expect(A.map(seen, ({ memberId, name, role }) => [memberId, name, role])).toEqual([
+          [dana.member.id, "Dana Whitfield", "admin"],
+          [marcus.member.id, "Marcus A. Oyelaran", "editor"],
+          [priya.member.id, "Priya Raman", "viewer"]
         ])
+        const [admin, editor, viewer] = seen
+        assertDefined(admin)
+        assertDefined(editor)
+        assertDefined(viewer)
+        assertSome(admin.email, danaAccount.email)
+        assertSome(editor.email, marcusAccount.email)
+        assertNone(viewer.email)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(priya)), Forbidden)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(marcus)), Forbidden)
 
+        const now = DateTime.makeUnsafe("2026-02-03T04:05:06.000Z")
+        yield* now.pipe(DateTime.toEpochMillis, TestClock.setTime)
         // Typed with spaces and capitals, found whatever the case the account was made with.
         const sam = yield* add("  SAM@example.TEST ", "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
-        expect([sam.name, sam.role, sam.email]).toEqual(["Sam Okafor", "editor", O.some("Sam@Example.test")])
+        expect([sam.name, sam.role]).toEqual(["Sam Okafor", "editor"])
+        assertSome(sam.email, samAccount.email)
+        assertSome(sam.joinedAt, now)
+        const people = yield* listPeople().pipe(as(dana))
+        assertSome(
+          A.findFirst(people, (person) => person.memberId === sam.memberId),
+          sam
+        )
+        const audit = yield* recentActivity().pipe(as(dana))
+        const line = audit[0]
+        assertDefined(line)
+        expect(line.actorName).toBe("Dana Whitfield")
+        expect(line.createdAt).toEqual(now)
+
         // A second press is the same add: the person comes back and nothing more is written.
         const again = yield* add("sam@example.test", "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
         expect(again).toEqual(sam)
@@ -145,18 +198,105 @@ describe("people", () => {
     )
   })
 
+  layer(App)("adding an account from another organization", (it) => {
+    it.effect(
+      "links the account to a distinct membership and opens each chosen organization",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Forbidden | NotSignedIn | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError,
+        MemberDirectory | PeopleStore | SecureRandom.SecureRandom
+      > {
+        const added = yield* add(elenaAccount.email, "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
+        const works = yield* actorOf(O.some(signedIn({ ...elenaAccount, active: dana.member.organizationId })))
+        const supply = yield* actorOf(O.some(signedIn({ ...elenaAccount, active: elena.member.organizationId })))
+        expect(added.memberId).not.toBe(elena.member.id)
+        expect([works.id, works.organizationId, works.role]).toEqual([
+          added.memberId,
+          dana.member.organizationId,
+          "editor"
+        ])
+        expect(supply).toEqual(elena.member)
+      })
+    )
+  })
+
+  layer(App)("a conflicting viewer add", (it) => {
+    it.effect(
+      "names the existing viewer role and leaves one membership and one audit line",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Forbidden | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError,
+        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+      > {
+        const sam = yield* add("sam@example.test", "viewer").pipe(as(dana), Effect.flatMap(Effect.fromResult))
+        const other = yield* add("sam@example.test", "editor").pipe(as(dana))
+        assertFailure(
+          other,
+          AddPersonProblem.make({
+            kind: "alreadyMember",
+            problem: "Sam Okafor is already in Example Works (test) as a viewer.",
+            todo: "Change their role in the list instead."
+          })
+        )
+        const people = yield* listPeople().pipe(as(dana))
+        expect(A.filter(people, (person) => O.contains(person.email, samAccount.email))).toEqual([sam])
+        yield* reads(lines.pipe(as(dana)), ["Added a person: Sam Okafor as viewer"])
+      })
+    )
+  })
+
+  layer(App)("changing roles", (it) => {
+    it.effect(
+      "refuses editors and viewers and preserves the target role and audit trail",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Person | Cause.NoSuchElementError,
+        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+      > {
+        const change = changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) })
+        yield* refusedAs(change.pipe(as(marcus)), Forbidden)
+        yield* refusedAs(change.pipe(as(priya)), Forbidden)
+        const people = yield* listPeople().pipe(as(dana))
+        assertSome(
+          O.map(
+            A.findFirst(people, (person) => person.memberId === marcus.member.id),
+            (person) => person.role
+          ),
+          "editor"
+        )
+        yield* reads(lines.pipe(as(dana)), [])
+      })
+    )
+  })
+
   layer(App)("the last admin", (it) => {
     it.effect(
       "cannot be demoted or removed; with a second admin the first steps down",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        void | NoSuchElementError | Forbidden | LastAdmin | PersonNotFound | Person | Member,
-        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+        void | Cause.NoSuchElementError | Forbidden | LastAdmin | PersonNotFound | Person | Member,
+        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom | AccessMemoryRef
       > {
-        const role = (role: "viewer" | "editor" | "admin") => ChangeRole.make({ role })
+        const role = (role: Role) => ChangeRole.make({ role })
         const self = dana.member.id
-        yield* refusedAs(changeRole({ member: self, command: role("editor") }).pipe(as(dana)), LastAdmin)
-        yield* refusedAs(removePerson(self).pipe(as(dana)), LastAdmin)
+        const refusal = LastAdmin.make({
+          reason: "Dana Whitfield is the only admin of Example Works (test). Make someone else an admin first."
+        })
+        const danaRole = listPeople().pipe(
+          as(dana),
+          Effect.map((people) =>
+            O.map(
+              A.findFirst(people, (person) => person.memberId === self),
+              (person) => person.role
+            )
+          )
+        )
+        yield* reads(changeRole({ member: self, command: role("editor") }).pipe(as(dana), Effect.flip), refusal)
+        const roleAfterDemotion = yield* danaRole
+        assertSome(roleAfterDemotion, "admin")
+        yield* reads(removePerson(self).pipe(as(dana), Effect.flip), refusal)
+        const roleAfterRemoval = yield* danaRole
+        assertSome(roleAfterRemoval, "admin")
         // A refused change writes no audit line.
         yield* reads(lines.pipe(as(dana)), [])
         // Asked for the role they have, nothing changes and nothing is recorded.
@@ -179,13 +319,51 @@ describe("people", () => {
         const left = yield* listPeople().pipe(as(marcus))
         expect(A.map(left, (person) => person.name)).toEqual(["Marcus Oyelaran", "Priya Raman"])
         // Removed: their account no longer opens this organization, and they cannot be removed twice.
-        const user = SignedInUser.make({
-          userId: UserId.make("usr_dana"),
-          email: AccountEmail.make("dana@example-works.test"),
-          active: O.some(OrganizationId.make("org_prairie"))
-        })
-        const refused = yield* O.some(user).pipe(actorOf, Effect.flip)
+        const user = O.some(signedIn({ ...danaAccount, active: dana.member.organizationId }))
+        const refused = yield* user.pipe(actorOf, Effect.flip)
         expect(refused.reason).toBe("You are no longer a member of that organization.")
+        const request = yield* Effect.sync(() => expect.unreachable("a removed member cannot act")).pipe(
+          as(dana),
+          Effect.flip
+        )
+        assertTrue(Cause.isNoSuchElementError(request))
+
+        const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
+        const choices = [{ id: "org_northline", name: "Sample Supply Co. (test)" }]
+        const removedSession = yield* sessionState({ user, features })
+        expect(removedSession).toEqual({
+          status: "no-organization",
+          email: danaAccount.email,
+          organizations: choices,
+          features
+        })
+        const surviving = O.some(signedIn({ ...danaAccount, active: danaAtSupply.member.organizationId }))
+        const remainingSession = yield* sessionState({ user: surviving, features })
+        expect(remainingSession).toEqual({
+          status: "ready",
+          actor: danaAtSupply.member,
+          email: danaAccount.email,
+          organizations: choices,
+          features
+        })
+
+        const ref = yield* AccessMemoryRef
+        const state = yield* Ref.get(ref)
+        const retired = A.findFirst(state.memberships, (row) => row.member.id === self)
+        assertSome(
+          retired,
+          MemoryMembership.make({
+            ...dana,
+            member: Member.make({ ...dana.member, role: "editor" }),
+            removed: true,
+            userId: O.none()
+          })
+        )
+        const directory = yield* MemberDirectory
+        const historicalMember = yield* directory.byId(self)
+        const currentMember = yield* directory.stillIn(dana.member)
+        assertSome(historicalMember, retired.value.member)
+        assertNone(currentMember)
         yield* refusedAs(removePerson(self).pipe(as(marcus)), PersonNotFound)
         yield* reads(lines.pipe(as(marcus)), [
           "Removed a person: Dana Whitfield (editor)",
@@ -193,6 +371,159 @@ describe("people", () => {
           "Changed a role: Dana Whitfield: admin to editor",
           "Changed a role: Marcus Oyelaran: editor to admin"
         ])
+      })
+    )
+  })
+
+  layer(App)("a former member rejoins", (it) => {
+    it.effect(
+      "creates a new sign-in membership and preserves the retired one",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof removePerson>>
+        | NotSignedIn
+        | S.SchemaError
+        | AddPersonProblem
+        | Cause.NoSuchElementError,
+        AccessMemoryRef | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+      > {
+        yield* removePerson(marcus.member.id).pipe(as(dana))
+        const added = yield* add(marcusAccount.email, "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
+        expect(added.memberId).not.toBe(marcus.member.id)
+
+        const ref = yield* AccessMemoryRef
+        const state = yield* Ref.get(ref)
+        assertSome(
+          A.findFirst(state.memberships, (row) => row.member.id === marcus.member.id),
+          MemoryMembership.make({ ...marcus, removed: true, userId: O.none() })
+        )
+        const actor = yield* actorOf(O.some(signedIn({ ...marcusAccount, active: dana.member.organizationId })))
+        expect(actor.id).toBe(added.memberId)
+        yield* reads(lines.pipe(as(dana)), [
+          "Added a person: Marcus Oyelaran as editor",
+          "Removed a person: Marcus Oyelaran (editor)"
+        ])
+      })
+    )
+  })
+
+  layer(App)("writes across organizations", (it) => {
+    it.effect(
+      "refuses both writes and keeps the other organization's viewer and both audit trails intact",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Person | void | Cause.NoSuchElementError,
+        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+      > {
+        const member = danaAtSupply.member.id
+        const missing = PersonNotFound.make({ reason: "That person is not a member of your organization." })
+        yield* changeRole({ member, command: ChangeRole.make({ role: "editor" }) }).pipe(
+          as(dana),
+          Effect.flip,
+          reads(missing)
+        )
+        yield* removePerson(member).pipe(as(dana), Effect.flip, reads(missing))
+        const people = yield* listPeople().pipe(as(elena))
+        assertSome(
+          O.map(
+            A.findFirst(people, (person) => person.memberId === member),
+            (person) => person.role
+          ),
+          "viewer"
+        )
+        yield* reads(lines.pipe(as(dana)), [])
+        yield* reads(lines.pipe(as(elena)), [])
+      })
+    )
+  })
+
+  layer(App)("removing one of two admins", (it) => {
+    it.effect(
+      "lets one linked admin leave while another remains and records one removal",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Forbidden | PersonNotFound | LastAdmin | Cause.NoSuchElementError,
+        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+      > {
+        yield* changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) }).pipe(as(dana))
+        expect(MemoryMembership.withRole(marcus, "admin")).toEqual({
+          ...marcus,
+          member: { ...marcus.member, role: "admin" }
+        })
+        yield* removePerson(dana.member.id).pipe(as(dana))
+        const people = yield* listPeople().pipe(as(marcus))
+        assertNone(A.findFirst(people, (person) => person.memberId === dana.member.id))
+        assertSome(
+          O.map(
+            A.findFirst(people, (person) => person.memberId === marcus.member.id),
+            (person) => person.role
+          ),
+          "admin"
+        )
+        yield* reads(lines.pipe(as(marcus)), [
+          "Removed a person: Dana Whitfield (admin)",
+          "Changed a role: Marcus Oyelaran: editor to admin"
+        ])
+      })
+    )
+  })
+
+  const person = Person.make({
+    memberId: marcus.member.id,
+    name: marcus.member.name,
+    role: marcus.member.role,
+    email: O.none(),
+    joinedAt: marcus.joinedAt
+  })
+  const racedStore = Layer.sync(PeopleStore, () => {
+    const list: PeopleStoreShape["list"] = Effect.fn("TestPeopleStore.list")(() => Effect.succeed([person]))
+    const find: PeopleStoreShape["find"] = Effect.fn("TestPeopleStore.find")(() => Effect.succeedSome(person))
+    const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("TestPeopleStore.accountByEmail")(() =>
+      Effect.succeed(Account.makeOption({ userId: samAccount.userId, name: samAccount.name }))
+    )
+    const add: PeopleStoreShape["add"] = Effect.fn("TestPeopleStore.add")(() =>
+      Effect.succeed(AddWrite.cases.alreadyMember.make({ existing: O.none() }))
+    )
+    const setRole: PeopleStoreShape["setRole"] = Effect.fn("TestPeopleStore.setRole")(() =>
+      Effect.succeed(RoleWrite.cases.missing.make({}))
+    )
+    const remove: PeopleStoreShape["remove"] = Effect.fn("TestPeopleStore.remove")(() =>
+      Effect.succeed(RemoveWrite.cases.missing.make({}))
+    )
+    return PeopleStore.of({ list, find, accountByEmail, add, setRole, remove })
+  }).pipe(Layer.provideMerge(App))
+
+  layer(racedStore)("writes that race with membership changes", (it) => {
+    const missing = PersonNotFound.make({ reason: "That person is not a member of your organization." })
+
+    it.effect("refuses a role change when the member disappears after the read", () =>
+      changeRole({ member: person.memberId, command: ChangeRole.make({ role: "admin" }) }).pipe(
+        as(dana),
+        Effect.flip,
+        reads(missing)
+      )
+    )
+
+    it.effect("refuses removal when the member disappears after the read", () =>
+      removePerson(person.memberId).pipe(as(dana), Effect.flip, reads(missing))
+    )
+
+    it.effect(
+      "gives a conflict without a role when the existing membership cannot be read back",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Forbidden | S.SchemaError | Cause.NoSuchElementError,
+        MemberDirectory | PeopleStore | SecureRandom.SecureRandom
+      > {
+        const result = yield* add("sam@example.test", "editor").pipe(as(dana))
+        assertFailure(
+          result,
+          AddPersonProblem.make({
+            kind: "alreadyMember",
+            problem: "Sam Okafor is already in Example Works (test).",
+            todo: "Change their role in the list instead."
+          })
+        )
       })
     )
   })

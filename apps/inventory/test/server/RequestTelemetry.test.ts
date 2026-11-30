@@ -1,19 +1,27 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Scheduler from "effect/Scheduler"
+import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
+import * as UrlParams from "effect/http/UrlParams"
 import * as TestClock from "effect/testing/TestClock"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
@@ -55,30 +63,34 @@ type Exported = { readonly spans: ReadonlyArray<string>; readonly ended: number;
 
 /** A `fetch` built as the Worker's, with `collector` per request, and what it handed to `waitUntil`. */
 const serving = (collector: O.Option<(scope: Scope.Scope) => Effect.Effect<Tracer.Tracer>>) =>
-  Effect.acquireRelease(
-    Effect.sync(() => {
-      const pending: Array<Fiber.Fiber<void>> = []
-      const served = toTracedServe({
-        app,
-        telemetry: RequestTelemetry.layer.pipe(
-          Layer.provide(
-            Layer.succeed(
-              Collector,
-              O.map(
-                collector,
-                (make) => (scope: Scope.Scope) =>
-                  Effect.map(make(scope), (tracer) => ({ tracer, context: Context.empty() }))
+  Effect.contextWith((context: Context.Context<never>) => {
+    const time = context.pipe(Context.pick(Clock.Clock, Scheduler.Scheduler), Layer.succeedContext)
+    return Effect.acquireRelease(
+      Effect.sync(() => {
+        const pending: Array<Fiber.Fiber<void>> = []
+        const served = toTracedServe({
+          app: Layer.merge(app, time),
+          telemetry: RequestTelemetry.layer.pipe(
+            Layer.provide(
+              Layer.succeed(
+                Collector,
+                O.map(
+                  collector,
+                  (make) => (scope: Scope.Scope) =>
+                    Effect.map(make(scope), (tracer) => ({ tracer, context: Context.empty() }))
+                )
               )
-            )
+            ),
+            Layer.provide(settingsLayer(testSettings)),
+            Layer.merge(time)
           ),
-          Layer.provide(settingsLayer(testSettings))
-        ),
-        afterAnswer: afterAnswerInto(pending)
-      })
-      return { ...served, pending }
-    }),
-    (served) => served.dispose
-  )
+          afterAnswer: afterAnswerInto(pending)
+        })
+        return { ...served, pending }
+      }),
+      (served) => served.dispose
+    )
+  })
 
 it.live(
   "gives each request its own exporters, and closes them after the answer, once its spans have ended",
@@ -129,9 +141,9 @@ it.live(
     expect(exports.length).toBe(3)
     // The first span of each is its request's own server span ("GET"), then the middleware and the handler.
     expect(A.map(exports, (one) => A.take(one.spans, 3))).toEqual([
-      ["GET", "SameOrigin", "Identity"],
-      ["GET", "SameOrigin", "Identity"],
-      ["GET", "SameOrigin", "Identity"]
+      ["GET", "SameOrigin.check", "Identity.provide"],
+      ["GET", "SameOrigin.check", "Identity.provide"],
+      ["GET", "SameOrigin.check", "Identity.provide"]
     ])
     expect(exports[0]?.spans).toContain("identity.me")
     expect(exports[1]?.spans).toContain("Activities.recent")
@@ -193,4 +205,86 @@ it.effect(
     expect(done.pollUnsafe()).toBeDefined()
     yield* Fiber.join(done)
   })
+)
+
+it.effect(
+  "waitUntil stops waiting at four seconds even when a finalizer cannot be interrupted",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const started = yield* Deferred.make<void>()
+    const release = yield* Deferred.make<void>()
+    yield* Effect.addFinalizer(() => Deferred.succeed(release, undefined))
+    const served = yield* serving(
+      O.some((scope) =>
+        Scope.addFinalizer(
+          scope,
+          Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(release)))
+        ).pipe(Effect.as(Tracer.nativeTracer))
+      )
+    )
+    const response = yield* served.serve(new Request(`${testOrigin}/api/v1/identity/me`))
+    expect(response.status).toBe(200)
+    yield* Deferred.await(started)
+    yield* TestClock.adjust("3 seconds")
+    const before = A.map(served.pending, (fiber) => fiber.pollUnsafe())
+    yield* TestClock.adjust("1 second")
+    const atDeadline = A.map(served.pending, (fiber) =>
+      O.fromUndefinedOr(fiber.pollUnsafe()).pipe(O.exists(Exit.isSuccess))
+    )
+    yield* Deferred.succeed(release, undefined)
+    yield* settled(served.pending)
+    expect(before).toEqual([undefined])
+    expect(atDeadline).toEqual([true])
+  }, Effect.scoped)
+)
+
+// What a person types into the Items search or a filter is theirs (Benjamin, 2026-11-29): the request's own span
+// would carry the query string, so those two parameters are redacted there (RichSpans.slow.test.ts reads our own).
+it.live(
+  "a search leaves its words, and a filter its value, in no span attribute",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+    const spans: Array<Tracer.NativeSpan> = []
+    const served = yield* serving(
+      O.some(() =>
+        Effect.succeed(
+          Tracer.make({
+            span: (options) => {
+              const span = new Tracer.NativeSpan(options)
+              spans.push(span)
+              return span
+            }
+          })
+        )
+      )
+    )
+    const query = yield* S.encodeEffect(ItemQueryParams)(
+      ItemQueryParams.make({
+        page: 1,
+        perPage: 20,
+        sort: [],
+        filters: [{ id: "name", value: "flangewort", variant: "text", operator: "iLike" }],
+        joinOperator: "and",
+        search: "steel bracket"
+      })
+    )
+    const address = `${testOrigin}/api/v1/items/page?${UrlParams.toString(UrlParams.fromInput(query))}`
+    const answer = yield* served.serve(new Request(address))
+    expect(answer.status).toBe(200)
+    yield* settled(served.pending)
+    const requestSpan = O.match(
+      A.findFirst(spans, (span) => span.name === "GET"),
+      { onNone: () => ({}), onSome: (span) => R.fromEntries(span.attributes) }
+    )
+    // Every attribute of every span of the request, as text: none holds a word of the search or the filter.
+    const said = A.flatMap(spans, (span) =>
+      A.map(A.fromIterable(span.attributes), ([key, value]) => `${span.name} ${key}=${String(value)}`)
+    )
+    expect(
+      A.filter(said, (line) => A.some(["steel", "bracket", "flangewort"], (word) => Str.includes(word)(line)))
+    ).toEqual([])
+    // The request's own span keeps the parameters' names, so a reader sees a search was made.
+    expect(requestSpan).toMatchObject({
+      "url.query": expect.stringContaining("search=REDACTED"),
+      "url.full": expect.stringContaining("filters=REDACTED")
+    })
+  }, Effect.scoped)
 )

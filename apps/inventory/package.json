@@ -38,6 +38,7 @@
     "@beep/better-auth": "workspace:*",
     "@beep/csv": "workspace:*",
     "@beep/d1": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@beep/openrouter": "workspace:*",
     "@beep/schema": "workspace:*",
     "@dnd-kit/core": "catalog:",

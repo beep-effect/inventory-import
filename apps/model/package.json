@@ -11,6 +11,7 @@
     "./HostedModel": "./src/HostedModel.schema.ts",
     "./Models": "./src/Models.host.ts",
     "./ModelRoutes": "./src/Model.route.ts",
+    "./TraceSampling": "./src/TraceSampling.config.ts",
     "./Session": "./src/Session.layer.ts",
     "./UsageHost": "./src/Usage.host.ts",
     "./CatalogHost": "./src/Catalog.host.ts"
@@ -27,6 +28,7 @@
     "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
     "@beep/better-auth": "workspace:*",
     "@beep/d1": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
     "@inventory/access-domain": "workspace:*",

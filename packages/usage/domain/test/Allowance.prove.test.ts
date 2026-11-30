@@ -21,8 +21,8 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 
 /** How a rule stands after its proof, in the report's own words. Only "proved" is a proof for every state and input. */
-const standingOf = (verdict: Prove.Verdict): string =>
-  Match.valueTags(verdict, {
+const standingOf = Match.type<Prove.Verdict>().pipe(
+  Match.tagsExhaustive({
     Proved: () => "proved",
     Bounded: () => "proved for short lists only",
     Violated: () => "violated",
@@ -31,6 +31,7 @@ const standingOf = (verdict: Prove.Verdict): string =>
     NotTranslated: () => "not read",
     Unknown: () => "not decided"
   })
+)
 
 layer(NodeServices.layer)("Allowance", (it) => {
   it.effect(

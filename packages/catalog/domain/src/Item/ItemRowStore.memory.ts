@@ -19,9 +19,11 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Tuple from "effect/Tuple"
 
 import type { ItemRowStoreShape } from "./ItemRowStore.port.ts"
 import { ItemRowStore } from "./ItemRowStore.port.ts"
+import type { Version } from "./ItemText.schema.ts"
 import type { ItemInstance } from "./values/ItemInstance.value.ts"
 import { ItemRow } from "./values/ItemRow.value.ts"
 import { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
@@ -115,6 +117,42 @@ export const writeOnce: {
 })
 
 /**
+ * The version each of `items` is on in one organization, read from the rows as the D1 store's `SELECT` reads them:
+ * an item with no row of that organization is left out.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const versionsIn: {
+  (
+    organizationId: string,
+    items: ReadonlyArray<ItemInstance>
+  ): (state: ItemRowsState) => HashMap.HashMap<ItemInstance, Version>
+  (
+    state: ItemRowsState,
+    organizationId: string,
+    items: ReadonlyArray<ItemInstance>
+  ): HashMap.HashMap<ItemInstance, Version>
+} = dual(
+  3,
+  (
+    state: ItemRowsState,
+    organizationId: string,
+    items: ReadonlyArray<ItemInstance>
+  ): HashMap.HashMap<ItemInstance, Version> =>
+    HashMap.fromIterable(
+      A.getSomes(
+        A.map(items, (item) =>
+          O.map(
+            O.filter(HashMap.get(state.rows, item), (row) => row.organizationId === organizationId),
+            (row) => Tuple.make(item, row.version)
+          )
+        )
+      )
+    )
+)
+
+/**
  * What `ItemRowsMemory` holds: the state the twin keeps, as one `Ref`.
  *
  * @category services
@@ -159,7 +197,17 @@ export const ItemRowStoreMemory: Layer.Layer<ItemRowStore, never, ItemRowsMemory
     ): Effect.fn.Return<void> {
       yield* Ref.update(ref, (state) => A.reduce(writes, state, writeOnce))
     })
-    return ItemRowStore.of({ write })
+    const versions: ItemRowStoreShape["versions"] = dual(
+      2,
+      Effect.fnUntraced(function* (
+        self: ReadonlyArray<ItemInstance>,
+        organizationId: string
+      ): Effect.fn.Return<HashMap.HashMap<ItemInstance, Version>> {
+        const state = yield* Ref.get(ref)
+        return versionsIn(state, organizationId, self)
+      })
+    )
+    return ItemRowStore.of({ write, versions })
   })
 )
 

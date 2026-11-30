@@ -20,8 +20,8 @@ import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ConfirmPlanStoreShape } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
-import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/ConfirmReplacement.value"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
+import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -71,7 +71,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
           ORDER BY position`
       })
     const readRows = readPieces("rows", PlannedRow)
-    const readReplacements = readPieces("replacements", ConfirmReplacement)
+    const readReplacements = readPieces("replacements", StagedReplacement)
 
     const seal = D1.statement({
       Request: PlanHeader,
@@ -125,11 +125,11 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
     }): Effect.fn.Return<StagedConfirmPlan, D1Error | S.SchemaError> {
       const key = PlanKey.make({ organizationId, commandId })
       const rows = yield* jsonPieces(plan.rows, { of: PlannedRow, most: 500 })
-      const compared = yield* jsonPieces(replacements, { of: ConfirmReplacement, most: 500 })
+      const compared = yield* jsonPieces(replacements, { of: StagedReplacement, most: 500 })
       const stagedAt = yield* Clock.currentTimeMillis
       yield* batch([
         ...writePieces(key, "rows", PlannedRow, rows),
-        ...writePieces(key, "replacements", ConfirmReplacement, compared),
+        ...writePieces(key, "replacements", StagedReplacement, compared),
         seal(PlanHeader.make({ ...key, importId: plan.draft, stagedAt, seen, shown, planAt, digest }))
       ])
       const saved = yield* get(key)

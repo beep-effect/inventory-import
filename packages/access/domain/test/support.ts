@@ -11,9 +11,10 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import type { AccessSeed } from "@inventory/access-domain/Access.memory"
+import type { AccessSeedInput } from "@inventory/access-domain/Access.memory"
 import { MemoryMembership } from "@inventory/access-domain/Access.memory"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -68,27 +69,44 @@ export const priya = membership("mem_priya", "Priya Raman", "viewer", works, O.n
 export const elena = membership("mem_elena", "Elena Sokolova", "admin", supply, O.some("usr_elena"))
 export const danaAtSupply = membership("mem_dana_northline", "Dana Whitfield", "viewer", supply, O.some("usr_dana"))
 
-type Account = { readonly userId: UserId; readonly name: string; readonly email: AccountEmail }
+type Account = NonNullable<AccessSeedInput.Encoded["accounts"]>[number]
 
-const account: {
-  (name: string, email: string): (userId: string) => Account
-  (userId: string, name: string, email: string): Account
-} = dual(3, (userId: string, name: string, email: string): Account => ({
-  userId: UserId.make(userId),
-  name,
-  email: AccountEmail.make(email)
-}))
+const account = (input: Account) => ({
+  ...input,
+  userId: UserId.make(input.userId),
+  email: AccountEmail.make(input.email)
+})
+
+export const danaAccount = account({ userId: "usr_dana", name: "Dana Whitfield", email: "dana@example-works.test" })
+export const marcusAccount = account({
+  userId: "usr_marcus",
+  name: "Marcus Oyelaran",
+  email: "marcus@example-works.test"
+})
+export const elenaAccount = account({ userId: "usr_elena", name: "Elena Sokolova", email: "elena@sample-supply.test" })
+export const samAccount = account({ userId: "usr_sam", name: "Sam Okafor", email: "Sam@Example.test" })
 
 export const seed = {
   accounts: [
-    account("usr_dana", "Dana Whitfield", "dana@example-works.test"),
-    account("usr_marcus", "Marcus Oyelaran", "marcus@example-works.test"),
-    account("usr_elena", "Elena Sokolova", "elena@sample-supply.test"),
+    danaAccount,
+    marcusAccount,
+    elenaAccount,
     // Signed up with capitals, and in no organization yet.
-    account("usr_sam", "Sam Okafor", "Sam@Example.test")
+    samAccount
   ],
   memberships: [dana, marcus, priya, elena, danaAtSupply]
-} satisfies AccessSeed
+} satisfies AccessSeedInput.Encoded
+
+/** A signed-in fixture with an optional organization selection. */
+export const signedIn = ({
+  userId,
+  email,
+  active
+}: {
+  readonly userId: UserId
+  readonly email: AccountEmail
+  readonly active?: OrganizationId
+}): SignedInUser => SignedInUser.make({ userId, email, active: O.fromUndefinedOr(active) })
 
 /**
  * Runs an effect as one of the seeded members, as the directory has them now: after a change of role the next
@@ -103,6 +121,6 @@ export const as =
       Effect.provideServiceEffect(
         effect,
         CurrentActor,
-        directory.byId(who.member.id).pipe(Effect.flatMap(Effect.fromOption))
+        directory.stillIn(who.member).pipe(Effect.flatMap(Effect.fromOption))
       )
     )

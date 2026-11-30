@@ -12,24 +12,39 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type { SchemaError } from "effect/Schema"
 import * as Str from "effect/String"
+import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type { HttpClientError } from "effect/http/HttpClientError"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type {
+  AcceptsTakenBack,
+  AlreadyImported,
+  DraftBusy,
+  DraftMoved,
+  ImportNotFound,
+  RevisionAhead,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { digits } from "../support/cost.ts"
+import type { TestApiNeeds } from "./support/app.ts"
 import { inMemoryHandlers } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
@@ -45,8 +60,27 @@ const marcus = Member.make({
 layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId.make("test/model")) }))(
   "the messy sample, over the twins",
   (it) => {
-    it.effect("stages, confirms, loads again and takes back with the numbers D1 gives", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "stages, confirms, loads again and takes back with the numbers D1 gives",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | SchemaError
+        | FileProblem
+        | Forbidden
+        | NotSignedIn
+        | UploadNotFound
+        | ImportNotFound
+        | AlreadyImported
+        | DraftBusy
+        | RevisionAhead
+        | DraftMoved
+        | AcceptsTakenBack
+        | BadRequestProblem
+        | InternalServerErrorProblem
+        | CrossSiteRequest
+        | HttpClientError,
+        TestApiNeeds<"imports" | "items">
+      > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
         const table = yield* stage(new File([messy], "items_messy.csv"))
         const staged = yield* upload({ client, table })

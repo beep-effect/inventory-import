@@ -6,7 +6,8 @@
  *
  * Which stages, and where to: the same rule and the same collector as Cloudflare's own traces and logs of the site
  * (Benjamin, 2026-11-26, "Same rule, same collector"): staging and production when their environment names a
- * collector, nothing on a preview, a test stage or a personal one. The stack reads that rule (`telemetryFor`,
+ * collector, nothing on a preview, a test stage or a personal one. The site Worker's OTLP exporter uses the same
+ * collector selection. The stack reads that rule (`telemetryFor`,
  * `packages/infra/src/StagePlan.rules.ts`) and hands this Worker the collector's base address and its header, never
  * the variables' names, as it hands its bindings (`Bindings.rules.ts`). With none, no exporter is bound and nothing waits on
  * a collector.
@@ -27,6 +28,8 @@ import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
 import { layerOtlp } from "alchemy/Telemetry"
+
+import * as Logging from "@beep/observability/Logging"
 
 /**
  * The stage's collector as the stack hands it to this Worker: its base address, to which each signal's OTLP path is
@@ -93,3 +96,20 @@ export const exporterFor = (collector: O.Option<Collector>): Layer.Layer<never> 
  * @category layers
  */
 export const ModelTelemetry = Layer.unwrap(Effect.map(ModelWorkerCollector, exporterFor))
+
+/**
+ * The model Worker's logging and error reporting: the one layer the site's Worker installs too
+ * (`@beep/observability/Logging`), so it honours `LOG_LEVEL` and `LOG_FORMAT`, writes the trace and span ids on every
+ * line, and reports a defect as one line with its stack and a refusal as one line without. JSON unless `LOG_FORMAT`
+ * says otherwise: a deployed Worker's lines are read by Workers Logs.
+ *
+ * @category layers
+ */
+export const ModelLogging = Logging.layer({ production: true })
+
+/**
+ * What the model's Worker installs beside its models: its exporter and its logging.
+ *
+ * @category layers
+ */
+export const ModelObservability = Layer.merge(ModelTelemetry, ModelLogging)

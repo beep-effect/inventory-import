@@ -40,11 +40,9 @@ const output = args.find((arg) => arg.startsWith("--outputFile.json=")).slice("-
 const files = args.filter((arg) => arg.endsWith(".test.ts"))
 console.log("ran " + files.join(" "))
 if (files.some((file) => file.includes("hang"))) {
-  process.on("SIGTERM", () => {
-    // Let Node reap the child when the group is signalled. Exit even if the child missed the signal.
-    setTimeout(() => process.exit(0), 300).unref()
-  })
-  const child = spawn(process.execPath, ["-e", "process.send('ready'); setInterval(() => {}, 1000)"], {
+  // Wait for the child's exit event so the parent reaps it when the group is signalled.
+  process.on("SIGTERM", () => {})
+  const child = spawn(process.execPath, ["-e", "process.on('message', () => {}); process.send('ready')"], {
     stdio: ["ignore", "ignore", "ignore", "ipc"]
   })
   // Reap the descendant before exiting, including when both receive the group signal.

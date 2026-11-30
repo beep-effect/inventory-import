@@ -30,10 +30,16 @@ import {
   causeStringSentence,
   die,
   dieSentence,
+  loggers,
+  loggersSentence,
+  metrics,
+  metricsSentence,
   reporting,
   reportingSentence,
   runs,
   runsSentence,
+  spanKeys,
+  spanKeysSentence,
   squash,
   squashSentence,
   swallow,
@@ -56,6 +62,7 @@ import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promiseSentence, promises } from "./Promises.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
+import { registryOrder, registryOrderSentence } from "./RegistryOrder.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
 import { scripts, scriptsExceptions, scriptsHookMain, scriptsSentence } from "./Scripts.check.ts"
 import {
@@ -128,6 +135,11 @@ export const fallowProjectsCommand = Command.make("fallow-projects", {}, () =>
 export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(), emit(keysSentence))).pipe(
   Command.withDescription("No key-shaped string is in any file git would commit")
 )
+
+/** `laws registry-order`: the root's scripts and turbo.json's tasks are in name order. */
+export const registryOrderCommand = Command.make("registry-order", {}, () =>
+  Effect.flatMap(registryOrder(), emit(registryOrderSentence))
+).pipe(Command.withDescription("The root's package.json scripts and turbo.json's tasks are in name order"))
 
 /** `laws ontology-terms`: the vocabulary's marks are typed helpers' and only the ontology package loads its value. */
 export const ontologyTermsCommand = Command.make("ontology-terms", {}, () =>
@@ -392,6 +404,35 @@ export const runsCommand = Command.make("runs", { files }, (flags) =>
 )
 
 /**
+ * `laws loggers [file...]`: a `Logger.layer` outside the browser keeps the tracer's logger (goals/rich-telemetry,
+ * step 1). Given files it reads only those.
+ */
+export const loggersCommand = Command.make("loggers", { files }, (flags) =>
+  Effect.flatMap(loggers(flags.files), emit(loggersSentence))
+).pipe(
+  Command.withDescription(
+    "No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span"
+  )
+)
+
+/**
+ * `laws span-keys [file...]`: a span attribute is written through `@beep/observability/Span`, whose keys are the
+ * registry's (goals/rich-telemetry, step 2). Given files it reads only those.
+ */
+export const spanKeysCommand = Command.make("span-keys", { files }, (flags) =>
+  Effect.flatMap(spanKeys(flags.files), emit(spanKeysSentence))
+).pipe(Command.withDescription("No span attribute written by hand: the span helpers take the registry's keys alone"))
+
+/**
+ * `laws metrics [file...]`: a metric is declared in a `.metrics.ts` file and labelled through
+ * `@beep/observability/Meter`, whose labels are the allowed subset (goals/rich-telemetry, step 4). Given files it
+ * reads only those.
+ */
+export const metricsCommand = Command.make("metrics", { files }, (flags) =>
+  Effect.flatMap(metrics(flags.files), emit(metricsSentence))
+).pipe(Command.withDescription("No metric made outside a .metrics.ts file, and none labelled past the allowed subset"))
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -506,11 +547,15 @@ export const lawsCommand = Command.make("laws").pipe(
     reportingCommand,
     dieCommand,
     runsCommand,
+    loggersCommand,
+    spanKeysCommand,
+    metricsCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,
     opaqueStructsCommand,
     privatePathsCommand,
+    registryOrderCommand,
     promisesCommand,
     readonlyCommand,
     refCallbacksCommand,

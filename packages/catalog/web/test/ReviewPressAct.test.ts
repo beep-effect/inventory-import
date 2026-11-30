@@ -1,0 +1,88 @@
+/**
+ * A Review step press becomes the model's own command using the place the person acted on.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { storedChoice } from "@inventory/catalog-web/ImportReview"
+import { RequestId } from "@inventory/kernel/Ids"
+import { ReviewDecision } from "@inventory/review/ReviewDecision"
+import { Act, ActPart, Patch } from "@inventory/review/ReviewTypes"
+
+import { queueReviewPress } from "../src/internal/reviewPressAct.ts"
+
+const at = {
+  importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60"),
+  commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+  opening: 2,
+  madeOn: 4,
+  seen: 9,
+  sawGroup: 7,
+  saw: 6,
+  sawUndone: 2,
+  covered: true,
+  asItReads: false
+}
+
+it.effect(
+  "keeps the row's last seen acts, the matching and its new stored-item answer",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const press = Act.cases.row.make({
+      type: "row",
+      step: "press-1",
+      row: "row-2",
+      label: "Replace the item",
+      decision: ReviewDecision.make({ edits: { [storedChoice]: "replace" } })
+    })
+    const queued = yield* queueReviewPress({ ...at, press })
+    expect(queued.commandId).toBe(at.commandId)
+    expect(S.is(DecideRow.Command)(queued.command)).toBe(true)
+    expect(queued.command).toMatchObject({
+      step: "press-1",
+      row: "row-2",
+      opening: 2,
+      madeOn: 4,
+      sawGroup: 7,
+      saw: 6,
+      sawUndone: 2,
+      covered: true,
+      asItReads: false,
+      flags: '{"stored":"replace"}'
+    })
+  })
+)
+
+it.effect(
+  "preserves the matched order of the group's patches and row lists",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const press = Act.group({
+      step: "press-2",
+      label: "Review two rows",
+      parts: [
+        ActPart.make({
+          patch: Patch.cases.edit.make({ kind: "edit", column: storedChoice, value: "keep" }),
+          rows: ["row-2"]
+        }),
+        ActPart.make({ patch: Patch.cases.leaveOut.make({ kind: "leaveOut" }), rows: ["row-3"] })
+      ]
+    })
+    const queued = yield* queueReviewPress({ ...at, press })
+    expect(S.is(DecideGroup.Command)(queued.command)).toBe(true)
+    expect(queued.command).toMatchObject({
+      step: "press-2",
+      opening: 2,
+      madeOn: 4,
+      seen: 9,
+      count: 2,
+      patch: '[{"kind":"stored","choice":"keep"},{"kind":"leaveOut"}]',
+      rows: '[["row-2"],["row-3"]]'
+    })
+  })
+)

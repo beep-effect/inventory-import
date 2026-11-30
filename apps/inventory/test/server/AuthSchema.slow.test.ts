@@ -20,8 +20,9 @@ import { TestDatabase } from "./support/app.ts"
 // migrations applied, a dummy secret and no network.
 
 layer(TestDatabase, { timeout: "60 seconds" })("the Better Auth schema", (it) => {
-  it.effect("is fully created by migrations/", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is fully created by migrations/",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, D1Binding> {
       const database = yield* D1Binding
       const options = authOptions({
         baseURL: O.none(),

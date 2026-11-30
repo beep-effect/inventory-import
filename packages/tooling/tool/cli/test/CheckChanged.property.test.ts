@@ -47,8 +47,9 @@ const dispatchedFor = ({
       "package.json": json({
         name: "root",
         workspaces: ["packages/*"],
-        scripts: { check: "turbo run check //#defaults:check //#assertions:check" }
+        scripts: { check: "beep check run --tier loop --" }
       }),
+      "turbo.json": json({ tasks: { "//#defaults:check": {}, "//#assertions:check": {}, check: {} } }),
       "packages/leaf/package.json": json({ name: "@x/leaf", scripts: { test: "true", prove: "true" } }),
       "packages/model/package.json": json({ name: "@x/model", scripts: { test: "true", prove: "true" } }),
       "bin/turbo": A.join(

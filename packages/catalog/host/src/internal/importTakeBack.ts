@@ -17,16 +17,17 @@ import type * as SqlError from "effect/sql/SqlError"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import * as Span from "@beep/observability/Span"
 
 import { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { TakeBackState, changedItemsShown } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { takeBackCounts } from "@inventory/catalog-domain/Import/TakeBackHistory.rules"
+import { takeBackCounts as sumTakeBackHistory } from "@inventory/catalog-domain/Import/TakeBackHistory.rules"
+import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import type { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
-import type { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
-import { nothingInForce, tookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
+import { TookBack, nothingInForce, tookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -34,9 +35,11 @@ import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import { lineOf } from "./auditLine.ts"
 import type { ImportReads } from "./importReads.ts"
 
+type ScopeFields = ImportStoreKit["Scope"]["Encoded"]
+
 /** The members that take a confirm back and read what confirms and take-backs did. */
 export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches">) => {
-  const { sql, batch, Scope, Ids, Count, ChangedItemRow, TakeBackScope, findBatches } = deps
+  const { sql, batch, run, Scope, Ids, Count, ChangedItemRow, TakeBackScope, findBatches } = deps
 
   // -- Taking a confirm back -----------------------------------------------------------------------------
 
@@ -156,6 +159,24 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         WHERE organizationId = ${r.org} AND id = ${r.id} AND EXISTS ${ofTakeBack(r.org, r.takeBack)}`
   })
 
+  // What the span says: the import, how many confirms were asked for, how it ended, and `refused` when none of them
+  // was in force any more. Never the file's name. The same is logged once, as one Info line.
+  const takeBackSpan = <E, R>(effect: Effect.Effect<TookBack, E, R>, write: TakeBackWrite) => {
+    const asked = { "import.id": write.draft, "import.take_back.confirms": write.confirms.length } as const
+    return effect.pipe(
+      Effect.orDie,
+      Span.before(asked),
+      Span.after((done) => ({ "import.result": done.kind })),
+      Effect.tap((done) =>
+        Span.line(TookBack.guards.nothingInForce(done) ? "Take-back found nothing in force" : "Took back the import", {
+          ...asked,
+          "import.result": done.kind
+        })
+      ),
+      Span.outcome((done) => TookBack.guards.nothingInForce(done))
+    )
+  }
+
   const takeBack = Effect.fn("Imports.takeBack")(function* (write: TakeBackWrite): Effect.fn.Return<TookBack, D1Error> {
     const audit = lineOf(write.audit)
     const confirms = write.confirms
@@ -187,7 +208,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
       settleDraft(scope)
     ])
     return A.isReadonlyArrayNonEmpty(marked) ? tookBack : nothingInForce
-  }, Effect.orDie)
+  }, takeBackSpan)
 
   const history: ImportStoreShape["history"] = dual(
     2,
@@ -220,7 +241,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
                 batchId: row.id,
                 by: row.takenBackByName.value,
                 at: row.takenBackAt.value,
-                ...takeBackCounts(sameTakeBack(row))
+                ...sumTakeBackHistory(sameTakeBack(row))
               })
             ])
       ])
@@ -257,24 +278,34 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
   })
   // Items the import created that changed since, and stored items it replaced that changed since the replace.
   // `kept`: those an earlier take-back kept; otherwise those a take-back now would keep.
+  const changedCreated = (r: ScopeFields, kept: boolean) =>
+    sql`FROM item
+        WHERE organizationId = ${r.org} AND importId = ${r.id} AND revision > 1
+          AND ${kept ? sql`batchId NOT IN ${inForce(r.org, r.id)}` : sql`batchId IN ${inForce(r.org, r.id)}`}`
+  const changedReplaced = (r: ScopeFields, kept: boolean) =>
+    sql`FROM importReplaced p JOIN item i ON i.organizationId = p.organizationId AND i.id = p.itemId
+        WHERE p.organizationId = ${r.org} AND p.importId = ${r.id}
+          AND ${
+            kept
+              ? sql`p.restored = 0 AND p.batchId NOT IN ${inForce(r.org, r.id)}`
+              : sql`i.revision <> p.revisionAfter AND p.batchId IN ${inForce(r.org, r.id)}`
+          }`
   const changedItems = (kept: boolean) =>
     D1.statement({
       Request: Scope,
       Result: S.Array(ChangedItemRow),
-      execute: (r) => sql`SELECT sku, name, updatedBy AS changedBy, updatedAt AS changedAt FROM item
-          WHERE organizationId = ${r.org} AND importId = ${r.id} AND revision > 1
-            AND ${kept ? sql`batchId NOT IN ${inForce(r.org, r.id)}` : sql`batchId IN ${inForce(r.org, r.id)}`}
+      execute: (r) => sql`SELECT sku, name, updatedBy AS changedBy, updatedAt AS changedAt ${changedCreated(r, kept)}
           UNION
-          SELECT i.sku, i.name, i.updatedBy AS changedBy, i.updatedAt AS changedAt FROM importReplaced p
-            JOIN item i ON i.organizationId = p.organizationId AND i.id = p.itemId
-          WHERE p.organizationId = ${r.org} AND p.importId = ${r.id}
-            AND ${
-              kept
-                ? sql`p.restored = 0 AND p.batchId NOT IN ${inForce(r.org, r.id)}`
-                : sql`i.revision <> p.revisionAfter AND p.batchId IN ${inForce(r.org, r.id)}`
-            }
+          SELECT i.sku, i.name, i.updatedBy AS changedBy, i.updatedAt AS changedAt ${changedReplaced(r, kept)}
           ORDER BY changedAt DESC, sku`
     })
+  const changedCounts = D1.statement({
+    Request: Scope,
+    Result: S.Array(TakeBackCounts),
+    execute: (r) => sql`SELECT
+        (SELECT COUNT(*) ${changedCreated(r, false)}) AS kept,
+        (SELECT COUNT(*) ${changedReplaced(r, false)}) AS keptReplaced`
+  })
 
   const takeBackState: ImportStoreShape["takeBackState"] = dual(
     2,
@@ -317,5 +348,20 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
     }, Effect.orDie)
   )
 
-  return { takeBack, history, takeBackState }
+  const takeBackCounts: ImportStoreShape["takeBackCounts"] = dual(
+    2,
+    Effect.fn("Imports.takeBackCounts")(function* (
+      importId: string,
+      organizationId: OrganizationId
+    ): Effect.fn.Return<TakeBackCounts, D1Error> {
+      const scope = Scope.make({ org: organizationId, id: importId }, { disableChecks: true })
+      const counts = yield* run(changedCounts(scope))
+      return yield* O.match(A.head(counts), {
+        onNone: () => Effect.die(Invariant.make({ message: "take-back counts returned no row" })),
+        onSome: Effect.succeed
+      })
+    }, Effect.orDie)
+  )
+
+  return { takeBack, history, takeBackState, takeBackCounts }
 }
