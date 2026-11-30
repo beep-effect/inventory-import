@@ -15,6 +15,7 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
@@ -117,11 +118,16 @@ const head = {
   notes: []
 } satisfies PlainHead
 
-/** A page on which Dana has chosen a file: the server takes each step, or not until the test says. */
-const world = () => {
+/**
+ * A page on which Dana has chosen a file: the server takes each step, or not until the test says. With `holdDelete`,
+ * the server answers the upload's delete only once the test lets `deleted` go.
+ */
+const worldWith = (holdDelete: boolean) => {
   const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
   const sent: Array<string> = []
   const finished = Deferred.makeUnsafe<Result.Result<ImportView, FileProblem>>()
+  const deleted = Deferred.makeUnsafe<void>()
+  if (!holdDelete) Deferred.doneUnsafe(deleted, Exit.void)
   // Whether each request was handed the page's registry: without it the API's client names no member.
   const named: Array<boolean> = []
   const step = <A>(name: string, answer: A) =>
@@ -141,9 +147,9 @@ const world = () => {
           return Deferred.await(finished)
         }),
       discardUpload: () =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
           sent.push("discard")
-          return uploadDiscard(true)
+          return Effect.as(Deferred.await(deleted), uploadDiscard(true))
         })
     }
   })
@@ -182,8 +188,11 @@ const world = () => {
     yield* settle
   })
   const state = () => registry.get(uploadState)
-  return { session, registry, sent, named, ended, reader, says, begin, chunk, switched, state, finished }
+  return { session, registry, sent, named, ended, reader, says, begin, chunk, switched, state, finished, deleted }
 }
+
+/** The page, with the server answering every request at once. */
+const world = () => worldWith(false)
 
 describe("an upload", () => {
   it.live(
@@ -338,6 +347,24 @@ describe("an upload, when the person presses another organization", () => {
       ])
       yield* t.switched
       expect(t.sent).toEqual(["begin", "chunk", "discard"])
+    })
+  )
+
+  it.live(
+    "still sending, with the server slow to delete: the switch waits for the delete's answer before it is sent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = worldWith(true)
+      t.begin()
+      yield* settle
+      t.chunk(0)
+      yield* settle
+      const switching = yield* Effect.forkChild(settledBeforeOwnSwitch(t.registry))
+      yield* settle
+      // The delete is asked and not yet answered: the switch is still waiting on it.
+      expect([ended(switching), t.sent]).toEqual([false, ["begin", "chunk", "discard"]])
+      yield* Deferred.succeed(t.deleted, undefined)
+      yield* settle
+      expect([ended(switching), t.state()]).toEqual([true, UploadState.cases.Idle.make({})])
     })
   )
 

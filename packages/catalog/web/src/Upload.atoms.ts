@@ -405,7 +405,10 @@ const program: {
   })
 )
 
-/** Asks the server to delete an upload, as whoever started it. Succeeds with whether it answered. */
+/**
+ * Asks the server to delete an upload, as whoever started it. Succeeds with whether it answered; a delete that did not
+ * go through is said at Warning (its upload stays staged until it expires), unless it was only interrupted.
+ */
 const discard = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly startedAs: string
@@ -416,7 +419,13 @@ const discard = (input: {
       onNone: () => Effect.void,
       onSome: (id) => client.imports.discardUpload({ params: { id } }).pipe(asStarter(input))
     })
-  ).pipe(Effect.exit, Effect.map(Exit.isSuccess))
+  ).pipe(
+    Effect.tapCause((cause) =>
+      Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logWarning("The upload could not be deleted", cause)
+    ),
+    Effect.exit,
+    Effect.map(Exit.isSuccess)
+  )
 
 /** Puts a finished upload where the next screen looks for it, and moves on to it if the person is still here. */
 const arrive = (input: {

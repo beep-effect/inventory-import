@@ -110,6 +110,42 @@ describe("press", () => {
   )
 
   it.effect(
+    "a second press of a write that already holds an answer hands the follow-up the new answer, once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      yield* pageRuntime().contextEffect
+      const gate = yield* Deferred.make<number>()
+      const write = Atom.fn((n: number) => (n === 1 ? Effect.succeed(1) : Deferred.await(gate)))
+      const registry = AtomRegistry.make()
+      // Mounted, as a screen holds it, so the first answer is still there when the second press comes.
+      const unmount = registry.mount(write)
+      const first = yield* Deferred.make<Exit.Exit<number>>()
+      press({ registry, write, value: 1, ended: (exit) => Deferred.doneUnsafe(first, Exit.succeed(exit)) })
+      const firstExit = yield* Deferred.await(first)
+      expect(firstExit).toEqual(Exit.succeed(1))
+      registry.get(write).pipe(AsyncResult.isSuccess, assertTrue)
+      const seen: Array<Exit.Exit<number>> = []
+      const second = yield* Deferred.make<void>()
+      press({
+        registry,
+        write,
+        value: 2,
+        ended: (exit) => {
+          seen.push(exit)
+          Deferred.doneUnsafe(second, Exit.void)
+        }
+      })
+      // The first answer is not taken for the second: nothing is handed over until the second write answers.
+      yield* Effect.yieldNow
+      expect(seen).toEqual([])
+      yield* Deferred.succeed(gate, 42)
+      yield* Deferred.await(second)
+      yield* Effect.yieldNow
+      expect(seen).toEqual([Exit.succeed(42)])
+      unmount()
+    })
+  )
+
+  it.effect(
     "hands the follow-up the write's typed failure",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const write = Atom.fn((_: void) => Effect.fail(Refused.make({})))
