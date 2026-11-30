@@ -162,8 +162,9 @@ const world = () => {
 const afterIdle = Effect.sleep("80 millis")
 
 describe("a save of an item whose row has left the screen", () => {
-  it.live("is still read as out by the row that comes back, until it has answered", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is still read as out by the row that comes back, until it has answered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       // The row is drawn: it reads its item's write and whether a save is out.
       const row = [t.registry.mount(editItem(itemId)), t.registry.mount(saveOut(itemId))]
@@ -183,8 +184,9 @@ describe("a save of an item whose row has left the screen", () => {
     })
   )
 
-  it.live("opens again on what the person typed, and takes them to the item when its row is not drawn", () =>
-    Effect.gen(function* () {
+  it.live(
+    "opens again on what the person typed, and takes them to the item when its row is not drawn",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       const row = t.registry.mount(editItem(itemId))
       t.registry.set(editItem(itemId), save)
@@ -217,8 +219,9 @@ describe("a save of an item whose row has left the screen", () => {
     })
   )
 
-  it.live("opens in place, on the other person's revision, when someone else saved first and the row is drawn", () =>
-    Effect.gen(function* () {
+  it.live(
+    "opens in place, on the other person's revision, when someone else saved first and the row is drawn",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = world()
       t.registry.mount(editItem(itemId))
       t.registry.set(editItem(itemId), save)
@@ -251,8 +254,9 @@ describe("a save of an item whose row has left the screen", () => {
 })
 
 describe("an item edited again after its save has answered, before the table is read again", () => {
-  it.live("is saved on the revision the first save made, not refused as someone else's change", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is saved on the revision the first save made, not refused as someone else's change",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       // The server keeps the item and refuses an edit on any revision but the stored one, as the real one does, a
       // moment after the request (an answer is never in the same tick as the press). The table's first read answers
       // at once; every read after it (the one a save asks for) answers when the test says.
@@ -350,64 +354,64 @@ describe("an item edited again after its save has answered, before the table is 
 describe("an open editor and the server's answers to the item saves", () => {
   it.live(
     "are one member's: in another organization nothing typed or answered is there, and nothing of it can be sent",
-    () =>
-      Effect.gen(function* () {
-        const member = (id: string, organizationId: string) =>
-          O.some(
-            Member.make({
-              id: MemberId.make(id),
-              name: DisplayName.make("Dana Whitfield"),
-              role: "admin",
-              organizationId: OrganizationId.make(organizationId),
-              organizationName: DisplayName.make(organizationId)
-            })
-          )
-        const who = Atom.make(member("mem_dana", "org_prairie"))
-        const registry = registryFor({
-          ...registryStart,
-          endpoints: {
-            items: {
-              edit: () => Effect.succeed({ ...item, revision: 4 }),
-              page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
-              facets: () => Effect.succeed(emptyFacets)
-            }
-          },
-          signedIn: O.some(who)
-        })
-        registry.mount(editItem(itemId))
-        registry.mount(itemEditor(itemId))
-        registry.set(editItem(itemId), save)
-        yield* Effect.sleep("20 millis")
-        const opened = EditorState.cases.Open.make({ base: item, form: typed, problems: {}, notice: O.none() })
-        registry.set(itemEditor(itemId), opened)
-        // Dana's save answered at revision 4: her editor opened on the row's revision 3 is on 4.
-        expect(
-          O.map(
-            O.liftPredicate(EditorState.guards.Open)(registry.get(itemEditor(itemId))),
-            (editor) => editor.base.revision
-          )
-        ).toEqual(O.some(4))
-        // The same member, as the session answers when it is asked again: everything stays.
-        registry.set(who, member("mem_dana", "org_prairie"))
-        expect(
-          O.map(O.liftPredicate(EditorState.guards.Open)(registry.get(itemEditor(itemId))), (editor) => editor.form)
-        ).toEqual(O.some(typed))
-        // She switches to her other organization: no editor is open there, and nothing is typed in one.
-        registry.set(who, member("mem_dana_northline", "org_northline"))
-        expect(registry.get(itemEditor(itemId))).toEqual(EditorState.cases.Closed.make({}))
-        // Opened anew on the row's revision 3: the answer of the other organization's save is not taken for its base.
-        registry.set(itemEditor(itemId), opened)
-        expect(
-          O.map(
-            O.liftPredicate(EditorState.guards.Open)(registry.get(itemEditor(itemId))),
-            (editor) => editor.base.revision
-          )
-        ).toEqual(O.some(3))
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const member = (id: string, organizationId: string) =>
+        O.some(
+          Member.make({
+            id: MemberId.make(id),
+            name: DisplayName.make("Dana Whitfield"),
+            role: "admin",
+            organizationId: OrganizationId.make(organizationId),
+            organizationName: DisplayName.make(organizationId)
+          })
+        )
+      const who = Atom.make(member("mem_dana", "org_prairie"))
+      const registry = registryFor({
+        ...registryStart,
+        endpoints: {
+          items: {
+            edit: () => Effect.succeed({ ...item, revision: 4 }),
+            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
+            facets: () => Effect.succeed(emptyFacets)
+          }
+        },
+        signedIn: O.some(who)
       })
+      registry.mount(editItem(itemId))
+      registry.mount(itemEditor(itemId))
+      registry.set(editItem(itemId), save)
+      yield* Effect.sleep("20 millis")
+      const opened = EditorState.cases.Open.make({ base: item, form: typed, problems: {}, notice: O.none() })
+      registry.set(itemEditor(itemId), opened)
+      // Dana's save answered at revision 4: her editor opened on the row's revision 3 is on 4.
+      expect(
+        O.map(
+          O.liftPredicate(EditorState.guards.Open)(registry.get(itemEditor(itemId))),
+          (editor) => editor.base.revision
+        )
+      ).toEqual(O.some(4))
+      // The same member, as the session answers when it is asked again: everything stays.
+      registry.set(who, member("mem_dana", "org_prairie"))
+      expect(
+        O.map(O.liftPredicate(EditorState.guards.Open)(registry.get(itemEditor(itemId))), (editor) => editor.form)
+      ).toEqual(O.some(typed))
+      // She switches to her other organization: no editor is open there, and nothing is typed in one.
+      registry.set(who, member("mem_dana_northline", "org_northline"))
+      expect(registry.get(itemEditor(itemId))).toEqual(EditorState.cases.Closed.make({}))
+      // Opened anew on the row's revision 3: the answer of the other organization's save is not taken for its base.
+      registry.set(itemEditor(itemId), opened)
+      expect(
+        O.map(
+          O.liftPredicate(EditorState.guards.Open)(registry.get(itemEditor(itemId))),
+          (editor) => editor.base.revision
+        )
+      ).toEqual(O.some(3))
+    })
   )
 
-  it.live("'Edit again' of a save that was not kept opens no editor in another organization, and says why", () =>
-    Effect.gen(function* () {
+  it.live(
+    "'Edit again' of a save that was not kept opens no editor in another organization, and says why",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const member = (id: string, organizationId: string) =>
         O.some(
           Member.make({
@@ -453,8 +457,9 @@ describe("an open editor and the server's answers to the item saves", () => {
 })
 
 describe("the answer of an item's last save", () => {
-  it.live("is let go the moment the person is in another organization, though no editor reads it", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is let go the moment the person is in another organization, though no editor reads it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const member = (id: string, organizationId: string) =>
         O.some(
           Member.make({
