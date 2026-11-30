@@ -12,8 +12,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it.effect("hands the filename and CSV blob to the browser before revoking its URL", () =>
-  Effect.gen(function* () {
+it.effect(
+  "hands the filename and CSV blob to the browser before revoking its URL",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:csv")
     const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined)
     const link = { href: "", download: "", click: vi.fn() }

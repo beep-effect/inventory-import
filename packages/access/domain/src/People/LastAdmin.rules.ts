@@ -8,13 +8,31 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
-import type { MemberId } from "@inventory/kernel/Ids"
-import type { Role } from "@inventory/kernel/Role"
+import { MemberId } from "@inventory/kernel/Ids"
+import { Role } from "@inventory/kernel/Role"
 import type { DisplayName, Sentence } from "@inventory/kernel/Text"
 
+import { $AccessDomainId } from "../internal/identity.ts"
+
+const $I = $AccessDomainId.create("People/LastAdmin")
+
 /** A member as the rule sees them: who, with what role, and whether an account is linked (they can sign in). */
-export type AdminCandidate = { readonly memberId: MemberId; readonly role: Role; readonly linked: boolean }
+export class AdminCandidate extends S.Opaque<AdminCandidate, { readonly brand: unique symbol }>()(
+  S.Struct({ memberId: MemberId, role: Role, linked: S.Boolean }).pipe(
+    $I.annoteSchema("AdminCandidate", { description: "A member's role and whether they can sign in" })
+  )
+) {}
+
+/** An admin candidate as represented at the schema boundary. */
+export declare namespace AdminCandidate {
+  export interface Encoded {
+    readonly memberId: MemberId.Encoded
+    readonly role: Role.Encoded
+    readonly linked: boolean
+  }
+}
 
 /**
  * True when the organization still has an admin who can sign in after `member` takes the role `next` (none: after
@@ -23,8 +41,14 @@ export type AdminCandidate = { readonly memberId: MemberId; readonly role: Role;
  * **Example** (The only admin cannot step down)
  *
  * ```ts
- * import { keepsAnAdmin } from "@inventory/access-domain/People/LastAdmin.rules"
- * keepsAnAdmin({ members: [{ memberId: dana, role: "admin", linked: true }], member: dana, next: O.some("editor") }) // false
+ * import * as O from "effect/Option"
+ *
+ * import { AdminCandidate, keepsAnAdmin } from "@inventory/access-domain/People/LastAdmin.rules"
+ * import { MemberId } from "@inventory/kernel/Ids"
+ *
+ * const dana = MemberId.make("mem_dana")
+ * const candidate = AdminCandidate.make({ memberId: dana, role: "admin", linked: true })
+ * keepsAnAdmin({ members: [candidate], member: dana, next: O.some("editor") }) // false
  * ```
  *
  * @category rules

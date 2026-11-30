@@ -39,7 +39,8 @@ const hooks = (args: ReadonlyArray<string>) =>
 
 /**
  * Every other command: the whole tree, with what the commands run with: the workstation's tools, vitest, GitHub and a
- * session's sources (`pr`), the branch checked out in a folder, and the repository.
+ * session's sources (`pr`), the branch checked out in a folder, the library's registry, deflate and the refusing proxy
+ * (`vendor alchemy`), and the repository.
  */
 const everything = (args: ReadonlyArray<string>) =>
   Effect.all(
@@ -51,7 +52,11 @@ const everything = (args: ReadonlyArray<string>) =>
       vitest: Effect.promise(() => import("./commands/Mutants/Vitest.service.ts")),
       checkedOut: Effect.promise(() => import("./commands/Pr/CheckedOut.service.ts")),
       gitHub: Effect.promise(() => import("./commands/Pr/GitHub.service.ts")),
-      sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts"))
+      sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts")),
+      registry: Effect.promise(() => import("./commands/Alchemy/AlchemyRegistry.service.ts")),
+      deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
+      proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
+      fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient"))
     },
     { concurrency: 1 }
   ).pipe(
@@ -62,7 +67,10 @@ const everything = (args: ReadonlyArray<string>) =>
           loaded.vitest.Vitest.layer,
           loaded.gitHub.GitHubLive,
           loaded.sources.SessionSourcesLive,
-          loaded.checkedOut.CheckedOutLive
+          loaded.checkedOut.CheckedOutLive,
+          loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
+          loaded.deflate.Deflate.layer,
+          loaded.proxy.RefusingProxy.layer
         ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))
       ).pipe(
         Effect.flatMap((context) =>

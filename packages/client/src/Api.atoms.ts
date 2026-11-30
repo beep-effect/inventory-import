@@ -25,7 +25,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Reactivity from "effect/reactivity/Reactivity"
 
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -154,8 +154,63 @@ export const later: {
   )
 })
 
-/** The registry an atom is read in, for a write that has to hold something in it. */
-const registryOf = Atom.readable((get) => get.registry)
+/**
+ * The next microtask, the turn a Promise's callback waited for: after everything that is running now, before the
+ * browser handles another event or paints. What waits on it never runs inside the call that started it.
+ */
+export const nextMicrotask: Effect.Effect<void> = Effect.callback<void>((resume) => {
+  queueMicrotask(() => resume(Effect.void))
+})
+
+/**
+ * What to do once `self` has ended, given how it ended: what `.then(onSuccess, onFailure)` of its Promise did, an
+ * interrupt included. `ended` never runs inside the call that started `self`: it waits for the next microtask
+ * (`nextMicrotask`), as a Promise's callback did, so a stand-in that answers at once, or an answer delivered from
+ * inside an atom registry's subscriber, never sets an atom from inside another atom's write. A throw in `ended` is
+ * logged at Error. The Effect never fails, so a forked fiber ends quietly, as a handled Promise did.
+ *
+ * @example pageRuntime().runFork(call((api) => api.imports.get(input)).pipe(onceEnded((exit) => Exit.match(exit, {...}))))
+ */
+export const onceEnded: {
+  <A, E>(ended: (exit: Exit.Exit<A, E>) => void): <R>(self: Effect.Effect<A, E, R>) => Effect.Effect<void, never, R>
+  <A, E, R>(self: Effect.Effect<A, E, R>, ended: (exit: Exit.Exit<A, E>) => void): Effect.Effect<void, never, R>
+} = dual(
+  2,
+  <A, E, R>(self: Effect.Effect<A, E, R>, ended: (exit: Exit.Exit<A, E>) => void): Effect.Effect<void, never, R> =>
+    self.pipe(
+      Effect.onExit((exit) =>
+        nextMicrotask.pipe(
+          Effect.andThen(Effect.sync(() => ended(exit))),
+          Effect.catchCause((cause) => Effect.logError("A follow-up failed after its work ended", cause))
+        )
+      ),
+      // `ended` was handed how it ended: nothing of it is left to say here.
+      Effect.exit,
+      Effect.asVoid
+    )
+)
+
+/** The registry an atom is read in: a component reads it with `useAtomValue(registryOf)` to press a write (`press`). */
+export const registryOf: Atom.Atom<AtomRegistry.AtomRegistry> = Atom.readable((get) => get.registry)
+
+/**
+ * A press of a write button that has a follow-up of its own (a toast, opening the review, a filter): sets `write` to
+ * `value` at once, in the same click, then hands `ended` how the write's next answer ended, on the page's runtime. It
+ * is atom-react's `useAtomSet(write, { mode: "promiseExit" })` with the Promise left out: the same set, then the same
+ * wait (`AtomRegistry.getResult`, waiting suspended), whose subscription keeps the write alive until it has answered,
+ * so the request outlives the screen. Two quick presses of one write may both read the same run's answer, as they did.
+ */
+export const press = <Arg, A, E>(pressed: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly write: Atom.AtomResultFn<Arg, A, E>
+  readonly value: Arg
+  readonly ended: (exit: Exit.Exit<A, E>) => void
+}): void => {
+  pressed.registry.set(pressed.write, pressed.value)
+  pageRuntime().runFork(
+    AtomRegistry.getResult(pressed.registry, pressed.write, { suspendOnWaiting: true }).pipe(onceEnded(pressed.ended))
+  )
+}
 
 /**
  * One member's read: the request (`asked`), what a screen gave it (`beside`), the two as one answer (`held`, which is

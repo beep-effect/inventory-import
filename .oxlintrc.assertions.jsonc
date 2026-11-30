@@ -84,7 +84,6 @@
         "packages/foundation/ui-system/ui/src/components/data-table/data-table.tsx",
         "packages/foundation/ui-system/ui/src/components/data-table/data-table-utils.ts",
         "packages/foundation/ui-system/ui/src/components/faceted.tsx",
-        "packages/foundation/ui-system/ui/src/components/form.tsx",
         "packages/foundation/ui-system/ui/src/components/input-group.tsx",
         "packages/foundation/ui-system/ui/src/components/sidebar.tsx",
         "packages/foundation/ui-system/ui/src/components/sonner.tsx",

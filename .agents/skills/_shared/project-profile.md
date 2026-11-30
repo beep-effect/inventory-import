@@ -103,9 +103,9 @@ Beware: `gist:Account` is an agreement with a balance, not the Sutton Account (d
     `sutton-party.ttl`, which state properties no question reads.
   - The repository law is `bun run beep laws ontology-terms` (root script `ontology-terms:check`, part of `bun run check`).
   - The reasoner step is ROBOT v1.9.11 with HermiT under Java 17, pinned in `packages/ontology/robot.lock.json`,
-    run by `packages/ontology/scripts/reason.ts`. That file is the turbo task `reason` of `@inventory/ontology`, part
-    of `bun run check:full` and of the CI job `reason` (decisions 112, 113, 114). The script fetches the jar into
-    the user's cache folder. ROBOT is not on the PATH.
+    run by the package's own command, `reason` (`packages/ontology/src/commands/Reason.command.ts`, on its
+    `src/bin.main.ts`). It is the turbo task `reason` of `@inventory/ontology`, part of `bun run check:full` and of
+    the CI job `reason` (decisions 112, 113, 114). The command fetches the jar into the user's cache folder. ROBOT is not on the PATH.
 - Not built: SHACL over the stored rows of the messy sample, alignments (SSSOM rows), any term beyond the module's,
   and every slice after the party slice. A skill says "not built" for those, and never reports a check as run that has no code behind it.
 - ROBOT and oaklib are not installed on Benjamin's machine. ROBOT v1.9.11 is the approved release (decision 112): the

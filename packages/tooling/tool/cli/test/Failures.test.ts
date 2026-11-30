@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import {
   causeString,
@@ -33,9 +34,12 @@ import {
 import {
   causeStrings,
   globalRuns,
+  handWrittenAttributes,
   isBrowserCode,
   levelFor,
+  replacedLoggers,
   squashes,
+  strayMetrics,
   stringDies,
   swallows,
   undeclaredRefusals
@@ -250,8 +254,9 @@ export const c = Effect.runPromiseWith(services)(Effect.void)
 })
 
 describe("the failure laws over a repository", () => {
-  it.effect("with no ledger, refuses every place and names the line with what to write", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "with no ledger, refuses every place and names the line with what to write",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree(
         {
           "packages/x/src/a.ts": `${header}import * as Cause from "effect/Cause"\nexport const a = Cause.squash(Cause.fail(1))\n`,
@@ -289,4 +294,81 @@ describe("the failure laws over a repository", () => {
       expect(A.join([...said.squash, ...said.string], "\n")).not.toContain("c.test.ts")
     })
   )
+})
+
+/** The lines the loggers law refuses in one file. */
+const replaced = (input: { readonly file: string; readonly source: string }) => readListed(input, replacedLoggers).found
+
+describe("laws loggers", () => {
+  const source = `${header}import * as Logger from "effect/Logger"
+export const a = Logger.layer([Logger.consoleJson])
+export const b = Logger.layer([Logger.consoleJson], { mergeWithExisting: false })
+export const c = Logger.layer([Logger.consoleJson, Logger.tracerLogger])
+export const d = Logger.layer([Logger.consoleJson], { mergeWithExisting: true })
+`
+
+  it("refuses a Logger.layer on the server that drops the tracer's logger", () => {
+    expect(replaced({ file: "apps/inventory/src/server/a.ts", source })).toEqual([7, 8])
+    expect(replaced({ file: "apps/model/src/a.ts", source })).toEqual([7, 8])
+    expect(replaced({ file: "packages/foundation/primitive/observability/src/a.ts", source })).toEqual([7, 8])
+  })
+
+  it("passes the browser, which plugs its exporters in later, and a test", () => {
+    expect(replaced({ file: "apps/inventory/src/web/lib/a.ts", source })).toEqual([])
+    expect(replaced({ file: "packages/client/src/a.ts", source })).toEqual([])
+    expect(replaced({ file: "apps/inventory/test/server/a.test.ts", source })).toEqual([])
+  })
+})
+
+/** The lines the span-keys law refuses in one file. */
+const byHand = (input: { readonly file: string; readonly source: string }) =>
+  readListed(input, handWrittenAttributes).found
+
+describe("laws span-keys", () => {
+  const source = `${header}import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Span from "@beep/observability/Span"
+export const a = Effect.annotateCurrentSpan("import.id", "x")
+export const b = Effect.void.pipe(Effect.annotateSpans({ "actor.id": "x" }))
+export const c = Effect.void.pipe(Effect.withSpan("A.b", { attributes: { anything: 1 } }))
+export const d = Effect.fn("A.b", { attributes: { anything: 1 } })(function* () {})
+export const e = Layer.span("A.b", { attributes: { anything: 1 } })
+export const f = Effect.void.pipe(Span.before({ "import.id": "x" }), Effect.withSpan("A.b", { kind: "client" }))
+export const g = Effect.void.pipe(Effect.annotateLogs({ anything: 1 }))
+`
+
+  it("refuses an attribute written by Effect's own annotators or in a span's options", () => {
+    expect(byHand({ file: "packages/catalog/host/src/a.ts", source })).toEqual([9, 10, 11, 12, 13])
+    expect(byHand({ file: "apps/inventory/src/web/lib/a.ts", source })).toEqual([9, 10, 11, 12, 13])
+  })
+
+  it("passes the helpers' own package, where those calls live, and a test", () => {
+    expect(byHand({ file: "packages/foundation/primitive/observability/src/Span.rules.ts", source })).toEqual([])
+    expect(byHand({ file: "packages/catalog/host/test/a.test.ts", source })).toEqual([])
+  })
+})
+
+/** The lines the metrics law refuses in one file. */
+const stray = (input: { readonly file: string; readonly source: string }) => readListed(input, strayMetrics).found
+
+describe("laws metrics", () => {
+  const source = `${header}import * as Metric from "effect/Metric"
+import * as Meter from "@beep/observability/Meter"
+export const a = Metric.counter("a", { incremental: true })
+export const b = Metric.histogram("b", { boundaries: [1, 2] })
+export const c = Metric.update(Metric.withAttributes(a, { "organization.id": "org_1" }), 1)
+export const d = Meter.put(a, { "app.outcome": "ok" }, 1)
+export const e = Metric.value(a)
+`
+
+  it("refuses an instrument made outside a .metrics.ts file, and a label written past the helpers", () => {
+    expect(stray({ file: "packages/catalog/host/src/a.ts", source })).toEqual([8, 9, 10])
+    expect(stray({ file: "apps/inventory/src/web/lib/a.ts", source })).toEqual([8, 9, 10])
+  })
+
+  it("passes the makers in a .metrics.ts file, the label in the helpers' own module, and a test", () => {
+    expect(stray({ file: "packages/catalog/host/src/Upload.metrics.ts", source })).toEqual([10])
+    expect(stray({ file: "packages/foundation/primitive/observability/src/Meter.rules.ts", source })).toEqual([8, 9])
+    expect(stray({ file: "packages/catalog/host/test/a.test.ts", source })).toEqual([])
+  })
 })

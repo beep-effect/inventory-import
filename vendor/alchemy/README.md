@@ -11,8 +11,8 @@
 
 ## What is here
 
-<!-- pin:start (written by repin.py from sources.json; do not edit by hand) -->
-The commit is `449ba5c` of the library's `main`, pinned on 2026-11-29: 19 packages, 40.4 MB as files.
+<!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
+The commit is `449ba5c` of the library's `main`, pinned on 2026-11-30: 19 packages, 40.4 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
@@ -71,9 +71,9 @@ bun run alchemy:repin -- <commit>
 ```
 
 `<commit>` is a commit of the library's `main`, at least its first seven characters, or the word `main` for its head.
-The registry builds commits of `main` only. The command needs python3, git, bun and the network. It first prints the
-address that compares the pinned commit with the new one, then does all of this, stopping at the first step that
-fails:
+The registry builds commits of `main` only. The command (`beep vendor alchemy repin`) needs git, bun and the network.
+It first prints the address that compares the pinned commit with the new one, then does all of this, stopping at the
+first step that fails:
 
 1. Downloads that commit's builds, checks each against the hash in its address, rewrites the addresses, replaces the
    files and `sources.json`, and says which packages are new or gone since the last pin. A registry answer of 500,
@@ -121,7 +121,7 @@ carried to it. One that does not, or one whose test passes on the new build with
 defect), stops the move by name. Then, on the old pin, re-make the patch for the new code or drop it, and move the pin
 again.
 
-Steps 7 and 8 alone, on what is here now:
+Steps 7 and 8 alone, on what is here now (`beep vendor alchemy check [--install]`):
 
 ```bash
 bun run alchemy:check

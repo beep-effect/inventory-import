@@ -101,7 +101,8 @@ export const optimisticChange: {
  * What one optimistic write is. `send` is the request, from the package's `send` (it carries the write retries, and
  * requires the client's tag, which `apiRuntime` provides); `changes` say what the screen shows at once; `failed` is
  * the sentence put before the reason when the server refuses ("Your line was not recorded."); `retry` offers the
- * person's own input again instead of making them repeat it; `settled` names what else to read again once the last
+ * person's own input again instead of making them repeat it, given the cause it failed with, so what it reopens can
+ * show why; `settled` names what else to read again once the last
  * write of this kind has answered; `onRefused` handles a refusal the screen says in its own place (it returns true,
  * and no toast is shown). `onAnswer`, `onRefused` and `retry` are given the registry, so what they change on screen
  * (an editor opened again, the values someone else saved) is an atom too.
@@ -112,7 +113,8 @@ export interface OptimisticWrite<Input, A, E, R> {
   readonly failed: (input: Input) => string
   readonly retry?: (
     input: Input,
-    registry: AtomRegistry.AtomRegistry
+    registry: AtomRegistry.AtomRegistry,
+    cause: Cause.Cause<E>
   ) => { readonly label: string; readonly onClick: () => void } | undefined
   readonly settled: O.Option<Reactivity.KeysInput>
   readonly onAnswer?: (answer: A, input: Input, registry: AtomRegistry.AtomRegistry) => void
@@ -217,7 +219,7 @@ export const optimisticWrite = <Input, A, E, R>(
       registry.update(refusals, (n) => n + 1)
       const error = Cause.findErrorOption(exit.cause)
       if (!(O.isSome(error) && spec.onRefused?.(error.value, input, registry) === true)) {
-        const retry = spec.retry?.(input, registry)
+        const retry = spec.retry?.(input, registry, exit.cause)
         toastCause(exit.cause, {
           lead: O.some(spec.failed(input)),
           ...R.getSomes({ action: O.fromUndefinedOr(retry) })
@@ -248,13 +250,11 @@ export const optimisticWrite = <Input, A, E, R>(
     return yield* exit
   }, Effect.uninterruptible)
   return apiRuntime.fn<Input>()(
-    (input) =>
-      Effect.flatMap(AtomRegistry.AtomRegistry, (registry) =>
-        run({ registry, input }).pipe(
-          Effect.forkIn(registry.get(writes), { startImmediately: true }),
-          Effect.flatMap(Fiber.join)
-        )
-      ),
+    Effect.fnUntraced(function* (input: Input): Effect.fn.Return<A, E, AtomRegistry.AtomRegistry | R> {
+      const registry = yield* AtomRegistry.AtomRegistry
+      const press = yield* Effect.forkIn(run({ registry, input }), registry.get(writes), { startImmediately: true })
+      return yield* Fiber.join(press)
+    }),
     { concurrent: true }
   )
 }

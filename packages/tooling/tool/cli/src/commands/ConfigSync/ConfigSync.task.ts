@@ -16,8 +16,8 @@
  *   `references` lists the packages its `package.json` declares;
  * - `scripts`: a package has the scripts turbo runs for what it holds: `check` type-checks each of its projects and
  *   counts against its ceiling file, `test` exists beside a `vitest.config.ts`, `lint` unless it is vendored;
- * - `tasks`: every root task `turbo.json` defines (`//#name`) has a root script and is run by `check`, `check:full`
- *   and `check:ci` (CI's main job);
+ * - `tasks`: every root task `turbo.json` defines (`//#name`) has a root script; `check`, `check:full` and `check:ci`
+ *   run each by reading `turbo.json` (`check run --tier`), so no script names them;
  * - `vendored`: the formatter leaves every vendored package alone.
  *
  * The scratchpad (`scratchpad/`) is no workspace and is not read: its experiments import every package from the
@@ -640,7 +640,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     { concurrency: 1 }
   )
 
-  // tasks: every root task of turbo.json has a root script and is run by `check`, `check:full` and `check:ci`.
+  // tasks: every root task of turbo.json has a root script. The three checks run each without naming it: `check run
+  // --tier` reads them from turbo.json (goals/merge-conflicts, step 5).
   const tasksPlan = Effect.fn("ConfigSync.tasks")(function* (): Effect.fn.Return<Plan, RepoError> {
     const turbo = yield* readIfThere(repo.join(repo.root, "turbo.json"))
     if (O.isNone(turbo)) return nothing
@@ -657,63 +658,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
           message: `defines the root task //#${name} and the root's package.json has no script "${name}": add the script, or remove the task`
         })
     )
-    const block = objectOf("scripts")(rootPackage.text)
-    const runners = A.flatMap(["check", "check:full", "check:ci"], (script) =>
-      O.toArray(
-        O.flatMap(block, (scriptsBlock) =>
-          O.map(A.findFirst(stringValues(script)(rootPackage.text), inside(scriptsBlock)), (found) => ({
-            script,
-            found
-          }))
-        )
-      )
-    )
-    const drifts = A.flatMap(
-      A.filter(
-        runners,
-        (runner) =>
-          Str.startsWith("turbo run ")(runner.found.value) ||
-          Str.startsWith("bun packages/tooling/tool/cli/src/bin.main.ts check run -- turbo run ")(runner.found.value)
-      ),
-      ({ script, found }) => {
-        const words = A.filter(Str.split(" ")(found.value), Str.isNonEmpty)
-        const named = A.flatMap(words, (word) => (Str.startsWith("//#")(word) ? [Str.slice(3)(word)] : []))
-        const missing = A.filter(rootTasks, (name) => !A.contains(named, name))
-        const stale = A.filter(named, (name) => !A.contains(rootTasks, name))
-        if (A.isReadonlyArrayEmpty(missing) && A.isReadonlyArrayEmpty(stale)) return A.empty<Drift>()
-        const expected = A.join(
-          A.appendAll(
-            A.filter(
-              words,
-              (word) =>
-                !A.contains(
-                  A.map(stale, (name) => `//#${name}`),
-                  word
-                )
-            ),
-            A.map(missing, (name) => `//#${name}`)
-          ),
-          " "
-        )
-        return A.of(
-          drift(rootPackage, found, {
-            what: `the \`${script}\` script, from the root tasks of turbo.json`,
-            found: A.join(
-              A.appendAll(
-                A.isReadonlyArrayEmpty(missing) ? [] : [`without ${listed(A.map(missing, (name) => `//#${name}`))}`],
-                A.isReadonlyArrayEmpty(stale)
-                  ? []
-                  : [`with ${listed(A.map(stale, (name) => `//#${name}`))}, which is no task`]
-              ),
-              ", "
-            ),
-            expected: "every root task turbo.json defines, and no other",
-            text: expected
-          })
-        )
-      }
-    )
-    return Plan.make({ checked: rootTasks.length * (1 + runners.length), drifts, problems: unscripted })
+    return Plan.make({ checked: rootTasks.length, drifts: A.empty<Drift>(), problems: unscripted })
   })
 
   // vendored: the formatter leaves every vendored package alone.

@@ -6,9 +6,11 @@ import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import type { StoryFailure } from "@alchemy.run/domain/Story"
@@ -57,6 +59,7 @@ import * as RowState from "@inventory/catalog-domain/Row/Row.state"
 import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
 import {
   storedChoice,
@@ -66,6 +69,8 @@ import {
   toServerDecisions
 } from "@inventory/catalog-web/ImportReview"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 // The review's model holds no "what a row's decision is now": a row's own instance holds only its own acts, and an act
@@ -86,6 +91,7 @@ import type { ReviewState, RowView, UndoStep } from "@inventory/review/ReviewTyp
 import { Fix, Problem, ReviewRow, Why } from "@inventory/review/ReviewTypes"
 
 import { sample, stage } from "./support/files.ts"
+import { modelWorld } from "./support/modelWorld.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []
@@ -419,8 +425,14 @@ interface KnownGroup extends GroupUnit {
   readonly under: number
   readonly count: number
 }
+interface Sending {
+  readonly actor: Actor
+  readonly command: DecideRow.Command | UndoRowStep.Command | DecideGroup.Command | UndoGroup.Command
+}
+
 /** The instances as read back after one press, before they are decoded. */
 interface Reading {
+  readonly change: number
   readonly rows: Readonly<Record<string, RowState.State>>
   readonly groups: Readonly<Record<string, GroupState.State>>
 }
@@ -495,6 +507,12 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     Story.provide(CurrentActor, input.first)
   ]
   let acting = input.first
+  const pressed: Array<ReadonlyArray<Sending>> = []
+  let pressing: Array<Sending> = []
+  const when = (command: Sending["command"]) => {
+    pressing.push({ actor: acting, command })
+    return Story.when(command)
+  }
   let changes = 0
   let lastGroup = 0
   let topGroup = 0
@@ -732,12 +750,12 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
           odd.push(`${step}: a press from a screen behind on ${row} would be taken`)
           return
         }
-        steps.push(Story.when(command(seen)), ...O.toArray(answer.step))
+        steps.push(when(command(seen)), ...O.toArray(answer.step))
         // Refused or no change, nothing is recorded on the row or the import; the screen then catches up and sends it.
         steps.push(Story.then(Row.ref(`${importId}/${row}`)), Story.then(life))
         heldBack("DecideRow", answer.name)
       })
-      steps.push(Story.when(command({ sawGroup: lastGroup, saw, sawUndone, covered, asItReads })))
+      steps.push(when(command({ sawGroup: lastGroup, saw, sawUndone, covered, asItReads })))
       touchedRows = A.append(touchedRows, row)
       // The row reads as this already, through its groups or by its own instance: the model records nothing.
       if (
@@ -825,7 +843,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     // that person took their decision back too, of a decision the row holds on top again: refused for the undo.
     O.map(staleFor(actor, screen), (stale) => {
       if (stale.lastGroup !== lastGroup) {
-        steps.push(Story.when(commandSaw(stale.lastGroup)), Story.rejected(GroupedSince.make({})), ...nothingNew)
+        steps.push(when(commandSaw(stale.lastGroup)), Story.rejected(GroupedSince.make({})), ...nothingNew)
         heldBack("UndoRowStep", "GroupedSince")
         return
       }
@@ -848,7 +866,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
           })()
         : noLevel
       steps.push(
-        Story.when(
+        when(
           UndoRowStep.Command.make({
             importId,
             row: RowId.make(row),
@@ -872,13 +890,13 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     })
     // Someone else decided the row since: it holds no decision of the sender's to take back.
     if (!mine) {
-      steps.push(Story.when(command), Story.rejected(NotYourStep.make({})), ...nothingNew)
+      steps.push(when(command), Story.rejected(NotYourStep.make({})), ...nothingNew)
       return "NotYourStep"
     }
     // The decision lies under a later group in force: it is not taken back from under it.
     if (covered) {
       rowGroupedAfter += 1
-      steps.push(Story.when(command), Story.rejected(GroupedAfter.make({ last: topGroup })), ...nothingNew)
+      steps.push(when(command), Story.rejected(GroupedAfter.make({ last: topGroup })), ...nothingNew)
       return "GroupedAfter"
     }
     recording(actor)
@@ -886,7 +904,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     if (kept) sealedUndos += 1
     const level = O.match(under, { onNone: () => noLevel, onSome: (held) => held.level })
     steps.push(
-      Story.when(command),
+      when(command),
       Story.then(Row.ref(`${importId}/${row}`), StepUndone.Event.make({ next, below, undo, step, by: actor.memberId })),
       Story.then(
         life,
@@ -936,14 +954,14 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
       O.map(staleFor(actor, screen), (stale) => {
         if (stale.changes === changes) return
         steps.push(
-          Story.when(command(stale.changes)),
+          when(command(stale.changes)),
           Story.rejected(ReviewMovedOn.make({ last: changes })),
           Story.then(Group.ref(`${importId}/${step}`)),
           Story.then(life)
         )
         heldBack("DecideGroup", "ReviewMovedOn")
       })
-      steps.push(Story.when(command(changes)))
+      steps.push(when(command(changes)))
       recording(actor)
       changes += 1
       const change = changes
@@ -995,12 +1013,12 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
           const command = commandSaw(changes)
           const nothingNew = [Story.then(Group.ref(`${importId}/${step}`)), Story.then(life)]
           if (group.undoneAt !== 0 || group.by !== actor.memberId) {
-            steps.push(Story.when(command), Story.rejected(NotYourStep.make({})), ...nothingNew)
+            steps.push(when(command), Story.rejected(NotYourStep.make({})), ...nothingNew)
             return "NotYourStep"
           }
           // A later group is in force over it: only the last in force is taken back.
           if (group.change !== topGroup) {
-            steps.push(Story.when(command), Story.rejected(GroupedAfter.make({ last: topGroup })), ...nothingNew)
+            steps.push(when(command), Story.rejected(GroupedAfter.make({ last: topGroup })), ...nothingNew)
             return "GroupedAfter"
           }
           // From a screen that has not received the other person's last act: the review moved on, nothing is
@@ -1008,7 +1026,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
           O.map(staleFor(actor, screen), (stale) => {
             if (stale.changes === changes) return
             steps.push(
-              Story.when(commandSaw(stale.changes)),
+              when(commandSaw(stale.changes)),
               Story.rejected(ReviewMovedOn.make({ last: changes })),
               ...nothingNew
             )
@@ -1023,7 +1041,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
           changes += 1
           const change = changes
           steps.push(
-            Story.when(command),
+            when(command),
             Story.then(Group.ref(`${importId}/${step}`), GroupUndone.Event.make({ change })),
             Story.then(
               life,
@@ -1049,6 +1067,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
   return {
     steps,
     readings,
+    pressed,
     odd,
     known,
     decideRow,
@@ -1076,11 +1095,14 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
           })
         )
       }
+      const change = changes
       steps.push(
         Story.state(life, () => {
-          readings.push({ rows: readRows, groups: readGroups })
+          readings.push({ change, rows: readRows, groups: readGroups })
         })
       )
+      pressed.push(pressing)
+      pressing = []
       touchedRows = []
       touchedGroups = []
     },
@@ -1573,6 +1595,135 @@ const verdict: {
   })
 )
 
+type MemberClient = Effect.Success<ReturnType<Effect.Success<ReturnType<typeof modelWorld>>["memberAs"]>>
+type ReviewSnapshot = Effect.Success<ReturnType<MemberClient["ImportReview"]>>
+type StreamEntries = Effect.Success<ReturnType<MemberClient["ImportActs"]["list"]>>["entries"]
+
+const memberFrom = (actor: Actor) =>
+  Member.make({
+    id: MemberId.make(actor.memberId),
+    name: actor.memberId,
+    role: actor.role,
+    organizationId: OrganizationId.make(actor.organizationId),
+    organizationName: actor.organizationId
+  })
+
+/** Replay the same presses through the member Api and resume a screen from a generated checkpoint. */
+const screenReads = Effect.fnUntraced(function* (input: {
+  readonly side: ModelSide
+  readonly table: StagedTable
+  readonly pick: number
+}): Effect.fn.Return<ReadonlyArray<string>, never, Scope.Scope> {
+  const owner = memberFrom(dana)
+  const other = memberFrom(ana)
+  const world = yield* modelWorld({ importId, table: input.table, owner, members: [owner, other] })
+  const screen = yield* world.memberAs(owner)
+  const colleague = yield* world.memberAs(other)
+  const { pressed, readings } = input.side
+  const checkpoint = input.pick % (pressed.length + 1)
+  const apart: Array<string> = []
+  const entriesAfter = Effect.fnUntraced(function* (after: number): Effect.fn.Return<StreamEntries> {
+    const page = yield* screen.ImportActs.list(importId, { after, take: 10_000 }).pipe(Effect.orDie)
+    expect(page.cursor).toBeNull()
+    return page.entries
+  })
+  const read = Effect.fnUntraced(function* (press: ReadonlyArray<Sending>): Effect.fn.Return<ReviewSnapshot> {
+    const commits = yield* Effect.forEach(
+      press,
+      ({ command, actor }) => {
+        const client = actor.memberId === owner.id ? screen : colleague
+        return Match.value(command).pipe(
+          Match.tagsExhaustive({
+            DecideRow: (command) => client.DecideRow(command),
+            UndoRowStep: (command) => client.UndoRowStep(command),
+            DecideGroup: (command) => client.DecideGroup(command),
+            UndoGroup: (command) => client.UndoGroup(command)
+          }),
+          Effect.match({ onFailure: () => [], onSuccess: (receipt) => receipt.commits })
+        )
+      },
+      { concurrency: 1 }
+    )
+    yield* world.drain
+    return yield* screen.ImportReview({ importId }, { atLeast: A.flatten(commits) }).pipe(Effect.orDie)
+  })
+  let snapshot = yield* read([])
+  let cursor = 0
+  for (const [index, press] of A.zip(A.range(0, pressed.length), pressed)) {
+    const current = yield* read(press)
+    const expected = readings[index]
+    assertDefined(expected)
+    expect(current.place.change).toBe(expected.change)
+    const texts = yield* textsOf(R.fromEntries(A.map(current.decisions, (row) => [row.row, row.decision] as const)))
+    const differs = yield* apartFrom(expected, texts)
+    apart.push(...A.map(differs, (row) => `press ${index}, ImportReview at change ${current.place.change}: ${row}`))
+    if (index + 1 === checkpoint) {
+      snapshot = current
+      const before = yield* entriesAfter(0)
+      cursor = O.match(A.last(before), { onNone: () => 0, onSome: ({ envelope }) => envelope.seq })
+    }
+  }
+
+  const tail = yield* entriesAfter(cursor)
+  const all = yield* entriesAfter(0)
+  expect(A.map(tail, ({ envelope }) => envelope.seq)).toEqual(
+    A.map(
+      A.filter(all, ({ envelope }) => envelope.seq > cursor),
+      ({ envelope }) => envelope.seq
+    )
+  )
+  if (!A.isReadonlyArrayNonEmpty(readings)) return apart
+  const last = A.lastNonEmpty(readings)
+  const initial = {
+    own: R.map(snapshot.own, ({ change, decision }) => ReviewFold.Own.make({ change, decision })),
+    groups: R.fromEntries(
+      A.map(
+        snapshot.groups,
+        ({ step, change, parts }) => [step, GroupUnit.make({ change, parts, undoneAt: 0 })] as const
+      )
+    )
+  }
+  const resumed = yield* Effect.reduce(
+    tail,
+    () => initial,
+    (held, { event }) =>
+      Match.value(event).pipe(
+        Match.tags({
+          ActCounted: Effect.fnUntraced(function* ({
+            holds,
+            row,
+            flags
+          }): Effect.fn.Return<typeof initial, S.SchemaError> {
+            if (holds === 0) return { ...held, own: R.remove(held.own, row) }
+            const decision = yield* S.decodeEffect(FlagsText)(flags)
+            return { ...held, own: R.set(held.own, row, ReviewFold.Own.make({ change: holds, decision })) }
+          }, Effect.orDie),
+          GroupDecided: Effect.fnUntraced(function* ({
+            step,
+            change,
+            patch,
+            rows
+          }): Effect.fn.Return<typeof initial, S.SchemaError> {
+            const patches = yield* S.decodeEffect(GroupPatches)(patch)
+            const named = yield* S.decodeEffect(GroupRows)(rows)
+            const parts = A.zipWith(patches, named, (patch, rows) => Part.make({ patch, rows }))
+            return { ...held, groups: R.set(held.groups, step, GroupUnit.make({ change, parts, undoneAt: 0 })) }
+          }, Effect.orDie),
+          GroupCounted: ({ step, change, top }) =>
+            Effect.succeed(top === change ? held : { ...held, groups: R.remove(held.groups, step) })
+        }),
+        Match.orElse(() => Effect.succeed(held))
+      )
+  )
+  const folded = ReviewFold.fold(ReviewFold.Instances.make({ own: resumed.own, groups: R.values(resumed.groups) }))
+  const texts = yield* textsOf(folded)
+  const varies = yield* apartFrom(last, texts)
+  return [
+    ...apart,
+    ...A.map(varies, (row) => `replayed after cursor ${cursor} at change ${snapshot.place.change}: ${row}`)
+  ]
+})
+
 /** The decisions as plain flags, to compare by value. */
 const flagsOf = (decisions: Readonly<Record<string, ReviewDecision>>) => R.map(decisions, (d) => toFlags(d))
 
@@ -1664,8 +1815,9 @@ const groupedRow: {
   })
 )
 
-it.effect("the fold equals `act` on a group only when the group's rows are split by exactly what each got", () =>
-  Effect.gen(function* () {
+it.effect(
+  "the fold equals `act` on a group only when the group's rows are split by exactly what each got",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     // One press of "Set all to EA" over a group: row-1 proposed EA (accepted), row-2 proposed KG (EA typed instead).
     const rows = [groupedRow("row-1", 1, "EA"), groupedRow("row-2", 2, "KG")]
     const state: ReviewState = { decisions: HashMap.empty(), undo: [], redo: [] }
@@ -1935,6 +2087,7 @@ const walkStart: { readonly people: "one" | "two"; readonly touching: "named" | 
 
 interface WalkOptions {
   readonly picks: ReadonlyArray<number>
+  readonly checkpoint?: number
   readonly people: "one" | "two"
   readonly touching: "named" | "changed"
 }
@@ -1946,7 +2099,7 @@ const walk: {
   2,
   Effect.fnUntraced(function* (
     table: StagedTable,
-    { picks, people, touching }: WalkOptions
+    { picks, people, touching, checkpoint }: WalkOptions
   ): Effect.fn.Return<Walked, StoryFailure> {
     const screen = messy(table)
     // With rule fixes in force a review starts with no decision, as every row of the model does.
@@ -2022,7 +2175,11 @@ const walk: {
       })
     }
     const folded = yield* verdict(side, live.expected)
-    const apart = [...live.apart, ...side.odd, ...refused, ...folded]
+    const screened = yield* O.match(O.fromUndefinedOr(checkpoint), {
+      onNone: () => Effect.succeed(A.empty<string>()),
+      onSome: (pick) => Effect.scoped(screenReads({ side, table, pick }))
+    })
+    const apart = [...live.apart, ...side.odd, ...refused, ...folded, ...screened]
     const compared = A.filter(live.expected, O.isSome).length
     const walked: Walked = {
       apart,
@@ -2059,6 +2216,22 @@ const Picks = S.Array(S.Int.check(S.isBetween({ minimum: 0, maximum: 999_999 }))
 const Presses = S.Int.check(S.isBetween({ minimum: 60, maximum: 90 }))
 const SEED = 20261122
 const RUNS = 25
+
+it.effect.prop(
+  "a member resumes the same review from a generated stream cursor",
+  { picks: Picks, checkpoint: S.Natural },
+  Effect.fnUntraced(function* ({ picks, checkpoint }): Effect.fn.Return<void, StoryFailure> {
+    const table = yield* stage(sample("items_messy.csv"))
+    const walked = yield* walk(table, {
+      picks: A.take(picks, 16),
+      people: "two",
+      touching: "changed",
+      checkpoint
+    })
+    expect(walked.apart).toEqual([])
+  }),
+  { arbitrary: { runs: 12, seed: 20261130 }, timeout: 240_000 }
+)
 
 /** What the runs of one property did, added up: the most in force and the deepest are the most any run reached. */
 type Tally = Omit<Walked, "apart">
@@ -2114,18 +2287,17 @@ let longest = 60
 it.effect.prop(
   "one person on a live screen: after every press the fold of the model's instances is what `act` holds",
   { picks: Picks, presses: Presses },
-  ({ picks, presses }) =>
-    Effect.gen(function* () {
-      const table = yield* stage(sample("items_messy.csv"))
-      const walked = yield* walk(table, { picks: A.take(picks, presses), ...walkStart })
-      runs += 1
-      shortest = Math.min(shortest, presses)
-      longest = Math.max(longest, presses)
-      tally = addUp(tally, walked)
-      // The translation matches `act` at every press, and the model took every command (the story fails on a
-      // rejection and on an event no step names).
-      expect(walked.apart).toEqual([])
-    }),
+  Effect.fnUntraced(function* ({ picks, presses }): Effect.fn.Return<void, StoryFailure> {
+    const table = yield* stage(sample("items_messy.csv"))
+    const walked = yield* walk(table, { picks: A.take(picks, presses), ...walkStart })
+    runs += 1
+    shortest = Math.min(shortest, presses)
+    longest = Math.max(longest, presses)
+    tally = addUp(tally, walked)
+    // The translation matches `act` at every press, and the model took every command (the story fails on a
+    // rejection and on an event no step names).
+    expect(walked.apart).toEqual([])
+  }),
   { arbitrary: { runs: RUNS, seed: SEED }, timeout: 600_000 }
 )
 
@@ -2172,19 +2344,18 @@ let twoTally = nothingYet
 it.effect.prop(
   "two people, some presses from a screen that is behind: where `act` has an answer the fold is what it holds, and a refusal is the one the model's checks give",
   { picks: Picks, presses: Presses },
-  ({ picks, presses }) =>
-    Effect.gen(function* () {
-      const table = yield* stage(sample("items_messy.csv"))
-      const walked = yield* walk(table, { picks: A.take(picks, presses), ...walkStart, people: "two" })
-      twoRuns += 1
-      twoTally = addUp(twoTally, walked)
-      // The story names each refusal exactly (GroupedAfter with the group in force, NotYourStep, and for a screen
-      // that is behind GroupedSince, DecidedSince or PutBackSince with whose decision is there, NoLongerThere,
-      // UndoneSince with whose undo it was, ReviewMovedOn with the last change), asserts nothing new on the row, the
-      // group and the import after each, and fails on any other rejection, and on an act it refused that was not
-      // foreseen.
-      expect(walked.apart).toEqual([])
-    }),
+  Effect.fnUntraced(function* ({ picks, presses }): Effect.fn.Return<void, StoryFailure> {
+    const table = yield* stage(sample("items_messy.csv"))
+    const walked = yield* walk(table, { picks: A.take(picks, presses), ...walkStart, people: "two" })
+    twoRuns += 1
+    twoTally = addUp(twoTally, walked)
+    // The story names each refusal exactly (GroupedAfter with the group in force, NotYourStep, and for a screen
+    // that is behind GroupedSince, DecidedSince or PutBackSince with whose decision is there, NoLongerThere,
+    // UndoneSince with whose undo it was, ReviewMovedOn with the last change), asserts nothing new on the row, the
+    // group and the import after each, and fails on any other rejection, and on an act it refused that was not
+    // foreseen.
+    expect(walked.apart).toEqual([])
+  }),
   { arbitrary: { runs: RUNS, seed: SEED }, timeout: 600_000 }
 )
 
@@ -2264,14 +2435,13 @@ let changedTally = nothingYet
 it.effect.prop(
   "two people, some presses from a screen that is behind, a step naming a row only when it changed it: where `act` has an answer the fold is what it holds",
   { picks: Picks, presses: Presses },
-  ({ picks, presses }) =>
-    Effect.gen(function* () {
-      const table = yield* stage(sample("items_messy.csv"))
-      const walked = yield* walk(table, { picks: A.take(picks, presses), people: "two", touching: "changed" })
-      changedRuns += 1
-      changedTally = addUp(changedTally, walked)
-      expect(walked.apart).toEqual([])
-    }),
+  Effect.fnUntraced(function* ({ picks, presses }): Effect.fn.Return<void, StoryFailure> {
+    const table = yield* stage(sample("items_messy.csv"))
+    const walked = yield* walk(table, { picks: A.take(picks, presses), people: "two", touching: "changed" })
+    changedRuns += 1
+    changedTally = addUp(changedTally, walked)
+    expect(walked.apart).toEqual([])
+  }),
   { arbitrary: { runs: RUNS, seed: SEED }, timeout: 600_000 }
 )
 
@@ -2334,27 +2504,46 @@ const twoOn: {
 
 it.effect(
   "C1: a redo is the undone unit's own rows and patches; pressing the action again reaches a row it never had",
-  () =>
-    Effect.gen(function* () {
-      const rows = [plainRow("row-1", 1), plainRow("row-2", 2)]
-      const presses: ReadonlyArray<readonly [Actor, Action]> = [
-        [ana, { type: "leaveOut", rowIds: ["row-1"] }],
-        // row-1 is out already: Dana's press writes row-2 only.
-        [dana, { type: "leaveOut", rowIds: ["row-1", "row-2"] }],
-        [dana, { type: "undo" }],
-        [ana, { type: "undo" }],
-        // `act`'s redo leaves row-2 out again, and row-1 stays in, as Ana put it back.
-        [dana, { type: "redo" }]
-      ]
-      const again = yield* twoOn(rows, { presses, how: { ...right, redo: "again" }, touching: walkStart.touching })
-      expect(again.last).toEqual([`press 4, row-1: the fold {"out":true}, act {}`])
-      const same = yield* twoOn(rows, { presses, how: right, touching: walkStart.touching })
-      expect(same.last).toEqual([])
-      for (const run of [again, same]) {
-        expect(run.answered).toBe(true)
-        expect(run.translation).toEqual([])
-      }
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
+    const rows = [plainRow("row-1", 1), plainRow("row-2", 2)]
+    const presses: ReadonlyArray<readonly [Actor, Action]> = [
+      [ana, { type: "leaveOut", rowIds: ["row-1"] }],
+      // row-1 is out already: Dana's press writes row-2 only.
+      [dana, { type: "leaveOut", rowIds: ["row-1", "row-2"] }],
+      [dana, { type: "undo" }],
+      [ana, { type: "undo" }],
+      // `act`'s redo leaves row-2 out again, and row-1 stays in, as Ana put it back.
+      [dana, { type: "redo" }]
+    ]
+    const again = yield* twoOn(rows, { presses, how: { ...right, redo: "again" }, touching: walkStart.touching })
+    expect(again.last).toEqual([`press 4, row-1: the fold {"out":true}, act {}`])
+    const same = yield* twoOn(rows, { presses, how: right, touching: walkStart.touching })
+    expect(same.last).toEqual([])
+    for (const run of [again, same]) {
+      expect(run.answered).toBe(true)
+      expect(run.translation).toEqual([])
+    }
+  })
+)
+
+it.effect(
+  "a group undone after the first read reveals the row's own decision",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
+    const table = yield* stage(sample("items_messy.csv"))
+    const rows = [plainRow("row-1", 1), plainRow("row-2", 2)]
+    const side = modelSide({ rows: table.rows.length, rowIds: A.map(rows, (row) => row.id), first: dana })
+    const live = liveReview({ side, rows: () => rows, recheck: O.none(), touching: walkStart.touching })
+    yield* live.press(dana, {
+      action: { type: "edit", rowId: "row-1", column: fieldTyped, value: "KG" },
+      how: right
     })
+    yield* live.press(ana, { action: { type: "leaveOut", rowIds: ["row-1", "row-2"] }, how: right })
+    yield* live.press(ana, { action: { type: "undo" }, how: right })
+    const apart = yield* verdict(side, live.expected)
+    const replay = yield* Effect.scoped(screenReads({ side, table, pick: 2 }))
+    expect(apart).toEqual([])
+    expect(replay).toEqual([])
+  })
 )
 
 // Where the model and today's `act` part on purpose (Benjamin, 2026-11-22: "Row 14 stays whole"). A group is taken
@@ -2364,46 +2553,46 @@ it.effect(
 // review on the model. So the property compares only where one shared history has an answer, and here it has none.
 it.effect(
   "row 14 stays whole: a group taken back leaves a row decided since as its decider made it, the group's effect included",
-  () =>
-    Effect.gen(function* () {
-      const rows = [
-        ReviewRow.make({
-          id: "row-14",
-          line: 14,
-          cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" },
-          problem: O.some(
-            Problem.make({
-              kind: "unit",
-              column: O.some(fieldProposed),
-              fix: O.some(unitFix(fieldProposed, "X", { group: "g" }))
-            })
-          )
-        })
-      ]
-      const presses: ReadonlyArray<readonly [Actor, Action]> = [
-        [ana, { type: "acceptGroup", groupId: "g", except: [] }],
-        [dana, { type: "edit", rowId: "row-14", column: fieldTyped, value: "KG" }],
-        [ana, { type: "undo" }]
-      ]
-      const run = yield* twoOn(rows, { presses, how: right, touching: walkStart.touching })
-      // Ana's undo took the group out of force on the model (change 3), and the group's accept stays on row 14,
-      // inside the decision Dana made over it.
-      expect(A.map(run.groups, (group) => ({ change: group.change, undoneAt: group.undoneAt }))).toEqual([
-        { change: 1, undoneAt: 3 }
-      ])
-      expect(run.folded).toEqual({ "row-14": { accepted: [fieldProposed], edits: { [fieldTyped]: "KG" } } })
-      // One shared history has no answer: its undo would write Ana's step over Dana's later decision.
-      expect(run.answered).toBe(false)
-      expect(run.translation).toEqual([])
-    })
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
+    const rows = [
+      ReviewRow.make({
+        id: "row-14",
+        line: 14,
+        cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" },
+        problem: O.some(
+          Problem.make({
+            kind: "unit",
+            column: O.some(fieldProposed),
+            fix: O.some(unitFix(fieldProposed, "X", { group: "g" }))
+          })
+        )
+      })
+    ]
+    const presses: ReadonlyArray<readonly [Actor, Action]> = [
+      [ana, { type: "acceptGroup", groupId: "g", except: [] }],
+      [dana, { type: "edit", rowId: "row-14", column: fieldTyped, value: "KG" }],
+      [ana, { type: "undo" }]
+    ]
+    const run = yield* twoOn(rows, { presses, how: right, touching: walkStart.touching })
+    // Ana's undo took the group out of force on the model (change 3), and the group's accept stays on row 14,
+    // inside the decision Dana made over it.
+    expect(A.map(run.groups, (group) => ({ change: group.change, undoneAt: group.undoneAt }))).toEqual([
+      { change: 1, undoneAt: 3 }
+    ])
+    expect(run.folded).toEqual({ "row-14": { accepted: [fieldProposed], edits: { [fieldTyped]: "KG" } } })
+    // One shared history has no answer: its undo would write Ana's step over Dana's later decision.
+    expect(run.answered).toBe(false)
+    expect(run.translation).toEqual([])
+  })
 )
 
 // By the rule on a press from a screen that is behind (2026-11-22). Dana types in row-1, Ana types over it and takes
 // that back: row-1 holds Dana's value again, as Dana's screen shows it, though her screen has neither of Ana's acts.
 // Her undo is sent first from that screen and refused `UndoneSince`, naming Ana's undo, with nothing recorded; then
 // from a screen that has it, and taken.
-it.effect("a row's undo from a screen that has not received an undo on the row is held, and taken once it has", () =>
-  Effect.gen(function* () {
+it.effect(
+  "a row's undo from a screen that has not received an undo on the row is held, and taken once it has",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
     const rows = [groupedRow("row-1", 1, "EA")]
     const side = modelSide({ rows: rows.length, rowIds: A.map(rows, (row) => row.id), first: dana })
     const live = liveReview({ side, rows: () => rows, recheck: O.none(), touching: walkStart.touching })
@@ -2428,8 +2617,9 @@ it.effect("a row's undo from a screen that has not received an undo on the row i
 // Today's `act` differs here: it takes Dana's step back at once and puts the row back to what it held before her step,
 // so the group's effect goes from that row while its other rows keep it. The reference does not apply a refused undo:
 // the map stays as it is, and the person's step stays on their history for the press after the group is taken back.
-it.effect("a row's undo under a later group is refused naming the group, and taken once the group is taken back", () =>
-  Effect.gen(function* () {
+it.effect(
+  "a row's undo under a later group is refused naming the group, and taken once the group is taken back",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
     const rows = [groupedRow("row-1", 1, "EA"), groupedRow("row-2", 2, "EA")]
     const side = modelSide({ rows: rows.length, rowIds: A.map(rows, (row) => row.id), first: dana })
     const live = liveReview({ side, rows: () => rows, recheck: O.none(), touching: walkStart.touching })
@@ -2473,43 +2663,42 @@ it.effect("a row's undo under a later group is refused naming the group, and tak
 
 it.effect(
   "C2: a covered row's press that changes nothing is no change, so a group's undo takes its effect back, whatever rows are sent",
-  () =>
-    Effect.gen(function* () {
-      const rows = [
-        ReviewRow.make({
-          id: "row-1",
-          line: 1,
-          cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" },
-          applied: [unitFix(fieldApplied, "X", {})],
-          problem: O.some(
-            Problem.make({
-              kind: "unit",
-              column: O.some(fieldProposed),
-              fix: O.some(unitFix(fieldProposed, "X", { group: "g" }))
-            })
-          )
-        })
-      ]
-      const presses: ReadonlyArray<readonly [Actor, Action]> = [
-        [dana, { type: "revert", rowId: "row-1", column: fieldApplied, how: "undo" }],
-        [ana, { type: "acceptGroup", groupId: "g", except: [] }],
-        // The applied field is undone already: the press leaves row-1 as it is.
-        [dana, { type: "revert", rowId: "row-1", column: fieldApplied, how: "undo" }],
-        // `act` puts back what Ana's step held: the applied field undone, nothing accepted.
-        [ana, { type: "undo" }]
-      ]
-      // As C2 was first found: a step counts as naming a row only when it changed it, so Ana's undo has an answer.
-      // Dana's second press leaves row-1 reading as it reads through Ana's group: the screen says so (`asItReads`),
-      // the model records nothing, and Ana's undo leaves the applied field undone and nothing accepted, as `act`
-      // does. Before that answer the model recorded the press as Dana's whole decision, and the fold kept Ana's
-      // accept: the proposed field accepted and the applied one undone, where `act` had only the applied one undone.
-      const written = yield* twoOn(rows, { presses, how: { ...right, rows: "written" }, touching: "changed" })
-      expect(written.last).toEqual([])
-      const changed = yield* twoOn(rows, { presses, how: right, touching: "changed" })
-      expect(changed.last).toEqual([])
-      for (const run of [written, changed]) {
-        expect(run.answered).toBe(true)
-        expect(run.translation).toEqual([])
-      }
-    })
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
+    const rows = [
+      ReviewRow.make({
+        id: "row-1",
+        line: 1,
+        cells: { [fieldProposed]: "x", [fieldTyped]: "x", [fieldApplied]: "x" },
+        applied: [unitFix(fieldApplied, "X", {})],
+        problem: O.some(
+          Problem.make({
+            kind: "unit",
+            column: O.some(fieldProposed),
+            fix: O.some(unitFix(fieldProposed, "X", { group: "g" }))
+          })
+        )
+      })
+    ]
+    const presses: ReadonlyArray<readonly [Actor, Action]> = [
+      [dana, { type: "revert", rowId: "row-1", column: fieldApplied, how: "undo" }],
+      [ana, { type: "acceptGroup", groupId: "g", except: [] }],
+      // The applied field is undone already: the press leaves row-1 as it is.
+      [dana, { type: "revert", rowId: "row-1", column: fieldApplied, how: "undo" }],
+      // `act` puts back what Ana's step held: the applied field undone, nothing accepted.
+      [ana, { type: "undo" }]
+    ]
+    // As C2 was first found: a step counts as naming a row only when it changed it, so Ana's undo has an answer.
+    // Dana's second press leaves row-1 reading as it reads through Ana's group: the screen says so (`asItReads`),
+    // the model records nothing, and Ana's undo leaves the applied field undone and nothing accepted, as `act`
+    // does. Before that answer the model recorded the press as Dana's whole decision, and the fold kept Ana's
+    // accept: the proposed field accepted and the applied one undone, where `act` had only the applied one undone.
+    const written = yield* twoOn(rows, { presses, how: { ...right, rows: "written" }, touching: "changed" })
+    expect(written.last).toEqual([])
+    const changed = yield* twoOn(rows, { presses, how: right, touching: "changed" })
+    expect(changed.last).toEqual([])
+    for (const run of [written, changed]) {
+      expect(run.answered).toBe(true)
+      expect(run.translation).toEqual([])
+    }
+  })
 )

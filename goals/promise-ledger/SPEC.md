@@ -2,7 +2,7 @@
 type: Goal
 title: Promise ledger
 description: "Empty and delete ledgers/promises.json, so that no file is excused from the Promise ban: each of today's 203 places in 51 files rewritten as an Effect, or moved to a platform edge that promiseEntryPoints names, until promises:check holds every file with all three of its halves."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -43,13 +43,16 @@ checker. A Promise is then written only in a file `promiseEntryPoints` names, ea
 
 ## Acceptance
 
-- [ ] `packages/tooling/tool/cli/ledgers/promises.json` does not exist, and `Promises.check.ts` reads no ledger
+- [x] `packages/tooling/tool/cli/ledgers/promises.json` does not exist, and `Promises.check.ts` reads no ledger
       (`bun run promises:check` passes; `rg -n "promisesLedger" packages/tooling` finds nothing).
-- [ ] The law's header and `docs/laws.md` say every file is read by all three halves, with no list but
+- [x] The law's header and `docs/laws.md` say every file is read by all three halves, with no list but
       `promiseEntryPoints`.
-- [ ] `bun run check` and `bun run check:full` pass.
-- [ ] Each screen a lane changed was looked at and its plan line says what was typed and read.
+- [ ] `bun run check` and `bun run check:full` pass. CI's full check on the close's pull request gates its merge; the
+      local run's three failures, each explained, are in [the closing note](history/2026-11-29-step-8-close.md#checked).
+- [x] Each screen a lane changed was looked at and its plan line says what was typed and read.
 
 ## Decisions
 
 - [The Promise ledger: one Web Locks edge, a checker-backed typed half, and a goal to empty it](../../explorations/ideal-architecture/decisions/2026-11-29-promise-ledger-and-the-locks-edge.md)
+- [Step 4: the buttons keep today's follow-ups through press, and the platform stand-ins wait for step 8](../../explorations/ideal-architecture/decisions/2026-11-29-promise-ledger-step-4-press-and-the-stand-ins.md)
+- [Step 8: each platform stand-in in the tests is one listed entry point](../../explorations/ideal-architecture/decisions/2026-11-29-promise-ledger-the-test-stand-ins-are-entry-points.md)

@@ -875,8 +875,9 @@ describe("a watched key", () => {
 })
 
 describe("a live read's hold", () => {
-  it.effect("holds nothing for a member the page has already left, and says so to the read", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds nothing for a member the page has already left, and says so to the read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry } = yield* page(Layer.empty, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
       // The page has heard who is signed in now before the read it left is let go.
       expect(registry.get(memberKey)).toBe("mem_dana/org_prairie")
@@ -894,8 +895,9 @@ describe("a live read's hold", () => {
     })
   )
 
-  it.effect("ends when its five minutes run out, says so to the read once, and hears no later change of member", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "ends when its five minutes run out, says so to the read once, and hears no later change of member",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry, signedIn } = yield* page(Layer.empty, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
       const left = MutableRef.make<ReadonlyArray<string>>([])
       const holds = makeHolds({
@@ -916,8 +918,9 @@ describe("a live read's hold", () => {
     })
   )
 
-  it.effect("taken again for the same member, lets go of the earlier one", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "taken again for the same member, lets go of the earlier one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry } = yield* page(Layer.empty, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
       const holds = makeHolds({ forget: () => {}, leave: () => {}, members: () => [] })
       const earlier = Atom.make(0)

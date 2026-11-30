@@ -41,7 +41,8 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
   the library's blocks, and the rest of this repository, one consistent structure. A reading, two scratch
   experiments, the whole catalog model tried in the shape, and its decisions, none open. Graduated to the goal
   `module-kinds` (2026-11-27), done on 2026-11-29, and to `module-kinds-everywhere` (2026-11-28), which takes the
-  structure to every package.
+  structure to every package. On 2026-11-29 twenty-two more decisions took the same grammar to the UI and client
+  packages, graduated to the goal `ui-grammar`, which is being built.
 - [merge-conflicts](merge-conflicts/README.md): which files conflict when pull requests meet on `main` and the
   layout that stops it. A census of 461 merges and twelve decisions, each one file in its `decisions/` folder.
   Graduated to the goal `merge-conflicts` (2026-11-29).

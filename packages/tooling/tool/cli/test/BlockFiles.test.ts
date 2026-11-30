@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { blockFiles, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -46,8 +47,9 @@ const placed = {
 }
 
 describe("laws block-files", () => {
-  it.effect("passes when every block is in the file its ending names", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes when every block is in the file its ending names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(placed, Effect.map(blockFiles(), render(blockFilesSentence)))
       expect(printed(report)).toEqual([
         "out: block-files:check OK  19 files in 2 packages, each ending a kind its layer holds and each block in the file its ending names"
@@ -57,8 +59,9 @@ describe("laws block-files", () => {
 
   // Each case below passed before the law held every kind of block to its file (Benjamin, 2026-11-26, "Hold all
   // kinds").
-  it.effect("refuses an aggregate, a decision, a model or a request context outside its own ending", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an aggregate, a decision, a model or a request context outside its own ending",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -81,8 +84,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("keeps a model's command file to its command, events and rejections, and refuses a port there", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps a model's command file to its command, events and rejections, and refuses a port there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -99,30 +103,30 @@ describe("laws block-files", () => {
 
   it.effect(
     "sends an event to a file of its own, a rejection to its command's file, and a relation to the package's model",
-    () =>
-      Effect.gen(function* () {
-        const report = yield* inTree(
-          {
-            ...placed,
-            "packages/shop/domain/src/Basket/Open.rules.ts": `${domain}export class Open extends Domain.Command("Open", {}) {}\nexport class Opened extends Domain.Event("Opened", {}) {}\nexport class Shut extends Domain.Rejection("Shut", {}) {}\n`,
-            "packages/shop/domain/src/Basket/Lost.rules.ts": `${domain}export class Lost extends Domain.Event("Lost", {}) {}\nexport class Gone extends Domain.Rejection("Gone", {}) {}\n`,
-            "packages/shop/domain/src/Basket/Links.aggregate.ts": `${domain}export class Links extends Domain.Aggregate("Links", {}) {}\nexport const owns = Domain.Relation({})\n`
-          },
-          Effect.map(blockFiles(), render(blockFilesSentence))
-        )
-        expect(A.drop(printed(report), 1)).toEqual([
-          "err:   packages/shop/domain/src/Basket/Links.aggregate.ts:3 declares owns with Domain.Relation: move it into the relations of the model in packages/shop/domain/src/Shop.model.ts",
-          "err:   packages/shop/domain/src/Basket/Lost.rules.ts:2 declares Lost with Domain.Event: move it to events/Lost.event.ts",
-          "err:   packages/shop/domain/src/Basket/Lost.rules.ts:3 declares Gone with Domain.Rejection: move it to Gone.rejection.ts, beside this file",
-          "err:   packages/shop/domain/src/Basket/Open.rules.ts:2 declares Open with Domain.Command: move it to commands/Open.command.ts",
-          "err:   packages/shop/domain/src/Basket/Open.rules.ts:3 declares Opened with Domain.Event: move it to events/Opened.event.ts",
-          "err:   packages/shop/domain/src/Basket/Open.rules.ts:4 declares Shut with Domain.Rejection: move it to commands/Open.command.ts, with the command that records it"
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          ...placed,
+          "packages/shop/domain/src/Basket/Open.rules.ts": `${domain}export class Open extends Domain.Command("Open", {}) {}\nexport class Opened extends Domain.Event("Opened", {}) {}\nexport class Shut extends Domain.Rejection("Shut", {}) {}\n`,
+          "packages/shop/domain/src/Basket/Lost.rules.ts": `${domain}export class Lost extends Domain.Event("Lost", {}) {}\nexport class Gone extends Domain.Rejection("Gone", {}) {}\n`,
+          "packages/shop/domain/src/Basket/Links.aggregate.ts": `${domain}export class Links extends Domain.Aggregate("Links", {}) {}\nexport const owns = Domain.Relation({})\n`
+        },
+        Effect.map(blockFiles(), render(blockFilesSentence))
+      )
+      expect(A.drop(printed(report), 1)).toEqual([
+        "err:   packages/shop/domain/src/Basket/Links.aggregate.ts:3 declares owns with Domain.Relation: move it into the relations of the model in packages/shop/domain/src/Shop.model.ts",
+        "err:   packages/shop/domain/src/Basket/Lost.rules.ts:2 declares Lost with Domain.Event: move it to events/Lost.event.ts",
+        "err:   packages/shop/domain/src/Basket/Lost.rules.ts:3 declares Gone with Domain.Rejection: move it to Gone.rejection.ts, beside this file",
+        "err:   packages/shop/domain/src/Basket/Open.rules.ts:2 declares Open with Domain.Command: move it to commands/Open.command.ts",
+        "err:   packages/shop/domain/src/Basket/Open.rules.ts:3 declares Opened with Domain.Event: move it to events/Opened.event.ts",
+        "err:   packages/shop/domain/src/Basket/Open.rules.ts:4 declares Shut with Domain.Rejection: move it to commands/Open.command.ts, with the command that records it"
+      ])
+    })
   )
 
-  it.effect("refuses a contract's command outside .command.ts, renaming only a file that holds nothing else", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a contract's command outside .command.ts, renaming only a file that holds nothing else",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -138,8 +142,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("refuses any other block of the library in a contract, naming its file in the domain package", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses any other block of the library in a contract, naming its file in the domain package",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -157,8 +162,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("refuses a view file that declares a policy, and says the ending to write", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a view file that declares a policy, and says the ending to write",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -174,8 +180,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("refuses a contract's command file that holds a plain schema, naming .payload.ts", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a contract's command file that holds a plain schema, naming .payload.ts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -191,8 +198,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("moves a block out of a file of blocks of its own, and frees .external.ts from a port", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "moves a block out of a file of blocks of its own, and frees .external.ts from a port",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -210,8 +218,9 @@ describe("laws block-files", () => {
   )
 
   // Each case below passed before the law read every maker of the library and held a placed ending to its one kind.
-  it.effect("refuses a block of any other kind in a file with a block's ending, ports and models included", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a block of any other kind in a file with a block's ending, ports and models included",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const port = 'import * as Context from "effect/Context"\n'
       const report = yield* inTree(
         {
@@ -231,8 +240,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("moves a view out of a store that also holds a port, and renames no file that holds another kind", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "moves a view out of a store that also holds a port, and renames no file that holds another kind",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -246,8 +256,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("reads a maker named by a computed member with a string, and a test layer under src", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a maker named by a computed member with a string, and a test layer under src",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -264,8 +275,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("names a .tsx file's ending as written, and a view written inside a model by its own name", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names a .tsx file's ending as written, and a view written inside a model by its own name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -285,8 +297,9 @@ describe("laws block-files", () => {
 
   // Each case below passed before the law read a callee through what wraps it, a module's `/index`, a template
   // written out as a member, and the files ending `.mts` or `.cts`.
-  it.effect("reads a maker through parentheses, !, as, satisfies, <T>x, x<T> and a sequence", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a maker through parentheses, !, as, satisfies, <T>x, x<T> and a sequence",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const policy = (stem: string, callee: string) => ({
         [`packages/shop/domain/src/${stem}.rules.ts`]: `${domain}export class ${stem} extends ${callee}("${stem}", {}) {}\n`
       })
@@ -315,8 +328,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("reads the library imported through its /index, and a member named by a template written out", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads the library imported through its /index, and a member named by a template written out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -336,8 +350,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("reads .mts and .cts files and names their own extension, and skips their tests and declarations", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads .mts and .cts files and names their own extension, and skips their tests and declarations",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -360,8 +375,9 @@ describe("laws block-files", () => {
 
   // Each case below passed, or was refused against the library's own layout, before the law kept a command, an event,
   // a rejection and a relation beside their own block only, and held a contract's two endings to their blocks.
-  it.effect("refuses a command, an event, a rejection or a relation in a decider's or a model's file without it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a command, an event, a rejection or a relation in a decider's or a model's file without it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -382,8 +398,9 @@ describe("laws block-files", () => {
 
   // Both passed until every model's events and commands had files of their own: usage's `Allowance` was the last
   // aggregate that declared its event and its command inline (goals/module-kinds-everywhere, step 2).
-  it.effect("refuses an event or a command in the file of the aggregate or decision that decides it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an event or a command in the file of the aggregate or decision that decides it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -401,8 +418,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("keeps an event beside the view or stream that emits it, and a rejection beside its saga", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps an event beside the view or stream that emits it, and a rejection beside its saga",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -418,8 +436,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("refuses an event in a stream file without its stream, and a rejection beside a view", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an event in a stream file without its stream, and a rejection beside a view",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -435,8 +454,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("holds a contract's .command.ts and .external.ts to their block, ports and middleware included", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds a contract's .command.ts and .external.ts to their block, ports and middleware included",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -454,8 +474,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("keeps a contract command's events and rejections beside it, and sends them there from another file", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps a contract command's events and rejections beside it, and sends them there from another file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -471,8 +492,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("reads a maker through an optional chain, and a namespace bound by import = require", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a maker through an optional chain, and a namespace bound by import = require",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -491,8 +513,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("counts one file in one package in the singular", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "counts one file in one package in the singular",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/shop/domain/package.json": json({ name: "@x/shop-model", beep: { layer: "domain" } }),
@@ -507,8 +530,9 @@ describe("laws block-files", () => {
   )
 
   // Each case below passed before the law read the registry of kinds (goals/module-kinds, steps 1 and 2).
-  it.effect("refuses an ending that is no kind, a file with none, and one that says what another kind says", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an ending that is no kind, a file with none, and one that says what another kind says",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...placed,
@@ -530,8 +554,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("holds a host's and a web's files to the kinds of their layer, and reads no block in them", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds a host's and a web's files to the kinds of their layer, and reads no block in them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const held = {
         ...placed,
         "packages/shop/host/package.json": json({ name: "@x/shop-host", beep: { layer: "host" } }),
@@ -570,8 +595,9 @@ describe("laws block-files", () => {
   const command = (tag: string): string =>
     `${domain}export class Command extends Domain.Command("${tag}", {}) {}\nexport const decide = () => []\n`
 
-  it.effect("holds an event's and a command's file to its tag, its role names and a namespace import", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds an event's and a command's file to its tag, its role names and a namespace import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const shaped = {
         ...placed,
         "packages/shop/domain/src/Basket/events/Opened.event.ts": event("Opened"),
@@ -606,8 +632,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("reads a domain's tests: a block file is a namespace there too, decide and evolve included", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a domain's tests: a block file is a namespace there too, decide and evolve included",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const held = yield* inTree(
         {
           ...placed,
@@ -635,8 +662,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("holds a value's and an id's file to the name it exports and to values/, and an id's file to one id", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds a value's and an id's file to the name it exports and to values/, and an id's file to one id",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const held = yield* inTree(
         {
           ...placed,
@@ -669,8 +697,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("asks for a kind's folder whatever the count: one event file beside its module is refused", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "asks for a kind's folder whatever the count: one event file beside its module is refused",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const tags = ["Add", "Drop", "Empty", "Open", "Pay", "Ship"]
       const under = (folder: string) =>
         R.fromEntries(A.map(tags, (tag) => [`${folder}/${tag}.command.ts`, command(tag)] as const))
@@ -702,8 +731,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("holds the kinds of decisions 7 and 9 to 11 in their layers, and refuses a .live.ts", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds the kinds of decisions 7 and 9 to 11 in their layers, and refuses a .live.ts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const kinds = {
         ...placed,
         "packages/shop/domain/src/Basket/Basket.state.ts": "export const State = 1\n",
@@ -763,8 +793,9 @@ describe("laws block-files", () => {
     "packages/tooling/tool/lint/src/Fix.task.ts": "export const fix = 1\n"
   }
 
-  it.effect("holds the files of a driver, an app, a tool and a library, a library's with no ending among them", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds the files of a driver, an app, a tool and a library, a library's with no ending among them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(everywhere, Effect.map(blockFiles(), render(blockFilesSentence)))
       expect(printed(report)).toEqual([
         "out: block-files:check OK  12 files in 5 packages, each ending a kind its layer holds and each block in the file its ending names"
@@ -772,8 +803,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("refuses a file of a driver, of an app and of a library that the registry does not hold", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a file of a driver, of an app and of a library that the registry does not hold",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...everywhere,
@@ -800,8 +832,9 @@ describe("laws block-files", () => {
     })
   )
 
-  it.effect("asks nothing of a library's file vendored from beep-effect, of a file under internal/ or of a test", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "asks nothing of a library's file vendored from beep-effect, of a file under internal/ or of a test",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ...everywhere,

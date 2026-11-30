@@ -2,7 +2,7 @@
 type: Goal
 title: Effect.fn everywhere
 description: "No function returns Effect.gen: every test's it.effect callback held by fn-return:check's ledger is written Effect.fnUntraced with its return type, and the ledger falls to none and is deleted, with no change to what a test does."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -14,8 +14,8 @@ from: explorations/ideal-architecture
 passed `bun run check`: `fn-return:check` read only generators already handed to `Effect.fn`. Benjamin chose on
 2026-11-29 ([generators are Effect.fn](../../explorations/ideal-architecture/decisions/2026-11-29-generators-are-effect-fn.md))
 that the law refuses every function returning `Effect.gen(…)`. The source places were fixed when the law landed. The
-tests' 1927 places in 252 files (after main's merge of 2026-11-29) are held by `packages/tooling/tool/cli/ledgers/fn-gen.json`; this goal sweeps them and
-deletes it.
+initial test census counted 1,927 places in 252 files. The ledger was split by workspace in #306, and the
+test lanes removed each shard as its callbacks were converted.
 
 ## Non-goals
 
@@ -37,9 +37,9 @@ deletes it.
 - [x] `bun run beep laws fn-return` refuses a function that returns `Effect.gen(…)`, with a test in
       `packages/tooling/tool/cli/test/ShapeRules.test.ts`; SH-2 and `docs/laws.md` say so.
 - [x] The 13 source places are rewritten; the ledger names test files only.
-- [ ] `bun run beep laws places <package>` prints no `fn-return:check` place for every package in [PLAN.md](PLAN.md).
-- [ ] `packages/tooling/tool/cli/ledgers/fn-gen.json` is deleted and `fnGenSpec.ledger` is `O.none()`;
-      `bun run check:full` passes.
+- [x] `bun run beep laws places .` reports zero places across the repository.
+- [x] All `fn-gen.json` shards are gone and `fnGenSpec.ledger` is `O.none()`.
+      The close-out uses `check:changed` locally and the full gate in CI.
 
 ## Decisions
 

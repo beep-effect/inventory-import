@@ -12,8 +12,9 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
 import * as ReactDOMStatic from "react-dom/static"
@@ -22,22 +23,11 @@ import { vi } from "vitest"
 import { progressKey } from "@inventory/review/SavedProgress"
 
 import { openPage, pageStart, signedInAs } from "./support/page.ts"
-
-// A cold start of the app's modules, on a busy machine.
+import { openRoot, settle } from "./support/root.ts"
 
 // Drawn on a server, where no effect runs: what a component mounts is told as it is drawn.
-const drawing = vi.hoisted(() => {
-  const mounted: Array<unknown> = []
-  return { mounted }
-})
-vi.mock("@effect/atom-react", (original) =>
-  original<typeof import("@effect/atom-react")>().then((all) => ({
-    ...all,
-    useAtomMount: (atom: unknown) => {
-      drawing.mounted.push(atom)
-    }
-  }))
-)
+const mounted: Array<unknown> = []
+vi.mock("@effect/atom-react", { spy: true })
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
 }))
@@ -46,8 +36,6 @@ vi.mock("@inventory/catalog-web/ImportPage", () => ({ ImportPage: () => "THE IMP
 vi.mock("@inventory/catalog-web/ItemsPage", () => ({ ItemsPage: () => "THE ITEMS PAGE" }))
 vi.mock("@inventory/access-web/People", () => ({ PeoplePage: () => "THE PEOPLE PAGE" }))
 vi.mock("@/pages/ActivityPage.screen", () => ({ ActivityPage: () => "THE ACTIVITY PAGE" }))
-
-const settle = Effect.sleep("40 millis")
 
 /** Where this tab's notices for Dana are kept, and one: an import of hers was removed while the tab was away. */
 const noticesKey = progressKey({ organizationId: "org_prairie", memberId: "mem_dana", screen: "notices:tab-1" })
@@ -65,29 +53,36 @@ interface LoadedWorkspace {
 
 /** A page of the app signed in as Dana, at `at`, with what this browser keeps. */
 const load: {
-  (kept: Record<string, string>): (at: string) => Effect.Effect<LoadedWorkspace, never>
-  (at: string, kept: Record<string, string>): Effect.Effect<LoadedWorkspace, never>
+  (kept: Record<string, string>): (at: string) => Effect.Effect<LoadedWorkspace, never, Scope.Scope>
+  (at: string, kept: Record<string, string>): Effect.Effect<LoadedWorkspace, never, Scope.Scope>
 } = dual(
   2,
-  Effect.fnUntraced(function* (at: string, kept: Record<string, string>): Effect.fn.Return<LoadedWorkspace, never> {
+  Effect.fnUntraced(function* (
+    at: string,
+    kept: Record<string, string>
+  ): Effect.fn.Return<LoadedWorkspace, never, Scope.Scope> {
     const page = openPage({ ...pageStart(), at, kept, tab: { "inventory:tab": "tab-1" } })
     vi.resetModules()
-    const [root, atomReact, workspace, imports, member] = yield* Effect.all(
+    const [root, atomReact, workspace, imports, member, session] = yield* Effect.all(
       [
         Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
         Effect.promise(() => import("@effect/atom-react")),
         Effect.promise(() => import("../../src/web/Workspace.component.tsx")),
         Effect.promise(() => import("@inventory/catalog-web/Imports")),
-        Effect.promise(() => import("@inventory/client/MemberAtoms"))
+        Effect.promise(() => import("@inventory/client/MemberAtoms")),
+        Effect.promise(() => import("@inventory/access-web/Session"))
       ],
       { concurrency: "unbounded" }
     )
-    const registry = root.rootRegistry({ api: Layer.empty })
+    const registry = yield* openRoot({ rootRegistry: root.rootRegistry, api: Layer.empty })
     yield* settle
     page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
-    yield* settle
+    yield* AtomRegistry.getResult(registry, session.session, { suspendOnWaiting: true }).pipe(Effect.orDie)
     const drawn = Effect.suspend(() => {
-      drawing.mounted.length = 0
+      mounted.length = 0
+      vi.mocked(atomReact.useAtomMount).mockImplementation((atom) => {
+        mounted.push(atom)
+      })
       return Effect.promise(() =>
         ReactDOMStatic.prerender(
           React.createElement(atomReact.RegistryContext, { value: registry }, React.createElement(workspace.default))
@@ -106,27 +101,27 @@ const pages = {
 }
 
 describe("the workspace", () => {
-  it.live(
+  it.effect(
     "says what became of the member's unsaved decisions above every page, and nothing when there is nothing",
-    () =>
-      Effect.gen(function* () {
-        for (const [at, name] of R.toEntries(pages)) {
-          const t = yield* load(at, { [noticesKey]: removed })
-          const html = yield* t.drawn
-          expect([
-            Str.includes(name)(html),
-            Str.includes("items_messy.csv was removed")(html),
-            Str.includes("Row 12")(html)
-          ]).toEqual([true, true, true])
-        }
-        const t = yield* load("/", {})
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      for (const [at, name] of R.toEntries(pages)) {
+        const t = yield* load(at, { [noticesKey]: removed })
         const html = yield* t.drawn
-        expect([Str.includes("THE IMPORT PAGE")(html), Str.includes("was removed")(html)]).toEqual([true, false])
-      })
+        expect([
+          Str.includes(name)(html),
+          Str.includes("items_messy.csv was removed")(html),
+          Str.includes("Row 12")(html)
+        ]).toEqual([true, true, true])
+      }
+      const t = yield* load("/", {})
+      const html = yield* t.drawn
+      expect([Str.includes("THE IMPORT PAGE")(html), Str.includes("was removed")(html)]).toEqual([true, false])
+    })
   )
 
-  it.live("says when who is signed in could not be checked, and goes on drawing the page", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says when who is signed in could not be checked, and goes on drawing the page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const said = "We could not check that you are still signed in"
       const t = yield* load("/items", {})
       const before = yield* t.drawn
@@ -146,11 +141,12 @@ describe("the workspace", () => {
     })
   )
 
-  it.live("keeps the browser's question before the page is left, whatever page is shown", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps the browser's question before the page is left, whatever page is shown",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* load("/people", {})
       yield* t.drawn
-      expect(A.some(drawing.mounted, (atom) => atom === t.imports.askBeforeLeaving)).toBe(true)
+      expect(A.some(mounted, (atom) => atom === t.imports.askBeforeLeaving)).toBe(true)
     })
   )
 })

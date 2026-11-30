@@ -30,6 +30,8 @@ import { cn } from "cn"
 import { Plus } from "lucide-react"
 import * as React from "react"
 
+// Local change: run the row-add Effect from the grid footer events.
+import { pageRuntime } from "@inventory/ui/PageRuntime"
 import { DataGridColumnHeader } from "@inventory/ui/components/data-grid/data-grid-column-header"
 import { DataGridContextMenu } from "@inventory/ui/components/data-grid/data-grid-context-menu"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
@@ -315,7 +317,8 @@ function makeViewport<TData extends RowData>(registry: AtomRegistry.AtomRegistry
       }
     },
     onRowAdd: (event) => {
-      void latest.current?.onRowAdd?.(event)
+      const action = latest.current?.onRowAdd?.(event)
+      if (action) pageRuntime().runFork(action)
     },
     onFooterCellKeyDown: (event) => {
       const onRowAdd = latest.current?.onRowAdd
@@ -323,7 +326,7 @@ function makeViewport<TData extends RowData>(registry: AtomRegistry.AtomRegistry
 
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault()
-        void onRowAdd(event)
+        pageRuntime().runFork(onRowAdd(event))
       }
     },
     keep: {

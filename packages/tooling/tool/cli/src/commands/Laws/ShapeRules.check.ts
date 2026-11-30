@@ -22,7 +22,6 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { shapesLeftOut } from "./Shapes.check.ts"
-import { ledgerShard } from "./internal/ledger.ts"
 import type { ListedException, ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
 import {
@@ -86,11 +85,6 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     reason: "the layer builds the Session RpcMiddleware, whose value is a function with no members"
   },
   {
-    file: "apps/model/test/support/binding.ts",
-    places: 1,
-    reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
-  },
-  {
     file: "apps/inventory/src/server/SameOrigin.layer.ts",
     places: 1,
     reason: "the layer builds the SameOrigin HTTP middleware, whose value is a function with no members"
@@ -99,11 +93,6 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     file: "apps/inventory/src/server/Telemetry.layer.ts",
     places: 1,
     reason: "the layer provides Collector, a Context.Reference whose value is an Option of an exporter function"
-  },
-  {
-    file: "apps/inventory/test/server/RequestTelemetry.test.ts",
-    places: 1,
-    reason: "the twin provides Collector, a Context.Reference whose value is an Option of an exporter function"
   },
   {
     file: "apps/inventory/test/web/traceContext.test.ts",
@@ -213,15 +202,14 @@ export const fnReturnSpec: ListedSpec = {
 /**
  * R2's other half (Benjamin's standing rule, "functions returning effect generators always use Effect.fn or
  * Effect.fnUntraced"): a plain function that returns `Effect.gen(…)` is a generator written the long way round, and
- * the half above never reads it, so a wrapped generator stated no return type and passed. Its ledger holds the tests'
- * `it.effect(…, () => Effect.gen(…))` and only falls until goals/fn-gen-everywhere deletes it.
+ * the half above never reads it, so a wrapped generator without a stated return type could pass.
  */
 export const fnGenSpec: ListedSpec = {
   check: "fn-return:check",
   rule: "every function that returns an Effect generator is written Effect.fn or Effect.fnUntraced",
   instead:
     'a function returning Effect.gen(function* …): write Effect.fn("name")(function* (…): Effect.fn.Return<A, E, R> { … }) for a named step, or Effect.fnUntraced(function* (…): Effect.fn.Return<A, E, R> { … }) for a callback or a loop; a .pipe(…) after the gen goes after the generator, as Effect.fn\'s own pipeables or on the call',
-  ledger: O.some(ledgerShard("fn-gen")),
+  ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: generatorsWrapped,

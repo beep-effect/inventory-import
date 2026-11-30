@@ -22,6 +22,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -29,8 +31,6 @@ import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/c
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
-import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
@@ -305,6 +305,7 @@ describe("MySteps on the memory host", () => {
             planAt: 4,
             shown: "plan",
             plan: "plan",
+            planId: "confirm-1",
             created: 0,
             updated: 0,
             already: 0,

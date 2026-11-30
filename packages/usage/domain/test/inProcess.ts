@@ -22,10 +22,9 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { Actor } from "@inventory/usage-domain/Actor/Actor.context"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session, SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
-import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-import { EveryoneStillIn } from "./session.ts"
+import { AllowanceTodayAnyone } from "./session.ts"
 
 /** Both halves of the model's session, which a client here is given and so no longer needs. */
 type Halves = Session | RpcMiddleware.ForClient<Session>
@@ -47,14 +46,16 @@ export const sessionOf = (actor: Actor) =>
   )
 
 /**
- * The usage model on a memory host whose clock reads `now` (milliseconds), so a test's day is the day it names, and
- * its view's `validate` over a member record that holds everyone. Built once per test; every client reaches it.
+ * The usage model on a memory host that stamps each call from the test's clock. Its view validates against a member
+ * record that holds everyone. Built once per test; every client reaches it.
  */
-export const usageInMemory = (now: number) =>
-  Usage.layer(AllowanceTodayLive).pipe(
-    Layer.provide(InMemory.make({ now: () => now }).layer),
-    Layer.provide(EveryoneStillIn)
+export const usageInMemory = Effect.clockWith((clock) =>
+  Effect.succeed(
+    Usage.layer(AllowanceTodayAnyone).pipe(
+      Layer.provide(InMemory.make({ now: () => clock.currentTimeMillisUnsafe() }).layer)
+    )
   )
+)
 
 /**
  * A client of `api` (`UsageServerApi`, `UsageMemberApi`) in process, acting as `actor`: what it still needs is the

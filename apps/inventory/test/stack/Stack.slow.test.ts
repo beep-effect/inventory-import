@@ -66,12 +66,20 @@ import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
 
 import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { notMatched } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
-import { modelsOn } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn } from "@inventory/model-app/Models"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
@@ -82,7 +90,7 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { UsageServerClient as UsageServerClientOf } from "../../src/server/Models.service.ts"
 import { stage } from "../server/support/files.ts"
-import { upload } from "../server/support/upload.ts"
+import { beginUpload, finishUpload, sendChunk, upload } from "../server/support/upload.ts"
 
 // A personal stage: the dev stack's guard lets only `alchemy dev` (here, the harness's `dev: true`) start one.
 const stageName = "dev_stacktest"
@@ -105,20 +113,19 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
  * Every file under `dir`, or none when it is not there. Walked a folder at a time: the file system the harness
  * provides lists nothing with `recursive` (seen: a folder holding a database answered an empty list).
  */
-const filesUnder = (
+const filesUnder = Effect.fnUntraced(function* (
   dir: string
-): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem
-    const there = yield* fs.exists(dir)
-    if (!there) return A.empty<string>()
-    const info = yield* fs.stat(dir)
-    if (info.type === "File") return A.of(dir)
-    if (info.type !== "Directory") return A.empty<string>()
-    const names = yield* fs.readDirectory(dir)
-    const nested = yield* Effect.forEach(names, (name) => filesUnder(`${dir}/${name}`), { concurrency: 1 })
-    return A.flatten(nested)
-  })
+): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const there = yield* fs.exists(dir)
+  if (!there) return A.empty<string>()
+  const info = yield* fs.stat(dir)
+  if (info.type === "File") return A.of(dir)
+  if (info.type !== "Directory") return A.empty<string>()
+  const names = yield* fs.readDirectory(dir)
+  const nested = yield* Effect.forEach(names, (name) => filesUnder(`${dir}/${name}`), { concurrency: 1 })
+  return A.flatten(nested)
+})
 
 // What was under the runtime's folder before this run: only what the run adds is removed after it.
 const before = beforeAll(filesUnder(runtimeData))
@@ -457,8 +464,18 @@ test(
     // On Durable Objects, at the address `alchemy dev` gives the model's Worker.
     const onObjects = yield* UsageServerApi.clientHttp(`${model}${serverPathOf("usage")}`).pipe(Effect.flatMap(calls))
     // In memory, on the model Worker's own composition (`modelsOn`), judged over the same sessions.
-    const hosted = yield* Layer.build(modelsOn({ platform: Domain.InMemory, sessions: sessionsOverSite(url) }))
-    const inMemory = yield* UsageServerApi.clientInProcess.pipe(Effect.provideContext(hosted), Effect.flatMap(calls))
+    const built = yield* Layer.build(
+      modelsOn({
+        platform: Domain.InMemory,
+        sessions: sessionsOverSite(url),
+        catalogStores: Layer.merge(draftRowsMemory, itemRowsMemory)
+      })
+    )
+    const hosted = Context.get(built, HostedModels)
+    const inMemory = yield* UsageServerApi.clientInProcess.pipe(
+      Effect.provideContext(hosted.usage),
+      Effect.flatMap(calls)
+    )
     deepStrictEqual(compared(inMemory), compared(onObjects))
     // And what the list holds: forty taken, then the day used up, the viewer's check not permitted, the other
     // organization's allowance not found, the first organization's call taken, and nobody refused with the sentence.
@@ -482,7 +499,7 @@ test(
       atLeast: lastOf(onObjects)
     })
     const readInMemory = yield* UsageMemberApi.clientInProcess.pipe(
-      Effect.provideContext(hosted),
+      Effect.provideContext(hosted.usage),
       Effect.flatMap((reader) =>
         reader.AllowanceToday.get(elena.organizationId, { ...as(admin), atLeast: lastOf(inMemory) })
       )
@@ -530,6 +547,88 @@ test(
   }).pipe(saidPerCall, Effect.scoped),
   { timeout: 180_000 }
 )
+
+test(
+  "Catalog stages on Durable Objects and the site forwards the member's status read",
+  Effect.gen(function* () {
+    const outputs = yield* stack
+    const url = String(outputs.url)
+    const model = yield* modelWorkerUrl
+    const cookie = yield* signInAs(url, O.some("dana@example-works.test"))
+    const actor = yield* memberOf(url, cookie)
+    const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
+    const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(A.map(fields, (field) => notMatched({ field }))))
+    const server = yield* CatalogServerApi.clientHttp(`${model}${serverPathOf("catalog")}`)
+    const receipt = yield* server.StageImport(
+      { importId, fileName: "catalog-host.csv", rows: 3, columns },
+      { headers: { cookie }, consistency: "strong" }
+    )
+
+    const reader = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
+    const afterStage = { headers: { cookie, origin: url }, atLeast: [receipt] }
+    const read = yield* reader.ImportStatus.get(importId, afterStage)
+    deepStrictEqual(read?.status, "Open")
+    deepStrictEqual(read?.status === "Open" ? [read.organizationId, read.rows] : undefined, [actor.organizationId, 3])
+    // MySteps checks the organization from the DraftRows projection in D1 before it reads the member's history.
+    const history = yield* reader.MySteps({ importId }, afterStage)
+    deepStrictEqual(history.entries, [])
+  }).pipe(Effect.scoped),
+  { timeout: 60_000 }
+)
+
+const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
+  void,
+  | Effect.Error<typeof stack>
+  | Effect.Error<ReturnType<typeof signIn>>
+  | Effect.Error<ReturnType<typeof stage>>
+  | Effect.Error<ReturnType<typeof beginUpload>>
+  | Effect.Error<ReturnType<typeof sendChunk>>
+  | Effect.Error<ReturnType<typeof finishUpload>>,
+  Effect.Services<typeof stack> | HttpClient.HttpClient | Scope.Scope
+> {
+  const outputs = yield* stack
+  const url = String(outputs.url)
+  const cookie = yield* signIn(url)
+  const headers = { origin: url, cookie }
+  const client = yield* HttpApiClient.make(Api, {
+    baseUrl: url,
+    transformClient: HttpClient.mapRequest(HttpClientRequest.setHeaders(headers))
+  })
+  const actor = yield* client.identity.me().pipe(Effect.orDie)
+  const table = yield* stage(new File([clean], "finish-retry.csv"))
+  const { id, chunks } = yield* beginUpload({ client, table, key: O.none() })
+  yield* Effect.forEach(chunks, (_, seq) => sendChunk({ client, id, chunks, seq }), { concurrency: 1, discard: true })
+  yield* finishUpload({ client, id }).pipe(Effect.asVoid)
+  const retried = yield* finishUpload({ client, id })
+  deepStrictEqual(
+    [retried.id, retried.fileName, retried.progress.rows, retried.progress.ready],
+    [id, table.fileName, 25, 25]
+  )
+  const rows = yield* client.imports.table({ params: { id } }).pipe(Effect.orDie)
+  deepStrictEqual(rows.rows, table.rows)
+  const uploads = yield* client.activity.recent().pipe(Effect.orDie)
+  deepStrictEqual(
+    A.map(
+      A.filter(uploads, (one) => one.action === "Uploaded a file" && Str.startsWith(table.fileName)(one.detail)),
+      (one) => [one.actorId, one.actorName, one.detail]
+    ),
+    [[actor.id, actor.name, "finish-retry.csv: 25 rows staged, nothing imported yet"]]
+  )
+  const member = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
+  const history = yield* member.ImportStatus.list(id, { headers }).pipe(Effect.orDie)
+  deepStrictEqual(
+    A.map(history.entries, ({ event, envelope }) => ({
+      tag: event._tag,
+      commandId: envelope.commandId,
+      by: P.hasProperty(event, "by") ? event.by : undefined
+    })),
+    [{ tag: "ImportStaged", commandId: id, by: actor.id }]
+  )
+}, Effect.scoped)
+
+test("a finished upload can be retried across both Workers after the first answer is lost", retryFinishedUpload(), {
+  timeout: 60_000
+})
 
 test(
   "the model's Worker takes a call as the member whose cookie it is sent with, and refuses one sent with none",

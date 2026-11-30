@@ -11,6 +11,7 @@
 
 import { describe, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Formatter from "effect/Formatter"
@@ -27,12 +28,26 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { beforeEach } from "vitest"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type {
+  AcceptsTakenBack,
+  AlreadyImported,
+  DraftBusy,
+  ImportNotFound,
+  RevisionAhead,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
+import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 
 import { as, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
@@ -88,6 +103,7 @@ const BreakingStore = Layer.effect(
     const fixed: ImportStoreShape["fixed"] = inner.fixed
     const history: ImportStoreShape["history"] = inner.history
     const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
+    const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
     const items: ImportStoreShape["items"] = inner.items
     const commit: ImportStoreShape["commit"] = (write) =>
@@ -128,6 +144,7 @@ const BreakingStore = Layer.effect(
       fixed,
       history,
       takeBackState,
+      takeBackCounts,
       outcomes,
       items,
       commit,
@@ -157,54 +174,72 @@ describe("a confirm or take-back that dies on our side", () => {
   layer(App)("over the twins", (it) => {
     it.effect(
       "a confirm that dies leaves 'Import failed, nothing was written', stores nothing, and still dies as it did",
-      () =>
-        Effect.gen(function* () {
-          const imports = yield* importsEndpoints
-          const items = yield* itemsEndpoints
-          const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-          const params = { id: view.id }
-          yield* breaking({ commit: "before" })
-          const exit = yield* imports
-            .commit({
-              params,
-              payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
-            })
-            .pipe(as(marcus), Effect.exit)
-          // The caller gets the same failure: the write's own defect, nothing in its place.
-          expect(brokenOf(exit)).toEqual(O.some("the confirm's write failed"))
-          const lines = yield* failedLines
-          expect(
-            A.map(lines, (line) => [line.action, line.detail, line.actorName, line.actorId, line.organizationId])
-          ).toEqual([
-            ["Import failed, nothing was written", "five.csv", "Marcus Oyelaran", "mem_marcus", "org_prairie"]
-          ])
-          // The reference is the request's trace id: 32 hex digits.
-          expect(A.map(lines, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
-          // And it leads somewhere: one log line says the same words and carries the same reference.
-          const logged = yield* Effect.map(Effect.zip(TestConsole.logLines, TestConsole.errorLines), ([out, err]) =>
-            A.map(A.appendAll(out, err), (line) => Formatter.format(line))
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        FileProblem | Forbidden | UploadNotFound | ImportNotFound | Cause.NoSuchElementError,
+        | SecureRandom.SecureRandom
+        | ImportStore
+        | ItemStore
+        | SuggestionStore
+        | ModelAllowance
+        | Answerer
+        | CatalogMemoryRef
+      > {
+        const imports = yield* importsEndpoints
+        const items = yield* itemsEndpoints
+        const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
+        const params = { id: view.id }
+        yield* breaking({ commit: "before" })
+        const exit = yield* imports
+          .commit({
+            params,
+            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+          })
+          .pipe(as(marcus), Effect.exit)
+        // The caller gets the same failure: the write's own defect, nothing in its place.
+        expect(brokenOf(exit)).toEqual(O.some("the confirm's write failed"))
+        const lines = yield* failedLines
+        expect(
+          A.map(lines, (line) => [line.action, line.detail, line.actorName, line.actorId, line.organizationId])
+        ).toEqual([["Import failed, nothing was written", "five.csv", "Marcus Oyelaran", "mem_marcus", "org_prairie"]])
+        // The reference is the request's trace id: 32 hex digits.
+        expect(A.map(lines, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
+        // And it leads somewhere: one log line says the same words and carries the same reference.
+        const logged = yield* Effect.map(Effect.zip(TestConsole.logLines, TestConsole.errorLines), ([out, err]) =>
+          A.map(A.appendAll(out, err), (line) => Formatter.format(line))
+        )
+        // The pretty logger prints the words and the annotations as lines of one entry.
+        expect(A.filter(logged, Str.includes("Import failed, nothing was written")).length).toBe(1)
+        expect(
+          A.map(
+            lines,
+            (line) => A.filter(logged, (text) => O.exists(line.reference, (id) => Str.includes(id)(text))).length
           )
-          // The pretty logger prints the words and the annotations as lines of one entry.
-          expect(A.filter(logged, Str.includes("Import failed, nothing was written")).length).toBe(1)
-          expect(
-            A.map(
-              lines,
-              (line) => A.filter(logged, (text) => O.exists(line.reference, (id) => Str.includes(id)(text))).length
-            )
-          ).toEqual([1])
-          // Nothing was written: no item, the import open at the revision it had, no line for an import.
-          const stored = yield* items.list().pipe(as(marcus))
-          const still = yield* imports.get({ params }).pipe(as(marcus))
-          const imported = yield* Effect.map(
-            trail,
-            A.filter((line) => line.action === "Imported items")
-          )
-          expect([stored.length, still.status, still.revision, imported.length]).toEqual([0, "open", view.revision, 0])
-        })
+        ).toEqual([1])
+        // Nothing was written: no item, the import open at the revision it had, no line for an import.
+        const stored = yield* items.list().pipe(as(marcus))
+        const still = yield* imports.get({ params }).pipe(as(marcus))
+        const imported = yield* Effect.map(
+          trail,
+          A.filter((line) => line.action === "Imported items")
+        )
+        expect([stored.length, still.status, still.revision, imported.length]).toEqual([0, "open", view.revision, 0])
+      })
     )
 
-    it.effect("a confirm that dies after its write was stored leaves no failure line: its own line is there", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a confirm that dies after its write was stored leaves no failure line: its own line is there",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        FileProblem | Forbidden | UploadNotFound | Cause.NoSuchElementError,
+        | SecureRandom.SecureRandom
+        | ImportStore
+        | ItemStore
+        | SuggestionStore
+        | ModelAllowance
+        | Answerer
+        | CatalogMemoryRef
+      > {
         const imports = yield* importsEndpoints
         const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "after.csv", lines: fiveLines })).pipe(as(marcus))
@@ -227,8 +262,28 @@ describe("a confirm or take-back that dies on our side", () => {
       })
     )
 
-    it.effect("a take-back that dies leaves 'Take-back failed, nothing was changed' and changes nothing", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a take-back that dies leaves 'Take-back failed, nothing was changed' and changes nothing",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | AcceptsTakenBack
+        | DraftMoved
+        | Cause.NoSuchElementError,
+        | SecureRandom.SecureRandom
+        | ImportStore
+        | ItemStore
+        | SuggestionStore
+        | ModelAllowance
+        | Answerer
+        | CatalogMemoryRef
+      > {
         const imports = yield* importsEndpoints
         const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "back.csv", lines: fiveLines })).pipe(as(marcus))
@@ -258,8 +313,13 @@ describe("a confirm or take-back that dies on our side", () => {
       })
     )
 
-    it.effect("a refusal leaves no failure line: a confirm on a moved draft, a viewer's confirm and take-back", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a refusal leaves no failure line: a confirm on a moved draft, a viewer's confirm and take-back",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        FileProblem | Forbidden | UploadNotFound | ImportView | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+      > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "refused.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
@@ -291,8 +351,13 @@ describe("a confirm or take-back that dies on our side", () => {
       })
     )
 
-    it.effect("a line that cannot be written is let go: the caller still gets the write's own failure", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "a line that cannot be written is let go: the caller still gets the write's own failure",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        FileProblem | Forbidden | UploadNotFound | Cause.NoSuchElementError,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
+      > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "twice.csv", lines: fiveLines })).pipe(as(marcus))
         const before = yield* failedLines

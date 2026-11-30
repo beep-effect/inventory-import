@@ -101,8 +101,7 @@ A value is not a function: `const run = Effect.gen(function* () { … })` stays 
 
 Check: `bun run beep laws fn-return` (`fn-return:check`) refuses a generator handed to `Effect.fn` or
 `Effect.fnUntraced` whose return type is not `Effect.fn.Return<…>`, and a function that is not a generator but returns
-`Effect.gen(…)`, chained or not. Its second half keeps a ledger, `packages/tooling/tool/cli/ledgers/fn-gen.json`, of the
-tests' `it.effect(…, () => Effect.gen(…))`, which only falls until goals/fn-gen-everywhere deletes it.
+`Effect.gen(…)`, including chained calls. Both halves of the check apply without a ledger.
 
 ## SH-3. Every named generator, and every named function at module scope, of two values or more is dual
 

@@ -8,11 +8,13 @@ import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Schedule from "effect/Schedule"
 import * as Tuple from "effect/Tuple"
 
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -24,6 +26,8 @@ import type { ImportNotFound } from "../Import/Import.rejection.ts"
 import { notThere } from "../Import/ImportReader.rules.ts"
 import * as ConfirmImport from "../Import/commands/ConfirmImport.command.ts"
 import type { Digest } from "../Import/values/Digest.value.ts"
+import { ItemRowStore } from "../Item/ItemRowStore.port.ts"
+import { itemKeyOf } from "../Item/ItemText.schema.ts"
 import type { Change } from "../values/Change.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
@@ -32,6 +36,7 @@ import { confirmPicture, digestOf } from "./ConfirmDigest.rules.ts"
 import { ConfirmPlanStore } from "./ConfirmPlanStore.port.ts"
 import { ConfirmStillSaving } from "./ConfirmStillSaving.rejection.ts"
 import { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
+import { StagedReplacement } from "./values/StagedReplacement.value.ts"
 
 /** Wait for the stored draft place to cover the last committed change, for up to 10 seconds by default. */
 export const waitForDraftRows = Effect.fn("Confirm.waitForDraftRows")(function* <E, R>(input: {
@@ -56,13 +61,16 @@ export const waitForDraftRows = Effect.fn("Confirm.waitForDraftRows")(function* 
 })
 
 /**
- * Prepare a confirm for an already authorized import. The handler supplies a current aggregate change, the
- * stored items with the ids and revisions used for comparison, and display names for the draft's decision makers.
+ * Prepare a confirm for an already authorized import. The handler supplies its organization, current aggregate
+ * change, stored items with their ids and revisions, and display names for the draft's decision makers.
+ * Each replacement is staged with the `Item` aggregate's version of its item as `ItemRowStore` holds it then, read
+ * once here and never again, so the batch replaces an item only on the version the person reviewed against.
  * Send the returned input using the same command id. Replays use the first staged input, including its place and
  * digest, even if the first send already advanced the import.
  */
 export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(input: {
   readonly importId: ImportKey
+  readonly organizationId: string
   readonly commandId: ConfirmId
   readonly seen: Change
   readonly shown: Digest
@@ -73,11 +81,12 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
 }): Effect.fn.Return<
   ConfirmImport.Command,
   E | ConfirmStillSaving | ImportNotFound | Invariant,
-  R | DraftStore | ConfirmPlanStore
+  R | DraftStore | ConfirmPlanStore | ItemRowStore
 > {
   const drafts = yield* DraftStore
   const plans = yield* ConfirmPlanStore
-  const first = yield* plans.get(input.commandId)
+  const itemRows = yield* ItemRowStore
+  const first = yield* plans.get({ organizationId: input.organizationId, commandId: input.commandId })
   const staged = yield* O.match(first, {
     onSome: Effect.succeed,
     onNone: Effect.fn("Confirm.buildPlan")(function* (): Effect.fn.Return<
@@ -91,7 +100,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
       })
       const written = yield* drafts.read(input.importId)
       const facts = yield* drafts.facts(input.importId)
-      const compared = yield* drafts.compared(input.importId)
+      const compared = yield* drafts.compared({ importId: input.importId })
       const storedItems = yield* input.readStoredItems
       const { current } = reviewDraft({
         written,
@@ -110,19 +119,31 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
         { concurrency: 1 }
       )
       const authors = R.fromEntries(A.getSomes(names))
-      return yield* plans.stage(
-        StagedConfirmPlan.make({
+      // The item a replacement names, keyed as the `Item` aggregate keys it (`itemKeyOf` of the SKU's key).
+      const replaced = A.flatMap(picture, (row) =>
+        row.update
+          ? A.fromOption(
+              O.map(row.compared, ([target, fields]) =>
+                Tuple.make(target, itemKeyOf({ organizationId: input.organizationId, sku: skuKey(fields) }))
+              )
+            )
+          : []
+      )
+      const versions = yield* itemRows.versions(A.dedupe(A.map(replaced, ([, item]) => item)), input.organizationId)
+      return yield* plans.stage({
+        organizationId: input.organizationId,
+        plan: StagedConfirmPlan.make({
           commandId: input.commandId,
           seen: input.seen,
           shown: input.shown,
           planAt: written.place.change,
           digest,
           plan: confirmPlan({ draft: input.importId, review: current, authors }),
-          replacements: A.flatMap(picture, (row) =>
-            row.update ? A.fromOption(O.map(row.compared, ([target]) => target)) : []
+          replacements: A.map(replaced, ([target, item]) =>
+            StagedReplacement.make({ ...target, version: HashMap.get(versions, item) })
           )
         })
-      )
+      })
     })
   })
   if (staged.plan.draft !== input.importId) return yield* notThere
@@ -133,6 +154,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
     shown: staged.shown,
     planAt: staged.planAt,
     plan: staged.digest,
+    planId: staged.commandId,
     created: A.filter(items, PlannedRow.guards.ready).length,
     updated: A.filter(items, PlannedRow.guards.update).length,
     already: A.filter(staged.plan.rows, PlannedRow.guards.already).length,

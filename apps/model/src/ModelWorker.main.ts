@@ -1,6 +1,6 @@
 /**
  * The model's Worker: a second, Effect-native Worker that hosts the app's models on Durable Objects, the usage model
- * first (Benjamin, 2026-11-26: "A second app, apps/model"). The stack declares it and binds it to the site's Worker
+ * first (Benjamin, 2026-11-26: "A second app, apps/model"), and the catalog's (host-14). The stack declares it and binds it to the site's Worker
  * (`packages/infra/src/Inventory.stack.ts`), which is the only way in: it has no `workers.dev` address and no
  * domain (`Address.data.ts`), so neither of its Apis answers on a public address, past the site's cross-site check.
  * `bun run dev` does not run it ("Keep Vite; dev:alchemy beside it"): `bun run dev:alchemy` does, beside the site's
@@ -30,11 +30,12 @@ import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { address } from "./Address.data.ts"
 import { backfillWait } from "./BackfillWait.data.ts"
 import { bindingsFromStack, boundDatabase } from "./Bindings.rules.ts"
+import { catalogStoresOn } from "./Catalog.host.ts"
 import { modelD1 } from "./Database.layer.ts"
 import { workerOn } from "./Models.host.ts"
 import { modelRetention } from "./Retention.data.ts"
 import { authDatabaseOver, secureCookiesSetting, sessionsOver } from "./SignIn.layer.ts"
-import { ModelTelemetry } from "./Telemetry.layer.ts"
+import { ModelObservability } from "./Telemetry.layer.ts"
 
 /**
  * The bindings the stack gives this Worker beyond its own Durable Objects (`Bindings.rules.ts`), from the one entry the stack
@@ -44,6 +45,7 @@ export { ModelWorkerEnv, modelWorkerEnv } from "./Bindings.rules.ts"
 
 /** The collector the stack gives this Worker (`Telemetry.layer.ts`), and its schema, from the same one entry. */
 export { Collector, ModelWorkerCollector } from "./Telemetry.layer.ts"
+export { traceSamplingRate } from "./TraceSampling.config.ts"
 
 /**
  * The platform of every model of the Worker: Cloudflare's Durable Objects, one set of options (receipts kept for
@@ -75,12 +77,32 @@ const SessionsOnWorker = Layer.unwrap(
 )
 
 /**
- * The model's Worker. Its Durable Object classes are named `<Model>.<class>` (`Usage.` and the class of each block), so
+ * The catalog's two stores on this Worker (`catalogStoresOn`): `DraftRows` and `ItemRows` written, and the catalog's
+ * reads answered, over the site's D1 database, the one the session lookup reads, which the stack migrates with the
+ * site's migrations (`0011_item_rows.sql` among them). Read when the Worker starts, as the session lookup is; nothing is
+ * queried then.
+ */
+const CatalogStoresOnWorker = Layer.unwrap(
+  Effect.gen(function* () {
+    const env = yield* Cloudflare.WorkerEnvironment
+    return boundDatabase(env).pipe(modelD1, catalogStoresOn)
+  })
+)
+
+/**
+ * The model's Worker. Its Durable Objects are declared by the platform itself as each model's Layer is built, named
+ * after the model: at Domain version 1 one class a model (`Usage.Domain`, `Catalog.Domain`), each block a route of it
+ * named `<Model>.<class>` (`Catalog.ImportAggregate`; `@alchemy.run/domain/src/Cloudflare/DomainClass.ts`), so
  * a model renamed after a deploy Benjamin keeps starts empty. Its bindings beyond its own objects are the stack's
  * (`Bindings.rules.ts`): the site's D1 database and the site's sign-in secret.
  */
 export default class ModelWorker extends Cloudflare.Worker<ModelWorker>()(
   "ModelWorker",
   bindingsFromStack({ main: import.meta.url, ...address }),
-  workerOn({ platform: DurableObjects, sessions: SessionsOnWorker, telemetry: ModelTelemetry })
+  workerOn({
+    platform: DurableObjects,
+    sessions: SessionsOnWorker,
+    catalogStores: CatalogStoresOnWorker,
+    telemetry: ModelObservability
+  })
 ) {}

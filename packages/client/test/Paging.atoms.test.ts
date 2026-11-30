@@ -12,6 +12,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -29,8 +30,9 @@ class PageServer extends Context.Service<PageServer, PageServerShape>()(
 ) {}
 
 describe("paging", () => {
-  it.effect("keeps the previous page's rows, waiting, until the next page has come", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps the previous page's rows, waiting, until the next page has come",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const answers: Array<Deferred.Deferred<void>> = []
       const layer = Layer.sync(PageServer, () => {
         const page: PageServerShape["page"] = Effect.fnUntraced(function* (

@@ -13,6 +13,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as TestClock from "effect/testing/TestClock"
@@ -74,8 +75,9 @@ const world = Effect.gen(function* () {
 })
 
 describe("reads per member", () => {
-  it.effect("starts from nothing for another organization", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "starts from nothing for another organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       yield* answered
       expect(t.seen()).toBe("rows of read 1")
@@ -88,8 +90,9 @@ describe("reads per member", () => {
     })
   )
 
-  it.effect("asks again when a key it shows is said to have changed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "asks again when a key it shows is said to have changed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       yield* answered
       invalidate(["unrelated"])

@@ -22,6 +22,7 @@ import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import type { HttpClientError } from "effect/http/HttpClientError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -44,6 +45,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { heldFetch, libraryClockFaked, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
+import { makeFetch } from "./support/Fetch.fixture"
 
 beforeEach(() => {
   vi.stubGlobal("window", new EventTarget())
@@ -87,8 +89,9 @@ const world = Effect.gen(function* () {
 })
 
 describe("a read that could not be made", () => {
-  it.effect("is made again when the browser is online, and when the server has answered something else", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is made again when the browser is online, and when the server has answered something else",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       yield* settle
       t.server.current = { ...t.server.current, answer: t.down }
@@ -148,8 +151,9 @@ describe("a read that could not be made", () => {
     })
   )
 
-  it.effect("is made again when a request made outside the atoms has been answered (the session's, a sign-in's)", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is made again when a request made outside the atoms has been answered (the session's, a sign-in's)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, HttpClientError | Cause.UnknownError, Scope.Scope> {
       const t = yield* world
       yield* settle
       t.server.current = { ...t.server.current, answer: t.down }
@@ -158,11 +162,19 @@ describe("a read that could not be made", () => {
       t.server.current = { ...t.server.current, answer: Effect.succeed("fresh rows") }
       const signal = yield* Effect.abortSignal
       const native = new Response("native response", { status: 201 })
-      const fetch = vi
-        .fn<(address: URL, init: RequestInit) => ReturnType<typeof globalThis.fetch>>()
-        .mockResolvedValue(native)
+      const context = yield* Effect.context<never>()
+      let observed: { readonly input: RequestInfo | URL; readonly init: RequestInit } | undefined
       vi.stubGlobal("location", { href: "http://localhost/" })
-      vi.stubGlobal("fetch", fetch)
+      vi.stubGlobal(
+        "fetch",
+        makeFetch({
+          context,
+          observe: (init, input) => {
+            observed = { input, init }
+          },
+          response: native
+        })
+      )
       const response = yield* request("/api/v1/items", {
         method: "POST",
         body: "request body",
@@ -172,11 +184,10 @@ describe("a read that could not be made", () => {
         integrity: "sha256-example",
         signal
       })
-      const observed = fetch.mock.calls[0]
       assertDefined(observed)
-      const [address, init] = observed
-      expect(address.href).toBe("http://localhost/api/v1/items")
-      const forwardedRequest = new Request(address, init)
+      const { input, init } = observed
+      const forwardedRequest = new Request(input, init)
+      expect(forwardedRequest.url).toBe("http://localhost/api/v1/items")
       expect(forwardedRequest.method).toBe("POST")
       const body = yield* Effect.tryPromise({
         try: () => forwardedRequest.text(),
@@ -219,8 +230,9 @@ describe("a read that could not be made", () => {
     })
   )
 
-  it.effect("is not made again for a refusal, for the server failing elsewhere, or once nothing follows it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is not made again for a refusal, for the server failing elsewhere, or once nothing follows it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       yield* settle
       t.server.current = {
@@ -258,8 +270,9 @@ describe("a read that could not be made", () => {
 })
 
 describe("a read that could not be made, on a quiet page", () => {
-  it.effect("is made again every half minute while it stays failed, and no more once it is answered", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is made again every half minute while it stays failed, and no more once it is answered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world
       const tick = (by: Duration.Input) => TestClock.adjust(by)
       yield* tick("1 second")
@@ -364,34 +377,34 @@ const answers = (total: number) => Stream.concat(Stream.make(total), Stream.neve
 describe("a watched read whose connection was lost", () => {
   it.effect(
     "shows the failure once, is opened again when online and after half a minute, and not once it answers",
-    () =>
-      Effect.gen(function* () {
-        const lost = Stream.fail(lostConnection)
-        const t = yield* watchedWorld(lost)
-        const tick = (by: Duration.Input) => TestClock.adjust(by)
-        yield* tick("1 second")
-        expect([t.server.current.times, t.failures(), AsyncResult.isFailure(t.read())]).toEqual([1, 1, true])
-        // Back online: opened again, still lost, and said once more.
-        window.dispatchEvent(new Event("online"))
-        yield* tick("1 second")
-        expect([t.server.current.times, t.failures()]).toEqual([2, 2])
-        // Nothing else on a quiet page: half a minute after it failed, and not before.
-        yield* tick("28 seconds")
-        expect(t.server.current.times).toBe(2)
-        t.server.current = { ...t.server.current, answer: answers(7) }
-        yield* tick("2 seconds")
-        expect([t.server.current.times, AsyncResult.value(t.read())]).toEqual([3, O.some(7)])
-        // Answered and open: never opened again by itself.
-        window.dispatchEvent(new Event("online"))
-        serverAnswered(200)
-        yield* tick("2 minutes")
-        expect([t.server.current.times, t.failures()]).toEqual([3, 2])
-        t.stop()
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const lost = Stream.fail(lostConnection)
+      const t = yield* watchedWorld(lost)
+      const tick = (by: Duration.Input) => TestClock.adjust(by)
+      yield* tick("1 second")
+      expect([t.server.current.times, t.failures(), AsyncResult.isFailure(t.read())]).toEqual([1, 1, true])
+      // Back online: opened again, still lost, and said once more.
+      window.dispatchEvent(new Event("online"))
+      yield* tick("1 second")
+      expect([t.server.current.times, t.failures()]).toEqual([2, 2])
+      // Nothing else on a quiet page: half a minute after it failed, and not before.
+      yield* tick("28 seconds")
+      expect(t.server.current.times).toBe(2)
+      t.server.current = { ...t.server.current, answer: answers(7) }
+      yield* tick("2 seconds")
+      expect([t.server.current.times, AsyncResult.value(t.read())]).toEqual([3, O.some(7)])
+      // Answered and open: never opened again by itself.
+      window.dispatchEvent(new Event("online"))
+      serverAnswered(200)
+      yield* tick("2 minutes")
+      expect([t.server.current.times, t.failures()]).toEqual([3, 2])
+      t.stop()
+    })
   )
 
-  it.effect("whose view fell behind, is opened again by itself, as the library's own ConsistencyTimeout", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "whose view fell behind, is opened again by itself, as the library's own ConsistencyTimeout",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       // The read waited for a write its view had not handled in time: the next try may find it caught up.
       const behind = ConsistencyTimeout.make({ view: "CounterTotal", key: "c-1", stream: "Counter/c-1", version: 4 })
       const fellBehind = Stream.fail(behind)
@@ -407,8 +420,9 @@ describe("a watched read whose connection was lost", () => {
     })
   )
 
-  it.effect("refused by the model, is never opened again by itself", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refused by the model, is never opened again by itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       // A role taken away: refused, as it would be on every try.
       const refused = Stream.fail(Forbidden.make({ reason: "Your role is viewer.", required: "editor" }))
       const t = yield* watchedWorld(refused)

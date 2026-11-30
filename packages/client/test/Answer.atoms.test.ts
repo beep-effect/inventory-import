@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -54,8 +55,9 @@ describe("what is built from a read's answer", () => {
     registry.dispose()
   })
 
-  it.effect("is built once per answer, however often the read is asked again", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is built once per answer, however often the read is asked again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       let asked = 0
       let categories: ReadonlyArray<string> = ["packaging", "supplies"]
       const layer = Layer.sync(Server, () => {

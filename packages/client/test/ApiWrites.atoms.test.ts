@@ -7,7 +7,6 @@
 import { expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -138,7 +137,7 @@ it.effect(
 )
 
 it.effect(
-  "the Promise adapter refuses once and caps transient writes at three attempts",
+  "a write called outside an atom is refused once and sent at most three times for a failure that may pass",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, WriteItem, Scope.Scope> {
     const refusal = Forbidden.make({ reason: "Only editors can save.", required: "editor" })
     const transient = HttpApiError.InternalServerErrorProblem.make({})
@@ -155,22 +154,16 @@ it.effect(
     yield* Effect.addFinalizer(() => runtime.disposeEffect)
     const api = makeApi(runtime, WriteServer)
 
-    const refused = yield* Effect.tryPromise({
-      try: () => api.callWrite((client) => client.write(rejected)),
-      catch: (cause) => new Cause.UnknownError(cause)
-    }).pipe(Effect.flip, Effect.forkChild)
+    const refused = yield* api.callWrite((client) => client.write(rejected)).pipe(Effect.flip, Effect.forkChild)
     yield* TestClock.adjust("5 seconds")
     const refusedError = yield* Fiber.join(refused)
-    expect(refusedError.cause).toBe(refusal)
+    expect(refusedError).toBe(refusal)
     expect(attempts).toEqual([rejected])
 
-    const exhausted = yield* Effect.tryPromise({
-      try: () => api.callWrite((client) => client.write(input)),
-      catch: (cause) => new Cause.UnknownError(cause)
-    }).pipe(Effect.flip, Effect.forkChild)
+    const exhausted = yield* api.callWrite((client) => client.write(input)).pipe(Effect.flip, Effect.forkChild)
     yield* TestClock.adjust("5 seconds")
     const exhaustedError = yield* Fiber.join(exhausted)
-    expect(exhaustedError.cause).toBe(transient)
+    expect(exhaustedError).toBe(transient)
     expect(attempts).toHaveLength(4)
     A.forEach(A.drop(attempts, 1), (attempt) => expect(attempt).toBe(input))
   })

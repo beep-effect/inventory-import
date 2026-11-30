@@ -337,8 +337,9 @@ describe("two optimistic edits in flight", () => {
     })
   )
 
-  it.effect("shows both at once and ends with both, read again once", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "shows both at once and ends with both, read again once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
       yield* settle
       t.press(Edit.make({ name: O.some("Hex bolt") }))
@@ -359,8 +360,9 @@ describe("two optimistic edits in flight", () => {
     })
   )
 
-  it.effect("takes a refused edit back at once, keeps the other, and ends at the server's word", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "takes a refused edit back at once, keeps the other, and ends at the server's word",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
       yield* settle
       t.press(Edit.make({ name: O.some("Hex bolt") }))
@@ -379,8 +381,9 @@ describe("two optimistic edits in flight", () => {
     })
   )
 
-  it.effect("ends where it started, without reading again, when both are refused", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "ends where it started, without reading again, when both are refused",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
       yield* settle
       t.press(Edit.make({ name: O.some("Hex bolt") }))
@@ -398,8 +401,9 @@ describe("two optimistic edits in flight", () => {
 })
 
 describe("an optimistic edit whose row leaves the screen", () => {
-  it.effect("runs to its end: saved, nothing left on its way, read again once", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "runs to its end: saved, nothing left on its way, read again once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       // The registry lets an atom nobody reads go after 20 ms, as the app's does after 400, on the library's wall clock.
       yield* libraryClockFaked
       const t = yield* world({ idleTTL: O.some(20) })
@@ -428,8 +432,9 @@ describe("an optimistic edit whose row leaves the screen", () => {
 })
 
 describe("an optimistic edit that answers after the person switched organization", () => {
-  it.effect("takes its change off and reads nothing again: the reads on screen are the other organization's", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "takes its change off and reads nothing again: the reads on screen are the other organization's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
       yield* settle
       expect(t.reads()).toBe(1)
@@ -448,8 +453,9 @@ describe("an optimistic edit that answers after the person switched organization
     })
   )
 
-  it.effect("still reads again what the person signed in now saved, when an older save for another answers last", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "still reads again what the person signed in now saved, when an older save for another answers last",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
       yield* settle
       t.press(Edit.make({ name: O.some("Hex bolt") }))
@@ -516,8 +522,9 @@ it.effect(
 )
 
 describe("a refused write that asks for its reads again", () => {
-  it.effect("takes the change back at once, then shows what the server holds now", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "takes the change back at once, then shows what the server holds now",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       // A remove refused because someone else already removed it: the list must not keep showing what is gone.
       const t = yield* world({ readAgainAfterRefusal: true })
       yield* settle

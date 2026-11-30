@@ -31,6 +31,7 @@ import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import { AuthSecret, authSessionOf, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
+import * as Span from "@beep/observability/Span"
 
 import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { authRules } from "@inventory/access-host/AuthOptions"
@@ -123,7 +124,7 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
           .getSession(headers)
           .pipe(Effect.mapError(failedAt("session")), Effect.provideContext(runtime), Effect.scoped)
         const session = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("session")))
-        yield* Effect.annotateCurrentSpan("auth.signedIn", O.isSome(session))
+        yield* Span.note({ "auth.signed_in": O.isSome(session) })
         return session
       })
       return BetterAuth.of({ publicOrigin, handle, session })

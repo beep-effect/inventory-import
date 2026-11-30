@@ -11,7 +11,10 @@
 
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
+import type * as HashMap from "effect/HashMap"
 
+import type { Version } from "./ItemText.schema.ts"
+import type { ItemInstance } from "./values/ItemInstance.value.ts"
 import type { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
 
 /**
@@ -23,12 +26,25 @@ import type { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
 export interface ItemRowStoreShape {
   /** Writes one item's writes, in order, each at most once by its place. */
   readonly write: (writes: ReadonlyArray<ItemRowWrite>) => Effect.Effect<void>
+  /**
+   * The version each of the items is on now in one organization, as the last write left its row. An item with no row
+   * there (never created, removed, or another organization's) is not in the answer.
+   */
+  readonly versions: {
+    (
+      organizationId: string
+    ): (self: ReadonlyArray<ItemInstance>) => Effect.Effect<HashMap.HashMap<ItemInstance, Version>>
+    (self: ReadonlyArray<ItemInstance>, organizationId: string): Effect.Effect<HashMap.HashMap<ItemInstance, Version>>
+  }
 }
 
 /**
  * Where the rows of items are stored, as `ItemRows` writes them.
  *
  * **Details**
+ *
+ * `versions` reads what the rows hold now; the confirm planner stages it with a plan, so a batch later replaces an item
+ * only on the version the person reviewed against.
  *
  * `write` is handed one item's writes in the order of its events, and writes them as one batch: on D1 one batch per
  * item, never across items. A write whose place was written before writes nothing, so a batch handed twice, whole or

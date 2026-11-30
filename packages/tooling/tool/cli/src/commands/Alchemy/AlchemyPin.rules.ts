@@ -1,0 +1,570 @@
+/**
+ * The pure parts of `beep vendor alchemy`, each word for word and byte for byte as the Python script they replaced
+ * had them: which sibling a package names by the registry's address, the one edit a kept manifest gets, the file each
+ * package is kept as, the `overrides` block and the version each workspace asks for, the lockfile's hash of each
+ * file, the README's part that names the pin, and every problem the check finds, in the script's order and sentences.
+ *
+ * Python's own printing is kept where the script's text came from it: `json.dumps` escapes every character outside
+ * printable ASCII (`pythonJson`), `repr` quotes a text in single quotes and prints a missing value as `None`
+ * (`pythonRepr`), and `.1f` rounds an exact half to even (`size`).
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import type { Pin, PinnedPackage } from "./Alchemy.schema.ts"
+
+/** The registry the library builds every commit of its `main` to. */
+export const registry = "https://pkg.alchemy.run"
+
+/** Its host, which no install may ask for. */
+export const registryHost = "pkg.alchemy.run"
+
+/** The library, whose `main` a move reads. */
+export const library = "https://github.com/alchemy-run/alchemy"
+
+/**
+ * The packages a move starts from; every package they need comes with them. Why each is one is in the script's
+ * comment, kept in `vendor/alchemy/README.md`.
+ */
+export const roots: ReadonlyArray<string> = [
+  "alchemy",
+  "@alchemy.run/domain",
+  "@alchemy.run/cloudflare",
+  "@alchemy.run/github",
+  "@alchemy.run/1password",
+  "@alchemy.run/better-auth"
+]
+
+/** The keys of a manifest that name what a package depends on. */
+export const dependencyKeys: ReadonlyArray<string> = [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies"
+]
+
+/** The folder the files are kept in, from the root. */
+export const vendorFolder = "vendor/alchemy"
+
+/** JSON text, read into whatever it holds. */
+const json = S.fromJsonString(S.Unknown)
+
+/**
+ * `text` with each match of a global `pattern` replaced by what `by` makes of it.
+ *
+ * @example replacedEach({ text: "a1b2", pattern: /\d/g, by: (found) => `<${found[0]}>` }) // "a<1>b<2>"
+ */
+const replacedEach = ({
+  text,
+  pattern,
+  by
+}: {
+  readonly text: string
+  readonly pattern: RegExp
+  readonly by: (found: RegExpMatchArray) => string
+}): string => {
+  const found = A.fromIterable(Str.matchAll(pattern)(text))
+  const end = A.reduce(found, { text: "", at: 0 }, (done, match) => ({
+    text: `${done.text}${Str.slice(done.at, match.index)(text)}${by(match)}`,
+    at: (match.index ?? 0) + match[0].length
+  }))
+  return `${end.text}${Str.slice(end.at)(text)}`
+}
+
+const address = /^https:\/\/pkg\.alchemy\.run\/((?:@[^/]+\/)?[^/]+)\/-\/([0-9a-f]{64})\.tgz$/
+const pinnedSpec = /^.+-[0-9a-f]{7}$/
+
+/**
+ * The SHA-256 an address of the registry names, when the text is one.
+ *
+ * @example addressSha256("https://pkg.alchemy.run/alchemy/-/<64 hex>.tgz") // O.some("<64 hex>")
+ */
+export const addressSha256 = (spec: unknown): O.Option<string> =>
+  P.isString(spec) ? O.fromNullishOr(address.exec(spec)?.[2]) : O.none()
+
+/** Whether a version asked for is a pinned one, `<version>-<seven hex>`. */
+export const isPinnedSpec = (spec: unknown): boolean => P.isString(spec) && pinnedSpec.test(spec)
+
+/** A manifest's map under one key, as its entries in order; nothing when it has none or it is not a map. */
+export const entriesOf: {
+  (key: string): (manifest: unknown) => ReadonlyArray<readonly [string, unknown]>
+  (manifest: unknown, key: string): ReadonlyArray<readonly [string, unknown]>
+} = dual(2, (manifest: unknown, key: string): ReadonlyArray<readonly [string, unknown]> => {
+  const field = P.isObject(manifest) ? manifest[key] : undefined
+  return P.isObject(field) ? R.toEntries(field) : []
+})
+
+/**
+ * The siblings an install fetches: its dependencies, and its peers that are not optional, each named by the
+ * registry's address.
+ *
+ * @example needs({ dependencies: { a: "^1" } }) // []
+ */
+export const needs = (manifest: unknown): ReadonlyArray<readonly [string, string]> => {
+  const optional = A.filterMap(entriesOf(manifest, "peerDependenciesMeta"), ([name, meta]) =>
+    P.isObject(meta) && Boolean(meta["optional"]) ? Result.succeed(name) : Result.failVoid
+  )
+  const peers = A.filter(entriesOf(manifest, "peerDependencies"), ([name]) => !A.contains(optional, name))
+  const found = R.fromEntries([...entriesOf(manifest, "dependencies"), ...peers])
+  return A.filterMap(R.toEntries(found), ([name, spec]) =>
+    P.isString(spec) && O.isSome(addressSha256(spec)) ? Result.succeed([name, spec] as const) : Result.failVoid
+  )
+}
+
+/**
+ * The file a package is kept as: its name without the leading `@`, `/` as `-`, then the commit.
+ *
+ * @example pinnedFile("@alchemy.run/domain", "449ba5c") // "alchemy.run-domain-449ba5c.tgz"
+ */
+export const pinnedFile: { (commit: string): (name: string) => string; (name: string, commit: string): string } = dual(
+  2,
+  (name: string, commit: string): string => `${Str.replace(/\//g, "-")(Str.replace(/^@+/, "")(name))}-${commit}.tgz`
+)
+
+/**
+ * A value as Python's `json.dumps` writes it (with `indent`, as `json.dumps(value, indent=2)`): what
+ * `JSON.stringify` writes, with every code unit from U+007F up written as `\uXXXX` in lower case.
+ *
+ * @example pythonJson({ value: "é" }) // "\"\\u00e9\""
+ */
+export const pythonJson = ({ value, indent }: { readonly value: unknown; readonly indent?: number }): string =>
+  A.join(
+    A.map(
+      Str.split(
+        O.getOrElse(S.encodeUnknownOption(S.fromJsonString(S.Unknown, { space: indent }))(value), () => "null"),
+        ""
+      ),
+      (unit) =>
+        unit >= "\u007f"
+          ? `\\u${Str.padStart(4, "0")(O.getOrElse(Str.charCodeAt(0)(unit), () => 0).toString(16))}`
+          : unit
+    ),
+    ""
+  )
+
+/** Text as Python's `repr` writes it: in single quotes unless it holds one and no double quote, the rest escaped. */
+const pythonText = (text: string): string => {
+  const quote = Str.includes("'")(text) && !Str.includes('"')(text) ? '"' : "'"
+  const escaped = A.join(
+    A.map(A.fromIterable(text), (char) => {
+      if (char === "\\" || char === quote) return `\\${char}`
+      if (char === "\n") return "\\n"
+      if (char === "\r") return "\\r"
+      if (char === "\t") return "\\t"
+      const code = O.getOrElse(Str.codePointAt(0)(char), () => 0)
+      return code < 0x20 || (code >= 0x7f && code <= 0xa0) ? `\\x${Str.padStart(2, "0")(code.toString(16))}` : char
+    }),
+    ""
+  )
+  return `${quote}${escaped}${quote}`
+}
+
+/**
+ * A value as Python's `repr` writes the value `json.loads` made of it: a text quoted, nothing as `None`, a truth as
+ * `True` or `False`, a number as itself; a list or map as JSON, which is near Python's and not equal to it.
+ *
+ * @example pythonRepr(undefined) // "None"
+ */
+export const pythonRepr = (value: unknown): string => {
+  if (P.isString(value)) return pythonText(value)
+  if (P.isNullish(value)) return "None"
+  if (P.isBoolean(value)) return value ? "True" : "False"
+  if (P.isNumber(value)) return `${value}`
+  return pythonJson({ value })
+}
+
+/** A value as Python's `str` writes the value `json.loads` made of it, for the texts the problems name. */
+const pythonStr = (value: unknown): string => (P.isString(value) ? value : pythonRepr(value))
+
+/** The notice a kept manifest gets under `"//"`. */
+export const noticeOf = (commit: string): string =>
+  `Changed from the build of commit ${commit} that ${registry} served: the addresses of sibling packages are replaced by '<version>-${commit}', so an install needs no registry for them. Nothing else differs.`
+
+/** What the one edit of a manifest comes to: the text written, and how many sibling addresses it replaced. */
+export interface ManifestEdit {
+  readonly raw: string
+  readonly rewritten: number
+}
+
+/**
+ * The one edit a kept manifest gets: each sibling's address replaced by `<its version>-<commit>`, the text replaced
+ * everywhere it stands and counted once a key it changed; then, when anything was replaced, the notice added as the
+ * last key. `versionOf` gives a sibling's version (the library's own for an optional peer that was not fetched). A
+ * sibling still named by the registry's address afterwards is the sentence that stops the move.
+ *
+ * @example manifestEdit({ name: "a", raw: '{"version":"1"}\n', commit: "449ba5c", versionOf: () => "1" })
+ * // Result.succeed({ raw: '{"version":"1"}\n', rewritten: 0 })
+ */
+export const manifestEdit = ({
+  name,
+  raw,
+  commit,
+  versionOf
+}: {
+  readonly name: string
+  readonly raw: string
+  readonly commit: string
+  readonly versionOf: (sibling: string) => string
+}): Result.Result<ManifestEdit, string> => {
+  const manifest = S.decodeOption(json)(raw)
+  if (O.isNone(manifest)) return Result.fail(`${name}: its package.json is not JSON`)
+  const specs = A.flatMap(dependencyKeys, (key) =>
+    A.filter(entriesOf(manifest.value, key), ([, spec]) => O.isSome(addressSha256(spec)))
+  )
+  const edited = A.reduce(specs, { raw, rewritten: 0 }, (done, [sibling, spec]) => {
+    const changed = A.join(
+      Str.split(done.raw, pythonJson({ value: spec })),
+      pythonJson({ value: `${versionOf(sibling)}-${commit}` })
+    )
+    return { raw: changed, rewritten: done.rewritten + (changed === done.raw ? 0 : 1) }
+  })
+  const after = S.decodeOption(json)(edited.raw)
+  const still = A.findFirst(
+    A.flatMap(dependencyKeys, (key) => O.match(after, { onNone: () => [], onSome: entriesOf(key) })),
+    ([, spec]) => Str.includes(registryHost)(pythonStr(spec))
+  )
+  if (O.isSome(still))
+    return Result.fail(`${name}: its package.json still names ${still.value[0]} by the registry's address`)
+  if (edited.rewritten === 0) return Result.succeed(edited)
+  const trimmed = Str.trimEnd(edited.raw)
+  const end = O.getOrElse(Str.lastIndexOf("}")(trimmed), () => -1)
+  const noticed = `${Str.trimEnd(Str.slice(0, end)(edited.raw))},\n  "//": ${pythonJson({ value: noticeOf(commit) })}\n}\n`
+  return O.isSome(S.decodeOption(json)(noticed))
+    ? Result.succeed({ raw: noticed, rewritten: edited.rewritten })
+    : Result.fail(`${name}: its package.json is not JSON once the notice is added`)
+}
+
+/** What the root's `overrides` must say: every pinned package to its file here. */
+export const expectedOverrides = (pin: Pin): ReadonlyArray<readonly [string, string]> =>
+  A.map(pin.packages, (source) => [source.package, `file:${vendorFolder}/${source.file}`] as const)
+
+/** What every workspace must ask for: each pinned package at `<version>-<commit>`. */
+export const expectedSpec = (pin: Pin): ReadonlyArray<readonly [string, string]> =>
+  A.map(pin.packages, (source) => [source.package, `${source.version}-${pin.commit}`] as const)
+
+/** The value a list of pairs gives a name. */
+const valueOf = <V>({
+  pairs,
+  name
+}: {
+  readonly pairs: ReadonlyArray<readonly [string, V]>
+  readonly name: string
+}): O.Option<V> =>
+  O.map(
+    A.findFirst(pairs, ([key]) => key === name),
+    ([, value]) => value
+  )
+
+/**
+ * The root's manifest with its `overrides` block written for the pin: the overrides that name no file here kept, the
+ * pin's added, all sorted by name, the block replaced where it stands in the text.
+ *
+ * @example overridesWritten({ raw, pin }) // Result.succeed(<the manifest's new text>)
+ */
+export const overridesWritten = ({
+  raw,
+  pin
+}: {
+  readonly raw: string
+  readonly pin: Pin
+}): Result.Result<string, string> => {
+  const manifest = S.decodeOption(json)(raw)
+  const others = A.filter(
+    O.match(manifest, { onNone: () => [], onSome: entriesOf("overrides") }),
+    ([, spec]) => !Str.startsWith(`file:${vendorFolder}/`)(pythonStr(spec))
+  )
+  const merged = R.fromEntries([...others, ...expectedOverrides(pin)])
+  const sorted = R.fromEntries(
+    A.sort(
+      R.toEntries(merged),
+      Order.mapInput(Order.String, ([name]: readonly [string, unknown]) => name)
+    )
+  )
+  const block = `"overrides": ${Str.replace(/\n/g, "\n  ")(pythonJson({ value: sorted, indent: 2 }))}`
+  const found = /"overrides": \{[\s\S]*?\n {2}\}/.exec(raw)
+  if (found === null) return Result.fail('package.json: no "overrides" block to replace')
+  const replaced = `${Str.slice(0, found.index)(raw)}${block}${Str.slice(found.index + found[0].length)(raw)}`
+  return O.isSome(S.decodeOption(json)(replaced))
+    ? Result.succeed(replaced)
+    : Result.fail("package.json: the overrides block written is not JSON")
+}
+
+/**
+ * A workspace's manifest asking for the pin: each pinned package it asks for at another pinned version is replaced,
+ * as `"name": "spec"`, wherever that text stands.
+ *
+ * @example workspaceWritten({ raw: '{"dependencies":{"a": "1-aaaaaaa"}}', pin }) // asks for a at the pin's version
+ */
+export const workspaceWritten = ({ raw, pin }: { readonly raw: string; readonly pin: Pin }): string => {
+  const manifest = S.decodeOption(json)(raw)
+  const wanted = expectedSpec(pin)
+  const asked = A.flatMap(dependencyKeys, (key) => O.match(manifest, { onNone: () => [], onSome: entriesOf(key) }))
+  return A.reduce(asked, raw, (text, [name, spec]) =>
+    O.match(valueOf({ pairs: wanted, name }), {
+      onNone: () => text,
+      onSome: (want) =>
+        spec !== want && isPinnedSpec(spec)
+          ? A.join(Str.split(text, `"${name}": "${pythonStr(spec)}"`), `"${name}": "${want}"`)
+          : text
+    })
+  )
+}
+
+/** Text as a regular expression that matches it literally. */
+const literally = (text: string): string => Str.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&")(text)
+
+/**
+ * The lockfile's entry of a pinned package: `["<name>@vendor/alchemy/<file>", {…}, "sha512-…"]`, its hash the
+ * second group.
+ *
+ * @example lockEntry(source).test(lock) // true when bun.lock names the file
+ */
+export const lockEntry = (source: PinnedPackage): RegExp =>
+  new RegExp(
+    `(\\["${literally(source.package)}@vendor/alchemy/${literally(source.file)}", \\{.*?\\}, ")(sha512-[^"]+)("\\])`,
+    "g"
+  )
+
+/**
+ * The lockfile with a pinned package's hash written into each of its entries, and how many there were.
+ *
+ * @example lockWritten({ lock, source, integrity: "sha512-…" }).count // 1
+ */
+export const lockWritten = ({
+  lock,
+  source,
+  integrity
+}: {
+  readonly lock: string
+  readonly source: PinnedPackage
+  readonly integrity: string
+}): { readonly lock: string; readonly count: number } => ({
+  lock: replacedEach({
+    text: lock,
+    pattern: lockEntry(source),
+    by: (found) => `${found[1] ?? ""}${integrity}${found[3] ?? ""}`
+  }),
+  count: A.length(A.fromIterable(Str.matchAll(lockEntry(source))(lock)))
+})
+
+/**
+ * A number to one decimal as Python's `.1f` writes it: from the number's exact value, an exact half to the even digit.
+ *
+ * @example oneDecimal(0.25) // "0.2"
+ */
+export const oneDecimal = (value: number): string => {
+  const exact = value.toFixed(70)
+  const [whole = "0", fraction = ""] = Str.split(exact, ".")
+  const digit = Number(fraction[0] ?? "0")
+  const rest = Str.slice(1)(fraction)
+  const half = `5${Str.repeat(rest.length - 1)("0")}`
+  const up = rest > half || (rest === half && digit % 2 === 1)
+  const tenths = BigInt(`${whole}${digit}`) + (up ? 1n : 0n)
+  const text = Str.padStart(2, "0")(`${tenths}`)
+  return `${Str.slice(0, -1)(text)}.${Str.slice(-1)(text)}`
+}
+
+/**
+ * A size as the README writes it: megabytes from a million bytes, kilobytes below.
+ *
+ * @example size(40_412_345) // "40.4 MB"
+ */
+export const size = (count: number): string =>
+  count >= 1e6 ? `${oneDecimal(count / 1e6)} MB` : `${oneDecimal(count / 1e3)} kB`
+
+/**
+ * The README's part that names the pin: the commit, the day, the count and size, and a row for each package.
+ *
+ * @example section(pin) // "The commit is `449ba5c` of the library's `main`, …"
+ */
+export const section = (pin: Pin): string =>
+  `${A.join(
+    [
+      `The commit is \`${pin.commit}\` of the library's \`main\`, pinned on ${pin.pinnedOn}: ${pin.packages.length} packages, ${size(A.reduce(pin.packages, 0, (sum, p) => sum + p.bytes))} as files.`,
+      "",
+      "| Package | Version | Licence | Size | Sibling addresses replaced |",
+      "| --- | --- | --- | ---: | ---: |",
+      ...A.map(
+        pin.packages,
+        (p) =>
+          `| \`${p.package}\` | ${p.version} | ${p.license ?? "None"} | ${size(p.bytes)} | ${p.addressesRewritten} |`
+      )
+    ],
+    "\n"
+  )}\n`
+
+const readmePart = /(<!-- pin:start[^\n]*-->\n)([\s\S]*?)(<!-- pin:end -->)/
+
+/** The sentence for a README with no part between its marks. */
+export const readmeMissing = "vendor/alchemy/README.md: the part between pin:start and pin:end is missing"
+
+/**
+ * The README with its part that names the pin written for the pin, or nothing when the marks are not there.
+ *
+ * @example readmeWritten({ text, pin }) // O.some(<the README's new text>)
+ */
+export const readmeWritten = ({ text, pin }: { readonly text: string; readonly pin: Pin }): O.Option<string> => {
+  const every = new RegExp(readmePart.source, "g")
+  return A.length(A.fromIterable(Str.matchAll(every)(text))) === 1
+    ? O.some(replacedEach({ text, pattern: every, by: (found) => `${found[1] ?? ""}${section(pin)}${found[3] ?? ""}` }))
+    : O.none()
+}
+
+/** One file kept, as the check reads it: its name and, when it is there, its SHA-256 and the lockfile's hash of it. */
+export interface KeptFile {
+  readonly file: string
+  readonly sha256: string
+  readonly integrity: string
+}
+
+/** Everything the check reads, read beforehand: the pin, the files here, the manifests, the lockfile and the README. */
+export interface PinState {
+  readonly pin: Pin
+  /** The `.tgz` files in `vendor/alchemy`. */
+  readonly onDisk: ReadonlyArray<string>
+  /** The files the pin lists that are there. */
+  readonly kept: ReadonlyArray<KeptFile>
+  /** The root's manifest, as `json.loads` read it. */
+  readonly root: unknown
+  /** Every other manifest git lists, from the root, in git's order. */
+  readonly workspaces: ReadonlyArray<{ readonly path: string; readonly manifest: unknown }>
+  readonly lock: string
+  readonly readme: string
+}
+
+/**
+ * Everything that would make an install fetch another build, refuse the lockfile, or leave a page untrue, in the
+ * script's order and words.
+ *
+ * @example problems(state) // [] when the pin is consistent
+ */
+export const problems = (state: PinState): ReadonlyArray<string> => {
+  const { pin } = state
+  const names = A.map(pin.packages, (source) => source.package)
+  const files = A.map(pin.packages, (source) => source.file)
+  const keptOf = (file: string) => A.findFirst(state.kept, (kept) => kept.file === file)
+  const unlisted = A.map(
+    A.sort(
+      A.filter(A.dedupe(state.onDisk), (file) => !A.contains(files, file)),
+      Order.String
+    ),
+    (file) => `vendor/alchemy/${file}: a file sources.json does not list`
+  )
+  const listed = A.flatMap(pin.packages, (source) =>
+    O.match(keptOf(source.file), {
+      onNone: () => [`${source.file}: listed in sources.json and not here`],
+      onSome: (kept) =>
+        kept.sha256 === source.sha256 ? [] : [`${source.file}: its bytes are not the ones sources.json names`]
+    })
+  )
+  const overrides = entriesOf(state.root, "overrides")
+  const wrongOverrides = A.flatMap(expectedOverrides(pin), ([name, spec]) => {
+    const now = valueOf({ pairs: overrides, name })
+    return O.contains(now, spec)
+      ? []
+      : [`package.json: overrides[${name}] is ${now.pipe(O.getOrUndefined, pythonRepr)}, not ${pythonRepr(spec)}`]
+  })
+  const strayOverrides = A.flatMap(overrides, ([name, spec]) =>
+    Str.startsWith(`file:${vendorFolder}/`)(pythonStr(spec)) && !A.contains(names, name)
+      ? [`package.json: overrides[${name}] names a file of a package that is not pinned`]
+      : []
+  )
+  const patched = A.flatMap(entriesOf(state.root, "patchedDependencies"), ([key]) => {
+    const at = O.getOrElse(Str.lastIndexOf("@")(key), () => -1)
+    const name = at === -1 ? "" : Str.slice(0, at)(key)
+    const resolution = at === -1 ? key : Str.slice(at + 1)(key)
+    return Str.startsWith(`${vendorFolder}/`)(resolution) &&
+      !A.contains(files, Str.slice(`${vendorFolder}/`.length)(resolution))
+      ? [
+          `package.json: patchedDependencies names ${key}, which is not the pinned build: bun installs ${name} unpatched. \`bun run beep patches check\` says what to do with its patches`
+        ]
+      : []
+  })
+  const wanted = expectedSpec(pin)
+  const workspaces = A.flatMap(state.workspaces, ({ path, manifest }) =>
+    A.flatMap(dependencyKeys, (key) =>
+      A.flatMap(entriesOf(manifest, key), ([name, spec]) =>
+        O.match(valueOf({ pairs: wanted, name }), {
+          onNone: () => [],
+          onSome: (want) => (spec === want ? [] : [`${path}: asks for ${name} ${pythonStr(spec)}, not ${want}`])
+        })
+      )
+    )
+  )
+  const registryNamed = Str.includes(registryHost)(state.lock)
+    ? [`bun.lock: names ${registryHost}, so an install would fetch from the registry`]
+    : []
+  const lockNamed = A.map(
+    A.sort(
+      A.filter(
+        A.dedupe(
+          A.map(A.fromIterable(Str.matchAll(/vendor\/alchemy\/([^"]+\.tgz)/g)(state.lock)), (found) => found[1] ?? "")
+        ),
+        (file) => !A.contains(files, file)
+      ),
+      Order.String
+    ),
+    (file) => `bun.lock: names vendor/alchemy/${file}, which is not the pinned build`
+  )
+  const hashes = A.flatMap(pin.packages, (source) =>
+    O.match(keptOf(source.file), {
+      onNone: () => [],
+      onSome: (kept) =>
+        A.flatMap(A.fromIterable(Str.matchAll(lockEntry(source))(state.lock)), (entry) =>
+          entry[2] === kept.integrity ? [] : [`bun.lock: the hash of ${source.package} is not its file's`]
+        )
+    })
+  )
+  const written = readmePart.exec(state.readme)
+  const readme =
+    written === null
+      ? [readmeMissing]
+      : written[2] === section(pin)
+        ? []
+        : ["vendor/alchemy/README.md: the part that names the pin is not what sources.json says"]
+  return [
+    ...unlisted,
+    ...listed,
+    ...wrongOverrides,
+    ...strayOverrides,
+    ...patched,
+    ...workspaces,
+    ...registryNamed,
+    ...lockNamed,
+    ...hashes,
+    ...readme
+  ]
+}
+
+/**
+ * How many of the pinned packages the lockfile names.
+ *
+ * @example inLock({ pin, lock }) // 19
+ */
+export const inLock = ({ pin, lock }: { readonly pin: Pin; readonly lock: string }): number =>
+  A.length(A.filter(pin.packages, (source) => lockEntry(source).test(lock)))
+
+/**
+ * What the check says when it finds nothing wrong.
+ *
+ * @example checkedSentence({ pin, named: 19 }) // "  19 files of commit 449ba5c match sources.json; …"
+ */
+export const checkedSentence = ({ pin, named }: { readonly pin: Pin; readonly named: number }): string =>
+  `  ${pin.packages.length} files of commit ${pin.commit} match sources.json; the overrides, the workspaces and the README agree; bun.lock names ${named} of them by its file's hash and nothing by ${registryHost}.`
+
+/**
+ * What the check says when it finds something wrong, after each problem.
+ *
+ * @example inconsistent(2) // "The pin is not consistent: 2 thing(s) wrong."
+ */
+export const inconsistent = (count: number): string => `The pin is not consistent: ${count} thing(s) wrong.`

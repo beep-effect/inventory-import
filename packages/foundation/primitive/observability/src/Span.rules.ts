@@ -1,0 +1,164 @@
+/**
+ * The ways our code writes on a span: what is known before the work, what only the answer knows and how it ended
+ * (each in the trailing-transform position of `Effect.fn`, keeping the effect's type), a note from inside a body,
+ * what every span beneath carries, and the one log line an outcome is said in.
+ * The one thing a reader must not break: `outcome` goes after `Effect.orDie` in a pipe, so it says what the caller gets.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import { dual, identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
+
+import type { SpanAttributes } from "./Keys.vocab.ts"
+
+/**
+ * Writes `attributes` on the current span before `self` runs, so they are there however it ends. The record is
+ * built when the function is called: cheap for a count over a plan, not free inside a loop over rows.
+ *
+ * **Example** (An import's id and row count)
+ *
+ * ```ts
+ * commit.pipe(Span.before({ "import.id": id, "import.rows": rows.length }))
+ * ```
+ *
+ * @category rules
+ */
+export const before =
+  (attributes: SpanAttributes) =>
+  <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    Effect.andThen(Effect.annotateCurrentSpan(attributes), self)
+
+/**
+ * Writes `attributes` on the current span from inside a function's body, for what is only known part-way (the
+ * size of a piece once it is encoded).
+ *
+ * **Example** (A piece's size)
+ *
+ * ```ts
+ * yield* Span.note({ "upload.chars": json.length })
+ * ```
+ *
+ * @category rules
+ */
+export const note = (attributes: SpanAttributes): Effect.Effect<void> => Effect.annotateCurrentSpan(attributes)
+
+/**
+ * Writes `attributes` on every span opened while `self` runs: who acts, on each span of a request.
+ *
+ * **Example** (The member a request runs as)
+ *
+ * ```ts
+ * handler.pipe(Span.under({ "actor.id": member.id, "organization.id": member.organizationId }))
+ * ```
+ *
+ * @category rules
+ */
+export const under =
+  (attributes: SpanAttributes) =>
+  <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    Effect.annotateSpans(self, attributes)
+
+/**
+ * One Info line for an outcome a person could ask about (a Confirm, a take-back, a sign-in, a model's answer): the
+ * words say what happened, and `attributes` say which and how many, by the registry's keys alone, so a name, an
+ * email or a value of the file cannot be on it. Written once, where the outcome is known; the line is an event on the
+ * current span too.
+ *
+ * **Example** (A Confirm that wrote nothing)
+ *
+ * ```ts
+ * yield* Span.line("Confirm wrote nothing", { "import.id": write.draft, "import.result": done.kind })
+ * ```
+ *
+ * @category rules
+ */
+export const line: {
+  (attributes: SpanAttributes): (message: string) => Effect.Effect<void>
+  (message: string, attributes: SpanAttributes): Effect.Effect<void>
+} = dual(2, (message: string, attributes: SpanAttributes): Effect.Effect<void> =>
+  Effect.logInfo(message).pipe(Effect.annotateLogs(attributes))
+)
+
+/**
+ * Writes what only the answer knows (counts, a result's kind) after `self` succeeds. A failure writes nothing.
+ *
+ * **Example** (How a Confirm ended)
+ *
+ * ```ts
+ * commit.pipe(Span.after((done) => ({ "import.result": done.kind })))
+ * ```
+ *
+ * @category rules
+ */
+export const after =
+  <A>(attributes: (a: A) => SpanAttributes) =>
+  <E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    Effect.tap(self, (a) => Effect.annotateCurrentSpan(attributes(a)))
+
+/**
+ * A typed failure's name as `error.type` says it: the last part of a class identifier
+ * ("@beep/inventory/kernel/AccessError/Forbidden" reads "Forbidden"), and "unknown" for a failure with no name.
+ * Never its message, which can hold what a person typed.
+ *
+ * @category rules
+ */
+export const errorType = (error: unknown): string =>
+  P.hasProperty(error, "name") && P.isString(error.name) && Str.isNonEmpty(error.name)
+    ? O.match(A.last(Str.split(error.name, "/")), { onNone: () => "unknown", onSome: identity })
+    : "unknown"
+
+/**
+ * What a cause says on a span: `interrupted` when nothing but an interrupt ended the work, `defect` when anything
+ * died, and otherwise `refused` with the first typed failure's name.
+ *
+ * @category rules
+ */
+export const outcomeOf = <E>(cause: Cause.Cause<E>): SpanAttributes =>
+  Cause.hasInterruptsOnly(cause)
+    ? { "app.outcome": "interrupted" }
+    : Cause.hasDies(cause)
+      ? { "app.outcome": "defect", "error.type": "defect" }
+      : {
+          "app.outcome": "refused",
+          "error.type": O.match(Cause.findErrorOption(cause), { onNone: () => "unknown", onSome: errorType })
+        }
+
+/**
+ * Writes `app.outcome` on the current span however `self` ends, and `error.type` when it fails: a typed failure's
+ * name, or "defect". With `refusal`, an answer it holds for is `refused` too (a Confirm that answers "closed"). The
+ * span's status stays as Effect sets it.
+ *
+ * Where it sits decides the word: after `Effect.orDie` a typed failure reads `defect`, which is what the caller
+ * gets; before it, `refused`.
+ *
+ * **Example** (A Confirm that can answer "closed")
+ *
+ * ```ts
+ * commit.pipe(Span.outcome((done) => done.kind !== "confirmed"))
+ * ```
+ *
+ * @category rules
+ */
+export const outcome: {
+  (): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+  <A>(refusal: (a: A) => boolean): <E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+} =
+  <A>(refusal?: (a: A) => boolean) =>
+  <E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    Effect.onExit(self, (exit) =>
+      Effect.annotateCurrentSpan(
+        Exit.match(exit, {
+          onSuccess: (a): SpanAttributes => ({
+            "app.outcome": P.isNotUndefined(refusal) && refusal(a) ? "refused" : "ok"
+          }),
+          onFailure: outcomeOf
+        })
+      )
+    )

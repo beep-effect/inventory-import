@@ -82,7 +82,7 @@ export const scriptsFolderName = "scripts"
 /**
  * What kind of script file a path from the root names, if any: its ending first, then a `scripts` folder on its way.
  *
- * @example scriptFileKind("apps/inventory/scripts/tsconfig.json") // O.some("scripts-folder")
+ * @example scriptFileKind("packages/x/scripts/tsconfig.json") // O.some("scripts-folder")
  */
 export const scriptFileKind = (path: string): O.Option<ScriptsKind> => {
   if (scriptEnding.test(path)) return O.some("script-file")

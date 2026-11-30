@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
+import type { SqlError } from "effect/sql/SqlError"
 
 import { TestDatabase } from "./support/app.ts"
 
@@ -29,8 +30,9 @@ const lookups = [
 ]
 
 layer(TestDatabase, { timeout: "60 seconds" })("the sign-in tables", (it) => {
-  it.effect("search every column the performance guide names by an index", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "search every column the performance guide names by an index",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SqlError, SqlClient.SqlClient> {
       const sql = yield* SqlClient.SqlClient
       for (const query of lookups) {
         const rows = yield* sql.unsafe(`EXPLAIN QUERY PLAN ${query}`, ["x"])

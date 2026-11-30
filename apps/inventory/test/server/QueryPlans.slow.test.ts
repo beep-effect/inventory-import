@@ -33,8 +33,9 @@ const planOf = Effect.fnUntraced(function* (
 })
 
 layer(TestDatabase, { timeout: "60 seconds" })("the planner on the migrations", (it) => {
-  it.effect("a page by SKU, either way, and an import's changes are read off an index", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a page by SKU, either way, and an import's changes are read off an index",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SqlError.SqlError, SqlClient.SqlClient> {
       for (const direction of ["ASC", "DESC"]) {
         const page = yield* planOf(
           `SELECT ${columns} FROM item WHERE organizationId = 'org' ORDER BY sku COLLATE NOCASE ${direction}, id ${direction} LIMIT 10 OFFSET 20`

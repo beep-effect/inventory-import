@@ -19,8 +19,9 @@ import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportRe
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { importView } from "@inventory/catalog-web/Imports"
 import { shownRows } from "@inventory/catalog-web/ResultStep"
+import { settle, testTime } from "@inventory/client/TestWorld"
 
-import { importId, registryWith, viewAt } from "./support/catalog.ts"
+import { importId, registryFor, registryStart, viewAt } from "./support/catalog.ts"
 
 // The step's module asks how wide the window is when it is first read: a desk-wide page with no sidebar cookie.
 vi.hoisted(() => {
@@ -31,11 +32,10 @@ vi.hoisted(() => {
 })
 vi.mock("sonner", () => ({ toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0 }) }))
 
-const settle = Effect.sleep("10 millis")
-
 describe("the Result step's rows", () => {
-  it.live("are worked out once for an answer, however often the import is asked again", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "are worked out once for an answer, however often the import is asked again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const rows = [
         RowOutcome.cases.created.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" }),
         RowOutcome.cases.notImported.make({
@@ -66,13 +66,19 @@ describe("the Result step's rows", () => {
         )
       })
       let asked = 0
-      const registry = registryWith({
-        imports: {
-          get: () =>
-            Effect.sync(() => {
-              asked += 1
-              return held
-            })
+      // On the test's clock: the answers are given at once, and `settle` lets the reads finish with time standing still.
+      const time = yield* testTime
+      const registry = registryFor({
+        ...registryStart,
+        time: O.some(time),
+        endpoints: {
+          imports: {
+            get: () =>
+              Effect.sync(() => {
+                asked += 1
+                return held
+              })
+          }
         }
       })
       registry.mount(importView(importId))

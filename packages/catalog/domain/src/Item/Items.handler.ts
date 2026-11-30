@@ -69,7 +69,7 @@ export const itemsEndpoints = Effect.gen(function* () {
       Changed: ({ item }) =>
         Effect.fail(
           ItemChanged.make({
-            reason: `Someone changed ${item.sku} while you were editing it. Here is the item as it is now: make your change again.`,
+            reason: `Someone changed ${item.sku} while you were editing it.`,
             item
           })
         ),

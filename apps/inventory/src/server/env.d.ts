@@ -25,6 +25,7 @@ interface Env {
   readonly OTEL_EXPORTER_OTLP_ENDPOINT?: string
   readonly OTEL_EXPORTER_OTLP_HEADERS?: string
   readonly OTEL_SERVICE_NAME?: string
+  readonly TELEMETRY_TRACE_SAMPLING_RATE?: string
   /** Signs session cookies. At least 32 characters; required in production. */
   readonly BETTER_AUTH_SECRET?: string
   /** The deployed origin, for example https://app.example.com. Unset locally: each request's origin is used. */

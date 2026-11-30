@@ -10,18 +10,15 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
+import type { Transition as AggregateTransition } from "@alchemy.run/domain/Aggregate"
+
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as AllowanceState from "./Allowance.state.ts"
 import type * as TakeCall from "./commands/TakeCall.command.ts"
 import type * as CallTaken from "./events/CallTaken.event.ts"
 
 /** One step of an allowance: the states around a command, and the events it recorded. */
-type Transition = {
-  readonly before: AllowanceState.State
-  readonly after: AllowanceState.State
-  readonly command: TakeCall.Command
-  readonly events: ReadonlyArray<CallTaken.Event>
-}
+type Transition = AggregateTransition<AllowanceState.State, TakeCall.Command, CallTaken.Event>
 /** A rule of every step, answered from the step alone. */
 type Rule = (transition: Transition) => boolean
 /** A rule of every step that asks who is acting. */
