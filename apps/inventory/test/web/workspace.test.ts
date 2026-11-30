@@ -26,18 +26,8 @@ import { openPage, pageStart, signedInAs } from "./support/page.ts"
 // A cold start of the app's modules, on a busy machine.
 
 // Drawn on a server, where no effect runs: what a component mounts is told as it is drawn.
-const drawing = vi.hoisted(() => {
-  const mounted: Array<unknown> = []
-  return { mounted }
-})
-vi.mock("@effect/atom-react", (original) =>
-  original<typeof import("@effect/atom-react")>().then((all) => ({
-    ...all,
-    useAtomMount: (atom: unknown) => {
-      drawing.mounted.push(atom)
-    }
-  }))
-)
+const mounted: Array<unknown> = []
+vi.mock("@effect/atom-react", { spy: true })
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
 }))
@@ -87,7 +77,10 @@ const load: {
     page.asked[0]?.answer(signedInAs({ who: "dana", organization: "prairie" }), 200)
     yield* settle
     const drawn = Effect.suspend(() => {
-      drawing.mounted.length = 0
+      mounted.length = 0
+      vi.mocked(atomReact.useAtomMount).mockImplementation((atom) => {
+        mounted.push(atom)
+      })
       return Effect.promise(() =>
         ReactDOMStatic.prerender(
           React.createElement(atomReact.RegistryContext, { value: registry }, React.createElement(workspace.default))
@@ -108,25 +101,25 @@ const pages = {
 describe("the workspace", () => {
   it.live(
     "says what became of the member's unsaved decisions above every page, and nothing when there is nothing",
-    () =>
-      Effect.gen(function* () {
-        for (const [at, name] of R.toEntries(pages)) {
-          const t = yield* load(at, { [noticesKey]: removed })
-          const html = yield* t.drawn
-          expect([
-            Str.includes(name)(html),
-            Str.includes("items_messy.csv was removed")(html),
-            Str.includes("Row 12")(html)
-          ]).toEqual([true, true, true])
-        }
-        const t = yield* load("/", {})
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      for (const [at, name] of R.toEntries(pages)) {
+        const t = yield* load(at, { [noticesKey]: removed })
         const html = yield* t.drawn
-        expect([Str.includes("THE IMPORT PAGE")(html), Str.includes("was removed")(html)]).toEqual([true, false])
-      })
+        expect([
+          Str.includes(name)(html),
+          Str.includes("items_messy.csv was removed")(html),
+          Str.includes("Row 12")(html)
+        ]).toEqual([true, true, true])
+      }
+      const t = yield* load("/", {})
+      const html = yield* t.drawn
+      expect([Str.includes("THE IMPORT PAGE")(html), Str.includes("was removed")(html)]).toEqual([true, false])
+    })
   )
 
-  it.live("says when who is signed in could not be checked, and goes on drawing the page", () =>
-    Effect.gen(function* () {
+  it.live(
+    "says when who is signed in could not be checked, and goes on drawing the page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const said = "We could not check that you are still signed in"
       const t = yield* load("/items", {})
       const before = yield* t.drawn
@@ -146,11 +139,12 @@ describe("the workspace", () => {
     })
   )
 
-  it.live("keeps the browser's question before the page is left, whatever page is shown", () =>
-    Effect.gen(function* () {
+  it.live(
+    "keeps the browser's question before the page is left, whatever page is shown",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* load("/people", {})
       yield* t.drawn
-      expect(A.some(drawing.mounted, (atom) => atom === t.imports.askBeforeLeaving)).toBe(true)
+      expect(A.some(mounted, (atom) => atom === t.imports.askBeforeLeaving)).toBe(true)
     })
   )
 })

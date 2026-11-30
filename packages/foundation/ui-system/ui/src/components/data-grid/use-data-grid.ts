@@ -19,12 +19,11 @@
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
-// Local change: `Result`, for the `try` statement upstream has here (none in this repository).
-import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -45,6 +44,8 @@ import type { Virtualizer, VirtualizerOptions } from "@tanstack/react-virtual"
 import * as React from "react"
 import { toast } from "sonner"
 
+// Local change: grid commands compose as Effects and run at the keyboard and pointer boundaries.
+import { pageRuntime } from "@inventory/ui/PageRuntime"
 import type { DataGridFeatures, GridActionResult } from "@inventory/ui/components/data-grid/data-grid-features"
 import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
@@ -77,7 +78,7 @@ import {
   renderDefaultCell,
   revokeFileObjectUrls,
   scrollCellIntoView,
-  // Local change: `settle`, for the `try` statement upstream has here.
+  // Local change: adapt the row callback to an Effect.
   settle
 } from "@inventory/ui/components/data-grid/data-grid-utils"
 import { useDirection } from "@inventory/ui/components/direction"
@@ -261,32 +262,31 @@ const addRowOf: {
   (focusCell: FocusCell): <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">) => AddRow
   <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">, focusCell: FocusCell): AddRow
 } = dual(2, <TData extends RowData>(grid: Omit<Grid<TData>, "handlers" | "keep">, focusCell: FocusCell): AddRow => {
-  return async (trigger: CreateRowDetails, columnId: string | undefined) => {
-    const { readOnly, createRow } = grid.committed.current?.props ?? {}
-    if (readOnly || !createRow) return
+  // Local change: wait for row creation as an Effect and keep the existing refusal toast.
+  return Effect.fnUntraced(
+    function* (trigger: CreateRowDetails, columnId: string | undefined): Effect.fn.Return<void, string> {
+      const { readOnly, createRow } = grid.committed.current?.props ?? {}
+      if (readOnly || !createRow) return
 
-    // Local change: `settle` where upstream has a `try` statement; a refused new row says why, as upstream's did.
-    const created = await settle(
-      () => createRow(trigger),
-      (error) => (error instanceof Error ? error.message : "Failed to add row")
+      const row = yield* settle(() => createRow(trigger), "Failed to add row")
+      const currentTable = grid.tableRef.current
+      if (!row || !currentTable) return
+
+      const [rowId] = currentTable.addRows(
+        [row],
+        trigger.reason === "insert-below" ? { afterRowId: trigger.afterRowId } : undefined
+      )
+      if (!rowId || !columnId) return
+
+      currentTable.clearSelection()
+      focusCell(rowId, columnId)
+    },
+    Effect.catch((message) =>
+      Effect.sync(() => {
+        toast.error(message)
+      })
     )
-    if (Result.isFailure(created)) {
-      toast.error(created.failure)
-      return
-    }
-    const row: TData | null = created.success
-    const currentTable = grid.tableRef.current
-    if (!row || !currentTable) return
-
-    const [rowId] = currentTable.addRows(
-      [row],
-      trigger.reason === "insert-below" ? { afterRowId: trigger.afterRowId } : undefined
-    )
-    if (!rowId || !columnId) return
-
-    currentTable.clearSelection()
-    focusCell(rowId, columnId)
-  }
+  )
 })
 
 type FocusCell = (rowId: string, columnId: string) => void
@@ -883,13 +883,15 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
 
     if (isCtrlPressed && !shiftKey && key === "c" && canCopyCells) {
       event.preventDefault()
-      void currentTable.copySelectedCells()
+      // Local change: start the clipboard Effect within the key event.
+      pageRuntime().runFork(currentTable.copySelectedCells())
       return
     }
 
     if (isCtrlPressed && !shiftKey && key === "x" && canCopyCells && !gridProps?.readOnly) {
       event.preventDefault()
-      void currentTable.cutSelectedCells()
+      // Local change: start the clipboard Effect within the key event.
+      pageRuntime().runFork(currentTable.cutSelectedCells())
       return
     }
 
@@ -902,7 +904,8 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       !gridProps.readOnly
     ) {
       event.preventDefault()
-      void currentTable.pasteCells()
+      // Local change: start the clipboard Effect within the key event.
+      pageRuntime().runFork(currentTable.pasteCells())
       return
     }
 
@@ -929,7 +932,8 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       event.preventDefault()
       const currentColumnId = isUtilityCellFocused ? getNavigableColumnIds()[0] : focusedCell.columnId
 
-      void addRow({ reason: "insert-below", event, afterRowId: focusedCell.rowId }, currentColumnId)
+      // Local change: run row creation on the page runtime.
+      pageRuntime().runFork(addRow({ reason: "insert-below", event, afterRowId: focusedCell.rowId }, currentColumnId))
       return
     }
 

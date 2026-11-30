@@ -12,20 +12,36 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type { SchemaError } from "effect/Schema"
 import * as Str from "effect/String"
+import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type { HttpClientError } from "effect/http/HttpClientError"
 
+import type { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type {
+  AcceptsTakenBack,
+  AlreadyImported,
+  DraftBusy,
+  DraftMoved,
+  ImportNotFound,
+  RevisionAhead,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { cost, digits } from "../support/cost.ts"
+import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
@@ -33,222 +49,241 @@ import { upload } from "./support/upload.ts"
 layer(TypedApp)("an import of items", (it) => {
   it.effect(
     "is confirmed, counted from what is stored, loaded again without creating anything twice, and taken back",
-    () =>
-      Effect.gen(function* () {
-        const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
-        const marcus = as("mem_marcus")
-        const table = yield* stage(new File([messy], "items_messy.csv"))
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | ItemNotFound
+      | ItemChanged
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"activity" | "imports" | "items">
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const marcus = as("mem_marcus")
+      const table = yield* stage(new File([messy], "items_messy.csv"))
 
-        const staged = yield* upload({ client, table }).pipe(marcus)
-        expect([staged.status, staged.progress]).toEqual([
-          "open",
+      const staged = yield* upload({ client, table }).pipe(marcus)
+      expect([staged.status, staged.progress]).toEqual([
+        "open",
+        {
+          needsAtStart: 45,
+          needs: 45,
+          decision: 24,
+          cannot: 21,
+          ready: 155,
+          fixedRows: 17,
+          fixedCells: 20,
+          rows: 200
+        }
+      ])
+      expect(staged.unusedColumns).toEqual([{ index: 15, letter: "P", label: "Internal Notes", filled: 20 }])
+
+      // The person accepts the decimal comma on row 55 and undoes the rule's "bx" on row 18.
+      const decisions = {
+        params: { id: staged.id },
+        payload: SaveRequest.make(
           {
-            needsAtStart: 45,
-            needs: 45,
-            decision: 24,
-            cannot: 21,
-            ready: 155,
-            fixedRows: 17,
-            fixedCells: 20,
-            rows: 200
-          }
-        ])
-        expect(staged.unusedColumns).toEqual([{ index: 15, letter: "P", label: "Internal Notes", filled: 20 }])
-
-        // The person accepts the decimal comma on row 55 and undoes the rule's "bx" on row 18.
-        const decisions = {
+            over: {},
+            madeOn: { "row-55": staged.revision, "row-18": staged.revision },
+            set: {
+              "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
+              "row-18": decisionFromFlags({ reverted: ["uom"] })
+            },
+            clear: []
+          },
+          { disableChecks: true }
+        )
+      }
+      const saved = yield* client.imports.decide(decisions).pipe(marcus)
+      // The answer says this save moved the draft by one; the same save sent again changes nothing and says so.
+      expect(saved).toEqual({ revision: staged.revision + 1, changed: true, notApplied: [], decidedSince: [] })
+      const savedAgain = yield* client.imports.decide(decisions).pipe(marcus)
+      expect(savedAgain).toEqual({ revision: saved.revision, changed: false, notApplied: [], decidedSince: [] })
+      const confirmed = yield* client.imports
+        .commit({
           params: { id: staged.id },
-          payload: SaveRequest.make(
+          payload: ConfirmRequest.make(
+            { revision: saved.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
+        .pipe(marcus)
+      const resultOption = confirmed.result
+      assertTrue(O.isSome(resultOption), "expected result to be present")
+      const result = resultOption.value
+      expect([result.created, result.updated, result.already, result.notImported]).toEqual([155, 0, 0, 45])
+      expect(result.fixed).toEqual({ rows: 16, cells: 19 })
+      const outcomeOf = (n: number) => A.findFirst(result.rows, (row) => row.rowNumber === n)
+      expect(
+        O.map(outcomeOf(18), (row) => (row.outcome === "notImported" ? [row.decidedBy, row.reason] : row))
+      ).toEqual(O.some([{ kind: "nobody" }, 'Unit of measure "bx" is not one of EA, BX, KG, M, L.']))
+
+      // What landed, as any member reads it: nested values decoded, the cost as the digits said.
+      const stored = yield* client.items.list().pipe(as("mem_priya"))
+      expect(stored.length).toBe(155)
+      const bySku = (sku: string) => {
+        const valueOption = A.findFirst(stored, (item) => item.sku === sku)
+        assertTrue(O.isSome(valueOption), "expected value to be present")
+        const value = valueOption.value
+        return value
+      }
+      const commaOption = outcomeOf(55)
+      assertTrue(O.isSome(commaOption), "expected comma to be present")
+      const comma = commaOption.value
+      expect([comma.outcome, digits(bySku(comma.sku).unitCost)]).toEqual(["created", "35.82"])
+      const crate = bySku("XRR-0266")
+      expect(crate).toMatchObject({
+        name: "Fiberglass Crate",
+        lotTracked: false,
+        stocking: { kind: "discontinued", on: "2025-02-26" },
+        tags: ["fragile"],
+        dimensions: O.some({ length: 97.4, width: 6.9, height: 4.4, unit: "cm" })
+      })
+      // A cost is compared by its digits: a decimal caches its shortest form once it has been written.
+      const vendorOption = A.get(crate.vendors, 1)
+      assertTrue(O.isSome(vendorOption), "expected vendor to be present")
+      const vendor = vendorOption.value
+      expect({ ...vendor, unitCost: digits(vendor.unitCost) }).toEqual({
+        vendorName: "Tidewater Fasteners",
+        vendorSku: O.none(),
+        unitCost: "3.87",
+        leadTimeDays: O.some(43),
+        isPreferred: false
+      })
+      // "Internal Notes" was never stored: no item carries the text.
+      expect(A.some(stored, (item) => O.exists(item.description, Str.includes("purchasing")))).toBe(false)
+
+      // The Items table's questions run in SQL: a cost filter, a select, a search and the facets.
+      const page = yield* client.items
+        .page({
+          query: ItemQueryParams.make({
+            page: 1,
+            perPage: 10,
+            sort: [ItemSort.make({ id: "unitCost", desc: true })],
+            filters: [
+              ItemFilter.make({ id: "unitCost", value: "500", variant: "number", operator: "gt" }),
+              ItemFilter.make({ id: "category", value: ["finished-goods"], variant: "select", operator: "inArray" })
+            ],
+            joinOperator: "and",
+            search: "oak"
+          })
+        })
+        .pipe(marcus)
+      expect(page.total).toBeGreaterThan(0)
+      expect(
+        A.every(page.data, (item) => Number(digits(item.unitCost)) > 500 && item.category === "finished-goods")
+      ).toBe(true)
+      const facets = yield* client.items.facets().pipe(marcus)
+      expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
+
+      // The same file again: nothing is created twice. All 155 items it created are already there: row 55 too,
+      // imported after its "35,82" was accepted as 35.82. Its SKU reads and is stored, so it is not offered its
+      // proposal again. Row 18, whose "bx" was held back the first time, is the one new item: this time the
+      // rule's fix stands.
+      const again = yield* upload({ client, table }).pipe(marcus)
+      expect(again.progress).toMatchObject({ ready: 1, needs: 44 })
+      const second = yield* client.imports
+        .commit({
+          params: { id: again.id },
+          payload: ConfirmRequest.make(
+            { revision: again.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
+        .pipe(marcus)
+      const secondResultOption = second.result
+      assertTrue(O.isSome(secondResultOption), "expected secondResult to be present")
+      const secondResult = secondResultOption.value
+      expect([secondResult.created, secondResult.already, secondResult.notImported]).toEqual([1, 155, 44])
+      expect((yield* client.items.list().pipe(marcus)).length).toBe(156)
+
+      // A file whose row says something else than a stored item: it waits, and only "replace" changes the item.
+      const changed = yield* stage(
+        new File([Str.replace("Oak Foam Insert,", "Oak Foam Insert XL,")(clean)], "items_clean.csv")
+      )
+      const first = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
+      yield* client.imports
+        .commit({
+          params: { id: first.id },
+          payload: ConfirmRequest.make(
+            { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
+        .pipe(marcus)
+      const third = yield* upload({ client, table: changed }).pipe(marcus)
+      expect([third.progress.decision, third.storedItems.length]).toEqual([1, 25])
+      const replaced = yield* client.imports
+        .commit({
+          params: { id: third.id },
+          payload: ConfirmRequest.make(
             {
-              over: {},
-              madeOn: { "row-55": staged.revision, "row-18": staged.revision },
-              set: {
-                "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
-                "row-18": decisionFromFlags({ reverted: ["uom"] })
-              },
+              revision: third.revision,
+              madeOn: { "row-2": third.revision },
+              set: { "row-2": decisionFromFlags({ stored: "replace" }) },
               clear: []
             },
             { disableChecks: true }
           )
-        }
-        const saved = yield* client.imports.decide(decisions).pipe(marcus)
-        // The answer says this save moved the draft by one; the same save sent again changes nothing and says so.
-        expect(saved).toEqual({ revision: staged.revision + 1, changed: true, notApplied: [], decidedSince: [] })
-        const savedAgain = yield* client.imports.decide(decisions).pipe(marcus)
-        expect(savedAgain).toEqual({ revision: saved.revision, changed: false, notApplied: [], decidedSince: [] })
-        const confirmed = yield* client.imports
-          .commit({
-            params: { id: staged.id },
-            payload: ConfirmRequest.make(
-              { revision: saved.revision, madeOn: {}, set: {}, clear: [] },
-              { disableChecks: true }
-            )
-          })
-          .pipe(marcus)
-        const resultOption = confirmed.result
-        assertTrue(O.isSome(resultOption), "expected result to be present")
-        const result = resultOption.value
-        expect([result.created, result.updated, result.already, result.notImported]).toEqual([155, 0, 0, 45])
-        expect(result.fixed).toEqual({ rows: 16, cells: 19 })
-        const outcomeOf = (n: number) => A.findFirst(result.rows, (row) => row.rowNumber === n)
-        expect(
-          O.map(outcomeOf(18), (row) => (row.outcome === "notImported" ? [row.decidedBy, row.reason] : row))
-        ).toEqual(O.some([{ kind: "nobody" }, 'Unit of measure "bx" is not one of EA, BX, KG, M, L.']))
-
-        // What landed, as any member reads it: nested values decoded, the cost as the digits said.
-        const stored = yield* client.items.list().pipe(as("mem_priya"))
-        expect(stored.length).toBe(155)
-        const bySku = (sku: string) => {
-          const valueOption = A.findFirst(stored, (item) => item.sku === sku)
-          assertTrue(O.isSome(valueOption), "expected value to be present")
-          const value = valueOption.value
-          return value
-        }
-        const commaOption = outcomeOf(55)
-        assertTrue(O.isSome(commaOption), "expected comma to be present")
-        const comma = commaOption.value
-        expect([comma.outcome, digits(bySku(comma.sku).unitCost)]).toEqual(["created", "35.82"])
-        const crate = bySku("XRR-0266")
-        expect(crate).toMatchObject({
-          name: "Fiberglass Crate",
-          lotTracked: false,
-          stocking: { kind: "discontinued", on: "2025-02-26" },
-          tags: ["fragile"],
-          dimensions: O.some({ length: 97.4, width: 6.9, height: 4.4, unit: "cm" })
         })
-        // A cost is compared by its digits: a decimal caches its shortest form once it has been written.
-        const vendorOption = A.get(crate.vendors, 1)
-        assertTrue(O.isSome(vendorOption), "expected vendor to be present")
-        const vendor = vendorOption.value
-        expect({ ...vendor, unitCost: digits(vendor.unitCost) }).toEqual({
-          vendorName: "Tidewater Fasteners",
-          vendorSku: O.none(),
-          unitCost: "3.87",
-          leadTimeDays: O.some(43),
-          isPreferred: false
+        .pipe(marcus)
+      const replacedResultOption = replaced.result
+      assertTrue(O.isSome(replacedResultOption), "expected replacedResult to be present")
+      const replacedResult = replacedResultOption.value
+      expect([replacedResult.updated, replacedResult.already, replacedResult.created]).toEqual([1, 24, 0])
+      const after = yield* client.items.list().pipe(marcus)
+      const insertOption = A.findFirst(after, (item) => item.sku === "SHH-9574")
+      assertTrue(O.isSome(insertOption), "expected insert to be present")
+      const insert = insertOption.value
+      expect([insert.name, insert.revision, after.length]).toEqual(["Oak Foam Insert XL", 2, 181])
+
+      // An edit by hand, then the take-back of the clean import: 24 removed, the replaced item kept and named.
+      const edited = yield* client.items
+        .edit({
+          params: { id: crate.id },
+          payload: ItemEdit.make({
+            revision: crate.revision,
+            name: "Fiberglass Crate, large",
+            description: crate.description,
+            category: crate.category,
+            uom: crate.uom,
+            unitCost: cost("4.6"),
+            quantityOnHand: crate.quantityOnHand,
+            reorderPoint: crate.reorderPoint,
+            stocking: crate.stocking,
+            lotTracked: crate.lotTracked,
+            firstReceivedOn: crate.firstReceivedOn
+          })
         })
-        // "Internal Notes" was never stored: no item carries the text.
-        expect(A.some(stored, (item) => O.exists(item.description, Str.includes("purchasing")))).toBe(false)
-
-        // The Items table's questions run in SQL: a cost filter, a select, a search and the facets.
-        const page = yield* client.items
-          .page({
-            query: ItemQueryParams.make({
-              page: 1,
-              perPage: 10,
-              sort: [ItemSort.make({ id: "unitCost", desc: true })],
-              filters: [
-                ItemFilter.make({ id: "unitCost", value: "500", variant: "number", operator: "gt" }),
-                ItemFilter.make({ id: "category", value: ["finished-goods"], variant: "select", operator: "inArray" })
-              ],
-              joinOperator: "and",
-              search: "oak"
-            })
-          })
-          .pipe(marcus)
-        expect(page.total).toBeGreaterThan(0)
-        expect(
-          A.every(page.data, (item) => Number(digits(item.unitCost)) > 500 && item.category === "finished-goods")
-        ).toBe(true)
-        const facets = yield* client.items.facets().pipe(marcus)
-        expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
-
-        // The same file again: nothing is created twice. All 155 items it created are already there: row 55 too,
-        // imported after its "35,82" was accepted as 35.82. Its SKU reads and is stored, so it is not offered its
-        // proposal again. Row 18, whose "bx" was held back the first time, is the one new item: this time the
-        // rule's fix stands.
-        const again = yield* upload({ client, table }).pipe(marcus)
-        expect(again.progress).toMatchObject({ ready: 1, needs: 44 })
-        const second = yield* client.imports
-          .commit({
-            params: { id: again.id },
-            payload: ConfirmRequest.make(
-              { revision: again.revision, madeOn: {}, set: {}, clear: [] },
-              { disableChecks: true }
-            )
-          })
-          .pipe(marcus)
-        const secondResultOption = second.result
-        assertTrue(O.isSome(secondResultOption), "expected secondResult to be present")
-        const secondResult = secondResultOption.value
-        expect([secondResult.created, secondResult.already, secondResult.notImported]).toEqual([1, 155, 44])
-        expect((yield* client.items.list().pipe(marcus)).length).toBe(156)
-
-        // A file whose row says something else than a stored item: it waits, and only "replace" changes the item.
-        const changed = yield* stage(
-          new File([Str.replace("Oak Foam Insert,", "Oak Foam Insert XL,")(clean)], "items_clean.csv")
-        )
-        const first = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
-        yield* client.imports
-          .commit({
-            params: { id: first.id },
-            payload: ConfirmRequest.make(
-              { revision: first.revision, madeOn: {}, set: {}, clear: [] },
-              { disableChecks: true }
-            )
-          })
-          .pipe(marcus)
-        const third = yield* upload({ client, table: changed }).pipe(marcus)
-        expect([third.progress.decision, third.storedItems.length]).toEqual([1, 25])
-        const replaced = yield* client.imports
-          .commit({
-            params: { id: third.id },
-            payload: ConfirmRequest.make(
-              {
-                revision: third.revision,
-                madeOn: { "row-2": third.revision },
-                set: { "row-2": decisionFromFlags({ stored: "replace" }) },
-                clear: []
-              },
-              { disableChecks: true }
-            )
-          })
-          .pipe(marcus)
-        const replacedResultOption = replaced.result
-        assertTrue(O.isSome(replacedResultOption), "expected replacedResult to be present")
-        const replacedResult = replacedResultOption.value
-        expect([replacedResult.updated, replacedResult.already, replacedResult.created]).toEqual([1, 24, 0])
-        const after = yield* client.items.list().pipe(marcus)
-        const insertOption = A.findFirst(after, (item) => item.sku === "SHH-9574")
-        assertTrue(O.isSome(insertOption), "expected insert to be present")
-        const insert = insertOption.value
-        expect([insert.name, insert.revision, after.length]).toEqual(["Oak Foam Insert XL", 2, 181])
-
-        // An edit by hand, then the take-back of the clean import: 24 removed, the replaced item kept and named.
-        const edited = yield* client.items
-          .edit({
-            params: { id: crate.id },
-            payload: ItemEdit.make({
-              revision: crate.revision,
-              name: "Fiberglass Crate, large",
-              description: crate.description,
-              category: crate.category,
-              uom: crate.uom,
-              unitCost: cost("4.6"),
-              quantityOnHand: crate.quantityOnHand,
-              reorderPoint: crate.reorderPoint,
-              stocking: crate.stocking,
-              lotTracked: crate.lotTracked,
-              firstReceivedOn: crate.firstReceivedOn
-            })
-          })
-          .pipe(marcus)
-        expect([edited.name, digits(edited.unitCost), edited.revision, edited.tags]).toEqual([
-          "Fiberglass Crate, large",
-          "4.6",
-          2,
-          ["fragile"]
-        ])
-        const before = yield* client.imports.get({ params: { id: first.id } }).pipe(marcus)
-        expect([before.takeBack.removable, before.takeBack.changedCount]).toEqual([24, 1])
-        const taken = yield* client.imports
-          .takeBack({ params: { id: first.id }, payload: { confirms: before.takeBack.confirms } })
-          .pipe(marcus)
-        const takenResultOption = taken.result
-        assertTrue(O.isSome(takenResultOption), "expected takenResult to be present")
-        const takenResult = takenResultOption.value
-        expect([taken.status, takenResult.takenBack, takenResult.created]).toEqual(["takenBack", 24, 1])
-        expect((yield* client.items.list().pipe(marcus)).length).toBe(157)
-      })
+        .pipe(marcus)
+      expect([edited.name, digits(edited.unitCost), edited.revision, edited.tags]).toEqual([
+        "Fiberglass Crate, large",
+        "4.6",
+        2,
+        ["fragile"]
+      ])
+      const before = yield* client.imports.get({ params: { id: first.id } }).pipe(marcus)
+      expect([before.takeBack.removable, before.takeBack.changedCount]).toEqual([24, 1])
+      const taken = yield* client.imports
+        .takeBack({ params: { id: first.id }, payload: { confirms: before.takeBack.confirms } })
+        .pipe(marcus)
+      const takenResultOption = taken.result
+      assertTrue(O.isSome(takenResultOption), "expected takenResult to be present")
+      const takenResult = takenResultOption.value
+      expect([taken.status, takenResult.takenBack, takenResult.created]).toEqual(["takenBack", 24, 1])
+      expect((yield* client.items.list().pipe(marcus)).length).toBe(157)
+    })
   )
 })

@@ -45,7 +45,9 @@ it.prop(
       (state: RowState.State, act): RowState.State =>
         act.undo ? StepUndone.evolve(state, undone(act)) : RowDecided.evolve(state, decided(act))
     )
-    expect(A.every(states, RowState.TheSizeOfBelowIsTrue)).toBe(true)
+    expect(A.every(states, (state) => !RowState.guards.Decided(state) || state.belowSize === state.below.length)).toBe(
+      true
+    )
   },
   { arbitrary: { runs: 1000 } }
 )
@@ -63,10 +65,11 @@ it("keeps history at MOST_BELOW and cuts history past it", () => {
       RowState.Decided.make({ ...deep, below: long + "x", belowSize: long.length + 1 }),
       event
     )
-    expect(RowState.guards.Decided(at) && at.below).toBe(seal({ level: deep.under, below: long }))
+    const kept = seal({ level: deep.under, below: long })
+    expect(RowState.guards.Decided(at) && at.below).toBe(kept)
     expect(RowState.guards.Decided(past) && past.below).toBe(CUT)
-    expect(RowState.TheSizeOfBelowIsTrue(at)).toBe(true)
-    expect(RowState.TheSizeOfBelowIsTrue(past)).toBe(true)
+    expect(RowState.guards.Decided(at) && at.belowSize).toBe(kept.length)
+    expect(RowState.guards.Decided(past) && past.belowSize).toBe(CUT.length)
   }
 })
 

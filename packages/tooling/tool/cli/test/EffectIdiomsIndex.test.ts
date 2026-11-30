@@ -19,12 +19,16 @@ import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type { Scope } from "effect/Scope"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import type { EffectIdiomsError } from "../src/commands/EffectIdioms/EffectIdioms.errors.ts"
 import { effectModuleTableProblems } from "../src/commands/EffectIdioms/EffectIdioms.rules.ts"
+import type { EffectModuleIndex } from "../src/commands/EffectIdioms/EffectIdioms.schema.ts"
 import {
   EffectInstalledModule,
   EffectInstalledModules,
@@ -188,8 +192,9 @@ describe("effect module index helpers", () => {
     assertNone(moduleDocSummary("export const a = 1\n/** Late doc. */\n"))
   })
 
-  it.effect("resolves exact keys, the most specific pattern and private targets", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "resolves exact keys, the most specific pattern and private targets",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const { exports } = yield* S.decodeEffect(EffectRootManifest)({ version: "4.1.7", exports: STUB_EXPORTS })
       assertSome(resolvePackageExport(exports, "./Schedule"), "./dist/Schedule.js")
       assertSome(resolvePackageExport(exports, "./sub/Leaf"), "./dist/sub/Leaf.js")
@@ -226,8 +231,13 @@ describe("effect module index helpers", () => {
 layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Digest.layerWebCrypto)), {
   timeout: "120 seconds"
 })((it) => {
-  it.effect("classifies every installed Effect module and matches the committed module index", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "classifies every installed Effect module and matches the committed module index",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | EffectIdiomsError,
+      Repo | FileSystem.FileSystem | Path.Path
+    > {
       const repoRoot = (yield* Repo).root
       const installed = yield* extractEffectModules(repoRoot)
       const specifiers = A.map(installed.modules, (module) => module.specifier)
@@ -244,8 +254,9 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
     })
   )
 
-  it.effect("names a workspace package in every overlay row", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names a workspace package in every overlay row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const workspaces = yield* (yield* Repo).workspaces
       const names = HashSet.fromIterable(A.getSomes(A.map(workspaces, (workspace) => workspace.manifest.name)))
       const missing = A.filter(R.values(BEEP_MODULE_OVERLAY), (name) => !HashSet.has(names, name))
@@ -253,8 +264,13 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
     })
   )
 
-  it.effect("extracts the public leaves and catalog packages of a stub install", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "extracts the public leaves and catalog packages of a stub install",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | EffectIdiomsError | ReadonlyArray<IdiomIndexFile> | FixtureError | EffectModuleIndex,
+      Scope | FileSystem.FileSystem | Path.Path
+    > {
       const fs = yield* FileSystem.FileSystem
       const root = yield* fs.makeTempDirectoryScoped()
       yield* writeStubRepository(root)
@@ -305,8 +321,13 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
     })
   )
 
-  it.effect("names what is missing when an Effect package cannot be read", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names what is missing when an Effect package cannot be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      EffectInstalledModules | FixtureError,
+      Scope | FileSystem.FileSystem | Path.Path
+    > {
       const fs = yield* FileSystem.FileSystem
       const empty = yield* fs.makeTempDirectoryScoped()
       const noEffect = yield* failureMessage(extractEffectModules(empty))
@@ -335,8 +356,13 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
     })
   )
 
-  it.effect("writes, checks and reads the slices of a module index directory", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes, checks and reads the slices of a module index directory",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | RepoError | PlatformError.PlatformError,
+      Scope | FileSystem.FileSystem | Path.Path
+    > {
       const fs = yield* FileSystem.FileSystem
       const root = yield* fs.makeTempDirectoryScoped()
       const missing = yield* failureMessage(readEffectModuleIndexSlice(root, "resilience"))

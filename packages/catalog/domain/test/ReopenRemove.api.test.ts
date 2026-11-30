@@ -11,7 +11,10 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import type * as Scope from "effect/Scope"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
+import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -21,10 +24,22 @@ import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { CountsDoNotAddUp } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import type { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import type { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import type { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import type { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
 
 import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
@@ -98,8 +113,27 @@ const plan = {
 }
 
 describe("ReopenImport and RemoveImport through their Apis", () => {
-  it.effect("a stale remove is refused ReviewMovedOn and commits nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a stale remove is refused ReviewMovedOn and commits nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | {
+          readonly reply: void
+          readonly stream: string
+          readonly version: number
+          readonly commits: readonly { readonly stream: string; readonly version: number }[]
+        }
+      | NotOpen
+      | ConfirmedSince
+      | MatchedSince
+      | RpcClientError.RpcClientError,
+      Scope.Scope
+    > {
       const { member, server, applied, activity, commitCount } = yield* staged
       yield* member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 }).pipe(Effect.flatMap(applied))
       const before = commitCount()
@@ -108,11 +142,33 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       expect(commitCount()).toBe(before)
       const lines = yield* activity
       expect(lines).toEqual(O.some([uploaded]))
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("an open import whose confirm still stands is refused HasItemsInForce", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an open import whose confirm still stands is refused HasItemsInForce",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | {
+          readonly reply: void
+          readonly stream: string
+          readonly version: number
+          readonly commits: readonly { readonly stream: string; readonly version: number }[]
+        }
+      | NotOpen
+      | ReviewMovedOn
+      | PlanBehind
+      | NotWhatWasShown
+      | CountsDoNotAddUp
+      | NotClosed
+      | RpcClientError.RpcClientError,
+      Scope.Scope
+    > {
       const { member, server, applied, commitCount } = yield* staged
       yield* server.ConfirmImport(plan).pipe(Effect.flatMap(applied))
       yield* member.ReopenImport({ importId, seen: 1 }).pipe(Effect.flatMap(applied))
@@ -120,11 +176,27 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       const refused = yield* Effect.flip(server.RemoveImport({ importId, seen: 2 }))
       expect(refused).toEqual(HasItemsInForce.make({}))
       expect(commitCount()).toBe(before)
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("reopening an open import is refused NotClosed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reopening an open import is refused NotClosed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | {
+          readonly reply: void
+          readonly stream: string
+          readonly version: number
+          readonly commits: readonly { readonly stream: string; readonly version: number }[]
+        }
+      | RpcClientError.RpcClientError,
+      Scope.Scope
+    > {
       const { member, activity, commitCount } = yield* staged
       const before = commitCount()
       const refused = yield* Effect.flip(member.ReopenImport({ importId, seen: 0 }))
@@ -132,11 +204,30 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       expect(commitCount()).toBe(before)
       const lines = yield* activity
       expect(lines).toEqual(O.some([uploaded]))
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("reopening after a take-back records why it is being reviewed again", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reopening after a take-back records why it is being reviewed again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | NotOpen
+      | ReviewMovedOn
+      | PlanBehind
+      | NotWhatWasShown
+      | CountsDoNotAddUp
+      | NotImported
+      | MoreKeptThanInForce
+      | NotClosed
+      | HasItemsInForce
+      | RpcClientError.RpcClientError,
+      Scope.Scope
+    > {
       const { member, server, applied, activity } = yield* staged
       yield* server.ConfirmImport(plan).pipe(Effect.flatMap(applied))
       yield* server.TakeBackImport({ importId, seen: 1, kept: 0, keptReplaced: 0 }).pipe(Effect.flatMap(applied))
@@ -169,11 +260,27 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           }
         ])
       )
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("reopening after a confirm records that the rows left out can be fixed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reopening after a confirm records that the rows left out can be fixed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | NotOpen
+      | ReviewMovedOn
+      | PlanBehind
+      | NotWhatWasShown
+      | CountsDoNotAddUp
+      | NotClosed
+      | RpcClientError.RpcClientError,
+      Scope.Scope
+    > {
       const { member, server, applied, activity } = yield* staged
       yield* server.ConfirmImport(plan).pipe(Effect.flatMap(applied))
       yield* member.ReopenImport({ importId, seen: 1 }).pipe(Effect.flatMap(applied))
@@ -188,11 +295,24 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           }
         ])
       )
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 
-  it.effect("removing a staged import clears the draft and keeps its Activity", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "removing a staged import clears the draft and keeps its Activity",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | NotSignedIn
+      | NotPermitted
+      | ImportNotFound
+      | AlreadyStaged
+      | ConsistencyTimeout
+      | NotOpen
+      | ReviewMovedOn
+      | HasItemsInForce
+      | RpcClientError.RpcClientError,
+      Scope.Scope
+    > {
       const { server, applied, draftStore, activity } = yield* staged
       const empty = yield* draftStore.read(neverStaged)
       const stagedDraft = yield* draftStore.read(importId)
@@ -215,6 +335,6 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
           }
         ])
       )
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 })

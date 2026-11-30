@@ -30,10 +30,14 @@ import {
   causeStringSentence,
   die,
   dieSentence,
+  loggers,
+  loggersSentence,
   reporting,
   reportingSentence,
   runs,
   runsSentence,
+  spanKeys,
+  spanKeysSentence,
   squash,
   squashSentence,
   swallow,
@@ -392,6 +396,26 @@ export const runsCommand = Command.make("runs", { files }, (flags) =>
 )
 
 /**
+ * `laws loggers [file...]`: a `Logger.layer` outside the browser keeps the tracer's logger (goals/rich-telemetry,
+ * step 1). Given files it reads only those.
+ */
+export const loggersCommand = Command.make("loggers", { files }, (flags) =>
+  Effect.flatMap(loggers(flags.files), emit(loggersSentence))
+).pipe(
+  Command.withDescription(
+    "No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span"
+  )
+)
+
+/**
+ * `laws span-keys [file...]`: a span attribute is written through `@beep/observability/Span`, whose keys are the
+ * registry's (goals/rich-telemetry, step 2). Given files it reads only those.
+ */
+export const spanKeysCommand = Command.make("span-keys", { files }, (flags) =>
+  Effect.flatMap(spanKeys(flags.files), emit(spanKeysSentence))
+).pipe(Command.withDescription("No span attribute written by hand: the span helpers take the registry's keys alone"))
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -506,6 +530,8 @@ export const lawsCommand = Command.make("laws").pipe(
     reportingCommand,
     dieCommand,
     runsCommand,
+    loggersCommand,
+    spanKeysCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,

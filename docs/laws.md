@@ -137,7 +137,12 @@ profile, its copied tests included, with no override.
   (`@inventory/kernel/Invariant`) or another tagged error, never a string or a template (`die:check`); and browser
   code (the app's `src/web`, a context's `web` package, `packages/client`, `packages/review` and the UI package) runs
   on the page's runtime, never through a global `Effect.runFork`, `runPromise`, `runPromiseExit`, `runSync`,
-  `runSyncExit` or `runCallback` (`runs:check`; the `*With` forms, which name their context, pass). None has a
+  `runSyncExit` or `runCallback` (`runs:check`; the `*With` forms, which name their context, pass); and a
+  `Logger.layer` outside the browser lists `Logger.tracerLogger` or passes `mergeWithExisting: true`, so a log line
+  stays an event on its span (`loggers:check`); and a span attribute is written through the helpers of
+  `@beep/observability/Span`, whose keys are the registry's, never by `Effect.annotateCurrentSpan`,
+  `Effect.annotateSpans` or an `attributes` in a span's options (`span-keys:check`; the helpers' own package is where
+  those calls live). None has a
   ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/internal/reader.worker.ts`,
   which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
   each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).

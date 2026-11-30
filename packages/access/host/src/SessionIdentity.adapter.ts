@@ -19,6 +19,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import type * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import * as Span from "@beep/observability/Span"
 
 import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
@@ -50,7 +51,7 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
   Effect.gen(function* () {
     const sessions = yield* SessionLookup
     return Identity.of(
-      Effect.fn("Identity")(function* (httpEffect): Effect.fn.Return<
+      Effect.fn("Identity.provide")(function* (httpEffect): Effect.fn.Return<
         HttpServerResponse.HttpServerResponse,
         NotSignedIn | Types.unhandled,
         HttpServerRequest.HttpServerRequest
@@ -60,13 +61,13 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
         const verdict = yield* sessions.verdictOf(request.headers)
         // Ids only, never a name or an email: every span and log line inside the request carries who acted.
         const who = SessionVerdict.annotations(verdict)
-        yield* Effect.annotateCurrentSpan(who)
+        yield* Span.note(who)
         // Reported here, inside who acted, so a refusal's line or a defect's names them; the HTTP layer's own report
         // of the same failure, outside, finds it written and writes nothing (docs/standards/errors.md).
         return yield* httpEffect.pipe(
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, verdict.member),
-          Effect.annotateSpans(who),
+          Span.under(who),
           Effect.annotateLogs(who)
         )
       })

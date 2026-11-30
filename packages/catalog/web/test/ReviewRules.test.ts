@@ -74,36 +74,36 @@ const rowOf: {
 describe("a second import", () => {
   it.effect(
     "counts a row whose SKU reads and is stored as Already there though another cell does not read, and keeps a SKU that does not read yet waiting",
-    () =>
-      Effect.gen(function* () {
-        const first = yield* reviewed(
-          [line({ ...lineStart, sku: "AWP-1853" }), line({ ...lineStart, sku: "TBD-0002" })],
-          []
-        )
-        const stored = A.getSomes(A.map(first.rows, (row) => row.item))
-        expect(stored.length).toBe(2)
-        // The same two SKUs again: one in lower case (its own proposal is open), one with a cost nobody can read.
-        const again = yield* reviewed(
-          [line({ ...lineStart, sku: "awp-1853" }), line({ ...lineStart, sku: "TBD-0002", cost: "TBD" })],
-          stored
-        )
-        expect([again.counts.already, again.counts.decision, again.counts.cannot]).toEqual([1, 1, 0])
-        const expectedSome2 = rowOf(again, 2).reason
-        assertTrue(O.isSome(expectedSome2), "expected rowOf(again, 2).reason")
-        expect(expectedSome2.value).toContain("awp-1853")
-        // The item is stored: the row adds nothing, and its unread cost is not asked for.
-        expect([rowOf(again, 3).status, rowOf(again, 3).reason, rowOf(again, 3).item]).toEqual([
-          "already",
-          O.some("SKU TBD-0002 is already there. It is skipped, not changed."),
-          O.none()
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const first = yield* reviewed(
+        [line({ ...lineStart, sku: "AWP-1853" }), line({ ...lineStart, sku: "TBD-0002" })],
+        []
+      )
+      const stored = A.getSomes(A.map(first.rows, (row) => row.item))
+      expect(stored.length).toBe(2)
+      // The same two SKUs again: one in lower case (its own proposal is open), one with a cost nobody can read.
+      const again = yield* reviewed(
+        [line({ ...lineStart, sku: "awp-1853" }), line({ ...lineStart, sku: "TBD-0002", cost: "TBD" })],
+        stored
+      )
+      expect([again.counts.already, again.counts.decision, again.counts.cannot]).toEqual([1, 1, 0])
+      const expectedSome2 = rowOf(again, 2).reason
+      assertTrue(O.isSome(expectedSome2), "expected rowOf(again, 2).reason")
+      expect(expectedSome2.value).toContain("awp-1853")
+      // The item is stored: the row adds nothing, and its unread cost is not asked for.
+      expect([rowOf(again, 3).status, rowOf(again, 3).reason, rowOf(again, 3).item]).toEqual([
+        "already",
+        O.some("SKU TBD-0002 is already there. It is skipped, not changed."),
+        O.none()
+      ])
+    })
   )
 })
 
 describe("a total row", () => {
-  it.effect('is a row that says "Total" and has no SKU; an item named Total is an item, and counted', () =>
-    Effect.gen(function* () {
+  it.effect(
+    'is a row that says "Total" and has no SKU; an item named Total is an item, and counted',
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const result = yield* reviewed(
         [line({ ...lineStart, name: "Total" }), line({ ...lineStart, sku: "", name: "Total" })],
         []
@@ -117,8 +117,9 @@ describe("a total row", () => {
 })
 
 describe("a date whose year has two digits", () => {
-  it.effect("gets no proposal: the row cannot be imported until the person types the date", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "gets no proposal: the row cannot be imported until the person types the date",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const result = yield* reviewed([line({ ...lineStart, received: "13/04/98" })], [])
       const row = rowOf(result, 2)
       expect([row.outcome, row.values.firstReceivedOn, row.changes]).toEqual(["cannot", "13/04/98", []])
@@ -131,8 +132,9 @@ describe("a date whose year has two digits", () => {
 })
 
 describe("reasons", () => {
-  it.effect('reads a tags cell of separators only as empty, and a vendor cost in quotes ("7.50") from its digits', () =>
-    Effect.gen(function* () {
+  it.effect(
+    'reads a tags cell of separators only as empty, and a vendor cost in quotes ("7.50") from its digits',
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const vendors = '"[{""vendor_name"":""Acme Industrial"",""unit_cost"":""7.50"",""is_preferred"":false}]"'
       const result = yield* reviewed(
         [line({ ...lineStart, tags: "|" }), line({ ...lineStart, sku: "ABC-0002", vendors })],
@@ -161,8 +163,9 @@ describe("a unit cost", () => {
     { text: "012.5", shortest: "12.5" },
     { text: "0.0100", shortest: "0.01" },
     { text: "7", shortest: "7" }
-  ])("reads $text as the decimal it says, and writes it as $shortest", ({ text, shortest }) =>
-    Effect.gen(function* () {
+  ])(
+    "reads $text as the decimal it says, and writes it as $shortest",
+    Effect.fnUntraced(function* ({ text, shortest }): Effect.fn.Return<void, S.SchemaError> {
       const read = yield* S.decodeEffect(UnitCost)(text)
       assertTrue(sameCost(read, cost(text)), `${text} reads as ${digits(read)}`)
       yield* costs.encoding().succeedEffect(cost(text), shortest)
@@ -202,8 +205,9 @@ describe("an edit of one item", () => {
       onSuccess: () => "accepted",
       onFailure: (error) => Str.replace(/^[^]*at \["([^"]+)"\][^]*$/, "$1")(String(error))
     })
-  it.effect("is refused by its schema, naming the field: a name of only spaces and a day off the calendar", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is refused by its schema, naming the field: a name of only spaces and a day off the calendar",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const plain = yield* refusedOn(edit)
       const discontinuedOk = yield* refusedOn({ ...edit, stocking: { kind: "discontinued", on: "2024-06-19" } })
       const blankName = yield* refusedOn({ ...edit, name: "   " })

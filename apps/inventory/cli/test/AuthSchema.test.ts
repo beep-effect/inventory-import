@@ -44,8 +44,9 @@ const planted = (more: Tree) => Effect.map(appMigrations, (tree): Tree => ({ ...
 const dropped = { "migrations/9999_plant.sql": "DROP TABLE verification;" }
 
 describe("auth schema", () => {
-  it.effect("says nothing is missing after the app's own migrations, and --check lets that through", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says nothing is missing after the app's own migrations, and --check lets that through",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const tree = yield* planted({})
       const plain = yield* inFolder({ tree, command: authSchema({ check: false }) })
       const checked = yield* inFolder({ tree, command: authSchema({ check: true }) })
@@ -54,8 +55,9 @@ describe("auth schema", () => {
     })
   )
 
-  it.effect("prints the SQL for a table a migration dropped, and --check refuses it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prints the SQL for a table a migration dropped, and --check refuses it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const tree = yield* planted(dropped)
       const plain = yield* inFolder({ tree, command: authSchema({ check: false }) })
       const checked = yield* inFolder({ tree, command: authSchema({ check: true }) })
@@ -68,8 +70,9 @@ describe("auth schema", () => {
     })
   )
 
-  it.effect("names a migration that could not be applied", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names a migration that could not be applied",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const tree = yield* planted({ "migrations/9999_plant.sql": "THIS IS NOT SQL;" })
       const ran = yield* inFolder({ tree, command: authSchema({ check: false }) })
       expect(ran.out).toEqual([])

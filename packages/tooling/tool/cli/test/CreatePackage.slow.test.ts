@@ -282,11 +282,10 @@ describe("create-package's empty shell", () => {
   // Twelve packages, each type-checked twice, linted and tested, and 27 laws: about two minutes on a workstation.
   it.effect(
     "passes the laws, config-sync, the formatter and its own check, lint and test, for every family and layer",
-    () =>
-      Effect.gen(function* () {
-        const failures = yield* inTree(root, madeAndChecked())
-        expect(failures).toStrictEqual([])
-      }),
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const failures = yield* inTree(root, madeAndChecked())
+      expect(failures).toStrictEqual([])
+    }),
     { timeout: 900_000 }
   )
 })

@@ -19,6 +19,7 @@ import * as Digest from "effect/crypto/Digest"
 
 import { ts } from "ts-morph"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
@@ -199,8 +200,9 @@ describe("a printed plan", () => {
 })
 
 layer(here)("the database the guard names", (it) => {
-  it.effect("is the stack's own name for it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is the stack's own name for it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const stack = yield* repo.text(repo.join(repo.root, stackSource))
       expect(Str.includes(`Cloudflare.D1.Database("${databaseResource}"`)(stack)).toBe(true)
@@ -209,8 +211,9 @@ layer(here)("the database the guard names", (it) => {
 })
 
 layer(here)("the model's Worker the guard names", (it) => {
-  it.effect("is the Worker's own name for itself, which the stack yields", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is the Worker's own name for itself, which the stack yields",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const worker = yield* repo.text(repo.join(repo.root, modelWorkerSource))
       expect(
@@ -227,8 +230,9 @@ layer(here)("the model's Worker the guard names", (it) => {
   // would still type-check and staging and production would send none of the Worker's own telemetry. Which collector
   // a stage hands is the stage's rule (`modelCollectorFor`, `packages/infra/test/StagePlan.test.ts`); here, that the
   // stack hands it to the Worker it yields.
-  it.effect("is handed the stage's collector by the stack, by the site's rule", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is handed the stage's collector by the stack, by the site's rule",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const stack = yield* repo.text(repo.join(repo.root, stackSource))
       expect(suppliesCollector(stack)).toBe(true)

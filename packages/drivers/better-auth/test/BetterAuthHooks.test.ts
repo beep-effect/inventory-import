@@ -24,15 +24,17 @@ class HookRejection extends S.TaggedError<HookRejection, { readonly brand: uniqu
 ) {}
 
 describe("a Better Auth hook as an Effect", () => {
-  it.effect("answers with the Effect's value", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "answers with the Effect's value",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const answer = yield* Effect.promise(() => hook(Effect.succeed({ data: { name: "Dana" } })))
       expect(answer).toEqual({ data: { name: "Dana" } })
     })
   )
 
-  it.effect("rejects a refusal as Better Auth's FORBIDDEN with the sentence", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects a refusal as Better Auth's FORBIDDEN with the sentence",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const refusal = HookRefused.make({ message: "New accounts are closed." })
       const { cause: rejected } = yield* Effect.flip(
         Effect.tryPromise({

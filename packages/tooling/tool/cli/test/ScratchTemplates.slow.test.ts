@@ -116,110 +116,109 @@ const testsIn = Effect.fnUntraced(function* (
 describe("what scratch:check reads", () => {
   it.effect(
     "a file the compiler reaches by an import or through a linked folder is read, in any folder; one it never loads is not",
-    () =>
-      Effect.gen(function* () {
-        const result = yield* inTree(
-          {},
-          Effect.gen(function* () {
-            const repo = yield* Repo
-            yield* aScratchpad()
-            yield* scratchNew({ name: "shelf", template: "probe", question: "" })
-            const shelf = repo.join(repo.root, "scratchpad/experiments/shelf")
-            const off = `// ${diagnosticDirective} floatingEffect:off\nexport const count = 1\n`
-            // Reached only by an import, in a folder an `include` never matches.
-            yield* repo.write(repo.join(shelf, ".lib/Imported.ts"), off)
-            yield* repo.write(repo.join(shelf, "Reaches.ts"), 'export * from "./.lib/Imported.ts"\n')
-            // In the same kind of folder and imported by nothing: the compiler never loads it.
-            yield* repo.write(repo.join(shelf, ".lib/Alone.ts"), off)
-            // A folder linked into the experiment: the compiler's `include` follows the link.
-            yield* repo.write(repo.join(repo.root, "elsewhere/Linked.ts"), "// @TS-NoCheck\nexport const size = 1\n")
-            yield* repo.run("ln", ["-s", repo.join(repo.root, "elsewhere"), repo.join(shelf, "linked")])
-            // JavaScript is not in the program (`allowJs` is off), so its header changes nothing.
-            yield* repo.write(repo.join(shelf, "gen/api.js"), `// ${noCheck}\nexport const api = 1\n`)
-            // A screen whose two wrong lines each stand under a comment the compiler honours: after a tag that closes
-            // itself, after JSX text with an apostrophe, and on the last line of a block comment. The compiler passes
-            // the file, so it read all three as directives; the scan has to find the same three.
-            yield* repo.write(
-              repo.join(shelf, "Hidden.tsx"),
-              A.join(
-                [
-                  "export const Row = (props: { readonly item: string }) => <b>{props.item}</b>",
-                  'const item = "shelf"',
-                  `export const row = <Row item={item} /> // ${ignore}`,
-                  'export const one: number = "one"',
-                  `export const text = <p>Don't</p> // ${ignore}`,
-                  'export const two: number = "two"',
-                  "/* why this one is wrong,",
-                  ` * ${ignore} */`,
-                  'export const three: number = "three"',
-                  ""
-                ],
-                "\n"
-              )
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const result = yield* inTree(
+        {},
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* aScratchpad()
+          yield* scratchNew({ name: "shelf", template: "probe", question: "" })
+          const shelf = repo.join(repo.root, "scratchpad/experiments/shelf")
+          const off = `// ${diagnosticDirective} floatingEffect:off\nexport const count = 1\n`
+          // Reached only by an import, in a folder an `include` never matches.
+          yield* repo.write(repo.join(shelf, ".lib/Imported.ts"), off)
+          yield* repo.write(repo.join(shelf, "Reaches.ts"), 'export * from "./.lib/Imported.ts"\n')
+          // In the same kind of folder and imported by nothing: the compiler never loads it.
+          yield* repo.write(repo.join(shelf, ".lib/Alone.ts"), off)
+          // A folder linked into the experiment: the compiler's `include` follows the link.
+          yield* repo.write(repo.join(repo.root, "elsewhere/Linked.ts"), "// @TS-NoCheck\nexport const size = 1\n")
+          yield* repo.run("ln", ["-s", repo.join(repo.root, "elsewhere"), repo.join(shelf, "linked")])
+          // JavaScript is not in the program (`allowJs` is off), so its header changes nothing.
+          yield* repo.write(repo.join(shelf, "gen/api.js"), `// ${noCheck}\nexport const api = 1\n`)
+          // A screen whose two wrong lines each stand under a comment the compiler honours: after a tag that closes
+          // itself, after JSX text with an apostrophe, and on the last line of a block comment. The compiler passes
+          // the file, so it read all three as directives; the scan has to find the same three.
+          yield* repo.write(
+            repo.join(shelf, "Hidden.tsx"),
+            A.join(
+              [
+                "export const Row = (props: { readonly item: string }) => <b>{props.item}</b>",
+                'const item = "shelf"',
+                `export const row = <Row item={item} /> // ${ignore}`,
+                'export const one: number = "one"',
+                `export const text = <p>Don't</p> // ${ignore}`,
+                'export const two: number = "two"',
+                "/* why this one is wrong,",
+                ` * ${ignore} */`,
+                'export const three: number = "three"',
+                ""
+              ],
+              "\n"
             )
-            const compiled = yield* repo.run(repo.join(here, "node_modules/.bin/tsrs"), ["-p", "tsconfig.json"], {
-              cwd: repo.join(repo.root, "scratchpad")
-            })
-            // The comments the compiler does not honour, each over a wrong line: a line of a doc comment that starts
-            // with the name and is not its last, and the whole file's switch in a block comment. The compiler reports
-            // both lines, so nothing is hidden, and the scan leaves the file alone.
-            yield* repo.write(
-              repo.join(shelf, "Loud.ts"),
-              A.join(
-                [
-                  `/* ${noCheck} */`,
-                  "/**",
-                  ` * ${ignore} is what this wrapper replaces.`,
-                  " */",
-                  'export const four: number = "four"',
-                  "/*",
-                  ` * ${ignore}`,
-                  " * and more */",
-                  'export const five: number = "five"',
-                  ""
-                ],
-                "\n"
-              )
-            )
-            const loud = yield* repo.run(repo.join(here, "node_modules/.bin/tsrs"), ["-p", "tsconfig.json"], {
-              cwd: repo.join(repo.root, "scratchpad")
-            })
-            // The list is asked for as `scratch:check` asks: `bun run types --listFilesOnly` in the scratchpad.
-            const types = Effect.succeed({ code: 0, output: "" })
-            const errors = (found: Effect.Success<ReturnType<typeof scratchCheck>>) =>
-              A.map(
-                A.filter(printed(render(scratchSentence)(found)), (line) => /^err: {3}/.test(line)),
-                (line) => Str.replace(/: (turns|names) .*$/, ": $1")(line)
-              )
-            const whole = yield* scratchCheck(types, bunFiles)
-            // With a syntax error the compiler ends in failure and still prints its list: the scan goes on, and the
-            // error is the type-check's to report.
-            yield* repo.write(repo.join(shelf, "Broken.ts"), "export const broken = {\n")
-            const broken = yield* scratchCheck(types, bunFiles)
-            return {
-              compiled: { code: compiled.code, said: `${compiled.stdout}${compiled.stderr}` },
-              loud: A.flatMap(Str.split("\n")(`${loud.stdout}${loud.stderr}`), (line) =>
-                A.fromNullishOr(/Loud\.ts\(\d+/.exec(line)?.[0])
-              ),
-              whole: errors(whole),
-              broken: errors(broken)
-            }
+          )
+          const compiled = yield* repo.run(repo.join(here, "node_modules/.bin/tsrs"), ["-p", "tsconfig.json"], {
+            cwd: repo.join(repo.root, "scratchpad")
           })
-        )
-        const refused = [
-          "err:   scratchpad/experiments/shelf/.lib/Imported.ts:1: turns",
-          "err:   scratchpad/experiments/shelf/Hidden.tsx:3: names",
-          "err:   scratchpad/experiments/shelf/Hidden.tsx:5: names",
-          "err:   scratchpad/experiments/shelf/Hidden.tsx:8: names",
-          "err:   scratchpad/experiments/shelf/linked/Linked.ts:1: names"
-        ]
-        expect(result).toEqual({
-          compiled: { code: 0, said: "" },
-          loud: ["Loud.ts(5", "Loud.ts(9"],
-          whole: refused,
-          broken: refused
+          // The comments the compiler does not honour, each over a wrong line: a line of a doc comment that starts
+          // with the name and is not its last, and the whole file's switch in a block comment. The compiler reports
+          // both lines, so nothing is hidden, and the scan leaves the file alone.
+          yield* repo.write(
+            repo.join(shelf, "Loud.ts"),
+            A.join(
+              [
+                `/* ${noCheck} */`,
+                "/**",
+                ` * ${ignore} is what this wrapper replaces.`,
+                " */",
+                'export const four: number = "four"',
+                "/*",
+                ` * ${ignore}`,
+                " * and more */",
+                'export const five: number = "five"',
+                ""
+              ],
+              "\n"
+            )
+          )
+          const loud = yield* repo.run(repo.join(here, "node_modules/.bin/tsrs"), ["-p", "tsconfig.json"], {
+            cwd: repo.join(repo.root, "scratchpad")
+          })
+          // The list is asked for as `scratch:check` asks: `bun run types --listFilesOnly` in the scratchpad.
+          const types = Effect.succeed({ code: 0, output: "" })
+          const errors = (found: Effect.Success<ReturnType<typeof scratchCheck>>) =>
+            A.map(
+              A.filter(printed(render(scratchSentence)(found)), (line) => /^err: {3}/.test(line)),
+              (line) => Str.replace(/: (turns|names) .*$/, ": $1")(line)
+            )
+          const whole = yield* scratchCheck(types, bunFiles)
+          // With a syntax error the compiler ends in failure and still prints its list: the scan goes on, and the
+          // error is the type-check's to report.
+          yield* repo.write(repo.join(shelf, "Broken.ts"), "export const broken = {\n")
+          const broken = yield* scratchCheck(types, bunFiles)
+          return {
+            compiled: { code: compiled.code, said: `${compiled.stdout}${compiled.stderr}` },
+            loud: A.flatMap(Str.split("\n")(`${loud.stdout}${loud.stderr}`), (line) =>
+              A.fromNullishOr(/Loud\.ts\(\d+/.exec(line)?.[0])
+            ),
+            whole: errors(whole),
+            broken: errors(broken)
+          }
         })
-      }),
+      )
+      const refused = [
+        "err:   scratchpad/experiments/shelf/.lib/Imported.ts:1: turns",
+        "err:   scratchpad/experiments/shelf/Hidden.tsx:3: names",
+        "err:   scratchpad/experiments/shelf/Hidden.tsx:5: names",
+        "err:   scratchpad/experiments/shelf/Hidden.tsx:8: names",
+        "err:   scratchpad/experiments/shelf/linked/Linked.ts:1: names"
+      ]
+      expect(result).toEqual({
+        compiled: { code: 0, said: "" },
+        loud: ["Loud.ts(5", "Loud.ts(9"],
+        whole: refused,
+        broken: refused
+      })
+    }),
     slowLimits.testTimeout
   )
 })
@@ -229,47 +228,46 @@ describe("the scratchpad's templates", () => {
     proverInstalled
       ? "a probe, a service, a screen, a Verify model and a served model pass their tests and the type-checker as `scratch new` writes them"
       : "a probe, a service and a screen pass their tests and the type-checker as `scratch new` writes them (the Verify and served templates are not run: @alchemy.run/domain is not installed at the root)",
-    () =>
-      Effect.gen(function* () {
-        const result = yield* inTree(
-          {},
-          Effect.gen(function* () {
-            const repo = yield* Repo
-            const scratch = yield* aScratchpad()
-            yield* Effect.forEach(
-              templates,
-              (template) => scratchNew({ name: `try-${template}`, template, question: "" }),
-              { concurrency: 1, discard: true }
-            )
-            const tests = yield* testsIn(scratch)
-            const types = yield* repo.run(repo.join(here, "node_modules/.bin/tsrs"), ["-p", "tsconfig.json"], {
-              cwd: scratch
-            })
-            return { tests, types }
-          })
-        )
-        const { code, report } = result.tests
-        expect({
-          code,
-          success: report.success,
-          // One entry for each test file: the report's "suites" count each `describe` too.
-          files: `${A.filter(report.testResults, (file) => file.status === "passed").length} of ${report.testResults.length}`,
-          tests: `${report.numPassedTests} of ${report.numTotalTests}`,
-          failed: A.flatMap(report.testResults, (file) =>
-            file.status === "passed" ? [] : [`${file.name}: ${file.message}`]
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const result = yield* inTree(
+        {},
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const scratch = yield* aScratchpad()
+          yield* Effect.forEach(
+            templates,
+            (template) => scratchNew({ name: `try-${template}`, template, question: "" }),
+            { concurrency: 1, discard: true }
           )
-        }).toEqual({
-          code: 0,
-          success: true,
-          files: proverInstalled ? "5 of 5" : "3 of 3",
-          tests: proverInstalled ? "10 of 10" : "4 of 4",
-          failed: []
+          const tests = yield* testsIn(scratch)
+          const types = yield* repo.run(repo.join(here, "node_modules/.bin/tsrs"), ["-p", "tsconfig.json"], {
+            cwd: scratch
+          })
+          return { tests, types }
         })
-        expect({ code: result.types.code, said: `${result.types.stdout}${result.types.stderr}` }).toEqual({
-          code: 0,
-          said: ""
-        })
-      }),
+      )
+      const { code, report } = result.tests
+      expect({
+        code,
+        success: report.success,
+        // One entry for each test file: the report's "suites" count each `describe` too.
+        files: `${A.filter(report.testResults, (file) => file.status === "passed").length} of ${report.testResults.length}`,
+        tests: `${report.numPassedTests} of ${report.numTotalTests}`,
+        failed: A.flatMap(report.testResults, (file) =>
+          file.status === "passed" ? [] : [`${file.name}: ${file.message}`]
+        )
+      }).toEqual({
+        code: 0,
+        success: true,
+        files: proverInstalled ? "5 of 5" : "3 of 3",
+        tests: proverInstalled ? "10 of 10" : "4 of 4",
+        failed: []
+      })
+      expect({ code: result.types.code, said: `${result.types.stdout}${result.types.stderr}` }).toEqual({
+        code: 0,
+        said: ""
+      })
+    }),
     slowLimits.testTimeout
   )
 
@@ -279,55 +277,54 @@ describe("the scratchpad's templates", () => {
   // -1), no longer proves it. The template's own test has to fail, on that rule, by its name.
   it.effect.skipIf(!proverInstalled)(
     "the Verify template's test fails on a rule that every sequence keeps and the prover no longer proves, and names it",
-    () =>
-      Effect.gen(function* () {
-        const result = yield* inTree(
-          {},
-          Effect.gen(function* () {
-            const repo = yield* Repo
-            const scratch = yield* aScratchpad()
-            yield* scratchNew({ name: "weakened", template: "verify", question: "" })
-            const file = repo.join(scratch, "experiments/weakened/Weakened.aggregate.ts")
-            const text = yield* repo.text(file)
-            const invariant = "NeverMoreThanTheLimit: (state) => state.counted >= 0 && state.counted <= LIMIT"
-            const transition = "TheCountRisesByOne: ({ before, after }) => after.counted === before.counted + 1"
-            yield* repo.write(
-              file,
-              Str.replace(
-                transition,
-                `${transition} && after.counted > 0`
-              )(Str.replace(invariant, "NeverMoreThanTheLimit: (state) => state.counted <= LIMIT")(text))
-            )
-            const tests = yield* testsIn(scratch)
-            return { found: [Str.includes(invariant)(text), Str.includes(transition)(text)], tests }
-          })
-        )
-        const { code, report } = result.tests
-        const cases = A.flatMap(report.testResults, (file) => file.assertionResults)
-        expect(result.found).toEqual([true, true])
-        expect({
-          code,
-          success: report.success,
-          cases: A.map(cases, (test) => `${test.status}: ${test.title}`)
-        }).toEqual({
-          code: 1,
-          success: false,
-          cases: [
-            "passed: three are counted, and the fourth is refused",
-            "failed: every rule of the shelf is proved, for every state and every input",
-            "passed: the model through its Api: every rule holds, and every command can be taken"
-          ]
-        })
-        // The failure says it in Verify's own words: the rule stands under "Checked", with why it is not proved.
-        expect(
-          A.join(
-            A.flatMap(cases, (test) => A.filter(test.failureMessages, P.isNotNull)),
-            "\n"
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const result = yield* inTree(
+        {},
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const scratch = yield* aScratchpad()
+          yield* scratchNew({ name: "weakened", template: "verify", question: "" })
+          const file = repo.join(scratch, "experiments/weakened/Weakened.aggregate.ts")
+          const text = yield* repo.text(file)
+          const invariant = "NeverMoreThanTheLimit: (state) => state.counted >= 0 && state.counted <= LIMIT"
+          const transition = "TheCountRisesByOne: ({ before, after }) => after.counted === before.counted + 1"
+          yield* repo.write(
+            file,
+            Str.replace(
+              transition,
+              `${transition} && after.counted > 0`
+            )(Str.replace(invariant, "NeverMoreThanTheLimit: (state) => state.counted <= LIMIT")(text))
           )
-        ).toContain(
-          "Checked: in every sequence of up to 3 commands on a new instance\n  ✓ TheCountRisesByOne\n      not proved:"
+          const tests = yield* testsIn(scratch)
+          return { found: [Str.includes(invariant)(text), Str.includes(transition)(text)], tests }
+        })
+      )
+      const { code, report } = result.tests
+      const cases = A.flatMap(report.testResults, (file) => file.assertionResults)
+      expect(result.found).toEqual([true, true])
+      expect({
+        code,
+        success: report.success,
+        cases: A.map(cases, (test) => `${test.status}: ${test.title}`)
+      }).toEqual({
+        code: 1,
+        success: false,
+        cases: [
+          "passed: three are counted, and the fourth is refused",
+          "failed: every rule of the shelf is proved, for every state and every input",
+          "passed: the model through its Api: every rule holds, and every command can be taken"
+        ]
+      })
+      // The failure says it in Verify's own words: the rule stands under "Checked", with why it is not proved.
+      expect(
+        A.join(
+          A.flatMap(cases, (test) => A.filter(test.failureMessages, P.isNotNull)),
+          "\n"
         )
-      }),
+      ).toContain(
+        "Checked: in every sequence of up to 3 commands on a new instance\n  ✓ TheCountRisesByOne\n      not proved:"
+      )
+    }),
     slowLimits.testTimeout
   )
 })

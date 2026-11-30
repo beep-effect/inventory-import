@@ -159,8 +159,9 @@ describe("laws assertions", () => {
     ])
   })
 
-  it.effect("refuses unlisted, nonliteral and stale unsafe reasons and same-change approvals", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses unlisted, nonliteral and stale unsafe reasons and same-change approvals",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/x/src/unsafe.ts"
       const call =
         'import { unsafeAssert } from "@beep/unsafe-assert"; export const n = unsafeAssert<number>(1, "library gap")'
@@ -184,16 +185,18 @@ describe("laws assertions", () => {
     })
   )
 
-  it.effect("counts prototype-shaped literal reasons as own keys, so they cannot escape approval", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "counts prototype-shaped literal reasons as own keys, so they cannot escape approval",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "a.ts"
       const said = yield* inTree(files, inRepository({ [file]: 'unsafeAssert(1, "__proto__")' }))
       expect(A.some(said, Str.includes("__proto__: source has 1, ledger has 0"))).toBe(true)
     })
   )
 
-  it.effect("refuses a helper override at another path and more than one compiler claim", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a helper override at another path and more than one compiler claim",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const more = yield* inTree(files, inRepository({ [unsafeAssertFile]: `${asserting}${asserting}` }))
       expect(A.some(more, Str.includes("exactly its one compiler claim"))).toBe(true)
       const moved = yield* inTree(
@@ -204,8 +207,9 @@ describe("laws assertions", () => {
     })
   )
 
-  it.effect("retires legacy own assertion entries only after every assertion is gone", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "retires legacy own assertion entries only after every assertion is gone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "retired.ts"
       const baseline = { ...files, [file]: "export const n = 1", [ledgerPath]: ledgerOf([...first, ...second, file]) }
       const clean = yield* inTree(baseline, inRepository())
@@ -215,8 +219,9 @@ describe("laws assertions", () => {
     })
   )
 
-  it.effect("refuses raised unsafe counts, new files approved in the same change and fifteen calls", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses raised unsafe counts, new files approved in the same change and fifteen calls",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "a.ts"
       const call = 'unsafeAssert<number>(1, "gap");'
       const baseline = { ...files, [file]: call, [unsafeAssertionsLedger]: json({ [file]: { gap: 1 } }) }
@@ -245,8 +250,9 @@ describe("laws assertions", () => {
     expect(uses('import { cast } from "./cast.ts"')).toEqual([])
   })
 
-  it.effect("refuses `cast` in a file of ours", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses `cast` in a file of ours",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree(
         files,
         inRepository({
@@ -268,8 +274,9 @@ describe("laws assertions", () => {
     expect(countAssertions({ file: "a.ts", source: "export const a = ({} as { n: number }).n as number\n" })).toBe(2)
   })
 
-  it.effect("passes the profile whose lists are the ones held, each file holding an assertion", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes the profile whose lists are the ones held, each file holding an assertion",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree({ [assertionsConfig]: config(lists, {}), ...files }, inRepository())
       expect(said).toEqual([
         "out: assertions:check OK  the type-assertion ban's lists name 7 files, each still holding one"
@@ -277,8 +284,9 @@ describe("laws assertions", () => {
     })
   )
 
-  it.effect("refuses a profile that leaves more out, turns the rule another way, or has a fourth list", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a profile that leaves more out, turns the rule another way, or has a fourth list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       for (const change of [
         { ignorePatterns: [...ignored, "packages/catalog/**"] },
         { rules: { "typescript/consistent-type-assertions": ["error", { assertionStyle: "as" }] } },
@@ -297,8 +305,9 @@ describe("laws assertions", () => {
     })
   )
 
-  it.effect("holds each listed file at its number, and the lists and the ledger at the same files", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds each listed file at its number, and the lists and the ledger at the same files",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const disable = Str.trim(`oxlint-disable-next-line typescript/consistent-type-assertions`)
       // A file put in a list with no number held, a clean one, and a number held for a file no list names.
       const moved = yield* inTree(
