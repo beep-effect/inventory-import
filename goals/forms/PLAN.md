@@ -21,12 +21,7 @@ from: explorations/ideal-architecture
 | 5. Dimensions and Vendors | The cell popovers; Vendors is the first array of boxes (`mode: "array"`) | Parity tests against `readDimensions` and `readVendors`; seen on screen | done [notes](history/2026-11-29-step-5-cell-popovers.md) |
 | 6. The item editor | `ItemEdit.form.ts` into `packages/catalog/web`, over `optimisticWrite`; "Edit again" opens on the refusal's problems; someone else's save keeps its notice | Parity with `readItemForm`, then its deletion with `formOf`; seen on screen, the conflict included | done [notes](history/2026-11-29-step-6-item-editor.md) |
 | 6a. "Edit again" keeps only my changes | After someone else's save, a box the person changed keeps what they typed and a box they left alone shows the other person's value ([decision](../../decisions/2026-11-29-what-edit-again-keeps-after-someone-elses-save.md)); the notice's words say so | Its tests; seen on screen with two people | done [notes](history/2026-11-29-step-6a-edit-again-keeps.md) |
-| 7. The kit's `form.tsx` | Delete it and react-hook-form; correct `docs/kit.md`'s two stale form entries; write `docs/standards/` a page for forms | `bun run check:full` | todo |
-
-## Current blocker
-
-Step 0 is done: the experiment's pull request (168) merged on 2026-11-29, and so did pull request 156, which step 1
-waited for.
+| 7. The kit's `form.tsx` | Delete it and react-hook-form; correct `docs/kit.md`'s two stale form entries; write `docs/standards/` a page for forms | `bun run check:full` | done [notes](history/2026-11-29-step-7-kit-form.md) |
 
 ## Choices made along the way
 
@@ -43,3 +38,31 @@ waited for.
 - Seen twice in the experiment and not explained: after a refused save, "Edit again" and a good Save, the row
   stayed "Saving" (the note's "What was seen on screen"). Step 6 holds the save shown at once with a browser test
   that repeats those clicks.
+
+## What changed, and what was learned
+
+The goal is closed (2026-11-30). The kit is at `packages/foundation/ui-system/ui`; `@inventory/form` is the one form
+layer; Add person, sign-in and sign-up, the Dimensions and Vendors popovers and the item editor are forms on it; the
+kit's react-hook-form `form.tsx` and its dependency are gone; `docs/standards/forms.md` holds the rules.
+
+Two steps were added on the way, each from something seen on screen and decided by Benjamin: 4a (a sign-up refusal
+about one box is said on that box, once the driver read Better Auth's error code) and 6a ("Edit again" after someone
+else's save keeps only the boxes the person changed; before, a Save there could store an untouched box over the
+other person's value, on main too).
+
+Learned:
+
+- Looking at a form on screen with a second person found a fault no parity test could: the old editor and the new
+  agreed, and both were wrong about someone else's save.
+- A parity test whose old rule is deleted keeps its verdicts as recorded data, so the sweep still runs.
+- Two acceptance boxes were written before the forms were known and could not be true as worded (a path grep over
+  dated records; a server refusal on the box of a form no server refuses). Each was reworded by Benjamin's decision,
+  not ticked as it stood.
+- Left as seen and not mended: after a server refusal pressed with the mouse, focus is on the page's body (the
+  button is disabled while it waits); the Vendors popover opens with focus on Close; the breached-password sentence
+  on Password was not seen on screen, since the local dev server does not ask the breach service; the dark theme and
+  a phone's width were not looked at for any of the five.
+
+## Current blocker
+
+None. The goal is closed.
