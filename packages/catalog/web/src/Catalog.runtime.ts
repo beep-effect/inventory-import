@@ -10,7 +10,6 @@
 
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import type * as Exit from "effect/Exit"
 import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
@@ -118,10 +117,6 @@ export const fork: Fork<CatalogApiClient> = (use) => binding().fork(use)
 
 /** Reads, writes and the write retries against the catalog groups, as atoms on the app's one runtime. */
 export const catalogApi = makeApiAtoms(CatalogClient)
-
-/** Runs an Effect on the app's runtime, as a Promise of its exit. */
-export const runExit = <A, E>(effect: Effect.Effect<A, E>): Promise<Exit.Exit<A, E>> =>
-  binding().runtime.runPromiseExit(effect)
 
 /** The app's runtime, for work that is not an API call: reading a chosen file, restoring saved progress. */
 export const catalogRuntime = (): ManagedRuntime.ManagedRuntime<never, never> => binding().runtime

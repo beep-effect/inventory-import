@@ -13,7 +13,7 @@ import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { CatalogUnbound, apiPrefixOf, call, catalogRuntime, fork, runExit } from "@inventory/catalog-web/Catalog"
+import { CatalogUnbound, apiPrefixOf, call, catalogRuntime, fork } from "@inventory/catalog-web/Catalog"
 
 const isUnbound = S.is(CatalogUnbound)
 
@@ -35,7 +35,7 @@ describe("a catalog call before the app binds the screens", () => {
   it.effect("ends a forked program, a run and the runtime's start, each dying with CatalogUnbound", () =>
     Effect.gen(function* () {
       const forked = yield* Fiber.await(fork(() => Effect.succeed(1)))
-      const ran = yield* Effect.promise(() => runExit(Effect.succeed(1)))
+      const ran = yield* Fiber.await(catalogRuntime().runFork(Effect.succeed(1)))
       const onRuntime = yield* Effect.exit(catalogRuntime().contextEffect)
       expect(O.exists(defectOf(forked), isUnbound)).toBe(true)
       expect(O.exists(defectOf(ran), isUnbound)).toBe(true)
