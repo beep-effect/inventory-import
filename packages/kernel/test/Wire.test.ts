@@ -7,22 +7,128 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 
-import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
+import { aboutProperty } from "@inventory/kernel/TermsPointer"
+import { Instant } from "@inventory/kernel/Text"
+import { absentAsNone, emptyWhenLeftOut, nullAsNone } from "@inventory/kernel/Wire"
 
 class Flags extends S.Opaque<Flags, { readonly brand: unique symbol }>()(
   S.Struct({
-    accepted: emptyWhenLeftOut(S.Array(S.String), { empty: [], isEmpty: A.isReadonlyArrayEmpty }),
-    edits: emptyWhenLeftOut(S.Record(S.String, S.String), { empty: {}, isEmpty: R.isEmptyRecord }),
-    out: emptyWhenLeftOut(S.Boolean, { empty: false, isEmpty: (out) => !out })
-  })
+    accepted: emptyWhenLeftOut(
+      S.Array(S.String.annotateKey({ description: "One field the person accepted" })).annotateKey({
+        description: "Fields the person accepted"
+      }),
+      { empty: [], isEmpty: A.isReadonlyArrayEmpty }
+    ),
+    edits: emptyWhenLeftOut(
+      S.Record(S.String, S.String.annotateKey({ description: "The replacement value for one field" })).annotateKey({
+        description: "Replacement values keyed by field"
+      }),
+      { empty: {}, isEmpty: R.isEmptyRecord }
+    ),
+    out: emptyWhenLeftOut(S.Boolean.annotateKey({ description: "Whether the person left the row out" }), {
+      empty: false,
+      isEmpty: (out) => !out
+    })
+  }).annotate({ description: "Draft decisions with empty fields left out of storage" })
 ) {}
 
+class Notes extends S.Opaque<Notes, { readonly brand: unique symbol }>()(
+  S.Struct({
+    notes: emptyWhenLeftOut(
+      S.Array(S.OptionFromNullOr(S.String).annotateKey({ description: "One nullable note" })).annotateKey({
+        description: "Notes left out of storage when empty"
+      }),
+      { empty: [], isEmpty: A.isReadonlyArrayEmpty }
+    )
+  }).annotate({ description: "Stored notes with nullable entries" })
+) {}
+
+const nullable = { description: "When the event occurred, or null", ...aboutProperty("inv:eventTime") }
+const optional = { description: "When the event was recorded, if known" }
+const timesDescription = { description: "Event timestamps with distinct wire representations for absence" }
+class Times extends S.Opaque<Times, { readonly brand: unique symbol }>()(
+  S.Struct({
+    occurredAt: nullAsNone(Instant, nullable),
+    recordedAt: Instant.pipe(absentAsNone(optional))
+  }).annotate(timesDescription)
+) {}
+
+describe("Option wire fields", () => {
+  it.effect("writes None as null or an omitted key, and Some as ISO text", () =>
+    Effect.gen(function* () {
+      const absent = { occurredAt: null }
+      const none = yield* S.decodeEffect(Times)(absent)
+      assertNone(none.occurredAt)
+      assertNone(none.recordedAt)
+      const encodedNone = yield* S.encodeEffect(Times)(none)
+      expect(encodedNone).toStrictEqual(absent)
+      const missing = yield* S.decodeUnknownEffect(Times, { errors: "all" })({}).pipe(Effect.flip)
+      expect(SchemaIssue.makeFormatterStandardSchemaV1()(missing.issue).issues).toEqual([
+        { path: ["occurredAt"], message: "Missing key" }
+      ])
+
+      const timestamp = "2026-11-27T09:00:00.000Z"
+      const present = { occurredAt: timestamp, recordedAt: timestamp }
+      const some = yield* S.decodeEffect(Times)(present)
+      const instant = DateTime.makeUnsafe(timestamp)
+      assertSome(some.occurredAt, instant)
+      assertSome(some.recordedAt, instant)
+      const encodedSome = yield* S.encodeEffect(Times)(some)
+      expect(encodedSome).toStrictEqual(present)
+    })
+  )
+
+  it.effect("refuses a null recordedAt", () =>
+    Effect.gen(function* () {
+      const refused = yield* S.decodeUnknownEffect(Times)({ occurredAt: null, recordedAt: null }).pipe(Effect.flip)
+      expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([
+        { path: ["recordedAt"] }
+      ])
+    })
+  )
+
+  it("keeps field descriptions on the wire and the ontology mark on the decoded key", () => {
+    const piped = Instant.pipe(nullAsNone(nullable))
+    const direct = absentAsNone(Instant, optional)
+    expect(S.resolveAnnotationsKey(Times.fields.occurredAt)).toEqual(nullable)
+    expect(S.resolveAnnotationsKey(S.flip(Times.fields.occurredAt))).toEqual({ description: nullable.description })
+    expect(S.resolveAnnotationsKey(Times.fields.recordedAt)).toEqual(optional)
+    const document = Times.pipe(S.toEncoded, S.toJsonSchemaDocument)
+    expect(document).toEqual(
+      S.Struct({ occurredAt: piped, recordedAt: direct })
+        .annotate(timesDescription)
+        .pipe(S.toEncoded, S.toJsonSchemaDocument)
+    )
+    expect(document.schema).toMatchObject({
+      properties: {
+        occurredAt: { allOf: expect.arrayContaining([expect.objectContaining({ description: nullable.description })]) }
+      },
+      required: ["occurredAt"]
+    })
+  })
+})
+
 describe("a key left out while empty", () => {
+  it("keeps the optional key descriptions in the encoded JSON Schema", () => {
+    const { schema } = Flags.pipe(S.toEncoded, S.toJsonSchemaDocument)
+    expect(schema).toMatchObject({
+      properties: {
+        accepted: { allOf: [{ description: "Fields the person accepted" }] },
+        edits: { allOf: [{ description: "Replacement values keyed by field" }] },
+        out: { allOf: [{ description: "Whether the person left the row out" }] }
+      }
+    })
+  })
+
   it.effect("reads a record that leaves every key out as empty", () =>
     Effect.gen(function* () {
       const flags = yield* S.decodeEffect(Flags)({})
@@ -30,10 +136,42 @@ describe("a key left out while empty", () => {
     })
   )
 
+  it.effect("reads explicitly stored empty fields and omits them on re-encode", () =>
+    Effect.gen(function* () {
+      const empty = { accepted: [], edits: {}, out: false }
+      const flags = yield* S.decodeEffect(Flags)(empty)
+      expect(flags).toStrictEqual(empty)
+      const encoded = yield* S.encodeEffect(Flags)(flags)
+      expect(encoded).toStrictEqual({})
+    })
+  )
+
+  it.effect("preserves the supplied field codec when decoding and encoding a present key", () =>
+    Effect.gen(function* () {
+      const absent = yield* S.decodeEffect(Notes)({})
+      expect(absent.notes).toStrictEqual([])
+      const wire = { notes: [null, "keep"] }
+      const present = yield* S.decodeEffect(Notes)(wire)
+      expect(present.notes).toStrictEqual([O.none(), O.some("keep")])
+      const encoded = yield* S.encodeEffect(Notes)(present)
+      expect(encoded).toStrictEqual(wire)
+    })
+  )
+
+  it.effect("preserves a present field and defaults the omitted fields", () =>
+    Effect.gen(function* () {
+      const partial = { accepted: ["uom"] }
+      const flags = yield* S.decodeEffect(Flags)(partial)
+      expect(flags).toEqual({ ...partial, edits: {}, out: false })
+      const encoded = yield* S.encodeEffect(Flags)(flags)
+      expect(encoded).toStrictEqual(partial)
+    })
+  )
+
   it.effect("writes the empty values as nothing, and the others as they are", () =>
     Effect.gen(function* () {
       const empty = yield* S.encodeEffect(Flags)(Flags.make({ accepted: [], edits: {}, out: false }))
-      expect(empty).toEqual({})
+      expect(empty).toStrictEqual({})
       const full = yield* S.encodeEffect(Flags)(Flags.make({ accepted: ["uom"], edits: { name: "Bolt" }, out: true }))
       expect(full).toEqual({ accepted: ["uom"], edits: { name: "Bolt" }, out: true })
     })

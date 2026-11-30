@@ -44,7 +44,7 @@ const trustedFor = Duration.minutes(1)
  */
 export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: unique symbol }>()(
   S.Struct({
-    member: Member.pipe(S.annotateKey({ description: "The member the request acts as" })),
+    member: S.suspend(() => Member).pipe(S.annotateKey({ description: "The member the request acts as" })),
     until: S.DateTimeUtc.pipe(
       S.annotateKey({
         description:
@@ -78,11 +78,7 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
    * What every span and log line inside the request carries about who acts: ids and the role, never a name or an
    * email.
    */
-  static readonly annotations = (verdict: SessionVerdict) => ({
-    "actor.id": verdict.member.id,
-    "actor.role": verdict.member.role,
-    "organization.id": verdict.member.organizationId
-  })
+  static readonly annotations = (verdict: SessionVerdict) => Member.annotations(verdict.member)
 }
 
 /**
