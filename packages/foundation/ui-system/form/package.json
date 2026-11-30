@@ -1,0 +1,44 @@
+{
+  "name": "@inventory/form",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The layer between TanStack Form and Effect: a form declared once from the schema of its boxes and the codec that reads them, its submit an atom, a refusal put back on its boxes, and TanStack's form hook bound to the design system's fields",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./Form": "./src/Form.ts",
+    "./FormHook": "./src/FormHook.component.tsx"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "lint": "oxlint --quiet src test; lint=$?; oxlint --disable-nested-config --deny-warnings -c ../../../../.oxlintrc.shadcn.jsonc src && exit $lint",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/identity": "workspace:*",
+    "@effect/atom-react": "catalog:",
+    "@inventory/ui": "workspace:*",
+    "@tanstack/react-form": "1.33.6",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "oxlint": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "beep": {
+    "family": "ui-system",
+    "layer": "library"
+  }
+}

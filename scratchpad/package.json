@@ -10,8 +10,6 @@
     "tests": "vitest run",
     "serve": "vite --config vite.config.ts"
   },
-  "dependencies": {
-    "@tanstack/react-form": "1.33.6"
-  },
+  "dependencies": {},
   "devDependencies": {}
 }

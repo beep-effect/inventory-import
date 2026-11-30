@@ -34,6 +34,7 @@ import { functionalUpdate, useTable } from "@tanstack/react-table"
 import * as React from "react"
 
 import { stringify } from "@inventory/ui/Json"
+import { pageRuntime } from "@inventory/ui/PageRuntime"
 import { location } from "@inventory/ui/Route"
 import type { DataTableConfig, DataTableConfigInput } from "@inventory/ui/components/data-table/data-table-config"
 import {
@@ -221,22 +222,24 @@ const configuredColumns: {
 const checked = new WeakMap<object, WeakSet<object>>()
 const noConfig = {}
 
+type BuiltConfig = { readonly columns: DataTableConfig["columns"] }
+
 const warnOfConfig: {
   (
     configProp: DataTableConfigInput | undefined,
-    builtConfig: Pick<DataTableConfig, "columns"> | undefined
+    builtConfig: BuiltConfig | undefined
   ): <TData extends RowData>(columns: readonly ColumnDef<DataTableFeatures, TData>[]) => void
   <TData extends RowData>(
     columns: readonly ColumnDef<DataTableFeatures, TData>[],
     configProp: DataTableConfigInput | undefined,
-    builtConfig: Pick<DataTableConfig, "columns"> | undefined
+    builtConfig: BuiltConfig | undefined
   ): void
 } = dual(
   3,
   <TData extends RowData>(
     columns: readonly ColumnDef<DataTableFeatures, TData>[],
     configProp: DataTableConfigInput | undefined,
-    builtConfig: Pick<DataTableConfig, "columns"> | undefined
+    builtConfig: BuiltConfig | undefined
   ): void => {
     if (!import.meta.env.DEV) return
     const against = builtConfig ?? configProp ?? noConfig
@@ -245,7 +248,7 @@ const warnOfConfig: {
     if (seen.has(against)) return
     seen.add(against)
     if (configProp !== undefined && builtConfig === undefined && "columns" in configProp) {
-      Effect.runSync(
+      pageRuntime().runSync(
         Effect.logWarning(
           "useDataTable: an inline config ignores `columns`. Pass the config through createDataTableConfig, or set the filter and sorting on the column defs."
         )
@@ -254,7 +257,7 @@ const warnOfConfig: {
     if (builtConfig === undefined) return
     const unmatchedIds = getUnmatchedConfigIds(builtConfig.columns, columns)
     if (A.isReadonlyArrayEmpty(unmatchedIds)) return
-    Effect.runSync(
+    pageRuntime().runSync(
       Effect.logWarning(
         `useDataTable: the config has no matching column for ${unmatchedIds.map((columnId) => `"${columnId}"`).join(", ")}. Rename the config key or add the column.`
       )
