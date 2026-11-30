@@ -2,7 +2,7 @@
 type: Goal
 title: "Alchemy uptake"
 description: "Eight things Alchemy already offers that the repository does by hand or not at all: stack-level tests on the local emulator, a plan before every deploy and the CLI's inspection commands, a trial of alchemy dev beside bun run dev, the Worker's limits and placement, a coarse rate limiter, an Access gate on previews, platform telemetry export, and a D1 export procedure."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -69,8 +69,10 @@ proving the capability here before anything depends on it.
       each with the exact command; listed in `docs/index.md`; `bun run docs:check` passes.
 - [x] The `alchemy dev` trial is written up in PLAN: what started, whether it opened signed in as Dana Whitfield
       with no key, where its secrets were kept, what of `scripts/` it would delete, and what it could not do.
-- [ ] `Inventory.stack.ts` declares the Worker's CPU limit and placement, with the measurement that chose them in
-      PLAN; `StagePlan` holds them if they differ by stage, with a test.
+- Dropped on 2026-11-29 ([the decision](../../explorations/ideal-architecture/decisions/2026-11-29-alchemy-uptake-closes-its-account-work-carried-as-follow-ups.md)),
+  carried in PLAN's "To measure the Worker's limits": `Inventory.stack.ts` declares the Worker's CPU limit and
+  placement, with the measurement that chose them in PLAN; `StagePlan` holds them if they differ by stage, with a
+  test.
 - [x] The rate-limit binding is declared, checked before `/api/auth/sign-in/*`, `/api/auth/sign-up/*` and the
       model's endpoints, refuses with the app's own 429 sentence, and a test shows a refusal and a pass. Built only
       after "the limiter's rule" below is answered.
@@ -89,6 +91,8 @@ proving the capability here before anything depends on it.
 
 In [the exploration's DECISIONS.md](../../explorations/ideal-architecture/DECISIONS.md): "Alchemy uptake: the
 goal's edges" (2026-11-26), and "infra I1", "infra I4", "infra I8", "infra I9".
+
+Closed on 2026-11-29: [alchemy-uptake closes; its account work is carried as follow-ups](../../explorations/ideal-architecture/decisions/2026-11-29-alchemy-uptake-closes-its-account-work-carried-as-follow-ups.md).
 
 Answered on 2026-11-26 ("Alchemy uptake: the four open decisions" in the same file):
 

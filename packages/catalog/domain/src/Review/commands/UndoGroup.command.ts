@@ -23,8 +23,7 @@ import {
   NoImportThere,
   NotOpen,
   NotPermitted,
-  ReviewMovedOn,
-  requireOpenImport
+  ReviewMovedOn
 } from "../../Import/Import.rejection.ts"
 import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { Change } from "../../values/Change.value.ts"
@@ -32,7 +31,7 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { UNDO_LABEL } from "../../values/Label.value.ts"
 import { Step } from "../../values/Step.value.ts"
 import type { ReviewRefusal } from "../Review.rejection.ts"
-import { DecidedBeforeTheConfirm, GroupedAfter, NotYourStep } from "../Review.rejection.ts"
+import { DecidedBeforeTheConfirm, GroupedAfter, NotYourStep, openReview } from "../Review.rejection.ts"
 import { replyToGroup } from "../ReviewReply.rules.ts"
 
 /**
@@ -109,8 +108,7 @@ export const decide: {
     { life: read, group }: Reads,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
-    const actor = yield* CurrentActor
-    const life = { state: yield* requireOpenImport({ state: read.state, actor }), record: read.record }
+    const { actor, life } = yield* openReview(read)
     if (cmd.opening !== life.state.confirms) return yield* ConfirmedSince.make({})
     if (!GroupState.guards.Decided(group.state)) return yield* NotYourStep.make({})
     // A group instance belongs to one import of one organization, for good.
