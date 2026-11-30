@@ -1155,7 +1155,7 @@ describe("laws block-files: internal/ in a UI package", () => {
         onBranch({ after: { [sizing]: "export const size = 1\n", [reviewLedger]: json({ [listed]: 1, [sizing]: 1 }) } })
       )
       expect(A.drop(printed(added), 1)).toEqual([
-        `err:   ${sizing}  is in ${reviewLedger} but not on main: a ledger only loses files. Fix the file instead`
+        `err:   ${sizing}  is in ${reviewLedger} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
       ])
     })
   )

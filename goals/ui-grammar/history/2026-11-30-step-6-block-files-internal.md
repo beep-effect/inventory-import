@@ -38,20 +38,23 @@ and the turbo task keep their names.
 block-files' first ledger, `<package>/ledgers/block-files.json` through `internal/ledger.ts`, each file keyed by its
 path from the root with the number of the law's lines that name it. Every line that names a file the law reads counts
 toward that number, whatever rule said it (`counted` in `BlockFiles.check.ts`); a file the parser could not read is
-never listed. Its count is the law's own first run on this branch, 88 files at 1 each:
+never listed. Its count is the law's own first run on this branch, merged with main at b2eee347,
+92 files at 1 each:
 
 | Package | Files | Two of them |
 | --- | --- | --- |
 | packages/catalog/web | 37 | `src/internal/format.tsx`, `src/internal/spreadsheet/read.ts` |
 | packages/review | 34 | `src/internal/ReviewGrid.tsx`, `src/internal/draft/words.ts` |
 | packages/client | 7 | `src/internal/receipt.schema.ts`, `src/internal/writeRetry.ts` |
-| packages/access/web | 4 | `src/internal/Session.decode.ts`, `src/internal/authWords.ts` |
+| packages/access/web | 8 | `src/internal/Session.decode.ts`, `src/internal/roleWords.ts` |
 | packages/foundation/ui-system/ui | 4 | `src/internal/FontFamily.codec.ts`, `src/internal/browser.ts` |
 | packages/foundation/ui-system/form | 2 | `src/internal/NormalizedFieldProblem.ts`, `src/internal/errorMessage.ts` |
 | apps/inventory (`src/web/`) | 0 | no `internal/` folder |
 
 The design's census said 82 (client 3, form 0). Main has moved since: the client holds 7 files under `internal/`
-today, four `.schema.ts` among them, and the form package 2 beside its `identity.ts`. No pilot file is listed:
+today, four `.schema.ts` among them (pull request 374), and the form package 2 beside its `identity.ts` (pull
+request 379), which made 88 at the branch's base; access/web's quality loop (pull request 399) then added four
+(`People.atoms.ts`, `firstOrganization.ts`, `pageContext.ts`, `roleWords.ts`), which made 92 once main was merged. No pilot file is listed:
 `packages/catalog/web/src/Notices/`, the kit's `PageHeader.component.tsx` and `Views.component.tsx` are not under
 `internal/`.
 

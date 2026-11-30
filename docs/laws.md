@@ -232,9 +232,9 @@ split of a file either lists is Benjamin's to settle.
   file under `internal/` is not asked outside a UI package; in a UI package (`internal/uiPackages.ts`: a slice's web
   package, the client, the review kit, the kit, the form package and an app's `src/web/`) `internal/` is no exemption:
   `src/internal/` holds `identity.ts` and nothing else, and every other file under an `internal/` folder there, a
-  nested `identity.ts` included, is refused and told to move to its module's folder, keeping its name where its ending is a kind its layer holds and
-  taking the ending of its kind where it is not
-  (explorations/ideal-architecture, decisions of 2026-11-29). The registry names no other file by its path, so nothing
+  nested `identity.ts` included, is refused and told to move to its module's folder, keeping its name where its
+  ending is a kind its layer holds and taking the ending of its kind where it is not (explorations/ideal-architecture,
+  decisions of 2026-11-29). The registry names no other file by its path, so nothing
   else is let off. The files that break the law today are listed in `ledgers/block-files.json`, one part a package,
   each with the number of the law's lines that name it, whatever rule said them; the number only falls, against the
   files there are and against main. In a domain and a
