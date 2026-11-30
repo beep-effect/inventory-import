@@ -23,6 +23,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -46,7 +47,9 @@ const forwarded = MutableRef.make<ReadonlyArray<{ readonly path: string; readonl
 const lookups = MutableRef.make(0)
 
 const RecordingModels = Layer.sync(Models, () => {
-  const usageServer: ModelsShape["usageServer"] = Effect.die("The route never reaches the server Api.")
+  const usageServer: ModelsShape["usageServer"] = Effect.die(
+    Invariant.make({ message: "The route never reaches the server Api." })
+  )
   const usageMember: ModelsShape["usageMember"] = Effect.fnUntraced(function* ({
     request,
     pageMember

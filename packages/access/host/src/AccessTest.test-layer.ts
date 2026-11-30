@@ -67,7 +67,10 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
           "organization.id": member.value.organizationId
         }
         yield* Effect.annotateCurrentSpan(who)
+        // Reported here, inside who acted, so a refusal's line or a defect's names them; the HTTP layer's own report
+        // of the same failure, outside, finds it written and writes nothing (docs/standards/errors.md).
         return yield* httpEffect.pipe(
+          Effect.withErrorReporting,
           Effect.provideService(CurrentActor, member.value),
           Effect.annotateSpans(who),
           Effect.annotateLogs(who)

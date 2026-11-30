@@ -95,6 +95,7 @@ const anaViewer: Actor = Actor.make({ ...ana, role: "viewer" })
 const oli: Actor = Actor.make({ organizationId: "org_other", memberId: "oli", role: "admin", agent: O.none() })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
+  fileName: "items.csv",
   rows: 200,
   columns: columnsByHeading,
   by: "ana"
@@ -227,8 +228,12 @@ const counts = { created: 155, updated: 0, already: 0, notImported: 45 }
 const confirm = (input: { readonly seen: number; readonly planAt: number }) =>
   ConfirmImport.Command.make({ importId: id, shown: "155", plan: "155", ...counts, ...input })
 // A confirm recorded as change `change`, by Ana with the sample's counts, unless `more` says otherwise.
-const confirmedAs = (change: number, more: Partial<typeof counts & { readonly by: string }>) =>
+const confirmedAs: {
+  (more: Partial<typeof counts & { readonly by: string }>): (change: number) => ImportConfirmed.Event
+  (change: number, more: Partial<typeof counts & { readonly by: string }>): ImportConfirmed.Event
+} = dual(2, (change: number, more: Partial<typeof counts & { readonly by: string }>): ImportConfirmed.Event =>
   ImportConfirmed.Event.make({ change, ...counts, by: "ana", ...more })
+)
 const confirmed = (change: number) => confirmedAs(change, {})
 const level = (input: {
   readonly change: number
@@ -308,7 +313,10 @@ const groupStart: { readonly organizationId: string; readonly importId: string; 
   importId: id,
   step: "g1"
 }
-const groupDecidedIn = (change: number, where: Partial<typeof groupStart>) => {
+const groupDecidedIn: {
+  (where: Partial<typeof groupStart>): (change: number) => GroupDecided.Event
+  (change: number, where: Partial<typeof groupStart>): GroupDecided.Event
+} = dual(2, (change: number, where: Partial<typeof groupStart>): GroupDecided.Event => {
   const given = { ...groupStart, ...where }
   return GroupDecided.Event.make({
     importId: ImportId.make(given.importId),
@@ -323,7 +331,7 @@ const groupDecidedIn = (change: number, where: Partial<typeof groupStart>) => {
     label: "2 fixes accepted",
     under: 0
   })
-}
+})
 const groupDecided = (change: number) => groupDecidedIn(change, {})
 const groupCounted = (change: number) =>
   GroupCounted.Event.make({ change, step: "g1", rows: 2, label: "2 fixes accepted", by: "ana", top: change })
@@ -332,13 +340,13 @@ const groupCounted = (change: number) =>
 it.effect("a viewer may not stage a file; an editor stages it, once", () =>
   story(
     Story.provide(CurrentActor, anaViewer),
-    Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: columnsByHeading })),
+    Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
     Story.rejected(NotPermitted.make({ required: "editor" })),
     Story.provide(CurrentActor, ana),
-    Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: columnsByHeading })),
+    Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
     Story.then(life, staged),
     Story.provide(CurrentActor, dana),
-    Story.when(StageImport.Command.make({ importId: id, rows: 12, columns: skuInA })),
+    Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 12, columns: skuInA })),
     Story.rejected(AlreadyStaged.make({}))
   )
 )
@@ -395,7 +403,9 @@ it.effect(
       Story.rejected(NotImported.make({})),
       Story.when(ReopenImport.Command.make({ importId: id, seen: 1 })),
       Story.rejected(NotClosed.make({})),
-      Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: columnsByHeading })),
+      Story.when(
+        StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })
+      ),
       Story.rejected(AlreadyStaged.make({}))
     )
 )
@@ -458,7 +468,7 @@ it.effect("an id no import has, and another organization's import in any state, 
     Story.given(life, staged, ImportRemoved.Event.make({ change: 1, by: "ana" })),
     Story.provide(CurrentActor, oli),
     // Not "staged already", and not "not open": the import is Prairie's, and Northline has none with this id.
-    Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: columnsByHeading })),
+    Story.when(StageImport.Command.make({ importId: id, fileName: "items.csv", rows: 200, columns: columnsByHeading })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 1, opening: 0 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),

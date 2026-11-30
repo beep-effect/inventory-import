@@ -1,19 +1,16 @@
 /**
- * `bun run reason`, gate 9: the machine `src/Reason.service.ts` asks its questions of, and nothing else. It finds the Javas
- * (JAVA_HOME, then `java` on the PATH, then each folder of /usr/lib/jvm, so a machine whose default Java is newer
- * still finds the pinned one), keeps the jar outside the repository, under the user's cache folder by its release,
- * fetches it from the pinned address when it is not there, and runs ROBOT on one document at a time in a temporary
- * folder it removes. What a run must come to, and every refusal, is decided in `src/Reason.service.ts`. The script exits 1
- * when the gate fails: it never skips.
+ * The machine gate 9 asks its questions of (`Reason.service.ts`), on Bun's services: it finds the Javas (JAVA_HOME,
+ * then `java` on the PATH, then each folder of /usr/lib/jvm, so a machine whose default Java is newer still finds the
+ * pinned one), keeps the jar outside the repository, under the user's cache folder by its release, fetches it from
+ * the pinned address when it is not there, and runs ROBOT on one document at a time in a temporary folder it removes.
+ * What a run must come to, and every refusal, is decided in `Reason.service.ts`.
  *
  * @packageDocumentation
  */
 
-import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
-import * as Console from "effect/Console"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -31,17 +28,8 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import type { MachineShape } from "../src/Reason.service.ts"
-import {
-  JarFound,
-  JarNotFetched,
-  JavaFound,
-  Machine,
-  RobotResult,
-  reason,
-  refusalSentence,
-  robotPin
-} from "../src/Reason.service.ts"
+import type { MachineShape } from "./Reason.service.ts"
+import { JarFound, JarNotFetched, JavaFound, Machine, RobotResult, robotPin } from "./Reason.service.ts"
 
 const vendorFolder = "/usr/lib/jvm"
 
@@ -63,7 +51,7 @@ const machine = Effect.gen(function* () {
   )
   const folder = path.join(cache, "inventory-import", "robot", pin.release)
   const jarFile = path.join(folder, pin.file)
-  // Where a Java is asked its version: the folder the script runs in, which is there. The jar's folder may not be yet.
+  // Where a Java is asked its version: the folder the command runs in, which is there. The jar's folder may not be yet.
   const here = path.resolve(".")
 
   /** One command run to its end: its exit code and what it printed. A command that could not start, or ran past the
@@ -171,19 +159,11 @@ const machine = Effect.gen(function* () {
   return Machine.of({ javas, jar, fetch, robot })
 })
 
-/** The machine on Bun's services, the fetch client and Web Crypto's digest. */
-const services = Layer.effect(Machine, Effect.orDie(machine)).pipe(
+/**
+ * The machine on Bun's services, the fetch client and Web Crypto's digest.
+ *
+ * @category layers
+ */
+export const machineLive = Layer.effect(Machine, Effect.orDie(machine)).pipe(
   Layer.provide(Layer.mergeAll(BunServices.layer, FetchHttpClient.layer, Digest.layerWebCrypto))
-)
-
-// The script is the entry point: the machine is built once, for the run. A refusal is printed and fails the run,
-// which sets the exit code to 1. So does a stop that is no refusal (a pin that does not decode, no home folder for
-// the cache): it is printed too, since the runtime's own report is off.
-Layer.build(services).pipe(
-  Effect.flatMap((context) => reason().pipe(Effect.provideContext(context))),
-  Effect.scoped,
-  Effect.tap((lines) => Console.log(A.join(["reason OK  gate 9, the reasoner:", ...lines], "\n"))),
-  Effect.tapError((refusal) => Console.error(`reason FAIL  gate 9, the reasoner:\n${refusalSentence(refusal)}`)),
-  Effect.tapDefect((stopped) => Console.error(`reason FAIL  gate 9, the reasoner stopped:\n${String(stopped)}`)),
-  BunRuntime.runMain({ disableErrorReporting: true })
 )

@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -14,14 +15,7 @@ import * as Domain from "@alchemy.run/domain"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { Import } from "../../Import/Import.aggregate.ts"
-import {
-  ConfirmedSince,
-  ImportNotFound,
-  MatchedSince,
-  NotOpen,
-  NotPermitted,
-  requireOpenImport
-} from "../../Import/Import.rejection.ts"
+import { ConfirmedSince, ImportNotFound, MatchedSince, NotOpen, NotPermitted } from "../../Import/Import.rejection.ts"
 import * as ActCounted from "../../Import/events/ActCounted.event.ts"
 import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
@@ -40,7 +34,7 @@ import {
   GroupedSince,
   NotYourStep,
   UndoneSince,
-  requireRowOfImport
+  openRowReview
 } from "../Review.rejection.ts"
 import { replyToRow } from "../ReviewReply.rules.ts"
 
@@ -168,27 +162,20 @@ export const decide: {
     { life: read, row }: Reads,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
-    const actor = yield* CurrentActor
-    const life = { state: yield* requireOpenImport({ state: read.state, actor }), record: read.record }
-    yield* requireRowOfImport({ row: row.state, importId: cmd.importId, organizationId: life.state.organizationId })
     // The same undo sent again: the row took this very act already (this change, in this step, from this person),
     // and it is written once. Its sender is answered as the first time, with nothing new, whatever was decided on
     // the row since, and whatever landed on the import between the two sendings: a confirm and a reopening, or an
     // act on a group, which the copy cannot have seen (2026-11-22, by the rule on a press from a screen that is
-    // behind). It is asked inside each refusal, and worked out there: worked out once before them, its three
-    // comparisons multiply every way through this `decide` for the prover (814 paths then, where this form had 362;
-    // 364 now). The row keeps its last undo only: a copy that arrives after another undo on the same row is not known,
-    // and is refused as not its sender's step.
-    if (cmd.opening !== life.state.confirms) {
-      if (RowState.tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []
-      return yield* ConfirmedSince.make({})
-    }
-    if (cmd.sawGroup !== life.state.lastGroup) {
-      if (RowState.tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []
-      return yield* GroupedSince.make({})
-    }
+    // behind). It is asked inside each refusal, and worked out there (`openRowReview` asks it inside its two):
+    // worked out once before them, its three comparisons multiply every way through this `decide` for the prover
+    // (814 paths then, where this form had 362; 364 now). The row keeps its last undo only: a copy that arrives after
+    // another undo on the same row is not known, and is refused as not its sender's step.
+    const sentAgain = (by: string) => RowState.tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by })
+    const opened = yield* openRowReview({ read, row, cmd }, sentAgain)
+    if (O.isNone(opened)) return []
+    const { actor, life } = opened.value
     if (!RowState.guards.Decided(row.state) || row.state.by !== actor.memberId || row.state.change !== cmd.undo) {
-      if (RowState.tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []
+      if (sentAgain(actor.memberId)) return []
       return yield* NotYourStep.make({})
     }
     // An undo landed on the row that the sender's screen has not received: another person decided over the sender's

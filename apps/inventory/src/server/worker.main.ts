@@ -22,6 +22,7 @@ import { D1 } from "@beep/d1/D1"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
 import { makeApp, toTracedServe } from "./App.layer.ts"
@@ -39,7 +40,10 @@ const models = O.match(O.fromUndefinedOr(env.MODEL), {
   onNone: () =>
     import.meta.env.DEV
       ? Models.inMemory
-      : Layer.effect(Models, Effect.die("The site's Worker has no binding to the model's Worker (MODEL)."))
+      : Layer.effect(
+          Models,
+          Effect.die(Invariant.make({ message: "The site's Worker has no binding to the model's Worker (MODEL)." }))
+        )
 })
 
 const app = makeApp({

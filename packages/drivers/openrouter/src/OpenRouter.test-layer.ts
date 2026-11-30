@@ -13,6 +13,7 @@ import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type * as AiError from "effect/ai/AiError"
 import * as LanguageModel from "effect/ai/LanguageModel"
@@ -26,9 +27,21 @@ import type { ModelId, OffReason } from "./OpenRouter.schema.ts"
 import { ModelStatus as Status } from "./OpenRouter.schema.ts"
 import type { OpenRouterShape } from "./OpenRouter.service.ts"
 import { OpenRouter } from "./OpenRouter.service.ts"
+import { $OpenrouterId } from "./internal/identity.ts"
 import { offService } from "./internal/offService.ts"
 import type { AnswerSchema, ModelAnswer } from "./internal/plan.ts"
 import { ask } from "./internal/plan.ts"
+
+const $I = $OpenrouterId.create("OpenRouterTest")
+
+/** The scripted model was asked with no reply in its script: the test's own mistake, so a defect with a tag. */
+class ScriptRanOut extends S.TaggedError<ScriptRanOut, { readonly brand: unique symbol }>($I`ScriptRanOut`)(
+  "ScriptRanOut",
+  { message: S.String },
+  $I.annoteError<ScriptRanOut>("ScriptRanOut", {
+    description: "The scripted model was asked with no reply in its script"
+  })
+) {}
 
 /**
  * One scripted reply: the text the model answers (JSON for a structured answer), no answer at all (`hang`, for the
@@ -89,7 +102,7 @@ export class OpenRouterTest {
           const index = MutableRef.getAndIncrement(cursor)
           // Past the end of the script, the last reply plays again: a test that asks many times scripts it once.
           const reply = O.orElse(A.get(replies, index), () => A.last(replies))
-          if (O.isNone(reply)) return yield* Effect.die("The script has no replies")
+          if (O.isNone(reply)) return yield* Effect.die(ScriptRanOut.make({ message: "The script has no replies" }))
           if ("hang" in reply.value) return yield* Effect.never
           if ("text" in reply.value) {
             return [

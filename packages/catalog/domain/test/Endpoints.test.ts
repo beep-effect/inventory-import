@@ -60,10 +60,21 @@ import { as, dana, elena, fiveLines, marcus, priya, stage, tableOf } from "./sup
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
 const App = withCrypto(catalogMemory)
 /** Runs `effect`, which must be refused, and expects the refusal to be of `kind`. */
-const refusedAs = <A, E, R>(effect: Effect.Effect<A, E, R>, kind: abstract new (...args: never) => unknown) =>
-  Effect.map(Effect.flip(effect), (error) => {
-    expect(error).toBeInstanceOf(kind)
-  })
+const refusedAs: {
+  (
+    kind: abstract new (...args: never) => unknown
+  ): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<void, A, R>
+  <A, E, R>(effect: Effect.Effect<A, E, R>, kind: abstract new (...args: never) => unknown): Effect.Effect<void, A, R>
+} = dual(
+  2,
+  <A, E, R>(
+    effect: Effect.Effect<A, E, R>,
+    kind: abstract new (...args: never) => unknown
+  ): Effect.Effect<void, A, R> =>
+    Effect.map(Effect.flip(effect), (error) => {
+      expect(error).toBeInstanceOf(kind)
+    })
+)
 const lines = Effect.gen(function* () {
   const ref = yield* CatalogMemoryRef
   const state = yield* Ref.get(ref)

@@ -12,6 +12,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -44,8 +45,12 @@ const revertUom = Patch.cases.revert.make({ kind: "revert", column: "uom" })
 const leaveOut = Patch.cases.leaveOut.make({ kind: "leaveOut" })
 const keep = Patch.cases.keep.make({ kind: "keep" })
 const putBack = Patch.cases.putBack.make({ kind: "putBack" })
-const groupOf = (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit =>
+const groupOf: {
+  (parts: ReadonlyArray<Part>, undoneAt: number): (change: number) => GroupUnit
+  (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit
+} = dual(3, (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit =>
   GroupUnit.make({ change, undoneAt, parts })
+)
 
 describe("the fold, one example a rule", () => {
   it("a row's own decision is what it reads as when no group is over it", () => {

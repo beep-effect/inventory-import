@@ -46,6 +46,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -97,7 +98,10 @@ const calleeName = (call: Node): O.Option<string> => {
 }
 
 /** Whether a call is `Effect.<one of names>(…)`, on the module imported as `Effect`. */
-const effectMember = (call: Node, names: ReadonlyArray<string>): boolean => {
+const effectMember: {
+  (names: ReadonlyArray<string>): (call: Node) => boolean
+  (call: Node, names: ReadonlyArray<string>): boolean
+} = dual(2, (call: Node, names: ReadonlyArray<string>): boolean => {
   const callee = call["callee"]
   return (
     isNode(callee) &&
@@ -106,7 +110,7 @@ const effectMember = (call: Node, names: ReadonlyArray<string>): boolean => {
     callee["object"]["name"] === "Effect" &&
     O.exists(calleeName(call), (name) => A.contains(names, name))
   )
-}
+})
 
 /** The function `Effect.fn("f")(function* …)` or `Effect.fnUntraced(function* …)` makes a helper of, when it is one. */
 const effectFnBody = (call: Node): O.Option<Node> => {
@@ -140,7 +144,10 @@ export const nodesOf = (program: Node): ReadonlyArray<Node> => {
 }
 
 /** A named module member; unrelated libraries' similarly named helpers do not qualify. */
-const moduleMember = (call: Node, module: string, member: string): boolean => {
+const moduleMember: {
+  (module: string, member: string): (call: Node) => boolean
+  (call: Node, module: string, member: string): boolean
+} = dual(3, (call: Node, module: string, member: string): boolean => {
   const callee = call["callee"]
   return (
     isNode(callee) &&
@@ -150,10 +157,13 @@ const moduleMember = (call: Node, module: string, member: string): boolean => {
     isNode(callee["property"]) &&
     callee["property"]["name"] === member
   )
-}
+})
 
 /** A local declaration, resolved only in the containing scope, with cycles left unread. */
-const localValue = (value: unknown, all: ReadonlyArray<Node>, seen: ReadonlyArray<number>): O.Option<Node> => {
+const localValue: {
+  (all: ReadonlyArray<Node>, seen: ReadonlyArray<number>): (value: unknown) => O.Option<Node>
+  (value: unknown, all: ReadonlyArray<Node>, seen: ReadonlyArray<number>): O.Option<Node>
+} = dual(3, (value: unknown, all: ReadonlyArray<Node>, seen: ReadonlyArray<number>): O.Option<Node> => {
   const node = unwrapped(value)
   if (!isNode(node) || A.contains(seen, node.start)) return O.none()
   if (node.type !== "Identifier") return O.some(node)
@@ -181,10 +191,13 @@ const localValue = (value: unknown, all: ReadonlyArray<Node>, seen: ReadonlyArra
     ),
     (declaration) => localValue(declaration["init"], all, [...seen, node.start])
   )
-}
+})
 
 /** Resolve a local interface or alias, without following imported library types. */
-const localType = (value: unknown, all: ReadonlyArray<Node>, seen: ReadonlyArray<string>): O.Option<Node> => {
+const localType: {
+  (all: ReadonlyArray<Node>, seen: ReadonlyArray<string>): (value: unknown) => O.Option<Node>
+  (value: unknown, all: ReadonlyArray<Node>, seen: ReadonlyArray<string>): O.Option<Node>
+} = dual(3, (value: unknown, all: ReadonlyArray<Node>, seen: ReadonlyArray<string>): O.Option<Node> => {
   if (!isNode(value)) return O.none()
   if (value.type === "TSTypeAnnotation") return localType(value["typeAnnotation"], all, seen)
   if (value.type !== "TSTypeReference") return O.some(value)
@@ -202,13 +215,16 @@ const localType = (value: unknown, all: ReadonlyArray<Node>, seen: ReadonlyArray
     (node) =>
       localType(node.type === "TSInterfaceDeclaration" ? node["body"] : node["typeAnnotation"], all, [...seen, key])
   )
-}
+})
 
 const typeMembers = (node: Node): ReadonlyArray<Node> =>
   nodesIn(node.type === "TSInterfaceBody" ? node["body"] : node["members"])
 
 /** Call signatures of a service property, including an object alias's overloads. */
-const signaturesOf = (member: Node, all: ReadonlyArray<Node>): ReadonlyArray<Node> => {
+const signaturesOf: {
+  (all: ReadonlyArray<Node>): (member: Node) => ReadonlyArray<Node>
+  (member: Node, all: ReadonlyArray<Node>): ReadonlyArray<Node>
+} = dual(2, (member: Node, all: ReadonlyArray<Node>): ReadonlyArray<Node> => {
   if (member.type === "TSMethodSignature") return [member]
   return O.match(localType(member["typeAnnotation"], all, []), {
     onNone: () => [],
@@ -217,10 +233,13 @@ const signaturesOf = (member: Node, all: ReadonlyArray<Node>): ReadonlyArray<Nod
         ? [type]
         : A.filter(typeMembers(type), (node) => node.type === "TSCallSignatureDeclaration")
   })
-}
+})
 
 /** Compare syntax, excluding parser locations and literal spelling. Imported types remain opaque names. */
-const sameSyntax = (left: unknown, right: unknown): boolean => {
+const sameSyntax: {
+  (right: unknown): (left: unknown) => boolean
+  (left: unknown, right: unknown): boolean
+} = dual(2, (left: unknown, right: unknown): boolean => {
   if (left === right) return true
   if (A.isArray(left) && A.isArray(right))
     return left.length === right.length && A.every(left, (value, index) => sameSyntax(value, right[index]))
@@ -231,13 +250,22 @@ const sameSyntax = (left: unknown, right: unknown): boolean => {
     entries.length === fields(right).length &&
     A.every(entries, ([key, value]) => O.exists(R.get(right, key), (other) => sameSyntax(value, other)))
   )
-}
+})
 
-const sameParameter = (left: Node, right: Node): boolean =>
-  left["optional"] === right["optional"] && sameSyntax(left["typeAnnotation"], right["typeAnnotation"])
+const sameParameter: {
+  (right: Node): (left: Node) => boolean
+  (left: Node, right: Node): boolean
+} = dual(
+  2,
+  (left: Node, right: Node): boolean =>
+    left["optional"] === right["optional"] && sameSyntax(left["typeAnnotation"], right["typeAnnotation"])
+)
 
 /** Match the subject, remaining parameter types and result type across the two call forms. */
-const hasDataLast = (first: Node, signatures: ReadonlyArray<Node>, all: ReadonlyArray<Node>): boolean => {
+const hasDataLast: {
+  (signatures: ReadonlyArray<Node>, all: ReadonlyArray<Node>): (first: Node) => boolean
+  (first: Node, signatures: ReadonlyArray<Node>, all: ReadonlyArray<Node>): boolean
+} = dual(3, (first: Node, signatures: ReadonlyArray<Node>, all: ReadonlyArray<Node>): boolean => {
   const direct = valuesOf(first)
   const subject = A.head(direct)
   if (!O.exists(subject, (parameter) => O.contains(parameterName(parameter), "self"))) return false
@@ -264,10 +292,13 @@ const hasDataLast = (first: Node, signatures: ReadonlyArray<Node>, all: Readonly
         sameSyntax(first["returnType"], result["returnType"])
     )
   })
-}
+})
 
 /** Only the installed Effect Function module supplies the service implementation combinator. */
-const effectDual = (call: Node, all: ReadonlyArray<Node>): boolean => {
+const effectDual: {
+  (all: ReadonlyArray<Node>): (call: Node) => boolean
+  (call: Node, all: ReadonlyArray<Node>): boolean
+} = dual(2, (call: Node, all: ReadonlyArray<Node>): boolean => {
   const callee = call["callee"]
   if (!isNode(callee)) return false
   const binding = callee.type === "MemberExpression" ? callee["object"] : callee
@@ -289,7 +320,7 @@ const effectDual = (call: Node, all: ReadonlyArray<Node>): boolean => {
       )
     })
   })
-}
+})
 
 /** Only the layer factory's own returns construct its service; callback return values belong to the callback. */
 const layerReturns = (effect: Node): ReadonlyArray<Node> => {
@@ -492,10 +523,16 @@ const namesArray = (node: Node): boolean => {
 }
 
 /** A mutable array or tuple type: `T[]` or `[A, B]` not under `readonly`, `Array<T>` or `globalThis.Array<T>`. */
-const mutableArray = (node: Node, parent: O.Option<Node>): boolean =>
-  ((node.type === "TSArrayType" || node.type === "TSTupleType") &&
-    !O.exists(parent, (above) => above.type === "TSTypeOperator" && above["operator"] === "readonly")) ||
-  (node.type === "TSTypeReference" && namesArray(node))
+const mutableArray: {
+  (parent: O.Option<Node>): (node: Node) => boolean
+  (node: Node, parent: O.Option<Node>): boolean
+} = dual(
+  2,
+  (node: Node, parent: O.Option<Node>): boolean =>
+    ((node.type === "TSArrayType" || node.type === "TSTupleType") &&
+      !O.exists(parent, (above) => above.type === "TSTypeOperator" && above["operator"] === "readonly")) ||
+    (node.type === "TSTypeReference" && namesArray(node))
+)
 
 /** One node of the walk: its parent, whether it stands inside a property's own type or a type alias, and whether
  * it stands in a conditional type's test (`[T] extends [never]`), a type-level position where a tuple holds no value. */
@@ -602,21 +639,33 @@ const annotatedAsSchema = (node: unknown): boolean =>
 const capitalised = (name: string): boolean => /^[A-Z]/.test(name)
 
 /** Whether a value is a schema that is not a class: a chain from a schema of Effect's, or one annotated as a schema. */
-const isSchemaValue = (value: unknown, modules: ReadonlyArray<string>): boolean =>
-  O.exists(
-    chainRoot(value),
-    ({ member, module }) => A.contains(modules, module) && (capitalised(member) || member === "suspend")
-  ) || annotatedAsSchema(value)
+const isSchemaValue: {
+  (modules: ReadonlyArray<string>): (value: unknown) => boolean
+  (value: unknown, modules: ReadonlyArray<string>): boolean
+} = dual(
+  2,
+  (value: unknown, modules: ReadonlyArray<string>): boolean =>
+    O.exists(
+      chainRoot(value),
+      ({ member, module }) => A.contains(modules, module) && (capitalised(member) || member === "suspend")
+    ) || annotatedAsSchema(value)
+)
 
 /** The schema class a class declaration extends: `S.Opaque<…>()(…)`, `S.Class<…>(…)(…)` and the like. */
 const schemaClassKinds: ReadonlyArray<string> = ["Opaque", "Class", "TaggedClass", "TaggedError"]
 
-const isSchemaClass = (node: Node, modules: ReadonlyArray<string>): boolean =>
-  node.type === "ClassDeclaration" &&
-  O.exists(
-    chainRoot(node["superClass"]),
-    ({ member, module }) => A.contains(modules, module) && A.contains(schemaClassKinds, member)
-  )
+const isSchemaClass: {
+  (modules: ReadonlyArray<string>): (node: Node) => boolean
+  (node: Node, modules: ReadonlyArray<string>): boolean
+} = dual(
+  2,
+  (node: Node, modules: ReadonlyArray<string>): boolean =>
+    node.type === "ClassDeclaration" &&
+    O.exists(
+      chainRoot(node["superClass"]),
+      ({ member, module }) => A.contains(modules, module) && A.contains(schemaClassKinds, member)
+    )
+)
 
 /** What each top-level statement declares, under an `export` or not, with whether it is exported. */
 interface Declared {
@@ -632,19 +681,26 @@ const declaredAtTop = (program: Node): ReadonlyArray<Declared> =>
   })
 
 /** A `declare namespace X { … }`'s exported declarations, by the namespace's name. */
-const namespaceMembers = (declared: ReadonlyArray<Declared>, name: string): ReadonlyArray<Node> =>
+const namespaceMembers: {
+  (name: string): (declared: ReadonlyArray<Declared>) => ReadonlyArray<Node>
+  (declared: ReadonlyArray<Declared>, name: string): ReadonlyArray<Node>
+} = dual(2, (declared: ReadonlyArray<Declared>, name: string): ReadonlyArray<Node> =>
   A.flatMap(declared, ({ node }) => {
     if (node.type !== "TSModuleDeclaration" || !O.contains(nameOf(node["id"]), name) || !isNode(node["body"])) return []
     return A.flatMap(nodesIn(node["body"]["body"]), (inner) =>
       inner.type === "ExportNamedDeclaration" && isNode(inner["declaration"]) ? [inner["declaration"]] : []
     )
   })
+)
 
 /** Whether a type is a `typeof` query: `typeof X.Encoded`, which says nothing written out. */
 const isTypeQuery = (node: unknown): boolean => isNode(node) && node.type === "TSTypeQuery"
 
 /** Whether `X`'s namespace declares `Encoded` written out: an interface, or (for a non-class) a type that is no query. */
-const encodedWrittenOut = (members: ReadonlyArray<Node>, interfaceOnly: boolean): boolean =>
+const encodedWrittenOut: {
+  (interfaceOnly: boolean): (members: ReadonlyArray<Node>) => boolean
+  (members: ReadonlyArray<Node>, interfaceOnly: boolean): boolean
+} = dual(2, (members: ReadonlyArray<Node>, interfaceOnly: boolean): boolean =>
   A.some(
     members,
     (member) =>
@@ -652,6 +708,7 @@ const encodedWrittenOut = (members: ReadonlyArray<Node>, interfaceOnly: boolean)
       (member.type === "TSInterfaceDeclaration" ||
         (!interfaceOnly && member.type === "TSTypeAliasDeclaration" && !isTypeQuery(member["typeAnnotation"])))
   )
+)
 
 /** A `typeof` query's path, `["X", "Type"]` for `typeof X.Type`. */
 const queryPath = (name: unknown): ReadonlyArray<string> => {
@@ -865,7 +922,10 @@ const suppliedValues = (parts: { readonly supplied: Node; readonly kind: string 
 }
 
 /** Whether a declarator is typed `XShape["member"]`. */
-const typedAsMember = (declarator: Node, shape: string, member: string): boolean => {
+const typedAsMember: {
+  (shape: string, member: string): (declarator: Node) => boolean
+  (declarator: Node, shape: string, member: string): boolean
+} = dual(3, (declarator: Node, shape: string, member: string): boolean => {
   const id = declarator["id"]
   if (!isNode(id) || !isNode(id["typeAnnotation"]) || !isNode(id["typeAnnotation"]["typeAnnotation"])) return false
   const type = id["typeAnnotation"]["typeAnnotation"]
@@ -881,10 +941,13 @@ const typedAsMember = (declarator: Node, shape: string, member: string): boolean
     isNode(index["literal"]) &&
     index["literal"]["value"] === member
   )
-}
+})
 
 /** The nearest declarator before `at` with the name `name`, in a block that holds `at`, by where it stands. */
-const declaratorBefore = (all: ReadonlyArray<Node>, name: string, at: number): O.Option<Node> =>
+const declaratorBefore: {
+  (name: string, at: number): (all: ReadonlyArray<Node>) => O.Option<Node>
+  (all: ReadonlyArray<Node>, name: string, at: number): O.Option<Node>
+} = dual(3, (all: ReadonlyArray<Node>, name: string, at: number): O.Option<Node> =>
   A.last(
     A.sort(
       A.filter(
@@ -904,6 +967,7 @@ const declaratorBefore = (all: ReadonlyArray<Node>, name: string, at: number): O
       Order.mapInput(Order.Number, (node: Node) => node.start)
     )
   )
+)
 
 /** The shape a function's return type names: `XShape`, or `Pick<XShape, …>`. */
 const shapeReturned = (fn: Node): O.Option<string> => {

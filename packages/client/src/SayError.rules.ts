@@ -28,6 +28,8 @@ import { toast } from "sonner"
 
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 
+import { ChunkNotLoaded } from "./Chunk.browser.ts"
+import { FileMoved } from "./File.browser.ts"
 import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
 import { UnknownError } from "./internal/unknownError.adapter.ts"
 
@@ -116,7 +118,10 @@ class ReadFailed extends S.Opaque<ReadFailed, { readonly brand: unique symbol }>
  */
 class Unexpected extends S.Opaque<Unexpected, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Unexpected", {
-    cause: S.Cause(S.Unknown, S.Defect()).annotateKey({ description: "The whole cause the defect came in" })
+    // Page-internal, never sent: the stack is kept (decision "stack inside, none to the browser").
+    cause: S.Cause(S.Unknown, S.Defect({ includeStack: true })).annotateKey({
+      description: "The whole cause the defect came in"
+    })
   }).annotate({ description: "A defect met in the browser, with the cause it came in." })
 ) {}
 class FileNotKept extends S.Opaque<FileNotKept, { readonly brand: unique symbol }>()(
@@ -214,9 +219,15 @@ const worded: {
   (error: unknown, options: { readonly fields: Readonly<Record<string, string>> }): O.Option<Said>
 } = dual(2, (error: unknown, options: { readonly fields: Readonly<Record<string, string>> }): O.Option<Said> => {
   const known = Match.value(error).pipe(
-    // Its reason names what was sent; the person needs only what to do.
-    Match.when(S.is(NotSignedIn), () =>
-      said("We could not tell who you are", "Reload the page. If it happens again, sign in again.")
+    // Its reason names what was sent; the person needs only what to do, by its cause (Benjamin, 2026-11-29,
+    // "NotSignedIn keeps its tag and gains a cause").
+    Match.when(S.is(NotSignedIn), (refused) =>
+      said(
+        "We could not tell who you are",
+        refused.cause === "another member"
+          ? "You are signed in as someone else in this browser. Reload to carry on as them."
+          : "Reload the page. If it happens again, sign in again."
+      )
     ),
     Match.when(S.is(Forbidden), () =>
       O.match(reasonOf(error), {
@@ -255,6 +266,11 @@ const worded: {
     // the read is behind. Either way it may have gone through, so it is said as a server error is, never "try again" (a
     // second press is a new command) and never "nothing was changed". Words of its own are Benjamin's to give.
     Match.when(S.is(ConsistencyTimeout), () => behind),
+    // The page is older than the server: a chunk of its code is no longer served. Reloading is the fix, and the person
+    // presses it (`reloadAction`); the page never reloads by itself.
+    Match.when(S.is(ChunkNotLoaded), () => newerVersion),
+    // The chosen file changed on disk after it was chosen: only choosing it again reads it.
+    Match.when(S.is(FileMoved), () => fileMoved),
     Match.option
   )
   if (O.isSome(known)) return known
@@ -312,7 +328,8 @@ export const sayCause: {
 
 /**
  * Shows a failure as a toast: its title, the sentence under it, and `lead` before the sentence when the screen has
- * more to say ("Your line was not recorded."). `action` adds one button, such as "Edit again".
+ * more to say ("Your line was not recorded."). `action` adds one button, such as "Edit again"; a chunk that did not
+ * load (`ChunkNotLoaded`) gets the Reload button (`reloadAction`) when the screen gives none.
  */
 export const toastError: {
   (options: {
@@ -336,9 +353,13 @@ export const toastError: {
     }
   ): void => {
     const said = sayError(error, { fields: {} })
+    // A chunk that did not load carries its Reload button, unless the screen gave a button of its own.
+    const action = O.orElse(O.fromUndefinedOr(options.action), () =>
+      S.is(ChunkNotLoaded)(error) ? O.some(reloadAction) : O.none()
+    )
     toast.error(said.title, {
       description: O.match(options.lead, { onNone: () => said.sentence, onSome: (lead) => `${lead} ${said.sentence}` }),
-      ...R.getSomes({ action: O.fromUndefinedOr(options.action) })
+      ...R.getSomes({ action })
     })
   }
 )
@@ -401,6 +422,30 @@ export const fileNotKept: Said = {
   title: "This browser would not keep your progress",
   sentence:
     "Your work on this page is fine, but a refresh would lose it. Finish here, or allow this site to store data.",
+  problems: []
+}
+/**
+ * The words for a chunk of the page's code that did not load (`ChunkNotLoaded`): after a deploy the page is older than
+ * the server, and a reload carries on (Benjamin, 2026-11-29). Shown with a Reload button (`reloadAction`), which the
+ * person presses: the page never reloads by itself, so nothing unsaved goes without a word.
+ */
+export const newerVersion: Said = {
+  title: "A newer version is out",
+  sentence: "Reload to carry on.",
+  problems: []
+}
+/**
+ * The button that goes with `newerVersion`: it reloads the page when pressed, and only then. Saved progress brings the
+ * person back to their step.
+ */
+export const reloadAction: { readonly label: string; readonly onClick: () => void } = {
+  label: "Reload",
+  onClick: () => window.location.reload()
+}
+// The chosen file changed on disk after it was chosen (`FileMoved`): Benjamin's words of 2026-11-29.
+const fileMoved: Said = {
+  title: "The file was not read",
+  sentence: "The file was moved or changed, choose it again.",
   problems: []
 }
 const tooMany: Said = {

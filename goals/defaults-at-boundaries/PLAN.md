@@ -31,12 +31,12 @@ Places by package on 2026-11-23, from the baseline:
 | 5 | The law's new kinds (SPEC, "What the law should count") | — | a lane in `packages/tooling` | done [notes](history/2026-11-29-status-notes.md) |
 | 6 | `packages/access/{contract,model,host}` | 37 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
 | 7 | `packages/kernel`, `packages/drivers/*` | 18 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
-| 8 | `packages/foundation/modeling/{csv,xlsx,vocabulary}` (our own; not the kit) | 186 | Codex lane | doing [notes](history/2026-11-29-status-notes.md) |
-| 9 | `packages/review` | 586 | Codex lane | doing [notes](history/2026-11-29-status-notes.md) |
-| 10 | `packages/client`, `packages/foundation/ui-system/ui` (our own files) | 127 | Codex lane | doing [notes](history/2026-11-29-status-notes.md) |
+| 8 | `packages/foundation/modeling/{csv,xlsx,vocabulary}` (our own; not the kit) | 186 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
+| 9 | `packages/review` | 586 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
+| 10 | `packages/client`, `packages/foundation/ui-system/ui` (our own files) | 127 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
 | 11 | `packages/catalog/web` | 572 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
 | 12 | `packages/access/web` | 37 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
-| 13 | `apps/inventory` (api, server, web, tests) | 142 | Codex lane | doing [notes](history/2026-11-29-status-notes.md) |
+| 13 | `apps/inventory` (api, server, web, tests) | 142 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
 | 14 | `packages/infra` | 7 | Codex lane | done [notes](history/2026-11-29-status-notes.md) |
 | 15 | Edges named in `exemptions`; three files a new feature starts from checked for the boundary shape | — | this session | done [notes](history/2026-11-29-status-notes.md) |
 

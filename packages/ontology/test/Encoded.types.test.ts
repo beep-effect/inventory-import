@@ -38,6 +38,7 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M3.PointerRule.Encoded>().toEqualTypeOf<typeof M3.PointerRule.Encoded>()
     expectTypeOf<M3.RecordEntry.Encoded>().toEqualTypeOf<typeof M3.RecordEntry.Encoded>()
     expectTypeOf<M3.SchemeEntry.Encoded>().toEqualTypeOf<typeof M3.SchemeEntry.Encoded>()
+    expectTypeOf<M4.GateFailed.Encoded>().toEqualTypeOf<typeof M4.GateFailed.Encoded>()
     expectTypeOf<M4.JarFound.Encoded>().toEqualTypeOf<typeof M4.JarFound.Encoded>()
     expectTypeOf<M4.JarNotFetched.Encoded>().toEqualTypeOf<typeof M4.JarNotFetched.Encoded>()
     expectTypeOf<M4.JarNotPinned.Encoded>().toEqualTypeOf<typeof M4.JarNotPinned.Encoded>()

@@ -78,7 +78,7 @@ import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import type { Review } from "../Review/Review.rules.ts"
-import { carryDecisions, firstDecisions, noHistory, review, ruleFixes } from "../Review/Review.rules.ts"
+import { carryDecisions, needsAtStart, noHistory, review, ruleFixes } from "../Review/Review.rules.ts"
 import { stagingProblem } from "../Staging/Staging.rules.ts"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
@@ -232,35 +232,52 @@ const stagedRevision = 0
  * The latest revision a request names, of a row's `madeOn` and `also` (a confirm's `revision`, or `stagedRevision`
  * for a save, which names no revision of its own): none may be ahead of the draft's.
  */
-const latestNamed = (madeOn: Readonly<Record<string, number>>, also: number): number =>
+const latestNamed: {
+  (also: number): (madeOn: Readonly<Record<string, number>>) => number
+  (madeOn: Readonly<Record<string, number>>, also: number): number
+} = dual(2, (madeOn: Readonly<Record<string, number>>, also: number): number =>
   R.reduce(madeOn, also, (latest, revision) => Math.max(latest, revision))
+)
 
 /**
  * A draft's stored decisions with one person's unsaved ones laid over them, as the confirm will store them: a row
  * they set is theirs unless it says what is stored already, and a row they cleared has no decision.
  */
-const withUnsaved = (
-  stored: StoredDecisions,
-  unsaved: { readonly delta: DecisionDelta; readonly author: string; readonly authorId: string }
-): StoredDecisions => {
-  const changed = R.filter(
-    unsaved.delta.set,
-    (decision, id) => !O.exists(R.get(stored.decisions, id), (old) => sameDecision(old, decision))
-  )
-  const cleared = (_: unknown, id: string): boolean => !A.contains(unsaved.delta.clear, id)
-  return StoredDecisions.make(
-    {
-      decisions: R.filter({ ...stored.decisions, ...unsaved.delta.set }, cleared),
-      authors: R.filter({ ...stored.authors, ...R.map(changed, () => unsaved.author) }, cleared),
-      deciders: R.filter({ ...stored.deciders, ...R.map(changed, () => unsaved.authorId) }, cleared),
-      savedAt: R.filter(stored.savedAt, cleared),
-      lastSavedBy: R.filter({ ...stored.lastSavedBy, ...R.map(unsaved.delta.set, () => unsaved.authorId) }, cleared),
-      lastSavedOn: R.filter(stored.lastSavedOn, cleared),
-      saves: stored.saves
-    },
-    { disableChecks: true }
-  )
-}
+const withUnsaved: {
+  (unsaved: {
+    readonly delta: DecisionDelta
+    readonly author: string
+    readonly authorId: string
+  }): (stored: StoredDecisions) => StoredDecisions
+  (
+    stored: StoredDecisions,
+    unsaved: { readonly delta: DecisionDelta; readonly author: string; readonly authorId: string }
+  ): StoredDecisions
+} = dual(
+  2,
+  (
+    stored: StoredDecisions,
+    unsaved: { readonly delta: DecisionDelta; readonly author: string; readonly authorId: string }
+  ): StoredDecisions => {
+    const changed = R.filter(
+      unsaved.delta.set,
+      (decision, id) => !O.exists(R.get(stored.decisions, id), (old) => sameDecision(old, decision))
+    )
+    const cleared = (_: unknown, id: string): boolean => !A.contains(unsaved.delta.clear, id)
+    return StoredDecisions.make(
+      {
+        decisions: R.filter({ ...stored.decisions, ...unsaved.delta.set }, cleared),
+        authors: R.filter({ ...stored.authors, ...R.map(changed, () => unsaved.author) }, cleared),
+        deciders: R.filter({ ...stored.deciders, ...R.map(changed, () => unsaved.authorId) }, cleared),
+        savedAt: R.filter(stored.savedAt, cleared),
+        lastSavedBy: R.filter({ ...stored.lastSavedBy, ...R.map(unsaved.delta.set, () => unsaved.authorId) }, cleared),
+        lastSavedOn: R.filter(stored.lastSavedOn, cleared),
+        saves: stored.saves
+      },
+      { disableChecks: true }
+    )
+  }
+)
 
 /**
  * What each endpoint of the imports group does: staging, reading and confirming an import. The ports are resolved once,
@@ -1025,16 +1042,7 @@ export const importsEndpoints = Effect.gen(function* () {
       () => stagingProblem({ fileName: head.fileName, rowCount: table.rows.length, columnCount: head.columns.length })
     )
     if (O.isSome(problem)) return Result.fail(problem.value)
-    const start = review({
-      table,
-      choices: [],
-      decisions: firstDecisions({ table, choices: [], mode: ruleFixes, itemsOf }),
-      storedItems: [],
-      createdIds: [],
-      suggestions: [],
-      itemsOf
-    })
-    yield* imports.finishUpload(upload, actor, start.counts.needs)
+    yield* imports.finishUpload(upload, actor, needsAtStart({ table, itemsOf }))
     // Another request finished it in between (a double send): either way the import now exists, or the upload
     // was cancelled meanwhile and there is nothing.
     const draft = yield* imports.find(upload.id, actor.organizationId)

@@ -28,6 +28,7 @@ import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
 import { Draft } from "../Import/values/Draft.value.ts"
 import { Upload } from "../Import/values/Upload.value.ts"
 import { abandonedAfterMinutes } from "../Staging/Upload.rules.ts"
+import { uploadedLine } from "../Staging/UploadActivity.rules.ts"
 import type { MemDraft, MemUpload } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { line } from "./memoryState.ts"
@@ -208,8 +209,7 @@ export const memoryUploads = ({
                 organizationId: actor.organizationId,
                 actorId: actor.id,
                 actorName: actor.name,
-                action: "Uploaded a file",
-                detail: `${upload.fileName}: ${upload.rowCount} rows staged, nothing imported yet`,
+                ...uploadedLine(upload),
                 at
               })
             )

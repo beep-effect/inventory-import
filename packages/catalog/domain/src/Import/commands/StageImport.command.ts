@@ -19,6 +19,7 @@ import * as ImportState from "../Import.state.ts"
 import * as ImportStaged from "../events/ImportStaged.event.ts"
 import { Columns } from "../values/Columns.value.ts"
 import { ColumnsText } from "../values/FieldColumns.value.ts"
+import { StagedFileName } from "../values/StagedFileName.value.ts"
 
 /**
  * **Details**
@@ -46,7 +47,12 @@ export class Command extends Domain.Command(
   "StageImport",
   {
     middleware: [Session],
-    input: { importId: ImportKey, rows: S.Natural, columns: Columns.pipe(commandText(ColumnsText)) },
+    input: {
+      importId: ImportKey,
+      fileName: StagedFileName.annotateKey({ description: "The name of the file being staged" }),
+      rows: S.Natural,
+      columns: Columns.pipe(commandText(ColumnsText))
+    },
     events: [ImportStaged.Event],
     rejects: [NotPermitted, ImportNotFound, AlreadyStaged]
   },
@@ -90,6 +96,7 @@ export const decide: {
     return [
       ImportStaged.Event.make({
         organizationId: actor.organizationId,
+        fileName: cmd.fileName,
         rows: cmd.rows,
         columns: cmd.columns,
         by: actor.memberId

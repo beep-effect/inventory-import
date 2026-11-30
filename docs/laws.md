@@ -50,12 +50,12 @@ profile, its copied tests included, with no override.
   may hold what the baseline names for it and no more, a file it does not name holds none, and the numbers only fall
   (`bun run beep laws defaults --write` lowers them, never raises): over the whole tree the baseline is compared with
   main's, as the bans' ledgers are, so a count raised or a file added in the same commit is refused. In a Claude Code session the same law reads each
-  file as it is edited and names the new line and what to write (`.claude/hooks/defaults.sh`). An old place in a file
+  file as it is edited and names the new line and what to write (`bun run beep hook defaults`, called from `.claude/settings.json`). An old place in a file
   you are changing is not yours to clean unless the task says so; a new one is refused.
-  The dual and shape-rules laws are answered the same way (`.claude/hooks/shapes.sh`, `bun run beep laws shapes
+  The dual and shape-rules laws are answered the same way (`bun run beep hook shapes`, `bun run beep laws shapes
   <file…>`): a file edited past its exceptions (and, for the readonly law, its number in the ledger) is named with the
   law, its lines and what to write instead.
-  A second hook only advises (`.claude/hooks/schema-idiom.sh`, from beep-effect): after an `Edit` or a `Write` it
+  A second hook only advises (`bun run beep hook schema-idiom`, from beep-effect): after an `Edit` or a `Write` it
   names a schema field just written whose name reads as an instant, a duration, a byte size, a URL, a host, a port
   or a version while its schema decodes to a primitive, with the schema to use, once for a field in a session.
   `bun run beep schema-idioms hint <file>` says the same for a whole file, and `lookup <topic>` lists what
@@ -119,8 +119,8 @@ profile, its copied tests included, with no override.
   `empty-checks:check`'s two, each a `.length` on a value that is not a list, and `native-arrays:check`'s three, the
   files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
   in a Claude Code session all three read each file as it is edited and name the new line
-  and what to write (`.claude/hooks/idioms.sh`, beside `defaults.sh`).
-  These idiom rules refuse. The idiom hints (`.claude/hooks/schema-idiom.sh`) and the idiom indexes (`bun run beep
+  and what to write (`bun run beep hook idioms`, beside `hook defaults`).
+  These idiom rules refuse. The idiom hints (`bun run beep hook schema-idiom`) and the idiom indexes (`bun run beep
   schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
   committed index with what it would generate, exits non-zero, when that index is stale.
 - **Failures** (Benjamin, 2026-11-29; `docs/standards/errors.md`, goals/failures-said): a cause reaches words whole,
@@ -128,9 +128,12 @@ profile, its copied tests included, with no override.
   turns an interrupt into an error and drops a defect beside a failure (`squash:check`); and a cause is made text by
   `Formatter.format` of `effect/Formatter`, never by `String(cause)` or `${cause}` (`cause-string:check`); and a failure
   dropped on purpose names its log level, `Effect.ignore({ log: "Warn", message })`, never a bare `Effect.ignore`,
-  `Effect.ignoreCause` or a promise's `.catch(() => {})` (`swallow:check`). None has a
-  ledger or an exception, and none reads a test. Given files (`bun run beep laws squash <file>…`), each reads only
-  those, and in a Claude Code session both read each file as it is edited (`.claude/hooks/idioms.sh`).
+  `Effect.ignoreCause` or a promise's `.catch(() => {})` (`swallow:check`); and every error class with a 4xx
+  `httpApiStatus` declares `[ErrorReporter.severity]`, Warn for a 409 and a 429 and Info for the rest, so a refusal
+  is one line at that level with no stack (`reporting:check`); and `Effect.die` takes an `Invariant`
+  (`@inventory/kernel/Invariant`) or another tagged error, never a string or a template (`die:check`). None has a
+  ledger or an exception, and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
+  each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).
 - **Time in a test is `TestClock`'s** (Benjamin, 2026-11-29; `docs/standards/engineering.md`, "Tests",
   goals/test-services): no test waits in real time, through `Effect.sleep` or a call of `setTimeout` (bare or through
   `globalThis`, `window` or `self`), and no source reads the wall clock through `DateTime.nowUnsafe`, which `TestClock`
@@ -169,7 +172,7 @@ profile, its copied tests included, with no override.
   key: key by a primitive id, or mark the object with `Equal.byReferenceUnsafe`. The law has no ledger; its one named
   exception (`collectionsSpec` in `Laws/Collections.check.ts`) is Oxigraph's solutions, which the library returns as a
   native `Map`. Adding one is Benjamin's decision. In a Claude Code session it reads each file as it is edited
-  (`.claude/hooks/idioms.sh`).
+  (`bun run beep hook idioms`).
 
 **Also enforced, beyond the list above** (the full profile): the Effect modules for strings, arrays and records
 (`A`, `Str` and `R`, imported as `docs/standards/effect-imports.md` says: `A.map(xs, f)`, `A.findFirst` (an Option),

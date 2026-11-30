@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { StagePassword } from "@inventory/access-host/Config"
@@ -13,7 +14,10 @@ import { StagePassword } from "@inventory/access-host/Config"
 const runs = { arbitrary: { runs: 50 } }
 
 /** `schema` generates only values it accepts. */
-const generatesOnlyValid = <Schema extends S.Top>(name: string, schema: Schema) =>
+const generatesOnlyValid: {
+  (name: string): <Schema extends S.Top>(schema: Schema) => void
+  <Schema extends S.Top>(schema: Schema, name: string): void
+} = dual(2, <Schema extends S.Top>(schema: Schema, name: string): void =>
   it.prop(
     name,
     [Arbitrary.schema(schema)],
@@ -22,7 +26,8 @@ const generatesOnlyValid = <Schema extends S.Top>(name: string, schema: Schema) 
     },
     runs
   )
+)
 
 describe("every host schema generates only valid values", () => {
-  generatesOnlyValid("StagePassword", StagePassword)
+  generatesOnlyValid(StagePassword, "StagePassword")
 })

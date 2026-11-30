@@ -23,6 +23,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -243,7 +244,10 @@ interface WorkflowKey {
 }
 
 /** The key the line at `at` starts, or none for a blank line, a comment and a line that is no key. */
-const keyAt = (lines: ReadonlyArray<string>, at: number): O.Option<WorkflowKey> => {
+const keyAt: {
+  (at: number): (lines: ReadonlyArray<string>) => O.Option<WorkflowKey>
+  (lines: ReadonlyArray<string>, at: number): O.Option<WorkflowKey>
+} = dual(2, (lines: ReadonlyArray<string>, at: number): O.Option<WorkflowKey> => {
   const line = O.getOrElse(A.get(lines, at), () => "")
   const key = isBlankOrComment(line) ? null : keyLine.exec(line)
   if (key === null) return O.none()
@@ -254,10 +258,13 @@ const keyAt = (lines: ReadonlyArray<string>, at: number): O.Option<WorkflowKey> 
     value,
     block: blockHeader.test(Str.trim(value))
   })
-}
+})
 
 /** Where what a key holds below its own line ends: the first line that is neither blank nor indented deeper than it. */
-const endOfKey = (lines: ReadonlyArray<string>, key: { readonly at: number; readonly indent: number }): number =>
+const endOfKey: {
+  (key: { readonly at: number; readonly indent: number }): (lines: ReadonlyArray<string>) => number
+  (lines: ReadonlyArray<string>, key: { readonly at: number; readonly indent: number }): number
+} = dual(2, (lines: ReadonlyArray<string>, key: { readonly at: number; readonly indent: number }): number =>
   O.match(
     A.findFirstIndex(
       A.drop(lines, key.at + 1),
@@ -265,13 +272,17 @@ const endOfKey = (lines: ReadonlyArray<string>, key: { readonly at: number; read
     ),
     { onNone: () => lines.length, onSome: (index) => key.at + 1 + index }
   )
+)
 
 /** The lines a key holds below its own, blank lines and comments left out. */
-const bodyOf = (
-  lines: ReadonlyArray<string>,
-  span: { readonly at: number; readonly end: number }
-): ReadonlyArray<string> =>
-  A.filter(A.take(A.drop(lines, span.at + 1), span.end - span.at - 1), (below) => !isBlankOrComment(below))
+const bodyOf: {
+  (span: { readonly at: number; readonly end: number }): (lines: ReadonlyArray<string>) => ReadonlyArray<string>
+  (lines: ReadonlyArray<string>, span: { readonly at: number; readonly end: number }): ReadonlyArray<string>
+} = dual(
+  2,
+  (lines: ReadonlyArray<string>, span: { readonly at: number; readonly end: number }): ReadonlyArray<string> =>
+    A.filter(A.take(A.drop(lines, span.at + 1), span.end - span.at - 1), (below) => !isBlankOrComment(below))
+)
 
 /** The places one key holds: a long `run:` block, inline code in a `run:`, and a step that uses `github-script`. */
 const placesOfKey = (

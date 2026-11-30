@@ -12,6 +12,7 @@ import type { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind
 import type { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
 import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+import type { ReadSpreadsheetInput } from "@inventory/catalog-web/Spreadsheet"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
 import { sayError } from "@inventory/client/SayError"
 
@@ -22,6 +23,12 @@ import { readBytes } from "./support/fixture.ts"
 const bytesOf = (path: string): Uint8Array<ArrayBuffer> => readBytes(new URL(`./${path}`, import.meta.url))
 const fixture = (name: string, as: string): File => new File([bytesOf(`fixtures/spreadsheet/${name}`)], as)
 const textFile = (text: string, name: string): File => new File([text], name)
+/**
+ * The file's own problem a read fails with. A file moved on disk or a reader chunk that did not load is no problem of
+ * the file's, and fails the test.
+ */
+const problemOf = (input: ReadSpreadsheetInput) =>
+  readSpreadsheet(input).pipe(Effect.catchTags({ FileMoved: Effect.die, ChunkNotLoaded: Effect.die }), Effect.flip)
 
 const noteOf = (table: SpreadsheetTable, kind: NoteKind): O.Option<Note> =>
   A.findFirst(table.notes, (note) => note.kind === kind)
@@ -171,13 +178,11 @@ describe("CSV", () => {
 
   it.effect("fails on a quote that never closes, naming the row", () =>
     Effect.gen(function* () {
-      const error = yield* Effect.flip(
-        readSpreadsheet({
-          onProgress: () => {},
-          sheet: O.none(),
-          file: textFile('SKU,Item\nBRK-040,"Steel bracket\nFW-M8,x\n', "items.csv")
-        })
-      )
+      const error = yield* problemOf({
+        onProgress: () => {},
+        sheet: O.none(),
+        file: textFile('SKU,Item\nBRK-040,"Steel bracket\nFW-M8,x\n', "items.csv")
+      })
       expect(error.kind).toBe("unreadable")
       expect(error.problem).toContain("row 2")
       expect(error.todo).toBe("Fix that row in the file and choose it again.")
@@ -254,9 +259,11 @@ describe("Workbook", () => {
 
   it.effect("an empty sheet, if chosen, is an empty file naming the sheet", () =>
     Effect.gen(function* () {
-      const error = yield* Effect.flip(
-        readSpreadsheet({ onProgress: () => {}, file: fixture("sheets.xlsx", "sheets.xlsx"), sheet: O.some("Empty") })
-      )
+      const error = yield* problemOf({
+        onProgress: () => {},
+        file: fixture("sheets.xlsx", "sheets.xlsx"),
+        sheet: O.some("Empty")
+      })
       expect(error.kind).toBe("empty")
       expect(error.problem).toContain('the sheet "Empty"')
     })
@@ -395,7 +402,7 @@ describe("Workbook", () => {
 
 // Each failure is a FileProblem: data the screen shows, with its kind, what is wrong (naming the file) and what to do.
 describe("Failures a person can act on", () => {
-  const failure = (file: File) => Effect.flip(readSpreadsheet({ onProgress: () => {}, sheet: O.none(), file }))
+  const failure = (file: File) => problemOf({ onProgress: () => {}, sheet: O.none(), file })
 
   it.effect("wrong type: an old .xls says to save it as .xlsx or CSV", () =>
     Effect.gen(function* () {

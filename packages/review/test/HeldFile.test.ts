@@ -19,7 +19,7 @@ import type { CsvParseError } from "@beep/csv/CsvError"
 import { CsvReadOptions } from "@beep/csv/CsvOptions"
 
 import { emptyState, fixableBy, heldCsv, viewRows } from "@inventory/review/ReviewDraft"
-import { Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import { Fix, Problem, ProblemKind, ReviewColumn, ReviewRow, Why } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords } from "@inventory/review/ReviewWords"
 
 const columns = [
@@ -77,6 +77,42 @@ describe("the file of rows not imported", () => {
       expect(Str.includes(`'${cell}`)(file)).toBe(false)
       expect(Str.includes(cell)(file)).toBe(true)
     }
+  })
+
+  it("writes the proposal's evidence in the reason column when the row has no reason", () => {
+    const fix = Fix.make({
+      column: "name",
+      to: "Washer",
+      kind: "unit",
+      confidence: O.some("high"),
+      why: Why.make({ basis: "Seven rows use Washer." })
+    })
+    const row = ReviewRow.make({
+      id: "row-2",
+      line: 2,
+      cells: { name: "Washre", sku: "WSH-1" },
+      problem: Problem.makeOption({ kind: "unit", fix: O.some(fix) })
+    })
+    const csv = heldCsv({
+      views: viewRows({
+        columns,
+        recheck: O.none(),
+        fixable: fixableBy([]),
+        rejects: false,
+        rows: [row],
+        state: emptyState
+      }),
+      columns,
+      problemKinds,
+      words: defaultReviewWords
+    })
+    assertSuccess<ReadonlyArray<ReadonlyArray<string>>, CsvParseError>(
+      Result.map(Csv.parseResult(csv, CsvReadOptions.default), (read) => read.table.records),
+      [
+        ["Row", "Reason", "Name", "SKU"],
+        ["2", "Seven rows use Washer.", "Washre", "WSH-1"]
+      ]
+    )
   })
 
   it("reads back as the same cells, without the byte-order mark, as text and as the bytes saved", () => {

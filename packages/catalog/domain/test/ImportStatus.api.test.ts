@@ -143,7 +143,7 @@ const stagedAndMatched = Effect.gen(function* () {
   const host = yield* hosted
   const asAna = yield* host.clientsAs(sessionAs(ana))
   const staged = yield* asAna.server.StageImport(
-    { importId, rows: 3, columns: columnsByHeading },
+    { importId, fileName: "items.csv", rows: 3, columns: columnsByHeading },
     { consistency: "strong" }
   )
   const matched = yield* asAna.member.MatchColumn(
@@ -187,7 +187,9 @@ describe("ImportActs, read in process through Session", () => {
         expect(replies).toEqual(A.makeBy(4, () => refusal))
       })
 
-      yield* server.StageImport({ importId, rows: 3, columns: columnsByHeading }).pipe(Effect.flatMap(draftsApplied))
+      yield* server
+        .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+        .pipe(Effect.flatMap(draftsApplied))
       const emptyPeek = yield* viewer.ImportActs.peek(importId)
       const emptyList = yield* viewer.ImportActs.list(importId)
       const emptyWatch = yield* viewer.ImportActs.watch(importId).pipe(Stream.runHead)

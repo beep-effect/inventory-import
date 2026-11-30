@@ -3,15 +3,14 @@ type: Standard
 title: Imports
 description: How every file's imports are ordered, which path reaches which file, and how React and the app's alias are written; Benjamin's rules of 2026-11-29, each with the check that holds it.
 tags: [engineering, imports]
-status: draft
+status: stable
 ---
 
 My rules, 2026-11-29 (decision log: `explorations/ideal-architecture/DECISIONS.md`, "import organization", rounds
 one to six, and round seven in its `decisions/` folder; the work is `goals/import-organization`). A reader sees what a file depends on, layer by layer, before
 reading a line of it, and a path says whether it stays inside its package. The Effect rules (one path, one name) are
-[effect-imports.md](effect-imports.md), EI-1 to EI-5; these sit beside them.
-
-While the goal is open, a rule whose check is not built yet says "to build".
+[effect-imports.md](effect-imports.md), EI-1 to EI-5; these sit beside them. Every rule's check is built, and the goal
+closed on 2026-11-29.
 
 ## IM-1. Imports come in layers
 
@@ -62,6 +61,7 @@ does. Checked by `laws module-headers` (`module-headers:check`), which names the
 `sort-imports` (`ignoreDeclarationSort`: the lines are IM-1's) in `.oxlintrc.sort-imports.jsonc`
 (`bun run sort-imports:check`; `bun run sort-imports:fix` repairs it), part of `bun run check`. A comment inside the
 braces stops `--fix`, which then leaves the import for a person. oxfmt's `sortImports` orders the lines and leaves the names in braces alone.
+`test/SortImports.test.ts` of the repository's CLI runs the profile on `{ OrganizationId, MemberId }`.
 
 ## IM-4. A test imports its package by name
 

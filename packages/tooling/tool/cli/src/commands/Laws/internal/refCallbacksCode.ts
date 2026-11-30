@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -33,12 +34,18 @@ const $I = $RepoCliId.create("commands/Laws/internal/refCallbacksCode")
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
 const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: refsStepsPerCharacter }))
 /** `read()` as one read inside another of the file being read, at `node`. */
-const nestedIn = <A>(node: Node, fallback: A, read: () => A): A => reading.current.within(node.start, fallback, read)
+const nestedIn: {
+  <A>(fallback: A, read: () => A): (node: Node) => A
+  <A>(node: Node, fallback: A, read: () => A): A
+} = dual(3, <A>(node: Node, fallback: A, read: () => A): A => reading.current.within(node.start, fallback, read))
 /** `judge()` as one judgement of the file being read that follows a name, at `node`. */
-const following = <A>(node: Node, fallback: A, judge: () => A): A =>
-  reading.current.following(node.start, fallback, judge)
+const following: {
+  <A>(fallback: A, judge: () => A): (node: Node) => A
+  <A>(node: Node, fallback: A, judge: () => A): A
+} = dual(3, <A>(node: Node, fallback: A, judge: () => A): A => reading.current.following(node.start, fallback, judge))
 /** Counts one step of the file being read. */
-const tick = (count = 1, at?: number): boolean => reading.current.tick(count, at)
+const tick = ({ count = 1, at }: { readonly count?: number; readonly at?: number }): boolean =>
+  reading.current.tick(count, at)
 
 const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
 const isFunction = (node: Node): boolean => typeIs(node, [...functions])
@@ -119,15 +126,18 @@ const namesInNow = (pattern: Node): ReadonlyArray<{ readonly name: string; reado
  * Every node of a function's body, not looking inside the functions written in it, that `keep` holds, in the order
  * written: a step each, walked by a list of the nodes left, never by a call inside a call.
  */
-const ownNodes = (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node> => {
+const ownNodes: {
+  (keep: (node: Node) => boolean): (body: Node) => ReadonlyArray<Node>
+  (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node>
+} = dual(2, (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node> => {
   const found: Array<Node> = []
   const pending = A.reverse(children(body))
-  for (let node = pending.pop(); node !== undefined && tick(1, node.start); node = pending.pop()) {
+  for (let node = pending.pop(); node !== undefined && tick({ count: 1, at: node.start }); node = pending.pop()) {
     if (keep(node)) found.push(node)
     if (!isFunction(node)) for (const next of A.reverse(children(node))) pending.push(next)
   }
   return found
-}
+})
 
 /** Every declaration a function's body holds, not looking inside the functions written in it. */
 const declarationsIn = (body: Node): ReadonlyArray<Node> =>
@@ -142,7 +152,10 @@ interface ElementOf {
 }
 
 /** What one function binds: its parameters (the first an element of the list it maps over), and what its body declares. */
-const scopeOf = (fn: Node, element: O.Option<ElementOf> = O.none()): Scope => {
+const scopeOf: {
+  (options: { readonly element?: O.Option<ElementOf> }): (fn: Node) => Scope
+  (fn: Node, options: { readonly element?: O.Option<ElementOf> }): Scope
+} = dual(2, (fn: Node, { element = O.none() }: { readonly element?: O.Option<ElementOf> }): Scope => {
   // What the function assigns its own names after declaring them: `r = refs` makes `r` another name for `refs`.
   const assignments = O.match(child(fn, "body"), {
     onNone: (): ReadonlyArray<Node> => [],
@@ -156,7 +169,7 @@ const scopeOf = (fn: Node, element: O.Option<ElementOf> = O.none()): Scope => {
   })
   const assignedTo = (name: string): ReadonlyArray<Node> =>
     A.flatMap(assignments, (assignment) =>
-      tick() && O.exists(O.map(child(assignment, "left"), unwrapped), (left) => nameOf(left) === name)
+      tick({}) && O.exists(O.map(child(assignment, "left"), unwrapped), (left) => nameOf(left) === name)
         ? O.toArray(child(assignment, "right"))
         : []
     )
@@ -203,7 +216,7 @@ const scopeOf = (fn: Node, element: O.Option<ElementOf> = O.none()): Scope => {
         })
     })
   ])
-}
+})
 
 const wrappers = [
   "TSAsExpression",
@@ -216,7 +229,7 @@ const wrappers = [
 /** The value under the wrappers that do not change it: a type assertion, a non-null mark, parentheses. A step each. */
 const unwrapped = (node: Node): Node => {
   let inner = node
-  while (A.contains(wrappers, inner.type) && tick()) {
+  while (A.contains(wrappers, inner.type) && tick({})) {
     const next = child(inner, "expression")
     if (O.isNone(next)) return inner
     inner = next.value
@@ -229,7 +242,7 @@ const memberOf = (node: Node): O.Option<{ readonly root: Node; readonly path: Re
   if (node.type !== "MemberExpression") return O.none()
   const properties: Array<string> = []
   let member = node
-  while (tick()) {
+  while (tick({})) {
     properties.push(O.getOrElse(O.map(child(member, "property"), nameOf), () => ""))
     const object = child(member, "object")
     if (O.isNone(object)) return O.none()
@@ -241,21 +254,29 @@ const memberOf = (node: Node): O.Option<{ readonly root: Node; readonly path: Re
 }
 
 /** What a scope chain says of a name, with the depth of the scope that binds it (0 is the file's top level). */
-const lookUpAt = (
-  scopes: ReadonlyArray<Scope>,
-  name: string
-): O.Option<{ readonly binding: Binding; readonly at: number }> =>
-  // Each scope looked in is a step.
-  !tick(scopes.length)
-    ? O.none()
-    : O.flatMap(
-        A.findLastIndex(scopes, (scope) => R.has(scope, name)),
-        (at) =>
-          O.flatMap(O.fromUndefinedOr(scopes[at]), (scope) => O.map(R.get(scope, name), (binding) => ({ binding, at })))
-      )
+const lookUpAt: {
+  (name: string): (scopes: ReadonlyArray<Scope>) => O.Option<{ readonly binding: Binding; readonly at: number }>
+  (scopes: ReadonlyArray<Scope>, name: string): O.Option<{ readonly binding: Binding; readonly at: number }>
+} = dual(
+  2,
+  (scopes: ReadonlyArray<Scope>, name: string): O.Option<{ readonly binding: Binding; readonly at: number }> =>
+    !tick({ count: scopes.length })
+      ? O.none()
+      : O.flatMap(
+          A.findLastIndex(scopes, (scope) => R.has(scope, name)),
+          (at) =>
+            O.flatMap(O.fromUndefinedOr(scopes[at]), (scope) =>
+              O.map(R.get(scope, name), (binding) => ({ binding, at }))
+            )
+        )
+)
 
-const lookUp = (scopes: ReadonlyArray<Scope>, name: string): O.Option<Binding> =>
+const lookUp: {
+  (name: string): (scopes: ReadonlyArray<Scope>) => O.Option<Binding>
+  (scopes: ReadonlyArray<Scope>, name: string): O.Option<Binding>
+} = dual(2, (scopes: ReadonlyArray<Scope>, name: string): O.Option<Binding> =>
   O.map(lookUpAt(scopes, name), (found) => found.binding)
+)
 
 /** The name a call is made by: `useRef` in `useRef(null)` and in `React.useRef(null)`. */
 const calleeName = (callee: Node): string =>
@@ -283,19 +304,25 @@ const isHookModule =
  * True for a call of a hook (`useRef(null)`, `useAtomValue(scope)`, `React.useRef()`, `AtomReact.useAtomValue(x)`): a
  * `use…` name imported, by name or through a namespace, from a module of hooks. What it holds, it holds across draws.
  */
-const isHookCall = (node: Node, scopes: ReadonlyArray<Scope>): boolean =>
-  node.type === "CallExpression" &&
-  O.exists(child(node, "callee"), (called) => {
-    const callee = unwrapped(called)
-    if (!namedAsHook(calleeName(callee))) return false
-    const root = callee.type === "MemberExpression" ? O.map(memberOf(callee), (found) => found.root) : O.some(callee)
-    return O.exists(
-      root,
-      (name) =>
-        name.type === "Identifier" &&
-        O.exists(lookUp(scopes, nameOf(name)), (binding) => binding.kind === "module" && binding.hooks)
-    )
-  })
+const isHookCall: {
+  (scopes: ReadonlyArray<Scope>): (node: Node) => boolean
+  (node: Node, scopes: ReadonlyArray<Scope>): boolean
+} = dual(
+  2,
+  (node: Node, scopes: ReadonlyArray<Scope>): boolean =>
+    node.type === "CallExpression" &&
+    O.exists(child(node, "callee"), (called) => {
+      const callee = unwrapped(called)
+      if (!namedAsHook(calleeName(callee))) return false
+      const root = callee.type === "MemberExpression" ? O.map(memberOf(callee), (found) => found.root) : O.some(callee)
+      return O.exists(
+        root,
+        (name) =>
+          name.type === "Identifier" &&
+          O.exists(lookUp(scopes, nameOf(name)), (binding) => binding.kind === "module" && binding.hooks)
+      )
+    })
+)
 
 /** What a value handed to a ref (or to a subscription) is: steady, a prop the caller decides, or refused with why. */
 const Verdict = S.Union([
@@ -348,9 +375,16 @@ const elementCallback = (call: Node): O.Option<{ readonly fn: Node; readonly lis
 }
 
 /** Judges a value in the scopes it is written in, innermost last. */
-const judge = (value: Node, scopes: ReadonlyArray<Scope>, depth = 0): Verdict =>
+const judge: {
+  (scopes: ReadonlyArray<Scope>, options: { readonly depth?: number }): (value: Node) => Verdict
+  (value: Node, scopes: ReadonlyArray<Scope>, options: { readonly depth?: number }): Verdict
+} = dual(3, (value: Node, scopes: ReadonlyArray<Scope>, { depth = 0 }: { readonly depth?: number }): Verdict =>
   following(value, steady, () => judgeNow(value, scopes, depth))
-const judgeNow = (value: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict => {
+)
+const judgeNow: {
+  (scopes: ReadonlyArray<Scope>, depth: number): (value: Node) => Verdict
+  (value: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict
+} = dual(3, (value: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict => {
   const node = unwrapped(value)
   if (typeIs(node, ["ArrowFunctionExpression", "FunctionExpression"])) {
     return refused("a function written where it is handed over is a new function on every draw")
@@ -391,7 +425,7 @@ const judgeNow = (value: Node, scopes: ReadonlyArray<Scope>, depth: number): Ver
         if (depth > maxDepth) return tooDeep
         if (binding.kind === "element") {
           // One element of a list is as steady as the list: a list made in the draw makes what it holds in the draw.
-          const from = judge(binding.list, binding.listScopes, depth + 1)
+          const from = judge(binding.list, binding.listScopes, { depth: depth + 1 })
           return from.kind === "refused" ? refused(`${name} is an element of a list: ${from.why}`) : from
         }
         if (O.isNone(binding.init)) return refused(`${name} is declared inside the component with no value`)
@@ -408,7 +442,7 @@ const judgeNow = (value: Node, scopes: ReadonlyArray<Scope>, depth: number): Ver
         }
         // Another name for something else (`const actions = props.actions`, `const { attach } = region`).
         if (typeIs(init, ["Identifier", "MemberExpression"])) {
-          const from = judge(init, where, depth + 1)
+          const from = judge(init, where, { depth: depth + 1 })
           // Taken out of the props: the prop's own name is the one a caller writes.
           return from.kind === "prop" && O.isSome(binding.prop) && init.type === "Identifier"
             ? { kind: "prop", name: binding.prop.value }
@@ -435,30 +469,47 @@ const judgeNow = (value: Node, scopes: ReadonlyArray<Scope>, depth: number): Ver
         ? named(nameOf(root), path)
         : root.type === "ThisExpression"
           ? steady
-          : judge(root, scopes, depth + 1)
+          : judge(root, scopes, { depth: depth + 1 })
   })
-}
+})
 
 /** The function this file declares at its top level that a call calls by name, if it does. */
-const localFunction = (call: Node, scopes: ReadonlyArray<Scope>): O.Option<Node> =>
+const localFunction: {
+  (scopes: ReadonlyArray<Scope>): (call: Node) => O.Option<Node>
+  (call: Node, scopes: ReadonlyArray<Scope>): O.Option<Node>
+} = dual(2, (call: Node, scopes: ReadonlyArray<Scope>): O.Option<Node> =>
   O.flatMap(child(call, "callee"), (called) => {
     const callee = unwrapped(called)
     if (callee.type !== "Identifier") return O.none()
     return O.flatMap(lookUp(scopes, nameOf(callee)), (binding) => (binding.kind === "module" ? binding.fn : O.none()))
   })
+)
 
 /** True for a call, by a `use…` name, of a function this file declares: what it returns is judged where it is written. */
-const isLocalHelperCall = (call: Node, scopes: ReadonlyArray<Scope>): boolean =>
-  O.exists(child(call, "callee"), (callee) => namedAsHook(calleeName(unwrapped(callee)))) &&
-  O.isSome(localFunction(call, scopes))
+const isLocalHelperCall: {
+  (scopes: ReadonlyArray<Scope>): (call: Node) => boolean
+  (call: Node, scopes: ReadonlyArray<Scope>): boolean
+} = dual(
+  2,
+  (call: Node, scopes: ReadonlyArray<Scope>): boolean =>
+    O.exists(child(call, "callee"), (callee) => namedAsHook(calleeName(unwrapped(callee)))) &&
+    O.isSome(localFunction(call, scopes))
+)
 
 /**
  * Judges a call's answer. A hook's holds across draws. Anything else answers anew on every draw, a function named
  * `use…` that is not a hook among them: one this file declares is judged by what it returns.
  */
-const judgeCall = (call: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict =>
+const judgeCall: {
+  (scopes: ReadonlyArray<Scope>, depth: number): (call: Node) => Verdict
+  (call: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict
+} = dual(3, (call: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict =>
   following(call, steady, () => judgeCallNow(call, scopes, depth))
-const judgeCallNow = (call: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict => {
+)
+const judgeCallNow: {
+  (scopes: ReadonlyArray<Scope>, depth: number): (call: Node) => Verdict
+  (call: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict
+} = dual(3, (call: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict => {
   if (isHookCall(call, scopes)) return steady
   const name = O.getOrElse(
     O.map(child(call, "callee"), (callee) => calleeName(unwrapped(callee))),
@@ -477,13 +528,20 @@ const judgeCallNow = (call: Node, scopes: ReadonlyArray<Scope>, depth: number): 
       return from.kind === "refused" ? refused(`${name} is not a hook, and what it returns: ${from.why}`) : from
     }
   })
-}
+})
 
 /** Judges what a function this file declares returns, in its own scope over the file's top level. */
-const judgeReturns = (fn: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict =>
+const judgeReturns: {
+  (scopes: ReadonlyArray<Scope>, depth: number): (fn: Node) => Verdict
+  (fn: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict
+} = dual(3, (fn: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict =>
   following(fn, steady, () => judgeReturnsNow(fn, scopes, depth))
-const judgeReturnsNow = (fn: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict => {
-  const own = A.append(A.take(scopes, 1), scopeOf(fn))
+)
+const judgeReturnsNow: {
+  (scopes: ReadonlyArray<Scope>, depth: number): (fn: Node) => Verdict
+  (fn: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict
+} = dual(3, (fn: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict => {
+  const own = A.append(A.take(scopes, 1), scopeOf(fn, {}))
   const answers = O.match(child(fn, "body"), {
     onNone: () => [],
     onSome: (body) =>
@@ -494,13 +552,13 @@ const judgeReturnsNow = (fn: Node, scopes: ReadonlyArray<Scope>, depth: number):
           )
         : [body]
   })
-  const verdicts = A.map(answers, (answer) => judge(answer, own, depth))
+  const verdicts = A.map(answers, (answer) => judge(answer, own, { depth: depth }))
   const first = O.getOrElse(
     A.findFirst(verdicts, (verdict) => verdict.kind !== "steady"),
     () => steady
   )
   return first.kind === "prop" ? refused("it hands back what it is given") : first
-}
+})
 
 /**
  * What functions do to the names of the file's top level: set them again, or write into what they hold (`filledAt`:
@@ -515,7 +573,10 @@ interface Written {
  * The names the file's top level binds, each with whether it is imported from a module of hooks or the function it
  * declares, and what functions do to it.
  */
-const topLevel = (program: Node, written: Written, hookModules: ReadonlyArray<string>): Scope =>
+const topLevel: {
+  (written: Written, hookModules: ReadonlyArray<string>): (program: Node) => Scope
+  (program: Node, written: Written, hookModules: ReadonlyArray<string>): Scope
+} = dual(3, (program: Node, written: Written, hookModules: ReadonlyArray<string>): Scope =>
   bind(
     A.flatMap(nodes(program["body"]), (statement): ReadonlyArray<readonly [string, Binding]> => {
       const declared = O.getOrElse(child(statement, "declaration"), () => statement)
@@ -579,6 +640,7 @@ const topLevel = (program: Node, written: Written, hookModules: ReadonlyArray<st
       })
     })
   )
+)
 
 /**
  * A place a value is read from or written into: the name it starts from and the keys after it, as far as they are
@@ -608,7 +670,7 @@ const placesOf = (value: Node): ReadonlyArray<Place> => {
   const found: Array<Place> = []
   // What is left to read, each with the keys read after it, the nearest first: walked by a list, a step each.
   const pending: Array<{ readonly node: Node; readonly after: KeysAfter }> = [{ node: value, after: undefined }]
-  for (let at = pending.pop(); at !== undefined && tick(); at = pending.pop()) {
+  for (let at = pending.pop(); at !== undefined && tick({}); at = pending.pop()) {
     let bare = at.node
     for (;;) {
       const node = bare.type === "ChainExpression" ? O.getOrElse(child(bare, "expression"), () => bare) : bare
@@ -637,29 +699,49 @@ const placesOf = (value: Node): ReadonlyArray<Place> => {
 type KeysAfter = { readonly key: O.Option<string>; readonly next: KeysAfter } | undefined
 
 /** The place a name stands for with `after` read from it: open from the first key not written out. */
-const keyed = (root: string, after: KeysAfter): Place => {
+const keyed: {
+  (after: KeysAfter): (root: string) => Place
+  (root: string, after: KeysAfter): Place
+} = dual(2, (root: string, after: KeysAfter): Place => {
   const path: Array<string> = []
-  for (let keys = after; keys !== undefined && tick(); keys = keys.next) {
+  for (let keys = after; keys !== undefined && tick({}); keys = keys.next) {
     if (O.isNone(keys.key)) return { root, path, open: true }
     path.push(keys.key.value)
   }
   return { root, path, open: false }
-}
+})
 
 /** A place followed by more keys: `base` then `prop` (a key a pattern took it out by) then `rest`'s keys. */
-const extended = (base: Place, prop: O.Option<string>, rest: Place): Place => {
+const extended: {
+  (prop: O.Option<string>, rest: Place): (base: Place) => Place
+  (base: Place, prop: O.Option<string>, rest: Place): Place
+} = dual(3, (base: Place, prop: O.Option<string>, rest: Place): Place => {
   if (base.open) return base
   const withProp = O.match(prop, { onNone: () => base, onSome: (key) => ({ ...base, path: A.append(base.path, key) }) })
   return { root: withProp.root, path: A.appendAll(withProp.path, rest.path), open: rest.open }
-}
+})
 
 /** True when `path` begins with `prefix`: each key compared is a step. */
-const startsWith = (path: ReadonlyArray<string>, prefix: ReadonlyArray<string>): boolean =>
-  tick(prefix.length + 1) && prefix.length <= path.length && A.every(prefix, (key, index) => path[index] === key)
+const startsWith: {
+  (prefix: ReadonlyArray<string>): (path: ReadonlyArray<string>) => boolean
+  (path: ReadonlyArray<string>, prefix: ReadonlyArray<string>): boolean
+} = dual(
+  2,
+  (path: ReadonlyArray<string>, prefix: ReadonlyArray<string>): boolean =>
+    tick({ count: prefix.length + 1 }) &&
+    prefix.length <= path.length &&
+    A.every(prefix, (key, index) => path[index] === key)
+)
 
 /** True when a write into one place reaches what the other holds: one is the other, holds it, or is held by it. */
-const overlaps = (written: ReadonlyArray<string>, read: ReadonlyArray<string>): boolean =>
-  startsWith(read, written) || startsWith(written, read)
+const overlaps: {
+  (read: ReadonlyArray<string>): (written: ReadonlyArray<string>) => boolean
+  (written: ReadonlyArray<string>, read: ReadonlyArray<string>): boolean
+} = dual(
+  2,
+  (written: ReadonlyArray<string>, read: ReadonlyArray<string>): boolean =>
+    startsWith(read, written) || startsWith(written, read)
+)
 
 /**
  * Each path once, in the order found; none once the budget is spent. Two paths are the same when their keys are, each
@@ -670,7 +752,7 @@ const samePathsOnce = (paths: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArr
   const seen = MutableHashSet.empty<string>()
   const kept: Array<ReadonlyArray<string>> = []
   for (const path of paths) {
-    if (!tick(path.length + 1)) return []
+    if (!tick({ count: path.length + 1 })) return []
     const spelled = A.join(
       A.map(path, (key) => `${key.length}:${key}`),
       ""
@@ -701,42 +783,59 @@ const maxAliases = 8
  * followed: `const a = big.a` is `big`'s place `["a"]`, never `big` itself, so a write into `a` reaches `big.a` and
  * not `big.b`.
  */
-const resolved = (
-  place: Place,
-  scopes: ReadonlyArray<Scope>,
-  topAssigned: ReadonlyArray<TopAssigned>,
-  depth = 0,
-  followed: ReadonlyArray<string> = []
-): ReadonlyArray<Place> =>
-  reading.current.following(undefined, [], () =>
-    O.match(lookUpAt(scopes, place.root), {
-      onNone: () => [place],
-      onSome: ({ at, binding }): ReadonlyArray<Place> => {
-        // A name already followed on this path (`cache = cache ?? make()`) adds nothing new: following it again would
-        // branch once per such assignment at every step, which grew without bound on a lazily filled module variable.
-        const key = `${at}:${place.root}`
-        if (depth > maxAliases || A.contains(followed, key)) return binding.kind === "module" ? [place] : []
-        const where = A.take(scopes, at + 1)
-        const through = (source: Node, sourceScopes: ReadonlyArray<Scope>, prop: O.Option<string>) =>
-          A.flatMap(placesOf(source), (from) =>
-            resolved(extended(from, prop, place), sourceScopes, topAssigned, depth + 1, [...followed, key])
+const resolved: {
+  (
+    scopes: ReadonlyArray<Scope>,
+    topAssigned: ReadonlyArray<TopAssigned>,
+    options: { readonly depth?: number; readonly followed?: ReadonlyArray<string> }
+  ): (place: Place) => ReadonlyArray<Place>
+  (
+    place: Place,
+    scopes: ReadonlyArray<Scope>,
+    topAssigned: ReadonlyArray<TopAssigned>,
+    options: { readonly depth?: number; readonly followed?: ReadonlyArray<string> }
+  ): ReadonlyArray<Place>
+} = dual(
+  4,
+  (
+    place: Place,
+    scopes: ReadonlyArray<Scope>,
+    topAssigned: ReadonlyArray<TopAssigned>,
+    { depth = 0, followed = [] }: { readonly depth?: number; readonly followed?: ReadonlyArray<string> }
+  ): ReadonlyArray<Place> =>
+    reading.current.following(undefined, [], () =>
+      O.match(lookUpAt(scopes, place.root), {
+        onNone: () => [place],
+        onSome: ({ at, binding }): ReadonlyArray<Place> => {
+          // A name already followed on this path (`cache = cache ?? make()`) adds nothing new: following it again would
+          // branch once per such assignment at every step, which grew without bound on a lazily filled module variable.
+          const key = `${at}:${place.root}`
+          if (depth > maxAliases || A.contains(followed, key)) return binding.kind === "module" ? [place] : []
+          const where = A.take(scopes, at + 1)
+          const through = (source: Node, sourceScopes: ReadonlyArray<Scope>, prop: O.Option<string>) =>
+            A.flatMap(placesOf(source), (from) =>
+              resolved(extended(from, prop, place), sourceScopes, topAssigned, {
+                depth: depth + 1,
+                followed: [...followed, key]
+              })
+            )
+          if (binding.kind === "module") {
+            const given = A.flatMap(O.toArray(binding.init), (init) => through(init, where, binding.prop))
+            const assigned = A.flatMap(
+              A.filter(topAssigned, (each) => each.name === place.root),
+              (each: TopAssigned) => through(each.value, each.scopes, O.none())
+            )
+            return A.prepend(A.appendAll(given, assigned), place)
+          }
+          if (binding.kind !== "inner") return []
+          return A.appendAll(
+            A.flatMap(O.toArray(binding.init), (init) => through(init, where, binding.prop)),
+            A.flatMap(binding.also, (value) => through(value, where, O.none()))
           )
-        if (binding.kind === "module") {
-          const given = A.flatMap(O.toArray(binding.init), (init) => through(init, where, binding.prop))
-          const assigned = A.flatMap(
-            A.filter(topAssigned, (each) => each.name === place.root),
-            (each: TopAssigned) => through(each.value, each.scopes, O.none())
-          )
-          return A.prepend(A.appendAll(given, assigned), place)
         }
-        if (binding.kind !== "inner") return []
-        return A.appendAll(
-          A.flatMap(O.toArray(binding.init), (init) => through(init, where, binding.prop)),
-          A.flatMap(binding.also, (value) => through(value, where, O.none()))
-        )
-      }
-    })
-  )
+      })
+    )
+)
 
 /** The calls that write into the object they are handed first: `Object.assign(refs, { [id]: fn })` and its kin. */
 const writesInto = [
@@ -753,7 +852,10 @@ const writesInto = [
  * `Object.assign(refs, { [id]: fn })`, under any name for `Object.assign`: `Object["assign"]`, `const { assign } =
  * Object`), directly or through another name for it (`const r = refs; r[id] ??= fn`, `r = refs`, `refs ?? {}`).
  */
-const writtenInFunctions = (program: Node, top: Scope): Written => {
+const writtenInFunctions: {
+  (top: Scope): (program: Node) => Written
+  (program: Node, top: Scope): Written
+} = dual(2, (program: Node, top: Scope): Written => {
   const reassigned: Array<string> = []
   const writes: Array<{ readonly target: Node; readonly scopes: ReadonlyArray<Scope> }> = []
   const calls: Array<{ readonly call: Node; readonly scopes: ReadonlyArray<Scope> }> = []
@@ -762,9 +864,9 @@ const writtenInFunctions = (program: Node, top: Scope): Written => {
   const pending: Array<{ readonly node: Node; readonly scopes: ReadonlyArray<Scope> }> = [
     { node: program, scopes: [top] }
   ]
-  for (let at = pending.pop(); at !== undefined && tick(1, at.node.start); at = pending.pop()) {
+  for (let at = pending.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = pending.pop()) {
     const { node, scopes } = at
-    const here = isFunction(node) ? A.append(scopes, scopeOf(node)) : scopes
+    const here = isFunction(node) ? A.append(scopes, scopeOf(node, {})) : scopes
     const atTop = (name: string): boolean => O.exists(lookUpAt(here, name), (bound) => bound.at === 0)
     const deleted = node.type === "UnaryExpression" && node["operator"] === "delete"
     if (deleted || typeIs(node, ["AssignmentExpression", "UpdateExpression"])) {
@@ -787,7 +889,7 @@ const writtenInFunctions = (program: Node, top: Scope): Written => {
     for (const next of A.reverse(children(node))) pending.push({ node: next, scopes: here })
   }
   const placesIn = (value: Node, scopes: ReadonlyArray<Scope>): ReadonlyArray<Place> =>
-    A.flatMap(placesOf(value), (place) => resolved(place, scopes, topAssigned))
+    A.flatMap(placesOf(value), (place) => resolved(place, scopes, topAssigned, {}))
   // A call writes into its first argument when what it calls is `Object.assign` or its kin, under any name.
   const filling = A.flatMap(calls, ({ call, scopes }) =>
     O.exists(child(call, "callee"), (callee) =>
@@ -804,7 +906,7 @@ const writtenInFunctions = (program: Node, top: Scope): Written => {
   const slotsUnder = A.groupBy(slots, (slot) => slot.root)
   const filledAt = (name: string): ReadonlyArray<ReadonlyArray<string>> =>
     samePathsOnce(
-      A.flatMap(resolved({ root: name, path: [], open: false }, [top], topAssigned), (own) =>
+      A.flatMap(resolved({ root: name, path: [], open: false }, [top], topAssigned, {}), (own) =>
         A.flatMap(
           reading.current.stopped() !== undefined
             ? []
@@ -818,7 +920,7 @@ const writtenInFunctions = (program: Node, top: Scope): Written => {
       )
     )
   return { reassigned, filledAt }
-}
+})
 
 /** One place a screen hands a value over: where, what it is handed as, and the verdict. */
 class Handed extends S.Opaque<Handed, { readonly brand: unique symbol }>()(
@@ -888,16 +990,16 @@ export const readScreen = (input: {
     readonly scopes: ReadonlyArray<Scope>
     readonly element: O.Option<ElementOf>
   }> = [{ node: program, scopes: [top], element: O.none() }]
-  for (let at = pending.pop(); at !== undefined && tick(1, at.node.start); at = pending.pop()) {
+  for (let at = pending.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = pending.pop()) {
     const { element, node, scopes } = at
-    const here = isFunction(node) ? A.append(scopes, scopeOf(node, element)) : scopes
+    const here = isFunction(node) ? A.append(scopes, scopeOf(node, { element: element })) : scopes
     if (node.type === "JSXAttribute") {
       const as = O.getOrElse(O.map(child(node, "name"), nameOf), () => "")
       const held = O.flatMap(child(node, "value"), (value) =>
         value.type === "JSXExpressionContainer" ? child(value, "expression") : O.none()
       )
       if (O.isSome(held) && held.value.type !== "JSXEmptyExpression") {
-        const handed = Handed.make({ line: lineAt(node.start), as, verdict: judge(held.value, here) })
+        const handed = Handed.make({ line: lineAt(node.start), as, verdict: judge(held.value, here, {}) })
         if (as === "ref") refs.push(handed)
         else attributes.push(handed)
       }
@@ -909,7 +1011,7 @@ export const readScreen = (input: {
     ) {
       const heard = nodes(node["arguments"])[1]
       if (heard !== undefined) {
-        refs.push(Handed.make({ line: lineAt(heard.start), as: "useAtomSubscribe", verdict: judge(heard, here) }))
+        refs.push(Handed.make({ line: lineAt(heard.start), as: "useAtomSubscribe", verdict: judge(heard, here, {}) }))
       }
     }
     const callback = elementCallback(node)

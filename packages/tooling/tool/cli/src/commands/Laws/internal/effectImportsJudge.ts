@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -157,7 +158,10 @@ export const judge =
 const statement =
   /import\s+(type\s+)?(\{[^}]*\}|\*\s+as\s+\w+)\s+from\s+(["'])((?:effect|@effect\/[\w-]+)(?:\/[\w-]+)*)\3/g
 
-const readClause = (clause: string, declaredType: boolean): ReadonlyArray<Specifier> =>
+const readClause: {
+  (declaredType: boolean): (clause: string) => ReadonlyArray<Specifier>
+  (clause: string, declaredType: boolean): ReadonlyArray<Specifier>
+} = dual(2, (clause: string, declaredType: boolean): ReadonlyArray<Specifier> =>
   Str.startsWith("*")(clause)
     ? [{ kind: "namespace", imported: "", local: Str.replace(/^\*\s+as\s+/, "")(clause), type: declaredType }]
     : A.flatMap(Str.split(",")(Str.slice(1, -1)(clause)), (raw) => {
@@ -172,6 +176,7 @@ const readClause = (clause: string, declaredType: boolean): ReadonlyArray<Specif
           type: declaredType || match[1] !== undefined
         })
       })
+)
 
 interface Found {
   readonly offset: number

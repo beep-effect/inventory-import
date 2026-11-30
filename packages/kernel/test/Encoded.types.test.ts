@@ -10,17 +10,19 @@ import { describe, expectTypeOf, it } from "vitest"
 import type * as M0 from "@inventory/kernel/AccessError"
 import type * as M1 from "@inventory/kernel/AgentRun"
 import type * as M2 from "@inventory/kernel/Ids"
-import type * as M3 from "@inventory/kernel/Member"
-import type * as M4 from "@inventory/kernel/Role"
-import type * as M5 from "@inventory/kernel/SameOrigin"
-import type * as M6 from "@inventory/kernel/SessionLookup"
-import type * as M7 from "@inventory/kernel/Text"
+import type * as M3 from "@inventory/kernel/Invariant"
+import type * as M4 from "@inventory/kernel/Member"
+import type * as M5 from "@inventory/kernel/Role"
+import type * as M6 from "@inventory/kernel/SameOrigin"
+import type * as M7 from "@inventory/kernel/SessionLookup"
+import type * as M8 from "@inventory/kernel/Text"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
     expectTypeOf<M0.CrossSiteRequest.Encoded>().toEqualTypeOf<typeof M0.CrossSiteRequest.Encoded>()
     expectTypeOf<M0.Forbidden.Encoded>().toEqualTypeOf<typeof M0.Forbidden.Encoded>()
     expectTypeOf<M0.NotSignedIn.Encoded>().toEqualTypeOf<typeof M0.NotSignedIn.Encoded>()
+    expectTypeOf<M0.NotSignedInCause.Encoded>().toEqualTypeOf<typeof M0.NotSignedInCause.Encoded>()
     expectTypeOf<M0.TooManyRequests.Encoded>().toEqualTypeOf<typeof M0.TooManyRequests.Encoded>()
     expectTypeOf<M1.AgentRun.Encoded>().toEqualTypeOf<typeof M1.AgentRun.Encoded>()
     expectTypeOf<M2.ActivityId.Encoded>().toEqualTypeOf<typeof M2.ActivityId.Encoded>()
@@ -29,12 +31,13 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M2.RequestId.Encoded>().toEqualTypeOf<typeof M2.RequestId.Encoded>()
     expectTypeOf<M2.TraceId.Encoded>().toEqualTypeOf<typeof M2.TraceId.Encoded>()
     expectTypeOf<M2.UserId.Encoded>().toEqualTypeOf<typeof M2.UserId.Encoded>()
-    expectTypeOf<M3.Member.Encoded>().toEqualTypeOf<typeof M3.Member.Encoded>()
-    expectTypeOf<M4.Role.Encoded>().toEqualTypeOf<typeof M4.Role.Encoded>()
-    expectTypeOf<M5.RequestSource.Encoded>().toEqualTypeOf<typeof M5.RequestSource.Encoded>()
-    expectTypeOf<M6.SessionVerdict.Encoded>().toEqualTypeOf<typeof M6.SessionVerdict.Encoded>()
-    expectTypeOf<M7.DisplayName.Encoded>().toEqualTypeOf<typeof M7.DisplayName.Encoded>()
-    expectTypeOf<M7.Instant.Encoded>().toEqualTypeOf<typeof M7.Instant.Encoded>()
-    expectTypeOf<M7.Sentence.Encoded>().toEqualTypeOf<typeof M7.Sentence.Encoded>()
+    expectTypeOf<M3.Invariant.Encoded>().toEqualTypeOf<typeof M3.Invariant.Encoded>()
+    expectTypeOf<M4.Member.Encoded>().toEqualTypeOf<typeof M4.Member.Encoded>()
+    expectTypeOf<M5.Role.Encoded>().toEqualTypeOf<typeof M5.Role.Encoded>()
+    expectTypeOf<M6.RequestSource.Encoded>().toEqualTypeOf<typeof M6.RequestSource.Encoded>()
+    expectTypeOf<M7.SessionVerdict.Encoded>().toEqualTypeOf<typeof M7.SessionVerdict.Encoded>()
+    expectTypeOf<M8.DisplayName.Encoded>().toEqualTypeOf<typeof M8.DisplayName.Encoded>()
+    expectTypeOf<M8.Instant.Encoded>().toEqualTypeOf<typeof M8.Instant.Encoded>()
+    expectTypeOf<M8.Sentence.Encoded>().toEqualTypeOf<typeof M8.Sentence.Encoded>()
   })
 })

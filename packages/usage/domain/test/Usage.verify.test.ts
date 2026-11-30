@@ -29,6 +29,7 @@ import * as S from "effect/Schema"
 import { Story } from "@alchemy.run/domain/Story"
 import * as Verify from "@alchemy.run/domain/Verify"
 
+import { Invariant } from "@inventory/kernel/Invariant"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
@@ -75,7 +76,9 @@ const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
     ([name]) => name
   )
   // An empty list would require nothing: a lock with no rule a proof covers is a broken lock, not a pass.
-  return yield* A.isReadonlyArrayNonEmpty(proved) ? Effect.succeed(proved) : Effect.die("the lock names no proved rule")
+  return yield* A.isReadonlyArrayNonEmpty(proved)
+    ? Effect.succeed(proved)
+    : Effect.die(Invariant.make({ message: "the lock names no proved rule" }))
 }, Effect.orDie)
 
 layer(NodeServices.layer)("Usage", (it) => {
