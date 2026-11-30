@@ -202,6 +202,26 @@ profile, its copied tests included, with no override.
 `deterministicKeys` rule derives it); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
 `effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
 
+**How a ledger line follows its file** (`Laws/internal/ledger.ts`, for every law whose ledger lists a number of
+places a file; its tests are `packages/tooling/tool/cli/test/LedgerCarry.test.ts`). A ledger only falls, and it is
+compared with the same ledger where the branch left main, or, in CI's run for a push, at the branch's last passing
+push (`LEDGER_BASE`). A file git sees renamed (`git mv`, both paths staged) is held at its old name's number, so its
+line moves to the new path in the same commit. A split, or a move git does not see, is carried by hand: each new
+file's line names the files on main its places came from, in the part of the package the new file is in,
+`"packages/x/src/Left.tsx": { "places": 5, "from": ["packages/x/src/Big.tsx"] }`. Benjamin allowed this for the
+ui-grammar goal only (2026-11-29: a moved or split file's entries follow it, and the count never grows; "any other goal
+still asks"): a lane of another goal asks him before writing a `from`, and the pull request's body lists each line
+carried. The law does not know which goal a branch serves, so that reach is held by review. Each path in `from` is one
+the base's ledger lists; the places of every line that names it, with what it still holds itself (at its path, or
+where git sees it moved), come to no more than the base held it at, and lines that name a source in common share one
+total. A file carried on main is a source like any other, so a file split again in the next change names the carried
+one. Once the change merges, `from` has done its work, judged against where the branch left main on a push too: it
+may be taken off, `bun run beep laws lower` takes it off, and it must be off in the change that next changes the
+line's number (the law then says to write the number alone). A line left as main has it keeps its `from` without a
+word, so no other change turns red for it. Only the ledgers that hold a number a file follow a split: the
+unsafe-asserts ledger (a count by reason) and `defaults-baseline.json` follow a rename git sees and nothing else, so a
+split of a file either lists is Benjamin's to settle.
+
 **Where a file sits and how it is read**, two laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
 [architecture](architecture.md), "Layout"):

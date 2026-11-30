@@ -81,14 +81,15 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `check affects`, `laws scripts-hook`, `infra`, the root command and `bin.main.ts`'s closing sentence), not one test
   per command: the rules' pure render tests already pin the words
   ([command output tested at the seams](../../explorations/effect-test-services/decisions/2026-11-29-command-output-tested-at-the-seams.md)).
-  `sayError` logs on the default runtime, which `TestConsole` cannot see, so its test spies on `console.log` and
-  asserts one call: the one console spy in the repository
-  ([sayError spies, fixed and once asserted](../../explorations/effect-test-services/decisions/2026-11-29-sayerror-spies-fixed-and-once-asserted.md)).
+  `sayError` writes no line by itself: it hands a failure to the reporting the app installs, and its test holds that
+  a failure said twice is handed over once (`packages/client/test/Reference.test.ts`), with no console spy for it
+  ([sayError spies, fixed and once asserted](../../explorations/effect-test-services/decisions/2026-11-29-sayerror-spies-fixed-and-once-asserted.md),
+  written when it still logged).
   A test of an `it.layer` block marks the console first and reads only what its run printed (`consoleMark`,
   `linesSince` and `printedSince` in `packages/tooling/tool/cli/test/support/console.ts`; `logMark` and `loggedSince` in the
   server's harness). Check: each seam has a test that reads `TestConsole`, in `packages/tooling/tool/cli/test`
   (`Report`, `CheckAffects`, `CheckSummary`, `Scripts`, `Infra`, `Root` and `Ending`, for `bin.main.ts`'s
-  `sayEnding`), and `packages/client/test/SayError.test.ts` asserts one `console.log` call and spies on no
+  `sayEnding`), and `packages/client/test/Reference.test.ts` holds the one hand-over; `SayError.test.ts` spies on no
   `console.error`.
 - **A new codec test uses `effect/testing/TestSchema`**: a round trip where the codec is not lossy on purpose,
   `decoding` and `encoding` cases where it is ([schema-first](schema-first.md), SF-7, which accepts both forms: the
