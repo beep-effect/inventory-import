@@ -1,6 +1,6 @@
 /**
  * Each family's file plan and manifest keys equal a real sibling's (goals/create-package, step 2): the files outside
- * `src/` and `test/` that git holds in the sibling's folder, and the top-level keys and script names of its
+ * `src/`, `test/` and `ledgers/` that git holds in the sibling's folder, and the top-level keys and script names of its
  * `package.json`. A sibling's entry the empty shell does not have is named with its reason, and so is one only the
  * shell has; nothing else may differ. Sources are not compared: a sibling's code is its own.
  *
@@ -121,7 +121,6 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/tooling/tool/cli",
     siblingFiles: {
       ".oxlintrc.json": "the CLI's own lint settings",
-      "ledgers/": "the laws' ledgers, which only the CLI holds",
       "turbo.json": "the files across the repository the CLI's own tests read, named as inputs",
       "vitest.slow.config.ts": "comes with the first slow test"
     },
@@ -158,7 +157,12 @@ const listedIn =
   (path: string): boolean =>
     A.some(R.keys(listed), (entry) => (Str.endsWith("/")(entry) ? Str.startsWith(entry)(path) : entry === path))
 
-const isShell = (path: string): boolean => !Str.startsWith("src/")(path) && !Str.startsWith("test/")(path)
+/**
+ * A file of the package's shell: not its source or tests, nor its laws' ledgers (`ledgers/<law>.json`), which a law
+ * writes for the files it counts, and which a new package, counted at nothing, never has (goals/merge-conflicts, step 4).
+ */
+const isShell = (path: string): boolean =>
+  !Str.startsWith("src/")(path) && !Str.startsWith("test/")(path) && !Str.startsWith("ledgers/")(path)
 
 /** A manifest's top-level keys and script names, the scripts as `scripts.<name>`. */
 const keysOf = (manifest: Readonly<Record<string, unknown>>): ReadonlyArray<string> => {
