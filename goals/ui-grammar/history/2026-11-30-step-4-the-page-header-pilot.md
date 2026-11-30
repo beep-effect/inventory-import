@@ -7,8 +7,8 @@ from: goals/ui-grammar
 
 # The pilot's page header, 2026-11-30
 
-Step 4's status cell in [PLAN.md](../PLAN.md) is `doing` until Benjamin has read its pull request (step 5). The
-branch is built on step 3's, which is not merged.
+Step 4's status cell in [PLAN.md](../PLAN.md) was `doing` until Benjamin read its pull request (step 5); he
+[said the grammar stands](../../../explorations/module-taxonomy/decisions/2026-11-30-the-ui-grammar-stands-as-the-pilot-shows-it.md) the same day. The branch was built on step 3's before that one merged.
 
 ## The parts
 
