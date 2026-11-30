@@ -168,6 +168,33 @@ const leavePage = (): void => {
 }
 
 /**
+ * Why a page is no longer its member's: the browser's session became somebody else's ("another member"), or it ended
+ * or lost its organization ("no session"). `had` is who the page was for.
+ */
+export interface StalePage {
+  readonly cause: "another member" | "no session"
+  readonly ended: boolean
+  readonly had: O.Option<Member>
+}
+
+/**
+ * Set once the session's answer is not this page's member any more (Benjamin, 2026-11-29: a stale page says so before
+ * it reloads). The page stays as it is, asks and writes nothing as whoever is signed in now, and shows the sentence
+ * with a Reload button; none while the page is its member's.
+ */
+export const stalePage: Atom.Writable<O.Option<StalePage>> = Atom.make<O.Option<StalePage>>(O.none()).pipe(
+  Atom.keepAlive
+)
+
+/** The person pressed Reload on a stale page: it is left for a fresh one, as whoever is signed in now. */
+export const reloadStalePage = Atom.fnSync((_: void, get) => {
+  O.map(get(stalePage), (stale) => {
+    if (stale.ended) rememberEnded(stale.had)
+    leavePage()
+  })
+})
+
+/**
  * The session answer could not be read (not a 200, or not a session). Said as "Something went wrong" with what to
  * do; a network failure stays the HTTP client's own error, said as "could not be reached".
  */
@@ -262,7 +289,16 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
         // Read as the answer comes, not as it was asked: a switch pressed while this was already asked is the
         // person's own all the same.
         chosen: isChosen({ before, answer, to: get.registry.get(switchingTo) }),
-        leave
+        // Said, not left: the page stays until the person presses Reload (`stalePage`).
+        leave: () =>
+          get.set(
+            stalePage,
+            O.some({
+              cause: answer.status === "ready" ? "another member" : "no session",
+              ended: answer.status === "signed-out",
+              had
+            })
+          )
       })
     }),
     Effect.tap((answer) =>
