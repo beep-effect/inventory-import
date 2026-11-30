@@ -44,7 +44,7 @@ export class OrganizationChoice extends S.Opaque<OrganizationChoice, { readonly 
 /** The encoded value of `OrganizationChoice`, written out. */
 export declare namespace OrganizationChoice {
   export interface Encoded {
-    readonly id: string
-    readonly name: string
+    readonly id: OrganizationId.Encoded
+    readonly name: DisplayName.Encoded
   }
 }
