@@ -43,6 +43,7 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
+import { CatalogHosted } from "../src/Catalog.host.ts"
 import { HostedModels, modelsOn } from "../src/Models.host.ts"
 import { UsageHosted, usageLayerOptions } from "../src/Usage.host.ts"
 import { CatalogTwins, PeopleStillIn, saidPerCall } from "./support/binding.ts"
@@ -107,6 +108,16 @@ const TrialWriterLive = TakenWriter.toLayer(
   Effect.succeed(Effect.fn("TakenWriter.write")(function* (): Effect.fn.Return<void> {}))
 )
 
+/** The count shared by the two trial views. */
+class TrialCount extends S.Opaque<TrialCount, { readonly brand: unique symbol }>()(
+  S.Struct({
+    taken: S.Int.pipe(
+      S.annotateKey({ description: "The number of calls taken" }),
+      S.withConstructorDefault(Effect.succeed(0))
+    )
+  }).annotate({ description: "The trial view's count of calls taken" })
+) {}
+
 /** A trial view of the allowance's calls keyed by their day, a string: not keyed by the one aggregate it reads. */
 class CallsByDay extends Domain.View(
   "CallsByDay",
@@ -114,9 +125,9 @@ class CallsByDay extends Domain.View(
     from: [Allowance],
     key: S.String,
     keyOf: { CallTaken: ({ event }) => `${event.day}` },
-    state: S.Struct({ taken: S.Int }),
-    initial: { taken: 0 },
-    evolve: { CallTaken: (state) => ({ taken: state.taken + 1 }) }
+    state: TrialCount,
+    initial: TrialCount.make({}),
+    evolve: { CallTaken: (state) => TrialCount.make({ taken: state.taken + 1 }) }
   },
   { description: "Trial: the calls of a day, keyed by the day" }
 ) {}
@@ -138,9 +149,9 @@ class GuardedDay extends Domain.View(
     from: [Allowance],
     key: Allowance,
     rejects: [DayRefused],
-    state: S.Struct({ taken: S.Int }),
-    initial: { taken: 0 },
-    evolve: { CallTaken: (state) => ({ taken: state.taken + 1 }) }
+    state: TrialCount,
+    initial: TrialCount.make({}),
+    evolve: { CallTaken: (state) => TrialCount.make({ taken: state.taken + 1 }) }
   },
   { description: "Trial: a view that may refuse a read" }
 ) {}
@@ -215,14 +226,22 @@ describe("the model's Worker, put together in memory", () => {
 const startedWith = Effect.fnUntraced(function* <A, E, R>(
   hosted: Layer.Layer<A, E, R>
 ): Effect.fn.Return<
-  { readonly consumers: HashSet.HashSet<string>; readonly backfilled: HashSet.HashSet<string> },
+  {
+    readonly consumers: HashSet.HashSet<string>
+    readonly backfilled: HashSet.HashSet<string>
+    readonly legacyData: boolean
+  },
   E,
   Exclude<
     Exclude<Exclude<Exclude<R, SessionLookup>, Domain.Platform>, Layer.Success<typeof Domain.InMemory>>,
     Scope.Scope
   >
 > {
-  const started = yield* Ref.make({ consumers: HashSet.empty<string>(), backfilled: HashSet.empty<string>() })
+  const started = yield* Ref.make({
+    consumers: HashSet.empty<string>(),
+    backfilled: HashSet.empty<string>(),
+    legacyData: true
+  })
   const recording = Layer.effect(
     Domain.Platform,
     Effect.gen(function* () {
@@ -236,7 +255,8 @@ const startedWith = Effect.fnUntraced(function* <A, E, R>(
             start: (consumers, plans, backfill) =>
               Ref.set(started, {
                 consumers: HashSet.fromIterable(consumers),
-                backfilled: HashSet.fromIterable(backfill)
+                backfilled: HashSet.fromIterable(backfill),
+                legacyData: model.legacyData
               }).pipe(
                 Effect.andThen(
                   O.match(O.fromUndefinedOr(host.start), {
@@ -334,6 +354,18 @@ describe("how the Worker hosts the usage model", () => {
       )
       const hosted = yield* Ref.get(told)
       expect(hosted).toEqual(HashSet.make("Usage legacyData=false"))
+    })
+  )
+})
+
+describe("how the Worker hosts the catalog model", () => {
+  it.effect(
+    "registers ImportStatus without backfilling it or taking over legacy data",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const hosted = yield* startedWith(CatalogHosted.pipe(Layer.provide(CatalogTwins)))
+      expect(HashSet.has(hosted.consumers, "view:ImportStatus")).toBe(true)
+      expect(HashSet.has(hosted.backfilled, "view:ImportStatus")).toBe(false)
+      expect(hosted.legacyData).toBe(false)
     })
   )
 })

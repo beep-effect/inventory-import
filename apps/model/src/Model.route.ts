@@ -24,19 +24,14 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import type { ApiServer } from "@alchemy.run/domain/Api"
 
-import { HostedModel } from "./HostedModel.schema.ts"
+import type { ApiSegment } from "./HostedModel.schema.ts"
+import { HostedModel, apiSegmentOf } from "./HostedModel.schema.ts"
 
 /** The two Apis one hosted model serves: what a member's page may send, and what only the site's Worker sends. */
-export interface ServedApis {
-  readonly member: ApiServer
-  readonly server: ApiServer
-}
+export type ServedApis = { readonly [segment in ApiSegment]: ApiServer }
 
 /** Every model the Worker hosts, each with its two Apis: one entry for each name of `HostedModel`, no more. */
 export type HostedApis = { readonly [model in HostedModel]: ServedApis }
-
-/** Which of a model's two Apis a path's second segment names. */
-const ApiSegment = S.Literals(["member", "server"])
 
 /**
  * The model a path names and which of its Apis: `/usage/member` and `/usage/member/m-1` are usage's member Api,
@@ -46,7 +41,7 @@ const servedBy = (path: string) => {
   const segments = Str.split("/")(path)
   return O.all({
     model: A.get(segments, 1).pipe(O.flatMap(S.decodeUnknownOption(HostedModel))),
-    api: A.get(segments, 2).pipe(O.flatMap(S.decodeUnknownOption(ApiSegment)))
+    api: A.get(segments, 2).pipe(O.flatMap(apiSegmentOf))
   })
 }
 

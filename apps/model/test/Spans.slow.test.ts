@@ -14,24 +14,24 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as Layer from "effect/Layer"
 import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as HttpClient from "effect/http/HttpClient"
 
-import { Memory } from "@alchemy.run/better-auth/Memory"
 import * as Domain from "@alchemy.run/domain"
 
-import type { MemoryMembership } from "@inventory/access-domain/Access.memory"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
-import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import type { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import { NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
@@ -39,11 +39,9 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { memberPathOf, serverPathOf } from "../src/HostedModel.schema.ts"
-import { workerOn } from "../src/Models.host.ts"
-import { sessionsOver } from "../src/SignIn.layer.ts"
 import { usageLayerOptions } from "../src/Usage.host.ts"
-import { CatalogTwins, saidPerCall, throughBinding } from "./support/binding.ts"
-import { authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
+import { at, membershipOf, saidPerCall, signedInWorker, stageRequest } from "./support/binding.ts"
+import { SignUp, authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 
 /** A call taken: the receipt `TakeCall` answers with, which the viewer's refused check turns into a failure. */
 type Taken = Effect.Success<ReturnType<Domain.Api.ClientOf<typeof UsageServerApi>["TakeCall"]>>
@@ -56,46 +54,26 @@ type RecordError =
   | NotPermitted
   | Taken
 
-/** The address the binding is reached at: a Worker's binding takes any host, and the path chooses the Api. */
-const at = (path: string) => `http://model${path}`
-
 /** The usage model's two addresses on the Worker. */
 const usageMember = memberPathOf("usage")
 const usageServer = serverPathOf("usage")
 
 /** An editor and a viewer of one organization, each with a name and an email no span may carry. */
-const dana = {
+const dana = SignUp.make({
   email: "dana.ferreira@example.test",
-  name: "Dana Ferreira",
-  memberId: "mem_dana",
-  organizationId: "org_prairie",
+  memberId: MemberId.make("mem_dana"),
+  organizationId: OrganizationId.make("org_prairie"),
   role: "editor"
-} as const
-const vic = {
+})
+const vic = SignUp.make({
   email: "vic.moreau@example.test",
-  name: "Vic Moreau",
-  memberId: "mem_vic",
-  organizationId: "org_prairie",
+  memberId: MemberId.make("mem_vic"),
+  organizationId: OrganizationId.make("org_prairie"),
   role: "viewer"
-} as const
+})
+const danaName = "Dana Ferreira"
+const vicName = "Vic Moreau"
 const organizationName = "Prairie Hardware (test)"
-
-/** A member as the directory holds them, with their name, signed in as the account `userId`. */
-const membershipOf: {
-  (userId: string): (member: typeof dana | typeof vic) => MemoryMembership.Encoded
-  (member: typeof dana | typeof vic, userId: string): MemoryMembership.Encoded
-} = dual(2, (member: typeof dana | typeof vic, userId: string): MemoryMembership.Encoded => ({
-  member: Member.make({
-    id: MemberId.make(member.memberId),
-    name: member.name,
-    role: member.role,
-    organizationId: OrganizationId.make(member.organizationId),
-    organizationName
-  }),
-  userId: O.some(UserId.make(userId)),
-  joinedAt: O.none(),
-  removed: false
-}))
 
 /** The library's count of the allowance's `TakeCall` with `outcome`, read from the metric registry. */
 const takeCalls = (outcome: string) =>
@@ -111,17 +89,29 @@ const takeCalls = (outcome: string) =>
   )
 
 /** A span as the test compares it: its name, its trace, and its attributes as text. */
-interface Seen {
-  readonly name: string
-  readonly traceId: string
-  readonly attributes: Readonly<Record<string, string>>
-}
+class Seen extends S.Opaque<Seen, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The recorded span name" })),
+    traceId: S.String.pipe(S.annotateKey({ description: "The trace this span belongs to" })),
+    attributes: S.Record(S.String, S.String).pipe(S.annotateKey({ description: "The span's attributes as text" }))
+  }).annotate({ description: "A span projected for assertions" })
+) {}
 
-const seenOf = (span: Tracer.NativeSpan): Seen => ({
-  name: span.name,
-  traceId: span.traceId,
-  attributes: R.map(R.fromEntries(A.fromIterable(span.attributes)), (value) => String(value))
-})
+const seenOf = (span: Tracer.NativeSpan): Seen =>
+  Seen.make({
+    name: span.name,
+    traceId: span.traceId,
+    attributes: R.map(R.fromEntries(A.fromIterable(span.attributes)), (value) => String(value))
+  })
+
+const recordInto = (spans: Array<Tracer.NativeSpan>) =>
+  Tracer.make({
+    span: (options) => {
+      const span = new Tracer.NativeSpan(options)
+      spans.push(span)
+      return span
+    }
+  })
 
 /**
  * One editor's call taken and read, and one viewer's check refused, through the Worker's own `fetch`, every span
@@ -133,32 +123,18 @@ const recorded = Effect.fnUntraced(
     RecordError
   > {
     const ended: Array<Tracer.NativeSpan> = []
-    const recording = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options)
-        ended.push(span)
-        return span
-      }
-    })
     const before = { accepted: yield* takeCalls("accepted"), refused: yield* takeCalls("NotPermitted") }
     yield* Effect.gen(function* () {
       const store = authStore()
-      const editor = yield* signedInMember(store, dana)
-      const viewer = yield* signedInMember(store, vic)
-      const { fetch } = yield* workerOn({
-        platform: Domain.InMemory,
-        sessions: sessionsOver({
-          auth: Memory(store),
-          directory: accessMemory({
-            memberships: [membershipOf(dana, editor.userId), membershipOf(vic, viewer.userId)]
-          }),
-          secureCookies: false
-        }),
-        catalogStores: CatalogTwins,
-        telemetry: Layer.empty
+      const editor = yield* signedInMember({ store, member: dana, secureCookies: false })
+      const viewer = yield* signedInMember({ store, member: vic, secureCookies: false })
+      const client = yield* signedInWorker({
+        store,
+        memberships: [
+          membershipOf({ member: dana, userId: editor.userId, name: danaName, organizationName }),
+          membershipOf({ member: vic, userId: viewer.userId, name: vicName, organizationName })
+        ]
       })
-      const scope = yield* Effect.scope
-      const client = throughBinding({ fetch, scope })
       const server = yield* UsageServerApi.clientHttp(at(usageServer)).pipe(
         Effect.provideService(HttpClient.HttpClient, client)
       )
@@ -172,7 +148,7 @@ const recorded = Effect.fnUntraced(
         .TakeCall({ organizationId: vic.organizationId, purpose: "check" }, { headers: { cookie: viewer.cookie } })
         .pipe(Effect.flip)
       expect(refused).toEqual(NotPermitted.make({ required: "editor" }))
-    }).pipe(saidPerCall, Effect.withTracer(recording), Effect.scoped)
+    }).pipe(saidPerCall, Effect.withTracer(recordInto(ended)), Effect.scoped)
     const after = { accepted: yield* takeCalls("accepted"), refused: yield* takeCalls("NotPermitted") }
     return {
       spans: A.map(ended, seenOf),
@@ -186,9 +162,11 @@ const recorded = Effect.fnUntraced(
 const named: {
   (name: string): (spans: ReadonlyArray<Seen>) => Seen
   (spans: ReadonlyArray<Seen>, name: string): Seen
-} = dual(2, (spans: ReadonlyArray<Seen>, name: string): Seen =>
-  A.findFirst(spans, (span) => span.name === name).pipe(O.getOrThrow)
-)
+} = dual(2, (spans: ReadonlyArray<Seen>, name: string): Seen => {
+  const found = A.findFirst(spans, (span) => span.name === name)
+  assertTrue(O.isSome(found), `Expected recorded span "${name}"`)
+  return found.value
+})
 
 const ids = (member: typeof dana) => ({
   "actor.id": member.memberId,
@@ -238,7 +216,7 @@ describe("the model Worker's own spans", () => {
       const { spans } = yield* recorded()
       const values = A.flatMap(spans, (span) => R.values(span.attributes))
       expect(A.isReadonlyArrayNonEmpty(values)).toBe(true)
-      for (const personal of [dana.name, dana.email, vic.name, vic.email, organizationName, "Member mem_"]) {
+      for (const personal of [danaName, dana.email, vicName, vic.email, organizationName, "Member mem_"]) {
         expect(A.filter(values, Str.includes(personal))).toEqual([])
       }
     })
@@ -254,3 +232,38 @@ describe("the model Worker's own metrics", () => {
     })
   )
 })
+
+it.effect(
+  "traces Catalog staging without a per-event ImportStatus span",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const spans: Array<Tracer.NativeSpan> = []
+    yield* Effect.gen(function* () {
+      const store = authStore()
+      const editor = yield* signedInMember({ store, member: dana, secureCookies: false })
+      const client = yield* signedInWorker({
+        store,
+        memberships: [membershipOf({ member: dana, userId: editor.userId, name: danaName, organizationName })]
+      })
+      const server = yield* CatalogServerApi.clientHttp(at(serverPathOf("catalog"))).pipe(
+        Effect.provideService(HttpClient.HttpClient, client)
+      )
+      const member = yield* CatalogMemberApi.clientHttp(at(memberPathOf("catalog"))).pipe(
+        Effect.provideService(HttpClient.HttpClient, client)
+      )
+      const input = yield* stageRequest(ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63"))
+      const headers = { cookie: editor.cookie }
+      const receipt = yield* server.StageImport(input, { headers })
+      const read = yield* member.ImportStatus.get(input.importId, { headers, atLeast: [receipt] })
+      expect(read).toMatchObject({ status: "Open" })
+    }).pipe(
+      saidPerCall,
+      Effect.withTracer(recordInto(spans)),
+      Effect.scoped,
+      withWorkerSettings(O.some(siteSecret)),
+      Effect.orDie
+    )
+    const names = A.map(spans, (span) => span.name)
+    expect(names).toContain("Domain.send Import.StageImport")
+    expect(names).not.toContain("Domain.view ImportStatus")
+  })
+)

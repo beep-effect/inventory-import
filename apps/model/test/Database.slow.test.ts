@@ -9,6 +9,7 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
@@ -20,6 +21,7 @@ import { D1, D1Binding, NoRows } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 
+import { boundDatabase } from "../src/Bindings.rules.ts"
 import { modelD1 } from "../src/Database.layer.ts"
 
 const TestDatabase = D1Test.layer(
@@ -33,25 +35,37 @@ const TestDatabase = D1Test.layer(
  */
 const OnBinding = D1Binding.pipe(
   Effect.service,
-  Effect.map((db) => modelD1(Effect.succeed(db))),
+  Effect.map((db) => modelD1(boundDatabase({ DB: db }))),
   Layer.unwrap,
   Layer.provide(TestDatabase)
 )
 
-const NoteId = S.String.check(S.isMinLength(1)).pipe(S.brand("NoteId"))
-class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(S.Struct({ id: NoteId, body: S.String })) {}
+const NoteId = S.NonEmptyString.pipe(S.brand("NoteId"))
+class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: NoteId.pipe(S.annotateKey({ description: "The note's primary key" })),
+    body: S.String.pipe(
+      S.annotateKey({ description: "Allows empty text so the rollback test reaches the SQL constraint" })
+    ),
+    writtenAt: S.DateTimeUtcFromString.pipe(
+      S.annotateKey({ description: "When the note was written, stored as ISO text" })
+    )
+  }).annotate({ description: "A note written to and read from the fixture database" })
+) {}
+
+const writtenAt = DateTime.makeUnsafe("2026-11-27T12:00:00.000Z")
 
 const statements = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
   const insert = D1.statement({
     Request: Note,
     Result: NoRows,
-    execute: (note) => sql`INSERT INTO note (id, body) VALUES (${note.id}, ${note.body})`
+    execute: (note) => sql`INSERT INTO note (id, body, writtenAt) VALUES (${note.id}, ${note.body}, ${note.writtenAt})`
   })
   const all = SqlSchema.findAll({
     Request: S.Void,
     Result: Note,
-    execute: () => sql`SELECT id, body FROM note ORDER BY id`
+    execute: () => sql`SELECT id, body, writtenAt FROM note ORDER BY id`
   })
   return { insert, all }
 })
@@ -67,9 +81,9 @@ describe("the model Worker's D1 client", () => {
       > {
         const d1 = yield* D1
         const { insert, all } = yield* statements
-        yield* d1.run(insert(Note.make({ id: NoteId.make("one"), body: "First" })))
+        yield* d1.run(insert(Note.make({ id: NoteId.make("one"), body: "First", writtenAt })))
         const rows = yield* all(undefined)
-        expect(rows).toEqual([{ id: "one", body: "First" }])
+        expect(rows).toEqual([Note.make({ id: NoteId.make("one"), body: "First", writtenAt })])
       }, Effect.scoped)
     )
 
@@ -85,8 +99,8 @@ describe("the model Worker's D1 client", () => {
         const before = yield* all(undefined)
         const failed = yield* d1
           .batch([
-            insert(Note.make({ id: NoteId.make("two"), body: "Second" })),
-            insert(Note.make({ id: NoteId.make("three"), body: "" }))
+            insert(Note.make({ id: NoteId.make("two"), body: "Second", writtenAt })),
+            insert(Note.make({ id: NoteId.make("three"), body: "", writtenAt }))
           ])
           .pipe(Effect.flip)
         expect(S.is(D1Error)(failed)).toBe(true)

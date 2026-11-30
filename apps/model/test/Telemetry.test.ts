@@ -39,11 +39,12 @@ const staging: Collector = Collector.make({
 /** One that asks for no header. */
 const open: Collector = Collector.make({ url: "https://otel.example.test/otlp", authorization: O.none() })
 
-/** A binding as a deploy stores it: its text, and whether it is a secret or plain text a dashboard shows. */
-interface Bound {
-  readonly secret: boolean
-  readonly text: string
-}
+/** A binding as a deploy stores it, keeping credentials redacted until decode. */
+const Bound = S.TaggedUnion({
+  secret: { text: S.Redacted(S.String) },
+  plain: { text: S.String }
+})
+type Bound = typeof Bound.Type
 
 /** Every key `layer` binds onto the Worker while it is built, with its value resolved as a deploy resolves it. */
 const boundBy = Effect.fnUntraced(
@@ -74,9 +75,9 @@ const boundBy = Effect.fnUntraced(
       ([key, output]) =>
         Output.evaluate<unknown, never>(output, {}).pipe(
           Effect.map((value): readonly [string, Bound] =>
-            Redacted.isRedacted(value)
-              ? [key, { secret: true, text: String(Redacted.value(value)) }]
-              : [key, { secret: false, text: String(value) }]
+            S.is(Bound.cases.secret.fields.text)(value)
+              ? [key, Bound.cases.secret.make({ text: value })]
+              : [key, Bound.cases.plain.make({ text: String(value) })]
           )
         ),
       { concurrency: 1 }
@@ -111,12 +112,17 @@ const toCollector = (headers: Record<string, string>) => [
 const exportersOf = Effect.fnUntraced(function* (
   bound: HashMap.HashMap<string, Bound>
 ): Effect.fn.Return<
-  { readonly secret: boolean; readonly destinations: Destinations },
+  { readonly kind: Bound["_tag"]; readonly destinations: Destinations },
   Cause.NoSuchElementError | S.SchemaError
 > {
   expect(A.fromIterable(HashMap.keys(bound))).toEqual(["ALCHEMY_OTEL_EXPORTERS"])
   const exporters = yield* HashMap.get(bound, "ALCHEMY_OTEL_EXPORTERS").pipe(Effect.fromOption)
-  return { secret: exporters.secret, destinations: yield* S.decodeEffect(Destinations)(exporters.text) }
+  return {
+    kind: exporters._tag,
+    destinations: yield* S.decodeEffect(Destinations)(
+      S.is(Bound.cases.secret)(exporters) ? Redacted.value(exporters.text) : exporters.text
+    )
+  }
 })
 
 describe("the model Worker's exporter", () => {
@@ -148,7 +154,7 @@ describe("the model Worker's exporter", () => {
         Effect.provideService(ModelWorkerCollector, O.some(staging)),
         Effect.flatMap(exportersOf)
       )
-      const expected = { secret: true, destinations: toCollector({ authorization: "Basic abc" }) }
+      const expected = { kind: "secret", destinations: toCollector({ authorization: "Basic abc" }) }
       expect([forStaging, given]).toEqual([expected, expected])
     })
   )
@@ -164,7 +170,7 @@ describe("the model Worker's exporter", () => {
       | S.SchemaError
     > {
       const forOpen = yield* O.some(open).pipe(exporterFor, boundBy, Effect.flatMap(exportersOf))
-      expect(forOpen).toEqual({ secret: false, destinations: toCollector({}) })
+      expect(forOpen).toEqual({ kind: "plain", destinations: toCollector({}) })
     })
   )
 })

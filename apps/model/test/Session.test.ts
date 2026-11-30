@@ -9,10 +9,12 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -25,6 +27,7 @@ import { CurrentExpiry } from "@alchemy.run/domain/RequestContext"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 
@@ -51,19 +54,21 @@ const vic = Member.make({
 
 /** An effect run on a lookup whose verdict on every call is `member`, until a minute on. */
 const judging = (member: Member) =>
-  Effect.provideService(
-    SessionLookup,
-    SessionLookup.of({
-      verdictOf: Effect.fn("SessionLookup.verdictOf")(function* (): Effect.fn.Return<SessionVerdict> {
+  Layer.sync(SessionLookup, () => {
+    const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
+      function* (): Effect.fn.Return<SessionVerdict> {
         return yield* Effect.succeed(
           SessionVerdict.judged({ member, at: DateTime.makeUnsafe(0), sessionEnds: O.none() })
         )
-      }),
-      memberNow: Effect.fn("SessionLookup.memberNow")(function* (): Effect.fn.Return<O.Option<Member>> {
+      }
+    )
+    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
+      function* (): Effect.fn.Return<O.Option<Member>> {
         return yield* Effect.succeedSome(member)
-      })
-    })
-  )
+      }
+    )
+    return SessionLookup.of({ verdictOf, memberNow })
+  })
 
 const anaUntilAMinuteOn = judging(ana)
 
@@ -77,27 +82,26 @@ const seenInside = Effect.gen(function* () {
 })
 
 /** An effect run on a lookup that refuses every call, in its own words. */
-const nobody = Effect.provideService(
-  SessionLookup,
-  SessionLookup.of({
-    verdictOf: Effect.fn("SessionLookup.verdictOf")(function* (): Effect.fn.Return<never, NotSignedIn> {
+const nobody = Layer.sync(SessionLookup, () => {
+  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
+    function* (): Effect.fn.Return<never, NotSignedIn> {
       return yield* NotSignedIn.make({ reason: "Sign in to continue." })
-    }),
-    memberNow: Effect.fn("SessionLookup.memberNow")(function* (): Effect.fn.Return<O.Option<Member>> {
+    }
+  )
+  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
+    function* (): Effect.fn.Return<O.Option<Member>> {
       return yield* Effect.succeedNone
-    })
-  })
-)
+    }
+  )
+  return SessionLookup.of({ verdictOf, memberNow })
+})
 
-describe("the usage model's Session on the one session lookup", () => {
+layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", (it) => {
   it.effect(
     "gives a live read the verdict's end as its expiry",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
       const expiry: Expiry = { at: undefined }
-      const verdict = yield* verdictOn(Headers.empty).pipe(
-        Effect.provideService(CurrentExpiry, expiry),
-        anaUntilAMinuteOn
-      )
+      const verdict = yield* verdictOn(Headers.empty).pipe(Effect.provideService(CurrentExpiry, expiry))
       expect(verdict.member).toEqual(ana)
       expect(expiry.at).toBe(aMinuteOn.pipe(DateTime.toEpochMillis))
     })
@@ -105,49 +109,64 @@ describe("the usage model's Session on the one session lookup", () => {
 
   it.effect(
     "keeps an earlier expiry another middleware set: one verdict never extends another",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn> {
-      const expiry: Expiry = { at: 30_000 }
-      yield* verdictOn(Headers.empty).pipe(Effect.provideService(CurrentExpiry, expiry), anaUntilAMinuteOn)
-      expect(expiry.at).toBe(30_000)
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
+      const earlier = Duration.toMillis(Duration.seconds(30))
+      const expiry: Expiry = { at: earlier }
+      yield* verdictOn(Headers.empty).pipe(Effect.provideService(CurrentExpiry, expiry))
+      expect(expiry.at).toBe(earlier)
     })
   )
 
   it.effect(
     "judges a command, which has no expiry, all the same",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn> {
-      const verdict = yield* verdictOn(Headers.empty).pipe(anaUntilAMinuteOn)
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
+      const verdict = yield* verdictOn(Headers.empty)
       expect(verdict.until).toEqual(aMinuteOn)
     })
   )
+})
 
+layer(nobody)("a refused session", (it) => {
   it.effect(
     "refuses in the lookup's words, and sets no expiry",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict, SessionLookup> {
       const expiry: Expiry = { at: undefined }
-      const refused = yield* verdictOn(Headers.empty).pipe(
-        Effect.provideService(CurrentExpiry, expiry),
-        nobody,
-        Effect.flip
-      )
+      const refused = yield* verdictOn(Headers.empty).pipe(Effect.provideService(CurrentExpiry, expiry), Effect.flip)
       expect(refused).toEqual(NotSignedIn.make({ reason: "Sign in to continue." }))
       expect(expiry.at).toBeUndefined()
+    })
+  )
+  it.effect(
+    "runs nothing for a call the lookup refuses",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, SessionLookup> {
+      const ran = yield* Ref.make(false)
+      const refused = yield* asSessionMember(Ref.set(ran, true), Headers.empty).pipe(Effect.flip)
+      expect(refused).toEqual(NotSignedIn.make({ reason: "Sign in to continue." }))
+      const didRun = yield* Ref.get(ran)
+      expect(didRun).toBe(false)
     })
   )
 })
 
 describe("a call run as the session's member", () => {
-  it.effect.each([ana, vic])(
-    "acts as $role $id of $organizationId, as the verdict says, and as nobody a header names",
-    Effect.fnUntraced(function* (member): Effect.fn.Return<void> {
-      const seen = yield* asSessionMember(seenInside, Headers.empty).pipe(judging(member), Effect.orDie)
-      expect(seen.actor).toEqual({ organizationId: member.organizationId, memberId: member.id, role: member.role })
+  for (const member of [ana, vic]) {
+    layer(judging(member))(`as ${member.id}`, (it) => {
+      it.effect(
+        "acts only as the member and role in the verdict",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionLookup> {
+          const seen = yield* asSessionMember(seenInside, Headers.empty).pipe(Effect.orDie)
+          expect(seen.actor).toEqual({ organizationId: member.organizationId, memberId: member.id, role: member.role })
+        })
+      )
     })
-  )
+  }
+})
 
+layer(judging(vic))("a viewer's session", (it) => {
   it.effect(
     "annotates its span, and every span and log line inside it, with the ids and the role only",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const seen = yield* asSessionMember(seenInside, Headers.empty).pipe(judging(vic), Effect.orDie)
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionLookup> {
+      const seen = yield* asSessionMember(seenInside, Headers.empty).pipe(Effect.orDie)
       const ids = { "actor.id": vic.id, "actor.role": vic.role, "organization.id": vic.organizationId }
       expect(seen.logs).toEqual(ids)
       expect(seen.spans).toEqual(ids)
@@ -155,17 +174,6 @@ describe("a call run as the session's member", () => {
       // No name of the member's or of their organization reaches the call's span.
       expect(R.values(seen.callSpan)).not.toContain(vic.name)
       expect(R.values(seen.callSpan)).not.toContain(vic.organizationName)
-    })
-  )
-
-  it.effect(
-    "runs nothing for a call the lookup refuses",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
-      const ran = yield* Ref.make(false)
-      const refused = yield* asSessionMember(Ref.set(ran, true), Headers.empty).pipe(nobody, Effect.flip)
-      expect(refused).toEqual(NotSignedIn.make({ reason: "Sign in to continue." }))
-      const didRun = yield* Ref.get(ran)
-      expect(didRun).toBe(false)
     })
   )
 })

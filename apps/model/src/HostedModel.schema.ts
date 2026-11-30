@@ -9,6 +9,9 @@
  * @packageDocumentation
  */
 
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
@@ -38,6 +41,17 @@ export declare namespace HostedModel {
   export type Encoded = "usage" | "catalog"
 }
 
+/** Which of a model's two Apis a path's second segment names. */
+const ApiSegment = LiteralKit(["member", "server"]).annotate({
+  description: "The member or server segment of a hosted model's address"
+})
+
+/** One segment selecting a hosted model's Api. */
+export type ApiSegment = typeof ApiSegment.Type
+
+/** The segment when it names one of the hosted model's two Apis. */
+export const apiSegmentOf: (input: unknown) => O.Option<ApiSegment> = S.decodeUnknownOption(ApiSegment)
+
 /**
  * Where a member's page reaches `model` on the Worker: `/usage/member`. A live read's address adds the member's id as
  * its last segment (decided by the rule on 2026-11-27, for Benjamin to overrule), so a path under it is the member's
@@ -45,7 +59,7 @@ export declare namespace HostedModel {
  *
  * @category behaviour
  */
-export const memberPathOf = (model: HostedModel): string => `/${model}/member`
+export const memberPathOf = (model: HostedModel): string => `/${model}/${ApiSegment.Enum.member}`
 
 /**
  * Where the site's Worker reaches what only a server may send to `model` (`TakeCall` for usage), over the service
@@ -53,4 +67,4 @@ export const memberPathOf = (model: HostedModel): string => `/${model}/member`
  *
  * @category behaviour
  */
-export const serverPathOf = (model: HostedModel): string => `/${model}/server`
+export const serverPathOf = (model: HostedModel): string => `/${model}/${ApiSegment.Enum.server}`
