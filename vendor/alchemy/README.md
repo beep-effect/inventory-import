@@ -11,7 +11,7 @@
 
 ## What is here
 
-<!-- pin:start (written by repin.py from sources.json; do not edit by hand) -->
+<!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
 The commit is `449ba5c` of the library's `main`, pinned on 2026-11-29: 19 packages, 40.4 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
@@ -71,9 +71,9 @@ bun run alchemy:repin -- <commit>
 ```
 
 `<commit>` is a commit of the library's `main`, at least its first seven characters, or the word `main` for its head.
-The registry builds commits of `main` only. The command needs python3, git, bun and the network. It first prints the
-address that compares the pinned commit with the new one, then does all of this, stopping at the first step that
-fails:
+The registry builds commits of `main` only. The command (`beep vendor alchemy repin`) needs git, bun and the network.
+It first prints the address that compares the pinned commit with the new one, then does all of this, stopping at the
+first step that fails:
 
 1. Downloads that commit's builds, checks each against the hash in its address, rewrites the addresses, replaces the
    files and `sources.json`, and says which packages are new or gone since the last pin. A registry answer of 500,
@@ -130,7 +130,3 @@ bun run alchemy:check
 ```bash
 bun run alchemy:check -- --install
 ```
-
-`alchemy:repin` still runs `repin.py`. `beep vendor alchemy repin <commit> [--no-full-check]` does the same move, but
-the files it rewrites are not yet the bytes `repin.py` writes: its gzip is not Python's zlib, so their hashes would
-change on a move to the same commit (`goals/commands-only/PLAN.md`, "Step 7, as built").
