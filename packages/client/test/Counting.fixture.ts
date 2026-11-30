@@ -102,7 +102,9 @@ export class Break extends Domain.Command("Break", {
 }) {}
 
 class Total extends S.Opaque<Total, { readonly brand: unique symbol }>()(
-  S.Struct({ total: S.Int.annotateKey({ description: "The sum of every bump" }) }).annotate({
+  S.Struct({
+    total: S.Int.annotateKey({ description: "The sum of every bump" }).pipe(S.withConstructorDefault(Effect.succeed(0)))
+  }).annotate({
     description: "A counter's total"
   })
 ) {}
@@ -110,7 +112,7 @@ class Total extends S.Opaque<Total, { readonly brand: unique symbol }>()(
 export class Counter extends Domain.Aggregate("Counter", {
   id: CounterId,
   state: Total,
-  initial: Total.make({ total: 0 }),
+  initial: Total.make({}),
   commands: [Bump, Break, Take],
   keyOf: (command) => command.counterId,
   decide: {
@@ -137,7 +139,7 @@ export class CounterTotal extends Domain.View("CounterTotal", {
   middleware: [Judged],
   rejects: [TooHigh],
   state: Total,
-  initial: Total.make({ total: 0 }),
+  initial: Total.make({}),
   evolve: { Bumped: (_, event) => Total.make({ total: event.total }) }
 }) {}
 
@@ -150,10 +152,17 @@ export const CounterTotalLive = CounterTotal.toLayer(
   )
 )
 
+class CounterRowValue extends S.Opaque<CounterRowValue, { readonly brand: unique symbol }>()(
+  S.Struct({
+    counterId: CounterId.annotateKey({ description: "The counter whose total is stored" }),
+    total: Bumped.fields.total
+  }).annotate({ description: "The counter row written by the projection" })
+) {}
+
 /** Where the projection writes each counter's total, and what the queries read: a store the model does not own. */
 export interface CounterRowStoreShape {
   /** Writes a counter's total. */
-  readonly write: (row: { readonly counterId: string; readonly total: number }) => Effect.Effect<void>
+  readonly write: (row: CounterRowValue) => Effect.Effect<void>
   /** A counter's total as the store holds it: 0 before its first row. */
   readonly read: (counterId: string) => Effect.Effect<number>
 }
@@ -179,10 +188,14 @@ const CounterRowsLive = CounterRows.toLayer(
   Effect.gen(function* () {
     const store = yield* CounterRowStore
     return (batch) =>
-      Effect.forEach(batch, (input) => store.write({ counterId: input.key.id, total: input.event.total }), {
-        concurrency: 1,
-        discard: true
-      })
+      Effect.forEach(
+        batch,
+        (input) => store.write(CounterRowValue.make({ counterId: input.key.id, total: input.event.total })),
+        {
+          concurrency: 1,
+          discard: true
+        }
+      )
   })
 )
 

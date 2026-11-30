@@ -1052,30 +1052,47 @@ describe("a model call refused for want of a member", () => {
   it.effect(
     "a one-shot query waits for its original member before resending",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const sent: Array<string> = []
+      const constructed: Array<string> = []
+      const sent: Array<readonly [string, string]> = []
       const host = yield* hosted(noExpiry.pipe(judging))
       const t = yield* askingPage(served(host).layer)
       const original = "mem_dana/org_prairie"
       const other = "mem_dana/org_northline"
       const row = counting.queried(
-        (_client, get) =>
-          Effect.suspend(() => {
+        (_client, get) => {
+          const owner = get.registry.get(memberKey)
+          constructed.push(owner)
+          return Effect.suspend(() => {
             const forMember = get.registry.get(memberKey)
-            sent.push(forMember)
+            sent.push([owner, forMember])
             return sent.length === 1 ? Effect.fail(nobodyAsNamed) : Effect.succeed(forMember)
-          }),
-        { reactivityKeys: [], keep: "unwatched" }
+          })
+        },
+        { reactivityKeys: [], keep: "page" }
       )
       t.registry.mount(row)
       yield* settle
-      expect([t.asks.current, sent]).toEqual([1, [original]])
+      expect([t.asks.current, constructed, sent]).toEqual([1, [original], [[original, original]]])
       t.answer(memberOf("mem_dana", "org_northline"))
       yield* settle
-      expect(sent).toEqual([original, other])
+      expect(constructed).toEqual([original, other])
+      expect(sent).toEqual([
+        [original, original],
+        [other, other]
+      ])
       expect(AsyncResult.value(t.registry.get(row))).toEqual(O.some(other))
+      expect(heldReadMembers()).toContain(original)
       t.answer(memberOf("mem_dana", "org_prairie"))
       yield* settle
-      expect([t.asks.current, sent]).toEqual([1, [original, other, original]])
+      expect([t.asks.current, constructed, sent]).toEqual([
+        1,
+        [original, other],
+        [
+          [original, original],
+          [other, other],
+          [original, original]
+        ]
+      ])
       expect(AsyncResult.value(t.registry.get(row))).toEqual(O.some(original))
     })
   )

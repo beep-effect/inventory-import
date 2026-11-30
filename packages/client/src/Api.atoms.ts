@@ -23,7 +23,6 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import * as Schedule from "effect/Schedule"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -35,6 +34,7 @@ import type { NotSentElsewhere } from "./Member.atoms.ts"
 import { asPressed, memberKey } from "./Member.atoms.ts"
 import { pageRuntime } from "./PageRuntime.browser.ts"
 import { isTransient } from "./SayError.rules.ts"
+import { writeRetry } from "./internal/writeRetry.ts"
 
 /**
  * How long an answer nobody is looking at is kept. A screen opened again within it shows that answer at once, marked
@@ -88,13 +88,6 @@ const followKeys: {
 
 /** A read is asked again once for a failure that may pass (the network, a server error), never for a refusal. */
 const readRetry = { times: 1, while: isTransient } as const
-
-/** A write is sent again twice at most, waiting longer each time, only for a failure that may pass. */
-const writeRetry = {
-  schedule: Schedule.exponential("400 millis").pipe(Schedule.jittered),
-  times: 2,
-  while: isTransient
-} as const
 
 /** The answer held when the new one says the same thing, Effect values included; otherwise the new one. */
 export const keepWhenEqual: {

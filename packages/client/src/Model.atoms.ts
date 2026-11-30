@@ -19,7 +19,6 @@
 
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
-import * as Clock from "effect/Clock"
 import type * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
@@ -27,7 +26,6 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Hash from "effect/Hash"
-import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
@@ -63,7 +61,7 @@ import {
 } from "./Member.atoms.ts"
 import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
 import type { Frame } from "./internal/readFrame.schema.ts"
-import { readFrames } from "./internal/readFrame.schema.ts"
+import { ReadFrame, readFrameOf } from "./internal/readFrame.schema.ts"
 import { Commit, Committed } from "./internal/receipt.schema.ts"
 
 export { Commit } from "./internal/receipt.schema.ts"
@@ -73,7 +71,7 @@ export { Commit } from "./internal/receipt.schema.ts"
  * `commandId`; it is the kernel's `RequestId`, the key the kit already makes once per action a person takes.
  */
 export class Sent extends S.Opaque<Sent, { readonly brand: unique symbol }>()(
-  S.Struct({ commandId: RequestId }).annotate({
+  S.Struct({ commandId: RequestId.annotateKey({ description: "The id made once for this press" }) }).annotate({
     identifier: "@inventory/client/Model/Sent",
     description: "The command id made once per press."
   })
@@ -136,7 +134,12 @@ export type Prediction<Ev, Env> =
  * whom the web package builds the actor its command's middleware would provide (`context`).
  */
 export class PredictAt extends S.Opaque<PredictAt, { readonly brand: unique symbol }>()(
-  S.Struct({ now: S.DateTimeUtc, version: S.Finite, commandId: RequestId, member: S.Option(Member) }).annotate({
+  S.Struct({
+    now: S.DateTimeUtc.annotateKey({ description: "When the press was made" }),
+    version: S.Finite.annotateKey({ description: "The key's version before this predicted command" }),
+    commandId: RequestId.annotateKey({ description: "The id sent with this press" }),
+    member: S.Option(Member).annotateKey({ description: "The page member who supplies the prediction actor" })
+  }).annotate({
     identifier: "@inventory/client/Model/PredictAt",
     description: "The timestamp, version, command id and member for a press's prediction."
   })
@@ -312,7 +315,7 @@ interface Owed {
   readonly id: number
   readonly keys: Reactivity.KeysInput
   readonly receipt: Commit
-  readonly at: number
+  readonly at: DateTime.Utc
 }
 
 /** One press's change on the key it is about, until the server settles it. */
@@ -324,6 +327,7 @@ interface Pending<S> {
   readonly apply: (state: S | null) => S | null
   /** What the server committed for it, once it has answered: none before. */
   readonly committed: ReadonlyArray<Commit>
+  readonly eventSeq: O.Option<number>
 }
 
 /** One key as `Reactivity` files it: as text when it is a string, a number, a bigint or a boolean, else its hash. */
@@ -356,6 +360,9 @@ const concerns: {
 /** Numbers each receipt kept, so a read can say which it has answered with. */
 let receiptsKept = 0
 
+/** Its node lives until the registry clears its table, independently of any one command. */
+const commandRegistry = Atom.make(true).pipe(Atom.keepAlive)
+
 /**
  * The HTTP kit's atoms and a model's command, read, watch and predicted view, for the key of one model's client, run
  * on `apiRuntime`. A web package calls it once, at module level, with the client's key the app's layer provides
@@ -374,7 +381,7 @@ export const makeModelAtoms: {
   /** Keeps a command's receipt for the reads under `keys`, dropping those old enough for no read to wait on. */
   const keepReceipt = (
     registry: AtomRegistry.AtomRegistry,
-    kept: { readonly keys: Reactivity.KeysInput; readonly answer: unknown; readonly at: number }
+    kept: { readonly keys: Reactivity.KeysInput; readonly answer: unknown; readonly at: DateTime.Utc }
   ): void => {
     const { keys, answer, at } = kept
     if (!S.is(Committed)(answer)) return
@@ -384,7 +391,7 @@ export const makeModelAtoms: {
     })
     registry.update(owed, (now) =>
       A.appendAll(
-        A.filter(now, (one) => at - one.at < Duration.toMillis(keepUnwatched)),
+        A.filter(now, (one) => Duration.isLessThan(DateTime.distance(one.at, at), keepUnwatched)),
         receipts
       )
     )
@@ -414,13 +421,16 @@ export const makeModelAtoms: {
                 // The id is made here, once per press, outside what `send` sends again.
                 const sent = Sent.make({ commandId: newRequestId() })
                 // Shown at once: the screen changes the moment the person acts.
-                O.map(options.shows, (shows) => shows.put(registry, input, { sent, now }))
+                O.map(options.shows, (shows) => {
+                  registry.get(commandRegistry)
+                  shows.put(registry, input, { sent, now })
+                })
                 // Refused for want of a member, sent again as the page's member or not at all (`sentAsPageMember`).
                 return api
                   .send((c) => sentAsPageMember(self(c, input, sent)))
                   .pipe(
                     Effect.tap((answer) =>
-                      Effect.flatMap(Clock.currentTimeMillis, (at) =>
+                      Effect.flatMap(DateTime.now, (at) =>
                         Effect.sync(() =>
                           O.map(options.reactivityKeys, (keys) => {
                             keepReceipt(registry, { keys, answer, at })
@@ -430,7 +440,10 @@ export const makeModelAtoms: {
                       )
                     ),
                     Effect.onExit((exit) =>
-                      Effect.sync(() => O.map(options.shows, (shows) => shows.answered(registry, input, sent, exit)))
+                      Effect.sync(() => {
+                        if (!registry.getNodes().has(commandRegistry)) return
+                        O.map(options.shows, (shows) => shows.answered(registry, input, sent, exit))
+                      })
                     )
                   )
               }
@@ -500,7 +513,9 @@ export const makeModelAtoms: {
       })
     }
   )
-  const watched = <K, A, E>(self: (client: Client, key: K) => Stream.Stream<A, E>): ((key: K) => Watched<A, E>) =>
+  const watched = <K, A, E>(
+    self: (client: Client, key: K) => Stream.Stream<A, E, AtomRegistry.AtomRegistry>
+  ): ((key: K) => Watched<A, E>) =>
     perKey((key: K) =>
       watchOne((who) =>
         // Fresh, built for this read: without it the stream keeps the client the page's layer built, at the address
@@ -516,20 +531,32 @@ export const makeModelAtoms: {
     view: PredictedRead<Client, K, S, Ev, Env, E, E2>
   ): Predicting<K, S, Ev, Env, E> => {
     const base = watched(view.watch)
-    // Each command id the key's entries carry, with the entry's `seq`: how a press is known to be settled.
-    const seen = watched((c: Client, key: K) =>
-      Stream.scan(
-        Stream.map(view.events(c, key), readFrames.fromEvent),
-        () => HashMap.empty<string, number>(),
-        (made: HashMap.HashMap<string, number>, frame) =>
-          readFrames.schema.match(frame, {
-            Entry: ({ commandId, seq }) => HashMap.set(made, commandId, seq),
-            CaughtUp: () => made
-          })
-      )
-    )
     // The presses on their way, per key, in each registry: another page's are never here.
     const changes = perKey((_key: K) => Atom.make<ReadonlyArray<Pending<S>>>([]).pipe(Atom.keepAlive))
+    const seen = watched((c: Client, key: K) =>
+      view.events(c, key).pipe(
+        Stream.map(readFrameOf),
+        Stream.tap(
+          ReadFrame.match({
+            Entry: ({ commandId, seq }) =>
+              Effect.map(AtomRegistry.AtomRegistry, (registry) => {
+                const presses = changes(key)
+                if (!registry.getNodes().has(presses)) return
+                const pending = registry.get(presses)
+                if (!A.some(pending, (change) => change.commandId === commandId)) return
+                registry.set(
+                  presses,
+                  A.map(pending, (change) =>
+                    change.commandId === commandId ? { ...change, eventSeq: O.some(seq) } : change
+                  )
+                )
+              }),
+            CaughtUp: () => Effect.void
+          })
+        ),
+        Stream.as(undefined)
+      )
+    )
     const takeOff = (registry: AtomRegistry.AtomRegistry, key: K, commandIds: ReadonlyArray<string>): void =>
       registry.update(
         changes(key),
@@ -541,14 +568,12 @@ export const makeModelAtoms: {
     const live = perKey((key: K) =>
       Atom.readable((get): ReadonlyArray<Pending<S>> => {
         const snapshot = AsyncResult.value(get(base(key)))
-        const carried = AsyncResult.value(get(seen(key)))
+        get(seen(key))
         const member = get(memberKey)
         const position = O.flatMap(snapshot, (shown) => O.fromNullOr(shown.position))
         const settled = (change: Pending<S>): boolean =>
-          O.exists(
-            O.flatMap(carried, (made) => HashMap.get(made, change.commandId)),
-            (seq) => O.exists(snapshot, (shown) => shown.cursor >= seq)
-          ) || O.exists(position, (at) => A.some(change.committed, (commit) => Commit.coveredBy(commit, at)))
+          O.exists(change.eventSeq, (seq) => O.exists(snapshot, (shown) => shown.cursor >= seq)) ||
+          O.exists(position, (at) => A.some(change.committed, (commit) => Commit.coveredBy(commit, at)))
         const mine = A.filter(get(changes(key)), (change) => change.member === member)
         const [done, pending] = A.partition(mine, (change) =>
           settled(change) ? Result.succeed(change) : Result.fail(change)
@@ -594,7 +619,7 @@ export const makeModelAtoms: {
     const putOn = (
       registry: AtomRegistry.AtomRegistry,
       key: K,
-      made: (snapshot: Snapshot<S>, version: number) => O.Option<Omit<Pending<S>, "member" | "committed">>
+      made: (snapshot: Snapshot<S>, version: number) => O.Option<Omit<Pending<S>, "member" | "committed" | "eventSeq">>
     ): void => {
       // Only a key the screen holds is read: reading one it does not would open its watch for nothing.
       if (!registry.getNodes().has(shown(key))) return
@@ -603,7 +628,10 @@ export const makeModelAtoms: {
           made(snapshot, snapshot.cursor + A.reduce(registry.get(live(key)), 0, (sum, change) => sum + change.events))
         ),
         (change) =>
-          registry.update(changes(key), A.append({ ...change, member: registry.get(memberKey), committed: [] }))
+          registry.update(
+            changes(key),
+            A.append({ ...change, member: registry.get(memberKey), committed: [], eventSeq: O.none() })
+          )
       )
     }
     const answeredOf =
@@ -696,7 +724,9 @@ export const liveReadMayPass = (error: unknown): boolean =>
  * the watch it followed, which closes it, and opens none: it shows nothing (waiting) until the page's member changes
  * or the key is refreshed, so no watch is opened again for the person the page is leaving.
  */
-const watchOne = <A, E, R>(open: (who: O.Option<Member>) => Stream.Stream<A, E, R>): Watched<A, E> => {
+const watchOne = <A, E, R>(
+  open: (who: O.Option<Member>) => Stream.Stream<A, E, R | AtomRegistry.AtomRegistry>
+): Watched<A, E> => {
   // Each member's watch, and what opens it again after a failure that may pass, made with it.
   const perMember = MutableHashMap.empty<string, { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> }>()
   // How each screen that shows this key now is told that `forgetReads` let go of its watch.

@@ -540,14 +540,16 @@ const Met = S.TaggedUnion({
 }).annotate({ description: "What a request met before any handler answered it." })
 type Met = typeof Met.Type
 
+/** Whether an HTTP response status can pass on a later attempt. */
+export const statusMayPass = (status: number): boolean => status === 429 || status >= 500
+
 /** What to say and whether to retry. A lost live read reconnects through its own atom. */
 const metDecision = Met.match({
   Unreached: () => ({ words: unreached, retry: true }),
   LiveReadLost: () => ({ words: unreached, retry: false }),
   Answered: ({ status }) => {
-    if (status === 429) return { words: tooMany, retry: true }
-    if (status >= 500) return { words: ourSide, retry: true }
-    return { words: unreadable, retry: false }
+    const retry = statusMayPass(status)
+    return { words: status === 429 ? tooMany : retry ? ourSide : unreadable, retry }
   },
   Unreadable: () => ({ words: unreadable, retry: false })
 })

@@ -14,10 +14,12 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
@@ -32,6 +34,7 @@ import * as TestClock from "effect/testing/TestClock"
 import type * as Aggregate from "@alchemy.run/domain/Aggregate"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import * as Read from "@alchemy.run/domain/Read"
+import { vi } from "vitest"
 
 import { provideMember } from "@inventory/client/MemberAtoms"
 import type { Frame, Snapshot } from "@inventory/client/Model"
@@ -356,9 +359,25 @@ it.effect(
       return [O.map(AsyncResult.value(result), (snapshot) => snapshot.state), result.waiting]
     }
     yield* Queue.offer(snapshots, { state: 0, cursor: 0, position: null })
-    yield* Queue.offer(entries, Read.CaughtUp.make({ cursor: 0 }))
+    yield* Queue.offerAll(
+      entries,
+      A.map(A.range(1, 1_000), (seq) => ({ envelope: { commandId: `other-${seq}`, seq } }))
+    )
+    yield* Queue.offer(entries, Read.CaughtUp.make({ cursor: 1_000 }))
     yield* settle
     expect(seen()).toEqual([O.some(0), false])
+    const largestHistory = () =>
+      A.reduce(A.fromIterable(registry.getNodes().values()), 0, (size, node) =>
+        node
+          .valueOption()
+          .pipe(
+            O.filter(AsyncResult.isAsyncResult),
+            O.flatMap(AsyncResult.value),
+            O.filter(HashMap.isHashMap),
+            O.match({ onNone: () => size, onSome: (history) => Math.max(size, HashMap.size(history)) })
+          )
+      )
+    expect(largestHistory()).toBe(0)
     registry.set(press, 1)
     registry.set(press, 2)
     const [first, second] = registry.get(pending)
@@ -372,6 +391,7 @@ it.effect(
     yield* settle
     expect(seen()).toEqual([O.some(12), true])
     expect(registry.get(pending)).toEqual([first, second])
+    expect(largestHistory()).toBeLessThanOrEqual(2)
     yield* Queue.offer(snapshots, { state: 1, cursor: 1, position: null })
     registry.refresh(shown)
     yield* settle
@@ -386,6 +406,58 @@ it.effect(
     yield* settle
     expect(seen()).toEqual([O.some(12), false])
     expect(registry.get(pending)).toEqual([])
+    expect(largestHistory()).toBe(0)
+  })
+)
+
+describe.each([false, true])("interrupting a prediction with registry disposal set to %s", (close) => {
+  it.effect(
+    "finalizes the send with an interrupt and writes only to a live registry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const { host } = yield* heldBack
+      const registry = yield* danasPage(host)
+      const finished = yield* Deferred.make<Exit.Exit<unknown, unknown>>()
+      const counter = CounterIds.predicted
+      const view = counting.predicted({
+        watch: () => Stream.succeed({ state: 0, cursor: 0, position: null }),
+        events: () => Stream.never,
+        fold: (_key: CounterId, state, _event, _envelope) => state
+      })
+      const press = counting.command<number>()(
+        () =>
+          Effect.withFiber((fiber) => {
+            fiber.addObserver((exit) => Deferred.doneUnsafe(finished, Effect.succeed(exit)))
+            return Effect.never
+          }),
+        { reactivityKeys: O.none(), shows: O.some(view.byHand({ key: () => counter, apply: (_, input) => input })) }
+      )
+      const pending = view.pending(counter)
+      registry.mount(view.shown(counter))
+      registry.mount(pending)
+      const unmount = registry.mount(press)
+      yield* settle
+      registry.set(press, 1)
+      yield* settle
+      expect(registry.get(pending)).toHaveLength(1)
+
+      const update = vi.spyOn(registry, "update")
+      if (close) registry.dispose()
+      else unmount()
+      const exit = yield* Deferred.await(finished)
+      expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true)
+      if (close) expect(update).not.toHaveBeenCalled()
+      else expect(registry.get(pending)).toEqual([])
+    })
+  )
+})
+
+it.effect(
+  "starts the counter and view at zero and requires a total when decoding",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    expect(Counter.definition.initial.total).toBe(0)
+    expect(CounterTotal.definition.initial).toEqual({ total: 0 })
+    const omitted = yield* Effect.exit(S.decodeUnknownEffect(Counter.definition.state)({}))
+    expect(Exit.isFailure(omitted)).toBe(true)
   })
 )
 

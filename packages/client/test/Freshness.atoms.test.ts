@@ -51,6 +51,28 @@ const world = Effect.gen(function* () {
 })
 
 describe("a return to a screen", () => {
+  it.effect(
+    "shows a fresh cached answer after eviction without asking again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // AtomRegistry's 50 ms idle sweep and Atom.swr use the library's clock.
+      yield* libraryClockFaked
+      const t = yield* world
+      t.leave()
+      yield* libraryTimePasses("200 millis")
+      expect(t.registry.getNodes().has(t.rows)).toBe(false)
+
+      t.registry.mount(t.rows)
+      const seen = () => {
+        const result = t.registry.get(t.rows)
+        return [AsyncResult.value(result), result.waiting]
+      }
+      expect(seen()).toEqual([O.some("old rows"), false])
+      yield* settle
+      expect(seen()).toEqual([O.some("old rows"), false])
+      expect(t.reads()).toBe(1)
+    })
+  )
+
   it.effect("shows the rows it had at once, marked waiting, then the fresh ones just before five minutes", () =>
     Effect.gen(function* () {
       yield* libraryClockFaked

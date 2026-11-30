@@ -27,6 +27,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { onTestFinished } from "vitest"
+
 import { makeApiAtoms } from "@inventory/client/Api"
 import {
   NotSentElsewhere,
@@ -143,6 +145,7 @@ describe("state that is one member's", () => {
     const who = Atom.make(dana).pipe(Atom.keepAlive)
     const typed = keptOfMember(() => "")
     const registry = AtomRegistry.make({ initialValues: [provideMember(who)] })
+    onTestFinished(() => registry.dispose())
     // Written before anything reads it, as a press on a screen that is not drawn writes it.
     registry.set(typed, "hex bolt")
     // The same member, as a session asked again answers: a new object that says the same.
@@ -161,6 +164,7 @@ describe("state of a screen that is not drawn for a moment", () => {
     const who = Atom.make(dana).pipe(Atom.keepAlive)
     const typed = ofMember(() => "")
     const registry = AtomRegistry.make({ initialValues: [provideMember(who)], defaultIdleTTL: 400 })
+    onTestFinished(() => registry.dispose())
     registry.set(typed, "hex bolt")
     // Nobody is known for a moment, and then the same member: nothing reads the state meanwhile.
     registry.set(who, O.none())
@@ -176,7 +180,10 @@ describe("state kept for the page", () => {
     Effect.gen(function* () {
       const who = Atom.make(dana).pipe(Atom.keepAlive)
       const typed = keptOfMember(() => "")
-      const registry = AtomRegistry.make({ initialValues: [provideMember(who)] })
+      const registry = yield* Effect.acquireRelease(
+        Effect.sync(() => AtomRegistry.make({ initialValues: [provideMember(who)] })),
+        (registry) => Effect.sync(() => registry.dispose())
+      )
       registry.set(typed, "hex bolt")
       const held = () =>
         A.some(A.fromIterable(registry.getNodes().values()), (node) =>

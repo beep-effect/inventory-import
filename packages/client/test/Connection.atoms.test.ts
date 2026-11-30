@@ -79,12 +79,6 @@ const world = Effect.gen(function* () {
   const stop = registry.mount(
     askedAgainWhenBack({ mayPass: isTransient, read: rows, askAgain: (at) => rows.askAgain(at, O.none()) })
   )
-  yield* Effect.addFinalizer(() =>
-    Effect.sync(() => {
-      stop()
-      registry.dispose()
-    })
-  )
   const read = () => registry.get(rows)
   const down = Effect.fail(HttpApiError.InternalServerErrorProblem.make({}))
   return { registry, rows, read, server, stop, down }
@@ -196,17 +190,21 @@ describe("a read that could not be made", () => {
       t.rows.askAgain(t.registry, O.none())
       yield* settle
       const failed = t.server.current.times
-      serverAnswered(503)
+      serverAnswered(500)
       serverAnswered(429)
       yield* settle
       expect(t.server.current.times).toBe(failed)
+      serverAnswered(499)
+      yield* settle
+      const afterAnswer = t.server.current.times
+      expect(afterAnswer).toBeGreaterThan(failed)
       t.registry.mount(t.rows)
       t.stop()
       yield* settle
       serverAnswered(200)
       window.dispatchEvent(new Event("online"))
       yield* settle
-      expect(t.server.current.times).toBe(failed)
+      expect(t.server.current.times).toBe(afterAnswer)
     })
   )
 })
@@ -403,7 +401,6 @@ it.effect(
       client.total(key)
     )
     const registry = yield* registryOnTestClock({ api: Layer.empty, initialValues: [], idleTTL: O.none() })
-    yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
     registry.mount(query)
     registry.mount(total("open"))
     const leave = registry.mount(left)

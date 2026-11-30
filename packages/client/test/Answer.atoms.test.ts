@@ -13,15 +13,25 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { answerOf, makeApiAtoms } from "@inventory/client/Api"
 
 import { registryOnTestClock, settle } from "./TestWorld.fixture"
 
-type Facets = { readonly categories: ReadonlyArray<string> }
+class Facets extends S.Opaque<Facets, { readonly brand: unique symbol }>()(
+  S.Struct({ categories: S.Array(S.String).annotateKey({ description: "Categories in the current items" }) }).annotate({
+    description: "The facets returned by the fake item server"
+  })
+) {}
+
+it("generates valid facet responses", () => {
+  new TestSchema.Asserts(Facets).arbitrary().verifyGeneration()
+})
 
 interface ServerShape {
   /** The facets of the items, as the server answers them. */
@@ -51,7 +61,7 @@ describe("what is built from a read's answer", () => {
       const layer = Layer.sync(Server, () => {
         const facets: ServerShape["facets"] = Effect.sync(() => {
           asked++
-          return { categories: [...categories] }
+          return Facets.make({ categories: [...categories] })
         })
         return Server.of({ facets })
       })

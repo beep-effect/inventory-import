@@ -211,8 +211,28 @@ it.effect(
         keep: "unwatched"
       }
     )
+    const exactReceived: Array<ReadonlyArray<Commit>> = []
+    const exact = counting.queried(
+      (client, _get, atLeast) => {
+        exactReceived.push(atLeast)
+        return client.CounterRow({ counterId: counter }, { atLeast })
+      },
+      { reactivityKeys: ["counters:c-behind"], keep: "page" }
+    )
+    const otherId = counting.queried(
+      (client, _get, atLeast) => client.CounterRow({ counterId: counter }, { atLeast }),
+      { reactivityKeys: ["counters:c-other"], keep: "page" }
+    )
     registry.mount(matching.back)
     registry.mount(unrelated)
+    registry.mount(exact)
+    registry.mount(otherId)
+    const otherTotal = yield* answer(registry, otherId)
+    expect(otherTotal).toBe(0)
+    expect(otherId.receiptsOf(registry)).toEqual([])
+    expect(exactReceived).toEqual([sent.commits])
+    expect(registry.get(exact).waiting).toBe(true)
+    expect(AsyncResult.value(registry.get(exact))).toEqual(O.none())
     const stale = yield* answer(registry, unrelated)
     expect(stale).toBe(0)
     expect(unrelated.receiptsOf(registry)).toEqual([])
@@ -225,7 +245,10 @@ it.effect(
     yield* TestClock.adjust("100 millis")
     const fresh = yield* answer(registry, matching)
     expect(fresh).toBe(1)
+    const exactTotal = yield* answer(registry, exact)
+    expect(exactTotal).toBe(1)
     yield* settle
+    expect(exact.receiptsOf(registry)).toEqual([])
     expect(received).toEqual([sent.commits, sent.commits])
     expect(matching.receiptsOf(registry)).toEqual([])
   })
@@ -259,13 +282,15 @@ it.effect(
     registry.mount(row)
     yield* answer(registry, row)
     registry.set(bump, { counterId: counter, by: 1 })
-    yield* answer(registry, bump)
+    const first = yield* answer(registry, bump)
     yield* answer(registry, row)
     yield* settle
     expect(acknowledgmentSizes()).toEqual([1])
     expect(received).toEqual([])
 
-    yield* TestClock.adjust("5 minutes")
+    yield* TestClock.adjust("299999 millis")
+    expect(queried.receiptsOf(registry)).toEqual(first.commits)
+    yield* TestClock.adjust("1 millis")
     registry.set(bump, { counterId: counter, by: 1 })
     const second = yield* answer(registry, bump)
     yield* answer(registry, row)

@@ -1,9 +1,10 @@
-import { it } from "@effect/vitest"
+import { expect, it } from "@effect/vitest"
+import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { PredictAt, Sent } from "@inventory/client/Model"
 
-import { readFrames } from "../src/internal/readFrame.schema.ts"
+import { ReadFrame } from "../src/internal/readFrame.schema.ts"
 
 it("generates valid press and prediction metadata", () => {
   new TestSchema.Asserts(Sent).arbitrary().verifyGeneration()
@@ -11,7 +12,19 @@ it("generates valid press and prediction metadata", () => {
 })
 
 it("generates valid entry and caught-up read frames", () => {
-  new TestSchema.Asserts(readFrames.schema).arbitrary().verifyGeneration()
-  new TestSchema.Asserts(readFrames.schema.cases.Entry).arbitrary().verifyGeneration()
-  new TestSchema.Asserts(readFrames.schema.cases.CaughtUp).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(ReadFrame).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(ReadFrame.cases.Entry).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(ReadFrame.cases.CaughtUp).arbitrary().verifyGeneration()
+})
+
+it("describes command and prediction metadata where the fields are used", () => {
+  expect(S.resolveAnnotationsKey(Sent.fields.commandId)?.description).toBe("The id made once for this press")
+  expect(S.resolveAnnotationsKey(PredictAt.fields.now)?.description).toBe("When the press was made")
+  expect(S.resolveAnnotationsKey(PredictAt.fields.version)?.description).toBe(
+    "The key's version before this predicted command"
+  )
+  expect(S.resolveAnnotationsKey(PredictAt.fields.commandId)?.description).toBe("The id sent with this press")
+  expect(S.resolveAnnotationsKey(PredictAt.fields.member)?.description).toBe(
+    "The page member who supplies the prediction actor"
+  )
 })

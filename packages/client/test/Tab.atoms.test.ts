@@ -26,6 +26,7 @@ import { installPageRuntime, pageRuntime } from "@inventory/client/PageRuntime"
 import { lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
 
 import { settle } from "./TestWorld.fixture"
+import { assertedValue } from "./support"
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -49,7 +50,16 @@ describe.each([
     vi.stubGlobal("navigator", {})
     const registry = AtomRegistry.make()
     onTestFinished(() => registry.dispose())
-    expect(O.isSome(registry.get(thisTab))).toBe(true)
+    const other = AtomRegistry.make()
+    onTestFinished(() => other.dispose())
+    const id = assertedValue(registry.get(thisTab))
+    const otherId = assertedValue(other.get(thisTab))
+    const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+    expect(id).toMatch(uuidV4)
+    expect(otherId).toMatch(uuidV4)
+    expect(otherId).not.toBe(id)
+    expect(registry.get(thisTab)).toEqual(O.some(id))
+    expect(other.get(thisTab)).toEqual(O.some(otherId))
   })
 })
 

@@ -12,12 +12,11 @@ import * as Effect from "effect/Effect"
 import type * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import type * as ManagedRuntime from "effect/ManagedRuntime"
-import * as Schedule from "effect/Schedule"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { RequestId } from "@inventory/kernel/Ids"
 
-import { isTransient } from "./SayError.rules.ts"
+import { writeRetry } from "./internal/writeRetry.ts"
 
 /** Runs one program against the API as a Promise, for what runs outside an atom; a typed API error rejects as itself. */
 export type Call<Client> = <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Promise<A>
@@ -46,16 +45,7 @@ export const makeApi: {
   const call: Call<Client> = (use) => runtime.runPromise(run(use))
   return {
     call,
-    callWrite: (use) =>
-      call((client) =>
-        use(client).pipe(
-          Effect.retry({
-            schedule: Schedule.exponential("400 millis").pipe(Schedule.jittered),
-            times: 2,
-            while: isTransient
-          })
-        )
-      ),
+    callWrite: (use) => call((client) => use(client).pipe(Effect.retry(writeRetry))),
     fork: (use) => runtime.runFork(run(use))
   }
 })

@@ -18,6 +18,7 @@ import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -63,6 +64,12 @@ class Edit extends S.Opaque<Edit, { readonly brand: unique symbol }>()(
 
 class Refused extends S.TaggedError<Refused, { readonly brand: unique symbol }>()("Refused", { reason: S.String }) {}
 
+it("generates valid items, edits and refusals", () => {
+  new TestSchema.Asserts(Item).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(Edit).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(Refused).arbitrary().verifyGeneration()
+})
+
 const toast = vi.hoisted(() =>
   vi.fn<
     (
@@ -101,7 +108,13 @@ const memberOf = (organization: string) =>
     })
   )
 
-const worldStart = { idleTTL: O.none<number>(), readAgainAfterRefusal: false, handlesRefusal: true }
+const worldStart = {
+  idleTTL: O.none<number>(),
+  readAgainAfterRefusal: false,
+  handlesRefusal: true,
+  trackSettled: false
+}
+const dependentKeys = ["editor:dependent"] as const
 /** One item on screen and the write that edits it, in a registry on the test's clock. */
 interface World {
   readonly registry: AtomRegistry.AtomRegistry
@@ -124,7 +137,10 @@ interface World {
   /** The reads the server answered. */
   readonly reads: () => number
   /** The item as the server holds it. */
-  readonly stored: () => Item
+  readonly stored: (organization: string) => Item
+  readonly dependent: Atom.Atom<AsyncResult.AsyncResult<string, never>>
+  readonly dependentReads: () => number
+  readonly setDependent: (answer: string) => void
   readonly holdRead: (answer: Deferred.Deferred<Item>) => void
   readonly retried: ReadonlyArray<Edit>
 }
@@ -132,7 +148,14 @@ const world = Effect.fnUntraced(function* (
   overrides: Partial<typeof worldStart>
 ): Effect.fn.Return<World, never, Scope.Scope> {
   const options = { ...worldStart, ...overrides }
-  let item = Item.make({ name: "Bolt", unit: "each" })
+  let organization = "org_prairie"
+  const items = MutableHashMap.fromIterable([
+    ["org_prairie", Item.make({ name: "Bolt", unit: "each" })],
+    ["org_lakeside", Item.make({ name: "Washer", unit: "bag" })]
+  ])
+  const stored = (at: string) => assertedValue(MutableHashMap.get(items, at))
+  let dependentAnswer = "before"
+  let dependentReads = 0
   let reads = 0
   let heldRead = O.none<Deferred.Deferred<Item>>()
   const retried: Array<Edit> = []
@@ -142,15 +165,16 @@ const world = Effect.fnUntraced(function* (
   const layer = Layer.sync(Server, () => {
     const read: ServerShape["read"] = Effect.suspend(() => {
       reads++
+      const sender = organization
       const answer = heldRead
       heldRead = O.none()
       return O.match(answer, {
-        onNone: () => Effect.succeed(item),
+        onNone: () => Effect.succeed(stored(sender)),
         onSome: (answer) =>
           Deferred.await(answer).pipe(
             Effect.tap((answer) =>
               Effect.sync(() => {
-                item = answer
+                MutableHashMap.set(items, sender, answer)
               })
             ),
             Effect.ensuring(
@@ -162,18 +186,28 @@ const world = Effect.fnUntraced(function* (
       })
     })
     const edit: ServerShape["edit"] = Effect.fnUntraced(function* (edit: Edit): Effect.fn.Return<Item, Refused> {
+      const target = organization
       const answer = Deferred.makeUnsafe<void, Refused>()
       answers.push(answer)
       yield* Deferred.await(answer)
-      item = Item.applyEdit(item, edit)
-      return item
+      const saved = Item.applyEdit(stored(target), edit)
+      MutableHashMap.set(items, target, saved)
+      return saved
     })
     return Server.of({ read, edit })
   })
   const api = makeApiAtoms(Server)
   const itemShown = shown(api.query((server) => server.read, { keep: "unwatched", reactivityKeys: O.none() }))
+  const dependent = api.query(
+    () =>
+      Effect.sync(() => {
+        dependentReads++
+        return dependentAnswer
+      }),
+    { keep: "unwatched", reactivityKeys: O.some(dependentKeys) }
+  )
   const edit = optimisticWrite({
-    settled: O.none(),
+    settled: options.trackSettled ? O.some(dependentKeys) : O.none(),
     send: (input: Edit) =>
       api
         .send((server) => server.edit(input))
@@ -224,7 +258,10 @@ const world = Effect.fnUntraced(function* (
     return { waiting: result.waiting, tag: result._tag }
   }
   /** The person switches to another organization: the session now acts for it. */
-  const switchTo = (next: string) => registry.set(signedIn, memberOf(next))
+  const switchTo = (next: string): void => {
+    organization = next
+    registry.set(signedIn, memberOf(next))
+  }
   return {
     registry,
     source: itemShown.source,
@@ -237,7 +274,12 @@ const world = Effect.fnUntraced(function* (
     write,
     switchTo,
     reads: () => reads,
-    stored: () => item,
+    stored,
+    dependent,
+    dependentReads: () => dependentReads,
+    setDependent: (answer) => {
+      dependentAnswer = answer
+    },
     holdRead: (answer) => {
       heldRead = O.some(answer)
     },
@@ -246,6 +288,36 @@ const world = Effect.fnUntraced(function* (
 })
 
 describe("two optimistic edits in flight", () => {
+  it.effect(
+    "refreshes a settled dependent once after both saves and reconciliation",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* world({ trackSettled: true })
+      t.registry.mount(t.dependent)
+      yield* settle
+      const dependent = () => AsyncResult.value(t.registry.get(t.dependent))
+      expect(dependent()).toEqual(O.some("before"))
+      t.setDependent("after")
+      t.press(Edit.make({ name: O.some("Hex bolt") }))
+      t.press(Edit.make({ unit: O.some("box") }))
+      yield* settle
+      yield* t.answer(0)
+      yield* settle
+      expect([dependent(), t.dependentReads()]).toEqual([O.some("before"), 1])
+
+      const refreshed = yield* Deferred.make<Item>()
+      t.holdRead(refreshed)
+      yield* t.answer(1)
+      yield* settle
+      expect(t.reads()).toBe(2)
+      expect([dependent(), t.dependentReads()]).toEqual([O.some("before"), 1])
+
+      yield* Deferred.succeed(refreshed, t.stored("org_prairie"))
+      yield* settle
+      expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "box" }, waiting: false })
+      expect([dependent(), t.dependentReads()]).toEqual([O.some("after"), 2])
+    })
+  )
+
   it.effect("shows both at once and ends with both, read again once", () =>
     Effect.gen(function* () {
       const t = yield* world({})
@@ -260,7 +332,7 @@ describe("two optimistic edits in flight", () => {
       yield* t.answer(0)
       yield* settle
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "box" }, waiting: false })
-      expect(t.stored()).toEqual({ name: "Hex bolt", unit: "box" })
+      expect(t.stored("org_prairie")).toEqual({ name: "Hex bolt", unit: "box" })
       // The first read, and one read after the last answer.
       expect(t.reads()).toBe(2)
       // The write itself has settled: the button that pressed it is free again.
@@ -322,7 +394,7 @@ describe("an optimistic edit whose row leaves the screen", () => {
       yield* libraryTimePasses("80 millis")
       yield* t.answer(0)
       yield* settle
-      expect(t.stored()).toEqual({ name: "Hex bolt", unit: "each" })
+      expect(t.stored("org_prairie")).toEqual({ name: "Hex bolt", unit: "each" })
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "each" }, waiting: false })
       expect(t.reads()).toBe(2)
       // A later edit of the same item still settles: the first left nothing counted in flight.
@@ -350,11 +422,10 @@ describe("an optimistic edit that answers after the person switched organization
       expect(t.reads()).toBe(2)
       yield* t.answer(0)
       yield* settle
-      // The save landed, for the organization it was pressed in.
-      expect(t.stored()).toEqual({ name: "Hex bolt", unit: "each" })
-      // Nothing was asked again with the new session, for either organization, and nothing is left on its way.
+      expect(t.stored("org_prairie")).toEqual({ name: "Hex bolt", unit: "each" })
+      expect(t.stored("org_lakeside")).toEqual({ name: "Washer", unit: "bag" })
       expect(t.reads()).toBe(2)
-      expect(t.seen().waiting).toBe(false)
+      expect(t.seen()).toEqual({ item: { name: "Washer", unit: "bag" }, waiting: false })
     })
   )
 
@@ -376,7 +447,9 @@ describe("an optimistic edit that answers after the person switched organization
       yield* t.answer(0)
       yield* settle
       expect(t.reads()).toBe(3)
-      expect(t.seen().waiting).toBe(false)
+      expect(t.stored("org_prairie")).toEqual({ name: "Hex bolt", unit: "each" })
+      expect(t.stored("org_lakeside")).toEqual({ name: "Washer", unit: "box" })
+      expect(t.seen()).toEqual({ item: { name: "Washer", unit: "box" }, waiting: false })
     })
   )
 })
@@ -454,7 +527,7 @@ it.effect(
     expect(t.finalized).toEqual(["send"])
     yield* t.answer(0)
     yield* settle
-    expect(t.stored().name).toBe("Bolt")
+    expect(t.stored("org_prairie").name).toBe("Bolt")
     expect(set).not.toHaveBeenCalled()
     expect(update).not.toHaveBeenCalled()
   })

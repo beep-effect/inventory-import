@@ -8,12 +8,17 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
+import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
+import * as References from "effect/References"
 import type * as Scope from "effect/Scope"
 
 import { afterEach, vi } from "vitest"
 
 import { early, forgetEarly, takeEarly } from "@inventory/client/Early"
+import { installPageRuntime, pageRuntime } from "@inventory/client/PageRuntime"
 
 import { heldFetch, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
@@ -69,7 +74,60 @@ describe("an early GET", () => {
       expect(takeEarly("/early/interrupted")).toEqual(O.none())
     })
   )
+  it.effect(
+    "logs a discarded transport failure at Debug and stays quiet for an interrupted fetch",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const logs: Array<unknown> = []
+      const previous = pageRuntime()
+      const runtime = ManagedRuntime.make(
+        Layer.mergeAll(
+          Logger.layer([
+            Logger.make(({ logLevel, message }) => {
+              logs.push({ logLevel, message })
+            })
+          ]),
+          Layer.succeed(References.MinimumLogLevel, "Debug")
+        )
+      )
+      installPageRuntime(runtime)
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => installPageRuntime(previous)).pipe(Effect.andThen(runtime.disposeEffect))
+      )
+      vi.stubGlobal("location", { href: "http://localhost/" })
+      vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof globalThis.fetch>().mockRejectedValue(new TypeError("private request details"))
+      )
+      early("/early/failed")
+      yield* settle
+      forgetEarly()
+      yield* settle
+      const expected = [{ logLevel: "Debug", message: ["Discarded a failed early request", "TransportError"] }]
+      expect(logs).toEqual(expected)
+      vi.unstubAllGlobals()
+
+      const { started } = yield* heldFetch
+      early("/early/still-pending")
+      const signal = yield* started
+      forgetEarly()
+      yield* settle
+      expect(signal.aborted).toBe(true)
+      expect(logs).toEqual(expected)
+    })
+  )
 })
+
+const readChunk = (
+  body: ReadableStream<Uint8Array>
+): Effect.Effect<ReadableStreamReadResult<Uint8Array>, Cause.UnknownError> =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => body.getReader()),
+    (reader) => Effect.tryPromise({ try: () => reader.read(), catch: (cause) => new Cause.UnknownError(cause) }),
+    (reader) =>
+      Effect.tryPromise({ try: () => reader.cancel(), catch: (cause) => new Cause.UnknownError(cause) }).pipe(
+        Effect.ensuring(Effect.sync(() => reader.releaseLock()))
+      )
+  )
 
 it.effect(
   "cancels a forgotten streaming body and leaves a claimed one readable",
@@ -95,12 +153,21 @@ it.effect(
     expect(canceled).toHaveBeenCalledOnce()
     expect(abandoned.bodyUsed).toBe(true)
     expect(response.bodyUsed).toBe(false)
-    const reader = assertedValue(O.fromNullishOr(response.body)).getReader()
-    const chunk = yield* Effect.tryPromise({
-      try: () => reader.read(),
-      catch: (cause) => new Cause.UnknownError(cause)
-    })
+    const body = assertedValue(O.fromNullishOr(response.body))
+    const chunk = yield* readChunk(body)
     expect(new TextDecoder().decode(chunk.value)).toBe("claimed")
-    yield* Effect.tryPromise({ try: () => reader.cancel(), catch: (cause) => new Cause.UnknownError(cause) })
+    expect(body.locked).toBe(false)
+  })
+)
+
+it.effect(
+  "releases the reader lock when both reading and cancellation fail",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadableStreamReadResult<Uint8Array>> {
+    const body = new ReadableStream<Uint8Array>({
+      start: (controller) => controller.error(new Error("stream failed"))
+    })
+    const error = yield* readChunk(body).pipe(Effect.flip)
+    expect(Cause.isUnknownError(error)).toBe(true)
+    expect(body.locked).toBe(false)
   })
 )

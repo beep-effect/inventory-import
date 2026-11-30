@@ -158,11 +158,22 @@ describe("saying a failure", () => {
       down: "Down."
     } as const
     installTroubleSentences(modelSentences)
+    onTestFinished(() => installTroubleSentences({}))
     A.forEach(R.toEntries(modelSentences), ([kind, sentence]) => {
       expect(sayError(AiUnavailable.make({ kind, reason: "provider said 503 {}" }), { fields: {} }).sentence).toBe(
         sentence
       )
     })
+  })
+  it.each([
+    [{ down: "Down." }, "Down."],
+    [{ busy: "Busy." }, "The model is not answering right now. Try again later."]
+  ] as const)("uses the fallback for an unknown model failure kind with %j", (sentences, expected) => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    installTroubleSentences(sentences)
+    onTestFinished(() => installTroubleSentences({}))
+    const error = AiUnavailable.make({ kind: "future_kind", reason: "Provider returned 503 at its private address" })
+    expect(sayError(error, { fields: {} }).sentence).toBe(expected)
   })
 })
 
@@ -367,7 +378,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
       const moved = yield* Effect.flip(fileBytes(gone))
       expect(S.is(FileMoved)(moved)).toBe(true)
       const bytes = yield* fileBytes(new File(["SKU\n"], "items.csv"))
-      expect(bytes.byteLength).toBe(4)
+      expect(new TextDecoder().decode(bytes)).toBe("SKU\n")
     })
   )
 

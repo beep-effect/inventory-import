@@ -13,7 +13,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
-import type * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientError from "effect/http/HttpClientError"
 
 import { request } from "./Http.runtime.ts"
 import { pageRuntime } from "./PageRuntime.browser.ts"
@@ -45,7 +45,16 @@ const discard = (response: Started["response"]): Effect.Effect<void> =>
                 Effect.catch((error) => Effect.logDebug("Could not cancel the early response body", error))
               )
           })
-        : Effect.void
+        : Cause.hasInterruptsOnly(exit.cause)
+          ? Effect.void
+          : Effect.logDebug(
+              "Discarded a failed early request",
+              O.match(Cause.findErrorOption(exit.cause), {
+                onNone: () => "Defect",
+                onSome: (error) =>
+                  error.reason instanceof HttpClientError.TransportError ? "TransportError" : "HttpClientError"
+              })
+            )
     )
   )
 

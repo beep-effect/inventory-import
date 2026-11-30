@@ -6,7 +6,7 @@
 
 import * as S from "effect/Schema"
 
-const ReadFrame = S.TaggedUnion({
+export const ReadFrame = S.TaggedUnion({
   Entry: { commandId: S.String, seq: S.Finite },
   CaughtUp: {}
 }).annotate({
@@ -14,14 +14,32 @@ const ReadFrame = S.TaggedUnion({
   description: "The entries and caught-up marker read from a model's event stream."
 })
 
+export type ReadFrame = typeof ReadFrame.Type
+
+/** The cases of a read frame and their encoded forms. */
+export declare namespace ReadFrame {
+  export type Entry = Extract<ReadFrame, { readonly _tag: "Entry" }>
+  export namespace Entry {
+    export interface Encoded {
+      readonly _tag: "Entry"
+      readonly commandId: string
+      readonly seq: number
+    }
+  }
+  export type CaughtUp = Extract<ReadFrame, { readonly _tag: "CaughtUp" }>
+  export namespace CaughtUp {
+    export interface Encoded {
+      readonly _tag: "CaughtUp"
+    }
+  }
+  export type Encoded = Entry.Encoded | CaughtUp.Encoded
+}
+
 /** What the client needs from the library's event stream. */
 export type Frame =
   | { readonly envelope: { readonly commandId: string; readonly seq: number } }
   | { readonly _tag: "CaughtUp" }
 
-/** The client's frame schema and the projection from the library's event format. */
-export const readFrames = {
-  schema: ReadFrame,
-  fromEvent: (frame: Frame) =>
-    "envelope" in frame ? ReadFrame.cases.Entry.make(frame.envelope) : ReadFrame.cases.CaughtUp.make({})
-}
+/** Projects the library's event into the fields used by the prediction fold. */
+export const readFrameOf = (frame: Frame): ReadFrame =>
+  "envelope" in frame ? ReadFrame.cases.Entry.make(frame.envelope) : ReadFrame.cases.CaughtUp.make({})
