@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/identity/src/index.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/identity/src/index.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Barrel re-exports for `@beep/identity`.
  *
@@ -16,20 +16,21 @@
  * @since 0.0.0
  */
 /**
- * CURIE expansion, contraction, and schema codecs for identity vocabularies.
+ * The identity authority, the IRI root of every declared internal namespace.
  *
- * **Example** (Expand CURIE to IRI)
+ * **Example** (Read the identity authority)
  *
  * ```ts
- * import { expand } from "@beep/identity/Curie"
+ * import { IdentityAuthority } from "@beep/identity/Authority"
  *
- * console.log(expand("skos:prefLabel"))
+ * console.log(IdentityAuthority)
  * ```
  *
- * @category codecs
+ * @category constants
  * @since 0.0.0
  */
-export * from "./Curie.ts";
+export * from "./Authority.ts";
+export * from "./Defect.ts";
 /**
  * Discrete fiber families with schema-validated section metadata.
  *
@@ -87,6 +88,22 @@ export * from "./Id.ts";
  */
 export * from "./IdentityRegistry.ts";
 /**
+ * RFC 3987 IRI, IRI-reference, relative-reference, and absolute-IRI schemas.
+ *
+ * **Example** (Decode an RFC 3987 IRI)
+ *
+ * ```ts import.meta.vitest name="Decode an RFC 3987 IRI"
+ * import { IRI } from "@beep/identity/Iri"
+ * import * as S from "effect/Schema"
+ *
+ * S.decodeUnknownSync(IRI)("https://example.org/page#section") // => "https://example.org/page#section"
+ * ```
+ *
+ * @category validation
+ * @since 0.0.0
+ */
+export * from "./Iri.ts";
+/**
  * Turtle PN_LOCAL parser-side helpers and safe emission fallback.
  *
  * **Example** (Emit prefixed name or IRI)
@@ -120,17 +137,50 @@ export * from "./PnLocal.ts";
  */
 export * from "./packages.ts";
 /**
- * Static borrowed vocabulary registry and literal CURIE type helpers.
+ * Registry-free root composer for package-local leaves in deployed bundles.
  *
- * **Example** (Read core vocab IRI)
+ * **Example** (Derive a leaf composer)
  *
  * ```ts
- * import { CoreVocab } from "@beep/identity/Vocab"
+ * import { $BeepId } from "@beep/identity/Root"
  *
- * console.log(CoreVocab.rdf.iri)
+ * console.log($BeepId.create("schema").make("Email"))
  * ```
  *
- * @category constants
+ * @category configuration
+ * @since 0.0.0
+ */
+export * from "./Root.ts";
+/**
+ * Declared terms, namespaces, term bindings, deprecations and the term-stability snapshot.
+ *
+ * **Example** (Check a term local)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { TermLocal } from "@beep/identity/Term"
+ *
+ * console.log(S.is(TermLocal)("receipts/accepted/v2"))
+ * ```
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export * from "./Term.ts";
+/**
+ * Literal CURIE, predicate and IRI type helpers over a vocabulary shape.
+ *
+ * **Example** (Type a CURIE over the registry)
+ *
+ * ```ts
+ * import type { RegistryVocab } from "@beep/identity/Registry"
+ * import type { Curie } from "@beep/identity/Vocab"
+ *
+ * const curie: Curie<typeof RegistryVocab> = "rdfs:label"
+ * console.log(curie)
+ * ```
+ *
+ * @category type-level
  * @since 0.0.0
  */
 export * from "./Vocab.ts";

@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.schema.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.schema.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Schema-backed literal toolkit helpers for mixed literal types.
  *
@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import { defect } from "@beep/identity/Defect";
 import * as A from "@beep/utils/Array";
 import * as HashSet from "effect/HashSet";
 import * as P from "effect/Predicate";
@@ -394,9 +395,7 @@ export function LiteralKit<const L extends Literals>(literals: L): LiteralKit<L>
 
         return A.map(literalMembers, (member) => {
           if (!P.isPropertyKey(member.literal)) {
-            throw LiteralKitTaggedUnionLiteralError.make({
-              literal: member.literal,
-            });
+            return defect(LiteralKitTaggedUnionLiteralError.make({ literal: member.literal }));
           }
 
           return S.Struct({
@@ -413,19 +412,16 @@ export function LiteralKit<const L extends Literals>(literals: L): LiteralKit<L>
 
   // The subset helpers construct a fresh kit over the kept literals; their
   // precise types live on the interface and the runtime shape is the loose one.
-  const pick = (picked: Literals): LiteralKit<Literals> => {
-    if (!A.isReadonlyArrayNonEmpty(picked)) {
-      throw LiteralKitEmptySubsetError.make({ operation: "pick", literals, argument: picked });
-    }
-    return LiteralKit<Literals>(picked);
-  };
+  const pick = (picked: Literals): LiteralKit<Literals> =>
+    A.isReadonlyArrayNonEmpty(picked)
+      ? LiteralKit<Literals>(picked)
+      : defect(LiteralKitEmptySubsetError.make({ operation: "pick", literals, argument: picked }));
   const omit = (dropped: Literals): LiteralKit<Literals> => {
     const droppedSet = HashSet.fromIterable<SchemaAST.LiteralValue>(dropped);
     const kept = A.filter(literals, (literal: SchemaAST.LiteralValue) => !HashSet.has(droppedSet, literal));
-    if (!A.isReadonlyArrayNonEmpty(kept)) {
-      throw LiteralKitEmptySubsetError.make({ operation: "omit", literals, argument: dropped });
-    }
-    return LiteralKit<Literals>(kept);
+    return A.isReadonlyArrayNonEmpty(kept)
+      ? LiteralKit<Literals>(kept)
+      : defect(LiteralKitEmptySubsetError.make({ operation: "omit", literals, argument: dropped }));
   };
 
   const helpers = {
