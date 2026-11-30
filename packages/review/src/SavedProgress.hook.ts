@@ -215,11 +215,12 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
     )
   }
 
-  const file = (): Promise<O.Option<File>> =>
-    O.match(scope, {
-      onNone: () => Promise.resolve(O.none<File>()),
-      onSome: (scope) => browserRuntime.runPromise(loadFileForResume(scope))
-    })
+  // Read on the page's runtime and handed to `use`: none where nothing is kept, there is no scope, or storage refused.
+  const file = (use: (file: O.Option<File>) => void): void => {
+    browserRuntime.runFork(
+      O.match(scope, { onNone: () => Effect.succeed(O.none<File>()), onSome: loadFileForResume }).pipe(Effect.map(use))
+    )
+  }
 
   const clear = () => {
     if (O.isNone(scope)) return
@@ -235,7 +236,7 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
 
 /**
  * One screen's saved progress for the person signed in. `saved` is what is kept now; `save` merges a change and
- * writes it at once; `keepFile` stores the chosen file; `file` reads it back; `clear` removes all of it (on Confirm,
+ * writes it at once; `keepFile` stores the chosen file; `file` reads it back and hands it on; `clear` removes all of it (on Confirm,
  * or "Start again"). Where the browser keeps nothing (a private window, a full disk) the progress lasts for the
  * visit and the file is not kept: `notKept` is true for as long as that holds, for the screen to say, a Warn line is
  * logged, and the upload goes on. With no

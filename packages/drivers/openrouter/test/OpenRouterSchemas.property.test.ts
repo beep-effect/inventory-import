@@ -1,5 +1,6 @@
 /**
- * Every exported schema generates only values it accepts (schema-first rule SF-7).
+ * Every exported schema generates only values it accepts (schema-first rule SF-7), and the provider's cost rounds a
+ * half-millionth of a dollar up.
  *
  * @packageDocumentation
  */
@@ -12,6 +13,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
@@ -68,6 +70,14 @@ describe("every schema generates only valid values", () => {
   generatesOnlyValid(ModelAnswered, "ModelAnswered")
   generatesOnlyValid(ModelPolicy, "ModelPolicy")
   generatesOnlyValid(OpenRouterSettings, "OpenRouterSettings")
+})
+
+describe("the provider's cost", () => {
+  // The day's model spend is counted in millionths, read from the provider's dollars through a float: an exact
+  // half-millionth is the tie the rounding decides, and it rounds up.
+  it.effect("reads half a millionth of a dollar as one millionth", () =>
+    new TestSchema.Asserts(providerCodecs.costUsd).decoding().succeedEffect(0.0000005, 1)
+  )
 })
 
 describe("provider token totals", () => {

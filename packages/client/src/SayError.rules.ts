@@ -187,6 +187,28 @@ const readFieldWords = S.decodeOption(FieldWords)
 const readProblemSentence = S.decodeOption(ProblemSentence)
 
 /**
+ * The sentence of one problem of a refused request, by the path the server gave it: `fields` names the screen's
+ * fields in its own words (`{ action: "Action" }`), and a field it does not name is said from its key. It says the
+ * problem only: the failure is said, and logged, once, by `sayError`. A form says each of its boxes with it.
+ *
+ * @example sayRequestIssue(["payload", "email"], { fields: {} }) // "Email was not accepted. Check it and try again."
+ */
+export const sayRequestIssue: {
+  (options: { readonly fields: Readonly<Record<string, string>> }): (path: ReadonlyArray<unknown>) => string
+  (path: ReadonlyArray<unknown>, options: { readonly fields: Readonly<Record<string, string>> }): string
+} = dual(2, (path: ReadonlyArray<unknown>, options: { readonly fields: Readonly<Record<string, string>> }): string => {
+  const key = A.findLast(path, P.isString)
+  const label = O.orElse(
+    O.match(key, { onNone: () => R.get(options.fields, ""), onSome: (key) => R.get(options.fields, key) }),
+    () => O.flatMap(key, readFieldWords)
+  )
+  return O.match(O.flatMap(label, readProblemSentence), {
+    onNone: () => "A value was not accepted. Check it and try again.",
+    onSome: (sentence) => sentence
+  })
+})
+
+/**
  * Every problem of a refused request, one sentence each, all at once. `fields` names the screen's fields in its own
  * words (`{ action: "Action" }`); a field it does not name is said from its key.
  */
@@ -198,14 +220,7 @@ const requestProblems: {
   const seen: Array<string> = []
   for (const issue of error.errors) {
     if (!P.hasProperty(issue, "path") || !A.isArray(issue.path)) continue
-    const key = A.findLast(issue.path, P.isString)
-    const label = O.orElse(O.match(key, { onNone: () => R.get(fields, ""), onSome: (key) => R.get(fields, key) }), () =>
-      O.flatMap(key, readFieldWords)
-    )
-    const sentence = O.match(O.flatMap(label, readProblemSentence), {
-      onNone: () => "A value was not accepted. Check it and try again.",
-      onSome: (sentence) => sentence
-    })
+    const sentence = sayRequestIssue(issue.path, { fields })
     if (!A.contains(seen, sentence)) seen.push(sentence)
   }
   return seen
