@@ -20,9 +20,11 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import * as Output from "alchemy/Output"
 import { RuntimeContext } from "alchemy/RuntimeContext"
@@ -45,6 +47,19 @@ const Bound = S.TaggedUnion({
   plain: { text: S.String }
 })
 type Bound = typeof Bound.Type
+
+const BoundFromScalar = S.Union([S.String, Bound.cases.secret.fields.text]).pipe(
+  S.decodeTo(
+    Bound,
+    SchemaTransformation.transform({
+      decode: (text) => (P.isString(text) ? Bound.cases.plain.make({ text }) : Bound.cases.secret.make({ text })),
+      encode: Bound.match({
+        plain: ({ text }) => text,
+        secret: ({ text }) => text
+      })
+    })
+  )
+)
 
 /** Every key `layer` binds onto the Worker while it is built, with its value resolved as a deploy resolves it. */
 const boundBy = Effect.fnUntraced(
@@ -74,12 +89,8 @@ const boundBy = Effect.fnUntraced(
       HashMap.toEntries(outputs),
       ([key, output]) =>
         Output.evaluate<unknown, never>(output, {}).pipe(
-          Effect.flatMap(S.decodeUnknownEffect(S.Union([S.String, Bound.cases.secret.fields.text]))),
-          Effect.map((value): readonly [string, Bound] =>
-            S.is(Bound.cases.secret.fields.text)(value)
-              ? [key, Bound.cases.secret.make({ text: value })]
-              : [key, Bound.cases.plain.make({ text: value })]
-          )
+          Effect.flatMap(S.decodeUnknownEffect(BoundFromScalar)),
+          Effect.map((value): readonly [string, Bound] => [key, value])
         ),
       { concurrency: 1 }
     )
@@ -127,6 +138,13 @@ const exportersOf = Effect.fnUntraced(function* (
 })
 
 describe("the model Worker's exporter", () => {
+  it.effect("decodes a secret binding without unwrapping its credential", () => {
+    const text = Redacted.make("Basic abc")
+    return S.decodeEffect(BoundFromScalar)(text).pipe(
+      Effect.map((bound) => expect(bound).toEqual(Bound.cases.secret.make({ text })))
+    )
+  })
+
   it.effect(
     "refuses an array holding the same text as a valid binding",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, HashMap.HashMap<string, Bound>> {

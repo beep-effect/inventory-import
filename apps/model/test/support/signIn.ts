@@ -20,6 +20,8 @@ import { betterAuth } from "better-auth"
 import type { MemoryDB } from "better-auth/adapters/memory"
 import { memoryAdapter } from "better-auth/adapters/memory"
 
+import { AuthEmail } from "@beep/better-auth/BetterAuthSession"
+
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
@@ -76,7 +78,7 @@ const password = "a-password-long-enough"
 /** Who a test signs up on the site's construction: the email, the member's id, the organization and the role. */
 export class SignUp extends S.Opaque<SignUp, { readonly brand: unique symbol }>()(
   S.Struct({
-    email: S.String.pipe(S.annotateKey({ description: "The account's sign-in address" })),
+    email: AuthEmail.pipe(S.annotateKey({ description: "The account's sign-in address" })),
     memberId: MemberId.pipe(S.annotateKey({ description: "The member to seed in the directory" })),
     organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization active at sign-in" })),
     role: Role.pipe(S.annotateKey({ description: "The member's role in that organization" }))
@@ -86,7 +88,7 @@ export class SignUp extends S.Opaque<SignUp, { readonly brand: unique symbol }>(
 /** The sign-up fields as they are supplied at the boundary. */
 export declare namespace SignUp {
   export interface Encoded {
-    readonly email: string
+    readonly email: AuthEmail.Encoded
     readonly memberId: MemberId.Encoded
     readonly organizationId: OrganizationId.Encoded
     readonly role: Role.Encoded

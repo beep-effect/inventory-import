@@ -11,12 +11,15 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
+import * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import * as Domain from "@alchemy.run/domain"
@@ -28,6 +31,10 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import type { ApiSegment } from "@inventory/model-app/HostedModel"
+import { HostedModel, memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
+import type { HostedModels } from "@inventory/model-app/Models"
+import { modelsOn, modelsWorker } from "@inventory/model-app/Models"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
@@ -36,9 +43,6 @@ import { NotPermitted, Command as TakeCall } from "@inventory/usage-domain/Allow
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { HostedModel, memberPathOf, serverPathOf } from "../src/HostedModel.schema.ts"
-import type { HostedModels } from "../src/Models.host.ts"
-import { modelsOn, modelsWorker } from "../src/Models.host.ts"
 import { CatalogTwins, PeopleStillIn, ana, as, at, hal, stageRequest, throughBinding } from "./support/binding.ts"
 
 /** What the usage model's member Api's read can fail with: its refusals, its session's, and the transport's. */
@@ -95,6 +99,48 @@ const bindingTo = Effect.fnUntraced(function* <E, R>(
   return throughBinding({ fetch, scope })
 })
 
+it.effect(
+  "gives each request a scope and keeps it open through body reads",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, HttpClientError.HttpClientError> {
+    const requests = yield* Ref.make<ReadonlyArray<Scope.Scope>>([])
+    const finalized = yield* Ref.make<ReadonlyArray<Scope.Scope>>([])
+    const fetch = Effect.gen(function* () {
+      const scope = yield* Effect.scope
+      yield* Ref.update(requests, A.append(scope))
+      yield* Scope.addFinalizer(scope, Ref.update(finalized, A.append(scope)))
+      const body = finalized.pipe(
+        Ref.get,
+        Effect.map((closed) => (A.contains(closed, scope) ? "closed" : "open")),
+        Stream.fromEffect,
+        Stream.encodeText
+      )
+      return HttpServerResponse.stream(body)
+    })
+    const scopes = yield* Effect.scopedWith(
+      Effect.fnUntraced(function* (scope): Effect.fn.Return<
+        ReadonlyArray<Scope.Scope>,
+        HttpClientError.HttpClientError
+      > {
+        const client = throughBinding({ fetch, scope })
+        const first = yield* client.get(at("/first"))
+        const second = yield* client.get(at("/second"))
+        const seen = yield* Ref.get(requests)
+        expect(seen).toHaveLength(2)
+        expect(seen[0]).not.toBe(seen[1])
+        expect(seen).not.toContain(scope)
+        const firstBody = yield* first.text
+        const secondBody = yield* second.text
+        const beforeClose = yield* Ref.get(finalized)
+        expect([firstBody, secondBody]).toEqual(["open", "open"])
+        expect(beforeClose).toEqual([])
+        return seen
+      })
+    )
+    const afterClose = yield* Ref.get(finalized)
+    expect(afterClose).toEqual(A.reverse(scopes))
+  })
+)
+
 /** The usage model's `fetch` on the platform and session of the test's layer. */
 const binding = bindingTo(modelsWorker)
 
@@ -105,7 +151,7 @@ type Serving = { readonly commands: ReadonlyArray<{ readonly tag: string }> }
  * Each hosted model's two Apis as declared: one entry for each name of `HostedModel`, so a model that joins the list
  * fails the type-check here until its Apis are named.
  */
-const declared: { readonly [model in HostedModel]: { readonly member: Serving; readonly server: Serving } } = {
+const declared: { readonly [model in HostedModel]: { readonly [segment in ApiSegment]: Serving } } = {
   usage: { member: UsageMemberApi, server: UsageServerApi },
   catalog: { member: CatalogMemberApi, server: CatalogServerApi }
 }

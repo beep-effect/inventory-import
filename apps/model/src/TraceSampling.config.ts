@@ -17,7 +17,7 @@ const TraceSamplingRate = S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 })
 const defaultRate = 1
 
 /** A trace rate setting, including GitHub's empty string for an unset variable. */
-const TraceSamplingSetting = S.Union([S.Literal(""), TraceSamplingRate]).pipe(
+export const TraceSamplingSetting = S.Union([S.Literal(""), TraceSamplingRate]).pipe(
   S.decodeTo(
     TraceSamplingRate,
     SchemaTransformation.transform({
@@ -28,9 +28,15 @@ const TraceSamplingSetting = S.Union([S.Literal(""), TraceSamplingRate]).pipe(
   S.annotate({ description: "The configured trace sampling rate, defaulted when empty" })
 )
 
+/** The configured fraction after applying the default. */
+export type TraceSamplingSetting = typeof TraceSamplingSetting.Type
+
+/** The configured fraction or the empty setting on the wire. */
+export declare namespace TraceSamplingSetting {
+  export type Encoded = "" | number
+}
+
 /** One setting per stage, defaulting to every trace. */
 export const traceSamplingRate = Config.schema(TraceSamplingSetting, "TELEMETRY_TRACE_SAMPLING_RATE").pipe(
   Config.withDefault(defaultRate)
 )
-
-export default TraceSamplingSetting

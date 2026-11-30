@@ -1,16 +1,20 @@
 /** Effective deployment settings on the model Worker's declaration. */
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 
 import { Providers } from "@alchemy.run/cloudflare"
+import { isWorkflowResource } from "@alchemy.run/cloudflare/Workflows"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
 import { retentionWindows } from "@alchemy.run/domain/DurableObjects"
 import { StackContext } from "alchemy/StackContext"
 import { vi } from "vitest"
 
-import ModelWorker, { ModelWorkerEnv } from "../src/ModelWorker.main.ts"
+import ModelWorker, { ModelWorkerEnv } from "@inventory/model-app/Worker"
 
 vi.mock("@alchemy.run/domain/Cloudflare", { spy: true })
 
@@ -27,29 +31,32 @@ describe("the model Worker's deployment", () => {
   })
 
   it.effect(
-    "declares no public address and keeps its dev port when the stack supplies bindings",
+    "keeps its private address and registers the hourly sweep on the Worker",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const env = { BETTER_AUTH_SECURE_COOKIES: "true" }
+      const stack = StackContext.of({
+        name: "ModelWorkerTest",
+        stage: "test",
+        resources: {},
+        bindings: {},
+        actions: {}
+      })
       const worker = yield* ModelWorker.pipe(
         Effect.provideService(ModelWorkerEnv, env),
+        Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ ALCHEMY_PHASE: "plan" })),
         Effect.provideService(
           Providers,
           Providers.of({ kind: "ProviderCollection", providers: {}, get: () => undefined })
         ),
-        Effect.provideService(
-          StackContext,
-          StackContext.of({
-            name: "ModelWorkerTest",
-            stage: "test",
-            resources: {},
-            bindings: {},
-            actions: {}
-          })
-        )
+        Effect.provideService(StackContext, stack)
       )
       expect(worker.Props).toMatchObject({ workersDev: false, dev: { port: 1338 }, env })
       expect(worker.Props).not.toHaveProperty("domain")
       expect(worker.Props).not.toHaveProperty("routes")
+      const workflows = A.filter(R.values(stack.resources), isWorkflowResource)
+      expect(A.map(workflows, (workflow) => workflow.Props)).toContainEqual(
+        expect.objectContaining({ className: "ConfirmPlanSweep", schedules: ["0 * * * *"] })
+      )
     })
   )
 })

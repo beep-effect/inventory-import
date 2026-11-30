@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import TraceSamplingSetting, { traceSamplingRate } from "../src/TraceSampling.config.ts"
+import { TraceSamplingSetting, traceSamplingRate } from "@inventory/model-app/TraceSampling"
 
 const read = (settings: Readonly<Record<string, string>>) =>
   traceSamplingRate.parse(ConfigProvider.fromUnknown(settings, { preserveEmptyStrings: true }))
@@ -37,6 +37,12 @@ it.effect.each([-0.01, 1.01])("rejects %s on the decoded side of the codec", (ra
   )
 )
 
+const asserts = new TestSchema.Asserts(TraceSamplingSetting)
+
 it("generates valid TraceSamplingSetting values", () => {
-  new TestSchema.Asserts(TraceSamplingSetting).arbitrary().verifyGeneration()
+  asserts.arbitrary().verifyGeneration()
 })
+
+it.effect("decodes the empty setting to the default rate", () => asserts.decoding().succeedEffect("", 1))
+
+it.effect.each([1, 0.25])("encodes %s as a number", (rate) => asserts.encoding().succeedEffect(rate, rate))

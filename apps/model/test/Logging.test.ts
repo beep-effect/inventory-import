@@ -7,14 +7,13 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
-import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
-import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Tracer from "effect/Tracer"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -27,9 +26,20 @@ const logging = (settings: Record<string, string>) =>
     Layer.provideMerge(TestConsole.layer)
   )
 
-/** What reached the console, one string per line. */
-const written = Effect.map(TestConsole.logLines, (lines) =>
-  A.map(lines, (line) => (P.isString(line) ? line : Formatter.formatJson(line)))
+const InfoLine = S.fromJsonString(
+  S.Struct({
+    level: S.Literal("INFO"),
+    trace_id: S.String,
+    span_id: S.String
+  })
+)
+
+const DefectLine = S.fromJsonString(
+  S.Struct({
+    level: S.Literal("ERROR"),
+    annotations: S.Struct({ "error.kind": S.Literal("defect") }),
+    message: S.String
+  })
 )
 
 const span = Tracer.externalSpan({ traceId: "0af7651916cd43dd8448eb211c80319c", spanId: "b7ad6b7169203331" })
@@ -37,25 +47,38 @@ const span = Tracer.externalSpan({ traceId: "0af7651916cd43dd8448eb211c80319c", 
 layer(logging({}), { buildPerTest: true })("the model Worker's logging, with nothing set", (it) => {
   it.effect(
     "writes JSON lines, each with the trace id and span id of its span",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestConsole.TestConsole> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestConsole.TestConsole> {
       yield* Effect.logInfo("A call was taken").pipe(Effect.withParentSpan(span))
-      const lines = yield* written
+      const lines = yield* TestConsole.logLines
       expect(lines.length).toBe(1)
-      expect(lines[0]).toContain('"level":"INFO"')
-      expect(lines[0]).toContain('"trace_id":"0af7651916cd43dd8448eb211c80319c"')
-      expect(lines[0]).toContain('"span_id":"b7ad6b7169203331"')
+      const line = yield* S.decodeUnknownEffect(InfoLine)(lines[0])
+      expect(line).toEqual({ level: "INFO", trace_id: span.traceId, span_id: span.spanId })
     })
   )
 
   it.effect(
     "reports a defect through the shared reporter: one Error line with its stack",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestConsole.TestConsole> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestConsole.TestConsole> {
       yield* ErrorReporter.report(Cause.die(new Error("The usage model could not be read")))
-      const lines = yield* written
+      const lines = yield* TestConsole.logLines
       expect(lines.length).toBe(1)
-      expect(lines[0]).toContain('"level":"ERROR"')
-      expect(lines[0]).toContain('"error.kind":"defect"')
-      expect(lines[0]).toContain("    at ")
+      const line = yield* S.decodeUnknownEffect(DefectLine)(lines[0])
+      expect(line.level).toBe("ERROR")
+      expect(line.annotations["error.kind"]).toBe("defect")
+      expect(line.message).toContain("    at ")
+    })
+  )
+})
+
+layer(logging({ LOG_FORMAT: "structured" }), { buildPerTest: true })("structured logging", (it) => {
+  it.effect(
+    "the JSON line decoder refuses the structured console argument",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestConsole.TestConsole> {
+      yield* Effect.logInfo("A call was taken").pipe(Effect.withParentSpan(span))
+      const lines = yield* TestConsole.logLines
+      expect(lines).toHaveLength(1)
+      const rejected = yield* S.decodeUnknownEffect(InfoLine)(lines[0]).pipe(Effect.result)
+      expect(rejected).toMatchObject(Result.fail(expect.any(S.SchemaError)))
     })
   )
 })
@@ -65,13 +88,14 @@ layer(logging({ LOG_LEVEL: "Warn", LOG_FORMAT: "logfmt" }), { buildPerTest: true
   (it) => {
     it.effect(
       "hides an info line and writes a warning as key=value pairs",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestConsole.TestConsole> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestConsole.TestConsole> {
         yield* Effect.logInfo("hidden")
         yield* Effect.logWarning("shown")
-        const lines = yield* written
+        const lines = yield* TestConsole.logLines
         expect(lines.length).toBe(1)
-        expect(lines[0]).toContain("level=WARN")
-        expect(lines[0]).toContain("message=shown")
+        const line = yield* S.decodeUnknownEffect(S.String)(lines[0])
+        expect(line).toContain("level=WARN")
+        expect(line).toContain("message=shown")
       })
     )
   }

@@ -11,7 +11,7 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import ApiSegment from "./internal/ApiSegment.schema.ts"
+import { ApiSegment } from "./internal/ApiSegment.schema.ts"
 
 /**
  * The models the Worker hosts, by the name their addresses carry: the usage model and the catalog's (host-14).
@@ -40,7 +40,6 @@ export declare namespace HostedModel {
   export type Encoded = "usage" | "catalog"
 }
 
-export { apiSegmentOf } from "./internal/ApiSegment.schema.ts"
 export type { ApiSegment } from "./internal/ApiSegment.schema.ts"
 
 /**

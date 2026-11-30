@@ -24,14 +24,14 @@ import * as Headers from "effect/http/Headers"
 import type { Expiry } from "@alchemy.run/domain/RequestContext"
 import { CurrentExpiry } from "@alchemy.run/domain/RequestContext"
 
+import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import { asCatalogMember, asSessionMember, verdictOn } from "@inventory/model-app/Session"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
-
-import { asSessionMember, verdictOn } from "../src/Session.layer.ts"
 
 const ana = Member.make({
   id: MemberId.make("mem_ana"),
@@ -122,6 +122,23 @@ layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", 
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
       const verdict = yield* verdictOn(Headers.empty)
       expect(verdict.until).toEqual(aMinuteOn)
+    })
+  )
+})
+
+layer(anaUntilAMinuteOn)("the catalog model's Session on the one session lookup", (it) => {
+  it.effect(
+    "provides the verdict's member and role as the catalog actor, without an agent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn, SessionLookup> {
+      const actor = yield* asCatalogMember(CatalogActor.CurrentActor, Headers.empty)
+      expect(actor).toEqual(
+        CatalogActor.Actor.make({
+          organizationId: ana.organizationId,
+          memberId: ana.id,
+          role: ana.role,
+          agent: O.none()
+        })
+      )
     })
   )
 })

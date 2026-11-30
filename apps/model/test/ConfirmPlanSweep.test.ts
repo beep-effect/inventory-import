@@ -10,7 +10,6 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -31,9 +30,9 @@ import {
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { HostedModels, modelsOn } from "@inventory/model-app/Models"
 
 import { makeConfirmPlanSweep } from "../src/ConfirmPlanSweep.host.ts"
-import { HostedModels, modelsOn } from "../src/Models.host.ts"
 import { CatalogTwins, PeopleStillIn } from "./support/binding.ts"
 
 const organizationId = "org_sweep"
@@ -71,11 +70,12 @@ interface SweepFixture {
   readonly reads: Ref.Ref<number>
   readonly remaining: Ref.Ref<ReadonlyArray<ExpiringConfirmPlan>>
   readonly run: Effect.Effect<void>
+  readonly replay: Effect.Effect<void>
 }
 
 const fixture = Effect.fnUntraced(function* (
   pages: ReadonlyArray<ReadonlyArray<ExpiringConfirmPlan>>
-): Effect.fn.Return<SweepFixture, never, Scope.Scope | HostedModels | ConfirmPlanStore> {
+): Effect.fn.Return<SweepFixture, never, HostedModels | ConfirmPlanStore> {
   const cache = yield* Ref.make(HashMap.empty<string, unknown>())
   const unexpected = Effect.fnUntraced(function* (): Effect.fn.Return<never> {
     return yield* Effect.die(Invariant.make({ message: "Unexpected workflow wait" }))
@@ -126,14 +126,26 @@ const fixture = Effect.fnUntraced(function* (
   }
   const expired = vi.spyOn(store, "expired")
   const sweep = yield* makeConfirmPlanSweep.pipe(Effect.provideService(ConfirmPlanStore, store))
-  const stepContext = yield* Context.make(WorkflowStep, step).pipe(Layer.succeedContext, Layer.build)
-  return { cache, tasks, expired, reads, remaining, run: sweep().pipe(Effect.provideContext(stepContext)) }
+  const run = sweep().pipe(Effect.provideService(WorkflowStep, step))
+  const replay = Effect.gen(function* () {
+    const saved = yield* Ref.get(cache)
+    tasks.mockImplementation(({ name }) =>
+      HashMap.get(saved, name).pipe(
+        Effect.fromOption,
+        Effect.mapError(() => Invariant.make({ message: `No saved workflow result for ${name}` })),
+        Effect.orDie,
+        Effect.map((value) => structuredClone(value))
+      )
+    )
+    yield* run
+  })
+  return { cache, tasks, expired, reads, remaining, run, replay }
 })
 
 layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) => {
   it.effect(
     "keeps the original cutoff and uses the last candidate of each page on fresh and replayed steps",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope | HostedModels | ConfirmPlanStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
       yield* TestClock.setTime(day + 10)
       const sweep = yield* fixture([[first, second], [later], []])
       yield* sweep.run
@@ -158,13 +170,9 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
       expect(HashMap.get(cached, "expired page 0")).toEqual(O.some([first, second]))
       sweep.tasks.mockClear()
       sweep.expired.mockClear()
-      for (const name of tasks) {
-        const saved = yield* Effect.fromOption(HashMap.get(cached, name)).pipe(Effect.orDie)
-        sweep.tasks.mockReturnValueOnce(Effect.succeed(structuredClone(saved)))
-      }
-      yield* sweep.run
+      yield* sweep.replay
       expect(A.map(sweep.tasks.mock.calls, ([{ name }]) => name)).toEqual(tasks)
-      expect(A.map(sweep.expired.mock.calls, ([request]) => request)).toEqual(requests)
+      expect(sweep.expired).not.toHaveBeenCalled()
       const reads = yield* Ref.get(sweep.reads)
       expect(reads).toBe(3)
     })
@@ -172,7 +180,7 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
 
   it.effect(
     "floors the cutoff at zero within the first 24 hours after the epoch",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope | HostedModels | ConfirmPlanStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
       yield* TestClock.setTime(day - 1)
       const sweep = yield* fixture([[]])
       yield* sweep.run
@@ -182,8 +190,20 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
   )
 
   it.effect(
+    "rejects a malformed replayed cutoff before looking up expired plans",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
+      const sweep = yield* fixture([[first]])
+      sweep.tasks.mockReturnValueOnce(Effect.succeed("10"))
+      const exit = yield* Effect.exit(sweep.run)
+      expect(Exit.findDefect(exit)).toMatchObject(Result.succeed(expect.any(S.SchemaError)))
+      expect(A.map(sweep.tasks.mock.calls, ([{ name }]) => name)).toEqual(["expiry cutoff"])
+      expect(sweep.expired).not.toHaveBeenCalled()
+    })
+  )
+
+  it.effect(
     "rejects a malformed replayed page before authorizing even its valid candidates",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope | HostedModels | ConfirmPlanStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
       const sweep = yield* fixture([[first, second]])
       sweep.tasks
         .mockReturnValueOnce(Effect.succeed(10))
@@ -197,7 +217,7 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
 
   it.effect(
     "defers a candidate after terminal authorization failure and still fences the next one",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope | HostedModels | ConfirmPlanStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
       yield* TestClock.setTime(day + 10)
       const missing = ExpiringConfirmPlan.make({
         ...first,

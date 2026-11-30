@@ -41,12 +41,13 @@ import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import { workerOn } from "@inventory/model-app/Models"
 import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 
-import { workerOn } from "../../src/Models.host.ts"
 import { sessionsOver } from "../../src/SignIn.layer.ts"
-import type { SignUp } from "./signIn.ts"
+import type { SignUp, SiteAuthError } from "./signIn.ts"
+import { authStore, signedInMember } from "./signIn.ts"
 
 /** An editor of one organization, and an admin of another. */
 export const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor" })
@@ -104,14 +105,14 @@ export const PeopleStillIn = Layer.sync(SessionLookup, () => {
 export const CatalogTwins = Layer.mergeAll(draftRowsMemory, itemRowsMemory)
 
 /**
- * A client whose requests the Worker's `fetch` answers in process, in `scope`: a response's body may be read after
- * the request returns, so the scope is the test's, not the request's.
+ * A client whose requests the Worker's `fetch` answers in process, in its own child of `scope`. The
+ * test owns those child scopes so a response body can be read after its request returns.
  */
 export const throughBinding = ({ fetch, scope }: { readonly fetch: HttpEffect; readonly scope: Scope.Scope }) =>
   HttpClient.make((request) =>
     fetch.pipe(
       Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromClientRequest(request)),
-      Effect.provideService(Scope.Scope, scope),
+      Effect.provideServiceEffect(Scope.Scope, Scope.fork(scope)),
       Effect.map((response) => HttpServerResponse.toClientResponse(response, { request })),
       Effect.orDie
     )
@@ -170,6 +171,29 @@ export const signedInWorker = Effect.fnUntraced(function* ({
   })
   const scope = yield* Effect.scope
   return throughBinding({ fetch, scope })
+})
+
+/** A client and cookie from the same sign-in and directory membership, owned by the test scope. */
+export const workerForMember = Effect.fnUntraced(function* ({
+  member,
+  name,
+  organizationName
+}: {
+  readonly member: SignUp
+  readonly name: string
+  readonly organizationName: string
+}): Effect.fn.Return<
+  { readonly client: HttpClient.HttpClient; readonly headers: { readonly cookie: string } },
+  SiteAuthError,
+  Scope.Scope
+> {
+  const store = authStore()
+  const { userId, cookie } = yield* signedInMember({ store, member, secureCookies: false })
+  const client = yield* signedInWorker({
+    store,
+    memberships: [membershipOf({ member, userId, name, organizationName })]
+  })
+  return { client, headers: { cookie } }
 })
 
 /** The address of an Api on the test binding, which accepts any host. */

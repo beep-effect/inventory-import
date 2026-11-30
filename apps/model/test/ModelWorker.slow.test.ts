@@ -10,7 +10,6 @@ import * as HttpClient from "effect/http/HttpClient"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import type * as Domain from "@alchemy.run/domain"
-import type { MemoryDB } from "better-auth/adapters/memory"
 
 import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -19,6 +18,7 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import type { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
@@ -26,10 +26,9 @@ import { NotPermitted, Command as TakeCall } from "@inventory/usage-domain/Allow
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { memberPathOf, serverPathOf } from "../src/HostedModel.schema.ts"
-import { ana, as, at, membershipOf, saidPerCall, signedInWorker, stageRequest } from "./support/binding.ts"
+import { ana, as, at, saidPerCall, stageRequest, workerForMember } from "./support/binding.ts"
 import type { SiteAuthError } from "./support/signIn.ts"
-import { SignUp, authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
+import { SignUp, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 
 /** What the usage model's member Api's read can fail with: its refusals, its session's, and the transport's. */
 type AllowanceReadError = Domain.Api.ReadError<(typeof AllowanceToday)["definition"]>
@@ -51,22 +50,6 @@ const vic = SignUp.make({
   role: "viewer"
 })
 
-const workerFor = ({
-  store,
-  member,
-  userId
-}: {
-  readonly store: MemoryDB
-  readonly member: SignUp
-  readonly userId: string
-}) =>
-  signedInWorker({
-    store,
-    memberships: [
-      membershipOf({ member, userId, name: `Member ${member.memberId}`, organizationName: "Example Works (test)" })
-    ]
-  })
-
 const usageMember = memberPathOf("usage")
 const usageServer = serverPathOf("usage")
 
@@ -76,10 +59,12 @@ describe("the model's Worker", () => {
       "acts as the member whose cookie the call carries: the call is taken, and the member reads the count",
       Effect.fnUntraced(
         function* (): Effect.fn.Return<void, UsageCallError, RpcMiddleware.ForClient<Session> | Scope.Scope> {
-          const store = authStore()
-          const signedIn = yield* signedInMember({ store, member: dana, secureCookies: false })
-          const client = yield* workerFor({ store, member: dana, userId: signedIn.userId })
-          const withCookie = { headers: { cookie: signedIn.cookie } }
+          const { client, headers } = yield* workerForMember({
+            member: dana,
+            name: `Member ${dana.memberId}`,
+            organizationName: "Example Works (test)"
+          })
+          const withCookie = { headers }
           const server = yield* UsageServerApi.clientHttp(at(usageServer)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
@@ -107,9 +92,11 @@ describe("the model's Worker", () => {
           SiteAuthError | Domain.ConsistencyTimeout | AllowanceReadError,
           RpcMiddleware.ForClient<Session> | Scope.Scope
         > {
-          const store = authStore()
-          const signedIn = yield* signedInMember({ store, member: dana, secureCookies: false })
-          const client = yield* workerFor({ store, member: dana, userId: signedIn.userId })
+          const { client, headers } = yield* workerForMember({
+            member: dana,
+            name: `Member ${dana.memberId}`,
+            organizationName: "Example Works (test)"
+          })
           const server = yield* UsageServerApi.clientHttp(at(usageServer)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
@@ -124,7 +111,7 @@ describe("the model's Worker", () => {
           expect(take.failure).toBeInstanceOf(NotSignedIn)
           expect(take.failure).toMatchObject({ reason: signInSentence })
           const read = yield* member.AllowanceToday.get(dana.organizationId, {
-            headers: { cookie: signedIn.cookie },
+            headers,
             atLeast: []
           })
           expect(read).toBeNull()
@@ -139,10 +126,12 @@ describe("the model's Worker", () => {
       "acts as the viewer whose cookie the call carries: the assistant's call is taken, a check's is refused NotPermitted",
       Effect.fnUntraced(
         function* (): Effect.fn.Return<void, UsageCallError, RpcMiddleware.ForClient<Session> | Scope.Scope> {
-          const store = authStore()
-          const signedIn = yield* signedInMember({ store, member: vic, secureCookies: false })
-          const client = yield* workerFor({ store, member: vic, userId: signedIn.userId })
-          const withCookie = { headers: { cookie: signedIn.cookie } }
+          const { client, headers } = yield* workerForMember({
+            member: vic,
+            name: `Member ${vic.memberId}`,
+            organizationName: "Example Works (test)"
+          })
+          const withCookie = { headers }
           const server = yield* UsageServerApi.clientHttp(at(usageServer)).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
@@ -175,9 +164,11 @@ describe("the model's Worker", () => {
           SiteAuthError | S.SchemaError,
           RpcMiddleware.ForClient<Session> | Scope.Scope
         > {
-          const store = authStore()
-          const signedIn = yield* signedInMember({ store, member: dana, secureCookies: false })
-          const client = yield* workerFor({ store, member: dana, userId: signedIn.userId })
+          const { client, headers } = yield* workerForMember({
+            member: dana,
+            name: `Member ${dana.memberId}`,
+            organizationName: "Example Works (test)"
+          })
           const server = yield* CatalogServerApi.clientHttp(at(serverPathOf("catalog"))).pipe(
             Effect.provideService(HttpClient.HttpClient, client)
           )
@@ -185,7 +176,7 @@ describe("the model's Worker", () => {
             Effect.provideService(HttpClient.HttpClient, client)
           )
           const input = yield* stageRequest(ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"))
-          const cookie = signedIn.cookie
+          const { cookie } = headers
           const refused = yield* server
             .StageImport(input, {
               headers: { cookie, "x-page-member": `${vic.memberId}/${vic.organizationId}` }

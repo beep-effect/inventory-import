@@ -36,6 +36,9 @@ import type { ModelHost } from "@alchemy.run/domain/Platform"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { CatalogHosted } from "@inventory/model-app/CatalogHost"
+import { HostedModels, modelsOn } from "@inventory/model-app/Models"
+import { UsageHosted, usageLayerOptions } from "@inventory/model-app/UsageHost"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
@@ -44,9 +47,6 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { CatalogHosted } from "../src/Catalog.host.ts"
-import { HostedModels, modelsOn } from "../src/Models.host.ts"
-import { UsageHosted, usageLayerOptions } from "../src/Usage.host.ts"
 import { CatalogTwins, PeopleStillIn, saidPerCall } from "./support/binding.ts"
 
 /** Every served Api of the Worker, yielded once in process, each in its own model's context, on what `layer` builds. */
@@ -112,7 +112,7 @@ const TrialWriterLive = TakenWriter.toLayer(
 /** The count shared by the two trial views. */
 class TrialCount extends S.Opaque<TrialCount, { readonly brand: unique symbol }>()(
   S.Struct({
-    taken: S.Int.pipe(
+    taken: S.Natural.pipe(
       S.annotateKey({ description: "The number of calls taken" }),
       S.withConstructorDefault(Effect.succeed(0))
     )
@@ -120,6 +120,17 @@ class TrialCount extends S.Opaque<TrialCount, { readonly brand: unique symbol }>
 ) {
   static readonly take = (state: TrialCount): TrialCount => TrialCount.make({ taken: state.taken + 1 })
 }
+
+it("generates valid trial view counts", () => {
+  new TestSchema.Asserts(TrialCount).arbitrary().verifyGeneration()
+})
+
+it.effect("refuses a negative trial view count", () =>
+  S.decodeEffect(TrialCount)({ taken: -1 }).pipe(
+    Effect.flip,
+    Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
+  )
+)
 
 /** A trial view of the allowance's calls keyed by their day, a string: not keyed by the one aggregate it reads. */
 class CallsByDay extends Domain.View(

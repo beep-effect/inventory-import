@@ -49,7 +49,7 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
       const page = ConfirmPlanExpiryPage.make({ before, after, take: pageSize })
       const candidates = yield* Cloudflare.Workflows.task(
         `expired page ${index}`,
-        plans.expired(page).pipe(Effect.flatMap(S.encodeEffect(ExpiryCandidates)), Effect.orDie)
+        Effect.suspend(() => plans.expired(page)).pipe(Effect.flatMap(S.encodeEffect(ExpiryCandidates)), Effect.orDie)
       ).pipe(Effect.flatMap(S.decodeUnknownEffect(ExpiryCandidates)), Effect.orDie)
       if (A.isReadonlyArrayEmpty(candidates)) return
       yield* Effect.forEach(

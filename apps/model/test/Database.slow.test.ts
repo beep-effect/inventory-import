@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 
-import { describe, expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -17,6 +17,7 @@ import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { D1, D1Binding, NoRows } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
@@ -53,6 +54,14 @@ class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
     )
   }).annotate({ description: "A note written to and read from the fixture database" })
 ) {}
+
+const noteAsserts = new TestSchema.Asserts(Note)
+
+it("generates valid notes", () => {
+  noteAsserts.arbitrary().verifyGeneration()
+})
+
+it.effect("round-trips notes with UTC times through ISO text", () => noteAsserts.verifyRoundTripEffect())
 
 const writtenAt = DateTime.makeUnsafe("2026-11-27T12:00:00.000Z")
 
