@@ -53,7 +53,7 @@ import { digits } from "../support/cost.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
-import { recorded, statusOf } from "./support/model.ts"
+import { itemsWritten, recorded, statusOf } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
@@ -77,7 +77,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
-      TestApiNeeds<"activity" | "imports" | "items">
+      TestApiNeeds<"activity" | "imports" | "items"> | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
@@ -103,6 +103,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
         [staged.id, "imported", 155, 45]
       ])
       // Opened again, one answer given (the decimal comma on row 55), confirmed again: one more item.
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const reopened = yield* client.imports.reopen({ params }).pipe(marcus)
       const second = yield* client.imports
         .commit({
@@ -122,6 +123,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       expect([second.takeBack.confirms.length, second.takeBack.removable]).toEqual([2, 156])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(156)
 
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const back = yield* client.imports.takeBack({ params, payload: takeBackOf(second) }).pipe(marcus)
       const takeBacks = A.filter(back.history, ImportEvent.guards.TakenBack)
       expect(A.map(takeBacks, (event) => [event.removed, event.kept])).toEqual([[156, 0]])
@@ -241,12 +243,13 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
-      TestApiNeeds<"items" | "imports" | "activity">
+      TestApiNeeds<"items" | "imports" | "activity"> | Models
     > {
       const { client, marcus, first, second, replaced } = yield* replaceRow2()
       expect([replaced.takeBack.removable, replaced.takeBack.restorable, replaced.takeBack.changedCount]).toEqual([
         0, 1, 0
       ])
+      yield* itemsWritten({ importId: second.id, memberId: "mem_marcus" })
       const back = yield* client.imports
         .takeBack({ params: { id: second.id }, payload: takeBackOf(replaced) })
         .pipe(marcus)
@@ -306,7 +309,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
-      TestApiNeeds<"items" | "imports" | "activity">
+      TestApiNeeds<"items" | "imports" | "activity"> | Models
     > {
       const { client, marcus, second, insert } = yield* replaceRow2()
       yield* client.items
@@ -330,6 +333,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       const before = yield* client.imports.get({ params: { id: second.id } }).pipe(marcus)
       expect([before.takeBack.restorable, before.takeBack.changedCount]).toEqual([0, 1])
       expect(A.map(before.takeBack.changed, (item) => item.sku)).toEqual(["SHH-9574"])
+      yield* itemsWritten({ importId: second.id, memberId: "mem_marcus" })
       const back = yield* client.imports
         .takeBack({ params: { id: second.id }, payload: takeBackOf(before) })
         .pipe(marcus)
@@ -498,6 +502,7 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
         .pipe(marcus)
 
       const shown = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus)
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const back = yield* client.imports
         .takeBack({ params: { id: staged.id }, payload: takeBackOf(shown) })
         .pipe(marcus)

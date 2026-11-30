@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -15,6 +16,10 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import { sayCause, sayError, sayRequestIssue } from "@inventory/client/SayError"
 import type { PathIssue } from "@inventory/form/Form"
 import { makeForms } from "@inventory/form/FormHook"
+
+import { $AccessWebId } from "./identity.ts"
+
+const $I = $AccessWebId.create("Forms")
 
 /**
  * One issue of a refused request as a form's: a value of the payload is a box, by the path under `payload`; any other
@@ -49,3 +54,26 @@ export const accessForms = makeForms({
   say: sayCause({ fields: {} }),
   issues: requestIssues
 })
+
+const formPressFailedTag = "FormPressFailed"
+
+class FormPressFailed extends S.TaggedError<FormPressFailed, { readonly brand: unique symbol }>()(
+  formPressFailedTag,
+  { cause: S.Defect({ includeStack: true }) },
+  $I.annote(formPressFailedTag, { description: "TanStack could not finish handling a form press." })
+) {}
+
+/** A form press can reject independently of the submit atom's typed refusal. */
+export const submitForm = Effect.fnUntraced(function* (
+  press: Parameters<typeof Effect.promise>[0]
+): Effect.fn.Return<void, FormPressFailed> {
+  yield* Effect.tryPromise({ try: press, catch: (cause) => FormPressFailed.make({ cause }) })
+})
+
+/** Reports a rejected form press while the submit atom retains responsibility for its own refusals. */
+export const reportFormPress = (message: string) => (press: Parameters<typeof submitForm>[0]) =>
+  submitForm(press).pipe(
+    Effect.catchTag(formPressFailedTag, () =>
+      Effect.logError(message).pipe(Effect.annotateLogs({ "error.type": formPressFailedTag }))
+    )
+  )
