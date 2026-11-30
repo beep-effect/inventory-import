@@ -39,10 +39,8 @@ const count = new Intl.NumberFormat("en-US")
 const orSay: {
   (sentence: string): <A>(found: O.Option<A>) => Result.Result<A, string>
   <A>(found: O.Option<A>, sentence: string): Result.Result<A, string>
-} = dual(
-  2,
-  <A>(found: O.Option<A>, sentence: string): Result.Result<A, string> =>
-    O.match(found, { onNone: () => Result.fail(sentence), onSome: Result.succeed })
+} = dual(2, <A>(found: O.Option<A>, sentence: string): Result.Result<A, string> =>
+  O.match(found, { onNone: () => Result.fail(sentence), onSome: Result.succeed })
 )
 
 /** A box that may be left empty: none when it is, read when something is typed, else the sentence. */

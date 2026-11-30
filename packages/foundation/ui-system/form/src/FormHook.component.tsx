@@ -111,7 +111,15 @@ export const focusFirstMarked = (form: object): void => {
  * own focus, which comes in the same commit, has already gone to its first box by then; a refusal said only of the
  * form marks no box, and nothing moves.
  */
-const openedOn = (form: Form.ErrorsHolder, problems: Form.Problems, put: (form: Form.ErrorsHolder) => void): void => {
+const openedOn = ({
+  form,
+  problems,
+  put
+}: {
+  readonly form: Form.ErrorsHolder
+  readonly problems: Form.Problems
+  readonly put: (form: Form.ErrorsHolder) => void
+}): void => {
   put(form)
   if (!R.isEmptyRecord(problems.fields)) queueMicrotask(() => focusFirstMarked(form))
 }
@@ -341,22 +349,25 @@ export const makeForms = (words: Form.Words) => ({
      */
     const opening = (problems: Form.Problems) => ({
       onMount: ({ formApi }: { readonly formApi: Form.ErrorsHolder }): void =>
-        openedOn(formApi, problems, definition.put("onServer", problems))
+        openedOn({ form: formApi, problems, put: definition.put("onServer", problems) })
     })
     /**
      * Opens the form on a screen: `initial` is what differs from its blanks, `problems` what it opens marked with.
      * The submit runs through the definition's atom, so its `waiting` and its failure are read from atoms; a form
      * opened on a refusal shows each reason on its field from the first draw. `onDone` is handed what the submit
-     * returned once it succeeded: a panel's `save`, for a form whose save is a callback it was given.
+     * returned once it succeeded: a panel's `save`, for a form whose save is a callback it was given. `onChange`
+     * hands over the complete typed draft for an editor whose row can leave the table while it is open.
      */
     const useForm = ({
       initial,
       problems = Form.noProblems,
-      onDone
+      onDone,
+      onChange
     }: {
       readonly initial: Form.Opening<Schema>
       readonly problems?: Form.Problems
       readonly onDone?: (result: A) => void
+      readonly onChange?: (values: Schema["Encoded"]) => void
     }) => {
       const send = useAtomSet(definition.submit)
       return useAppForm({
@@ -369,7 +380,10 @@ export const makeForms = (words: Form.Words) => ({
             })
           )
         ),
-        listeners: opening(problems)
+        listeners: {
+          ...opening(problems),
+          onChange: ({ formApi }) => onChange?.(formApi.state.values)
+        }
       })
     }
     /**

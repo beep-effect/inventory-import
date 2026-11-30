@@ -1,19 +1,18 @@
 /**
- * The item editor's form held to `readItemForm` and `formOf`, the rule and the opener it replaces (goals/forms, step
- * 6): on the same typed boxes, the form refuses exactly what the rule refused, each box with the rule's sentence, and
- * reads what the rule read into the same edit on the wire; and a stored item opens on the boxes `formOf` gave it. Then
- * the sentences written out.
+ * The item editor against the verdicts recorded from `readItemForm` and `formOf` before deleting them (goals/forms,
+ * step 6). The sweep checks the wire edits, the sentences by box, and the text and choices a stored item opens on.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -24,10 +23,7 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { ItemFormReading, readItemForm } from "@inventory/catalog-domain/Item/ItemEdit.rules"
-import { Problems } from "@inventory/form/Form"
-
-import type { ItemBoxes } from "../src/ItemEdit.form.ts"
+import type { ItemBoxes } from "@inventory/catalog-web/ItemEdit"
 import {
   activeAndDiscontinued,
   boxesOf,
@@ -36,16 +32,23 @@ import {
   itemEditForm,
   nameEmpty,
   quantityEmpty
-} from "../src/ItemEdit.form.ts"
-import { formOf } from "../src/ItemEditor.state.ts"
+} from "@inventory/catalog-web/ItemEdit"
+import { Problems } from "@inventory/form/Form"
 
 /** Records the old verdicts in case order, with the field names sorted independently of the reader. */
-const fingerprint = (verdicts: ReadonlyArray<unknown>): Effect.Effect<string> =>
-  Effect.promise(async () => {
-    const bytes = new TextEncoder().encode(JSON.stringify(verdicts))
-    const digest = await crypto.subtle.digest("SHA-256", bytes)
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
-  })
+const fingerprint = Effect.fnUntraced(function* (
+  verdicts: ReadonlyArray<unknown>
+): Effect.fn.Return<string, S.SchemaError> {
+  const json = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(verdicts)
+  const bytes = new TextEncoder().encode(json)
+  const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes))
+  return A.join(
+    A.map(A.fromIterable(new Uint8Array(digest)), (byte) => Str.padStart(2, "0")(byte.toString(16))),
+    ""
+  )
+})
+
+const byField = Order.mapInput(Order.String, ([key]: readonly [string, unknown]) => key)
 
 const revision = 3
 
@@ -107,47 +110,29 @@ const sweep: ReadonlyArray<ItemBoxes.Encoded> = A.flatMap([good, bad], (base) =>
   )
 ])
 
-/** The boxes a case is told by in a failure: every box but the description, which is given by its length. */
-const labelOf = (boxes: ItemBoxes.Encoded): string =>
-  A.join(
-    [
-      boxes.name,
-      `description of ${Str.length(boxes.description)}`,
-      boxes.unitCost,
-      boxes.quantityOnHand,
-      boxes.reorderPoint,
-      boxes.firstReceivedOn,
-      boxes.discontinuedOn,
-      `${boxes.isActive}`
-    ],
-    " | "
-  )
-
 /** The edit on the wire, as the browser's client sends it. */
 const onTheWire = S.encodeEffect(ItemEdit)
 
-describe("the item form against readItemForm, on the same typed boxes", () => {
+describe("the item form against the recorded reader verdicts", () => {
   it.effect(
-    `refuses what the rule refuses with its sentences, and reads what it reads into the same edit (${sweep.length} cases)`,
+    `keeps the recorded field problems and wire edits (${sweep.length} cases)`,
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
       const verdicts = yield* Effect.forEach(
         sweep,
         Effect.fnUntraced(function* (boxes): Effect.fn.Return<unknown, S.SchemaError | Problems> {
-          const hand = readItemForm({ form: boxes, revision })
-          const read = itemEditForm.read(boxes)
-          if (ItemFormReading.$is("Problems")(hand)) {
-            assertFailure(read, Problems.make({ form: O.none(), fields: hand.problems }))
-            return ["problems", Object.entries(hand.problems).sort()]
-          }
-          const edited = yield* Effect.fromResult(read)
-          const fromForm = yield* onTheWire(ItemEdit.make({ ...edited, revision }))
-          const fromHand = yield* onTheWire(hand.edit)
-          expect(fromForm, labelOf(boxes)).toEqual(fromHand)
-          return ["edit", fromHand]
+          return yield* Result.match(itemEditForm.read(boxes), {
+            onFailure: (problems) => {
+              expect(problems.form).toEqual(O.none())
+              return Effect.succeed(["problems", A.sort(R.toEntries(problems.fields), byField)])
+            },
+            onSuccess: (edited) =>
+              onTheWire(ItemEdit.make({ ...edited, revision })).pipe(Effect.map((wire) => ["edit", wire]))
+          })
         }),
         { concurrency: 1 }
       )
-      expect(yield* fingerprint(verdicts)).toBe("572507e88758aecd7db8c9ec934eb2d518958edb05e75019180bf5f73bac718f")
+      const recorded = yield* fingerprint(verdicts)
+      expect(recorded).toBe("572507e88758aecd7db8c9ec934eb2d518958edb05e75019180bf5f73bac718f")
     })
   )
 })
@@ -214,12 +199,12 @@ describe("a stored item's boxes against formOf", () => {
         items,
         Effect.fnUntraced(function* (item): Effect.fn.Return<unknown, S.SchemaError> {
           const boxes = yield* boxesOf(item)
-          expect(boxes).toEqual({ ...formOf(item) })
-          return Object.entries(formOf(item)).sort()
+          return A.sort(R.toEntries(boxes), byField)
         }),
         { concurrency: 1 }
       )
-      expect(yield* fingerprint(verdicts)).toBe("3eb0105df1671e02f3e1c6c9004d51eb28fe9edb3469e35df955a81d80883528")
+      const recorded = yield* fingerprint(verdicts)
+      expect(recorded).toBe("3eb0105df1671e02f3e1c6c9004d51eb28fe9edb3469e35df955a81d80883528")
       // An item within what an edit may hold reads back as it is stored.
       yield* Effect.forEach(
         A.filter(items, (item) => !O.exists(item.description, (text) => Str.length(text) > maxDescriptionLength)),

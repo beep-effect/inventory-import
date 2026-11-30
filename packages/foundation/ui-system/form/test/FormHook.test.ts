@@ -313,7 +313,7 @@ const openedOnRefusal = (problems: Problems) => {
 }
 
 /** The end of the commit a form mounts in: the microtask its focus waits for. */
-const commitEnded = Effect.promise(() => Promise.resolve())
+const commitEnded = Effect.callback<void>((resume) => queueMicrotask(() => resume(Effect.void)))
 
 describe("focus on a form opened on a refusal", () => {
   it.effect(
