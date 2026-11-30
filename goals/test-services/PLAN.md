@@ -143,6 +143,8 @@ empty.
   writes to the address.
 - `packages/catalog/web/test/ItemsTableAddress.test.ts` fakes the same vendored timer through the Items table.
 - `apps/model/test/SignIn.test.ts` fakes the `Date` that Better Auth reads to decide when to renew a session.
+- `packages/catalog/domain/test/ImportReview.api.test.ts` fakes the platform timer Alchemy polls with, which runs
+  on Effect's default clock outside the test's `TestClock` (it came from main while the last step was open).
 
 ### Two tests that faked `Date` for a clock read of ours, moved
 
@@ -151,7 +153,7 @@ Found by the last step's reviewer; the law does not read them, and they were not
 - `apps/inventory/test/web/uploadProgress.test.ts` holds the time the Upload step saves its progress at between two
   reads of the app's own clock (the wall clock: the test builds the app's runtime whole), and the rest of the text
   exactly.
-- `packages/catalog/web/test/StoredNotices.test.ts` is on `TestClock` through `registryOnTestClock`.
+- `packages/catalog/web/test/Notices/StoredNotices.test.ts` is on `TestClock` through `registryOnTestClock`.
 
 ## What the law does not see
 

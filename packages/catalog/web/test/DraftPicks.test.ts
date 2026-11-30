@@ -25,10 +25,11 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { step } from "../src/Draft.rules.ts"
 import type { Draft, Stepped, Waiting } from "../src/Draft.state.ts"
 import { DraftEffect, DraftEvent, Keep, Side, emptyDraft } from "../src/Draft.state.ts"
+import { noticeWords } from "../src/Notices/Notices.rules.ts"
+import { Notice } from "../src/Notices/values/Notice.value.ts"
 import type { LineShown } from "../src/internal/draftHolds.ts"
 import { linesShown } from "../src/internal/draftHolds.ts"
 import { lineGroups, lineWords, linesDrawn, takeBackLine } from "../src/internal/leftOver.ts"
-import { Notice, noticeWords } from "../src/internal/notices.ts"
 import { waitingFromText } from "../src/internal/storedWaiting.ts"
 
 type Decision = SavedDecisions[string]
