@@ -11,9 +11,9 @@ import { RegistryContext } from "@effect/atom-react"
 import { describe, expect, it } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -49,7 +49,7 @@ vi.mock("sonner", () => ({
 // Read when the app first loads the client, which a test does after this line has run.
 const auth: {
   readonly refuses: MutableRef.MutableRef<boolean>
-  readonly hold: MutableRef.MutableRef<O.Option<Promise<void>>>
+  readonly hold: MutableRef.MutableRef<O.Option<Deferred.Deferred<void>>>
 } = { refuses: MutableRef.make(false), hold: MutableRef.make(O.none()) }
 vi.mock("../../../../packages/drivers/better-auth/src/BetterAuthClient.service.ts", () => ({
   betterAuthClient: {
@@ -63,7 +63,7 @@ vi.mock("../../../../packages/drivers/better-auth/src/BetterAuthClient.service.t
           : O.match(MutableRef.get(auth.hold), {
               // Never within the press: Better Auth's answer comes over the network.
               onNone: () => Effect.sleep("1 millis"),
-              onSome: (held) => Effect.promise(() => held)
+              onSome: Deferred.await
             })
       )
   }
@@ -767,8 +767,9 @@ describe("somebody else signed in in another tab of the browser", () => {
 describe("the person's own switch, pressed while who is signed in is already asked", () => {
   it.live("is hers when that ask answers in the organization she chose: nothing is left, and nothing reloaded", () =>
     Effect.gen(function* () {
-      const held = Promise.withResolvers<void>()
-      MutableRef.set(auth.hold, O.some(held.promise))
+      const held = yield* Deferred.make<void>()
+      MutableRef.set(auth.hold, O.some(held))
+      yield* Effect.addFinalizer(() => Effect.sync(() => MutableRef.set(auth.hold, O.none())))
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       t.ask()
       yield* settle
@@ -778,7 +779,7 @@ describe("the person's own switch, pressed while who is signed in is already ask
       t.page.asked[1]?.answer(signedInAs({ who: "dana", organization: "northline" }), 200)
       yield* settle
       expect([t.page.left, t.who()]).toEqual([[], "mem_dana/org_northline"])
-      held.resolve()
+      yield* Deferred.succeed(held, undefined)
       MutableRef.set(auth.hold, O.none())
       yield* settle
       t.page.asked[2]?.answer(signedInAs({ who: "dana", organization: "northline" }), 200)
@@ -789,8 +790,9 @@ describe("the person's own switch, pressed while who is signed in is already ask
 
   it.live("answered there for somebody else's account: the page is left", () =>
     Effect.gen(function* () {
-      const held = Promise.withResolvers<void>()
-      MutableRef.set(auth.hold, O.some(held.promise))
+      const held = yield* Deferred.make<void>()
+      MutableRef.set(auth.hold, O.some(held))
+      yield* Effect.addFinalizer(() => Effect.sync(() => MutableRef.set(auth.hold, O.none())))
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "dana", organization: "prairie" }))
       t.ask()
       yield* settle
@@ -799,17 +801,17 @@ describe("the person's own switch, pressed while who is signed in is already ask
       t.page.asked[1]?.answer(signedInAs({ who: "marcus", organization: "northline" }), 200)
       yield* settle
       expect(t.page.left).toEqual(["/"])
-      held.resolve()
-      MutableRef.set(auth.hold, O.none())
+      yield* Deferred.succeed(held, undefined)
     })
   )
 
   it.live("a write she pressed for the organization she left is said as not sent, in words", () =>
     Effect.gen(function* () {
-      const held = Promise.withResolvers<void>()
-      MutableRef.set(auth.hold, O.some(held.promise))
+      const held = yield* Deferred.make<void>()
+      MutableRef.set(auth.hold, O.some(held))
+      yield* Effect.addFinalizer(() => Effect.sync(() => MutableRef.set(auth.hold, O.none())))
       const t = yield* browserWithServer()
-      const { sayError } = yield* Effect.promise(() => import("@inventory/client/SayError"))
+      const { failureOf, sayError } = yield* Effect.promise(() => import("@inventory/client/SayError"))
       const pick = () => {
         t.registry.mount(t.session.switchOrganization)
         t.registry.set(t.session.switchOrganization, "org_northline")
@@ -819,14 +821,15 @@ describe("the person's own switch, pressed while who is signed in is already ask
       t.registry.set(t.save, undefined)
       yield* settle
       t.server.cookie = "mem_dana/org_northline"
-      held.resolve()
+      yield* Deferred.succeed(held, undefined)
       MutableRef.set(auth.hold, O.none())
       yield* settle
       t.page.asked[1]?.answer(signedInAs({ who: "dana", organization: "northline" }), 200)
       yield* settle
       const result = t.registry.get(t.save)
       expect(t.server.done).toEqual([])
-      expect(AsyncResult.isFailure(result) ? sayError(Cause.squash(result.cause), { fields: {} }) : "sent").toEqual({
+      assertTrue(AsyncResult.isFailure(result))
+      assertSome(O.map(failureOf(result.cause), sayError({ fields: {} })), {
         title: "That did not work",
         sentence:
           "You opened another organization before it was sent, so it was not sent and nothing was changed. Switch back to do it there.",
