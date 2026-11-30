@@ -138,6 +138,7 @@ export function ReviewRegion(props: ReviewRegionProps) {
         recheck,
         decisions: props.decisions,
         onState: props.onState,
+        ...(props.unticked === undefined ? {} : { unticked: props.unticked }),
         onAct,
         problemKinds: props.problemKinds,
         ruleFixes,

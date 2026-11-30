@@ -312,7 +312,10 @@ const claimTaking = Effect.fn("Draft.claimTaking")(function* (input: {
  * The claim is let go `claimKept` after the take-up is done, so that a tab of that id that comes back and is gone again
  * later (a reload, then a close) is taken up again, by this page or another.
  */
-const claiming = (locks: LockManager, entry: Entry, then: () => void): void => {
+const claiming: {
+  (locks: LockManager, then: () => void): (entry: Entry) => void
+  (entry: Entry, locks: LockManager, then: () => void): void
+} = dual(3, (entry: Entry, locks: LockManager, then: () => void): void => {
   const claim = O.match(entry.tab, {
     onNone: () => claimOne({ locks, entry, then }),
     onSome: (tab) => claimTaking({ locks, entry, then, tab })
@@ -323,23 +326,26 @@ const claiming = (locks: LockManager, entry: Entry, then: () => void): void => {
       Effect.ignore({ log: "Debug", message: "The browser refused a lock of a take-up: nothing was taken up" })
     )
   )
-}
+})
 
 /**
  * Each of these entries whose tab is gone, once claimed. Without the browser's locks no tab can be told gone: only an
  * older page's.
  */
-const takingGone = (entries: ReadonlyArray<Entry>, then: (entry: Entry) => void): void => {
+const takingGone: {
+  (then: (entry: Entry) => void): (entries: ReadonlyArray<Entry>) => void
+  (entries: ReadonlyArray<Entry>, then: (entry: Entry) => void): void
+} = dual(2, (entries: ReadonlyArray<Entry>, then: (entry: Entry) => void): void => {
   const locks = browserLocks()
   for (const entry of entries) {
     O.match(locks, {
-      onSome: (locks) => claiming(locks, entry, () => then(entry)),
+      onSome: (locks) => claiming(entry, locks, () => then(entry)),
       onNone: () => {
         if (O.isNone(entry.tab)) then(entry)
       }
     })
   }
-}
+})
 
 /**
  * The keys of the waiting rows this page has read into the draft it holds: only those are ever written by
@@ -536,7 +542,10 @@ export const removedHere = (input: DraftIn & { readonly error: ImportNotFound })
 }
 
 /** Does `then` once this tab's id is its own: at once, or as soon as it is. */
-const onceTabKnown = (registry: AtomRegistry.AtomRegistry, then: (tab: string) => void): void =>
+const onceTabKnown: {
+  (then: (tab: string) => void): (registry: AtomRegistry.AtomRegistry) => void
+  (registry: AtomRegistry.AtomRegistry, then: (tab: string) => void): void
+} = dual(2, (registry: AtomRegistry.AtomRegistry, then: (tab: string) => void): void =>
   O.match(registry.get(thisTab), {
     onSome: then,
     onNone: () => {
@@ -547,6 +556,7 @@ const onceTabKnown = (registry: AtomRegistry.AtomRegistry, then: (tab: string) =
       })
     }
   })
+)
 
 /**
  * The entries of waiting rows this tab kept, whoever they belong to, read from the keys in the browser's storage: each

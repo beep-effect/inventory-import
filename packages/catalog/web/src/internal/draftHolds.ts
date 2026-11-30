@@ -74,13 +74,16 @@ export const knows: {
 export const isGood = (side: Side): boolean => O.isNone(side.refused)
 
 /** True when a match took parts of a decision back, and this is what it left of it. */
-const leftByMatch = (before: O.Option<RowDecision>, after: O.Option<RowDecision>): boolean => {
+const leftByMatch: {
+  (after: O.Option<RowDecision>): (before: O.Option<RowDecision>) => boolean
+  (before: O.Option<RowDecision>, after: O.Option<RowDecision>): boolean
+} = dual(2, (before: O.Option<RowDecision>, after: O.Option<RowDecision>): boolean => {
   const left = partsOf(after)
   return sameDecision(
     withParts(before, (part) => A.contains(left, part)),
     after
   )
-}
+})
 
 /**
  * True when what the server holds of a row is, as far as this tab can tell, what this decision stands over: one of the

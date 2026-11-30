@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -49,6 +50,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type {
   CellPosition,
+  ColumnSelectOption,
   ColumnValueReader,
   ColumnVariant,
   ColumnVariantOptions,
@@ -99,10 +101,13 @@ export function stringifyUnknown(value: unknown): string {
  * callback that throws at once fails the same way as one whose promise is rejected, and `onFailure` turns what it
  * threw into the failure the caller handles.
  */
-export function settle<T, E>(
-  run: () => T | Promise<T>,
-  onFailure: (error: unknown) => E
-): Promise<Result.Result<T, E>> {
+type Settled<T, E> = Promise<Result.Result<T, E>>
+type SettleRun<T> = () => T | Promise<T>
+
+export const settle: {
+  <E>(onFailure: (error: unknown) => E): <T>(run: SettleRun<T>) => Settled<T, E>
+  <T, E>(run: SettleRun<T>, onFailure: (error: unknown) => E): Settled<T, E>
+} = dual(2, <T, E>(run: SettleRun<T>, onFailure: (error: unknown) => E): Settled<T, E> => {
   const started = Result.try({ try: run, catch: onFailure })
   if (Result.isFailure(started)) return Promise.resolve(Result.fail(started.failure))
   const running = started.success
@@ -112,7 +117,7 @@ export function settle<T, E>(
       (value) => Result.succeed(value),
       (error: unknown) => Result.fail(onFailure(error))
     )
-}
+})
 
 export function getIsFileCellData(item: unknown): item is FileCellData {
   return !!item && typeof item === "object" && "id" in item && "name" in item && "size" in item && "type" in item
@@ -132,7 +137,12 @@ export function getNumberCellValue(value: unknown): number | null {
 let defaultNumberFormat: Intl.NumberFormat | null = null
 const numberFormatCache = new WeakMap<Intl.NumberFormatOptions, Intl.NumberFormat>()
 
-export function formatNumberForDisplay(value: number, options?: Intl.NumberFormatOptions): string {
+type NumberFormatOptions = { readonly format?: Intl.NumberFormatOptions | undefined }
+
+export const formatNumberForDisplay: {
+  (options: NumberFormatOptions): (value: number) => string
+  (value: number, options: NumberFormatOptions): string
+} = dual(2, (value: number, { format: options }: NumberFormatOptions): string => {
   if (!options) {
     defaultNumberFormat ??= new Intl.NumberFormat()
     return defaultNumberFormat.format(value)
@@ -143,7 +153,7 @@ export function formatNumberForDisplay(value: number, options?: Intl.NumberForma
     numberFormatCache.set(options, formatter)
   }
   return formatter.format(value)
-}
+})
 
 export function getBooleanCellValue(value: unknown): boolean {
   if (typeof value === "boolean") return value
@@ -183,12 +193,15 @@ export function getEmptyCellValue(variant: ColumnVariant | undefined): unknown {
   return ""
 }
 
-export function serializeCellValue(value: unknown, variant: ColumnVariant | undefined): string {
+export const serializeCellValue: {
+  (variant: ColumnVariant | undefined): (value: unknown) => string
+  (value: unknown, variant: ColumnVariant | undefined): string
+} = dual(2, (value: unknown, variant: ColumnVariant | undefined): string => {
   if (variant === "file" || variant === "multi-select") {
     return value ? JSON.stringify(value) : ""
   }
   return stringifyUnknown(value)
-}
+})
 
 // Local change: the column variants and the directions of a move as LiteralKits, and the column meta read with
 // `effect/Match`, so the grid branches on them without a `switch`. The meta is matched, not modelled as a schema: its
@@ -225,7 +238,10 @@ export const NavigationDirections = LiteralKit([
 
 type PastedValue = { value: unknown } | null
 
-export function parsePastedCellValue(text: string, meta: DataGridColumnMeta | undefined): PastedValue {
+export const parsePastedCellValue: {
+  (meta: DataGridColumnMeta | undefined): (text: string) => PastedValue
+  (text: string, meta: DataGridColumnMeta | undefined): PastedValue
+} = dual(2, (text: string, meta: DataGridColumnMeta | undefined): PastedValue => {
   return Match.value(meta).pipe(
     Match.when({ variant: "number" }, (): PastedValue => {
       if (!text) return { value: null }
@@ -274,9 +290,12 @@ export function parsePastedCellValue(text: string, meta: DataGridColumnMeta | un
     }),
     Match.orElse((): PastedValue => ({ value: text ? parseTextValue(text) : "" }))
   )
-}
+})
 
-export function parseTsv(text: string, fallbackColumnCount: number): string[][] {
+export const parseTsv: {
+  (fallbackColumnCount: number): (text: string) => string[][]
+  (text: string, fallbackColumnCount: number): string[][]
+} = dual(2, (text: string, fallbackColumnCount: number): string[][] => {
   if (text.startsWith('"') || text.includes('\t"')) {
     const rows: string[][] = []
     let currentRow: string[] = []
@@ -368,11 +387,14 @@ export function parseTsv(text: string, fallbackColumnCount: number): string[][] 
   if (buf && bufTabCount === expectedTabCount) rows.push(buf.split("\t"))
 
   return A.isReadonlyArrayNonEmpty(rows) ? rows : lines.filter(Str.isNonEmpty).map((l) => l.split("\t"))
-}
+})
 
-export function getCellKey(rowId: string, columnId: string) {
+export const getCellKey: {
+  (columnId: string): (rowId: string) => string
+  (rowId: string, columnId: string): string
+} = dual(2, (rowId: string, columnId: string): string => {
   return `${rowId}${CELL_KEY_SEPARATOR}${columnId}`
-}
+})
 
 export function parseCellKey(cellKey: string): CellPosition {
   const separatorIndex = cellKey.indexOf(CELL_KEY_SEPARATOR)
@@ -383,14 +405,17 @@ export function parseCellKey(cellKey: string): CellPosition {
   }
 }
 
-export function getRowCellSelectionKey(bounds: CellSelectionBounds[], rowIndex: number) {
+export const getRowCellSelectionKey: {
+  (rowIndex: number): (bounds: CellSelectionBounds[]) => string
+  (bounds: CellSelectionBounds[], rowIndex: number): string
+} = dual(2, (bounds: CellSelectionBounds[], rowIndex: number): string => {
   let key = ""
   for (const bound of bounds) {
     if (rowIndex < bound.minRowIndex || rowIndex > bound.maxRowIndex) continue
     key += `${bound.minColumnIndex}:${bound.maxColumnIndex},`
   }
   return key
-}
+})
 
 export function getFocusedCellPosition(ranges: CellSelectionState): CellPosition | null {
   const range = getActiveCellRange(ranges)
@@ -448,13 +473,24 @@ export function getColumnLabel<TData extends RowData, TValue = unknown>(
   return typeof header === "string" ? header : column.id
 }
 
-export function getColumnVariantOptions<TData extends RowData, TVariant extends keyof ColumnVariantOptions>(
-  column: Column<DataGridFeatures, TData>,
-  variant: TVariant
-): ColumnVariantOptions[TVariant] | null {
-  const meta = column.columnDef.meta
-  return meta?.variant === variant ? (meta as ColumnVariantOptions[TVariant]) : null
-}
+export const getColumnVariantOptions: {
+  <TVariant extends keyof ColumnVariantOptions>(
+    variant: TVariant
+  ): <TData extends RowData>(column: Column<DataGridFeatures, TData>) => ColumnVariantOptions[TVariant] | null
+  <TData extends RowData, TVariant extends keyof ColumnVariantOptions>(
+    column: Column<DataGridFeatures, TData>,
+    variant: TVariant
+  ): ColumnVariantOptions[TVariant] | null
+} = dual(
+  2,
+  <TData extends RowData, TVariant extends keyof ColumnVariantOptions>(
+    column: Column<DataGridFeatures, TData>,
+    variant: TVariant
+  ): ColumnVariantOptions[TVariant] | null => {
+    const meta = column.columnDef.meta
+    return meta?.variant === variant ? (meta as ColumnVariantOptions[TVariant]) : null
+  }
+)
 
 export function getColumnVariantLabel(meta?: DataGridColumnMeta): {
   icon: React.ComponentType<React.SVGProps<SVGSVGElement>>
@@ -477,13 +513,16 @@ export function getColumnVariantLabel(meta?: DataGridColumnMeta): {
   })
 }
 
-export function swapItems<T>(items: T[], first: T, second: T) {
+export const swapItems: {
+  <T>(first: T, second: T): (items: T[]) => T[]
+  <T>(items: T[], first: T, second: T): T[]
+} = dual(3, <T>(items: T[], first: T, second: T): T[] => {
   return items.map((item) => {
     if (item === first) return second
     if (item === second) return first
     return item
   })
-}
+})
 
 export function getColumnBorderVisibility<TData extends RowData>({
   column,
@@ -512,7 +551,10 @@ type WindowedColumnEntry<T> =
   | { type: "column"; item: T; colIndex: number }
   | { type: "spacer"; key: string; size: number }
 
-export function getWindowedColumns<T>(items: T[], columnWindow: ColumnWindow | null): WindowedColumnEntry<T>[] {
+export const getWindowedColumns: {
+  (columnWindow: ColumnWindow | null): <T>(items: T[]) => WindowedColumnEntry<T>[]
+  <T>(items: T[], columnWindow: ColumnWindow | null): WindowedColumnEntry<T>[]
+} = dual(2, <T>(items: T[], columnWindow: ColumnWindow | null): WindowedColumnEntry<T>[] => {
   if (!columnWindow) {
     return items.map((item, colIndex) => ({ type: "column", item, colIndex }))
   }
@@ -555,7 +597,7 @@ export function getWindowedColumns<T>(items: T[], columnWindow: ColumnWindow | n
   }
 
   return entries
-}
+})
 
 export function getColumnPinningStyle<TData extends RowData>(
   column: Column<DataGridFeatures, TData>
@@ -600,7 +642,7 @@ export function getCellLayoutStyle({
 }
 
 export function getHeaderSizeVar(headerId: string) {
-  return getSizeVar("header", headerId)
+  return getSizeVar(headerId, "header")
 }
 
 export function getColumnFitSize({
@@ -669,9 +711,12 @@ export function getColumnFitSize({
   return Math.min(maxSize, Math.max(minSize, Math.ceil(contentSize)))
 }
 
-export function getRowDisplayIndex<TData extends RowData>(table: Table<DataGridFeatures, TData>, rowId: string) {
+export const getRowDisplayIndex: {
+  (rowId: string): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => number
+  <TData extends RowData>(table: Table<DataGridFeatures, TData>, rowId: string): number
+} = dual(2, <TData extends RowData>(table: Table<DataGridFeatures, TData>, rowId: string): number => {
   return table.getRowModel().rowsById[rowId]?.getDisplayIndex() ?? -1
-}
+})
 
 export function getTabTargetCell({
   rowIndex,
@@ -714,14 +759,20 @@ export function getTabTargetCell({
   }
 }
 
-function matchSelectOption(value: string, options: { value: string; label: string }[]): string | undefined {
-  return options.find(
-    (o) =>
-      o.value === value ||
-      o.value.toLowerCase() === value.toLowerCase() ||
-      o.label.toLowerCase() === value.toLowerCase()
-  )?.value
-}
+const matchSelectOption: {
+  (options: ReadonlyArray<Pick<ColumnSelectOption, "value" | "label">>): (value: string) => string | undefined
+  (value: string, options: ReadonlyArray<Pick<ColumnSelectOption, "value" | "label">>): string | undefined
+} = dual(
+  2,
+  (value: string, options: ReadonlyArray<Pick<ColumnSelectOption, "value" | "label">>): string | undefined => {
+    return options.find(
+      (o) =>
+        o.value === value ||
+        o.value.toLowerCase() === value.toLowerCase() ||
+        o.label.toLowerCase() === value.toLowerCase()
+    )?.value
+  }
+)
 
 function parseMultiSelectValues(text: string): string[] {
   // Local change: `Option.liftThrowable` where upstream has a `try` statement.
@@ -865,11 +916,14 @@ export function scrollCellIntoView<TData extends RowData>(params: {
   container.scrollLeft += scrollDelta
 }
 
-export function getCellElement(container: HTMLElement, rowId: string, columnId: string) {
+export const getCellElement: {
+  (rowId: string, columnId: string): (container: HTMLElement) => HTMLDivElement | null
+  (container: HTMLElement, rowId: string, columnId: string): HTMLDivElement | null
+} = dual(3, (container: HTMLElement, rowId: string, columnId: string): HTMLDivElement | null => {
   return container.querySelector<HTMLDivElement>(
     `[data-slot="data-grid-cell"]:not([data-preview])[data-row-id="${escapeAttributeValue(rowId)}"][data-column-id="${escapeAttributeValue(columnId)}"]`
   )
-}
+})
 
 export function getCellFocusTarget(cellElement: HTMLElement): HTMLElement {
   if (cellElement.dataset.utility === undefined) return cellElement
@@ -900,7 +954,10 @@ export function getIsEditableTarget(target: EventTarget | null) {
   )
 }
 
-export function getIsPointOnScrollbar(container: HTMLElement | null, clientX: number, clientY: number): boolean {
+export const getIsPointOnScrollbar: {
+  (clientX: number, clientY: number): (container: HTMLElement | null) => boolean
+  (container: HTMLElement | null, clientX: number, clientY: number): boolean
+} = dual(3, (container: HTMLElement | null, clientX: number, clientY: number): boolean => {
   if (!container) return false
 
   const rect = container.getBoundingClientRect()
@@ -917,7 +974,7 @@ export function getIsPointOnScrollbar(container: HTMLElement | null, clientX: nu
   }
 
   return false
-}
+})
 
 export function getIsEventOnScrollbar(event: React.MouseEvent<HTMLElement>): boolean {
   return getIsPointOnScrollbar(
@@ -1030,7 +1087,10 @@ function escapeAttributeValue(value: string) {
 
 const objectUrlsByStore = new WeakMap<object, MutableHashSet.MutableHashSet<string>>()
 
-export function createFileObjectUrl<TData extends RowData>(table: Table<DataGridFeatures, TData>, file: File) {
+export const createFileObjectUrl: {
+  (file: File): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => string
+  <TData extends RowData>(table: Table<DataGridFeatures, TData>, file: File): string
+} = dual(2, <TData extends RowData>(table: Table<DataGridFeatures, TData>, file: File): string => {
   const url = URL.createObjectURL(file)
   let urls = objectUrlsByStore.get(table.store)
   if (!urls) {
@@ -1039,32 +1099,40 @@ export function createFileObjectUrl<TData extends RowData>(table: Table<DataGrid
   }
   MutableHashSet.add(urls, url)
   return url
-}
+})
 
-export function revokeFileObjectUrls<TData extends RowData>(
-  table: Table<DataGridFeatures, TData>,
-  data: readonly RowData[] = []
-) {
-  const urls = objectUrlsByStore.get(table.store)
-  if (!urls) return
-  objectUrlsByStore.delete(table.store)
+type RevokeFileObjectUrlsOptions = { readonly data?: ReadonlyArray<RowData> | undefined }
 
-  const keptUrls = MutableHashSet.empty<string>()
-  for (const row of data) {
-    if (typeof row !== "object" || row === null) continue
-    for (const value of Object.values(row)) {
-      if (!Array.isArray(value)) continue
-      for (const file of value) {
-        const url = (file as { url?: unknown } | null)?.url
-        if (typeof url === "string" && MutableHashSet.has(urls, url)) MutableHashSet.add(keptUrls, url)
+export const revokeFileObjectUrls: {
+  (options: RevokeFileObjectUrlsOptions): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => void
+  <TData extends RowData>(table: Table<DataGridFeatures, TData>, options: RevokeFileObjectUrlsOptions): void
+} = dual(
+  2,
+  <TData extends RowData>(table: Table<DataGridFeatures, TData>, { data = [] }: RevokeFileObjectUrlsOptions): void => {
+    const urls = objectUrlsByStore.get(table.store)
+    if (!urls) return
+    objectUrlsByStore.delete(table.store)
+
+    const keptUrls = MutableHashSet.empty<string>()
+    for (const row of data) {
+      if (typeof row !== "object" || row === null) continue
+      for (const value of Object.values(row)) {
+        if (!Array.isArray(value)) continue
+        for (const file of value) {
+          const url = (file as { url?: unknown } | null)?.url
+          if (typeof url === "string" && MutableHashSet.has(urls, url)) MutableHashSet.add(keptUrls, url)
+        }
       }
     }
+    for (const url of urls) {
+      if (!MutableHashSet.has(keptUrls, url)) URL.revokeObjectURL(url)
+    }
   }
-  for (const url of urls) {
-    if (!MutableHashSet.has(keptUrls, url)) URL.revokeObjectURL(url)
-  }
-}
+)
 
-function getSizeVar(prefix: string, id: string) {
+const getSizeVar: {
+  (prefix: string): (id: string) => string
+  (id: string, prefix: string): string
+} = dual(2, (id: string, prefix: string): string => {
   return `calc(var(--${prefix}-${id.replace(/[^\w-]/g, "\\$&")}-size) * 1px)`
-}
+})

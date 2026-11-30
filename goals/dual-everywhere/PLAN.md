@@ -25,8 +25,14 @@ for their port to commands (goals/commands-only) rather than being rewritten her
 
 ## Lane progress
 
+- Repository CLI is done. After the Laws commands landed, the remaining 65 source helpers and 92 test helpers were converted.
 - Catalog domain is done. The ledger records zero places, the package type-check passed, and 293 focused tests passed.
 - Access domain and host are done. The ledger records zero places, both package type-checks passed, and 23 focused tests passed.
+- Review is done. The ledger records zero places, the package type-check passed, and the changed check passed all 151 review tests.
+- Client is done. The ledger records zero places, the package type-check passed, and the changed check passed.
+- Catalog contract is done. The ledger records zero places, the package type-check passed, and the changed check passed all 104 contract tests.
+- Catalog host is done. The ledger records zero places, the package type-check passed, and the changed check passed.
+- OpenRouter has zero places in the ledger, and its package type-check passed.
 
 ## Current blocker
 

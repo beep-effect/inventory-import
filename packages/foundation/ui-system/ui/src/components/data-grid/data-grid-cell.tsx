@@ -12,6 +12,7 @@
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
+import { dual } from "effect/Function"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { Cell, RowData } from "@tanstack/react-table"
@@ -311,9 +312,12 @@ export function DataGridCell<TData extends RowData>({
 
 // A cell's row and column as one key that reads back to exactly the two ids, whatever they hold: the row id's length
 // comes first, so a separator inside an id cannot move the split (`getCellKey` joins them with a separator).
-function cellPairKey(rowId: string, columnId: string) {
+const cellPairKey: {
+  (columnId: string): (rowId: string) => string
+  (rowId: string, columnId: string): string
+} = dual(2, (rowId: string, columnId: string): string => {
   return `${rowId.length}:${rowId}${columnId}`
-}
+})
 
 function cellPairOf(key: string) {
   const colon = key.indexOf(":")
@@ -326,25 +330,38 @@ function cellPairOf(key: string) {
 // was keyed by the table, the row and the column.
 const cellValues = new WeakMap<object, (pairKey: string) => Atom.Atom<unknown>>()
 
-function cellValueOf<TData extends RowData>(
-  table: Cell<DataGridFeatures, TData>["table"],
-  rowId: string,
-  columnId: string
-) {
-  let family = cellValues.get(table)
-  if (family === undefined) {
-    family = Atom.family((pairKey: string) => {
-      const position = cellPairOf(pairKey)
-      const read = () => table.getRowModel().rowsById[position.rowId]?.getValue(position.columnId)
-      return Atom.readable((get) => {
-        get.addFinalizer(table.subscribeCell(position.rowId, position.columnId, () => get.setSelf(read())))
-        return read()
+const cellValueOf: {
+  (
+    rowId: string,
+    columnId: string
+  ): <TData extends RowData>(table: Cell<DataGridFeatures, TData>["table"]) => Atom.Atom<unknown>
+  <TData extends RowData>(
+    table: Cell<DataGridFeatures, TData>["table"],
+    rowId: string,
+    columnId: string
+  ): Atom.Atom<unknown>
+} = dual(
+  3,
+  <TData extends RowData>(
+    table: Cell<DataGridFeatures, TData>["table"],
+    rowId: string,
+    columnId: string
+  ): Atom.Atom<unknown> => {
+    let family = cellValues.get(table)
+    if (family === undefined) {
+      family = Atom.family((pairKey: string) => {
+        const position = cellPairOf(pairKey)
+        const read = () => table.getRowModel().rowsById[position.rowId]?.getValue(position.columnId)
+        return Atom.readable((get) => {
+          get.addFinalizer(table.subscribeCell(position.rowId, position.columnId, () => get.setSelf(read())))
+          return read()
+        })
       })
-    })
-    cellValues.set(table, family)
+      cellValues.set(table, family)
+    }
+    return family(cellPairKey(rowId, columnId))
   }
-  return family(cellPairKey(rowId, columnId))
-}
+)
 
 export function useCellValue<TData extends RowData>(cell: Cell<DataGridFeatures, TData>) {
   // Read to draw the cell again when its value changes; the value drawn is the cell's own, as upstream's snapshot was.

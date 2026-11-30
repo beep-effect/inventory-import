@@ -87,7 +87,10 @@ const deploy = Effect.gen(function* () {
 })
 
 /** One fact about each job, by the job's name. */
-const each = <T>(jobs: Readonly<Record<string, Job>>, read: (job: Job) => T) => R.map(jobs, read)
+const each: {
+  <T>(read: (job: Job) => T): (jobs: Readonly<Record<string, Job>>) => Record<string, T>
+  <T>(jobs: Readonly<Record<string, Job>>, read: (job: Job) => T): Record<string, T>
+} = dual(2, <T>(jobs: Readonly<Record<string, Job>>, read: (job: Job) => T): Record<string, T> => R.map(jobs, read))
 
 /** The three jobs that deploy, each of which waits for the model's new views to be filled. */
 const deploys = ["preview", "staging", "production"] as const
@@ -102,13 +105,17 @@ const statedWait = (source: string) =>
   )
 
 /** For each deploy job, whether its limit is longer than the wait; none for a job not there or a wait not stated. */
-const againstTheWait = (jobs: Readonly<Record<string, Job>>, wait: O.Option<number>) =>
+const againstTheWait: {
+  (wait: O.Option<number>): (jobs: Readonly<Record<string, Job>>) => A.NonEmptyReadonlyArray<O.Option<string>>
+  (jobs: Readonly<Record<string, Job>>, wait: O.Option<number>): A.NonEmptyReadonlyArray<O.Option<string>>
+} = dual(2, (jobs: Readonly<Record<string, Job>>, wait: O.Option<number>): A.NonEmptyReadonlyArray<O.Option<string>> =>
   A.map(deploys, (name) =>
     O.map(
       O.zipWith(R.get(jobs, name), wait, (job, seconds) => job["timeout-minutes"] * 60 > seconds),
       (longer) => `${name}: ${longer ? "longer than the wait" : "cut off first"}`
     )
   )
+)
 
 /** One line: a condition written over several lines reads as one. */
 const flat = (value: string) => Str.trim(Str.replace(/\s+/g, " ")(value))

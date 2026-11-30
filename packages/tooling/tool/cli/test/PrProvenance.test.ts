@@ -3,6 +3,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -57,7 +58,12 @@ const context = (fields: Partial<StampContext> = {}): StampContext =>
     ...fields
   })
 
-const footerOf = (sessions: ReadonlyArray<Session>, fields: Partial<Parameters<typeof Footer.make>[0]> = {}) =>
+type FooterOfOptions = { readonly fields?: Partial<Parameters<typeof Footer.make>[0]> }
+
+const footerOf: {
+  (options: FooterOfOptions): (sessions: ReadonlyArray<Session>) => Footer
+  (sessions: ReadonlyArray<Session>, options: FooterOfOptions): Footer
+} = dual(2, (sessions: ReadonlyArray<Session>, { fields = {} }: FooterOfOptions): Footer =>
   Footer.make({
     pr: O.some(42),
     branch: "quality/step-5-transitions",
@@ -66,15 +72,22 @@ const footerOf = (sessions: ReadonlyArray<Session>, fields: Partial<Parameters<t
     sessions,
     ...fields
   })
+)
 
-const line = (fields: Partial<Parameters<typeof SessionFacts.make>[0]>, role: "opened" | "pushed", seconds: number) =>
-  Session.make({ ...facts(fields), role, stampedAt: at(seconds) })
+const line: {
+  (role: "opened" | "pushed", seconds: number): (fields: Partial<Parameters<typeof SessionFacts.make>[0]>) => Session
+  (fields: Partial<Parameters<typeof SessionFacts.make>[0]>, role: "opened" | "pushed", seconds: number): Session
+} = dual(
+  3,
+  (fields: Partial<Parameters<typeof SessionFacts.make>[0]>, role: "opened" | "pushed", seconds: number): Session =>
+    Session.make({ ...facts(fields), role, stampedAt: at(seconds) })
+)
 
 const decodeTitle = S.decodeUnknownOption(Title)
 
 describe("the visible footer", () => {
   it("one session whose T3 title and Claude name are the same: the name is not said twice", () => {
-    expect(visibleLines(footerOf([line({}, "pushed", 1)]))).toEqual([
+    expect(visibleLines(footerOf([line({}, "pushed", 1)], {}))).toEqual([
       "## Provenance",
       "",
       "- Workspace: `inventory-import`",
@@ -97,7 +110,7 @@ describe("the visible footer", () => {
       "opened",
       0
     )
-    expect(A.drop(visibleLines(footerOf([line({}, "pushed", 1), opener])), 5)).toEqual([
+    expect(A.drop(visibleLines(footerOf([line({}, "pushed", 1), opener], {})), 5)).toEqual([
       "- Sessions (newest first):",
       "  - **Session Title in PR Provenance Footer**\\",
       "    T3 thread · `claude-code` (t3) · `claude-fable-5-2` · pushed",
@@ -108,21 +121,24 @@ describe("the visible footer", () => {
 
   it("no title at all reads untitled; a Codex name with no T3 thread is the title and says no thread", () => {
     const lines = visibleLines(
-      footerOf([
-        line({ threadId: O.none(), threadTitle: O.none(), sessionName: O.none(), model: "unknown" }, "opened", 2),
-        line(
-          {
-            threadId: O.none(),
-            threadTitle: O.none(),
-            sessionName: O.some("refactor"),
-            harness: "codex",
-            entrypoint: "codex-tui",
-            model: "gpt-6.2-sol"
-          },
-          "pushed",
-          1
-        )
-      ])
+      footerOf(
+        [
+          line({ threadId: O.none(), threadTitle: O.none(), sessionName: O.none(), model: "unknown" }, "opened", 2),
+          line(
+            {
+              threadId: O.none(),
+              threadTitle: O.none(),
+              sessionName: O.some("refactor"),
+              harness: "codex",
+              entrypoint: "codex-tui",
+              model: "gpt-6.2-sol"
+            },
+            "pushed",
+            1
+          )
+        ],
+        {}
+      )
     )
     expect(A.drop(lines, 6)).toEqual([
       "  - **untitled**\\",
@@ -137,7 +153,7 @@ describe("the visible footer", () => {
       const sessions = A.makeBy(9, (index) =>
         line({ threadId: O.some(`thread-${index}`), threadTitle: O.some(`Session ${index}`) }, "pushed", 9 - index)
       )
-      const footer = footerOf(sessions)
+      const footer = footerOf(sessions, {})
       const items = A.filter(visibleLines(footer), Str.startsWith("  - "))
       expect(items).toEqual([...A.makeBy(6, (index) => `  - **Session ${index}**\\`), "  - and 3 more"])
       const rendered = yield* renderFooter(footer)
@@ -149,13 +165,13 @@ describe("the visible footer", () => {
   )
 
   it("says no Packets line when the diff touches none", () => {
-    const lines = visibleLines(footerOf([line({}, "opened", 0)], { packets: [] }))
+    const lines = visibleLines(footerOf([line({}, "opened", 0)], { fields: { packets: [] } }))
     expect(A.some(lines, Str.startsWith("- Packets"))).toBe(false)
   })
 
   it.effect("renders the whole footer: the rule, the markers on their own lines, the twin in a comment", () =>
     Effect.gen(function* () {
-      const rendered = yield* renderFooter(footerOf([line({}, "opened", 0)]))
+      const rendered = yield* renderFooter(footerOf([line({}, "opened", 0)], {}))
       expect(Str.startsWith("---\n\n<!-- pr-provenance:start -->\n## Provenance\n")(rendered)).toBe(true)
       expect(Str.endsWith("\n  ]\n}\n-->\n<!-- pr-provenance:end -->\n")(rendered)).toBe(true)
       expect(Str.includes('\n\n<!-- pr-provenance\n{\n  "schemaVersion": 1,\n  "pr": 42,')(rendered)).toBe(true)
@@ -201,7 +217,9 @@ describe("a title, sanitised at the schema's edge", () => {
 
   it.effect("cannot close the twin's comment: `<`, `>` and `&` are unicode escapes inside it", () =>
     Effect.gen(function* () {
-      const rendered = yield* renderFooter(footerOf([line({ threadTitle: O.some("a --> b <!-- c & d") }, "opened", 0)]))
+      const rendered = yield* renderFooter(
+        footerOf([line({ threadTitle: O.some("a --> b <!-- c & d") }, "opened", 0)], {})
+      )
       const twin = O.getOrThrow(O.flatMap(findFooter(rendered), (place) => place.twin))
       expect(Str.includes("-->")(twin)).toBe(false)
       expect(Str.includes("a --\\u003e b \\u003c!-- c \\u0026 d")(twin)).toBe(true)
@@ -258,10 +276,10 @@ describe("splicing the footer into a body", () => {
 describe("the JSON twin", () => {
   it.effect("reads back the value it was rendered from", () =>
     Effect.gen(function* () {
-      const footer = footerOf([
-        line({}, "pushed", 1),
-        line({ threadId: O.some("t-0"), sessionId: O.none() }, "opened", 0)
-      ])
+      const footer = footerOf(
+        [line({}, "pushed", 1), line({ threadId: O.some("t-0"), sessionId: O.none() }, "opened", 0)],
+        {}
+      )
       const rendered = yield* renderFooter(footer)
       const read = O.getOrThrow(O.flatMap(findFooter(`Body\n\n${rendered}`), readTwin))
       expect(S.toEquivalence(Footer)(read, footer)).toBe(true)
@@ -284,7 +302,7 @@ describe("the JSON twin", () => {
 
 describe("merging the current session", () => {
   it("the same thread stamped again keeps opened, refreshes its title and model, and keeps its place", () => {
-    const before = footerOf([line({}, "opened", 0)])
+    const before = footerOf([line({}, "opened", 0)], {})
     const after = merged(
       O.some(before),
       context({
@@ -302,13 +320,13 @@ describe("merging the current session", () => {
   })
 
   it("a stamp that finds nothing new changes nothing, its time included", () => {
-    const before = footerOf([line({}, "pushed", 3), line({ threadId: O.some("t-0") }, "opened", 0)])
+    const before = footerOf([line({}, "pushed", 3), line({ threadId: O.some("t-0") }, "opened", 0)], {})
     const after = merged(O.some(before), context({ role: "pushed", now: at(99) }))
     expect(S.toEquivalence(Footer)(after, before)).toBe(true)
   })
 
   it("a second session is added newest first", () => {
-    const before = footerOf([line({ threadId: O.some("t-0") }, "opened", 0)])
+    const before = footerOf([line({ threadId: O.some("t-0") }, "opened", 0)], {})
     const after = merged(O.some(before), context({ role: "pushed", now: at(5) }))
     expect(A.map(after.sessions, (session) => [O.getOrThrow(session.threadId), session.role])).toEqual([
       ["thread-1", "pushed"],
@@ -317,7 +335,7 @@ describe("merging the current session", () => {
   })
 
   it("a lookup that failed this time keeps the title and model the line already had", () => {
-    const before = footerOf([line({}, "opened", 0)])
+    const before = footerOf([line({}, "opened", 0)], {})
     const after = merged(
       O.some(before),
       context({ now: at(5), facts: facts({ threadTitle: O.none(), sessionName: O.none(), model: "unknown" }) })
@@ -326,13 +344,13 @@ describe("merging the current session", () => {
   })
 
   it("a session with no thread is found by its harness's session id", () => {
-    const before = footerOf([line({ threadId: O.none() }, "opened", 0)])
+    const before = footerOf([line({ threadId: O.none() }, "opened", 0)], {})
     const after = merged(O.some(before), context({ facts: facts({ threadId: O.none() }) }))
     expect(A.length(after.sessions)).toBe(1)
   })
 
   it("titles off takes every title out of the footer", () => {
-    const before = footerOf([line({}, "opened", 0), line({ threadId: O.some("t-0") }, "opened", 0)])
+    const before = footerOf([line({}, "opened", 0), line({ threadId: O.some("t-0") }, "opened", 0)], {})
     const after = merged(O.some(before), context({ titles: false }))
     expect(A.every(after.sessions, (session) => O.isNone(session.threadTitle) && O.isNone(session.sessionName))).toBe(
       true
@@ -340,7 +358,7 @@ describe("merging the current session", () => {
   })
 
   it("the packets are the diff's; a diff that could not be read keeps the twin's", () => {
-    const before = footerOf([line({}, "opened", 0)])
+    const before = footerOf([line({}, "opened", 0)], {})
     expect(merged(O.some(before), context({ packets: O.some(packetsOf(["explorations/x/a.md"])) })).packets).toEqual(
       packetsOf(["explorations/x/a.md"])
     )

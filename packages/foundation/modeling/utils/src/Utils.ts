@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/src/Utils.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/src/Utils.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Miscellaneous runtime utilities and structural comparison hooks.
  *
@@ -84,8 +84,6 @@ export const structuralRegion = <A>({
 };
 
 /**
- * Re-export of all helpers from `effect/Utils`.
- *
  * @category utilities
  * @since 0.0.0
  */

@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
@@ -39,14 +40,20 @@ import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // An install and a type-check that only leave a mark: nothing is installed, and no compiler runs.
-const marked = (file: string, code = 0, output = ""): Install =>
+type InstallOptions = { readonly code?: number; readonly output?: string }
+
+const marked: {
+  (options: InstallOptions): (file: string) => Install
+  (file: string, options: InstallOptions): Install
+} = dual(2, (file: string, { code = 0, output = "" }: InstallOptions): Install =>
   Effect.gen(function* () {
     const repo = yield* Repo
     yield* repo.write(repo.join(repo.root, file), "ran\n")
     return { code, output }
   })
-const install = marked("installed")
-const types = marked("typed")
+)
+const install = marked("installed", {})
+const types = marked("typed", {})
 
 // What the compiler would list, without running it: every TypeScript file under the scratchpad's folder.
 const included: Listing = Effect.gen(function* () {
@@ -69,7 +76,12 @@ const lists = (...paths: ReadonlyArray<string>): Listing =>
   only("scratchpad/vite.config.ts", "scratchpad/vitest.config.ts", ...paths)
 
 const at = (iso: string) => DateTime.makeUnsafe(iso).pipe(DateTime.toEpochMillis, TestClock.setTime)
-const note = (started: string, template = "probe", libraries = "") =>
+type NoteOptions = { readonly template?: string; readonly libraries?: string }
+
+const note: {
+  (options: NoteOptions): (started: string) => string
+  (started: string, options: NoteOptions): string
+} = dual(2, (started: string, { template = "probe", libraries = "" }: NoteOptions): string =>
   lines([
     "---",
     "status: open",
@@ -80,9 +92,15 @@ const note = (started: string, template = "probe", libraries = "") =>
     "",
     "# an idea"
   ])
+)
 
 // The scratchpad's package.json: only the libraries experiments added, everything else from the root's install.
-const manifest = (dependencies: ReadonlyArray<string>, types = "tsrs -p tsconfig.json") =>
+type ManifestOptions = { readonly types?: string }
+
+const manifest: {
+  (options: ManifestOptions): (dependencies: ReadonlyArray<string>) => string
+  (dependencies: ReadonlyArray<string>, options: ManifestOptions): string
+} = dual(2, (dependencies: ReadonlyArray<string>, { types = "tsrs -p tsconfig.json" }: ManifestOptions): string =>
   lines([
     "{",
     '  "name": "@x/scratchpad",',
@@ -92,10 +110,16 @@ const manifest = (dependencies: ReadonlyArray<string>, types = "tsrs -p tsconfig
     ...(A.isReadonlyArrayEmpty(dependencies) ? [] : ["  }"]),
     "}"
   ])
+)
 
 // The scratchpad as the CLI writes its configuration, outside the root's workspaces, and a root install that has
 // effect and the repository's packages (what an experiment imports from the root).
-const repository = (extra: Tree = {}, dependencies: ReadonlyArray<string> = []): Tree => ({
+type RepositoryOptions = { readonly dependencies?: ReadonlyArray<string> }
+
+const repository: {
+  (options: RepositoryOptions): (extra: Tree) => Tree
+  (extra: Tree, options: RepositoryOptions): Tree
+} = dual(2, (extra: Tree, { dependencies = [] }: RepositoryOptions): Tree => ({
   "package.json": json({ name: "root", workspaces: ["packages/*"], devDependencies: { vitest: "^5.1.0" } }),
   "packages/kernel/package.json": json({ name: "@x/kernel", dependencies: { effect: "4.1.4" } }),
   "node_modules/effect/package.json": "{}",
@@ -106,11 +130,11 @@ const repository = (extra: Tree = {}, dependencies: ReadonlyArray<string> = []):
       (file) => [`scratchpad/${file.name}`, file.text] as const
     )
   ),
-  "scratchpad/package.json": manifest(dependencies),
+  "scratchpad/package.json": manifest(dependencies, {}),
   "scratchpad/LOG.md": "# What the experiments taught\n\n",
   ...(A.isReadonlyArrayEmpty(dependencies) ? {} : { "scratchpad/bun.lock": "the scratchpad's lockfile\n" }),
   ...extra
-})
+}))
 
 const said = <E>(effect: Effect.Effect<ReadonlyArray<Parameters<typeof scratchSentence>[0]>, E, Repo>) =>
   Effect.map(effect, (findings) => printed(render(scratchSentence)(findings)))
@@ -128,7 +152,7 @@ describe("scratch", () => {
     Effect.gen(function* () {
       yield* at("2026-11-22T12:00:00Z")
       const result = yield* inTree(
-        repository(),
+        repository({}, {}),
         Effect.gen(function* () {
           const lines = yield* said(scratchNew({ name: "stock-count", template: "service", question: "" }))
           const text = yield* read("scratchpad/experiments/stock-count/NOTE.md")
@@ -161,7 +185,7 @@ describe("scratch", () => {
   it.effect("new refuses a name that is not one, and the two model templates until their package is pinned", () =>
     Effect.gen(function* () {
       const result = yield* inTree(
-        repository(),
+        repository({}, {}),
         Effect.gen(function* () {
           const name = yield* Effect.flip(scratchNew({ name: "Stock_Count", template: "probe", question: "" }))
           const verify = yield* Effect.flip(scratchNew({ name: "shelf", template: "verify", question: "" }))
@@ -187,7 +211,7 @@ describe("scratch", () => {
     Effect.gen(function* () {
       yield* at("2026-11-22T12:00:00Z")
       const result = yield* inTree(
-        repository({ "node_modules/@alchemy.run/domain/package.json": "{}" }),
+        repository({ "node_modules/@alchemy.run/domain/package.json": "{}" }, {}),
         Effect.gen(function* () {
           const lines = yield* said(
             scratchNew({ name: "shelf", template: "verify", question: "Can a shelf overfill?" })
@@ -205,7 +229,7 @@ describe("scratch", () => {
       expect(result.text).toContain("libraries: \n")
       expect(result.text).toContain("Can a shelf overfill?")
       // The prover comes from the root, as the packages' effect does: the scratchpad's package.json is unchanged.
-      expect(result.pkg).toBe(manifest([]))
+      expect(result.pkg).toBe(manifest([], {}))
       expect(result.model).toBe(true)
       expect(result.checked).toEqual([
         "out: scratch:check OK  1 experiment, none with an install of its own; 0 dependencies accounted for",
@@ -218,7 +242,7 @@ describe("scratch", () => {
     Effect.gen(function* () {
       const result = yield* inTree(
         {
-          ...repository(),
+          ...repository({}, {}),
           "scratchpad/tsconfig.json": "{}\n",
           "scratchpad/vite.config.ts": ""
         },
@@ -261,24 +285,27 @@ describe("scratch", () => {
         A.map(A.range(1, 201), (n) => [`scratchpad/experiments/big/file-${n}.ts`, ""] as const)
       )
       const listed = yield* inTree(
-        repository({
-          "scratchpad/experiments/fresh/NOTE.md": note("2026-11-20"),
-          "scratchpad/experiments/fresh/Fresh.ts": "",
-          "scratchpad/experiments/fresh/.state/db.sqlite": "",
-          "scratchpad/experiments/old/NOTE.md": note("2026-10-22", "screen"),
-          "scratchpad/experiments/edge/NOTE.md": note("2026-10-23"),
-          "scratchpad/experiments/big/NOTE.md": note("2026-11-22"),
-          ...many,
-          "scratchpad/experiments/unnamed/Loose.ts": "",
-          "scratchpad/LOG.md": lines([
-            "# What the experiments taught",
-            "",
-            "One line for each experiment that ended.",
-            "",
-            "- 2026-11-01 xlsx-dates: graduated to packages/foundation/modeling/xlsx/src/Dates.ts. Serial 60 is not a day.",
-            "- 2026-11-03 drag-rows: dropped. The table library already reorders."
-          ])
-        }),
+        repository(
+          {
+            "scratchpad/experiments/fresh/NOTE.md": note("2026-11-20", {}),
+            "scratchpad/experiments/fresh/Fresh.ts": "",
+            "scratchpad/experiments/fresh/.state/db.sqlite": "",
+            "scratchpad/experiments/old/NOTE.md": note("2026-10-22", { template: "screen" }),
+            "scratchpad/experiments/edge/NOTE.md": note("2026-10-23", {}),
+            "scratchpad/experiments/big/NOTE.md": note("2026-11-22", {}),
+            ...many,
+            "scratchpad/experiments/unnamed/Loose.ts": "",
+            "scratchpad/LOG.md": lines([
+              "# What the experiments taught",
+              "",
+              "One line for each experiment that ended.",
+              "",
+              "- 2026-11-01 xlsx-dates: graduated to packages/foundation/modeling/xlsx/src/Dates.ts. Serial 60 is not a day.",
+              "- 2026-11-03 drag-rows: dropped. The table library already reorders."
+            ])
+          },
+          {}
+        ),
         said(scratchList())
       )
       expect(listed).toEqual([
@@ -299,7 +326,7 @@ describe("scratch", () => {
   it.effect("an empty scratchpad lists nothing, and its check type-checks its own configuration", () =>
     Effect.gen(function* () {
       const result = yield* inTree(
-        repository(),
+        repository({}, {}),
         Effect.gen(function* () {
           const listed = yield* said(scratchList())
           const checked = yield* scratchCheck(types, included).pipe(said)
@@ -321,23 +348,31 @@ describe("scratch", () => {
       const report = yield* inTree(
         repository(
           {
-            "scratchpad/experiments/own-install/NOTE.md": note("2026-11-22", "probe", "zod, date-fns"),
+            "scratchpad/experiments/own-install/NOTE.md": note("2026-11-22", {
+              template: "probe",
+              libraries: "zod, date-fns"
+            }),
             "scratchpad/experiments/own-install/package.json": "{}",
             "scratchpad/experiments/own-install/sub/bun.lock": "",
             "scratchpad/experiments/own-install/node_modules/zod/index.js": "",
             "scratchpad/experiments/no-note/Idea.ts": "",
             "scratchpad/experiments/bad-note/NOTE.md": "---\nstatus: graduated\n---\n"
           },
-          [
-            '"@x/kernel": "workspace:*"',
-            '"effect": "4.1.4"',
-            '"left-pad": "^1.3.0"',
-            '"react": "^19.0.0"',
-            '"zod": "^4.0.0"'
-          ]
+          {
+            dependencies: [
+              '"@x/kernel": "workspace:*"',
+              '"effect": "4.1.4"',
+              '"left-pad": "^1.3.0"',
+              '"react": "^19.0.0"',
+              '"zod": "^4.0.0"'
+            ]
+          }
         ),
         Effect.map(
-          scratchCheck(marked("typed", 2, "experiments/no-note/Idea.ts(1,1): error TS1: wrong"), included),
+          scratchCheck(
+            marked("typed", { code: 2, output: "experiments/no-note/Idea.ts(1,1): error TS1: wrong" }),
+            included
+          ),
           render(scratchSentence)
         )
       )
@@ -376,13 +411,16 @@ describe("scratch", () => {
     Effect.gen(function* () {
       const line = `// ${diagnosticDirective} newSchemaClass:off`
       const result = yield* inTree(
-        repository({
-          "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", "verify", ""),
-          "scratchpad/experiments/shelf/Shelf.aggregate.ts": `${line}\nexport const decide = 1\n`,
-          "scratchpad/experiments/shelf/Shelf.decision.ts": `// first\n${line}\n`,
-          "scratchpad/experiments/shelf/Shelf.ts": `${line}\n`,
-          "scratchpad/experiments/shelf/Shelf.test.ts": `// ${diagnosticDirective} floatingEffect:off\n`
-        }),
+        repository(
+          {
+            "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", { template: "verify", libraries: "" }),
+            "scratchpad/experiments/shelf/Shelf.aggregate.ts": `${line}\nexport const decide = 1\n`,
+            "scratchpad/experiments/shelf/Shelf.decision.ts": `// first\n${line}\n`,
+            "scratchpad/experiments/shelf/Shelf.ts": `${line}\n`,
+            "scratchpad/experiments/shelf/Shelf.test.ts": `// ${diagnosticDirective} floatingEffect:off\n`
+          },
+          {}
+        ),
         scratchCheck(types, included).pipe(said)
       )
       const refused = `turns an Effect diagnostic off. No file may: remove the line and fix what the diagnostic then says (an event or a rejection is built with \`.make\`, which the prover reads)`
@@ -402,25 +440,28 @@ describe("scratch", () => {
       const off = `// ${diagnosticDirective} floatingEffect:off\n`
       const result = yield* inTree(
         {
-          ...repository({
-            "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", "probe", ""),
-            "scratchpad/experiments/Loose.ts": off,
-            "scratchpad/experiments/shelf/dist/Shelf.ts": off,
-            "scratchpad/experiments/shelf/.lib/Imported.ts": off,
-            "scratchpad/experiments/shelf/.state/Imported.ts": "// @TS-NoCheck\n",
-            "scratchpad/experiments/shelf/linked/Reached.ts": off,
-            "scratchpad/extra.config.ts": off,
-            // Never loaded by the compiler, so what they say changes nothing.
-            "scratchpad/experiments/shelf/.state/cache.ts": off,
-            "scratchpad/experiments/shelf/gen/api.js": `// ${noCheck}\n`,
-            // A library an install put there, and a file somebody wrote in a folder of the same name.
-            "scratchpad/node_modules/left-pad/package.json": "{}",
-            "scratchpad/node_modules/left-pad/index.ts": off,
-            "scratchpad/node_modules/@scope/pad/package.json": "{}",
-            "scratchpad/node_modules/@scope/pad/src/index.ts": off,
-            "scratchpad/lib/node_modules/Written.ts": off,
-            "scratchpad/node_modules/mine/Written.ts": off
-          }),
+          ...repository(
+            {
+              "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", { template: "probe", libraries: "" }),
+              "scratchpad/experiments/Loose.ts": off,
+              "scratchpad/experiments/shelf/dist/Shelf.ts": off,
+              "scratchpad/experiments/shelf/.lib/Imported.ts": off,
+              "scratchpad/experiments/shelf/.state/Imported.ts": "// @TS-NoCheck\n",
+              "scratchpad/experiments/shelf/linked/Reached.ts": off,
+              "scratchpad/extra.config.ts": off,
+              // Never loaded by the compiler, so what they say changes nothing.
+              "scratchpad/experiments/shelf/.state/cache.ts": off,
+              "scratchpad/experiments/shelf/gen/api.js": `// ${noCheck}\n`,
+              // A library an install put there, and a file somebody wrote in a folder of the same name.
+              "scratchpad/node_modules/left-pad/package.json": "{}",
+              "scratchpad/node_modules/left-pad/index.ts": off,
+              "scratchpad/node_modules/@scope/pad/package.json": "{}",
+              "scratchpad/node_modules/@scope/pad/src/index.ts": off,
+              "scratchpad/lib/node_modules/Written.ts": off,
+              "scratchpad/node_modules/mine/Written.ts": off
+            },
+            {}
+          ),
           // Reached by a relative import that leaves the scratchpad: the experiment's own, and no less so beside a
           // package.json somebody wrote, which makes no workspace of the folder.
           "notes/Outside.ts": off,
@@ -489,10 +530,13 @@ describe("scratch", () => {
 
   it.effect("check says so when the compiler's list is not whole, and passes nothing on an empty one", () =>
     Effect.gen(function* () {
-      const tree = repository({
-        "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", "probe", ""),
-        "scratchpad/experiments/shelf/Shelf.ts": `// ${noCheck}\nexport const count = 1\n`
-      })
+      const tree = repository(
+        {
+          "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", { template: "probe", libraries: "" }),
+          "scratchpad/experiments/shelf/Shelf.ts": `// ${noCheck}\nexport const count = 1\n`
+        },
+        {}
+      )
       const lacks = (names: string) =>
         `err:   scratchpad/tsconfig.json: the type-checker's list of the files it reads lacks ${names}, which it always reads. So the list is not whole, and a line that turns a check off may stand in a file nobody read: run \`bun run types --listFilesOnly\` in scratchpad and see what it prints (its \`types\` script is \`tsrs -p tsconfig.json\`)`
       const empty = yield* inTree(tree, scratchCheck(types, only()).pipe(said))
@@ -630,11 +674,14 @@ describe("scratch", () => {
   it.effect("check refuses a comment that silences a leaking requirement, and lets a quoted directive stand", () =>
     Effect.gen(function* () {
       const result = yield* inTree(
-        repository({
-          "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", "service", ""),
-          "scratchpad/experiments/shelf/Shelf.ts": "/** @effect-leakable-service */\nexport class Database {}\n",
-          "scratchpad/experiments/shelf/Strip.test.ts": `const sample = "// ${ignore}\\nfoo()"\n/** Replaces ${ignore}. */\n`
-        }),
+        repository(
+          {
+            "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", { template: "service", libraries: "" }),
+            "scratchpad/experiments/shelf/Shelf.ts": "/** @effect-leakable-service */\nexport class Database {}\n",
+            "scratchpad/experiments/shelf/Strip.test.ts": `const sample = "// ${ignore}\\nfoo()"\n/** Replaces ${ignore}. */\n`
+          },
+          {}
+        ),
         scratchCheck(types, included).pipe(said)
       )
       expect(result).toEqual([
@@ -655,11 +702,14 @@ describe("scratch", () => {
   it.effect("check refuses a file that turns the type-checker off whole, a decide file too", () =>
     Effect.gen(function* () {
       const result = yield* inTree(
-        repository({
-          "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", "verify", ""),
-          "scratchpad/experiments/shelf/Shelf.ts": `// ${noCheck}\nexport const count = 1\n`,
-          "scratchpad/experiments/shelf/Shelf.aggregate.ts": `// a comment\n// ${noCheck}\n`
-        }),
+        repository(
+          {
+            "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", { template: "verify", libraries: "" }),
+            "scratchpad/experiments/shelf/Shelf.ts": `// ${noCheck}\nexport const count = 1\n`,
+            "scratchpad/experiments/shelf/Shelf.aggregate.ts": `// a comment\n// ${noCheck}\n`
+          },
+          {}
+        ),
         scratchCheck(types, included).pipe(said)
       )
       const refused = `names \`${noCheck}\`, which turns the type-checker and every Effect diagnostic off for a whole file. No file of the scratchpad may hold it: remove the line and fix what the type-checker then says`
@@ -681,12 +731,15 @@ describe("scratch", () => {
   it.effect("check refuses a line that hides a type error, and lets one that expects it stand", () =>
     Effect.gen(function* () {
       const result = yield* inTree(
-        repository({
-          "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", "probe", ""),
-          "scratchpad/experiments/shelf/Shelf.ts": `export const count = 1\n// ${ignore}\ncount()\n`,
-          "scratchpad/experiments/shelf/Shelf.test.ts": `// @TS-Ignore\nexport const size = 1\n`,
-          "scratchpad/experiments/shelf/Wrong.ts": `// ${expectError}\nexport const wrong: number = "one"\n`
-        }),
+        repository(
+          {
+            "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", { template: "probe", libraries: "" }),
+            "scratchpad/experiments/shelf/Shelf.ts": `export const count = 1\n// ${ignore}\ncount()\n`,
+            "scratchpad/experiments/shelf/Shelf.test.ts": `// @TS-Ignore\nexport const size = 1\n`,
+            "scratchpad/experiments/shelf/Wrong.ts": `// ${expectError}\nexport const wrong: number = "one"\n`
+          },
+          {}
+        ),
         scratchCheck(types, included).pipe(said)
       )
       const refused = `names \`${ignore}\`, which hides a type error on the next line and keeps hiding it after the code is fixed. Fix the error, or, where the experiment shows that a wrong call does not compile, write \`${expectError}\`, which fails by itself once the error is gone`
@@ -705,8 +758,8 @@ describe("scratch", () => {
       Effect.gen(function* () {
         const result = yield* inTree(
           {
-            ...repository({ "scratchpad/experiments/idea/NOTE.md": note("2026-11-22") }),
-            "scratchpad/package.json": manifest([], "tsrs -p tsconfig.json --noCheck")
+            ...repository({ "scratchpad/experiments/idea/NOTE.md": note("2026-11-22", {}) }, {}),
+            "scratchpad/package.json": manifest([], { types: "tsrs -p tsconfig.json --noCheck" })
           },
           scratchCheck(types, included).pipe(said)
         )
@@ -722,9 +775,10 @@ describe("scratch", () => {
     Effect.gen(function* () {
       const result = yield* inTree(
         {
-          ...repository({ "scratchpad/experiments/idea/NOTE.md": note("2026-11-22", "probe", "zod") }, [
-            '"zod": "^4.0.0"'
-          ]),
+          ...repository(
+            { "scratchpad/experiments/idea/NOTE.md": note("2026-11-22", { template: "probe", libraries: "zod" }) },
+            { dependencies: ['"zod": "^4.0.0"'] }
+          ),
           "scratchpad/bun.lock": ""
         },
         Effect.gen(function* () {
@@ -747,13 +801,18 @@ describe("scratch", () => {
       const result = yield* inTree(
         repository(
           {
-            "scratchpad/experiments/dates/NOTE.md": note("2026-11-20", "probe", "zod, date-fns"),
+            "scratchpad/experiments/dates/NOTE.md": note("2026-11-20", {
+              template: "probe",
+              libraries: "zod, date-fns"
+            }),
             "scratchpad/experiments/dates/Dates.ts": "",
             "scratchpad/experiments/dates/Dates.test.ts": "",
-            "scratchpad/experiments/other/NOTE.md": note("2026-11-21", "probe", "zod"),
+            "scratchpad/experiments/other/NOTE.md": note("2026-11-21", { template: "probe", libraries: "zod" }),
             "packages/kernel/src/Dates.ts": ""
           },
-          ['"@x/kernel": "workspace:*"', '"date-fns": "^4.4.0"', '"effect": "4.1.4"', '"zod": "^4.0.0"']
+          {
+            dependencies: ['"@x/kernel": "workspace:*"', '"date-fns": "^4.4.0"', '"effect": "4.1.4"', '"zod": "^4.0.0"']
+          }
         ),
         Effect.gen(function* () {
           const lines = yield* said(
@@ -781,7 +840,7 @@ describe("scratch", () => {
       ])
       expect(result.folder).toBe(false)
       // zod stays: the other experiment names it too.
-      expect(result.pkg).toBe(manifest(['"@x/kernel": "workspace:*"', '"effect": "4.1.4"', '"zod": "^4.0.0"']))
+      expect(result.pkg).toBe(manifest(['"@x/kernel": "workspace:*"', '"effect": "4.1.4"', '"zod": "^4.0.0"'], {}))
       expect(result.log).toBe(
         "# What the experiments taught\n\n- 2026-11-25 dates: graduated to packages/kernel/src/Dates.ts. A day is not a date-time.\n"
       )
@@ -789,7 +848,7 @@ describe("scratch", () => {
       expect(result.dropped).toEqual([
         "out: scratch  other dropped: 1 file deleted, zod removed from the scratchpad's package.json, one line added to scratchpad/LOG.md"
       ])
-      expect(result.after).toBe(manifest(['"@x/kernel": "workspace:*"', '"effect": "4.1.4"']))
+      expect(result.after).toBe(manifest(['"@x/kernel": "workspace:*"', '"effect": "4.1.4"'], {}))
       expect(result.listed).toEqual([
         "out: scratch:list  no experiment is open",
         "out:   2026-11-25 dates: graduated to packages/kernel/src/Dates.ts. A day is not a date-time.",
@@ -801,7 +860,10 @@ describe("scratch", () => {
   it.effect("an experiment does not end without what was learned, or by graduating to nowhere", () =>
     Effect.gen(function* () {
       const result = yield* inTree(
-        repository({ "scratchpad/experiments/idea/NOTE.md": note("2026-11-20"), "packages/kernel/src/a.ts": "" }),
+        repository(
+          { "scratchpad/experiments/idea/NOTE.md": note("2026-11-20", {}), "packages/kernel/src/a.ts": "" },
+          {}
+        ),
         Effect.gen(function* () {
           const refused = (to: O.Option<string>, learned: string, name = "idea") =>
             Effect.map(Effect.flip(scratchEnd({ name, to, learned }, install)), (error) => error.message)
@@ -842,11 +904,14 @@ describe("scratch", () => {
             }
           })
         const result = yield* inTree(
-          repository({
-            "scratchpad/experiments/xlsx-dates/NOTE.md": note("2026-11-22"),
-            "scratchpad/experiments/xlsx-dates-2/NOTE.md": note("2026-11-22"),
-            "scratchpad/experiments/empty/NOTE.md": note("2026-11-22")
-          }),
+          repository(
+            {
+              "scratchpad/experiments/xlsx-dates/NOTE.md": note("2026-11-22", {}),
+              "scratchpad/experiments/xlsx-dates-2/NOTE.md": note("2026-11-22", {}),
+              "scratchpad/experiments/empty/NOTE.md": note("2026-11-22", {})
+            },
+            {}
+          ),
           Effect.gen(function* () {
             const one = yield* said(scratchTest(O.some("xlsx-dates"), run))
             const every = yield* said(scratchTest(O.none(), run))
@@ -864,19 +929,22 @@ describe("scratch", () => {
   )
 
   it("reads a note saved on Windows or with a byte-order mark as the same note", () => {
-    const unix = note("2026-11-22", "service", "zod")
+    const unix = note("2026-11-22", { template: "service", libraries: "zod" })
     const windows = `\uFEFF${A.join(Str.split("\n")(unix), "\r\n")}`
     expect(readNote(windows)).toEqual(readNote(unix))
     expect(O.isSome(readNote(windows))).toBe(true)
   })
 
   it("defaults omitted libraries and normalizes commas, whitespace and empty entries", () => {
-    const blank = note("2026-11-22", "service", "")
+    const blank = note("2026-11-22", { template: "service", libraries: "" })
     const omitted = Str.replace("libraries: \n", "")(blank)
     expect(readNote(omitted)).toEqual(readNote(blank))
     expect(O.map(readNote(blank), (found) => found.libraries)).toEqual(O.some([]))
     expect(
-      O.map(readNote(note("2026-11-22", "service", "  zod,,  effect, ,zod, ")), (found) => found.libraries)
+      O.map(
+        readNote(note("2026-11-22", { template: "service", libraries: "  zod,,  effect, ,zod, " })),
+        (found) => found.libraries
+      )
     ).toEqual(O.some(["zod", "effect", "zod"]))
   })
 

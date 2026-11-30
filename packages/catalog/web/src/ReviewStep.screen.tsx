@@ -58,6 +58,7 @@ import {
   reviewLines,
   reviewLocal,
   reviewStateAt,
+  reviewUntickedAt,
   rowsNotSaved,
   shownDecisions,
   takeBackLines,
@@ -153,7 +154,8 @@ const regionGiven = perKey((id: ImportId) =>
     rows: whileCurrent({ id, epoch, source: rowsOf(id) }),
     columns: whileCurrent({ id, epoch, source: columnsOf(id) }),
     recheck: whileCurrent({ id, epoch, source: recheckOf(id) }),
-    decisions: reviewStateAt(id)(epoch)
+    decisions: reviewStateAt(id)(epoch),
+    unticked: reviewUntickedAt(id)(epoch)
   }))
 )
 
@@ -340,6 +342,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         // and the write saves them.
         decisions={given.decisions}
         onState={given.decisions}
+        unticked={given.unticked}
         problemKinds={kindsAtom}
         words={wordsAtom}
         summary={summary}

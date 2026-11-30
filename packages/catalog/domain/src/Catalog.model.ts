@@ -18,8 +18,12 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 
 import * as Domain from "@alchemy.run/domain"
+import type * as Model from "@alchemy.run/domain/Model"
+
+import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { DraftRows, DraftRowsLive } from "./Draft/DraftRows.projection.ts"
+import type { DraftStore } from "./Draft/DraftStore.port.ts"
 import { ImportActs, ImportActsLive } from "./Draft/ImportActs.stream.ts"
 import { ImportReview, ImportReviewLive } from "./Draft/ImportReview.query.ts"
 import { MyStepUnder, MyStepUnderLive } from "./Draft/MyStepUnder.query.ts"
@@ -32,6 +36,7 @@ import * as ImportState from "./Import/Import.state.ts"
 import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
 import { ImportEvent } from "./Import/events/ImportEvent.union.ts"
 import { Item } from "./Item/Item.aggregate.ts"
+import type { ItemRowStore } from "./Item/ItemRowStore.port.ts"
 import { ItemRows, ItemRowsLive } from "./Item/ItemRows.projection.ts"
 import { ItemEvent } from "./Item/events/ItemEvent.union.ts"
 import { Deciding } from "./Review/Deciding.decision.ts"
@@ -283,14 +288,49 @@ export class Catalog extends Domain.Model(
 ) {}
 
 /**
+ * The ports the model's own blocks may require when their Layers are built: the member record (`SessionLookup`, which
+ * every guarded read and query asks), the draft's rows (`DraftStore`) and the item rows (`ItemRowStore`). A host gives
+ * these; the model gives the rest (its aggregates, views and streams) itself. The HTTP handlers that stay have their
+ * own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type CatalogModelPorts = SessionLookup | DraftStore | ItemRowStore
+
+/**
+ * What `Catalog.layer` asks of its handlers: the `toLayer` of each projection and query and the `validate` of each
+ * guarded view and stream (`HandledBy`, `node_modules/@alchemy.run/domain/src/Model.ts:481-495`), read from the model
+ * itself, so a block added to `Catalog` and not to `CatalogHandlers` is a type error there.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type CatalogHandled =
+  typeof Catalog extends Model.ModelClass<string, infer _Provided, infer Handled, infer _Parts> ? Handled : never
+
+/**
+ * What `Catalog.layer` gives the handlers while they are built: a client of each aggregate and decision, and a host of
+ * each view, stream, projection and query. The library takes these out of what the model's Layer requires
+ * (`node_modules/@alchemy.run/domain/src/Model.ts:277-284`).
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type CatalogHosted =
+  typeof Catalog extends Model.ModelClass<string, infer Provided, infer _Handled, infer _Parts> ? Provided : never
+
+/**
  * What the model's blocks need to be hosted, merged: the validators of `ImportStatus` and `ImportActs`, the handlers
  * of its two projections, `ItemRows` and `DraftRows`, and of its queries, `ImportReview` and both history reads. A
- * host gives it to `Catalog.layer` with the kernel's `SessionLookup`, an `ItemRowStore` and a `DraftStore`.
+ * host gives it to `Catalog.layer` with the kernel's `SessionLookup`, an `ItemRowStore` and a `DraftStore`. Its type is
+ * the check: `Catalog.layer` leaves what its handlers require free, so a handler that yields a service outside
+ * `CatalogModelPorts` and the model's own blocks (a driver, SQL, another context's service) does not type-check here.
  *
  * @category layers
  * @since 0.0.0
  */
-export const CatalogHandlers = Layer.mergeAll(
+export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPorts | CatalogHosted> = Layer.mergeAll(
   ImportStatusLive,
   ImportActsLive,
   ItemRowsLive,

@@ -8,6 +8,7 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -160,29 +161,54 @@ const unchecked = { disableChecks: true } as const
 
 // What the table assistant may use of this table: each column's heading, what it holds, and, for a list column, the
 // values the organization has. The comparisons are the ones the server answers for that kind of column.
-const catalogColumn = (
-  id: string,
-  label: string,
-  type: CatalogColumn["type"],
-  options: {
-    readonly sortable: boolean
-    readonly hideable: boolean
-    readonly filterable: boolean
-    readonly values: ReadonlyArray<string>
-  }
-): CatalogColumn =>
-  CatalogColumn.make(
-    {
-      id,
-      label,
-      type,
-      sortable: options.sortable,
-      hideable: options.hideable,
-      operators: options.filterable ? operatorsFor[type] : [],
-      values: options.values
-    },
-    unchecked
-  )
+const catalogColumn: {
+  (
+    label: string,
+    type: CatalogColumn["type"],
+    options: {
+      readonly sortable: boolean
+      readonly hideable: boolean
+      readonly filterable: boolean
+      readonly values: ReadonlyArray<string>
+    }
+  ): (id: string) => CatalogColumn
+  (
+    id: string,
+    label: string,
+    type: CatalogColumn["type"],
+    options: {
+      readonly sortable: boolean
+      readonly hideable: boolean
+      readonly filterable: boolean
+      readonly values: ReadonlyArray<string>
+    }
+  ): CatalogColumn
+} = dual(
+  4,
+  (
+    id: string,
+    label: string,
+    type: CatalogColumn["type"],
+    options: {
+      readonly sortable: boolean
+      readonly hideable: boolean
+      readonly filterable: boolean
+      readonly values: ReadonlyArray<string>
+    }
+  ): CatalogColumn =>
+    CatalogColumn.make(
+      {
+        id,
+        label,
+        type,
+        sortable: options.sortable,
+        hideable: options.hideable,
+        operators: options.filterable ? operatorsFor[type] : [],
+        values: options.values
+      },
+      unchecked
+    )
+)
 type Listed = O.Option<ReadonlyArray<{ readonly value: string }>>
 const valuesOf = (listed: Listed) =>
   A.take(
@@ -533,28 +559,36 @@ const flagOptions = (listed: Counted) =>
  * from the column it is given; the two toolbar filters read theirs from `quickFilterOptions` instead. Each column here
  * is the column made once with another meta: its cell, its heading and its pencil are the same components.
  */
-const withFilterValues = (
-  columns: ReadonlyArray<(typeof editorColumns)[number]>,
-  found: Found
-): ReadonlyArray<(typeof editorColumns)[number]> => {
-  const values: Readonly<Record<string, object>> = {
-    category: { options: options(O.map(found, (facets) => facets.category)) },
-    uom: { options: options(O.map(found, (facets) => facets.uom)) },
-    isActive: { options: flagOptions(O.map(found, (facets) => facets.isActive)) },
-    lotTracked: { options: flagOptions(O.map(found, (facets) => facets.lotTracked)) },
-    // A range in whole numbers, wide enough to hold the lowest and the highest value there is.
-    unitCost: range(O.map(found, (facets) => facets.unitCost)),
-    quantityOnHand: range(O.map(found, (facets) => facets.quantityOnHand))
+const withFilterValues: {
+  (
+    found: Found
+  ): (columns: ReadonlyArray<(typeof editorColumns)[number]>) => ReadonlyArray<(typeof editorColumns)[number]>
+  (columns: ReadonlyArray<(typeof editorColumns)[number]>, found: Found): ReadonlyArray<(typeof editorColumns)[number]>
+} = dual(
+  2,
+  (
+    columns: ReadonlyArray<(typeof editorColumns)[number]>,
+    found: Found
+  ): ReadonlyArray<(typeof editorColumns)[number]> => {
+    const values: Readonly<Record<string, object>> = {
+      category: { options: options(O.map(found, (facets) => facets.category)) },
+      uom: { options: options(O.map(found, (facets) => facets.uom)) },
+      isActive: { options: flagOptions(O.map(found, (facets) => facets.isActive)) },
+      lotTracked: { options: flagOptions(O.map(found, (facets) => facets.lotTracked)) },
+      // A range in whole numbers, wide enough to hold the lowest and the highest value there is.
+      unitCost: range(O.map(found, (facets) => facets.unitCost)),
+      quantityOnHand: range(O.map(found, (facets) => facets.quantityOnHand))
+    }
+    const withValues = <C extends (typeof editorColumns)[number]>(column: C): C => {
+      const extra = O.flatMap(O.fromUndefinedOr(column.id), (id) => R.get<string, object>(values, id))
+      return O.match(extra, {
+        onNone: () => column,
+        onSome: (extra) => ({ ...column, meta: { ...column.meta, ...extra } })
+      })
+    }
+    return A.map(columns, withValues)
   }
-  const withValues = <C extends (typeof editorColumns)[number]>(column: C): C => {
-    const extra = O.flatMap(O.fromUndefinedOr(column.id), (id) => R.get<string, object>(values, id))
-    return O.match(extra, {
-      onNone: () => column,
-      onSome: (extra) => ({ ...column, meta: { ...column.meta, ...extra } })
-    })
-  }
-  return A.map(columns, withValues)
-}
+)
 
 /**
  * The table's columns for an editor or a viewer, with the Filter menu's values of the answer held: the same array

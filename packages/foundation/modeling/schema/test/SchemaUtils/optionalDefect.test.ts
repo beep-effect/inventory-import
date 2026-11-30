@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/schema/test/SchemaUtils/optionalDefect.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/schema/test/SchemaUtils/optionalDefect.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { optionalDefect } from "@beep/schema/SchemaUtils/optionalDefect";
 import { assert, it } from "@effect/vitest";
 import * as O from "effect/Option";

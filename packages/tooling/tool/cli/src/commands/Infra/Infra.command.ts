@@ -15,21 +15,33 @@
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
+import type { RepoError } from "../../Cli.errors.ts"
 import { CheckFailed } from "../../Cli.errors.ts"
+import type { Repo } from "../../Repo.service.ts"
 import { emit } from "../../Report.schema.ts"
+import type { DumpStopped } from "./DatabaseDump.task.ts"
 import { databaseDump } from "./DatabaseDump.task.ts"
+import type { SetupStopped } from "./InfraSetup.schema.ts"
 import { setupOptions } from "./InfraSetup.schema.ts"
 import type { SetupSize } from "./InfraSetup.task.ts"
 import { setup } from "./InfraSetup.task.ts"
 import { planCheck, planSentence } from "./PlanCheck.check.ts"
+import type { Workstation } from "./Workstation.service.ts"
 
-const size = (name: SetupSize, description: string) =>
+const size: {
+  (description: string): (name: SetupSize) => Flag.Flag<boolean>
+  (name: SetupSize, description: string): Flag.Flag<boolean>
+} = dual(2, (name: SetupSize, description: string): Flag.Flag<boolean> =>
   Flag.Boolean(name).pipe(Flag.withDescription(description), Flag.withDefault(false))
+)
 
 const flags = {
   testStage: size("test-stage", "Deploy your own test stage, test_<user>, to one Cloudflare account: a live address"),
@@ -78,30 +90,37 @@ const flags = {
   )
 }
 
+/** A stop said on standard error, then the command's failure: the person reads why, and the exit code is not 0. */
+const saidAndFailed = (stopped: { readonly message: string }): Effect.Effect<never, CheckFailed> =>
+  Console.error(stopped.message).pipe(Effect.andThen(Effect.fail(CheckFailed.make({}))))
+
 /** `infra setup`. */
-export const infraSetupCommand = Command.make("setup", flags, (args) =>
-  Effect.gen(function* () {
-    const user = yield* Config.String("USER").pipe(Config.withDefault(""))
-    const sizes: ReadonlyArray<SetupSize> = [
-      ...(args.testStage ? ["test-stage" as const] : []),
-      ...(args.staging ? ["staging" as const] : []),
-      ...(args.production ? ["production" as const] : [])
-    ]
-    const options = setupOptions({
-      sizes,
-      dryRun: args.dryRun,
-      user: O.getOrElse(args.user, () => user),
-      vault: args.vault,
-      previewAccount: args.previewAccount,
-      productionAccount: args.productionAccount,
-      previewProfile: args.previewProfile,
-      productionProfile: args.productionProfile,
-      approver: args.approver
-    })
-    return yield* setup(options)
-  }).pipe(
+export const infraSetupCommand = Command.make(
+  "setup",
+  flags,
+  Effect.fnUntraced(
+    function* (args): Effect.fn.Return<void, RepoError | SetupStopped | Config.ConfigError, Workstation | Repo> {
+      const user = yield* Config.String("USER").pipe(Config.withDefault(""))
+      const sizes: ReadonlyArray<SetupSize> = [
+        ...(args.testStage ? ["test-stage" as const] : []),
+        ...(args.staging ? ["staging" as const] : []),
+        ...(args.production ? ["production" as const] : [])
+      ]
+      const options = setupOptions({
+        sizes,
+        dryRun: args.dryRun,
+        user: O.getOrElse(args.user, () => user),
+        vault: args.vault,
+        previewAccount: args.previewAccount,
+        productionAccount: args.productionAccount,
+        previewProfile: args.previewProfile,
+        productionProfile: args.productionProfile,
+        approver: args.approver
+      })
+      return yield* setup(options)
+    },
     Effect.catchTags({
-      SetupStopped: (stopped) => Console.error(stopped.message).pipe(Effect.andThen(Effect.fail(CheckFailed.make({})))),
+      SetupStopped: saidAndFailed,
       ConfigError: Effect.die
     })
   )
@@ -141,17 +160,22 @@ export const infraExportCommand = Command.make(
     previewProfile: flags.previewProfile,
     productionProfile: flags.productionProfile
   },
-  (args) =>
-    Effect.gen(function* () {
+  Effect.fnUntraced(
+    function* (
+      args
+    ): Effect.fn.Return<
+      void,
+      RepoError | DumpStopped | Config.ConfigError,
+      Workstation | FileSystem.FileSystem | Path.Path
+    > {
       const home = yield* Config.String("HOME")
       return yield* databaseDump({ ...args, home })
-    }).pipe(
-      Effect.catchTags({
-        DumpStopped: (stopped) =>
-          Console.error(stopped.message).pipe(Effect.andThen(Effect.fail(CheckFailed.make({})))),
-        ConfigError: Effect.die
-      })
-    )
+    },
+    Effect.catchTags({
+      DumpStopped: saidAndFailed,
+      ConfigError: Effect.die
+    })
+  )
 ).pipe(
   Command.withDescription(
     "A dump of one stage's database, on the owner's workstation, into ~/inventory-dumps readable by him alone. Never run by CI, and by an agent only with --dry-run"

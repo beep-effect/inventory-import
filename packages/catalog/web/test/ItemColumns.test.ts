@@ -12,10 +12,12 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { vi } from "vitest"
 
+import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { itemColumns, itemFacets, itemsTableConfig, quickFilterOptions } from "@inventory/catalog-web/ItemsPage"
 import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
@@ -38,7 +40,10 @@ const listed = (values: ReadonlyArray<readonly [string, number]>) =>
 const nothing = { min: O.none<number>(), max: O.none<number>() }
 
 /** A filters' answer with these categories; the rest is what an empty organization has. */
-const facets = (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]) => ({
+const facets: {
+  (cost: readonly [number, number]): (categories: ReadonlyArray<readonly [string, number]>) => ItemFacets
+  (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]): ItemFacets
+} = dual(2, (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]): ItemFacets => ({
   total: A.reduce(categories, 0, (sum, [, count]) => sum + count),
   category: listed(categories),
   uom: listed([["EA", 3]]),
@@ -46,7 +51,7 @@ const facets = (categories: ReadonlyArray<readonly [string, number]>, cost: read
   lotTracked: listed([]),
   unitCost: { min: O.some(cost[0]), max: O.some(cost[1]) },
   quantityOnHand: nothing
-})
+}))
 
 describe("the Items table's columns", () => {
   it.live("keep every cell and heading when the filters' answer differs, and the filters offer the new values", () =>

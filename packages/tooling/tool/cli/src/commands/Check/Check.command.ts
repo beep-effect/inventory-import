@@ -15,6 +15,7 @@ import { emit } from "../../Report.schema.ts"
 import { checkAffects } from "./CheckAffects.command.ts"
 import { checkChanged } from "./CheckChanged.command.ts"
 import { checkLaws } from "./CheckLaws.command.ts"
+import { checkPackages } from "./CheckPackages.command.ts"
 import { checkProfile } from "./CheckProfile.command.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
 import { checkReplay } from "./CheckReplay.command.ts"
@@ -72,6 +73,12 @@ export const checkLawsCommand = Command.make(
   { args: Argument.String("args").pipe(Argument.variadic()) },
   ({ args }) => checkLaws(args)
 )
+/** Runs every package task of `check:ci` and no root law; accepts turbo's flags after `--`. */
+export const checkPackagesCommand = Command.make(
+  "packages",
+  { args: Argument.String("args").pipe(Argument.variadic()) },
+  ({ args }) => checkPackages(args)
+)
 /** Sets today's profile beside how each job ended on every merged pull request. */
 export const checkReplayCommand = Command.make("replay", {}, () => checkReplay())
 /** The commands for running a check or reading its last summary. */
@@ -83,6 +90,7 @@ export const checkCommand = Command.make("check").pipe(
     checkAffectsCommand,
     checkProfileCommand,
     checkReplayCommand,
-    checkLawsCommand
+    checkLawsCommand,
+    checkPackagesCommand
   ])
 )
