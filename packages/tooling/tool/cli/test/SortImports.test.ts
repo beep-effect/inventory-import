@@ -40,8 +40,9 @@ const lines = (names: string) =>
   `import * as Effect from "effect/Effect"\n\nimport { ${names} } from "@inventory/kernel/Ids"\n\nexport const uses = [Effect, MemberId, OrganizationId]\n`
 
 describe("sort-imports:check", () => {
-  it.effect("refuses names in braces that are out of order, and names the import (IM-3)", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses names in braces that are out of order, and names the import (IM-3)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree({ [file]: lines("OrganizationId, MemberId") }, checked())
       expect(said.code).not.toBe(0)
       expect(said.output).toContain("sort-imports")
@@ -49,8 +50,9 @@ describe("sort-imports:check", () => {
     })
   )
 
-  it.effect("passes the names in order, whatever the order of the lines", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes the names in order, whatever the order of the lines",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const sorted = yield* inTree({ [file]: lines("MemberId, OrganizationId") }, checked())
       expect(sorted.code).toBe(0)
       const linesSwapped = `import { MemberId } from "@inventory/kernel/Ids"\nimport * as Effect from "effect/Effect"\n\nexport const uses = [Effect, MemberId]\n`
