@@ -17,7 +17,7 @@ from: explorations/merge-conflicts
 | 2 | The plan status law; `history/` named in `goals/README.md`; existing cells shortened | 1 | done [notes](history/2026-11-29-step-2-plan-status.md) |
 | 3 | `Encoded.types.test.ts` ignored and written by a turbo task before the type-check | nothing | done [notes](history/2026-11-29-step-3-encoded-generated.md) |
 | 4 | Ledgers moved to `<package>/ledgers/<law>.json` | nothing | done [notes](history/2026-11-29-step-4-ledgers-per-package.md) |
-| 5 | Tiers in the CLI; scripts and turbo tasks in name order, by a law | the `commands-only` step that changes `package.json` scripts | todo |
+| 5 | Tiers in the CLI; scripts and turbo tasks in name order, by a law | the `commands-only` step that changes `package.json` scripts | done [notes](history/2026-11-29-step-5-tiers-sorted.md) |
 | 6 | The sweep standard and the `sweep` label check in `beep pr open` | nothing | done |
 | 7 | `beep conflicts census`; the 50-merge count | 1 to 6 | doing [notes](history/2026-11-29-step-7-census.md) |
 | 8 | A law that refuses the lines of a merge conflict in any file git would commit (`beep laws conflict-markers`) | nothing | done [notes](history/2026-11-29-conflict-markers-law.md) |
