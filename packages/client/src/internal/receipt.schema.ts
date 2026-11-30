@@ -18,7 +18,11 @@ export class Commit extends S.Opaque<Commit, { readonly brand: unique symbol }>(
     stream: S.String.annotateKey({ description: "The stream the command committed to, such as `Counter/c-1`" }),
     version: S.Finite.annotateKey({ description: "The stream's version after the command" })
   }).annotate({ description: "A write a read can be asked to include, as a command's receipt names it" })
-) {}
+) {
+  /** Whether the view has applied this commit's stream through at least its version. */
+  static readonly coveredBy = (commit: Commit, position: { readonly stream: string; readonly seq: number }): boolean =>
+    position.stream === commit.stream && position.seq >= commit.version
+}
 /** `Commit` on the wire. */
 export declare namespace Commit {
   export interface Encoded {

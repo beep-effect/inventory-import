@@ -19,7 +19,8 @@ import { throwInTest } from "@beep/test-throw"
 import { emptyConversation, readConversation, writeConversation } from "@inventory/catalog-web/Conversation"
 
 import { askBeforeLeaving, takeUpGoneTabs } from "../src/Draft.atoms.ts"
-import { leaveTakenUp, notices } from "../src/Notices.atoms.ts"
+import { notices } from "../src/Notices/Notices.atoms.ts"
+import { leaveTakenUp } from "../src/Notices/Notices.runtime.ts"
 import { importId, registryFor, registryStart } from "./support/catalog.ts"
 import { memberOf, memberStart } from "./support/session.ts"
 

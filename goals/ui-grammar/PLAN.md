@@ -20,8 +20,8 @@ A step's own census corrects them.
 | --- | --- | --- | --- |
 | 0. Benjamin reads the goal | This pull request: the SPEC, the twenty-two decisions, the four reports | His word that the SPEC is what he decided. Nothing is built before it | done [his answer](../../explorations/module-taxonomy/decisions/2026-11-29-the-ui-grammar-spec-is-what-he-decided.md) |
 | 1. What is stored is pinned | A test for each stored key and stored shape the moves touch: the 14 literals of research 08, the notices' `_tag` values, the theme's bare word | The tests pass on `main` as it is, before any move | done [what is pinned](history/2026-11-30-step-1-what-is-stored.md) |
-| 2. The registry's batch | The holders of the batch decision in `Kinds.schema.ts`, each UI row's sentence of what its file holds; `internal/` of a UI package still unasked until its package's step | `bun run check`; no file renamed | doing |
-| 3. Pilot: the notices | `packages/catalog/web/src/Notices/`: the values, the rules, the atoms, `KeptNotices.component.tsx`; the first pattern keys with a `.tsx` target, proven in the type-check, the Vite build and the tests | Seen on screen: a notice after another tab takes up rows, then dismissed. What the pattern key needed is written here | todo |
+| 2. The registry's batch | The holders of the batch decision in `Kinds.schema.ts`, each UI row's sentence of what its file holds; `internal/` of a UI package still unasked until its package's step | `bun run check`; no file renamed | done |
+| 3. Pilot: the notices | `packages/catalog/web/src/Notices/`: the values, the rules, the atoms, `KeptNotices.component.tsx`; the first pattern keys with a `.tsx` target, proven in the type-check, the Vite build and the tests | Seen on screen: a notice after another tab takes up rows, then dismissed. What the pattern key needed is written here | doing [the pilot](history/2026-11-30-step-3-the-notices-pilot.md) |
 | 4. Pilot: `PageHeader` | The kit's `PageHeader` as a flat compound, its skeletons beside it; its callers | Seen on screen on People and Items, desk and phone width | todo |
 | 5. Benjamin reads the pilot | The two pilot pull requests; the open rulings the pilot met | The grammar stands or is corrected. His | todo |
 | 6. The laws | One law a pull request, each with a ledger of today's failures: what a UI file holds, `internal/` holds `identity.ts`, a screen's one component and a component's names, where an atom is built and `Atom.family`, an atom's names, pattern keys, the module folders a package lists, the four conventions | Each law refuses a new failure in a test; each ledger's count is written here | todo |
@@ -36,7 +36,7 @@ A step's own census corrects them.
 
 ## Current blocker
 
-None for step 2. Step 5 (he reads the pilot) and each ruling under "Open, Benjamin's" in the SPEC are his.
+None for step 4. Step 3's pull request waits for him to read it; step 5 (he reads the pilot) and each ruling under "Open, Benjamin's" in the SPEC are his.
 
 ## How the steps merge
 
@@ -72,3 +72,13 @@ him to read them (step 5).
   file changed. A pin is proved by breaking the literal once and seeing the test fail.
 - Step 1: the tests wait by giving the fibers turns (`Effect.repeat(Effect.yieldNow, { until, times })`), never by a
   real sleep, so no file joins `ledgers/waits.json`.
+- Step 3 (2026-11-30): `leaveTakenUp` and `leaveRemoved` are in `Notices/Notices.runtime.ts` as the plain functions
+  they were, which work through the registry. No test shows a save that outlives its component, so they are no write
+  atoms; an Effect would change their callers and two tests' bodies. Whether a module's runtime file may hold such a
+  function under a free name is asked of Benjamin with the pilot.
+- Step 3: `NoticesKept` has a value file of its own, since other files import it; the bounds `keptFor` are a
+  `Notices.data.ts`, since a rules file holds functions.
+- Step 3: `"./*.component"` opens every `.component.tsx` under `src`, at any depth: a key opens a kind, not a file.
+- Step 3, for step 6: the pattern key's maker writes a `.ts` target and its check compares the target exactly. Before
+  the check reads a web package's keys, a kind whose file is `.tsx` (`screen`, `component`) gets a `.tsx` target from
+  the maker, with a test; otherwise the law refuses the pilot's own key.

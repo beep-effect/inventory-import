@@ -143,9 +143,12 @@ named `on<X>` is a function. A package exports one pattern key for each kind it 
 Found by the dry run and not asked yet. Each is asked by dialog at the step that meets it, not before, since the
 pilot tells more than a guess would.
 
-- Which kinds each UI layer opens. The app reads screens, components, atoms, the runtime, rules, data and one state
-  file from `packages/catalog/web` today
-  ([research 05](../../explorations/module-taxonomy/research/05-catalog-web-placed.md)).
+- Which kinds the review region, the client, the kit and the app's web folder open. A slice's web package
+  [opens seven](../../explorations/ideal-architecture/decisions/2026-11-30-a-slices-web-package-opens-the-kinds-the-app-reads.md).
+- What a module's runtime file may hold: the pilot's `Notices/Notices.runtime.ts` holds two plain functions that
+  work through the registry, under their own names, where the kinds table names `<Context>Client` and `<context>Api`.
+- When a function that answers a title and a text (`noticeWords`) takes the name the words convention gives, since
+  three tests call it by its name.
 - Which files may sit at the root of a package that has module folders: only those whose stem is the context's
   name, as in the domain, or others too.
 - A table of columns whose cells draw JSX (the Items, Result, People and Activity tables): the cells as named
@@ -186,6 +189,7 @@ In `explorations/ideal-architecture/decisions/`, since each changes a rule of th
 - [internal/ is no exemption in a UI package](../../explorations/ideal-architecture/decisions/2026-11-29-internal-is-no-exemption-in-a-ui-package.md)
   and [identity.ts is the one file it holds](../../explorations/ideal-architecture/decisions/2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package.md)
 - [a UI package exports one pattern key per kind](../../explorations/ideal-architecture/decisions/2026-11-29-a-ui-package-exports-one-pattern-key-per-kind.md)
+  and [a slice's web package opens the kinds the app reads](../../explorations/ideal-architecture/decisions/2026-11-30-a-slices-web-package-opens-the-kinds-the-app-reads.md)
 - [the kit's house files get pattern keys, the vendored files stay](../../explorations/ideal-architecture/decisions/2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay.md)
 - [shared browser code lives in one foundation package](../../explorations/ideal-architecture/decisions/2026-11-29-shared-browser-code-lives-in-one-foundation-package.md)
   and [create-package offers a foundation kind, browser](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-offers-a-foundation-kind-browser.md)
