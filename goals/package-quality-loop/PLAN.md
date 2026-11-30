@@ -40,7 +40,7 @@ depends on. Packages in one wave run at once, at most four at a time. The vendor
 | A | `@inventory/ui` (not `src/components/`, answer 14), walked twice | #202 | 4 | done |
 | A | `@beep/repo-cli` (`packages/tooling/tool/cli`) | #242 | 4 | done |
 | B | `@inventory/kernel` | #247 | 4 | done |
-| B | `@inventory/review`, walked once | #258 | 4 | doing |
+| B | `@inventory/review`, walked once | #258 | 4 | done |
 | C | `@inventory/access-contract` | | | doing |
 | C | `@inventory/catalog-contract` | | | doing |
 | C | `@inventory/usage-contract` | | | todo |
