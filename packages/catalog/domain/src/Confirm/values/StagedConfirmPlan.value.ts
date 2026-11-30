@@ -1,0 +1,40 @@
+/**
+ * A confirm plan kept under its press's command id for the batch that consumes it.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+
+import { Digest } from "../../Import/values/Digest.value.ts"
+import { Change } from "../../values/Change.value.ts"
+import { ConfirmPlan } from "../../values/ConfirmPlan.value.ts"
+import { ConfirmReplacement } from "./ConfirmReplacement.value.ts"
+
+/** The immutable first plan for a press. The import id is held in `plan.draft`. */
+export class StagedConfirmPlan extends S.Opaque<StagedConfirmPlan, { readonly brand: unique symbol }>()(
+  S.Struct({
+    commandId: ConfirmId,
+    seen: Change,
+    shown: Digest,
+    planAt: Change,
+    digest: Digest,
+    plan: ConfirmPlan,
+    replacements: S.Array(ConfirmReplacement)
+  }).annotate({ description: "The press and its plan as first staged, with the stored revisions it would replace" })
+) {}
+
+/** The staged plan in the batch store's wire format. */
+export declare namespace StagedConfirmPlan {
+  export interface Encoded {
+    readonly commandId: string
+    readonly seen: Change.Encoded
+    readonly shown: Digest.Encoded
+    readonly planAt: Change.Encoded
+    readonly digest: Digest.Encoded
+    readonly plan: ConfirmPlan.Encoded
+    readonly replacements: ReadonlyArray<ConfirmReplacement.Encoded>
+  }
+}

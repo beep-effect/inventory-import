@@ -10,12 +10,18 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
+import type * as Scope from "effect/Scope"
+import type * as Stdio from "effect/Stdio"
 import * as Str from "effect/String"
+import type * as Terminal from "effect/Terminal"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { rootCommand } from "@beep/repo-cli/Root"
 
@@ -23,7 +29,9 @@ import { Repo } from "../src/Repo.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
+import type { GitHub } from "../src/commands/Pr/GitHub.service.ts"
 import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
+import type { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
 import { SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 
@@ -82,8 +90,24 @@ const subcommandsIn = (help: string) =>
   )
 
 layer(services)("beep, the root command", (it) => {
-  it.effect("names every group and command it mounts in its help, on standard output, and nothing else", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names every group and command it mounts in its help, on standard output, and nothing else",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      | ChildProcessSpawner.ChildProcessSpawner
+      | Digest.Digest
+      | FileSystem.FileSystem
+      | GitHub
+      | Path.Path
+      | Repo
+      | Scope.Scope
+      | SessionSources
+      | Stdio.Stdio
+      | Terminal.Terminal
+      | Vitest
+      | Workstation
+    > {
       const { out, err } = yield* printedBy(["--help"])
       expect(subcommandsIn(out)).toEqual(mounted)
       expect(err).toBe("")
@@ -91,8 +115,24 @@ layer(services)("beep, the root command", (it) => {
   )
 
   // The words are effect/cli's, so only the flag it names is held (decision "exact refusal words only where ours").
-  it.effect("names a flag it does not know on standard error", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names a flag it does not know on standard error",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      | ChildProcessSpawner.ChildProcessSpawner
+      | Digest.Digest
+      | FileSystem.FileSystem
+      | GitHub
+      | Path.Path
+      | Repo
+      | Scope.Scope
+      | SessionSources
+      | Stdio.Stdio
+      | Terminal.Terminal
+      | Vitest
+      | Workstation
+    > {
       const { err } = yield* printedBy(["laws", "--nope"])
       expect(err).toContain("--nope")
     })

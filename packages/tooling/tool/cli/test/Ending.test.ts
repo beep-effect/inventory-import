@@ -33,8 +33,9 @@ export declare namespace Unnamed {
 const unread = RepoError.make({ path: "beep.json", message: "beep.json could not be read: it is not JSON." })
 
 describe("the end of a failed run", () => {
-  it.effect("prints a defect once, whole, with its stack", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prints a defect once, whole, with its stack",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       yield* sayEnding(Cause.die(new DOMException("The command broke", "InvalidStateError")))
       const lines = yield* TestConsole.errorLines
       expect(lines.length).toBe(1)
@@ -44,8 +45,9 @@ describe("the end of a failed run", () => {
   )
 
   // The text bin.main.ts ends with, as the person reads it: standard error only, one line, no stack.
-  it.effect("prints a command's own sentence once, on standard error, and nothing for a rule's findings", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prints a command's own sentence once, on standard error, and nothing for a rule's findings",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       yield* unread.pipe(Cause.fail, sayEnding)
       yield* CheckFailed.make({}).pipe(Cause.fail, sayEnding)
       const [logs, errors] = yield* consoleLines
@@ -53,8 +55,9 @@ describe("the end of a failed run", () => {
     })
   )
 
-  it.effect("prints a failure no command names as its whole cause, never an exit without a word", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prints a failure no command names as its whole cause, never an exit without a word",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const failed = yield* Effect.fail(Unnamed.make({ message: "The socket closed" })).pipe(
         Effect.sandbox,
         Effect.flip

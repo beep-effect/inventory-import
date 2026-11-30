@@ -879,3 +879,20 @@ Not seen on screen: a deployed build's console (`quietConsole`, tests only), the
 `/api/otlp` with telemetry on, the reference under a failure on Items, Activity, the Import page and the item editor
 (the component is the same; only People was forced), the dark theme, a narrow window. Screenshots:
 `.scratch/shots/step5-server-defect-toast.png`, `step5-server-defect-alert.png`, `step5-browser-defect-toast.png`.
+
+## 2026-11-29: the upload names its page's member (commit fa149424, branch fix/upload-page-member)
+
+A second dev server on port 5174, a fresh local database. The page was open as Dana Whitfield (Admin) on Import; the
+browser's session was then changed to Priya Raman by `fetch('/api/auth/sign-in/email')` from the same page, which the
+page does not notice. Pressed "Use items_clean.csv".
+
+- Server log: `Refused POST /api/v1/imports/uploads: NotSignedIn`, `app.not_signed_in.cause: another member`. Before
+  this change the same press was judged as Priya: `Forbidden`, `actor.id: mem_priya`, and the toast "You are a viewer"
+  under Dana's name.
+- On screen: no toast and no alert (a MutationObserver caught none); the page reloaded by itself as Priya Raman, whose
+  Import page reads "Importing needs an editor / You are a viewer in Example Works (test), so you can open what is
+  here and cannot load a file. An admin changes roles under People." The silent reload is the next change's subject
+  (decision "a stale page says so before it reloads").
+
+Not tested: an upload already sending pieces when the session changes, a real second tab, the request sent on
+leaving the page (`pagehide`), which still names no member.

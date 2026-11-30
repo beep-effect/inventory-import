@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/test/TaggedError.equivalence.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/test/TaggedError.equivalence.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { it } from "@effect/vitest";
 import * as FileSystem from "@beep/utils/FileSystem";
 import * as NodeUrl from "@beep/utils/NodeUrl";
@@ -10,11 +10,11 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import { identity } from "effect/Function";
 import * as O from "effect/Option";
+import * as PlatformError from "effect/PlatformError";
 import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as S from "effect/Schema";
 
-// EmptyStructError's exact fields under another tag: only the tag can break equivalence.
 class DifferentTagError extends S.TaggedError<DifferentTagError, { readonly brand: unique symbol }>()(
   "DifferentTagError",
   EmptyStructError.fields
@@ -29,9 +29,15 @@ const capture = (evaluate: () => unknown): unknown =>
 const captureEffectDefect = (effect: Effect.Effect<unknown>) =>
   Effect.map(Effect.exit(effect), (exit) => (Exit.isFailure(exit) ? Cause.squash(exit.cause) : exit.value));
 
+const unwrapPlatformError = (failure: unknown): unknown =>
+  PlatformError.isPlatformError(failure) ? failure.cause : failure;
+
 const expectPrivateEquivalence = (first: unknown, second: unknown, different: unknown): void => {
   const schema = P.isObject(first) ? Reflect.get(first, "constructor") : first;
-  expect(S.isSchema(schema)).toBe(true);
+  expect(
+    S.isSchema(schema),
+    "the Node handles resolve lazily after getBuiltinModule is disabled; an earlier test file sharing the module instance would already have populated them"
+  ).toBe(true);
 
   if (S.isSchema(schema)) {
     const same = S.toEquivalence(schema);
@@ -48,7 +54,10 @@ describe("@beep/utils tagged-error declared equivalence", () => {
     const differentTag = DifferentTagError.make({ cause: O.none(), input: { left: true } });
 
     expect(same(first, second)).toBe(true);
-    expect(Reflect.apply(same, undefined, [first, differentTag])).toBe(false);
+    expect(
+      Reflect.apply(same, undefined, [first, differentTag]),
+      "DifferentTagError has EmptyStructError's exact fields, so only the tag can break equivalence"
+    ).toBe(false);
   });
 
   it.effect("compares private Node runtime errors by their declared singleton fields", () =>
@@ -60,8 +69,14 @@ describe("@beep/utils tagged-error declared equivalence", () => {
       });
 
       yield* Effect.gen(function* () {
-        const fileSystemFirst = yield* captureEffectDefect(FileSystem.existsSync("missing"));
-        const fileSystemSecond = yield* captureEffectDefect(FileSystem.existsSync("missing"));
+        const fileSystemFirst = yield* Effect.map(
+          captureEffectDefect(FileSystem.existsSync("missing")),
+          unwrapPlatformError
+        );
+        const fileSystemSecond = yield* Effect.map(
+          captureEffectDefect(FileSystem.existsSync("missing")),
+          unwrapPlatformError
+        );
         const pathFirst = capture(() => Path.join("one", "two"));
         const pathSecond = capture(() => Path.join("one", "two"));
         const urlFirst = capture(() => NodeUrl.fileURLToPath("file:///tmp/one"));

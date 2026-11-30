@@ -15,6 +15,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -145,32 +146,35 @@ interface Owned<A> {
 }
 
 /** A member's state, held in an atom made by `as`: `ofMember` and `keptOfMember`. */
-const followingMember = <A>(
-  initial: () => A,
-  as: (state: Atom.Writable<Owned<A>, A>) => Atom.Writable<Owned<A>, A>
-): Atom.Writable<A> => {
-  const held: Atom.Writable<Owned<A>, A> = as(
-    Atom.writable(
-      (get): Owned<A> => {
-        const of = get(memberKey)
-        // Built again for the same member (the session was asked again, and answered the same): what it holds stays.
-        return O.match(
-          O.filter(get.self<Owned<A>>(), (before) => before.of === of),
-          {
-            onSome: (before) => before,
-            onNone: () => ({ of, value: initial() })
-          }
-        )
-      },
-      // Read first: one that is written before anything read it would not follow the member, and outlive them.
-      (ctx, next: A) => ctx.setSelf({ of: ctx.get(held).of, value: next })
+const followingMember: {
+  <A>(as: (state: Atom.Writable<Owned<A>, A>) => Atom.Writable<Owned<A>, A>): (initial: () => A) => Atom.Writable<A>
+  <A>(initial: () => A, as: (state: Atom.Writable<Owned<A>, A>) => Atom.Writable<Owned<A>, A>): Atom.Writable<A>
+} = dual(
+  2,
+  <A>(initial: () => A, as: (state: Atom.Writable<Owned<A>, A>) => Atom.Writable<Owned<A>, A>): Atom.Writable<A> => {
+    const held: Atom.Writable<Owned<A>, A> = as(
+      Atom.writable(
+        (get): Owned<A> => {
+          const of = get(memberKey)
+          // Built again for the same member (the session was asked again, and answered the same): what it holds stays.
+          return O.match(
+            O.filter(get.self<Owned<A>>(), (before) => before.of === of),
+            {
+              onSome: (before) => before,
+              onNone: () => ({ of, value: initial() })
+            }
+          )
+        },
+        // Read first: one that is written before anything read it would not follow the member, and outlive them.
+        (ctx, next: A) => ctx.setSelf({ of: ctx.get(held).of, value: next })
+      )
     )
-  )
-  return Atom.writable(
-    (get) => get(held).value,
-    (ctx, next: A) => ctx.set(held, next)
-  )
-}
+    return Atom.writable(
+      (get) => get(held).value,
+      (ctx, next: A) => ctx.set(held, next)
+    )
+  }
+)
 
 /**
  * State a screen holds that belongs to whoever is signed in and is not a read (what is typed, chosen or open): it

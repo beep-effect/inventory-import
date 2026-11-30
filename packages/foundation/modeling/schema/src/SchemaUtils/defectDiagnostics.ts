@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/schema/src/SchemaUtils/defectDiagnostics.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/schema/src/SchemaUtils/defectDiagnostics.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Diagnostics extracted from an unknown failure for errors that carry an
  * optional `cause` and an optional `message`.
@@ -6,12 +6,13 @@
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $SchemaId } from "@beep/identity";
+
 import * as Effect from "effect/Effect";
 import { flow } from "effect/Function";
 import * as O from "effect/Option";
 import * as P from "effect/Predicate";
 import * as S from "effect/Schema";
+import { $SchemaId } from "../internal/SchemaId.ts";
 
 const $I = $SchemaId.create("SchemaUtils/defectDiagnostics");
 
@@ -53,9 +54,6 @@ export const optionalDefectMessage = (description: string) =>
   });
 
 /**
- * The optional cause and message recovered from an unknown failure, in the
- * shape tagged-error constructors spread into their fields.
- *
  * **Example** (Build diagnostics by hand)
  *
  * ```ts

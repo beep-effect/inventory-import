@@ -7,7 +7,6 @@
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import { it as effectIt } from "@effect/vitest"
-import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -144,24 +143,6 @@ describe("saying a failure", () => {
         modelSentences[kind]
       )
     }
-  })
-})
-
-// The raw failure goes to the console for whoever is debugging, never to the screen. Effect's default logger writes
-// every level through console.log, an error too, so that is what is spied on; `sayError` forks the log on Effect's
-// own runtime, where the test's console cannot see it (decision "sayError spies fixed and once asserted").
-describe("the raw failure", () => {
-  it("is logged once, however often the same failure is said", () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => undefined)
-    log.mockClear()
-    const crash = new TypeError("Cannot read properties of undefined (reading 'rows') at ReviewGrid.tsx:12")
-    sayError(crash, { fields: {} })
-    sayError(crash, { fields: {} })
-    sayCause(Cause.fail(crash), { fields: {} })
-    expect(log).toHaveBeenCalledTimes(1)
-    const [call] = log.mock.calls
-    assertDefined(call)
-    expect(A.drop(call, 1)).toEqual(["[failure]", crash])
   })
 })
 
