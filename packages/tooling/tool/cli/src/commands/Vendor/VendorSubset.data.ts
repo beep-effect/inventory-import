@@ -45,17 +45,13 @@ export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
   "@beep/types": ["TString.test.ts"],
   "@beep/identity": [
     "AnnoteError.test.ts",
-    "Curie.test.ts",
     "Fibered.test.ts",
     "Identity.test.ts",
-    "IdentityRegistry.test.ts",
     "IriBinding.test.ts",
     "OntologyEntrypoints.test.ts",
     "PnLocal.test.ts",
     "SchemaStatics.test.ts",
-    "TaggedError.equivalence.test.ts",
     "TemplateGuards.test.ts",
-    "Vocab.test.ts",
     "shape-stable.test.ts"
   ],
   "@beep/schema": [
@@ -76,7 +72,6 @@ export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
     "Option.test.ts",
     "Path.test.ts",
     "Predicate.test.ts",
-    "Schema.test.ts",
     "SchemaParity.test.ts",
     "Str.test.ts",
     "Struct.test.ts",
@@ -139,59 +134,6 @@ export const sourcePatches: ReadonlyArray<{
     to: `${statement} * as A from "@beep/utils/Array";\n${statement} * as R from "@beep/utils/Record";`,
     reason:
       "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check. Unnecessary once beep-effect's builders.ts imports @beep/utils/Array and @beep/utils/Record itself."
-  },
-  {
-    pkg: "@beep/identity",
-    file: "src/Id.ts",
-    from: ` * ${statement} { make, IdentityInterpolationError } from "@beep/identity/Id"
- *
- * const { $MyPkgId } = make("my-pkg")
- *
- * ${keyword} {
- *   $MyPkgId\`User\${"Name"}\`
- * } catch (error) {
- *   console.log(error instanceof IdentityInterpolationError)
- * }`,
-    to: ` * ${statement} * as Result from "effect/Result"
- * ${statement} { make, IdentityInterpolationError } from "@beep/identity/Id"
- *
- * const { $MyPkgId } = make("my-pkg")
- *
- * const refused = Result.try({
- *   try: () => $MyPkgId\`User\${"Name"}\`,
- *   catch: (error) => error instanceof IdentityInterpolationError
- * })
- * console.log(Result.isFailure(refused) && refused.failure) // true`,
-    reason:
-      "This repository bans the `try` statement (Benjamin, 2026-11-22: failures are Effects or effect/Result), the vendored kit included. The example reads the refusal with Result.try. Unnecessary once beep-effect's example does."
-  },
-  {
-    pkg: "@beep/utils",
-    file: "src/Number.ts",
-    from: ` * ${statement} { makeCapAssertion } from "@beep/utils/Number"
- *
- * const assertCap = makeCapAssertion("@beep/example", (message) => new Error(message))
- *
- * console.log(assertCap("maxDepth", 256)) // 256
- * console.log(assertCap(64)("maxDepth")) // 64
- * ${keyword} {
- *   assertCap("maxDepth", 0)
- * } catch (error) {
- *   console.log(String(error)) // Error: @beep/example internal cap maxDepth must be a positive integer, received 0
- * }`,
-    to: ` * ${statement} * as Result from "effect/Result"
- * ${statement} { makeCapAssertion } from "@beep/utils/Number"
- *
- * const assertCap = makeCapAssertion("@beep/example", (message) => new Error(message))
- *
- * console.log(assertCap("maxDepth", 256)) // 256
- * console.log(assertCap(64)("maxDepth")) // 64
- * const refused = Result.try({ try: () => assertCap("maxDepth", 0), catch: String })
- * if (Result.isFailure(refused)) {
- *   console.log(refused.failure) // Error: @beep/example internal cap maxDepth must be a positive integer, received 0
- * }`,
-    reason:
-      "This repository bans the `try` statement (Benjamin, 2026-11-22: failures are Effects or effect/Result), the vendored kit included. The example reads the refusal with Result.try. Unnecessary once beep-effect's example does."
   },
   {
     pkg: "@beep/utils",
@@ -266,44 +208,16 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
   },
   {
     pkg: "@beep/utils",
-    file: "test/Schema.test.ts",
-    from: `${statement} * as Effect from "effect/Effect";
-`,
-    to: `${statement} * as Effect from "effect/Effect";
-${statement} * as O from "effect/Option";
-${statement} * as Result from "effect/Result";
-`,
-    reason:
-      "This repository bans the `try` statement (Benjamin, 2026-11-22: failures are Effects or effect/Result), the vendored kit included. Option and Result, for captureError's patch below. Unnecessary once beep-effect's test imports them."
-  },
-  {
-    pkg: "@beep/utils",
-    file: "test/Schema.test.ts",
-    from: `const captureError = (assertion: () => void): Error => {
-  ${keyword} {
-    assertion();
-  } catch (error) {
-    if (error instanceof Error) return error;
-  }
-  throw new Error("Expected assertion to throw an Error");
-};`,
-    to: `const captureError = (assertion: () => void): Error => {
-  const thrown = Result.try({
-    try: assertion,
-    catch: (error) => (error instanceof Error ? O.some(error) : O.none()),
-  });
-  if (Result.isFailure(thrown) && O.isSome(thrown.failure)) return thrown.failure.value;
-  throw new Error("Expected assertion to throw an Error");
-};`,
-    reason:
-      "This repository bans the `try` statement (Benjamin, 2026-11-22: failures are Effects or effect/Result), the vendored kit included. captureError reads the throw with Result.try where upstream has a try statement. Unnecessary once beep-effect's test does."
-  },
-  {
-    pkg: "@beep/utils",
     file: "test/TaggedError.equivalence.test.ts",
     from: `      ${keyword} {
-        const fileSystemFirst = yield* captureEffectDefect(FileSystem.existsSync("missing"));
-        const fileSystemSecond = yield* captureEffectDefect(FileSystem.existsSync("missing"));
+        const fileSystemFirst = yield* Effect.map(
+          captureEffectDefect(FileSystem.existsSync("missing")),
+          unwrapPlatformError
+        );
+        const fileSystemSecond = yield* Effect.map(
+          captureEffectDefect(FileSystem.existsSync("missing")),
+          unwrapPlatformError
+        );
         const pathFirst = capture(() => Path.join("one", "two"));
         const pathSecond = capture(() => Path.join("one", "two"));
         const urlFirst = capture(() => NodeUrl.fileURLToPath("file:///tmp/one"));
@@ -318,8 +232,14 @@ ${statement} * as Result from "effect/Result";
         }
       }`,
     to: `      yield* Effect.gen(function* () {
-        const fileSystemFirst = yield* captureEffectDefect(FileSystem.existsSync("missing"));
-        const fileSystemSecond = yield* captureEffectDefect(FileSystem.existsSync("missing"));
+        const fileSystemFirst = yield* Effect.map(
+          captureEffectDefect(FileSystem.existsSync("missing")),
+          unwrapPlatformError
+        );
+        const fileSystemSecond = yield* Effect.map(
+          captureEffectDefect(FileSystem.existsSync("missing")),
+          unwrapPlatformError
+        );
         const pathFirst = capture(() => Path.join("one", "two"));
         const pathSecond = capture(() => Path.join("one", "two"));
         const urlFirst = capture(() => NodeUrl.fileURLToPath("file:///tmp/one"));
@@ -339,59 +259,6 @@ ${statement} * as Result from "effect/Result";
       );`,
     reason:
       "This repository bans the `try` statement (Benjamin, 2026-11-22: failures are Effects or effect/Result), the vendored kit included. The process is restored with Effect.ensuring where upstream has try and finally. Unnecessary once beep-effect's test does."
-  },
-  {
-    pkg: "@beep/utils",
-    file: "test/Option.test.ts",
-    from: `    expectTypeOf(O.getOrElseFalse(O.none())).toEqualTypeOf<false>();
-    expectTypeOf(O.getOrElseTrue(O.none())).toEqualTypeOf<true>();
-    expectTypeOf(O.getOrElse0(O.none())).toEqualTypeOf<0>();
-    expectTypeOf(O.getOrElseEmptyStr(O.none())).toEqualTypeOf<"">();
-
-    const value = O.some<"present">("present");
-    expectTypeOf(O.getOrElseFalse(value)).toEqualTypeOf<"present" | false>();
-    expectTypeOf(O.getOrElseTrue(value)).toEqualTypeOf<"present" | true>();
-    expectTypeOf(O.getOrElse0(value)).toEqualTypeOf<"present" | 0>();
-    expectTypeOf(O.getOrElseEmptyStr(value)).toEqualTypeOf<"present" | "">();
-
-    expect(O.getOrElseFalse(O.none())).toBe(false);
-    expect(O.getOrElseTrue(O.none())).toBe(true);
-    expect(O.getOrElse0(O.none())).toBe(0);
-    expect(O.getOrElseEmptyStr(O.none())).toBe("");
-    expect(O.getOrElseFalse(value)).toBe("present");
-    expect(O.getOrElseTrue(value)).toBe("present");
-    expect(O.getOrElse0(value)).toBe("present");
-    expect(O.getOrElseEmptyStr(value)).toBe("present");`,
-    to: `    const none = O.none();
-    const value = O.some<"present">("present");
-    const fallbackFalse = O.getOrElseFalse(none);
-    const fallbackTrue = O.getOrElseTrue(none);
-    const fallbackZero = O.getOrElse0(none);
-    const fallbackEmpty = O.getOrElseEmptyStr(none);
-    const valueOrFalse = O.getOrElseFalse(value);
-    const valueOrTrue = O.getOrElseTrue(value);
-    const valueOrZero = O.getOrElse0(value);
-    const valueOrEmpty = O.getOrElseEmptyStr(value);
-
-    expectTypeOf(fallbackFalse).toEqualTypeOf<false>();
-    expectTypeOf(fallbackTrue).toEqualTypeOf<true>();
-    expectTypeOf(fallbackZero).toEqualTypeOf<0>();
-    expectTypeOf(fallbackEmpty).toEqualTypeOf<"">();
-    expectTypeOf(valueOrFalse).toEqualTypeOf<"present" | false>();
-    expectTypeOf(valueOrTrue).toEqualTypeOf<"present" | true>();
-    expectTypeOf(valueOrZero).toEqualTypeOf<"present" | 0>();
-    expectTypeOf(valueOrEmpty).toEqualTypeOf<"present" | "">();
-
-    expect(fallbackFalse).toBe(false);
-    expect(fallbackTrue).toBe(true);
-    expect(fallbackZero).toBe(0);
-    expect(fallbackEmpty).toBe("");
-    expect(valueOrFalse).toBe("present");
-    expect(valueOrTrue).toBe("present");
-    expect(valueOrZero).toBe("present");
-    expect(valueOrEmpty).toBe("present");`,
-    reason:
-      "@effect/tsgo 0.73.4 reports each nested `O.getOrElse*(O.none())` inside `expectTypeOf(...)` as a missed pipeable form (missedPipeableOpportunity), an error in this repository's profile. The patch is beep-effect's own change to this test at 6f88be88e92 (#3549, the same tsgo move): each value is bound once, then checked. Unnecessary once the kit is synced at that commit or later."
   }
 ]
 
@@ -399,7 +266,12 @@ ${statement} * as Result from "effect/Result";
 export const allowedOutside: ReadonlyArray<string> = ["type-fest"]
 
 /** Stands in for beep-effect's run-count helper in the vendored tests. */
-export const fcRuns = `// Stands in for beep-effect's @beep/fc-runs in the vendored tests: a fixed property-test run count.
+export const fcRuns = `/**
+ * Stands in for beep-effect's @beep/fc-runs in the vendored tests: a fixed property-test run count.
+ *
+ * @packageDocumentation
+ */
+
 import type * as Arbitrary from "effect/Arbitrary"
 
 export const DEFAULT_FC_NUM_RUNS = 100
@@ -408,3 +280,10 @@ export const fcRuns = (inline?: number): Arbitrary.CheckOptions & { readonly run
   runs: inline ?? DEFAULT_FC_NUM_RUNS
 })
 `
+
+/**
+ * This repository's own packages a copied test may import under upstream's name: each is the package of that name
+ * here, with the same function, so the import is kept and the package becomes a dev dependency. `@beep/test-throw`
+ * holds `throwInTest`, the one throw a test double makes, here as upstream.
+ */
+export const testWorkspaceImports: ReadonlyArray<string> = ["@beep/test-throw"]

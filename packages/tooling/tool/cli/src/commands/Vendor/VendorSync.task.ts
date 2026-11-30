@@ -36,7 +36,16 @@ import { out } from "../../Report.schema.ts"
 import { entriesOf, objectOf } from "../../Sync.rules.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
 import type { KitPackage } from "./VendorSubset.data.ts"
-import { allowedOutside, entries, fcRuns, packages, sourcePatches, testRewrites, tests } from "./VendorSubset.data.ts"
+import {
+  allowedOutside,
+  entries,
+  fcRuns,
+  packages,
+  sourcePatches,
+  testRewrites,
+  testWorkspaceImports,
+  tests
+} from "./VendorSubset.data.ts"
 
 const $I = $RepoCliId.create("commands/Vendor/VendorSync.rules")
 
@@ -529,7 +538,10 @@ here under the same name and the same export subpaths, and is replaced by the pu
             }
           )
           const reached = yield* Effect.forEach(
-            A.filter(importsOf(rewritten.body), Str.startsWith("@beep/")),
+            A.filter(
+              importsOf(rewritten.body),
+              (specifier) => Str.startsWith("@beep/")(specifier) && !A.contains(testWorkspaceImports, specifier)
+            ),
             (specifier) => Effect.map(resolveSpecifier(specifier), (resolved) => [specifier, resolved] as const),
             { concurrency: 1 }
           )

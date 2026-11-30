@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/identity/src/Id.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/identity/src/Id.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Hierarchical identity system for the `@beep` namespace.
  *
@@ -6,6 +6,9 @@
  *
  * Composable, type-safe identity strings and symbols back schema annotations,
  * error tagging, and service identification throughout the Effect codebase.
+ * The composer defaults to the generated registry vocabulary through a type-only
+ * import, so it never loads registry data at runtime.
+ *
  * Identities follow a `@beep/{package}/{path}` convention and are validated at
  * construction time.
  *
@@ -38,11 +41,15 @@ import * as R from "effect/Record";
 import * as S from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as Str from "effect/String";
+import { defect } from "./Defect.ts";
+import { BaseSegmentSchema, ModuleSegmentSchema, validateModuleSegment, validateSegment } from "./internal/Segment.ts";
 import * as SchemaStatics from "./internal/schemaStatics.ts";
 import type { TString } from "@beep/types";
 import type { PayloadEncoding } from "effect/http-api/HttpApiSchema";
 import type { Get, Paths } from "type-fest";
-import type { CoreVocab, Predicate, VocabShape } from "./Vocab.ts";
+import type { IdentityAuthority } from "./Authority.ts";
+import type { RegistryVocab } from "./internal/generated/Registry.data.ts";
+import type { Predicate, VocabShape } from "./Vocab.ts";
 
 const BeepNamespace = S.Literal("@beep");
 type BeepNamespace = typeof BeepNamespace.Type;
@@ -50,44 +57,15 @@ type BeepNamespace = typeof BeepNamespace.Type;
 const BeepBase = S.Literal("beep");
 type BeepBase = typeof BeepBase.Type;
 
-/**
- * Identity authority that roots every owned `@beep/*` IRI.
- *
- * **Details**
- *
- * This is the single runtime source for the repository identity root. The
- * root `$I` composer, the default composer authority type, and the `beep`
- * vocabulary namespace all reference it, so the authority is written once.
- * Owned identities are appended directly, so the value keeps its trailing
- * `/`: `@beep/a/b` mints `https://beep-effect.com/ns/a/b`.
- *
- * **Example** (Read the identity authority)
- *
- * ```ts import.meta.vitest name="Read the identity authority"
- * import { IdentityAuthority } from "@beep/identity/Id"
- * import { $I } from "@beep/identity/packages"
- *
- * IdentityAuthority // => "https://beep-effect.com/ns/"
- * $I.iri === IdentityAuthority // => true
- * $I.create("x").iri // => "https://beep-effect.com/ns/x"
- * ```
- *
- * @category constants
- * @since 0.0.0
- */
-export const IdentityAuthority = "https://beep-effect.com/ns/" as const;
-
 type DefaultIdentityAuthority = typeof IdentityAuthority;
 type DefaultIdentityPrefix = "beep";
+type DefaultVocab = typeof RegistryVocab;
 
 const isBeepNamespace = S.is(BeepNamespace);
 const isBeepBase = S.is(BeepBase);
 
 const beepNamespace = BeepNamespace.make("@beep");
 const beepBase = BeepBase.make("beep");
-const MODULE_CHARACTERS = /^[A-Za-z0-9_-]+$/;
-const MODULE_LEADING_ALPHA = /^[A-Za-z]/;
-const BASE_CHARACTERS = /^[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?$/;
 
 /**
  * Bootstrap identity annotation helper for schemas defined before `make` exists.
@@ -121,19 +99,15 @@ const $I = {
  * Passing interpolated expressions is forbidden because identity strings
  * must be statically deterministic.
  *
- * **Example** (Reject an interpolated tag call)
+ * **Example** (The error an interpolated tag call fails with)
+ *
+ * A call such as `$MyPkgId` with an interpolated `${"Name"}` does not compile: the tag takes no interpolation. A
+ * caller the type does not see is refused when its module loads, with this error.
  *
  * ```ts
- * import * as Result from "effect/Result"
- * import { make, IdentityInterpolationError } from "@beep/identity/Id"
+ * import { IdentityInterpolationError } from "@beep/identity/Id"
  *
- * const { $MyPkgId } = make("my-pkg")
- *
- * const refused = Result.try({
- *   try: () => $MyPkgId`User${"Name"}`,
- *   catch: (error) => error instanceof IdentityInterpolationError
- * })
- * console.log(Result.isFailure(refused) && refused.failure) // true
+ * console.log(IdentityInterpolationError.make({}).message)
  * ```
  *
  * @since 0.0.0
@@ -711,7 +685,7 @@ export type SkosClassification = "concept" | "conceptScheme";
  * @since 0.0.0
  * @category models
  */
-export type OntologyKeyOptions<Vocab extends VocabShape = CoreVocab> = Omit<
+export type OntologyKeyOptions<Vocab extends VocabShape = DefaultVocab> = Omit<
   KeyAnnotationExtras<unknown>,
   "identifier" | "schemaId" | "iri" | "curie"
 > & {
@@ -952,7 +926,7 @@ export type TaggedModuleRecord<
   Segments extends ReadonlyArray<TString.NonEmpty>,
   Authority extends string | undefined = DefaultIdentityAuthority,
   Prefix extends string | undefined = DefaultIdentityPrefix,
-  Vocab extends VocabShape = CoreVocab,
+  Vocab extends VocabShape = DefaultVocab,
 > = {
   readonly [K in Segments[number] as TaggedAccessor<K>]: IdentityComposer<
     `${Value}/${ModuleSegmentValue<K>}`,
@@ -1014,7 +988,7 @@ export interface IdentityComposer<
   Value extends string,
   Authority extends string | undefined = DefaultIdentityAuthority,
   Prefix extends string | undefined = DefaultIdentityPrefix,
-  Vocab extends VocabShape = CoreVocab,
+  Vocab extends VocabShape = DefaultVocab,
 > {
   /**
    * Produce an identity annotation record for an Effect schema.
@@ -1481,16 +1455,16 @@ export interface IdentityComposer<
   /**
    * The vocabulary registry supplied at binding time, or `undefined` when the
    * composer is unbound or bound without a vocabulary extension (consumers
-   * default to the core registry).
+   * default to the generated identity registry).
    *
    * **Example** (Read the bound vocabulary)
    *
    * ```ts import.meta.vitest name="Read the bound vocabulary"
-   * import { CoreVocab } from "@beep/identity/Vocab"
+   * import { RegistryVocab } from "@beep/identity/Registry"
    * import { make } from "@beep/identity/Id"
    *
-   * const { $BeepId } = make("beep", { authority: "https://beep-effect.com/ns/", prefix: "beep", vocab: CoreVocab })
-   * $BeepId.vocabRegistry === CoreVocab // => true
+   * const { $BeepId } = make("beep", { authority: "https://beep-effect.com/ns/", prefix: "beep", vocab: RegistryVocab })
+   * $BeepId.vocabRegistry === RegistryVocab // => true
    * ```
    *
    * @since 0.0.0
@@ -1519,7 +1493,7 @@ export interface IdentityComposer<
    * @since 0.0.0
    * @category constructors
    */
-  (strings: TemplateStringsArray, ...values: ReadonlyArray<unknown>): IdentityString<`${Value}/${string}`>;
+  (strings: TemplateStringsArray, ...values: []): IdentityString<`${Value}/${string}`>;
 }
 
 type NormalizedBase<Base extends TString.NonEmpty> = Base extends `@beep/${infer Rest extends TString.NonEmpty}`
@@ -1532,59 +1506,6 @@ type NormalizedBase<Base extends TString.NonEmpty> = Base extends `@beep/${infer
 
 type BaseIdentity<Base extends TString.NonEmpty> =
   NormalizedBase<Base> extends BeepBase ? BeepNamespace : `${BeepNamespace}/${NormalizedBase<Base>}`;
-
-const SegmentCheck = S.makeFilterGroup(
-  [
-    S.isNonEmpty({
-      identifier: "@beep/identity/check/non-empty-segment",
-      message: "Identity segments cannot be empty.",
-    }),
-    S.makeFilter((segment: string) => !pipe(segment, Str.startsWith("/")), {
-      identifier: "@beep/identity/check/no-leading-slash",
-      message: 'Identity segments cannot start with "/".',
-    }),
-    S.makeFilter((segment: string) => !pipe(segment, Str.endsWith("/")), {
-      identifier: "@beep/identity/check/no-trailing-slash",
-      message: 'Identity segments cannot end with "/".',
-    }),
-  ],
-  {
-    title: "Identity Segment",
-    description: "Identity segments are non-empty and do not start or end with a slash.",
-  }
-);
-
-const SegmentSchema = S.String.check(SegmentCheck);
-
-const ModuleSegmentCheck = S.makeFilterGroup(
-  [
-    S.isPattern(MODULE_CHARACTERS, {
-      identifier: "@beep/identity/check/module-characters",
-      message: "Module segments must contain only alphanumeric characters, hyphens, or underscores.",
-    }),
-    S.isPattern(MODULE_LEADING_ALPHA, {
-      identifier: "@beep/identity/check/module-leading-alpha",
-      message: "Module segments must start with an alphabetic character to create valid accessors.",
-    }),
-  ],
-  {
-    title: "Identity Module Segment",
-    description: "Module segments are identity segments that are safe for generated module accessor names.",
-  }
-);
-
-const ModuleSegmentSchema = SegmentSchema.check(ModuleSegmentCheck);
-
-const BaseSegmentSchema = S.String.check(
-  S.isNonEmpty({
-    identifier: "@beep/identity/check/non-empty-base",
-    message: "Identity bases cannot be empty.",
-  }),
-  S.isPattern(BASE_CHARACTERS, {
-    identifier: "@beep/identity/check/base-characters",
-    message: "Identity bases must use alphanumeric, hyphen, or underscore characters and start/end with alphanumeric.",
-  })
-);
 
 const stripPrefix = (prefix: string) =>
   flow(O.liftPredicate(Str.startsWith(prefix)), O.map(Str.slice(Str.length(prefix))));
@@ -1718,36 +1639,20 @@ const toPascalIdentifier = <const Segment extends TString.NonEmpty>(segment: Seg
 const toTaggedKey = <const Segment extends TString.NonEmpty>(segment: Segment): TaggedAccessor<Segment> =>
   `$${toPascalIdentifier(segment)}Id` as TaggedAccessor<Segment>;
 
-const validateSegment = <const Segment extends TString.NonEmpty>(segment: Segment): Segment => {
-  SegmentSchema.make(segment);
-  return segment;
-};
-
-const validateModuleSegment = <const Segment extends TString.NonEmpty>(segment: Segment): Segment => {
-  ModuleSegmentSchema.make(segment);
-  return segment;
-};
-
 const validateTemplateInterpolations = (values: ReadonlyArray<unknown>): void =>
   A.match(values, {
     onEmpty: Fn.constVoid,
-    onNonEmpty: () => {
-      throw IdentityInterpolationError.make({});
-    },
+    onNonEmpty: () => defect(IdentityInterpolationError.make({})),
   });
 
 const singleTemplateSegment = (strings: TemplateStringsArray): string =>
   A.match(strings, {
-    onEmpty: () => {
-      throw IdentitySegmentCountError.make({});
-    },
+    onEmpty: () => defect(IdentitySegmentCountError.make({})),
     onNonEmpty: (segments) =>
       A.match(A.drop(segments, 1), {
         onEmpty: () =>
           O.getOrThrowWith(O.fromUndefinedOr(A.headNonEmpty(segments)), () => IdentitySegmentCountError.make({})),
-        onNonEmpty: () => {
-          throw IdentitySegmentCountError.make({});
-        },
+        onNonEmpty: () => defect(IdentitySegmentCountError.make({})),
       }),
   });
 
@@ -2126,7 +2031,7 @@ type MakeReturn<
   Base extends TString.NonEmpty,
   Authority extends string | undefined = DefaultIdentityAuthority,
   Prefix extends string | undefined = DefaultIdentityPrefix,
-  Vocab extends VocabShape = CoreVocab,
+  Vocab extends VocabShape = DefaultVocab,
 > = {
   readonly [K in `$${PascalCaseValue<ModuleSegmentValue<NormalizedBase<Base>>>}Id`]: IdentityComposer<
     BaseIdentity<Base>,
@@ -2173,7 +2078,7 @@ type MakeReturn<
  * @category constructors
  */
 export const make: {
-  <const Authority extends string, const Prefix extends string, const Vocab extends VocabShape = CoreVocab>(
+  <const Authority extends string, const Prefix extends string, const Vocab extends VocabShape = DefaultVocab>(
     options: IdentityBinding<Authority, Prefix, Vocab>
   ): <const Base extends TString.NonEmpty>(base: Base) => MakeReturn<Base, Authority, Prefix, Vocab>;
   <const Base extends TString.NonEmpty>(base: Base): MakeReturn<Base, undefined, undefined>;
@@ -2181,7 +2086,7 @@ export const make: {
     const Base extends TString.NonEmpty,
     const Authority extends string,
     const Prefix extends string,
-    const Vocab extends VocabShape = CoreVocab,
+    const Vocab extends VocabShape = DefaultVocab,
   >(
     base: Base,
     options: IdentityBinding<Authority, Prefix, Vocab>
@@ -2192,7 +2097,7 @@ export const make: {
     const Base extends TString.NonEmpty,
     const Authority extends string,
     const Prefix extends string,
-    const Vocab extends VocabShape = CoreVocab,
+    const Vocab extends VocabShape = DefaultVocab,
   >(
     base: Base,
     options?: IdentityBinding<Authority, Prefix, Vocab>

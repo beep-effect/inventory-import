@@ -73,7 +73,9 @@ Each by name in the law (`throwLeftOut`) and in the line it prints each time it 
 - **`packages/foundation/ui-system/ui/src/components/`** and **`packages/foundation/ui-system/ui/src/hooks/`**, the vendored kit, which stage D leaves out of
   every Effect rule: their throws (`useX must be used within <Provider>`) fire only on a mistake the first render
   shows.
-- **The four packages vendored from beep-effect** (`@beep/types`, `@beep/identity`, `@beep/schema`, `@beep/utils`),
-  read from the vendored list (`VendorSubset.data.ts`): beep-effect owns that code and it is not edited here. The
-  rule reaches them when beep-effect holds it and `bun run beep vendor sync` brings the change in.
+- **`packages/foundation/modeling/identity/src/Defect.ts`**, the one throw of the four packages vendored from
+  beep-effect (`@beep/types`, `@beep/identity`, `@beep/schema`, `@beep/utils`): the defect the kit's builders raise
+  when misused while a module is being defined, a misuse no type can refuse. beep-effect owns it and it is not edited
+  here. Every other vendored file is read, so a throw a later `bun run beep vendor sync` brings in is refused
+  (explorations/ideal-architecture/decisions/2026-11-29-the-throw-law-reads-the-vendored-kit.md).
 - **`packages/foundation/testing/test-throw/src/throwInTest.ts`**, the helper's file, which holds the one throw.

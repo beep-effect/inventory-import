@@ -2,7 +2,7 @@
   "$comment": "Written by bun run beep vendor sync; checked by bun run beep vendor check. sha256 is of each file without its first (provenance) line; it equals sourceSha256 unless the file lists rewrites (tests) or patches (deliberate source patches, each with its reason, against source.commit). local files are written here, not copied.",
   "source": {
     "repository": "beep-effect",
-    "commit": "c5cebd5c9de7077493cb9ccaaa18e1d4f73da0b0",
+    "commit": "c10795d399a9a0b9dcbb1b2ee02d562fcc722896",
     "path": "packages/foundation/modeling/utils",
     "license": "MIT"
   },
@@ -39,8 +39,8 @@
   "files": [
     {
       "path": "src/Array.ts",
-      "sourceSha256": "cf2d09c8afce25bd96af79785776eb77b25759bfc151b149255a37089e2da7af",
-      "sha256": "cf2d09c8afce25bd96af79785776eb77b25759bfc151b149255a37089e2da7af",
+      "sourceSha256": "c6092ff48c0dee195d992c75d7c69d25a02b38d37f1643e2e81190df0a8d2e62",
+      "sha256": "c6092ff48c0dee195d992c75d7c69d25a02b38d37f1643e2e81190df0a8d2e62",
       "rewrites": []
     },
     {
@@ -57,8 +57,8 @@
     },
     {
       "path": "src/DateTime.ts",
-      "sourceSha256": "e8f50eda5b8429e3bd8ed626647693977fbfa391b8e13f18e6bf9925b7926c32",
-      "sha256": "e8f50eda5b8429e3bd8ed626647693977fbfa391b8e13f18e6bf9925b7926c32",
+      "sourceSha256": "67ee14b85ce10ca91d2757179e33e28d1414f70c623bd4ab8821c281a00d4762",
+      "sha256": "67ee14b85ce10ca91d2757179e33e28d1414f70c623bd4ab8821c281a00d4762",
       "rewrites": []
     },
     {
@@ -69,8 +69,8 @@
     },
     {
       "path": "src/Equal.ts",
-      "sourceSha256": "bbfc180657df60f2e23d4e71dc2a9de7206c044b95e10397399bdfd24ac759b7",
-      "sha256": "bbfc180657df60f2e23d4e71dc2a9de7206c044b95e10397399bdfd24ac759b7",
+      "sourceSha256": "5f2c71b2d0e5ae4d8fda41ecba4a6e134902529aeb04f8d52e03d32ca1d359e3",
+      "sha256": "5f2c71b2d0e5ae4d8fda41ecba4a6e134902529aeb04f8d52e03d32ca1d359e3",
       "rewrites": []
     },
     {
@@ -81,8 +81,8 @@
     },
     {
       "path": "src/FileSystem.ts",
-      "sourceSha256": "3dc1fd8de02d93e976136fba9e996e4f86f19762adaf07ef4fd58392e3614d0d",
-      "sha256": "3dc1fd8de02d93e976136fba9e996e4f86f19762adaf07ef4fd58392e3614d0d",
+      "sourceSha256": "3c34c06dea27814811840ba5b80be38239419a1012e1394769cc48e2082a2834",
+      "sha256": "3c34c06dea27814811840ba5b80be38239419a1012e1394769cc48e2082a2834",
       "rewrites": []
     },
     {
@@ -105,38 +105,32 @@
     },
     {
       "path": "src/NodeUrl.ts",
-      "sourceSha256": "bd8f55ea42a5989cef611042825571155c4aee5f8ea8bcdfc2d0360157b6903c",
-      "sha256": "bd8f55ea42a5989cef611042825571155c4aee5f8ea8bcdfc2d0360157b6903c",
+      "sourceSha256": "4fd7916f30e14d23d365206989a89e0c0356fdcdec447f7e5aaf9a9d9d2bf789",
+      "sha256": "4fd7916f30e14d23d365206989a89e0c0356fdcdec447f7e5aaf9a9d9d2bf789",
       "rewrites": []
     },
     {
       "path": "src/Number.ts",
-      "sourceSha256": "ba4d025d94c7344b57557800b24c25dc72fb64ce4c969aea999952194c863d81",
-      "sha256": "fae53e1fc0b3b569d1eac8e4ad56fd51cf98c30770bf41933a7cc6b49b27f6db",
-      "rewrites": [],
-      "patches": [
-        {
-          "change": " * import { makeCapAssertion } from \"@beep/utils/Number\"\n *\n * const assertCap = makeCapAssertion(\"@beep/example\", (message) => new Error(message))\n *\n * console.log(assertCap(\"maxDepth\", 256)) // 256\n * console.log(assertCap(64)(\"maxDepth\")) // 64\n * try {\n *   assertCap(\"maxDepth\", 0)\n * } catch (error) {\n *   console.log(String(error)) // Error: @beep/example internal cap maxDepth must be a positive integer, received 0\n * } ->  * import * as Result from \"effect/Result\"\n * import { makeCapAssertion } from \"@beep/utils/Number\"\n *\n * const assertCap = makeCapAssertion(\"@beep/example\", (message) => new Error(message))\n *\n * console.log(assertCap(\"maxDepth\", 256)) // 256\n * console.log(assertCap(64)(\"maxDepth\")) // 64\n * const refused = Result.try({ try: () => assertCap(\"maxDepth\", 0), catch: String })\n * if (Result.isFailure(refused)) {\n *   console.log(refused.failure) // Error: @beep/example internal cap maxDepth must be a positive integer, received 0\n * }",
-          "reason": "This repository bans the `try` statement (Benjamin, 2026-11-22: failures are Effects or effect/Result), the vendored kit included. The example reads the refusal with Result.try. Unnecessary once beep-effect's example does."
-        }
-      ]
+      "sourceSha256": "014d57c5ffdbd89349265fa01723efccb64f18c63bac3340b16a62f0437452d7",
+      "sha256": "014d57c5ffdbd89349265fa01723efccb64f18c63bac3340b16a62f0437452d7",
+      "rewrites": []
     },
     {
       "path": "src/Option.ts",
-      "sourceSha256": "b32ca456d72e0094ecc93579e3f84b9b7b05657353f95b28e3ffdbd4959ef74b",
-      "sha256": "b32ca456d72e0094ecc93579e3f84b9b7b05657353f95b28e3ffdbd4959ef74b",
+      "sourceSha256": "b9c50e302be1453f7c47f5262bc30828641df07564a8627cc9bac730c27177f9",
+      "sha256": "b9c50e302be1453f7c47f5262bc30828641df07564a8627cc9bac730c27177f9",
       "rewrites": []
     },
     {
       "path": "src/Path.ts",
-      "sourceSha256": "813232c9ca430b2dc3e0050634216ab0a927649eafb1156a89a332aa00a58859",
-      "sha256": "813232c9ca430b2dc3e0050634216ab0a927649eafb1156a89a332aa00a58859",
+      "sourceSha256": "fa15a14ff19d47cf08776a70d6dae377b036b911303635934bf6def85ed4a88b",
+      "sha256": "fa15a14ff19d47cf08776a70d6dae377b036b911303635934bf6def85ed4a88b",
       "rewrites": []
     },
     {
       "path": "src/Predicate.ts",
-      "sourceSha256": "d8bc195dcf7da0278b3c76fa68273a5f0480a3d0cb19285c361300b889c3da8b",
-      "sha256": "d8bc195dcf7da0278b3c76fa68273a5f0480a3d0cb19285c361300b889c3da8b",
+      "sourceSha256": "4522014fb016884481feba3aba07b8f8a1d8df0aa560ca524856dbc9e707540d",
+      "sha256": "4522014fb016884481feba3aba07b8f8a1d8df0aa560ca524856dbc9e707540d",
       "rewrites": []
     },
     {
@@ -147,20 +141,20 @@
     },
     {
       "path": "src/Record.ts",
-      "sourceSha256": "e005f0517d06972b6921eab5903300a63f65190bfb470323fb7bfe8fd36ba8f1",
-      "sha256": "e005f0517d06972b6921eab5903300a63f65190bfb470323fb7bfe8fd36ba8f1",
+      "sourceSha256": "0d3db002b96d841632af3072e09ab76a5365602b84251a1cf3e8faff576d386c",
+      "sha256": "0d3db002b96d841632af3072e09ab76a5365602b84251a1cf3e8faff576d386c",
       "rewrites": []
     },
     {
       "path": "src/Schema.ts",
-      "sourceSha256": "5f0e2c248587da8583e047c647f75a5eacc918b0d5c6e113b75583bb5a72817f",
-      "sha256": "5f0e2c248587da8583e047c647f75a5eacc918b0d5c6e113b75583bb5a72817f",
+      "sourceSha256": "c0330ca4dddb85b5d0749eb038ba86d962991bc25d22a2ce85af7881e46d1c67",
+      "sha256": "c0330ca4dddb85b5d0749eb038ba86d962991bc25d22a2ce85af7881e46d1c67",
       "rewrites": []
     },
     {
       "path": "src/Str.ts",
-      "sourceSha256": "3e716327a32999b90b6e7b9d02cc5eacdc148e9ccd5be5b59001525127e1eb1a",
-      "sha256": "3e716327a32999b90b6e7b9d02cc5eacdc148e9ccd5be5b59001525127e1eb1a",
+      "sourceSha256": "389722a563c4c332dc3026c52a426fd64908ff592086456d5ee615a885a7edef",
+      "sha256": "389722a563c4c332dc3026c52a426fd64908ff592086456d5ee615a885a7edef",
       "rewrites": []
     },
     {
@@ -171,8 +165,8 @@
     },
     {
       "path": "src/Struct.ts",
-      "sourceSha256": "dc10046826e2d2765afdff327a2c0e40a3661812ae492074d191aba6cf40ff07",
-      "sha256": "dc10046826e2d2765afdff327a2c0e40a3661812ae492074d191aba6cf40ff07",
+      "sourceSha256": "65efcbb1839bbc51e52c7baab1270fcff3b795fc46585887154a5ba8db5b09f4",
+      "sha256": "65efcbb1839bbc51e52c7baab1270fcff3b795fc46585887154a5ba8db5b09f4",
       "rewrites": []
     },
     {
@@ -183,8 +177,8 @@
     },
     {
       "path": "src/Utils.ts",
-      "sourceSha256": "970021956007b94933ad8588b23bddfe34abbf6e2eac07b71df918a281a21a0b",
-      "sha256": "507eec97c8e0bb96c2e4fe931ff2850df4d1b9e49c8f7430b2401e67322f08ff",
+      "sourceSha256": "33db05496fcad50309b25a1fd9d077030cfbdd8886c95a28f89b38127408517b",
+      "sha256": "c6196cd86f4099eafc7c557c6c79018c1f8c1255b0f1b0b116e7d0c4971c0fe3",
       "rewrites": [],
       "patches": [
         {
@@ -205,8 +199,8 @@
     },
     {
       "path": "src/internal/StructPath.ts",
-      "sourceSha256": "4137aed647bbd215338785820d08b16c2e0b25c01db82428313536ded1601034",
-      "sha256": "4137aed647bbd215338785820d08b16c2e0b25c01db82428313536ded1601034",
+      "sourceSha256": "7acd5299a9beb2c906631597f355c7d8ad0fc915757f20b2981536ac0e952e5f",
+      "sha256": "7acd5299a9beb2c906631597f355c7d8ad0fc915757f20b2981536ac0e952e5f",
       "rewrites": []
     },
     {
@@ -217,8 +211,8 @@
     },
     {
       "path": "test/Array.test.ts",
-      "sourceSha256": "4b6f1035411f12d0c63669b89762fbc1f79eb9ef8d5e37b2bc760272f83ccc44",
-      "sha256": "f38dbdaea144f5113477f0a9e25d062a58a44f6b23c6c0321701ec6f9e52b6c1",
+      "sourceSha256": "6dabf40e23fd16251ebb495650cb45dced5ff3b76a9d878c89049dc6be175f82",
+      "sha256": "1121dc283d60234e56e61716e0b9058a4e3555c37244952e7b4b55590d1bbd5a",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
       ]
@@ -241,8 +235,8 @@
     },
     {
       "path": "test/FileSystem.test.ts",
-      "sourceSha256": "c68d63dd8cc6d865581425a7877451444a7574a4bb1a34143074d0848c3157cd",
-      "sha256": "9fb7f30e9b2cf0a4d076210972268dc264b88ad853b39d2ca3980ce7e92f8ad0",
+      "sourceSha256": "8c4858571d5b7e2dccdc441e35d234a64113c97e7420b641b1d007f250cb02f7",
+      "sha256": "aed6020bafab44e29befc7d87f7e51921ac656cbf0a1e24635f3f6e504a34387",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
       ],
@@ -259,16 +253,16 @@
     },
     {
       "path": "test/FormatHelpers.test.ts",
-      "sourceSha256": "9c391590e8f4cef2c3966dba5e82ad0631d270cc4e086b5eb8ee2e3cb52473be",
-      "sha256": "56c1bf93b3e219a5d521cb7a1ac76c2722d8aced7b12291390fde4e6e86d8942",
+      "sourceSha256": "6f1672aa610df3dd1bd32f8bb30efeeba6093741e95ef7b88757d788154c5516",
+      "sha256": "d29ae86d2a0615ffc6aa7c88f8f09125d98699dd6f02eaab21a183c4a2db19b6",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
       ]
     },
     {
       "path": "test/HostProcess.test.ts",
-      "sourceSha256": "7d85b5394fa1d853b3d0db77b025b8e4371eed3ea4966ed78fd6b110c0ea7183",
-      "sha256": "cfd11b9ee7d87b07c73a5f8cd315af19556ab934736e22de9bf4599164a8e825",
+      "sourceSha256": "e754b7ec624b26271875b33b40752e02aa6def768a094b7a027d3576af325538",
+      "sha256": "77167f296819707895b70c62ac8de8f22d0aa09c00577a72ee58f368107924f5",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
       ]
@@ -283,16 +277,10 @@
     },
     {
       "path": "test/Option.test.ts",
-      "sourceSha256": "517a5b74b44db1a61da24a3e5f14bdd44f62064dadfc9315326defc9909b5d7b",
+      "sourceSha256": "aa15f1a935a9436874e91ba9911f850038c321ef1f9bc00eab416646b52fef7b",
       "sha256": "64cf3108015f556fccd7155b121d04b0fbd4069aa1270ad64511731d382802a9",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
-      ],
-      "patches": [
-        {
-          "change": "    expectTypeOf(O.getOrElseFalse(O.none())).toEqualTypeOf<false>();\n    expectTypeOf(O.getOrElseTrue(O.none())).toEqualTypeOf<true>();\n    expectTypeOf(O.getOrElse0(O.none())).toEqualTypeOf<0>();\n    expectTypeOf(O.getOrElseEmptyStr(O.none())).toEqualTypeOf<\"\">();\n\n    const value = O.some<\"present\">(\"present\");\n    expectTypeOf(O.getOrElseFalse(value)).toEqualTypeOf<\"present\" | false>();\n    expectTypeOf(O.getOrElseTrue(value)).toEqualTypeOf<\"present\" | true>();\n    expectTypeOf(O.getOrElse0(value)).toEqualTypeOf<\"present\" | 0>();\n    expectTypeOf(O.getOrElseEmptyStr(value)).toEqualTypeOf<\"present\" | \"\">();\n\n    expect(O.getOrElseFalse(O.none())).toBe(false);\n    expect(O.getOrElseTrue(O.none())).toBe(true);\n    expect(O.getOrElse0(O.none())).toBe(0);\n    expect(O.getOrElseEmptyStr(O.none())).toBe(\"\");\n    expect(O.getOrElseFalse(value)).toBe(\"present\");\n    expect(O.getOrElseTrue(value)).toBe(\"present\");\n    expect(O.getOrElse0(value)).toBe(\"present\");\n    expect(O.getOrElseEmptyStr(value)).toBe(\"present\"); ->     const none = O.none();\n    const value = O.some<\"present\">(\"present\");\n    const fallbackFalse = O.getOrElseFalse(none);\n    const fallbackTrue = O.getOrElseTrue(none);\n    const fallbackZero = O.getOrElse0(none);\n    const fallbackEmpty = O.getOrElseEmptyStr(none);\n    const valueOrFalse = O.getOrElseFalse(value);\n    const valueOrTrue = O.getOrElseTrue(value);\n    const valueOrZero = O.getOrElse0(value);\n    const valueOrEmpty = O.getOrElseEmptyStr(value);\n\n    expectTypeOf(fallbackFalse).toEqualTypeOf<false>();\n    expectTypeOf(fallbackTrue).toEqualTypeOf<true>();\n    expectTypeOf(fallbackZero).toEqualTypeOf<0>();\n    expectTypeOf(fallbackEmpty).toEqualTypeOf<\"\">();\n    expectTypeOf(valueOrFalse).toEqualTypeOf<\"present\" | false>();\n    expectTypeOf(valueOrTrue).toEqualTypeOf<\"present\" | true>();\n    expectTypeOf(valueOrZero).toEqualTypeOf<\"present\" | 0>();\n    expectTypeOf(valueOrEmpty).toEqualTypeOf<\"present\" | \"\">();\n\n    expect(fallbackFalse).toBe(false);\n    expect(fallbackTrue).toBe(true);\n    expect(fallbackZero).toBe(0);\n    expect(fallbackEmpty).toBe(\"\");\n    expect(valueOrFalse).toBe(\"present\");\n    expect(valueOrTrue).toBe(\"present\");\n    expect(valueOrZero).toBe(\"present\");\n    expect(valueOrEmpty).toBe(\"present\");",
-          "reason": "@effect/tsgo 0.73.4 reports each nested `O.getOrElse*(O.none())` inside `expectTypeOf(...)` as a missed pipeable form (missedPipeableOpportunity), an error in this repository's profile. The patch is beep-effect's own change to this test at 6f88be88e92 (#3549, the same tsgo move): each value is bound once, then checked. Unnecessary once the kit is synced at that commit or later."
-        }
       ]
     },
     {
@@ -305,28 +293,10 @@
     },
     {
       "path": "test/Predicate.test.ts",
-      "sourceSha256": "b1a9ae661aa40c4aef2a65ae57095a1710bc87e7ce1a54197bd9dcf78a00c264",
-      "sha256": "b7826a6a928ebdc0a134139a72ffa517efc398500b581bb2b203b0df538a3770",
+      "sourceSha256": "2446345c6b356369b84ec10ee9362a24c781089b895437211a2ef75e808c2885",
+      "sha256": "0bd25469da5d107716f9555e5653066f574e5d7dd3fc543d6b0e4f6fad17b252",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
-      ]
-    },
-    {
-      "path": "test/Schema.test.ts",
-      "sourceSha256": "0ad82177a6fef8836c94a6cac2c0e3944aef6edf16ba3b93bffde385449efc64",
-      "sha256": "90a54e5ea85cc8cea54ace04764fb5d0f9a2cd3436519f0d1ba02fb6451dbee3",
-      "rewrites": [
-        "@beep/test-runner -> @effect/vitest"
-      ],
-      "patches": [
-        {
-          "change": "import * as Effect from \"effect/Effect\";\n -> import * as Effect from \"effect/Effect\";\nimport * as O from \"effect/Option\";\nimport * as Result from \"effect/Result\";\n",
-          "reason": "This repository bans the `try` statement (Benjamin, 2026-11-22: failures are Effects or effect/Result), the vendored kit included. Option and Result, for captureError's patch below. Unnecessary once beep-effect's test imports them."
-        },
-        {
-          "change": "const captureError = (assertion: () => void): Error => {\n  try {\n    assertion();\n  } catch (error) {\n    if (error instanceof Error) return error;\n  }\n  throw new Error(\"Expected assertion to throw an Error\");\n}; -> const captureError = (assertion: () => void): Error => {\n  const thrown = Result.try({\n    try: assertion,\n    catch: (error) => (error instanceof Error ? O.some(error) : O.none()),\n  });\n  if (Result.isFailure(thrown) && O.isSome(thrown.failure)) return thrown.failure.value;\n  throw new Error(\"Expected assertion to throw an Error\");\n};",
-          "reason": "This repository bans the `try` statement (Benjamin, 2026-11-22: failures are Effects or effect/Result), the vendored kit included. captureError reads the throw with Result.try where upstream has a try statement. Unnecessary once beep-effect's test does."
-        }
       ]
     },
     {
@@ -348,22 +318,22 @@
     },
     {
       "path": "test/Struct.test.ts",
-      "sourceSha256": "372ea8587f95502d0d514c3e76ae0425873815b2f9891a16980d1856bf931e05",
-      "sha256": "be454f3fae41106acab2eef343e5f46415a17f471c57298588c998937704151f",
+      "sourceSha256": "1375925d2ea94a9096b334df1bcdc2d5f04b088624309da44c8d01c0db719c2a",
+      "sha256": "989f6adddeb218dfaa3b6776ef32f0e8cdfae1010aa30b9525df532665b6bfac",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
       ]
     },
     {
       "path": "test/TaggedError.equivalence.test.ts",
-      "sourceSha256": "610eb50017ba5936fd554ad0dd0425ae8b5a7273de80d49fd3434e31df299e6f",
-      "sha256": "359e25fc3f85dcbdc8b0661f293812ae54c238d531631d5931d93e608437acbe",
+      "sourceSha256": "6af4ac6414499a275c17f3c68bcae30ee7d210dd4da19ed8899dbdee4935fd9c",
+      "sha256": "4a87279b513a61528854ff20936902037e89957e95662985b4ad7ac0fcc85022",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest"
       ],
       "patches": [
         {
-          "change": "      try {\n        const fileSystemFirst = yield* captureEffectDefect(FileSystem.existsSync(\"missing\"));\n        const fileSystemSecond = yield* captureEffectDefect(FileSystem.existsSync(\"missing\"));\n        const pathFirst = capture(() => Path.join(\"one\", \"two\"));\n        const pathSecond = capture(() => Path.join(\"one\", \"two\"));\n        const urlFirst = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n        const urlSecond = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n\n        expectPrivateEquivalence(fileSystemFirst, fileSystemSecond, pathFirst);\n        expectPrivateEquivalence(pathFirst, pathSecond, urlFirst);\n        expectPrivateEquivalence(urlFirst, urlSecond, fileSystemFirst);\n      } finally {\n        if (P.isNotUndefined(descriptor)) {\n          Reflect.defineProperty(globalThis.process, \"getBuiltinModule\", descriptor);\n        }\n      } ->       yield* Effect.gen(function* () {\n        const fileSystemFirst = yield* captureEffectDefect(FileSystem.existsSync(\"missing\"));\n        const fileSystemSecond = yield* captureEffectDefect(FileSystem.existsSync(\"missing\"));\n        const pathFirst = capture(() => Path.join(\"one\", \"two\"));\n        const pathSecond = capture(() => Path.join(\"one\", \"two\"));\n        const urlFirst = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n        const urlSecond = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n\n        expectPrivateEquivalence(fileSystemFirst, fileSystemSecond, pathFirst);\n        expectPrivateEquivalence(pathFirst, pathSecond, urlFirst);\n        expectPrivateEquivalence(urlFirst, urlSecond, fileSystemFirst);\n      }).pipe(\n        Effect.ensuring(\n          Effect.sync(() => {\n            if (P.isNotUndefined(descriptor)) {\n              Reflect.defineProperty(globalThis.process, \"getBuiltinModule\", descriptor);\n            }\n          })\n        )\n      );",
+          "change": "      try {\n        const fileSystemFirst = yield* Effect.map(\n          captureEffectDefect(FileSystem.existsSync(\"missing\")),\n          unwrapPlatformError\n        );\n        const fileSystemSecond = yield* Effect.map(\n          captureEffectDefect(FileSystem.existsSync(\"missing\")),\n          unwrapPlatformError\n        );\n        const pathFirst = capture(() => Path.join(\"one\", \"two\"));\n        const pathSecond = capture(() => Path.join(\"one\", \"two\"));\n        const urlFirst = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n        const urlSecond = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n\n        expectPrivateEquivalence(fileSystemFirst, fileSystemSecond, pathFirst);\n        expectPrivateEquivalence(pathFirst, pathSecond, urlFirst);\n        expectPrivateEquivalence(urlFirst, urlSecond, fileSystemFirst);\n      } finally {\n        if (P.isNotUndefined(descriptor)) {\n          Reflect.defineProperty(globalThis.process, \"getBuiltinModule\", descriptor);\n        }\n      } ->       yield* Effect.gen(function* () {\n        const fileSystemFirst = yield* Effect.map(\n          captureEffectDefect(FileSystem.existsSync(\"missing\")),\n          unwrapPlatformError\n        );\n        const fileSystemSecond = yield* Effect.map(\n          captureEffectDefect(FileSystem.existsSync(\"missing\")),\n          unwrapPlatformError\n        );\n        const pathFirst = capture(() => Path.join(\"one\", \"two\"));\n        const pathSecond = capture(() => Path.join(\"one\", \"two\"));\n        const urlFirst = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n        const urlSecond = capture(() => NodeUrl.fileURLToPath(\"file:///tmp/one\"));\n\n        expectPrivateEquivalence(fileSystemFirst, fileSystemSecond, pathFirst);\n        expectPrivateEquivalence(pathFirst, pathSecond, urlFirst);\n        expectPrivateEquivalence(urlFirst, urlSecond, fileSystemFirst);\n      }).pipe(\n        Effect.ensuring(\n          Effect.sync(() => {\n            if (P.isNotUndefined(descriptor)) {\n              Reflect.defineProperty(globalThis.process, \"getBuiltinModule\", descriptor);\n            }\n          })\n        )\n      );",
           "reason": "This repository bans the `try` statement (Benjamin, 2026-11-22: failures are Effects or effect/Result), the vendored kit included. The process is restored with Effect.ensuring where upstream has try and finally. Unnecessary once beep-effect's test does."
         }
       ]

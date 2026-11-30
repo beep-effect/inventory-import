@@ -1,10 +1,11 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/src/Number.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/src/Number.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Numeric predicates and `effect/Number` re-exports.
  *
  * @packageDocumentation
  * @since 0.0.0
  */
+import { defect } from "@beep/identity/Defect";
 import { dual } from "effect/Function";
 import * as N from "effect/Number";
 /**
@@ -46,8 +47,6 @@ export const isPositive: (u: unknown) => u is number = (u: unknown): u is number
   N.isNumber(u) && N.isGreaterThanOrEqualTo(0)(u);
 
 /**
- * Re-export of all helpers from `effect/Number`.
- *
  * **Example** (Import Number helpers)
  *
  * ```ts
@@ -98,7 +97,11 @@ export const isInteger: (u: unknown) => u is number = (u: unknown): u is number 
  * import type { CapAssertion } from "@beep/utils/Number"
  * import { makeCapAssertion } from "@beep/utils/Number"
  *
- * const assertCap: CapAssertion = makeCapAssertion("@beep/example", (message) => new Error(message))
+ * import * as S from "effect/Schema"
+ *
+ * class CapError extends S.TaggedError<CapError, { readonly brand: unique symbol }>()("CapError", { message: S.String }) {}
+ *
+ * const assertCap: CapAssertion = makeCapAssertion("@beep/example", (message) => CapError.make({ message }))
  *
  * console.log(assertCap("maxDepth", 256)) // 256
  * ```
@@ -117,46 +120,52 @@ export type CapAssertion = {
  * **Details**
  *
  * The returned assertion passes a positive safe integer through unchanged.
- * Any other value throws the error built by `onInvalid`, whose message reads
+ * Any other value fails, through `defect` of `@beep/identity/Defect`, with the
+ * tagged error built by `onInvalid`, whose message reads
  * `<owner> internal cap <name> must be a positive integer, received <value>`.
  *
  * **Gotchas**
  *
  * Internal caps come from code, so a NaN, fractional or non-positive cap is a
- * wiring bug: it throws (a defect) and is never coerced or clamped.
+ * wiring bug: a defect, never coerced or clamped.
  *
  * **Example** (Validate a cap in both call forms)
  *
  * ```ts
- * import * as Result from "effect/Result"
  * import { makeCapAssertion } from "@beep/utils/Number"
+ * import * as S from "effect/Schema"
  *
- * const assertCap = makeCapAssertion("@beep/example", (message) => new Error(message))
+ * class CapError extends S.TaggedError<CapError, { readonly brand: unique symbol }>()("CapError", { message: S.String }) {}
+ *
+ * const assertCap = makeCapAssertion("@beep/example", (message) => CapError.make({ message }))
  *
  * console.log(assertCap("maxDepth", 256)) // 256
  * console.log(assertCap(64)("maxDepth")) // 64
- * const refused = Result.try({ try: () => assertCap("maxDepth", 0), catch: String })
- * if (Result.isFailure(refused)) {
- *   console.log(refused.failure) // Error: @beep/example internal cap maxDepth must be a positive integer, received 0
- * }
  * ```
  *
  * @param owner - Package name rendered at the start of the failure message.
- * @param onInvalid - Builds the thrown error from the rendered message.
+ * @param onInvalid - Builds the tagged error the defect carries, from the rendered message.
  * @returns A dual assertion over `(name, value)`.
  * @category validation
  * @since 0.0.0
  */
 export const makeCapAssertion: {
-  (onInvalid: (message: string) => Error): (owner: string) => CapAssertion;
-  (owner: string, onInvalid: (message: string) => Error): CapAssertion;
+  (onInvalid: (message: string) => CapError): (owner: string) => CapAssertion;
+  (owner: string, onInvalid: (message: string) => CapError): CapAssertion;
 } = dual(
   2,
-  (owner: string, onInvalid: (message: string) => Error): CapAssertion =>
-    dual(2, (name: string, value: number): number => {
-      if (Number.isSafeInteger(value) && value >= 1) {
-        return value;
-      }
-      throw onInvalid(`${owner} internal cap ${name} must be a positive integer, received ${value}`);
-    })
+  (owner: string, onInvalid: (message: string) => CapError): CapAssertion =>
+    dual(2, (name: string, value: number): number =>
+      Number.isSafeInteger(value) && value >= 1
+        ? value
+        : defect(onInvalid(`${owner} internal cap ${name} must be a positive integer, received ${value}`))
+    )
 );
+
+/**
+ * The tagged error a {@link makeCapAssertion} failure carries.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export type CapError = Error & { readonly _tag: string };

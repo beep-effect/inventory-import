@@ -18,7 +18,7 @@ const inRepository = Effect.gen(function* () {
 })
 
 const notRead =
-  ".agents/, scratchpad/, packages/foundation/ui-system/ui/src/components/, packages/foundation/ui-system/ui/src/hooks/, packages/foundation/primitive/types/, packages/foundation/modeling/identity/, packages/foundation/modeling/schema/, packages/foundation/modeling/utils/ and packages/foundation/testing/test-throw/src/throwInTest.ts are not read"
+  ".agents/, scratchpad/, packages/foundation/ui-system/ui/src/components/, packages/foundation/ui-system/ui/src/hooks/, packages/foundation/modeling/identity/src/Defect.ts and packages/foundation/testing/test-throw/src/throwInTest.ts are not read"
 const clean = `out: throw:check OK  no throw statement is written (${notRead})`
 const refused = `err: throw:check FAIL  a throw statement is written. Write what each line says instead (${notRead}):`
 const instead =
@@ -242,18 +242,17 @@ describe("laws throw", () => {
           "scratchpad/src/idea.ts": script,
           "packages/foundation/ui-system/ui/src/components/tour.tsx": script,
           "packages/foundation/ui-system/ui/src/hooks/use-store.ts": script,
-          "packages/foundation/primitive/types/src/TString.types.ts": script,
-          "packages/foundation/modeling/identity/src/Id.ts": script,
-          "packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.schema.ts": script,
-          "packages/foundation/modeling/utils/test/Schema.test.ts": script,
+          "packages/foundation/modeling/identity/src/Defect.ts": script,
           "packages/foundation/testing/test-throw/src/throwInTest.ts": script
         },
         inRepository
       )
       expect(printed(report)).toEqual([clean])
-      // Each is named from the root, and the helper's folder only by its one file.
+      // Each is named from the root, and the helper's and the kit's folders only by their one file each.
       const beside = yield* inTree(
         {
+          "packages/foundation/modeling/identity/src/Id.ts": script,
+          "packages/foundation/primitive/types/src/TString.types.ts": script,
           "packages/foundation/ui-system/ui/src/Theme.ts": script,
           "packages/foundation/testing/test-throw/src/other.ts": script,
           "packages/notes/scratchpad/Idea.ts": script
@@ -262,6 +261,8 @@ describe("laws throw", () => {
       )
       expect(printed(beside)).toEqual([
         refused,
+        `err: packages/foundation/modeling/identity/src/Id.ts:2  ${thrown}`,
+        `err: packages/foundation/primitive/types/src/TString.types.ts:2  ${thrown}`,
         `err: packages/foundation/testing/test-throw/src/other.ts:2  ${thrown}`,
         `err: packages/foundation/ui-system/ui/src/Theme.ts:2  ${thrown}`,
         `err: packages/notes/scratchpad/Idea.ts:2  ${thrown}`

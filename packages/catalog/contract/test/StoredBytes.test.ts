@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -17,10 +18,14 @@ import { Stocking, discontinuedOn, isActive, stockingOf } from "@inventory/catal
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 
-const sameBytes = <A, I extends string>(codec: S.Codec<A, I>, stored: I) =>
+const sameBytes: {
+  <A, I extends string>(codec: S.Codec<A, I>): (stored: I) => Effect.Effect<void, S.SchemaError>
+  <A, I extends string>(stored: I, codec: S.Codec<A, I>): Effect.Effect<void, S.SchemaError>
+} = dual(2, <A, I extends string>(stored: I, codec: S.Codec<A, I>): Effect.Effect<void, S.SchemaError> =>
   Effect.map(Effect.flatMap(S.decodeEffect(codec)(stored), S.encodeEffect(codec)), (again) => {
     expect(again).toBe(stored)
   })
+)
 
 const headJson =
   '{"fileName":"items_messy_min_level.csv","kind":"csv","sheet":null,"headerRowNumber":1,"columns":[{"index":0,"letter":"A","label":"Item Name"},{"index":1,"letter":"B","label":"Reorder Pt"},{"index":2,"letter":"C","label":"SKU"}],"notes":[{"kind":"headerSpaces","level":"info","message":"1 column name has spaces at the start or end (\\"SKU \\"); kept as found.","rows":[1]},{"kind":"blankRows","level":"info","message":"Skipped 1 blank row: row 123.","rows":[123]}]}'
@@ -30,15 +35,15 @@ const rowJson =
 describe("stored JSON", () => {
   it.effect("a decision, the column choices, a file's head and a staged row decode and encode to the same bytes", () =>
     Effect.gen(function* () {
-      yield* sameBytes(S.fromJsonString(RowDecision), '{"accepted":["quantityOnHand"]}')
-      yield* sameBytes(S.fromJsonString(RowDecision), '{"out":true}')
+      yield* sameBytes('{"accepted":["quantityOnHand"]}', S.fromJsonString(RowDecision))
+      yield* sameBytes('{"out":true}', S.fromJsonString(RowDecision))
       const Choices = MappingChoice.pipe(S.Array, S.fromJsonString)
-      yield* sameBytes(Choices, '[{"field":"reorderPoint","column":1,"by":"person","at":12}]')
+      yield* sameBytes('[{"field":"reorderPoint","column":1,"by":"person","at":12}]', Choices)
       // A choice stored before a match named its revision is read as made before every decision.
       const older = yield* S.decodeEffect(Choices)('[{"field":"reorderPoint","column":1,"by":"person"}]')
       expect(older).toEqual([{ field: "reorderPoint", column: O.some(1), by: "person", at: 0 }])
-      yield* sameBytes(S.fromJsonString(StagedHead), headJson)
-      yield* sameBytes(S.fromJsonString(StagedRow), rowJson)
+      yield* sameBytes(headJson, S.fromJsonString(StagedHead))
+      yield* sameBytes(rowJson, S.fromJsonString(StagedRow))
     })
   )
 })

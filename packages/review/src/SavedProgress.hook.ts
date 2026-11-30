@@ -16,7 +16,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import type { ProgressScope } from "./SavedProgress.schema.ts"
+import type { ProgressScope, UntickedRows } from "./SavedProgress.schema.ts"
 import { SavedProgress, progressKey } from "./SavedProgress.schema.ts"
 import { fileDatabase } from "./internal/browser.ts"
 import { keptRuntime } from "./internal/keptStore.ts"
@@ -45,19 +45,25 @@ const openFiles = Effect.callback<IDBDatabase, FileNotKept>((resume) => {
 })
 
 /** One request in its own transaction, answered once the transaction is complete (written, not only queued). */
-const inFiles = <A>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<A>) =>
-  Effect.acquireUseRelease(
-    openFiles,
-    (db) =>
-      Effect.callback<A, FileNotKept>((resume) => {
-        const transaction = db.transaction(files, mode)
-        const request = use(transaction.objectStore(files))
-        transaction.oncomplete = () => resume(Effect.succeed(request.result))
-        transaction.onerror = () => resume(Effect.fail(FileNotKept.make()))
-        transaction.onabort = () => resume(Effect.fail(FileNotKept.make()))
-      }),
-    (db) => Effect.sync(() => db.close())
-  )
+const inFiles: {
+  <A>(use: (store: IDBObjectStore) => IDBRequest<A>): (mode: IDBTransactionMode) => Effect.Effect<A, FileNotKept>
+  <A>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<A>): Effect.Effect<A, FileNotKept>
+} = dual(
+  2,
+  <A>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<A>): Effect.Effect<A, FileNotKept> =>
+    Effect.acquireUseRelease(
+      openFiles,
+      (db) =>
+        Effect.callback<A, FileNotKept>((resume) => {
+          const transaction = db.transaction(files, mode)
+          const request = use(transaction.objectStore(files))
+          transaction.oncomplete = () => resume(Effect.succeed(request.result))
+          transaction.onerror = () => resume(Effect.fail(FileNotKept.make()))
+          transaction.onabort = () => resume(Effect.fail(FileNotKept.make()))
+        }),
+      (db) => Effect.sync(() => db.close())
+    )
+)
 
 /** Keeps the chosen file for one scope, replacing the one kept before. */
 export const saveFile: {
@@ -141,6 +147,16 @@ export const progressWith = (input: {
     onSome: (before) => O.some(SavedProgress.make({ ...before, ...input.change, savedAt: now }))
   })
 }
+
+/** Reads and writes fix-group ticks in the same scoped progress as the rest of the review. */
+export const progressUnticked = (scope: Atom.Atom<O.Option<ProgressScope>>): Atom.Writable<UntickedRows> =>
+  Atom.writable(
+    (get) => O.match(get(progressOf(get(scope))), { onNone: () => ({}), onSome: (progress) => progress.unticked }),
+    (ctx, unticked) => {
+      const at = progressOf(ctx.get(scope))
+      ctx.set(at, progressWith({ before: ctx.get(at), change: { step: "review", unticked } }))
+    }
+  )
 
 /**
  * Whether the browser would not keep the file chosen under one key (`FileNotKept`): true from the save that failed
