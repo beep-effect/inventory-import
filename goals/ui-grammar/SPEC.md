@@ -151,11 +151,6 @@ pilot tells more than a guess would.
   [opens seven](../../explorations/ideal-architecture/decisions/2026-11-30-a-slices-web-package-opens-the-kinds-the-app-reads.md).
 - How a skeleton beside its component marks itself: `ViewsSkeleton` has a slot of its own, `PageHeaderSkeleton`
   carries the header's slots. Asked with step 6's law of a component's names.
-- Whether a module-level `const X = lazyScreen(...)` in a screen is a second component (research 05, ruling R1):
-  five in two screens today.
-- Whether a capitalised function that is drawn as JSX, but whose own body draws none, counts as a component for the
-  laws of names and props: six today (`ThemeProvider`, and five small ones inside screens).
-- Whether the web state file's shape is held by a law in step 6, or from step 12 when its three files are reshaped.
 - A table of columns whose cells draw JSX (the Items, Result, People and Activity tables): the cells as named
   components that a `.data.ts` names, or a `.tsx` form of `data` and `atoms`.
 - Where a tagged error of a UI package lives when what fails with it is no rule.
@@ -194,8 +189,11 @@ In `explorations/module-taxonomy/decisions/`:
   and [noticeWords is renamed with catalog-web](../../explorations/module-taxonomy/decisions/2026-11-30-noticewords-is-renamed-with-catalog-web.md)
 - for step 6's laws: [only the context's own files sit at a module package's root](../../explorations/module-taxonomy/decisions/2026-11-30-only-the-contexts-own-files-sit-at-a-module-packages-root.md),
   [every test sits in a module's folder](../../explorations/module-taxonomy/decisions/2026-11-30-every-test-of-a-module-package-sits-in-a-modules-folder.md),
-  [the atoms law reads source, not tests](../../explorations/module-taxonomy/decisions/2026-11-30-the-atoms-law-reads-source-not-tests.md)
-  and [the words law reads values only](../../explorations/module-taxonomy/decisions/2026-11-30-the-words-law-reads-values-only.md)
+  [the atoms law reads source, not tests](../../explorations/module-taxonomy/decisions/2026-11-30-the-atoms-law-reads-source-not-tests.md),
+  [the words law reads values only](../../explorations/module-taxonomy/decisions/2026-11-30-the-words-law-reads-values-only.md),
+  [the web state shape is a law from step 6](../../explorations/module-taxonomy/decisions/2026-11-30-the-web-state-shape-is-a-law-from-step-6.md),
+  [a lazy screen constant is a second component](../../explorations/module-taxonomy/decisions/2026-11-30-a-lazy-screen-constant-is-a-second-component.md)
+  and [a capitalised function drawn as JSX is a component](../../explorations/module-taxonomy/decisions/2026-11-30-a-capitalised-function-drawn-as-jsx-is-a-component.md)
 
 In `explorations/ideal-architecture/decisions/`, since each changes a rule of the whole repository:
 
@@ -207,3 +205,4 @@ In `explorations/ideal-architecture/decisions/`, since each changes a rule of th
 - [shared browser code lives in one foundation package](../../explorations/ideal-architecture/decisions/2026-11-29-shared-browser-code-lives-in-one-foundation-package.md)
   and [create-package offers a foundation kind, browser](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-offers-a-foundation-kind-browser.md)
 - [a moved file's ledger entries follow it and never grow](../../explorations/ideal-architecture/decisions/2026-11-29-a-moved-files-ledger-entries-follow-it-and-never-grow.md)
+  and [a carried line's reach is held by review](../../explorations/ideal-architecture/decisions/2026-11-30-a-carried-ledger-lines-reach-is-held-by-review.md)
