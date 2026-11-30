@@ -314,8 +314,9 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
     expect(reloadAction.label).toBe("Reload")
   })
 
-  effectIt.effect("loads a chunk as a typed failure, and reads a moved file as one, never as a defect", () =>
-    Effect.gen(function* () {
+  effectIt.effect(
+    "loads a chunk as a typed failure, and reads a moved file as one, never as a defect",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ArrayBuffer | ChunkNotLoaded | FileMoved> {
       // What the platform hands back when it fails: a body whose stream fails, so reading it rejects.
       const failing = (reason: unknown) =>
         new Response(new ReadableStream({ start: (controller) => controller.error(reason) }))
@@ -338,8 +339,9 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
     })
   )
 
-  effectIt.effect("keeps the stack of what the browser rejected with when it is encoded: both ends are ours", () =>
-    Effect.gen(function* () {
+  effectIt.effect(
+    "keeps the stack of what the browser rejected with when it is encoded: both ends are ours",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const encoded = yield* S.encodeEffect(ChunkNotLoaded)(unloaded)
       expect(encoded.cause).toHaveProperty("stack")
     })

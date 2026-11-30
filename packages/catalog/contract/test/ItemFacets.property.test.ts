@@ -16,9 +16,11 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
@@ -151,7 +153,6 @@ describe("what the Items filters offer", () => {
   it.prop(
     "is refused when it counts more items than a stock number may be, though every list adds up",
     [
-      Arbitrary.schema(ItemFacets),
       Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 0, maximum: 40 }))),
       Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 1, maximum: maxCount - 1 }))),
       Arbitrary.schema(
@@ -167,12 +168,12 @@ describe("what the Items filters offer", () => {
         ])
       )
     ],
-    ([facets, pick, cut, quantities, costs]) => {
+    ([pick, cut, quantities, costs]) => {
       // Each list counts the items under two of its values, chosen by the draw, cut where the draw says: every count
       // stays within a stock number's bound, and each range runs from the lower drawn end to the higher.
-      const rangeOver = (ends: ReadonlyArray<number>): Range => ({
-        min: A.head(A.sort(ends, Order.Number)),
-        max: A.last(A.sort(ends, Order.Number))
+      const rangeOver = (ends: readonly [number, number]): Range => ({
+        min: O.some(A.min(ends, Order.Number)),
+        max: O.some(A.max(ends, Order.Number))
       })
       const counted = (total: number): ItemFacets => {
         const split = (values: ReadonlyArray<string>): Listed =>
@@ -182,7 +183,6 @@ describe("what the Items filters offer", () => {
             (value, count) => ({ value, count })
           )
         return {
-          ...facets,
           total,
           category: split(valuesOf.category),
           uom: split(valuesOf.uom),
@@ -343,4 +343,28 @@ describe("what the Items filters offer, on the wire", () => {
   it.effect("is sent as the same facets", () => facets.encoding().succeedEffect(read, sent))
 
   it.effect("is sent and read back as itself, for every count of items", () => facets.verifyRoundTripEffect())
+
+  it.effect(
+    "reads and sends facets of no items with each end of a range left empty",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const none = { total: 0, category: [], uom: [], isActive: [], lotTracked: [] }
+      const noEnds = { min: null, max: null }
+      const noneSent = { ...none, quantityOnHand: noEnds, unitCost: noEnds }
+      const noneRead: ItemFacets = { ...none, quantityOnHand: noRange, unitCost: noRange }
+      yield* facets.decoding().succeedEffect(noneSent, noneRead)
+      yield* facets.encoding().succeedEffect(noneRead, noneSent)
+    })
+  )
+
+  it.effect(
+    "refuses a quantity range with a fractional end, naming the end",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ItemFacets> {
+      const issue = yield* Effect.flip(
+        facets.decoding().decodeUnknownEffect({ ...sent, quantityOnHand: { ...sent.quantityOnHand, min: 1.25 } })
+      )
+      expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(issue).issues, (entry) => entry.path)).toEqual([
+        ["quantityOnHand", "min"]
+      ])
+    })
+  )
 })

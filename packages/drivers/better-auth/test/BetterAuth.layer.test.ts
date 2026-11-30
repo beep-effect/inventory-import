@@ -165,8 +165,9 @@ const assertRequestTrace = Effect.fnUntraced(function* ({
 })
 
 layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), structuredLogs))))("development auth", (it) => {
-  it.effect("generates one 32-byte signing key and warns once, across repeated requests", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "generates one 32-byte signing key and warns once, across repeated requests",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError | S.SchemaError, BetterAuth> {
       const auth = yield* BetterAuth
       yield* auth.handle(new Request(`${origin}/api/auth/ok`))
       yield* auth.handle(new Request(`${origin}/api/auth/ok`))
@@ -187,8 +188,9 @@ layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), structur
     })
   )
 
-  it.effect("records only known route templates without changing the handler responses", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "records only known route templates without changing the handler responses",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError | S.SchemaError, BetterAuth> {
       const auth = yield* BetterAuth
       const direct = betterAuth(developmentOptions())
       const queryMarker = "synthetic-query-marker"
@@ -278,16 +280,18 @@ const production = BetterAuth.layer(settings, ({ baseURL, secureCookies, secret 
 layer(production.pipe(Layer.provideMerge(recording(productionSpans))))(
   "production auth on an explicit HTTP origin",
   (it) => {
-    it.effect("passes the configured origin and key through and disables Secure cookies", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "passes the configured origin and key through and disables Secure cookies",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, BetterAuth> {
         const auth = yield* BetterAuth
         assertSome(auth.publicOrigin, origin)
         expect(namedSpans(productionSpans, "BetterAuth.layer")).toHaveLength(1)
       })
     )
 
-    it.effect("traces the SDK endpoint under a relative base path", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "traces the SDK endpoint under a relative base path",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError, BetterAuth> {
         const auth = yield* BetterAuth
         const direct = betterAuth({ ...authServerOptions(), basePath: relativeBasePath, advanced: trailingSlashes })
         const marker = "synthetic-relative-query"
@@ -320,8 +324,9 @@ const customPrefixOptions = () => ({ ...authServerOptions(), baseURL: `${origin}
 const customPrefix = BetterAuth.layer(settings, ({ secret }) => ({ ...customPrefixOptions(), secret }))
 
 layer(customPrefix.pipe(Layer.provideMerge(recording(customPrefixSpans))))("auth with a static URL path", (it) => {
-  it.effect("traces the endpoint only under the SDK's static URL path", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "traces the endpoint only under the SDK's static URL path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError, BetterAuth> {
       const auth = yield* BetterAuth
       const direct = betterAuth(customPrefixOptions())
       for (const { path, endpoint, expectedStatus } of [
@@ -342,8 +347,9 @@ layer(customPrefix.pipe(Layer.provideMerge(recording(customPrefixSpans))))("auth
   )
 })
 
-it.effect("rejects a short production key before asking the host for options", () =>
-  Effect.gen(function* () {
+it.effect(
+  "rejects a short production key before asking the host for options",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     let askedForOptions = false
     const shortSecret = BetterAuth.layer(
       BetterAuthSettings.make({ production: true, secret: O.some(Redacted.make(Str.repeat(31)("x"))) }),
@@ -377,8 +383,9 @@ const failingAuth = BetterAuth.layer(settings, ({ secret }) => {
 })
 
 layer(failingAuth)("auth failures", (it) => {
-  it.effect("preserves the original failure and its stack in diagnostics", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "preserves the original failure and its stack in diagnostics",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Response | S.SchemaError, BetterAuth> {
       const auth = yield* BetterAuth
       const error = yield* Effect.flip(auth.handle(new Request(`${origin}/api/auth/ok`)))
       expect(error.operation).toBe("handle")
@@ -435,8 +442,9 @@ const sessionLookup = BetterAuth.layer(settings, ({ secret }) => {
 
 const sessionSpans: Array<Tracer.NativeSpan> = []
 layer(sessionLookup.pipe(Layer.provideMerge(recording(sessionSpans))))("session lookup", (it) => {
-  it.effect("projects a valid session and marks only that lookup as signed in", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "projects a valid session and marks only that lookup as signed in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError, BetterAuth> {
       const auth = yield* BetterAuth
       const before = A.length(namedSpans(sessionSpans, "BetterAuth.session"))
       const cookieMarker = "synthetic-session-cookie-marker"
@@ -455,8 +463,9 @@ layer(sessionLookup.pipe(Layer.provideMerge(recording(sessionSpans))))("session 
     })
   )
 
-  it.effect("keeps the SDK rejection as the session failure's cause", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps the SDK rejection as the session failure's cause",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, O.Option<AuthSession>, BetterAuth> {
       const auth = yield* BetterAuth
       const error = yield* Effect.flip(auth.session(new Headers({ "x-test-reject-session": "true" })))
       expect(error).toBeInstanceOf(BetterAuthError)
@@ -465,8 +474,9 @@ layer(sessionLookup.pipe(Layer.provideMerge(recording(sessionSpans))))("session 
     })
   )
 
-  it.effect("keeps the schema issue as the session failure's cause", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps the schema issue as the session failure's cause",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, O.Option<AuthSession>, BetterAuth> {
       const auth = yield* BetterAuth
       const error = yield* Effect.flip(auth.session(new Headers()))
       const expected = yield* Effect.flip(authSessionOf(malformedSession))
@@ -487,20 +497,19 @@ describe("the mounted auth route", () => {
   it.effect("answers a server failure with a generic 500", () =>
     Effect.acquireUseRelease(
       Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
-      ({ handler }) =>
-        Effect.gen(function* () {
-          const response = yield* Effect.tryPromise({
-            try: () => handler(new Request(`${origin}/api/auth/ok`)),
-            catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
-          })
-          expect(namedSpans(mountedSpans, "BetterAuth.mountRoute")).toHaveLength(1)
-          expect(response.status).toBe(500)
-          const body = yield* Effect.tryPromise({
-            try: () => response.text(),
-            catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
-          })
-          expect(body).toBe("")
-        }),
+      Effect.fnUntraced(function* ({ handler }): Effect.fn.Return<void, BetterAuthError> {
+        const response = yield* Effect.tryPromise({
+          try: () => handler(new Request(`${origin}/api/auth/ok`)),
+          catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
+        })
+        expect(namedSpans(mountedSpans, "BetterAuth.mountRoute")).toHaveLength(1)
+        expect(response.status).toBe(500)
+        const body = yield* Effect.tryPromise({
+          try: () => response.text(),
+          catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
+        })
+        expect(body).toBe("")
+      }),
       ({ dispose }) => Effect.promise(() => dispose())
     )
   )

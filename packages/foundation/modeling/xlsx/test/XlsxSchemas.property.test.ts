@@ -411,8 +411,9 @@ describe("workbook shape", () => {
     expect(XlsxRow.make({ number: 1, cells }).cells).toHaveLength(MAX_COLUMN + 1)
   })
 
-  it.effect("rejects repeated columns and repeated row numbers at construction", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects repeated columns and repeated row numbers at construction",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, XlsxWorksheet | XlsxRow> {
       const cell = number(1, "General")
       const repeatedColumn = yield* Effect.flip(XlsxRow.makeEffect({ number: 1, cells: [cell, number(2, "General")] }))
       expect(SchemaIssue.makeFormatterDefault()(repeatedColumn)).toContain("cells with no column twice")

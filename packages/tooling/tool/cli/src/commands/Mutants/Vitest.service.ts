@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -31,7 +32,12 @@ class VitestRun extends S.Opaque<VitestRun, { readonly brand: unique symbol }>()
     copy: S.String.pipe(S.annotateKey({ description: "The copy's absolute folder, used as Vitest's root" })),
     files: S.Array(S.String).pipe(S.annotateKey({ description: "Test files relative to the copy" })),
     nice: S.Int.pipe(S.annotateKey({ description: "Niceness, or zero for the default" })),
-    limit: S.Finite.pipe(S.annotateKey({ description: "Seconds before the run is stopped" }))
+    limit: S.Finite.pipe(S.annotateKey({ description: "Seconds before the run is stopped" })),
+    config: S.String.pipe(
+      S.annotateKey({ description: "A configuration file to run with, absolute; the copy's own when none" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeed(O.none<string>()))
+    )
   }).pipe($I.annoteSchema("VitestRun", { description: "The tests and settings of a run in a copy" }))
 ) {}
 
@@ -90,6 +96,7 @@ export class Vitest extends Context.Service<Vitest, VitestShape>()($I`Vitest`) {
           "--root",
           request.copy,
           ...request.files,
+          ...O.match(request.config, { onNone: () => A.empty<string>(), onSome: (config) => ["--config", config] }),
           // The JSON report is what is read; the default reporter beside it prints each test file as it ends, into the
           // log, so a run stopped at its limit says which files finished and which test was still running.
           "--reporter=json",

@@ -120,8 +120,9 @@ describe("the hook program", () => {
     assertNone(prHookOutput(json({ tool_name: "Bash", tool_input: {} })))
   })
 
-  it.effect("says the refusal, and nothing for a command it lets through", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says the refusal, and nothing for a command it lets through",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const saidFor = (stdin: string) =>
         prHookSays(stdin).pipe(
           Effect.provideService(

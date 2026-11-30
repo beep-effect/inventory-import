@@ -164,8 +164,9 @@ const world: {
 })
 
 describe("the region beside the draft", () => {
-  it.live("starts again from what is shown when another person's row arrives, and says so once", () =>
-    Effect.gen(function* () {
+  it.live(
+    "starts again from what is shown when another person's row arrives, and says so once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(41)
       const t = world(id, { ...networkStart, down: false }, false)
       t.open()
@@ -190,8 +191,9 @@ describe("the region beside the draft", () => {
     })
   )
 
-  it.live("is not found as it was on a return inside the idle time, when the view changed meanwhile", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is not found as it was on a return inside the idle time, when the view changed meanwhile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(42)
       const t = world(id, { ...networkStart, down: false }, false)
       const leave = t.open()
@@ -217,42 +219,41 @@ describe("the region beside the draft", () => {
 
   it.live(
     "keeps a row whose save failed, says so once with Save again, and that button sends the same row once the import is read",
-    () =>
-      Effect.gen(function* () {
-        const id = importNo(43)
-        const network = { down: true }
-        const t = world(id, network, true)
-        const leave = t.open()
-        yield* settle
-        page.said.length = 0
-        page.actions.length = 0
-        t.leaveOut("row-2")
-        yield* settle
-        // Sent once, failed: the row is still what the region shows, and the person is told it is not saved yet.
-        expect([t.saves, t.region()[0], page.said]).toEqual([
-          [{ over: {}, set: { "row-2": out }, clear: [] }],
-          ["row-2"],
-          ["Not saved yet"]
-        ])
-        expect(t.registry.get(rowsNotSaved(id))).toBe(1)
-        // The button says what it does: it sends the row now, wherever the person is.
-        const description = A.last(page.descriptions)
-        assertTrue(O.isSome(description), "the refusal toast was recorded")
-        assertTrue(O.isSome(description.value), "the refusal toast has its description")
-        expect(description.value.value).toContain("Save again sends it now")
-        // The network is back, the person has gone to another page, and presses Save again on what was said: the row
-        // goes, as one that waited, over what the server may hold of it (nothing, when it was decided, or itself).
-        leave()
-        yield* Effect.sleep("300 millis")
-        expect(t.registry.get(draftOf(id)).onScreen).toBe(false)
-        network.down = false
-        page.actions[0]?.()
-        yield* settle
-        expect(t.saves).toEqual([
-          { over: {}, set: { "row-2": out }, clear: [] },
-          { over: { "row-2": [O.none(), O.some(out)] }, set: { "row-2": out }, clear: [] }
-        ])
-        expect([t.registry.get(rowsNotSaved(id)), page.said]).toEqual([0, ["Not saved yet"]])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(43)
+      const network = { down: true }
+      const t = world(id, network, true)
+      const leave = t.open()
+      yield* settle
+      page.said.length = 0
+      page.actions.length = 0
+      t.leaveOut("row-2")
+      yield* settle
+      // Sent once, failed: the row is still what the region shows, and the person is told it is not saved yet.
+      expect([t.saves, t.region()[0], page.said]).toEqual([
+        [{ over: {}, set: { "row-2": out }, clear: [] }],
+        ["row-2"],
+        ["Not saved yet"]
+      ])
+      expect(t.registry.get(rowsNotSaved(id))).toBe(1)
+      // The button says what it does: it sends the row now, wherever the person is.
+      const description = A.last(page.descriptions)
+      assertTrue(O.isSome(description), "the refusal toast was recorded")
+      assertTrue(O.isSome(description.value), "the refusal toast has its description")
+      expect(description.value.value).toContain("Save again sends it now")
+      // The network is back, the person has gone to another page, and presses Save again on what was said: the row
+      // goes, as one that waited, over what the server may hold of it (nothing, when it was decided, or itself).
+      leave()
+      yield* Effect.sleep("300 millis")
+      expect(t.registry.get(draftOf(id)).onScreen).toBe(false)
+      network.down = false
+      page.actions[0]?.()
+      yield* settle
+      expect(t.saves).toEqual([
+        { over: {}, set: { "row-2": out }, clear: [] },
+        { over: { "row-2": [O.none(), O.some(out)] }, set: { "row-2": out }, clear: [] }
+      ])
+      expect([t.registry.get(rowsNotSaved(id)), page.said]).toEqual([0, ["Not saved yet"]])
+    })
   )
 })

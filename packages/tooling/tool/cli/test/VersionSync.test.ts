@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { syncSentence } from "../src/Sync.schema.ts"
 import { asWritten, named, versionSync } from "../src/commands/VersionSync/VersionSync.task.ts"
 import { cycle, lines } from "./support/sync.ts"
@@ -37,8 +38,9 @@ const workflow: {
 )
 
 describe("version-sync", () => {
-  it.effect("bun, Node and an action's version follow their one source, in files and in sentences", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "bun, Node and an action's version follow their one source, in files and in sentences",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
         {
           ".bun-version": "1.4.4\n",
@@ -93,79 +95,30 @@ describe("version-sync", () => {
 
   it.effect(
     "Effect's packages, the documents and what vendor sync writes follow the `effect` every package states",
-    () =>
-      Effect.gen(function* () {
-        const vendorSync = (effect: string, vitest: string) =>
-          lines([
-            `const kit = [["effect", "${effect}"] as const, ["@effect/vitest", "${effect}"], ["vitest", "${vitest}"]]`
-          ])
-        const cli = (effect: string) =>
-          json({
-            name: "@beep/repo-cli",
-            version: "0.2.0",
-            dependencies: { effect, "@effect/platform-bun": effect, "@x/kernel": "workspace:*" },
-            devDependencies: { "@effect/vitest": effect, vitest: "^5.1.0" }
-          })
-        const result = yield* run(
-          {
-            "package.json": json({
-              name: "root",
-              workspaces: ["packages/*"],
-              devDependencies: { "@effect/tsgo": "0.70.0", typescript: "~7.0.2" }
-            }),
-            "packages/kernel/package.json": lines([
-              "{",
-              '  "name": "@x/kernel",',
-              '  "dependencies": {',
-              '    "@effect/sql-d1": "4.1.4",',
-              '    "better-auth": "1.7.22",',
-              '    "effect": "4.2.0"',
-              "  },",
-              '  "devDependencies": {',
-              '    "@effect/tsgo": "0.70.0",',
-              '    "@effect/vitest": "4.2.0",',
-              '    "vitest": "^5.1.0"',
-              "  }",
-              "}"
-            ]),
-            "packages/cli/package.json": cli("4.2.0"),
-            "packages/cli/src/bin.main.ts": 'Command.run(root, { version: "0.0.0" })\n',
-            "packages/cli/src/commands/Vendor/VendorSync.task.ts": vendorSync("4.1.4", "^5.0.0"),
-            "CLAUDE.md": "This repo uses Effect 4.1. Checked in `effect` 4.1.4's source; Effect 4 only.\n",
-            "docs/auth.md": "Better Auth 1.7.20 (pinned). TypeScript 7.0.1 with @effect/tsgo 0.68.1.\n",
-            "docs/standards/schema.md":
-              "No such schema in 4.1.4; side-effect 4.1.4 and @effect/vitest 4.1.4 are not Effect's, and no effect 1.5 s later.\n"
-          },
-          {
-            files: [
-              "packages/kernel/package.json",
-              "packages/cli/src/bin.main.ts",
-              "packages/cli/src/commands/Vendor/VendorSync.task.ts",
-              "CLAUDE.md",
-              "docs/auth.md",
-              "docs/standards/schema.md"
-            ]
-          }
-        )
-        expect(result.before).toEqual([
-          "err: version-sync FAIL  10 places differ from what they are derived from (`bun run version-sync -- --write` writes them)",
-          "err:   CLAUDE.md:1  Effect's version, from the `effect` the package.json files state: found 4.1, expected 4.2",
-          "err:   CLAUDE.md:1  Effect's version, from the `effect` the package.json files state: found 4.1.4, expected 4.2.0",
-          "err:   docs/auth.md:1  Better Auth's version, from the `better-auth` the package.json files state: found 1.7.20, expected 1.7.22",
-          "err:   docs/auth.md:1  TypeScript's version, from the `typescript` the package.json files state: found 7.0.1, expected 7.0.2",
-          "err:   docs/auth.md:1  @effect/tsgo's version, from the `@effect/tsgo` the package.json files state: found 0.68.1, expected 0.70.0",
-          "err:   packages/cli/src/bin.main.ts:1  the CLI's version, from packages/cli/package.json: found 0.0.0, expected 0.2.0",
-          "err:   packages/cli/src/commands/Vendor/VendorSync.task.ts:1  the `effect` a vendored package is given, from the package.json files: found 4.1.4, expected 4.2.0",
-          "err:   packages/cli/src/commands/Vendor/VendorSync.task.ts:1  the `@effect/vitest` a vendored package is given, from the package.json files: found 4.1.4, expected 4.2.0",
-          "err:   packages/cli/src/commands/Vendor/VendorSync.task.ts:1  the `vitest` a vendored package is given, from the package.json files: found ^5.0.0, expected ^5.1.0",
-          "err:   packages/kernel/package.json:4  an Effect package's version, from `effect`: found 4.1.4, expected 4.2.0"
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const vendorSync = (effect: string, vitest: string) =>
+        lines([
+          `const kit = [["effect", "${effect}"] as const, ["@effect/vitest", "${effect}"], ["vitest", "${vitest}"]]`
         ])
-        expect(result.files).toEqual({
+      const cli = (effect: string) =>
+        json({
+          name: "@beep/repo-cli",
+          version: "0.2.0",
+          dependencies: { effect, "@effect/platform-bun": effect, "@x/kernel": "workspace:*" },
+          devDependencies: { "@effect/vitest": effect, vitest: "^5.1.0" }
+        })
+      const result = yield* run(
+        {
+          "package.json": json({
+            name: "root",
+            workspaces: ["packages/*"],
+            devDependencies: { "@effect/tsgo": "0.70.0", typescript: "~7.0.2" }
+          }),
           "packages/kernel/package.json": lines([
             "{",
             '  "name": "@x/kernel",',
             '  "dependencies": {',
-            '    "@effect/sql-d1": "4.2.0",',
+            '    "@effect/sql-d1": "4.1.4",',
             '    "better-auth": "1.7.22",',
             '    "effect": "4.2.0"',
             "  },",
@@ -176,83 +129,130 @@ describe("version-sync", () => {
             "  }",
             "}"
           ]),
-          "packages/cli/src/bin.main.ts": 'Command.run(root, { version: "0.2.0" })\n',
-          "packages/cli/src/commands/Vendor/VendorSync.task.ts": vendorSync("4.2.0", "^5.1.0"),
-          "CLAUDE.md": "This repo uses Effect 4.2. Checked in `effect` 4.2.0's source; Effect 4 only.\n",
-          "docs/auth.md": "Better Auth 1.7.22 (pinned). TypeScript 7.0.2 with @effect/tsgo 0.70.0.\n",
+          "packages/cli/package.json": cli("4.2.0"),
+          "packages/cli/src/bin.main.ts": 'Command.run(root, { version: "0.0.0" })\n',
+          "packages/cli/src/commands/Vendor/VendorSync.task.ts": vendorSync("4.1.4", "^5.0.0"),
+          "CLAUDE.md": "This repo uses Effect 4.1. Checked in `effect` 4.1.4's source; Effect 4 only.\n",
+          "docs/auth.md": "Better Auth 1.7.20 (pinned). TypeScript 7.0.1 with @effect/tsgo 0.68.1.\n",
           "docs/standards/schema.md":
             "No such schema in 4.1.4; side-effect 4.1.4 and @effect/vitest 4.1.4 are not Effect's, and no effect 1.5 s later.\n"
-        })
-        expect(result.after[0]).toMatch(/^out: version-sync OK /)
-        expect(result.again).toEqual(result.after)
+        },
+        {
+          files: [
+            "packages/kernel/package.json",
+            "packages/cli/src/bin.main.ts",
+            "packages/cli/src/commands/Vendor/VendorSync.task.ts",
+            "CLAUDE.md",
+            "docs/auth.md",
+            "docs/standards/schema.md"
+          ]
+        }
+      )
+      expect(result.before).toEqual([
+        "err: version-sync FAIL  10 places differ from what they are derived from (`bun run version-sync -- --write` writes them)",
+        "err:   CLAUDE.md:1  Effect's version, from the `effect` the package.json files state: found 4.1, expected 4.2",
+        "err:   CLAUDE.md:1  Effect's version, from the `effect` the package.json files state: found 4.1.4, expected 4.2.0",
+        "err:   docs/auth.md:1  Better Auth's version, from the `better-auth` the package.json files state: found 1.7.20, expected 1.7.22",
+        "err:   docs/auth.md:1  TypeScript's version, from the `typescript` the package.json files state: found 7.0.1, expected 7.0.2",
+        "err:   docs/auth.md:1  @effect/tsgo's version, from the `@effect/tsgo` the package.json files state: found 0.68.1, expected 0.70.0",
+        "err:   packages/cli/src/bin.main.ts:1  the CLI's version, from packages/cli/package.json: found 0.0.0, expected 0.2.0",
+        "err:   packages/cli/src/commands/Vendor/VendorSync.task.ts:1  the `effect` a vendored package is given, from the package.json files: found 4.1.4, expected 4.2.0",
+        "err:   packages/cli/src/commands/Vendor/VendorSync.task.ts:1  the `@effect/vitest` a vendored package is given, from the package.json files: found 4.1.4, expected 4.2.0",
+        "err:   packages/cli/src/commands/Vendor/VendorSync.task.ts:1  the `vitest` a vendored package is given, from the package.json files: found ^5.0.0, expected ^5.1.0",
+        "err:   packages/kernel/package.json:4  an Effect package's version, from `effect`: found 4.1.4, expected 4.2.0"
+      ])
+      expect(result.files).toEqual({
+        "packages/kernel/package.json": lines([
+          "{",
+          '  "name": "@x/kernel",',
+          '  "dependencies": {',
+          '    "@effect/sql-d1": "4.2.0",',
+          '    "better-auth": "1.7.22",',
+          '    "effect": "4.2.0"',
+          "  },",
+          '  "devDependencies": {',
+          '    "@effect/tsgo": "0.70.0",',
+          '    "@effect/vitest": "4.2.0",',
+          '    "vitest": "^5.1.0"',
+          "  }",
+          "}"
+        ]),
+        "packages/cli/src/bin.main.ts": 'Command.run(root, { version: "0.2.0" })\n',
+        "packages/cli/src/commands/Vendor/VendorSync.task.ts": vendorSync("4.2.0", "^5.1.0"),
+        "CLAUDE.md": "This repo uses Effect 4.2. Checked in `effect` 4.2.0's source; Effect 4 only.\n",
+        "docs/auth.md": "Better Auth 1.7.22 (pinned). TypeScript 7.0.2 with @effect/tsgo 0.70.0.\n",
+        "docs/standards/schema.md":
+          "No such schema in 4.1.4; side-effect 4.1.4 and @effect/vitest 4.1.4 are not Effect's, and no effect 1.5 s later.\n"
       })
+      expect(result.after[0]).toMatch(/^out: version-sync OK /)
+      expect(result.again).toEqual(result.after)
+    })
   )
 
   it.effect(
     "two packages at different versions of `effect` are a problem a person settles, and nothing is written",
-    () =>
-      Effect.gen(function* () {
-        const result = yield* run(
-          {
-            "package.json": json({ name: "root", workspaces: ["packages/*"] }),
-            "packages/a/package.json": json({ name: "@x/a", dependencies: { effect: "4.1.4" } }),
-            "packages/b/package.json": json({ name: "@x/b", dependencies: { effect: "4.1.5" } }),
-            "README.md": "Effect 4.1.3\n"
-          },
-          { files: ["README.md"] }
-        )
-        const problem = [
-          "err: version-sync FAIL  1 problem needs a person, and no command repairs it",
-          "err:   package.json: `effect` is asked for at more than one version (4.1.4 in packages/a/package.json; 4.1.5 in packages/b/package.json): nothing can follow it until they agree. `bun run deps:lint` names them"
-        ]
-        expect(result.before).toEqual(problem)
-        expect(result.written).toEqual(problem)
-        expect(result.files).toEqual({ "README.md": "Effect 4.1.3\n" })
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const result = yield* run(
+        {
+          "package.json": json({ name: "root", workspaces: ["packages/*"] }),
+          "packages/a/package.json": json({ name: "@x/a", dependencies: { effect: "4.1.4" } }),
+          "packages/b/package.json": json({ name: "@x/b", dependencies: { effect: "4.1.5" } }),
+          "README.md": "Effect 4.1.3\n"
+        },
+        { files: ["README.md"] }
+      )
+      const problem = [
+        "err: version-sync FAIL  1 problem needs a person, and no command repairs it",
+        "err:   package.json: `effect` is asked for at more than one version (4.1.4 in packages/a/package.json; 4.1.5 in packages/b/package.json): nothing can follow it until they agree. `bun run deps:lint` names them"
+      ]
+      expect(result.before).toEqual(problem)
+      expect(result.written).toEqual(problem)
+      expect(result.files).toEqual({ "README.md": "Effect 4.1.3\n" })
+    })
   )
 
   it.effect(
     "Node's types are for the Node that engines and the workflows name, or a person writes the newest of it",
-    () =>
-      Effect.gen(function* () {
-        const result = yield* run(
-          {
-            "package.json": json({
-              name: "root",
-              workspaces: ["packages/*"],
-              engines: { node: ">=22" },
-              devDependencies: { "@types/node": "^22.20.5" }
-            }),
-            ".github/workflows/ci.yml": workflow("24", "v4", ["          bun-version-file: .bun-version"]),
-            "packages/a/package.json": lines([
-              "{",
-              '  "name": "@x/a",',
-              '  "devDependencies": {',
-              '    "@types/node": "^24.19.2"',
-              "  }",
-              "}"
-            ])
-          },
-          { files: ["packages/a/package.json"] }
-        )
-        const problem =
-          "err:   packages/a/package.json: line 4: @types/node ^24.19.2 is not for Node 22, which `engines.node` and the workflows name: write the newest 22.x (`bun info @types/node@22 version`), then `bun install`"
-        expect(result.before).toEqual([
-          "err: version-sync FAIL  1 place differs from what it is derived from (`bun run version-sync -- --write` writes it); 1 problem needs a person, and no command repairs it",
-          "err:   .github/workflows/ci.yml:7  Node's version, from `engines.node` of the root's package.json: found 24, expected 22",
-          problem
-        ])
-        // The workflow is written; the types' version is the person's, since only the registry knows the newest 22.x.
-        expect(result.files["packages/a/package.json"]).toContain('"@types/node": "^24.19.2"')
-        expect(result.after).toEqual([
-          "err: version-sync FAIL  1 problem needs a person, and no command repairs it",
-          problem
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const result = yield* run(
+        {
+          "package.json": json({
+            name: "root",
+            workspaces: ["packages/*"],
+            engines: { node: ">=22" },
+            devDependencies: { "@types/node": "^22.20.5" }
+          }),
+          ".github/workflows/ci.yml": workflow("24", "v4", ["          bun-version-file: .bun-version"]),
+          "packages/a/package.json": lines([
+            "{",
+            '  "name": "@x/a",',
+            '  "devDependencies": {',
+            '    "@types/node": "^24.19.2"',
+            "  }",
+            "}"
+          ])
+        },
+        { files: ["packages/a/package.json"] }
+      )
+      const problem =
+        "err:   packages/a/package.json: line 4: @types/node ^24.19.2 is not for Node 22, which `engines.node` and the workflows name: write the newest 22.x (`bun info @types/node@22 version`), then `bun install`"
+      expect(result.before).toEqual([
+        "err: version-sync FAIL  1 place differs from what it is derived from (`bun run version-sync -- --write` writes it); 1 problem needs a person, and no command repairs it",
+        "err:   .github/workflows/ci.yml:7  Node's version, from `engines.node` of the root's package.json: found 24, expected 22",
+        problem
+      ])
+      // The workflow is written; the types' version is the person's, since only the registry knows the newest 22.x.
+      expect(result.files["packages/a/package.json"]).toContain('"@types/node": "^24.19.2"')
+      expect(result.after).toEqual([
+        "err: version-sync FAIL  1 problem needs a person, and no command repairs it",
+        problem
+      ])
+    })
   )
 
-  it.effect("the Node that .tool-versions pins is of the major engines names, or a person pins another", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the Node that .tool-versions pins is of the major engines names, or a person pins another",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const tree = (pin: string) => ({
         "package.json": json({ name: "root", workspaces: ["packages/*"], engines: { node: ">=22" } }),
         ".tool-versions": lines([`node ${pin}`])
@@ -273,37 +273,37 @@ describe("version-sync", () => {
 
   it.effect(
     "a write leaves nothing for the next check when an Effect package lags `effect`, type-fest's pin included",
-    () =>
-      Effect.gen(function* () {
-        const result = yield* run(
-          {
-            "package.json": json({ name: "root", workspaces: ["packages/*"] }),
-            "packages/a/package.json": json({
-              name: "@x/a",
-              dependencies: { effect: "4.2.0", "type-fest": "^6.2.0" },
-              devDependencies: { "@effect/vitest": "4.1.5" }
-            }),
-            "packages/cli/package.json": json({ name: "@beep/repo-cli" }),
-            "packages/cli/src/commands/Vendor/VendorSync.task.ts": lines([
-              'const kit = [["@effect/vitest", "4.1.5"]]',
-              'const versionOf = (name: string) => (name === "type-fest" ? "^6.0.1" : "workspace:*")'
-            ])
-          },
-          { files: ["packages/cli/src/commands/Vendor/VendorSync.task.ts"] }
-        )
-        expect(result.files).toEqual({
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const result = yield* run(
+        {
+          "package.json": json({ name: "root", workspaces: ["packages/*"] }),
+          "packages/a/package.json": json({
+            name: "@x/a",
+            dependencies: { effect: "4.2.0", "type-fest": "^6.2.0" },
+            devDependencies: { "@effect/vitest": "4.1.5" }
+          }),
+          "packages/cli/package.json": json({ name: "@beep/repo-cli" }),
           "packages/cli/src/commands/Vendor/VendorSync.task.ts": lines([
-            'const kit = [["@effect/vitest", "4.2.0"]]',
-            'const versionOf = (name: string) => (name === "type-fest" ? "^6.2.0" : "workspace:*")'
+            'const kit = [["@effect/vitest", "4.1.5"]]',
+            'const versionOf = (name: string) => (name === "type-fest" ? "^6.0.1" : "workspace:*")'
           ])
-        })
-        // One write, and the next check agrees.
-        expect(result.after[0]).toMatch(/^out: version-sync OK /)
+        },
+        { files: ["packages/cli/src/commands/Vendor/VendorSync.task.ts"] }
+      )
+      expect(result.files).toEqual({
+        "packages/cli/src/commands/Vendor/VendorSync.task.ts": lines([
+          'const kit = [["@effect/vitest", "4.2.0"]]',
+          'const versionOf = (name: string) => (name === "type-fest" ? "^6.2.0" : "workspace:*")'
+        ])
       })
+      // One write, and the next check agrees.
+      expect(result.after[0]).toMatch(/^out: version-sync OK /)
+    })
   )
 
-  it.effect("a value in a comment is not a place, and a value that only looks like a version is left alone", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a value in a comment is not a place, and a value that only looks like a version is left alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const workflow = lines([
         "jobs:",
         "  check:",
@@ -345,8 +345,9 @@ describe("version-sync", () => {
     })
   )
 
-  it.effect("with a catalog at the root, the catalog is the source", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "with a catalog at the root, the catalog is the source",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
         {
           "package.json": json({ name: "root", workspaces: ["packages/*"], catalog: { effect: "4.3.0" } }),
@@ -365,77 +366,76 @@ describe("version-sync", () => {
 
   it.effect(
     "a catalogued package that follows `effect`, written as a version, is named once: `catalog:`, never the version too",
-    () =>
-      Effect.gen(function* () {
-        const result = yield* run(
-          {
-            "package.json": json({
-              name: "root",
-              workspaces: ["packages/*"],
-              catalog: { effect: "4.1.5", "@effect/vitest": "4.1.5" }
-            }),
-            "packages/a/package.json": json({
-              name: "@x/a",
-              dependencies: { effect: "catalog:" },
-              devDependencies: { "@effect/vitest": "4.1.4" }
-            })
-          },
-          { files: ["package.json", "packages/a/package.json"] }
-        )
-        expect(result.before).toEqual([
-          "err: version-sync FAIL  1 place differs from what it is derived from (`bun run version-sync -- --write` writes it)",
-          "err:   packages/a/package.json:1  `@effect/vitest`, which the catalog of the root's package.json holds (then `bun install`): found 4.1.4, expected catalog:"
-        ])
-        expect(result.files["packages/a/package.json"]).toEqual(
-          json({
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const result = yield* run(
+        {
+          "package.json": json({
+            name: "root",
+            workspaces: ["packages/*"],
+            catalog: { effect: "4.1.5", "@effect/vitest": "4.1.5" }
+          }),
+          "packages/a/package.json": json({
             name: "@x/a",
             dependencies: { effect: "catalog:" },
-            devDependencies: { "@effect/vitest": "catalog:" }
+            devDependencies: { "@effect/vitest": "4.1.4" }
           })
-        )
-      })
+        },
+        { files: ["package.json", "packages/a/package.json"] }
+      )
+      expect(result.before).toEqual([
+        "err: version-sync FAIL  1 place differs from what it is derived from (`bun run version-sync -- --write` writes it)",
+        "err:   packages/a/package.json:1  `@effect/vitest`, which the catalog of the root's package.json holds (then `bun install`): found 4.1.4, expected catalog:"
+      ])
+      expect(result.files["packages/a/package.json"]).toEqual(
+        json({
+          name: "@x/a",
+          dependencies: { effect: "catalog:" },
+          devDependencies: { "@effect/vitest": "catalog:" }
+        })
+      )
+    })
   )
 
   it.effect(
     "a version written beside the catalog is a place that differs: the catalog holds it, so it says `catalog:`",
-    () =>
-      Effect.gen(function* () {
-        const result = yield* run(
-          {
-            "package.json": json({
-              name: "root",
-              workspaces: ["packages/*"],
-              devDependencies: { react: "catalog:" },
-              catalog: { effect: "4.1.5", react: "19.2.0" }
-            }),
-            "packages/a/package.json": json({ name: "@x/a", dependencies: { effect: "4.1.4", react: "catalog:" } }),
-            "packages/b/package.json": json({
-              name: "@x/b",
-              dependencies: { effect: "catalog:", "left-pad": "1.3.0" },
-              peerDependencies: { react: "^19.0.0" }
-            })
-          },
-          { files: ["packages/a/package.json", "packages/b/package.json"] }
-        )
-        expect(result.before).toEqual([
-          "err: version-sync FAIL  2 places differ from what they are derived from (`bun run version-sync -- --write` writes them)",
-          "err:   packages/a/package.json:1  `effect`, which the catalog of the root's package.json holds (then `bun install`): found 4.1.4, expected catalog:",
-          "err:   packages/b/package.json:1  `react`, which the catalog of the root's package.json holds (then `bun install`): found ^19.0.0, expected catalog:"
-        ])
-        expect(result.files).toEqual({
-          "packages/a/package.json": json({ name: "@x/a", dependencies: { effect: "catalog:", react: "catalog:" } }),
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const result = yield* run(
+        {
+          "package.json": json({
+            name: "root",
+            workspaces: ["packages/*"],
+            devDependencies: { react: "catalog:" },
+            catalog: { effect: "4.1.5", react: "19.2.0" }
+          }),
+          "packages/a/package.json": json({ name: "@x/a", dependencies: { effect: "4.1.4", react: "catalog:" } }),
           "packages/b/package.json": json({
             name: "@x/b",
             dependencies: { effect: "catalog:", "left-pad": "1.3.0" },
-            peerDependencies: { react: "catalog:" }
+            peerDependencies: { react: "^19.0.0" }
           })
+        },
+        { files: ["packages/a/package.json", "packages/b/package.json"] }
+      )
+      expect(result.before).toEqual([
+        "err: version-sync FAIL  2 places differ from what they are derived from (`bun run version-sync -- --write` writes them)",
+        "err:   packages/a/package.json:1  `effect`, which the catalog of the root's package.json holds (then `bun install`): found 4.1.4, expected catalog:",
+        "err:   packages/b/package.json:1  `react`, which the catalog of the root's package.json holds (then `bun install`): found ^19.0.0, expected catalog:"
+      ])
+      expect(result.files).toEqual({
+        "packages/a/package.json": json({ name: "@x/a", dependencies: { effect: "catalog:", react: "catalog:" } }),
+        "packages/b/package.json": json({
+          name: "@x/b",
+          dependencies: { effect: "catalog:", "left-pad": "1.3.0" },
+          peerDependencies: { react: "catalog:" }
         })
-        expect(result.again).toEqual(result.after)
       })
+      expect(result.again).toEqual(result.after)
+    })
   )
 
-  it.effect("the compatibility date follows the app's wrangler.jsonc, and Alchemy's packages follow `alchemy`", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the compatibility date follows the app's wrangler.jsonc, and Alchemy's packages follow `alchemy`",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const stack = (date: string) =>
         lines([
           "export const worker = Worker({",
@@ -496,8 +496,9 @@ describe("version-sync", () => {
     })
   )
 
-  it.effect("Alchemy kept as files: each dependency is its version at the pinned commit, each override its file", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "Alchemy kept as files: each dependency is its version at the pinned commit, each override its file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
         {
           "package.json": lines([
@@ -547,8 +548,9 @@ describe("version-sync", () => {
     })
   )
 
-  it.effect("a tsconfig's `$schema` is the installed Effect language service's, not the one in its repository", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a tsconfig's `$schema` is the installed Effect language service's, not the one in its repository",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
         {
           "package.json": json({ name: "root", workspaces: ["packages/*"] }),
@@ -575,8 +577,9 @@ describe("version-sync", () => {
     })
   )
 
-  it.effect("the scratchpad is not read: its libraries are its experiments', at their own versions", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the scratchpad is not read: its libraries are its experiments', at their own versions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const scratch = json({ name: "@x/scratchpad", dependencies: { "left-pad": "^1.0.0", effect: "4.1.4" } })
       const result = yield* run(
         {

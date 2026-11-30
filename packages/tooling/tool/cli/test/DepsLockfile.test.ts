@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
@@ -39,8 +40,9 @@ const run = (addDependency: boolean) =>
   )
 
 describe("deps lockfile", () => {
-  it.effect("passes when bun.lock holds what every package.json asks for, and writes nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes when bun.lock holds what every package.json asks for, and writes nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(false)
       expect(printed(result.report)).toEqual([
         "out: lockfile:check  bun.lock holds what the 3 package.json files ask for: bun install changes nothing"
@@ -51,8 +53,9 @@ describe("deps lockfile", () => {
     })
   )
 
-  it.effect("fails on a workspace dependency bun.lock lacks, which --frozen-lockfile lets through", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails on a workspace dependency bun.lock lacks, which --frozen-lockfile lets through",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(true)
       // bun's own check accepts it: the reason this command exists. When this starts failing, bun sees it itself, and
       // `lockfile:check` can go back to `--frozen-lockfile` (explorations/ideal-architecture/decisions/

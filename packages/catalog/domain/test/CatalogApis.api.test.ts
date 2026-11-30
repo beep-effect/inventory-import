@@ -22,21 +22,24 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
 
+import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import type * as Api from "@alchemy.run/domain/Api"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 
-import type { Session } from "../src/Actor/Session.middleware.ts"
-import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
-import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
@@ -264,8 +267,12 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     )
   )
 
-  it.effect("with no session every command of either Api is refused NotSignedIn, and nothing is committed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "with no session every command of either Api is refused NotSignedIn, and nothing is committed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+    > {
       const { member, server, staged, after } = yield* answersOf(noSession)
       expect(member).toEqual(R.map(memberCases, () => ({ refused: "NotSignedIn" })))
       expect(server).toEqual(R.map(serverCases, () => ({ refused: "NotSignedIn" })))
@@ -273,8 +280,12 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     })
   )
 
-  it.effect("a viewer is refused every command of either Api NotPermitted, naming the editor role", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a viewer is refused every command of either Api NotPermitted, naming the editor role",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+    > {
       const { member, server, staged, after } = yield* answersOf(sessionAs(priya))
       expect(member).toEqual(R.map(memberCases, () => ({ refused: "NotPermitted", required: "editor" })))
       expect(server).toEqual(R.map(serverCases, () => ({ refused: "NotPermitted", required: "editor" })))
@@ -284,12 +295,14 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
 
   it.effect(
     "a member of another organization is answered every command of either Api as for an import that does not exist",
-    () =>
-      Effect.gen(function* () {
-        const { member, server, staged, after } = yield* answersOf(sessionAs(elena))
-        expect(member).toEqual(R.map(memberCases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
-        expect(server).toEqual(R.map(serverCases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
-        expect(after).toBe(staged)
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError
+    > {
+      const { member, server, staged, after } = yield* answersOf(sessionAs(elena))
+      expect(member).toEqual(R.map(memberCases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
+      expect(server).toEqual(R.map(serverCases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
+      expect(after).toBe(staged)
+    })
   )
 })

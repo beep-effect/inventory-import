@@ -52,8 +52,9 @@ const like: {
 })
 
 describe("the search in the query", () => {
-  it.effect("is part of the query, at most 200 characters, and an address without it searches nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is part of the query, at most 200 characters, and an address without it searches nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ItemQuery> {
       const longest = Str.repeat(maxSearch)("x")
       const ok = yield* decodeQuery({ ...asked, search: longest })
       expect(ok.search).toBe(longest)
