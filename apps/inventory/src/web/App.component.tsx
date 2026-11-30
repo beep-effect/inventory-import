@@ -18,7 +18,7 @@ import { location } from "@inventory/ui/Route"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
 import { AppShell } from "@/components/app/AppShell.component"
-import { SignedIn } from "@/components/app/SignedIn.component"
+import { SignedIn, StalePage } from "@/components/app/SignedIn.component"
 
 import { workspace } from "./Preload.browser.ts"
 
@@ -64,17 +64,20 @@ export default function App() {
     )
   }
   return (
-    <SignedIn title="Inventory import">
-      <React.Suspense
-        fallback={
-          // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
-          <AppShell title="Inventory import">
-            <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
-          </AppShell>
-        }
-      >
-        <Workspace />
-      </React.Suspense>
-    </SignedIn>
+    <>
+      <StalePage />
+      <SignedIn title="Inventory import">
+        <React.Suspense
+          fallback={
+            // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
+            <AppShell title="Inventory import">
+              <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
+            </AppShell>
+          }
+        >
+          <Workspace />
+        </React.Suspense>
+      </SignedIn>
+    </>
   )
 }

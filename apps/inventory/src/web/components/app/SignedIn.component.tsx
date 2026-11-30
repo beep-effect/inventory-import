@@ -22,10 +22,18 @@ import * as Atom from "effect/reactivity/Atom"
 
 import * as React from "react"
 
-import { refreshSession, session, sessionView, signOut } from "@inventory/access-web/Session"
+import {
+  refreshSession,
+  reloadStalePage,
+  session,
+  sessionView,
+  signOut,
+  stalePage
+} from "@inventory/access-web/Session"
 import { CreateOrganization, SignIn } from "@inventory/access-web/SignIn"
 import { memberKey } from "@inventory/client/MemberAtoms"
-import { sayError } from "@inventory/client/SayError"
+import { reloadAction, sayError } from "@inventory/client/SayError"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
@@ -76,6 +84,42 @@ const Ended = () => (
     </AlertDescription>
   </Alert>
 )
+
+/**
+ * The words of a stale page, said once per change: the refusal the server would give its next request, in `sayError`'s
+ * words (decision "NotSignedIn keeps its tag and gains a cause").
+ */
+const staleWords = Atom.map(
+  stalePage,
+  O.map(({ cause }) =>
+    sayError(NotSignedIn.make({ reason: "This page was opened for somebody else.", cause }), { fields: {} })
+  )
+)
+
+/**
+ * Said over a page that is no longer its member's (the browser's session became somebody else's, or ended), with the
+ * one way on: Reload. The page under it stays as it was and sends nothing as whoever is signed in now.
+ */
+export function StalePage() {
+  const stale = useAtomValue(staleWords)
+  const reload = useAtomSet(reloadStalePage)
+  return O.match(stale, {
+    onNone: () => null,
+    onSome: (said) => (
+      <div className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4">
+        <Alert aria-live="assertive" className="pointer-events-auto max-w-md">
+          <AlertTitle>{said.title}</AlertTitle>
+          <AlertDescription>
+            <p>{said.sentence}</p>
+            <Button variant="outline" size="sm" onClick={() => reload()}>
+              {reloadAction.label}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      </div>
+    )
+  })
+}
 
 /**
  * Shows its children only to a signed-in member of an organization. Anyone else gets the sign-in screen, or the
