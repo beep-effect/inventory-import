@@ -101,7 +101,7 @@ layer(stores)("D1 take-back", (it) => {
       })
       const firstDraft = yield* store.find(replacement, editor.organizationId)
       assertTrue(O.isSome(firstDraft), "the first replacement draft must exist")
-      yield* store.reopen(firstDraft.value, editor)
+      yield* store.reopen(firstDraft.value, editor, { audit: true })
       const secondConfirm = yield* confirm({
         draft: replacement,
         itemIds: [],
@@ -126,7 +126,7 @@ layer(stores)("D1 take-back", (it) => {
 
       const confirmed = yield* store.find(replacement, editor.organizationId)
       assertTrue(O.isSome(confirmed), "the replacement draft must exist")
-      yield* store.reopen(confirmed.value, editor)
+      yield* store.reopen(confirmed.value, editor, { audit: true })
       const reopened = yield* store.find(replacement, editor.organizationId)
       assertTrue(O.isSome(reopened), "the reopened replacement must exist")
       expect(reopened.value.status).toBe("open")
