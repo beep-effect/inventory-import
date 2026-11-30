@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -17,10 +18,9 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Headers from "effect/http/Headers"
 
-import * as Domain from "@alchemy.run/domain"
+import * as InMemory from "@alchemy.run/domain/InMemory"
 
 import { NotSignedIn } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -54,12 +54,12 @@ export const SessionTest = Layer.succeed(Session, (effect, { headers }) =>
 )
 
 /** The member record as the kernel's `Member`, for a person the tests name: their ids and role, and made-up names. */
-const recordOf = (member: { readonly id: string; readonly organizationId: string; readonly role: Actor["role"] }) =>
+const recordOf = (member: Pick<Member, "id" | "organizationId" | "role">) =>
   Member.make({
-    id: MemberId.make(member.id),
+    id: member.id,
     name: `Member ${member.id}`,
     role: member.role,
-    organizationId: OrganizationId.make(member.organizationId),
+    organizationId: member.organizationId,
     organizationName: `Organization ${member.organizationId}`
   })
 
@@ -70,8 +70,8 @@ const recordOf = (member: { readonly id: string; readonly organizationId: string
 export interface RosterShape {
   /** Takes `actor` off the record: a guarded read notices at its key's next change. */
   readonly remove: (actor: Actor) => Effect.Effect<void>
-  /** The member ids the record still holds. */
-  readonly stillIn: Ref.Ref<HashSet.HashSet<string>>
+  /** Whether the record still holds this member. */
+  readonly has: (memberId: string) => Effect.Effect<boolean>
 }
 
 /** The organization's record as the tests keep it (`RosterShape`). */
@@ -81,11 +81,15 @@ export class Roster extends Context.Service<Roster, RosterShape>()("@inventory/u
 export const RosterTest = Layer.effect(
   Roster,
   Effect.gen(function* () {
-    const stillIn: RosterShape["stillIn"] = yield* Ref.make(people.pipe(HashMap.keys, HashSet.fromIterable))
+    const stillIn = yield* Ref.make(people.pipe(HashMap.keys, HashSet.fromIterable))
+    const has: RosterShape["has"] = Effect.fn("Roster.has")(function* (memberId): Effect.fn.Return<boolean> {
+      const members = yield* Ref.get(stillIn)
+      return HashSet.has(members, memberId)
+    })
     const remove: RosterShape["remove"] = Effect.fn("Roster.remove")(function* (actor: Actor): Effect.fn.Return<void> {
       yield* Ref.update(stillIn, HashSet.remove(actor.memberId))
     })
-    return Roster.of({ stillIn, remove })
+    return Roster.of({ has, remove })
   })
 )
 
@@ -105,12 +109,11 @@ export const SessionLookupTest = Layer.effect(
     const verdictOf: SessionLookupShape["verdictOf"] = noSession
     const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
       function* (asked): Effect.fn.Return<O.Option<Member>> {
-        const inNow = yield* Ref.get(roster.stillIn)
-        return O.filter(
-          HashMap.get(people, asked.id),
-          (actor) => actor.organizationId === asked.organizationId && HashSet.has(inNow, actor.memberId)
-        ).pipe(
-          O.map((actor) => recordOf({ id: actor.memberId, organizationId: actor.organizationId, role: actor.role }))
+        const stillIn = yield* roster.has(asked.id)
+        if (!stillIn) return O.none()
+        return HashMap.get(people, asked.id).pipe(
+          O.filter((actor) => actor.organizationId === asked.organizationId),
+          O.map((actor) => recordOf({ ...asked, role: actor.role }))
         )
       }
     )
@@ -135,11 +138,15 @@ export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
 /** The view's `validate`, on a member record where everyone is still in: what a story and Verify are given. */
 export const AllowanceTodayAnyone = AllowanceTodayLive.pipe(Layer.provide(EveryoneStillIn))
 
+const memoryOnTestClock = Layer.unwrap(
+  Clock.clockWith((clock) => Effect.succeed(InMemory.make({ now: () => clock.currentTimeMillisUnsafe() }).layer))
+)
+
 /** The usage model in memory, its view's `validate` given, and the test session in front of it. */
 export const UsageTest = Layer.merge(SessionTest, SessionSaidPerCall).pipe(
   Layer.provideMerge(
     Usage.layer(AllowanceTodayLive).pipe(
-      Layer.provide(Domain.InMemory),
+      Layer.provide(memoryOnTestClock),
       Layer.provide(SessionLookupTest),
       Layer.provideMerge(RosterTest)
     )
