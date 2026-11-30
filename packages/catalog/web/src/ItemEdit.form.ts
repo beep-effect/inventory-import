@@ -270,8 +270,8 @@ export const itemAcross = [
  *
  * @example boxesOf(item) // succeeds with unitCost "12.5" for a cost of 12.50
  */
-export const boxesOf = (item: StoredItem): Effect.Effect<ItemBoxes.Encoded, S.SchemaError> =>
-  S.encodeEffect(ItemBoxes)(
+export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded, S.SchemaError> =>
+  S.encodeResult(ItemBoxes)(
     ItemBoxes.make({
       name: item.name,
       description: item.description,
@@ -286,6 +286,32 @@ export const boxesOf = (item: StoredItem): Effect.Effect<ItemBoxes.Encoded, S.Sc
       discontinuedOn: discontinuedOn(item.stocking)
     })
   )
+
+/** The opening values of a stored item, for use in an Effect. */
+export const boxesOf = (item: StoredItem): Effect.Effect<ItemBoxes.Encoded, S.SchemaError> =>
+  Effect.fromResult(encodeBoxesOf(item))
+
+/** Keeps a typed value only where it differs from the encoded value the editor opened with. */
+export const keepChangedBoxes: {
+  (opened: ItemBoxes.Encoded, latest: ItemBoxes.Encoded): (typed: ItemBoxes.Encoded) => ItemBoxes.Encoded
+  (typed: ItemBoxes.Encoded, opened: ItemBoxes.Encoded, latest: ItemBoxes.Encoded): ItemBoxes.Encoded
+} = dual(3, (typed: ItemBoxes.Encoded, opened: ItemBoxes.Encoded, latest: ItemBoxes.Encoded): ItemBoxes.Encoded => {
+  const keep = <K extends keyof ItemBoxes.Encoded>(box: K): ItemBoxes.Encoded[K] =>
+    typed[box] === opened[box] ? latest[box] : typed[box]
+  return {
+    name: keep("name"),
+    category: keep("category"),
+    uom: keep("uom"),
+    unitCost: keep("unitCost"),
+    quantityOnHand: keep("quantityOnHand"),
+    isActive: keep("isActive"),
+    lotTracked: keep("lotTracked"),
+    description: keep("description"),
+    reorderPoint: keep("reorderPoint"),
+    firstReceivedOn: keep("firstReceivedOn"),
+    discontinuedOn: keep("discontinuedOn")
+  }
+})
 
 /** What a save of an item can fail with: what the edit endpoint fails with, and a switch of member before it was sent. */
 export type ItemSaveFailure = Effect.Error<ReturnType<Client["items"]["edit"]>> | NotSentElsewhere

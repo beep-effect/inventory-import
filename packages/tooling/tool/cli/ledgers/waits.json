@@ -10,7 +10,7 @@
   "packages/catalog/web/test/ImportPage.test.ts": 2,
   "packages/catalog/web/test/ImportViewAnswers.test.ts": 1,
   "packages/catalog/web/test/ItemColumns.test.ts": 4,
-  "packages/catalog/web/test/ItemEditor.test.ts": 14,
+  "packages/catalog/web/test/ItemEditor.test.ts": 12,
   "packages/catalog/web/test/KeptRows.test.ts": 1,
   "packages/catalog/web/test/RemoveImport.test.ts": 3,
   "packages/catalog/web/test/RemoveImportAddress.test.ts": 1,

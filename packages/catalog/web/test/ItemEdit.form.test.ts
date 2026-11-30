@@ -30,6 +30,7 @@ import {
   costUnread,
   descriptionTooLong,
   itemEditForm,
+  keepChangedBoxes,
   nameEmpty,
   quantityEmpty
 } from "@inventory/catalog-web/ItemEdit"
@@ -58,6 +59,30 @@ const good: ItemBoxes.Encoded = itemEditForm.blank({
   uom: "KG",
   unitCost: "15.47",
   quantityOnHand: "1952"
+})
+
+describe("the boxes kept after another save", () => {
+  it("keeps exactly what was typed, even if the edit codec reads it as the same amount", () => {
+    expect(keepChangedBoxes({ ...good, unitCost: "15.470" }, good, { ...good, unitCost: "16" })).toEqual({
+      ...good,
+      unitCost: "15.470"
+    })
+  })
+
+  it("takes the new text, switch and choice values for untouched boxes", () => {
+    const latest: ItemBoxes.Encoded = { ...good, quantityOnHand: "2000", lotTracked: true, uom: "BX" }
+    expect(keepChangedBoxes({ ...good }, good, latest)).toEqual(latest)
+  })
+
+  it("keeps the person's choice when both people changed the same box differently", () => {
+    const typed: ItemBoxes.Encoded = { ...good, uom: "BX" }
+    expect(keepChangedBoxes(typed, good, { ...good, uom: "EA" })).toEqual(typed)
+  })
+
+  it("shows the shared value when both people changed the same switch to the same value", () => {
+    const typed: ItemBoxes.Encoded = { ...good, lotTracked: true }
+    expect(keepChangedBoxes(typed, good, { ...typed })).toEqual(typed)
+  })
 })
 
 /** Every box at once with something the rule refuses: the base the bad half of the sweep varies from. */

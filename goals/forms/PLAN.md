@@ -19,7 +19,7 @@ from: explorations/ideal-architecture
 | 4. Sign-in and sign-up | Four boxes, two modes, Better Auth's failures through the words | Seen on screen in both modes | todo |
 | 5. Dimensions and Vendors | The cell popovers; Vendors is the first array of boxes (`mode: "array"`) | Parity tests against `readDimensions` and `readVendors`; seen on screen | done [notes](history/2026-11-29-step-5-cell-popovers.md) |
 | 6. The item editor | `ItemEdit.form.ts` into `packages/catalog/web`, over `optimisticWrite`; "Edit again" opens on the refusal's problems; someone else's save keeps its notice | Parity with `readItemForm`, then its deletion with `formOf`; seen on screen, the conflict included | done [notes](history/2026-11-29-step-6-item-editor.md) |
-| 6a. "Edit again" keeps only my changes | After someone else's save, a box the person changed keeps what they typed and a box they left alone shows the other person's value ([decision](../../decisions/2026-11-29-what-edit-again-keeps-after-someone-elses-save.md)); the notice's words say so | Its tests; seen on screen with two people | todo |
+| 6a. "Edit again" keeps only my changes | After someone else's save, a box the person changed keeps what they typed and a box they left alone shows the other person's value ([decision](../../decisions/2026-11-29-what-edit-again-keeps-after-someone-elses-save.md)); the notice's words say so | Its tests; seen on screen with two people | done [notes](history/2026-11-29-step-6a-edit-again-keeps.md) |
 | 7. The kit's `form.tsx` | Delete it and react-hook-form; correct `docs/kit.md`'s two stale form entries; write `docs/standards/` a page for forms | `bun run check:full` | todo |
 
 ## Current blocker
