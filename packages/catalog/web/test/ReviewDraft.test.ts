@@ -346,6 +346,35 @@ describe("a saved decision", () => {
   )
 
   it.effect(
+    "does not ask twice when Confirm finds a read that started after the save answered",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const id = importNo(14)
+      const t = yield* world(id)
+      t.give(t.atRevision({ revision: 10 }))
+      t.open()
+      yield* settle
+      decide(t.registry, id, { "row-1": O.some(out) })
+      yield* settle
+      // Another person saved in between, so this tab asks for the new picture.
+      yield* t.answerSave(0, 12, true)
+      yield* settle
+      expect(t.gets()).toBe(1)
+
+      // Coming back to the tab starts a fresh read after the save's answer.
+      yield* TestClock.adjust("1 millis")
+      t.registry.refresh(importView(id))
+      yield* settle
+      expect(t.gets()).toBe(2)
+      t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
+      yield* settle
+      const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
+      yield* t.answerGet(1, t.atRevision({ revision: 12, decisions: theirs }))
+      yield* settle
+      expect([t.gets(), t.shown(), t.held().revision]).toEqual([2, theirs, 12])
+    })
+  )
+
+  it.effect(
     "sent again after the server failed it, and answered while a read that left after the first try is out, asks once more",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const id = importNo(13)

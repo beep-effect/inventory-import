@@ -88,6 +88,7 @@ describe("the person's own switch, as the tests' page has it", () => {
       yield* settle
       yield* t.session.answer(danaInNorthline)
       yield* settle
+      expect([t.session.left.times, t.who()]).toEqual([0, "mem_dana_northline/org_northline"])
       t.ask()
       yield* settle
       yield* t.session.answer(marcusInNorthline)
@@ -105,6 +106,7 @@ describe("the person's own switch, as the tests' page has it", () => {
       yield* settle
       yield* t.session.answer(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
       yield* settle
+      expect([t.session.left.times, t.who()]).toEqual([0, "mem_dana/org_prairie"])
       t.ask()
       yield* settle
       yield* t.session.answer(danaInNorthline)

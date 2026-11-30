@@ -1158,7 +1158,7 @@ describe("a waiting row, whose it is and when it may go, through the runner", ()
 
 describe("an import removed meanwhile (the rows kept for it, named; Benjamin, 2026-11-21)", () => {
   /** What this page says to whoever is signed in, as they read it. */
-  const says = (t: ReturnType<typeof page>) => A.map(t.registry.get(notices), noticeWords)
+  const says = (t: Page) => A.map(t.registry.get(notices), noticeWords)
 
   it.effect(
     "page start: its kept rows are let go and named, row by row, to the member they belong to, until dismissed",

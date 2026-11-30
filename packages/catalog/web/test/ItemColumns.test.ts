@@ -56,9 +56,14 @@ const facets: {
 }))
 
 describe("the Items table's columns", () => {
-  it.effect("keep every cell and heading when the filters' answer differs, and the filters offer the new values", Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  it.effect(
+    "keep every cell and heading when the filters' answer differs, and the filters offer the new values",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       let answer = facets([["components", 2]], [1.2, 9.6])
-      const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { items: { facets: () => Effect.sync(() => answer) } } })
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: { items: { facets: () => Effect.sync(() => answer) } }
+      })
       registry.mount(itemFacets)
       registry.mount(itemColumns(true))
       registry.mount(quickFilterOptions)
@@ -122,8 +127,13 @@ describe("the Items table's columns", () => {
     })
   )
 
-  it.effect("a viewer's have no pencil", Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { items: { facets: () => Effect.succeed(facets([], [0, 0])) } } })
+  it.effect(
+    "a viewer's have no pencil",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: { items: { facets: () => Effect.succeed(facets([], [0, 0])) } }
+      })
       registry.mount(itemFacets)
       registry.mount(itemColumns(false))
       yield* settle
