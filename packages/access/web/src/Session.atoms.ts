@@ -35,10 +35,10 @@ import { betterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials } from "@beep/better-auth/ClientSchema"
 
-import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
-import { SessionStatus, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
+import { SessionState, SessionStatus, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { forgetReads } from "@inventory/client/Api"
 import { forgetEarly } from "@inventory/client/Early"
 import { request } from "@inventory/client/Http"
@@ -142,28 +142,13 @@ const sayChanged = (): void => {
 
 const endedKey = "session-ended"
 
-const formatEnded = ({ of, at }: { readonly of: string; readonly at: string }): string => `${of}\n${at}`
-
-/**
- * A member's session was found ended on this page: kept for the sign-in page of this tab, which says so, with where
- * they were, for them alone. Two lines: the member, and the address.
- */
-const rememberEnded = (who: O.Option<Member>) => {
-  sayChanged()
-  // Without storage the sign-in page says nothing, and signing in again lands on the first screen. Where the page has
-  // no address to read (no window), nothing is kept either.
-  const at = O.liftThrowable(() => `${window.location.pathname}${window.location.search}`)()
-  if (O.isSome(at)) tabStorage.write(endedKey, formatEnded({ of: keyOfMember(who), at: at.value }))
-}
-
-/** Whether this tab's last page was left because its member's session had ended. */
-export const sessionEnded = (): boolean => O.isSome(tabStorage.read(endedKey))
-
 const EndedSession = S.String.pipe(
   S.decodeTo(
     S.Struct({
-      of: S.NonEmptyString,
-      at: S.String.check(S.isPattern(/^\/(?!\/)/))
+      of: S.String.pipe(
+        S.annotateKey({ description: "The previous member's key, empty before joining an organization" })
+      ),
+      at: S.String.pipe(S.annotateKey({ description: "The address of the page that was left" }))
     }),
     SchemaTransformation.transform({
       decode: (text) => {
@@ -173,12 +158,31 @@ const EndedSession = S.String.pipe(
           at: O.match(A.get(parts, 1), { onNone: () => "", onSome: identity })
         }
       },
-      encode: formatEnded
+      encode: ({ of, at }) => `${of}\n${at}`
     })
   ),
-  $I.annoteSchema("EndedSession", { description: "The member and return path kept when a session ends." })
+  $I.annoteSchema("EndedSession", { description: "The two lines kept when a session ends." })
 )
 const readEnded = S.decodeOption(EndedSession)
+const writeEnded = S.encodeOption(EndedSession)
+const ReturnPath = S.String.check(S.isPattern(/^\/(?!\/)/))
+
+/**
+ * A member's session was found ended on this page: kept for the sign-in page of this tab, which says so, with where
+ * they were, for them alone. Two lines: the member, and the address.
+ */
+const rememberEnded = (who: O.Option<Member>) => {
+  sayChanged()
+  // Without storage the sign-in page says nothing, and signing in again lands on the first screen. Where the page has
+  // no address to read (no window), nothing is kept either.
+  O.liftThrowable(() => `${window.location.pathname}${window.location.search}`)().pipe(
+    O.flatMap((at) => writeEnded({ of: keyOfMember(who), at })),
+    O.map((stored) => tabStorage.write(endedKey, stored))
+  )
+}
+
+/** Whether this tab's last page was left because its member's session had ended. */
+export const sessionEnded = (): boolean => O.isSome(tabStorage.read(endedKey))
 
 /** Where `who` was when their session ended in this tab, taken once; none for anybody else, who lands on the first screen. */
 const takeEnded = (who: O.Option<Member>): O.Option<string> => {
@@ -187,8 +191,8 @@ const takeEnded = (who: O.Option<Member>): O.Option<string> => {
   if (O.isNone(tabStorage.remove(endedKey))) return O.none()
   return kept.pipe(
     O.flatMap(readEnded),
-    O.filter(({ of }) => of === keyOfMember(who)),
-    O.map(({ at }) => at)
+    O.filter(({ of }) => Str.isNonEmpty(of) && of === keyOfMember(who)),
+    O.flatMap(({ at }) => S.decodeOption(ReturnPath)(at))
   )
 }
 
@@ -208,8 +212,8 @@ const leavePage = (): void => {
 export class StaleNoSession extends S.Opaque<StaleNoSession, { readonly brand: unique symbol }>()(
   S.Struct({
     cause: S.tag(NotSignedInCause.Enum["no session"]),
-    ended: S.Boolean,
-    had: S.Option(Member)
+    ended: S.Boolean.pipe(S.annotateKey({ description: "Whether reload keeps the session-ended marker" })),
+    had: S.Option(Member).pipe(S.annotateKey({ description: "The member who owned the outgoing page, if any" }))
   }).pipe($I.annoteSchema("StaleNoSession", { description: "The page's session ended or lost its organization." }))
 ) {}
 
@@ -226,8 +230,10 @@ export declare namespace StaleNoSession {
 export class StaleAnotherMember extends S.Opaque<StaleAnotherMember, { readonly brand: unique symbol }>()(
   S.Struct({
     cause: S.tag(NotSignedInCause.Enum["another member"]),
-    ended: S.tag(false),
-    had: S.Option(Member)
+    ended: S.tag(false).pipe(
+      S.annotateKey({ description: "Reload never keeps a session-ended marker for a different member" })
+    ),
+    had: S.Option(Member).pipe(S.annotateKey({ description: "The member who owned the outgoing page, if any" }))
   }).pipe(
     $I.annoteSchema("StaleAnotherMember", { description: "The browser's session now belongs to another member." })
   )
@@ -302,32 +308,27 @@ const readSessionBody = (body: ReadableStream<Uint8Array>): Effect.Effect<string
     Effect.try({ try: () => body.getReader(), catch: sessionFailure }),
     Effect.fnUntraced(function* (reader): Effect.fn.Return<string, SessionFailure> {
       const decoder = new TextDecoder()
-      let text = ""
-      let reading = true
-      yield* Effect.whileLoop({
-        while: () => reading,
-        body: () =>
-          Effect.tryPromise({ try: () => reader.read(), catch: sessionFailure }).pipe(
-            Effect.flatMap(({ done, value }) =>
-              Effect.try({
-                try: () => (done ? O.none() : O.some(decoder.decode(value, { stream: true }))),
-                catch: sessionFailure
-              })
-            )
-          ),
-        step: (chunk) => {
-          reading = O.isSome(chunk)
-          if (O.isSome(chunk)) text += chunk.value
-        }
+      const read = Effect.fnUntraced(function* (text: string): Effect.fn.Return<string, SessionFailure> {
+        const { done, value } = yield* Effect.tryPromise({ try: () => reader.read(), catch: sessionFailure })
+        if (done) return text + decoder.decode()
+        const chunk = yield* Effect.try({
+          try: () => decoder.decode(value, { stream: true }),
+          catch: sessionFailure
+        })
+        return yield* read(text + chunk)
       })
-      return text + decoder.decode()
+      return yield* read("")
     }),
     (reader, exit) => {
       const release = Effect.sync(() => reader.releaseLock())
       return Exit.hasInterrupts(exit)
         ? Effect.tryPromise({ try: () => reader.cancel(), catch: sessionFailure }).pipe(
+            // Start cancellation under the lock, then release it while the source finishes cleanup.
+            Effect.forkScoped({ startImmediately: true }),
+            Effect.ensuring(release),
+            Effect.flatMap(Fiber.join),
             Effect.ignore({ log: "Debug", message: "The interrupted session response body could not be cancelled" }),
-            Effect.ensuring(release)
+            Effect.scoped
           )
         : release
     }
@@ -354,7 +355,7 @@ const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.suspend((
     Effect.flatMap((text) =>
       Effect.flatMap(Fiber.join(reader), ({ decodeSession }) => Effect.mapError(decodeSession(text), sessionFailure))
     ),
-    Effect.tap((answer) => Effect.sync(() => rememberSignedIn(answer.status !== "signed-out")))
+    Effect.tap((answer) => Effect.sync(() => rememberSignedIn(!SessionState.guards["signed-out"](answer))))
   )
 })
 
@@ -366,7 +367,7 @@ const switchingTo = Atom.make<O.Option<string>>(O.none()).pipe(Atom.keepAlive)
 
 /** The email of the account signed in, whatever it acts as; none while nobody is. */
 const emailOf = (state: SessionState): O.Option<string> =>
-  state.status === "signed-out" ? O.none() : O.some(state.email)
+  SessionState.guards["signed-out"](state) ? O.none() : O.some(state.email)
 
 /** True when `answer` is the switch the person asked for: the same account, in the organization they chose. */
 const isChosen = (input: {
@@ -380,7 +381,7 @@ const isChosen = (input: {
 /** The answer is this page's: starts or drops the first screen, and takes the person back to where their session ended. */
 const settled = (answer: SessionState): void => {
   // Not signed in: whatever the hint asked for was asked for the wrong person, and no screen may take it.
-  if (answer.status !== "ready") return forgetEarly()
+  if (!SessionState.guards.ready(answer)) return forgetEarly()
   O.map(takeEnded(actorOfSession(answer)), (at) => navigate(at, { replace: true }))
   // Signed in: the workspace's code and the first screen's data, if the hint did not start them.
   setup.onSignedIn()
@@ -397,13 +398,16 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
   return askSession.pipe(
     Effect.flatMap((answer) => {
       const leave = () => {
-        if (answer.status === "signed-out") rememberEnded(had)
+        if (SessionState.guards["signed-out"](answer)) rememberEnded(had)
         leavePage()
       }
       // A page that is one account's before it has a member (the screen that creates its first organization): anybody
       // else, or nobody, leaves it, so nothing typed there is there for them.
       if (
-        O.exists(before, (state) => state.status === "no-organization" && !O.contains(emailOf(answer), state.email))
+        O.exists(
+          before,
+          (state) => SessionState.guards["no-organization"](state) && !O.contains(emailOf(answer), state.email)
+        )
       ) {
         return Effect.sync(leave).pipe(Effect.andThen(Effect.never))
       }
@@ -418,10 +422,10 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
         leave: () =>
           get.set(
             stalePage,
-            answer.status === "ready"
+            SessionState.guards.ready(answer)
               ? StalePage.cases["another member"].makeOption({ had })
               : StalePage.cases["no session"].makeOption({
-                  ended: answer.status === "signed-out",
+                  ended: SessionState.guards["signed-out"](answer),
                   had
                 })
           )
@@ -465,7 +469,7 @@ const some = <A>(value: A): O.Some<A> => {
 
 const absent = (description: string) =>
   S.OptionFromNullOr(S.Never).pipe(S.annotateKey({ description }), S.withConstructorDefault(Effect.succeedNone))
-const presentEmail = S.OptionFromNullOr(S.String).pipe(
+const presentEmail = S.OptionFromNullOr(AccountEmail).pipe(
   S.refine(O.isSome),
   S.annotateKey({ description: "The signed-in account's email" })
 )
@@ -484,19 +488,21 @@ const noOrganizations = S.Tuple([]).pipe(
 const organizations = S.Array(OrganizationChoice).pipe(
   S.annotateKey({ description: "The signed-in account's organization choices" })
 )
-const commonView = {
-  probablySignedOut: S.Boolean.pipe(
-    S.annotateKey({ description: "While loading, the browser has no record of being signed in" })
-  ),
-  error: S.OptionFromNullOr(S.Unknown).pipe(
-    S.annotateKey({ description: "A failed session read, which may accompany the last answer retained on screen" })
-  )
+const viewError = S.OptionFromNullOr(S.Unknown).pipe(
+  S.annotateKey({ description: "A failed session read, which may accompany the last answer retained on screen" })
+)
+const answeredView = {
+  probablySignedOut: S.tag(false).pipe(S.annotateKey({ description: "An answer replaces the loading hint" })),
+  error: viewError
 }
 
 class LoadingView extends S.Opaque<LoadingView, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...commonView,
     status: S.tag("loading"),
+    probablySignedOut: S.Boolean.pipe(
+      S.annotateKey({ description: "While loading, the browser has no record of being signed in" })
+    ),
+    error: viewError,
     actor: absent("No member is available to the shell"),
     email: absent("No account email is available to the shell"),
     organizations: noOrganizations,
@@ -508,8 +514,8 @@ const answeredViews = SessionStatus.mapMembers(
   Tuple.evolve([
     (status) =>
       S.Struct({
-        ...commonView,
-        status,
+        ...answeredView,
+        status: S.tag(status.literal),
         actor: absent("No member is available to the shell"),
         email: absent("No account email is available to the shell"),
         organizations: noOrganizations,
@@ -517,8 +523,8 @@ const answeredViews = SessionStatus.mapMembers(
       }),
     (status) =>
       S.Struct({
-        ...commonView,
-        status,
+        ...answeredView,
+        status: S.tag(status.literal),
         actor: absent("No member is available to the shell"),
         email: presentEmail,
         organizations,
@@ -526,8 +532,8 @@ const answeredViews = SessionStatus.mapMembers(
       }),
     (status) =>
       S.Struct({
-        ...commonView,
-        status,
+        ...answeredView,
+        status: S.tag(status.literal),
         actor: presentActor,
         email: presentEmail,
         organizations,
@@ -563,25 +569,25 @@ export declare namespace SessionView {
         readonly email: null
         readonly organizations: readonly []
         readonly features: SignInFeatures.Encoded | null
-        readonly probablySignedOut: boolean
+        readonly probablySignedOut: false
         readonly error: unknown
       }
     | {
         readonly status: "no-organization"
         readonly actor: null
-        readonly email: string | null
+        readonly email: AccountEmail.Encoded | null
         readonly organizations: ReadonlyArray<OrganizationChoice.Encoded>
         readonly features: SignInFeatures.Encoded | null
-        readonly probablySignedOut: boolean
+        readonly probablySignedOut: false
         readonly error: unknown
       }
     | {
         readonly status: "ready"
         readonly actor: Member.Encoded | null
-        readonly email: string | null
+        readonly email: AccountEmail.Encoded | null
         readonly organizations: ReadonlyArray<OrganizationChoice.Encoded>
         readonly features: SignInFeatures.Encoded | null
-        readonly probablySignedOut: boolean
+        readonly probablySignedOut: false
         readonly error: unknown
       }
 }
@@ -592,7 +598,7 @@ export declare namespace SessionView {
  * drawn, with whatever is being typed in it.
  */
 export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): SessionView => {
-  const shown = O.filter(AsyncResult.value(result), (answer) => !result.waiting || answer.status === "ready")
+  const shown = O.filter(AsyncResult.value(result), (answer) => !result.waiting || SessionState.guards.ready(answer))
   const error = AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
   if (O.isNone(shown)) {
     return SessionView.cases.loading.make({
@@ -600,18 +606,19 @@ export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): S
       error
     })
   }
-  const answer = shown.value
-  const common = { features: some(answer.features), probablySignedOut: false, error }
-  if (answer.status === "signed-out") {
-    return SessionView.cases["signed-out"].make({
-      ...common,
-      status: answer.status
-    })
-  }
-  const details = { ...common, email: some(answer.email), organizations: answer.organizations }
-  return answer.status === "ready"
-    ? SessionView.cases.ready.make({ ...details, status: answer.status, actor: some(answer.actor) })
-    : SessionView.cases["no-organization"].make({ ...details, status: answer.status })
+  return SessionState.match(shown.value, {
+    "signed-out": ({ features }) => SessionView.cases["signed-out"].make({ features: some(features), error }),
+    "no-organization": ({ features, email, organizations }) =>
+      SessionView.cases["no-organization"].make({ features: some(features), email: some(email), organizations, error }),
+    ready: ({ features, email, organizations, actor }) =>
+      SessionView.cases.ready.make({
+        features: some(features),
+        email: some(email),
+        organizations,
+        actor: some(actor),
+        error
+      })
+  })
 })
 
 /**

@@ -5,14 +5,23 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { AddPersonForm } from "@inventory/access-web/AddPerson"
 import { SessionView, StaleAnotherMember, StaleNoSession, StalePage } from "@inventory/access-web/Session"
 import { SignInForm, SignUpForm } from "@inventory/access-web/SignInForm"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import { DisplayName } from "@inventory/kernel/Text"
 
 it("generates valid sign-in values", () => {
   new TestSchema.Asserts(SignInForm).arbitrary().verifyGeneration()
@@ -43,25 +52,94 @@ it("documents the loading hint and the error independently of the answer", () =>
   expect(S.resolveAnnotationsKey(fields.organizations)?.description).toContain("No organizations")
 })
 
-it.effect("the loading view starts empty and still encodes all its keys", () =>
-  new TestSchema.Asserts(SessionView)
-    .encoding()
-    .succeedEffect(SessionView.cases.loading.make({ probablySignedOut: true, error: O.none() }), {
-      status: "loading",
-      actor: null,
-      email: null,
-      features: null,
-      organizations: [],
-      probablySignedOut: true,
-      error: null
-    })
+it("documents the stale reload marker and prior page owner in each case", () => {
+  for (const { fields } of [StaleNoSession, StaleAnotherMember]) {
+    expect(S.resolveAnnotationsKey(fields.ended)?.description).toContain("session-ended marker")
+    expect(S.resolveAnnotationsKey(fields.had)?.description).toContain("owned the outgoing page")
+  }
+})
+
+const loading = {
+  status: "loading",
+  actor: null,
+  email: null,
+  features: null,
+  organizations: [],
+  probablySignedOut: true,
+  error: null
+} as const
+
+it.effect.each([true, false])(
+  "round-trips a complete loading view with the signed-out hint set to %s",
+  Effect.fnUntraced(function* (probablySignedOut: boolean): Effect.fn.Return<void> {
+    const view = SessionView.cases.loading.make({ probablySignedOut, error: O.none() })
+    const encoded = { ...loading, probablySignedOut }
+    const schema = new TestSchema.Asserts(SessionView)
+    yield* schema.encoding().succeedEffect(view, encoded)
+    yield* schema.decoding().succeedEffect(encoded, view)
+  })
 )
 
-it("requires each empty loading-view field on the wire", () => {
-  const read = S.decodeUnknownResult(SessionView)
-  const common = { status: "loading", probablySignedOut: true, error: null }
-  expect(Result.isFailure(read({ ...common, email: null, features: null, organizations: [] }))).toBe(true)
-  expect(Result.isFailure(read({ ...common, actor: null, features: null, organizations: [] }))).toBe(true)
-  expect(Result.isFailure(read({ ...common, actor: null, email: null, organizations: [] }))).toBe(true)
-  expect(Result.isFailure(read({ ...common, actor: null, email: null, features: null }))).toBe(true)
+const issuePaths = SchemaIssue.makeFormatterStandardSchemaV1()
+
+it.each(["actor", "email", "features", "organizations"] as const)("requires loading-view %s on the wire", (key) => {
+  const { [key]: _omitted, ...incomplete } = loading
+  const paths = S.decodeUnknownResult(SessionView)(incomplete).pipe(
+    Result.mapError(({ issue }) => A.map(issuePaths(issue).issues, ({ path }) => path))
+  )
+  expect(paths).toEqual(Result.fail([[key]]))
 })
+
+const features = SignInFeatures.make({ pwnedPasswordCheck: false, testAccounts: O.none() })
+const email = AccountEmail.make("dana@example.test")
+const actor = Member.make({
+  id: MemberId.make("mem_dana"),
+  name: DisplayName.make("Dana"),
+  role: "admin",
+  organizationId: OrganizationId.make("org_prairie"),
+  organizationName: DisplayName.make("Prairie")
+})
+const present = <A>(value: A): O.Some<A> => {
+  const option = O.some(value)
+  assertSome(option, value)
+  return option
+}
+const common = { features: present(features), error: O.none() } as const
+const memberDetails = { ...common, email: present(email), organizations: [] } as const
+const answered = [
+  SessionView.cases["signed-out"].make(common),
+  SessionView.cases["no-organization"].make(memberDetails),
+  SessionView.cases.ready.make({ ...memberDetails, actor: present(actor) })
+]
+
+it.effect.each(answered)(
+  "round-trips the $status answer with its discriminator and settled hint",
+  Effect.fnUntraced(function* (view: SessionView): Effect.fn.Return<void, S.SchemaError> {
+    const encoded = yield* S.encodeEffect(SessionView)(view)
+    expect(encoded.status).toBe(view.status)
+    expect(encoded.probablySignedOut).toBe(false)
+    const schema = new TestSchema.Asserts(SessionView)
+    yield* schema.decoding().succeedEffect(encoded, view)
+    const { status: _omitted, ...withoutStatus } = encoded
+    const read = S.decodeUnknownResult(SessionView)
+    expect(Result.isFailure(read(withoutStatus))).toBe(true)
+    expect(Result.isFailure(read({ ...encoded, probablySignedOut: true }))).toBe(true)
+  })
+)
+
+it.effect.each([
+  SessionView.cases["no-organization"].make(memberDetails),
+  SessionView.cases.ready.make({
+    ...memberDetails,
+    actor: present(actor)
+  })
+])(
+  "requires a valid account email in the $status view",
+  Effect.fnUntraced(function* (view: SessionView): Effect.fn.Return<void, S.SchemaError> {
+    const encoded = yield* S.encodeEffect(SessionView)(view)
+    expect(encoded.email).toBe(email)
+    const read = S.decodeUnknownResult(SessionView)
+    expect(Result.isFailure(read({ ...encoded, email: "" }))).toBe(true)
+    expect(Result.isFailure(read({ ...encoded, email: "no-at-sign" }))).toBe(true)
+  })
+)

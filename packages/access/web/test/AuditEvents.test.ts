@@ -4,14 +4,13 @@
  * @packageDocumentation
  */
 
-import { expect, it } from "@effect/vitest"
+import { assert, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
@@ -54,13 +53,16 @@ it.effect(
     assertDefined(call)
     const registry = yield* makeRegistry()
     const columns = registry.get(call[0].columns)
-    const found = A.filter([event, matching], (row) =>
-      A.some(
-        columns,
-        (column) =>
-          column.searchable !== false && O.exists(column.value, (value) => Str.includes(reference)(String(value(row))))
-      )
-    )
-    expect(found).toEqual([matching])
+    const detail = A.findFirst(columns, (column) => column.id === "detail")
+    assert(O.isSome(detail), "Detail column is present")
+    expect(detail.value.searchable).not.toBe(false)
+    const { value } = detail.value
+    assert(O.isSome(value), "Detail has an accessor")
+    const match = value.value(matching)
+    const control = value.value(event)
+    expect(typeof match).toBe("string")
+    expect(match).toContain(reference)
+    expect(typeof control).toBe("string")
+    expect(control).not.toContain(reference)
   })
 )

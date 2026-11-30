@@ -21,6 +21,7 @@ import * as R from "effect/Record"
 import * as References from "effect/References"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as Tracer from "effect/Tracer"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -45,6 +46,7 @@ import {
   reloadStalePage,
   session,
   sessionEnded,
+  sessionView,
   signInAs,
   signInWithPassword,
   signOut,
@@ -205,9 +207,21 @@ describe("signed in last time, kept under signed-in in the storage every tab sha
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
       const shared: Record<string, string> = {}
       openPage({ shared, tab: {} })
-      yield* Effect.scoped(askedOnce({ answer: inNoOrganization, heard: false }))
+      const noOrganization = yield* askedOnce({ answer: inNoOrganization, heard: false }).pipe(
+        Effect.map((registry) => registry.get(sessionView)),
+        Effect.scoped
+      )
+      expect(noOrganization.status).toBe("no-organization")
+      assertSome(noOrganization.email, email)
+      assertNone(noOrganization.actor)
       expect(shared).toEqual({ "signed-in": "yes" })
-      yield* Effect.scoped(askedOnce({ answer: nobody, heard: false }))
+      const signedOut = yield* askedOnce({ answer: nobody, heard: false }).pipe(
+        Effect.map((registry) => registry.get(sessionView)),
+        Effect.scoped
+      )
+      expect(signedOut.status).toBe("signed-out")
+      assertNone(signedOut.email)
+      assertNone(signedOut.actor)
       expect(shared).toEqual({})
     })
   )
@@ -244,20 +258,42 @@ describe("a session found ended, kept under session-ended in the tab's own stora
       vi.stubGlobal("window", Object.assign(window, { location: { pathname: "/items", search: "?search=oak" } }))
       const registry = yield* askedOnce({ answer: dana, heard: false })
       server.answer = yield* encodeSession(nobody)
-      registry.refresh(session)
-      const stale = yield* Effect.callback<boolean>((resume) => {
-        const stop = registry.subscribe(
-          stalePage,
-          (value) => {
-            O.map(value, ({ ended }) => resume(Effect.succeed(ended)))
-          },
-          { immediate: true }
-        )
-        return Effect.sync(stop)
+      const subscribe = registry.subscribe.bind(registry)
+      const unsubscribe = vi.fn()
+      vi.spyOn(registry, "subscribe").mockImplementation((atom, listener, options) => {
+        const stop = subscribe(atom, listener, options)
+        return () => {
+          stop()
+          if (atom === stalePage) unsubscribe()
+        }
       })
-      expect(stale).toBe(true)
+      registry.refresh(session)
+      const stale = yield* AtomRegistry.toStream(registry, stalePage).pipe(
+        Stream.filter(O.isSome),
+        Stream.map(({ value }) => value),
+        Stream.runHead
+      )
+      expect(unsubscribe).toHaveBeenCalledTimes(1)
+      expect(O.map(stale, ({ ended }) => ended)).toEqual(O.some(true))
       registry.set(reloadStalePage, undefined)
       expect(tab).toEqual({ "session-ended": "mem_dana/org_prairie\n/items?search=oak" })
+      expect(route.exits).toEqual(["/"])
+    })
+  )
+
+  it.live(
+    "keeps an empty member line when the account had no organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+      const tab: Record<string, string> = {}
+      openPage({ shared: {}, tab })
+      vi.stubGlobal("window", Object.assign(window, { location: { pathname: "/items", search: "?search=oak" } }))
+      const registry = yield* askedOnce({ answer: inNoOrganization, heard: false })
+      server.answer = yield* encodeSession(nobody)
+      registry.refresh(session)
+      yield* Effect.repeat(Effect.yieldNow, { until: () => A.isReadonlyArrayNonEmpty(route.exits) })
+      expect(tab).toEqual({ "session-ended": "\n/items?search=oak" })
+      expect(sessionEnded()).toBe(true)
+      expect(route.exits).toEqual(["/"])
     })
   )
 
@@ -441,7 +477,22 @@ it.live(
     openPage({ shared: {}, tab: {} })
     const { pending, registry } = yield* pendingSession()
     const reading = yield* Deferred.make<void>()
-    const cancel = vi.fn()
+    const cancelling = yield* Deferred.make<void>()
+    const gate = new TransformStream<Uint8Array, Uint8Array>()
+    const reader = yield* Effect.acquireRelease(
+      Effect.sync(() => gate.readable.getReader()),
+      (held) => Effect.sync(() => held.releaseLock())
+    )
+    const writer = yield* Effect.acquireRelease(
+      Effect.sync(() => gate.writable.getWriter()),
+      (held) => Effect.sync(() => held.releaseLock())
+    )
+    const finishCancel = yield* Effect.cached(Effect.promise(() => writer.close()))
+    yield* Effect.addFinalizer(() => finishCancel)
+    const cancel = vi.fn(() => {
+      Deferred.doneUnsafe(cancelling, Effect.void)
+      return reader.closed
+    })
     const stream = new ReadableStream<Uint8Array>(
       {
         pull: () => {
@@ -457,10 +508,65 @@ it.live(
     server.pending.length = 0
     server.answer = yield* encodeSession(dana)
     registry.set(refreshSession, undefined)
-    const replacement = yield* settled(registry)
-    expect(replacement).toEqual(dana)
+    yield* Deferred.await(cancelling)
     expect(cancel).toHaveBeenCalledTimes(1)
     expect(stream.locked).toBe(false)
+    yield* finishCancel
+    const replacement = yield* settled(registry)
+    expect(replacement).toEqual(dana)
+    expect(stream.locked).toBe(false)
+  })
+)
+
+it.live(
+  "keeps the actor's display name when its UTF-8 bytes cross chunks",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+    openPage({ shared: {}, tab: {} })
+    const { pending, registry } = yield* pendingSession()
+    const name = DisplayName.make("Dána")
+    const answer = Ready.make({ ...dana, actor: Member.make({ ...dana.actor, name }) })
+    const json = yield* encodeSession(answer)
+    const encoder = new TextEncoder()
+    const bytes = encoder.encode(json)
+    const leadingByte = A.findFirstIndex(bytes, (byte) => byte === 0xc3)
+    const split = O.getOrThrow(leadingByte) + 1
+    expect(bytes[split]).toBe(0xa1)
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes.subarray(0, split))
+        controller.enqueue(bytes.subarray(split))
+        controller.close()
+      }
+    })
+    yield* Deferred.succeed(pending, new Response(stream))
+    const settledAnswer = yield* settled(registry)
+    assertSome(
+      O.map(SessionState.actorOf(settledAnswer), (actor) => actor.name),
+      name
+    )
+    expect(stream.locked).toBe(false)
+  })
+)
+
+it.live(
+  "keeps a ready view while refreshing and shows the failure beside the retained answer",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+    openPage({ shared: {}, tab: {} })
+    const registry = yield* askedOnce({ answer: dana, heard: false })
+    const pending = yield* Deferred.make<Response, HttpClientError.HttpClientError>()
+    server.pending.push(pending)
+    registry.refresh(session)
+    const shown = registry.get(sessionView)
+    expect(shown.status).toBe("ready")
+    assertSome(shown.actor, dana.actor)
+    assertNone(shown.error)
+    yield* Deferred.succeed(pending, new Response(null, { status: 500 }))
+    const result = yield* Effect.result(settled(registry))
+    assertFailure(result, SessionUnreadable.make({}))
+    const failed = registry.get(sessionView)
+    expect(failed.status).toBe("ready")
+    assertSome(failed.actor, dana.actor)
+    expect(O.isSome(failed.error)).toBe(true)
   })
 )
 

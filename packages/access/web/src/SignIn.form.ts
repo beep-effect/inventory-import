@@ -76,7 +76,7 @@ const BrowserEmail = S.String.check(
   )
 ).pipe($I.annoteSchema("BrowserEmail", { description: "An email the browser's own check of an email box takes." }))
 
-const trimmed = S.decodeOption(S.Trim)
+const fieldSentence = S.decodeOption(S.Trim.check(S.isNonEmpty()))
 const BlankText = S.String.pipe(S.withConstructorDefault(Effect.succeed("")))
 
 /** A name of spaces only gets the same sentence as an empty box. */
@@ -185,7 +185,7 @@ const refusedOf = (refused: BetterAuthRefused): SignInRefused => SignInRefused.m
 /** The codes Better Auth defines for a duplicate account and the Have I Been Pwned plugin's password refusal. */
 const signUpRefusedOf = (refused: BetterAuthRefused): SignInRefused | SignUpFieldRefused => {
   const { status, code, sentence } = refused
-  if (O.contains(status, 429) || O.isNone(sentence) || !O.exists(trimmed(sentence.value), Str.isNonEmpty))
+  if (O.contains(status, 429) || O.isNone(sentence) || O.isNone(fieldSentence(sentence.value)))
     return refusedOf(refused)
   if (O.contains(code, "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") || O.contains(code, "USER_ALREADY_EXISTS")) {
     return SignUpFieldRefused.make({ field: "email", reason: sentence.value })

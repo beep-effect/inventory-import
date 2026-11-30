@@ -6,8 +6,9 @@
  * @packageDocumentation
  */
 
+import { RegistryContext } from "@effect/atom-react"
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertFailure, assertSome, assertSuccess } from "@effect/vitest/utils"
+import { assertDefined, assertFailure, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
@@ -35,13 +36,18 @@ import * as OtlpSerialization from "effect/observability/OtlpSerialization"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestConsole from "effect/testing/TestConsole"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { FieldApi, FormApi } from "@tanstack/react-form"
+import * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { BetterAuthRefused, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 
+import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { SignIn } from "@inventory/access-web/SignIn"
 import {
   SignInForm,
   SignUpForm,
@@ -58,12 +64,13 @@ import {
 import { installPageRuntime, pageRuntime } from "@inventory/client/PageRuntime"
 import { Problems, noProblems, plainSentence, saidOfForm } from "@inventory/form/Form"
 import { drawnIn } from "@inventory/form/FormHook"
+import * as Buttons from "@inventory/ui/components/button"
 
 import { createOrganization } from "../src/internal/firstOrganization.ts"
 /** Problems said on boxes, none of the form. */
 import { reportFormPress, submitForm } from "../src/internal/forms.ts"
 import { $AccessWebId } from "../src/internal/identity.ts"
-import { slugFor } from "../src/internal/organizationSlug.ts"
+import { organizationSlugCodecs, slugFor } from "../src/internal/organizationSlug.ts"
 import { withPageContext } from "../src/internal/pageContext.ts"
 import { makeRegistry, mount } from "./Fixtures.ts"
 
@@ -150,7 +157,10 @@ describe("parity with the browser's own check of the sign-in form", () => {
   it.each(emailCases)("sign-in email $typed is $browser", (tried) => {
     const read = signInForm.read(signInTyped({ email: tried.typed }))
     if (tried.browser === "valid") {
-      assertSuccess(read, SignInForm.make({ email: tried.sent, password: Redacted.make("local-test-password") }))
+      assertSuccess(
+        Result.map(read, ({ email, password }) => ({ email, password: Redacted.value(password) })),
+        { email: tried.sent, password: "local-test-password" }
+      )
     } else {
       assertFailure(read, onBoxes({ email: emailSentence(tried.browser) }))
     }
@@ -172,7 +182,10 @@ describe("parity with the browser's own check of the sign-in form", () => {
   it.each(signInPasswordCases)("password %j is %s", (typed, browser) => {
     const read = signInForm.read(signInTyped({ password: typed }))
     if (browser === "valid") {
-      assertSuccess(read, SignInForm.make({ email: "dana@example-works.test", password: Redacted.make(typed) }))
+      assertSuccess(
+        Result.map(read, ({ password }) => Redacted.value(password)),
+        typed
+      )
     } else {
       assertFailure(read, onBoxes({ password: passwordMissing }))
     }
@@ -265,13 +278,21 @@ describe("parity with the browser's own check of the sign-up form", () => {
 
   it("reads a good sign-up into what is sent", () => {
     assertSuccess(
-      signUpForm.read(signUpTyped({ email: " rosa@lindqvist-tools.test " })),
-      SignUpForm.make({
+      Result.map(
+        signUpForm.read(signUpTyped({ email: " rosa@lindqvist-tools.test " })),
+        ({ name, email, password, organization }) => ({
+          name,
+          email,
+          password: Redacted.value(password),
+          organization
+        })
+      ),
+      {
         name: "Rosa Lindqvist",
         email: "rosa@lindqvist-tools.test",
-        password: Redacted.make("a long new password"),
+        password: "a long new password",
         organization: "Lindqvist Tools"
-      })
+      }
     )
   })
 })
@@ -449,13 +470,12 @@ describe("signing in, through a stand-in for Better Auth", () => {
         }
       })
       expect(asked).toEqual([
-        {
-          call: "signIn",
+        Asked.cases.signIn.make({
           sent: Credentials.make({ email: "dana@example-works.test", password: "local-test-password" })
-        }
+        })
       ])
       expect(signedIn.times).toBe(1)
-      expect(signIn.state.errorMap.onSubmit).toBeUndefined()
+      expect(signIn.state.errors).toEqual([])
     })
   )
 
@@ -470,9 +490,9 @@ describe("signing in, through a stand-in for Better Auth", () => {
         })
       })
       const { signIn, signedIn } = yield* signedInWith({ opened: wrong, typed: signInTyped({}) })
-      expect(signIn.state.errorMap.onSubmit).toEqual(plainSentence("Invalid email or password"))
-      expect(signIn.getFieldMeta("email")?.errorMap.onSubmit).toBeUndefined()
-      expect(signIn.getFieldMeta("password")?.errorMap.onSubmit).toBeUndefined()
+      expect(signIn.state.errors).toContainEqual(plainSentence("Invalid email or password"))
+      expect(signIn.getFieldMeta("email")?.errors).toEqual([])
+      expect(signIn.getFieldMeta("password")?.errors).toEqual([])
       expect(signedIn.times).toBe(0)
     })
   )
@@ -484,14 +504,14 @@ describe("signing in, through a stand-in for Better Auth", () => {
         opened: yield* page({ signIn: refusal({ status: O.some(429), sentence: O.some("Too many requests") }) }),
         typed: signInTyped({})
       })
-      expect(limited.signIn.state.errorMap.onSubmit).toEqual(
+      expect(limited.signIn.state.errors).toContainEqual(
         plainSentence("Too many attempts. Wait a minute, then try again.")
       )
       const unanswered = yield* signedInWith({
         opened: yield* page({ signIn: refusal({ status: O.none(), sentence: O.none() }) }),
         typed: signInTyped({})
       })
-      expect(unanswered.signIn.state.errorMap.onSubmit).toEqual(plainSentence("Something went wrong. Try again."))
+      expect(unanswered.signIn.state.errors).toContainEqual(plainSentence("Something went wrong. Try again."))
     })
   )
 
@@ -510,13 +530,12 @@ describe("signing in, through a stand-in for Better Auth", () => {
         AtomRegistry.getResult(opened.registry, opened.forms.signInForm.submit, { suspendOnWaiting: true })
       )
       expect(opened.asked).toEqual([
-        {
-          call: "signIn",
+        Asked.cases.signIn.make({
           sent: Credentials.make({ email: "marcus@example-works.test", password: "local-test-password" })
-        }
+        })
       ])
-      expect(opened.signUp.state.errorMap.onSubmit).toEqual(plainSentence("Invalid email or password"))
-      expect(opened.signIn.state.errorMap.onSubmit).toBeUndefined()
+      expect(opened.signUp.state.errors).toContainEqual(plainSentence("Invalid email or password"))
+      expect(opened.signIn.state.errors).toEqual([])
     })
   )
 })
@@ -556,16 +575,14 @@ describe("signing up, through a stand-in for Better Auth", () => {
           })
         })
       )
-      const organization = O.flatMap(A.get(asked, 1), (entry) =>
-        entry.call === "createOrganization" ? O.some(entry.sent) : O.none()
-      )
+      const organization = O.map(O.filter(A.get(asked, 1), Asked.guards.createOrganization), ({ sent }) => sent)
       assertSome(
         O.map(organization, (sent) => sent.name),
         "Lindqvist Tools"
       )
       expect(O.exists(organization, (sent) => /^lindqvist-tools-[0-9a-f]{6}$/.test(sent.slug))).toBe(true)
       expect(signedIn.times).toBe(1)
-      expect(signUp.state.errorMap.onSubmit).toBeUndefined()
+      expect(signUp.state.errors).toEqual([])
     })
   )
 
@@ -582,7 +599,7 @@ describe("signing up, through a stand-in for Better Auth", () => {
       otherField: "password" as const,
       status: 422,
       code: "USER_ALREADY_EXISTS",
-      sentence: "User already exists."
+      sentence: "  User already exists.  "
     },
     {
       field: "password" as const,
@@ -608,8 +625,8 @@ describe("signing up, through a stand-in for Better Auth", () => {
         }),
         typed: signUpTyped({})
       })
-      expect(signUp.state.errorMap.onSubmit).toBeUndefined()
-      expect(signUp.getFieldMeta(field)?.errorMap.onSubmit).toBe(sentence)
+      expect(signUp.state.errors).toEqual([])
+      expect(signUp.getFieldMeta(field)?.errors).toEqual([sentence])
       expect(signUp.getFieldMeta(otherField)?.errors).toEqual([])
       expect(focused).toEqual([field])
       expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp"])
@@ -656,6 +673,13 @@ describe("signing up, through a stand-in for Better Auth", () => {
       expected: "Too many attempts. Wait a minute, then try again."
     },
     {
+      name: "duplicate email with a whitespace-only sentence",
+      status: 422,
+      code: O.some("USER_ALREADY_EXISTS"),
+      sentence: O.some("  "),
+      expected: "Try again, and reload the page if it keeps happening."
+    },
+    {
       name: "compromised password without a sentence",
       status: 400,
       code: O.some("PASSWORD_COMPROMISED"),
@@ -676,9 +700,9 @@ describe("signing up, through a stand-in for Better Auth", () => {
         opened: yield* page({ signUp: refusal({ status: O.some(status), code, sentence }) }),
         typed: signUpTyped({})
       })
-      expect(signUp.state.errorMap.onSubmit).toEqual(plainSentence(expected))
-      expect(signUp.getFieldMeta("email")?.errorMap.onSubmit).toBeUndefined()
-      expect(signUp.getFieldMeta("password")?.errorMap.onSubmit).toBeUndefined()
+      expect(signUp.state.errors).toContainEqual(plainSentence(expected))
+      expect(signUp.getFieldMeta("email")?.errors).toEqual([])
+      expect(signUp.getFieldMeta("password")?.errors).toEqual([])
       expect(focused).toEqual([])
       expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp"])
       expect(signedIn.times).toBe(0)
@@ -688,6 +712,10 @@ describe("signing up, through a stand-in for Better Auth", () => {
   it.effect.each([
     { organization: "North... / + Line", stem: "north-line" },
     { organization: "abcdefghijklmnopqrstuvwxyz0123456789abcdef", stem: "abcdefghijklmnopqrstuvwxyz0123456789abcd" },
+    {
+      organization: "abcdefghijklmnopqrstuvwxyz0123456789abc / rest",
+      stem: "abcdefghijklmnopqrstuvwxyz0123456789abc-"
+    },
     { organization: "東京！", stem: "organization" }
   ])(
     "makes the expected organization slug for $organization",
@@ -699,7 +727,7 @@ describe("signing up, through a stand-in for Better Auth", () => {
       readonly stem: string
     }): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { asked } = yield* signedUpWith({ opened: yield* page({}), typed: signUpTyped({ organization }) })
-      const created = O.filter(A.get(asked, 1), (call) => call.call === "createOrganization")
+      const created = O.filter(A.get(asked, 1), Asked.guards.createOrganization)
       assertSome(
         O.map(created, ({ sent }) => sent.name),
         organization
@@ -718,11 +746,78 @@ describe("signing up, through a stand-in for Better Auth", () => {
         typed: signUpTyped({})
       })
       expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp", "createOrganization"])
-      expect(signUp.state.errorMap.onSubmit).toEqual(plainSentence("Organization already exists"))
+      expect(signUp.state.errors).toContainEqual(plainSentence("Organization already exists"))
       expect(signedIn.times).toBe(0)
     })
   )
 })
+
+it.effect(
+  "carries credentials both ways, keeps account details and clears the previous refusal when switching forms",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const registry = yield* makeRegistry()
+    const originalButton = Buttons.Button
+    const button = vi.spyOn(Buttons, "Button")
+    const inForm = vi.spyOn(signInForm, "useForm")
+    const upForm = vi.spyOn(signUpForm, "useForm")
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        button.mockRestore()
+        inForm.mockRestore()
+        upForm.mockRestore()
+      })
+    )
+    const switchButton = vi.fn<() => void>()
+    button.mockImplementation((props) => {
+      if (props.children === "Create an account" || props.children === "I already have an account") {
+        const click = props.onClick
+        assertDefined(click)
+        switchButton.mockImplementation(() => Reflect.apply(click, undefined, []))
+      }
+      return React.createElement(originalButton, props)
+    })
+    const features = O.some(SignInFeatures.make({ signUp: "open", pwnedPasswordCheck: false, testAccounts: O.none() }))
+    const draw = () =>
+      ReactDOMServer.renderToStaticMarkup(
+        React.createElement(RegistryContext.Provider, { value: registry }, React.createElement(SignIn, { features }))
+      )
+
+    expect(draw()).toContain(">Sign in</h1>")
+    const inApi = inForm.mock.results[0]?.value
+    const upApi = upForm.mock.results[0]?.value
+    assertDefined(inApi)
+    assertDefined(upApi)
+    // Server rendering exposes the button handlers. Retain the mounted form APIs between renders.
+    inForm.mockReturnValue(inApi)
+    upForm.mockReturnValue(upApi)
+    yield* mount(inApi.mount)
+    yield* mount(upApi.mount)
+    const first = { email: "dana@example.test", password: "first password" }
+    const second = { email: "rosa@example.test", password: "second password" }
+    inApi.setFieldValue("email", first.email)
+    inApi.setFieldValue("password", first.password)
+    signInForm.put(inApi, "onSubmit", saidOfForm("Invalid email or password"))
+    expect(inApi.state.errors).toContainEqual(plainSentence("Invalid email or password"))
+
+    switchButton()
+    expect(draw()).toContain(">Create an account</h1>")
+    expect(upApi.state.values).toMatchObject(first)
+    expect(inApi.state.errors).toEqual([])
+    const details = { name: "Rosa", organization: "Prairie Tools" }
+    upApi.setFieldValue("name", details.name)
+    upApi.setFieldValue("organization", details.organization)
+    upApi.setFieldValue("email", second.email)
+    upApi.setFieldValue("password", second.password)
+
+    switchButton()
+    expect(draw()).toContain(">Sign in</h1>")
+    expect(inApi.state.values).toMatchObject(second)
+    expect(inApi.state.errors).toEqual([])
+    switchButton()
+    expect(draw()).toContain(">Create an account</h1>")
+    expect(upApi.state.values).toEqual({ ...second, ...details })
+  })
+)
 
 it("redacts passwords in both decoded forms", () => {
   const password = "keep this password private"
@@ -736,6 +831,14 @@ it("redacts passwords in both decoded forms", () => {
     Result.map(signUp, (fields) => Redacted.isRedacted(fields.password)),
     true
   )
+  assertSuccess(
+    Result.map(signIn, (fields) => Redacted.value(fields.password)),
+    password
+  )
+  assertSuccess(
+    Result.map(signUp, (fields) => Redacted.value(fields.password)),
+    password
+  )
   expect(Formatter.format(signIn)).not.toContain(password)
   expect(Formatter.format(signUp)).not.toContain(password)
 })
@@ -747,6 +850,10 @@ describe("what is said of a failure that is no refusal", () => {
     )
     expect(signUpForm.refusal(Cause.interrupt())).toEqual(noProblems)
   })
+})
+
+it("generates organization names that decode to valid slug stems", () => {
+  new TestSchema.Asserts(organizationSlugCodecs.stem).arbitrary().verifyGeneration()
 })
 
 const fixedRandom = Layer.succeed(
@@ -767,6 +874,23 @@ layer(fixedRandom)("organization slug entropy", (it) => {
 it.effect.each(["success", "refusal"])(
   "creating a first organization waits for Better Auth: %s",
   Effect.fnUntraced(function* (outcome: string): Effect.fn.Return<void, never, Scope.Scope> {
+    const spans: Array<string> = []
+    const previous = pageRuntime()
+    const runtime = ManagedRuntime.make(
+      Layer.succeed(
+        Tracer.Tracer,
+        Tracer.make({
+          span: (options) => {
+            spans.push(options.name)
+            return Tracer.nativeTracer.span(options)
+          }
+        })
+      )
+    )
+    installPageRuntime(runtime)
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => installPageRuntime(previous)).pipe(Effect.andThen(runtime.disposeEffect))
+    )
     const arrived = yield* Deferred.make<NewOrganization>()
     const answer = yield* Deferred.make<void, BetterAuthRefused>()
     providerCreate
@@ -791,6 +915,7 @@ it.effect.each(["success", "refusal"])(
     if (outcome === "success") assertSuccess(result, undefined)
     else assertFailure(result, refused)
     expect(onCreated).toHaveBeenCalledTimes(outcome === "success" ? 1 : 0)
+    expect(A.filter(spans, (name) => name === "SignIn.createOrganization")).toHaveLength(1)
   })
 )
 

@@ -27,7 +27,7 @@ const $I = $AccessWebId.create("OrganizationSlug")
 const OrganizationSlugStem = S.String.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
   S.decodeTo(
-    S.String,
+    S.NonEmptyString.check(S.isMaxLength(40), S.isPattern(/^[a-z0-9][a-z0-9-]*$/)),
     SchemaTransformation.transform({
       decode: (name) => {
         const stem = pipe(name, Str.replace(/[^a-z0-9]+/g, "-"), Str.replace(/^-|-$/g, ""), Str.slice(0, 40))
@@ -40,7 +40,9 @@ const OrganizationSlugStem = S.String.pipe(
     description: "The words of an organization's slug, read from the name the person typed."
   })
 )
-const readStem = S.decodeEffect(OrganizationSlugStem)
+/** The codec used to read the stem before adding the random suffix. */
+export const organizationSlugCodecs = { stem: OrganizationSlugStem }
+const readStem = S.decodeEffect(organizationSlugCodecs.stem)
 
 /** A slug the organization plugin requires: the name's words, plus a short random suffix. */
 export const slugFor = Effect.fn("OrganizationSlug.slugFor")(function* (

@@ -14,14 +14,15 @@ import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -46,6 +47,7 @@ import { drawnIn } from "@inventory/form/FormHook"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, TraceId, referenceHeader } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { people } from "../src/internal/People.atoms.ts"
@@ -185,19 +187,27 @@ describe("each failure of adding a person, where it can be repaired", () => {
     expect(refused(["params", "memberId"])).toEqual(saidOfForm("Member id was not accepted. Check it and try again."))
   })
 
-  it("hands the app's log one line for a refused request, however many boxes it names", () => {
-    const handed: Array<unknown> = []
-    installFailureReporting({ failure: (error) => handed.push(error), defect: () => O.none() })
-    const refused = HttpApiError.BadRequestProblem.make({
-      errors: [
-        { path: ["payload", "email"], message: "Expected" },
-        { path: ["payload", "role"], message: "Expected" }
-      ]
+  it.effect(
+    "hands the app's log one line for a refused request, however many boxes it names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const handed: Array<unknown> = []
+      const refused = HttpApiError.BadRequestProblem.make({
+        errors: [
+          { path: ["payload", "email"], message: "Expected" },
+          { path: ["payload", "role"], message: "Expected" }
+        ]
+      })
+      const report = Effect.sync(() => form.refusal(Cause.fail(refused)))
+      const stopped = yield* Effect.acquireUseRelease(
+        Effect.sync(() => installFailureReporting({ failure: (error) => handed.push(error), defect: () => O.none() })),
+        () => report.pipe(Effect.andThen(Effect.die(Invariant.make({ message: "refusal test defect" })))),
+        () => Effect.sync(() => installFailureReporting({ failure: () => undefined, defect: () => O.none() }))
+      ).pipe(Effect.exit)
+      expect(Exit.hasDies(stopped)).toBe(true)
+      yield* report
+      expect(handed).toEqual([refused])
     })
-    form.refusal(Cause.fail(refused))
-    installFailureReporting({ failure: () => undefined, defect: () => O.none() })
-    expect(handed).toEqual([refused])
-  })
+  )
 
   it("says a refused request that names no box of the form, in the app's words", () => {
     expect(form.refusal(Cause.fail(HttpApiError.BadRequestProblem.make({})))).toEqual(
@@ -274,7 +284,7 @@ const addedSam = Activity.json.make({
 
 /** The `AddPerson` a request carries, read from its JSON body. */
 const payloadOf = (request: HttpClientRequest.HttpClientRequest): O.Option<AddPerson> =>
-  P.hasProperty(request.body, "body") && request.body.body instanceof Uint8Array
+  request.body instanceof HttpBody.Uint8Array
     ? S.decodeOption(S.fromJsonString(AddPerson))(new TextDecoder().decode(request.body.body))
     : O.none()
 
@@ -342,7 +352,7 @@ const answering = Effect.fn("AddPersonTest.answering")(function* (
       return HttpClientResponse.fromWeb(request, response)
     })
   )
-  const registry = yield* accessRegistry(network)
+  const registry = yield* accessRegistry({ network, initialValues: [] })
   yield* AtomRegistry.mount(registry, form.submit)
   yield* AtomRegistry.mount(registry, addOpen)
   registry.set(addOpen, true)
@@ -401,11 +411,11 @@ describe("Save, through the people endpoint", () => {
         O.flatten(A.head(sent)),
         AddPerson.make({ email: AccountEmail.make("nobody@example.test"), role: "editor" })
       )
-      expect(api.getFieldMeta("email")?.errorMap.onSubmit).toBe(`${problem.problem} ${problem.todo}`)
+      expect(api.getFieldMeta("email")?.errors).toEqual([`${problem.problem} ${problem.todo}`])
       expect(focused).toEqual(["email"])
       expect(registry.get(addOpen)).toBe(true)
       api.setFieldValue("email", "sam@example.test")
-      expect(api.getFieldMeta("email")?.errorMap.onSubmit).toBeUndefined()
+      expect(api.getFieldMeta("email")?.errors).toEqual([])
     })
   )
 
@@ -417,10 +427,10 @@ describe("Save, through the people endpoint", () => {
       )
       failing.api.setFieldValue("email", "sam@example.test")
       const { api, registry } = yield* saved(failing)
-      expect(api.state.errorMap.onSubmit).toEqual(
+      expect(api.state.errors).toContainEqual(
         FormSentence.make({ sentence: ourSideSentence, reference: O.some(served) })
       )
-      expect(api.getFieldMeta("email")?.errorMap.onSubmit).toBeUndefined()
+      expect(api.getFieldMeta("email")?.errors).toEqual([])
       expect(registry.get(addOpen)).toBe(true)
     })
   )
@@ -458,7 +468,7 @@ describe("Save, through the people endpoint", () => {
       expect(registry.get(form.submit).waiting).toBe(false)
       expect(success.mock.calls).toEqual([["Sam Okafor added as viewer"]])
       expect(registry.get(addOpen)).toBe(false)
-      expect(api.state.errorMap.onSubmit).toBeUndefined()
+      expect(api.state.errors).toEqual([])
       yield* Deferred.await(readsRefreshed)
       const peopleAfter = yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true }).pipe(Effect.orDie)
       const activityAfter = yield* AtomRegistry.getResult(registry, auditEvents, { suspendOnWaiting: true }).pipe(
