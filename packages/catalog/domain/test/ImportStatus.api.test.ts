@@ -25,7 +25,6 @@ import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 
 import type { ClientOf, Servable } from "@alchemy.run/domain/Api"
-import * as InMemory from "@alchemy.run/domain/InMemory"
 import * as Read from "@alchemy.run/domain/Read"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -47,6 +46,7 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
 import { columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
+import { memoryOnTestClock } from "./memory.ts"
 import { noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c58")
@@ -108,9 +108,10 @@ const hosted = Effect.gen(function* () {
     })
     return SessionLookup.of({ verdictOf, memberNow })
   })
+  const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
-      Layer.provide(InMemory.make().layer),
+      Layer.provide(memory.layer),
       Layer.provide(record),
       Layer.provide(itemRowsMemory),
       Layer.provide(draftRowsMemory)

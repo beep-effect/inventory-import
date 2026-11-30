@@ -23,7 +23,6 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
-import * as InMemory from "@alchemy.run/domain/InMemory"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
@@ -60,6 +59,7 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { ReviewProgress } from "../src/Draft/ImportReview.query.ts"
 import { columnsByHeading, skuInA, uomUnit, uomUnitTagsNone } from "./columnTexts.ts"
+import { memoryOnTestClock } from "./memory.ts"
 import { noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
@@ -194,7 +194,7 @@ const hostedOn = Effect.fnUntraced(function* (
     ...state,
     compared: HashMap.set(state.compared, importId, compared)
   }))
-  const memory = InMemory.make()
+  const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
