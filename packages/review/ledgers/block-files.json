@@ -26,6 +26,7 @@
   "packages/review/src/internal/region/ToolButton.tsx": 1,
   "packages/review/src/internal/schema/EditText.schema.ts": 1,
   "packages/review/src/internal/schema/activity.ts": 1,
+  "packages/review/src/internal/schema/history.ts": 1,
   "packages/review/src/internal/schema/props.ts": 1,
   "packages/review/src/internal/schema/totalCells.ts": 1,
   "packages/review/src/internal/schema/vocabulary.ts": 1,
