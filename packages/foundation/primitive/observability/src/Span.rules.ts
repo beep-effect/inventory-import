@@ -1,6 +1,7 @@
 /**
- * The three ways our code writes on the current span: what is known before the work, what only the answer knows,
- * and how it ended. Each keeps the effect's type and goes in the trailing-transform position of `Effect.fn`.
+ * The ways our code writes on a span: what is known before the work, what only the answer knows and how it ended
+ * (each in the trailing-transform position of `Effect.fn`, keeping the effect's type), a note from inside a body, and
+ * what every span beneath carries.
  * The one thing a reader must not break: `outcome` goes after `Effect.orDie` in a pipe, so it says what the caller gets.
  *
  * @packageDocumentation
@@ -33,6 +34,36 @@ export const before =
   (attributes: SpanAttributes) =>
   <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     Effect.andThen(Effect.annotateCurrentSpan(attributes), self)
+
+/**
+ * Writes `attributes` on the current span from inside a function's body, for what is only known part-way (the
+ * size of a piece once it is encoded).
+ *
+ * **Example** (A piece's size)
+ *
+ * ```ts
+ * yield* Span.note({ "upload.chars": json.length })
+ * ```
+ *
+ * @category rules
+ */
+export const note = (attributes: SpanAttributes): Effect.Effect<void> => Effect.annotateCurrentSpan(attributes)
+
+/**
+ * Writes `attributes` on every span opened while `self` runs: who acts, on each span of a request.
+ *
+ * **Example** (The member a request runs as)
+ *
+ * ```ts
+ * handler.pipe(Span.under({ "actor.id": member.id, "organization.id": member.organizationId }))
+ * ```
+ *
+ * @category rules
+ */
+export const under =
+  (attributes: SpanAttributes) =>
+  <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    Effect.annotateSpans(self, attributes)
 
 /**
  * Writes what only the answer knows (counts, a result's kind) after `self` succeeds. A failure writes nothing.

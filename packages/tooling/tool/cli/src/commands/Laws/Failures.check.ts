@@ -29,6 +29,7 @@ import { shapesLeftOut } from "./Shapes.check.ts"
 import {
   causeStrings,
   globalRuns,
+  handWrittenAttributes,
   replacedLoggers,
   squashes,
   stringDies,
@@ -177,3 +178,22 @@ export const loggers = (only: ReadonlyArray<string>) => listedLawOf({ spec: logg
 
 /** The lines `laws loggers` prints. */
 export const loggersSentence = listedSentence(loggersSpec)
+
+/** What the span-keys law is. */
+export const spanKeysSpec: ListedSpec = {
+  check: "span-keys:check",
+  rule: "a span attribute is written through the span helpers, whose keys are the registry's",
+  instead:
+    "a span attribute written by hand: Effect.annotateCurrentSpan, Effect.annotateSpans and an `attributes` in a span's options take any key, so a misspelt key, one of our own invention or one that holds what a person typed reaches the trace unseen. Write it with @beep/observability/Span, whose keys are the registry's (@beep/observability/Keys): Span.before({ ... }) and Span.after((answer) => ({ ... })) in the trailing-transform position of Effect.fn, Span.outcome() for how the work ended, Span.note({ ... }) from inside a body, Span.under({ ... }) for every span beneath. A key the registry lacks is added there first, as an id, a count, a size or a word from a fixed set (docs/standards/config-and-logs.md, Traces)",
+  ledger: O.none(),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: handWrittenAttributes,
+  exceptions: []
+}
+
+/** `laws span-keys [file...]`: over the files named, or every file when none is. */
+export const spanKeys = (only: ReadonlyArray<string>) => listedLawOf({ spec: spanKeysSpec, only })
+
+/** The lines `laws span-keys` prints. */
+export const spanKeysSentence = listedSentence(spanKeysSpec)

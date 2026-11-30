@@ -324,8 +324,10 @@ app.pipe(Layer.provideMerge(Logging.layer({ production: true }))) // json unless
 
 ## Attributes on a span
 
-A key comes from the registry and is written through one of three helpers, in the trailing-transform position of
-`Effect.fn`, so no handler is restructured (`@beep/observability/Keys`, `@beep/observability/Span`).
+A key comes from the registry and is written through a span helper, three of them in the trailing-transform position
+of `Effect.fn`, so no handler is restructured (`@beep/observability/Keys`, `@beep/observability/Span`).
+`bun run span-keys:check` refuses `Effect.annotateCurrentSpan`, `Effect.annotateSpans` and an `attributes` in a span's
+options anywhere else.
 
 ```ts
 import * as Span from "@beep/observability/Span"
@@ -354,4 +356,16 @@ export const commit = Effect.fn("Imports.commit")(
   as Effect sets it: Error for a refusal and for a defect alike, which is why charts filter on `app.outcome`.
 - A metric label comes from `MetricLabel`, the subset of keys with bounded values. An organization, import or
   member id is on a span and never a label.
-
+- From inside a body, for what is only known part-way: `yield* Span.note({ "upload.chars": json.length })`. For
+  every span beneath (who acts): `handler.pipe(Span.under(who))`.
+- A transform that is more than a line is a named function beside the `Effect.fn`, with a comment saying what the
+  span says and what it never says (`commitSpan` in `packages/catalog/host/src/internal/importConfirm.ts`). Its
+  parameters are the function's own, after the effect.
+- A guard as `Span.outcome`'s refusal needs the answer's type named, since a guard takes `unknown`:
+  `Span.outcome<AllowanceAnswer>(AllowanceAnswer.guards.usedUp)`.
+- Counts of an import's rows use the five outcome words and add up to `import.rows`; the store's write counts what
+  it stores (`.created`, `.updated`, `.already_there`, `.not_imported`).
+- A query parameter a person types into goes in the contract's list (`typedItemQueryParams`), which the server
+  redacts on the request's span. Our own spans say how many words or filters, never which.
+- A span's name has one dot: `Service.method`, `group.endpoint` or `Aggregate.Block`. Two different things never
+  share one.

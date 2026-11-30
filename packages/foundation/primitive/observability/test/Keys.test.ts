@@ -14,7 +14,7 @@ import type { SpanAttributes } from "@beep/observability/Keys"
 import { MetricLabel, Outcome, SpanKey } from "@beep/observability/Keys"
 
 describe("the key registry", () => {
-  it("counts rows by the five outcome words the screens use", () => {
+  it("counts rows by the five outcome words the screens use, then by what a confirm stores", () => {
     expect(A.filter(SpanKey.literals, Str.startsWith("import.rows."))).toEqual([
       "import.rows.ready",
       "import.rows.needs_a_decision",
@@ -22,7 +22,8 @@ describe("the key registry", () => {
       "import.rows.left_out",
       "import.rows.already_there",
       "import.rows.created",
-      "import.rows.updated"
+      "import.rows.updated",
+      "import.rows.not_imported"
     ])
   })
 

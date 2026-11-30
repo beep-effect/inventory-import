@@ -18,7 +18,8 @@ const $I = $ObservabilityId.create("Keys")
  * Every attribute key a span of ours may carry (Benjamin, 2026-11-29, "span vocabulary"): OpenTelemetry's name where
  * one exists (`db.*`, `gen_ai.*`, `http.*`, `error.type`), and `import.`, `upload.`, `items.`, `auth.` and `app.`
  * otherwise. Row counts use the five outcome words the screens count by: `import.rows.ready`, `.needs_a_decision`,
- * `.cannot_import`, `.left_out` and `.already_there`. A key holds an id, a count, a size or a word from a fixed set,
+ * `.cannot_import`, `.left_out` and `.already_there`; a confirm's write counts what it stores, `.created`, `.updated`,
+ * `.already_there` and `.not_imported`. A key holds an id, a count, a size or a word from a fixed set,
  * never what a person typed or loaded.
  *
  * @category schemas
@@ -28,6 +29,9 @@ export const SpanKey = LiteralKit([
   "organization.id",
   "actor.id",
   "actor.role",
+  // An agent acting for the member: its fixed name and the role it is held below.
+  "agent.name",
+  "agent.max_role",
   // An import: its ids, how it ended, and its rows by outcome.
   "import.id",
   "import.revision",
@@ -40,10 +44,9 @@ export const SpanKey = LiteralKit([
   "import.rows.already_there",
   "import.rows.created",
   "import.rows.updated",
+  "import.rows.not_imported",
   "import.row.outcome",
   "import.take_back.confirms",
-  "import.review.rows",
-  "import.review.decision",
   "import.review.fixed_cells",
   // An upload: sizes only.
   "upload.seq",

@@ -126,6 +126,28 @@ describe("Span.before, Span.after and Span.outcome", () => {
     })
   )
 
+  it.effect(
+    "a note from inside the body lands on the span it runs in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const attributes = yield* attributesOf(Span.note({ "upload.chars": 12 }))
+      expect(attributes).toEqual({ "upload.chars": 12 })
+    })
+  )
+
+  it.effect(
+    "under: every span opened beneath carries the attributes, and the span around it does not",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const inner = yield* attributesOf(
+        Effect.void.pipe(Effect.withSpan("work"), Span.under({ "actor.id": "mem_ana" }), Effect.withSpan("outer"))
+      )
+      expect(inner).toEqual({ "actor.id": "mem_ana" })
+      const outer = yield* attributesOf(
+        Effect.void.pipe(Effect.withSpan("inner"), Span.under({ "actor.id": "mem_ana" }))
+      )
+      expect(outer).toEqual({})
+    })
+  )
+
   it("names a failure by the last part of its identifier, and a nameless one unknown", () => {
     expect(Span.errorType({ name: "@beep/inventory/kernel/AccessError/Forbidden" })).toBe("Forbidden")
     expect(Span.errorType({ name: "LastAdmin" })).toBe("LastAdmin")

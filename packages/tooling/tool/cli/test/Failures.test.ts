@@ -34,6 +34,7 @@ import {
 import {
   causeStrings,
   globalRuns,
+  handWrittenAttributes,
   isBrowserCode,
   levelFor,
   replacedLoggers,
@@ -315,5 +316,33 @@ export const d = Logger.layer([Logger.consoleJson], { mergeWithExisting: true })
     expect(replaced({ file: "apps/inventory/src/web/lib/a.ts", source })).toEqual([])
     expect(replaced({ file: "packages/client/src/a.ts", source })).toEqual([])
     expect(replaced({ file: "apps/inventory/test/server/a.test.ts", source })).toEqual([])
+  })
+})
+
+/** The lines the span-keys law refuses in one file. */
+const byHand = (input: { readonly file: string; readonly source: string }) =>
+  readListed(input, handWrittenAttributes).found
+
+describe("laws span-keys", () => {
+  const source = `${header}import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Span from "@beep/observability/Span"
+export const a = Effect.annotateCurrentSpan("import.id", "x")
+export const b = Effect.void.pipe(Effect.annotateSpans({ "actor.id": "x" }))
+export const c = Effect.void.pipe(Effect.withSpan("A.b", { attributes: { anything: 1 } }))
+export const d = Effect.fn("A.b", { attributes: { anything: 1 } })(function* () {})
+export const e = Layer.span("A.b", { attributes: { anything: 1 } })
+export const f = Effect.void.pipe(Span.before({ "import.id": "x" }), Effect.withSpan("A.b", { kind: "client" }))
+export const g = Effect.void.pipe(Effect.annotateLogs({ anything: 1 }))
+`
+
+  it("refuses an attribute written by Effect's own annotators or in a span's options", () => {
+    expect(byHand({ file: "packages/catalog/host/src/a.ts", source })).toEqual([9, 10, 11, 12, 13])
+    expect(byHand({ file: "apps/inventory/src/web/lib/a.ts", source })).toEqual([9, 10, 11, 12, 13])
+  })
+
+  it("passes the helpers' own package, where those calls live, and a test", () => {
+    expect(byHand({ file: "packages/foundation/primitive/observability/src/Span.rules.ts", source })).toEqual([])
+    expect(byHand({ file: "packages/catalog/host/test/a.test.ts", source })).toEqual([])
   })
 })

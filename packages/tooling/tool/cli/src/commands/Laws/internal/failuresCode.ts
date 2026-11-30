@@ -156,6 +156,57 @@ export const replacedLoggers: {
   })
 })
 
+/** Where the span helpers live: the one place that calls Effect's own annotators, under the registry's types. */
+const spanHelpers = /^packages\/foundation\/primitive\/observability\/src\//
+
+/** Effect's calls that write attributes on a span from a plain record, which no registry holds to its keys. */
+const spanAnnotators: ReadonlyArray<string> = ["annotateCurrentSpan", "annotateSpans"]
+
+/** Effect's calls that open a span and take its options, where `attributes` can be written by hand. */
+const spanOpeners: ReadonlyArray<string> = [
+  "fn",
+  "withSpan",
+  "withSpanScoped",
+  "makeSpan",
+  "makeSpanScoped",
+  "useSpan",
+  "span"
+]
+
+/** True for an object literal with a key `attributes`: a span's options that write attributes by hand. */
+const namesAttributes = (value: unknown): boolean => {
+  const node = bare(value)
+  return (
+    isNode(node) &&
+    node.type === "ObjectExpression" &&
+    A.some(listIn(node, "properties"), (property) => isNode(property) && isNamed(property["key"], ["attributes"]))
+  )
+}
+
+/**
+ * The offset of each span attribute written by hand, outside a test and outside the span helpers' own package: an
+ * `Effect.annotateCurrentSpan` or `Effect.annotateSpans`, and an `attributes` among the options of `Effect.fn`,
+ * `Effect.withSpan` and the other calls that open a span (on `Effect` or `Layer`). The helpers of
+ * `@beep/observability/Span` take the registry's keys alone, so the type then holds the keys.
+ *
+ * @example handWrittenAttributes(program, { file: "packages/x/src/a.ts", source, comments }) // [offset of `Effect.annotateCurrentSpan`]
+ */
+export const handWrittenAttributes: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file) || spanHelpers.test(read.file)) return []
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
+    if (node.type !== "CallExpression") return []
+    const callee = bare(node["callee"])
+    if (!isNode(callee) || callee.type !== "MemberExpression") return []
+    const owner = bare(callee["object"])
+    if (isMemberNamed(callee, spanAnnotators) && isNamed(owner, ["Effect"])) return [node.start]
+    const opens = isMemberNamed(callee, spanOpeners) && isNamed(owner, ["Effect", "Layer"])
+    return opens && A.some(listIn(node, "arguments"), namesAttributes) ? [node.start] : []
+  })
+})
+
 /**
  * The offset of each cause made text by `String(…)` or in a template, in a file that is not a test.
  *

@@ -65,11 +65,31 @@ status: draft
   `@ts-expect-error` in `test/Keys.test.ts` of the package holds it).
 - **A metric label comes from the subset** `MetricLabel`: bounded words only, never an id. Check: the same test
   holds that every label is a span key and none ends `.id`.
-- **Attributes are written through three helpers**, in the trailing-transform position of `Effect.fn`
-  (`@beep/observability/Span`): `Span.before` for what is known before the work, `Span.after` for what only the
-  answer knows, `Span.outcome` for `app.outcome` (`ok`, `refused`, `defect`, `interrupted`) and `error.type` (a
-  typed failure's name, never its message). `Span.outcome` goes after `Effect.orDie`, so it says what the caller
-  gets. Check: `test/Span.test.ts` of the package reads each ending from a recorded span.
+- **Attributes are written through the span helpers** (`@beep/observability/Span`), three of them in the
+  trailing-transform position of `Effect.fn`: `Span.before` for what is known before the work, `Span.after` for
+  what only the answer knows, `Span.outcome` for `app.outcome` (`ok`, `refused`, `defect`, `interrupted`) and
+  `error.type` (a typed failure's name, never its message). `Span.outcome` goes after `Effect.orDie`, so it says
+  what the caller gets. `Span.note` writes from inside a body what is only known part-way, and `Span.under` writes
+  on every span beneath (who acts). Check: `test/Span.test.ts` of the package reads each from a recorded span.
+- **No attribute is written by hand**: never `Effect.annotateCurrentSpan`, `Effect.annotateSpans` or an
+  `attributes` among a span's options, which take any key. Check: `bun run span-keys:check`.
+- **The spans of an import say ids, counts, sizes and how the work ended**: an upload its rows, pieces and
+  characters; a confirm the import, its revision and its rows by the five outcome words, adding up to
+  `import.rows`; the write what it stored for each row (`.created`, `.updated`, `.already_there`,
+  `.not_imported`); a take-back how many confirms; a model call the model asked and the one that answered, tokens,
+  cost and whether it was a fallback; a database batch its statements and rows. An answer that wrote nothing
+  (closed, moved, used up, gone) reads `refused`. Check: `apps/inventory/test/server/RichSpans.slow.test.ts`, on
+  the messy sample and a fresh database.
+- **What a person typed never reaches a span.** Effect's HTTP span records the query string, so the parameters a
+  person types into (`typedItemQueryParams` of the catalog's contract: `search`, `filters`) are named in
+  `UrlParams.CurrentRedactedNames` (`RedactedParams`, `src/server/Observability.layer.ts`) and read `REDACTED`; our
+  own spans say how many words and filters, never which. The client's address and user agent stay. A new query
+  parameter a person types into is added to that list in the same change. Check: a test serves a search through
+  the Worker's own `fetch` and reads every attribute of every span (`apps/inventory/test/server/RequestTelemetry.test.ts`).
+- **A span's name takes one of three forms, each marking a layer**: `Service.method` (adapters, drivers, services),
+  `group.endpoint` (handlers), `Aggregate.Block` (domain commands). A name with no dot is not written. Two things
+  never share a name; the implementations of one service method (its live layer and its in-memory, test or off
+  layer) do. Check: review; no law reads names.
 
 - **A span on every service call and on every sign-in call** (`Effect.fn("Service.method")`). Browser telemetry goes
   through our own origin, never straight to a third party. Check: one request shows its service spans in the log.

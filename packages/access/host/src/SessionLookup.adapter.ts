@@ -17,6 +17,7 @@ import * as O from "effect/Option"
 import * as Headers from "effect/http/Headers"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import * as Span from "@beep/observability/Span"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
@@ -65,9 +66,10 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
         at: now,
         sessionEnds: O.map(session, (signedInAs) => signedInAs.expiresAt)
       })
-      yield* Effect.annotateCurrentSpan(SessionVerdict.annotations(verdict))
+      yield* Span.note(SessionVerdict.annotations(verdict))
       return verdict
-    })
+      // A request that is not signed in reads `refused` with `error.type` NotSignedIn; its reason stays off the span.
+    }, Span.outcome())
     const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
       member: Pick<Member, "id" | "organizationId">
     ): Effect.fn.Return<O.Option<Member>> {
