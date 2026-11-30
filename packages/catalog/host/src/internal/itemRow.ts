@@ -14,6 +14,8 @@ import { Stocking, stockingOf } from "@inventory/catalog-contract/Item/values/St
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
+import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
+
 const fields = {
   ...Struct.omit(StoredItem.fields, ["stocking"]),
   lotTracked: S.BooleanFromBit,
@@ -24,8 +26,7 @@ const fields = {
 class StoredColumns extends S.Opaque<StoredColumns, { readonly brand: unique symbol }>()(
   S.Struct({
     ...fields,
-    isActive: S.BooleanFromBit,
-    discontinuedOn: S.OptionFromNullOr(S.String)
+    ...stockingColumns
   }).annotate({ description: "An item as stored by SQLite" })
 ) {}
 
@@ -43,8 +44,7 @@ const GeneratedRow = S.declare<RowValues>(S.is(StoredColumns), {
       decode: SchemaGetter.transform(({ stocking, ...row }: StockedRow) =>
         StoredColumns.make({
           ...row,
-          isActive: Stocking.guards.active(stocking),
-          discontinuedOn: Stocking.discontinuedOn(stocking)
+          ...stockingToColumns(stocking)
         })
       ),
       encode: SchemaGetter.forbiddenEncoding

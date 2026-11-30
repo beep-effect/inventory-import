@@ -15,19 +15,43 @@ import * as Tracer from "effect/Tracer"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import { acceptedProposal, appliedByRule, typedChange } from "@inventory/catalog-contract/Import/values/Change.value"
 import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { active, discontinued } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import { tookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
+import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 
 import { editor, stores } from "./support/database.ts"
 import { audit, confirm, head, startDraft } from "./support/imports.ts"
+
+const existing = ItemFields.make({
+  sku: "MIX-0001",
+  name: "Bracket",
+  description: O.none(),
+  category: "components",
+  uom: "EA",
+  unitCost: BigDecimal.fromStringUnsafe("2"),
+  quantityOnHand: 4,
+  reorderPoint: O.none(),
+  stocking: active,
+  lotTracked: false,
+  tags: [],
+  firstReceivedOn: O.none(),
+  dimensions: O.none(),
+  vendors: []
+})
 
 layer(stores)("D1 confirm", (it) => {
   it.effect(
@@ -40,22 +64,6 @@ layer(stores)("D1 confirm", (it) => {
       const imports = yield* ImportStore
       const sql = yield* SqlClient.SqlClient
       const organizationId = editor.organizationId
-      const existing = ItemFields.make({
-        sku: "MIX-0001",
-        name: "Bracket",
-        description: O.none(),
-        category: "components",
-        uom: "EA",
-        unitCost: BigDecimal.fromStringUnsafe("2"),
-        quantityOnHand: 4,
-        reorderPoint: O.none(),
-        stocking: active,
-        lotTracked: false,
-        tags: [],
-        firstReceivedOn: O.none(),
-        dimensions: O.none(),
-        vendors: []
-      })
       const oldDraft = yield* startDraft
       yield* confirm({
         draft: oldDraft,
@@ -109,6 +117,7 @@ layer(stores)("D1 confirm", (it) => {
           return span
         }
       })
+      const mark = (yield* TestConsole.logLines).length
       const batch = yield* confirm({
         draft,
         itemIds: [newItem],
@@ -149,8 +158,12 @@ layer(stores)("D1 confirm", (it) => {
         "import.rows.not_imported": 1
       }
       expect(R.fromEntries(commit.value.attributes)).toMatchObject(counts)
-      expect(A.map(commit.value.events, ([message, , attributes]) => [message, attributes])).toMatchObject([
-        ["Confirm wrote the import", { ...counts, "effect.logLevel": "INFO" }]
+      const logLines = yield* TestConsole.logLines
+      const printed = A.drop(logLines, mark)
+      expect(printed).toEqual([
+        expect.stringContaining("INFO"),
+        "Confirm wrote the import",
+        expect.objectContaining(counts)
       ])
 
       const stored = yield* sql`SELECT isActive, discontinuedOn FROM item
@@ -224,6 +237,169 @@ layer(stores)("D1 confirm", (it) => {
       expect(outcome).toEqual(tookBack)
       const after = yield* imports.changes(organizationId)
       expect(after).toEqual(A.map(before, (row) => ({ ...row, takenBack: true })))
+    })
+  )
+  it.effect(
+    "records a ready row that loses a SKU conflict as already there without a change",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ImportStore | SecureRandom.SecureRandom> {
+      const imports = yield* ImportStore
+      const org = editor.organizationId
+      const item = ItemFields.make({ ...existing, sku: "CNF-0001" })
+      const originalId = ItemId.make("40000000-0000-4000-8000-000000000003")
+      const source = yield* startDraft
+      yield* confirm({
+        draft: source,
+        itemIds: [originalId],
+        rows: [
+          PlannedRow.cases.ready.make({
+            rowNumber: 2,
+            part: 0,
+            sku: item.sku,
+            name: item.name,
+            item,
+            changes: []
+          })
+        ]
+      })
+      const draft = yield* startDraft
+      const incoming = ItemFields.make({ ...item, name: "Incoming bracket", quantityOnHand: 99 })
+      const change = PlannedChange.make({
+        change: typedChange({ field: "name", from: "Bracket draft", to: incoming.name }),
+        decidedByName: O.some(editor.name)
+      })
+      const batch = yield* confirm({
+        draft,
+        itemIds: [ItemId.make("40000000-0000-4000-8000-000000000004")],
+        rows: [
+          PlannedRow.cases.ready.make({
+            rowNumber: 2,
+            part: 0,
+            sku: item.sku,
+            name: incoming.name,
+            item: incoming,
+            changes: [change]
+          })
+        ]
+      })
+
+      const items = yield* imports.items(org)
+      expect(
+        A.map(
+          A.filter(items, (row) => row.sku === item.sku),
+          (row) => [row.id, row.revision, fieldsOf(row)]
+        )
+      ).toEqual([[originalId, 1, item]])
+      const outcomes = yield* imports.outcomes(draft, org)
+      expect(outcomes).toEqual([
+        RowOutcome.cases.already.make({
+          rowNumber: 2,
+          part: O.none(),
+          sku: item.sku,
+          name: incoming.name,
+          reason: "This SKU is already there. It is skipped, not changed."
+        })
+      ])
+      const history = yield* imports.history(draft, org)
+      const confirms = A.filter(history, ImportEvent.guards.Confirmed)
+      expect(
+        A.map(confirms, ({ batchId, created, updated, already, notImported }) => [
+          batchId,
+          created,
+          updated,
+          already,
+          notImported
+        ])
+      ).toEqual([[batch, 0, 0, 1, 0]])
+      const changes = yield* imports.changes(org)
+      expect(A.filter(changes, (row) => row.importId === draft)).toEqual([])
+    })
+  )
+
+  it.effect(
+    "keeps changes on edited creations and replacements in force after take-back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ImportStore | ItemStore | SecureRandom.SecureRandom> {
+      const imports = yield* ImportStore
+      const items = yield* ItemStore
+      const org = editor.organizationId
+      const original = ItemFields.make({ ...existing, sku: "KPT-0001" })
+      const originalId = ItemId.make("40000000-0000-4000-8000-000000000005")
+      const source = yield* startDraft
+      yield* confirm({
+        draft: source,
+        itemIds: [originalId],
+        rows: [
+          PlannedRow.cases.ready.make({
+            rowNumber: 2,
+            part: 0,
+            sku: original.sku,
+            name: original.name,
+            item: original,
+            changes: []
+          })
+        ]
+      })
+      const draft = yield* startDraft
+      const changed = (item: ItemFields, rowNumber: number) => ({
+        rowNumber,
+        part: 0,
+        sku: item.sku,
+        name: item.name,
+        item,
+        changes: [
+          PlannedChange.make({
+            change: typedChange({ field: "name", from: "Sheet name", to: item.name }),
+            decidedByName: O.some(editor.name)
+          })
+        ]
+      })
+      const replacement = ItemFields.make({ ...original, name: "Replacement bracket" })
+      const kept = ItemFields.make({ ...original, sku: "KPT-0002", name: "New bracket" })
+      const removed = ItemFields.make({ ...original, sku: "KPT-0003", name: "Untouched bracket" })
+      const keptId = ItemId.make("40000000-0000-4000-8000-000000000006")
+      const removedId = ItemId.make("40000000-0000-4000-8000-000000000007")
+      const batch = yield* confirm({
+        draft,
+        itemIds: [keptId, removedId],
+        rows: [
+          PlannedRow.cases.update.make(changed(replacement, 2)),
+          PlannedRow.cases.ready.make(changed(kept, 3)),
+          PlannedRow.cases.ready.make(changed(removed, 4))
+        ]
+      })
+      const stored = yield* imports.items(org)
+      yield* Effect.forEach(
+        [originalId, keptId],
+        Effect.fnUntraced(function* (id: ItemId): Effect.fn.Return<void> {
+          const found = A.findFirst(stored, (row) => row.id === id)
+          assertTrue(O.isSome(found), "the edit target must exist")
+          const edited = yield* items.edit(id, editor, ItemEdit.make({ ...found.value, name: "Edited bracket" }))
+          expect(EditOutcome.guards.Edited(edited)).toBe(true)
+        }),
+        { concurrency: 1, discard: true }
+      )
+
+      const auditLine = yield* audit("Took back an import")
+      const reversed = yield* imports.takeBack(
+        TakeBackWrite.make({
+          draft,
+          fileName: head.fileName,
+          takeBack: auditLine.id,
+          confirms: [batch],
+          audit: auditLine
+        })
+      )
+      expect(reversed).toEqual(tookBack)
+      const changes = yield* imports.changes(org)
+      expect(
+        A.map(
+          A.filter(changes, (row) => row.importId === draft),
+          ({ sku, takenBack }) => [sku, takenBack]
+        )
+      ).toEqual([
+        [replacement.sku, false],
+        [kept.sku, false],
+        [removed.sku, true]
+      ])
     })
   )
 })

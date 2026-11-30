@@ -219,7 +219,7 @@ export const columnsOf = (
           dropLists({ org, write: activity })
         ])
         // Only the draft's own update answers a row, and only when this batch was the match.
-        if (A.isReadonlyArrayNonEmpty(A.flatten(answers))) return "saved" as const
+        if (A.some(answers, A.isReadonlyArrayNonEmpty)) return "saved" as const
         return yield* MatchContention.make({})
       })
       return yield* attempt().pipe(

@@ -135,23 +135,30 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
         D1.statement({ Request: S.Void, Result: NoRows, execute: () => query })(undefined)
       const fresh = sql`NOT EXISTS (SELECT 1 FROM projectionMarker WHERE organizationId = ${organizationId}
         AND projection = ${projection} AND stream = ${place.stream} AND seq = ${place.seq})`
-      const record = (fields: string, version: string) =>
-        pending(sql`UPDATE itemRow SET fields = ${fields}, version = ${version}
-          WHERE organizationId = ${organizationId} AND item = ${item} AND ${fresh}`)
+      const record = D1.statement({
+        Request: S.Struct({ fields: ItemRow.fields.fields, version: ItemRow.fields.version }),
+        Result: NoRows,
+        execute: ({ fields, version }) => sql`UPDATE itemRow SET fields = ${fields}, version = ${version}
+          WHERE organizationId = ${organizationId} AND item = ${item} AND ${fresh}`
+      })
       const made = ItemRowWrite.match(write, {
         Created: ({ row }) => [
-          pending(sql`INSERT INTO itemRow
+          D1.statement({
+            Request: ItemRow,
+            Result: NoRows,
+            execute: (row) => sql`INSERT INTO itemRow
             (organizationId, item, createdBy, importId, confirm, sourceRow, sourcePart, fields, version)
-            SELECT ${organizationId}, ${item}, ${row.createdBy}, ${row.importId}, ${row.confirm}, ${row.row},
+            SELECT ${organizationId}, ${row.item}, ${row.createdBy}, ${row.importId}, ${row.confirm}, ${row.row},
               ${row.part}, ${row.fields}, ${row.version}
             WHERE ${fresh}
             ON CONFLICT (organizationId, item) DO UPDATE SET
               createdBy = excluded.createdBy, importId = excluded.importId, confirm = excluded.confirm,
               sourceRow = excluded.sourceRow, sourcePart = excluded.sourcePart, fields = excluded.fields,
-              version = excluded.version`)
+              version = excluded.version`
+          })(row)
         ],
         Replaced: ({ copy, fields, version }) => [
-          record(fields, version),
+          record({ fields, version }),
           D1.statement({
             Request: S.Struct({ ...ReplacedCopy.fields, restored: S.BooleanFromBit }),
             Result: NoRows,
@@ -169,7 +176,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
             WHERE organizationId = ${organizationId} AND item = ${item} AND importId = ${importId} AND restored = 0
               AND replacedBy = (SELECT version FROM itemRow WHERE organizationId = ${organizationId} AND item = ${item})
               AND ${fresh}`),
-          record(fields, version)
+          record({ fields, version })
         ],
         Removed: () => [
           pending(sql`DELETE FROM itemRow WHERE organizationId = ${organizationId} AND item = ${item} AND ${fresh}`)

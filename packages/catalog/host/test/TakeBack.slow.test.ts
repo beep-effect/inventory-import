@@ -274,8 +274,8 @@ layer(stores)("D1 take-back", (it) => {
           takeBackId, takenBackById, takenBackByName, takenBackAt, removed, restored, kept)
         VALUES
           (${first}, ${org}, ${draft}, ${actor}, 'First confirmer', ${at}, 'group-a', ${actor}, 'First reverser', ${at}, 1, 2, 3),
-          (${second}, ${org}, ${draft}, ${actor}, 'Second confirmer', ${at}, 'group-b', ${actor}, 'Second reverser', ${at}, 4, 5, 6),
-          (${third}, ${org}, ${draft}, ${actor}, 'Third confirmer', ${at}, 'group-a', ${actor}, 'Later reverser A', ${at}, 10, 20, 30),
+          (${second}, ${org}, ${draft}, ${actor}, 'Second confirmer', ${at}, 'group-b', ${actor}, NULL, ${at}, 4, 5, 6),
+          (${third}, ${org}, ${draft}, ${actor}, 'Third confirmer', ${at}, 'group-a', ${actor}, NULL, ${at}, 10, 20, 30),
           (${fourth}, ${org}, ${draft}, ${actor}, 'Fourth confirmer', ${at}, 'group-b', ${actor}, 'Later reverser B', ${at}, 40, 50, 60),
           (${fifth}, ${org}, ${draft}, ${actor}, 'Fifth confirmer', ${at}, NULL, NULL, NULL, NULL, 0, 0, 0)`
       const events = yield* store.history(draft, org)
@@ -291,7 +291,6 @@ layer(stores)("D1 take-back", (it) => {
         [first, "First confirmer"],
         [first, "First reverser", 11, 22, 33],
         [second, "Second confirmer"],
-        [second, "Second reverser", 44, 55, 66],
         [third, "Third confirmer"],
         [fourth, "Fourth confirmer"],
         [fifth, "Fifth confirmer"]

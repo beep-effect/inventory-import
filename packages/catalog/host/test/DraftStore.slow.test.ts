@@ -122,6 +122,14 @@ layer(fixture)("D1 draft comparison", (it) => {
         flags: '{"accepted":["uom"]}',
         madeOn: 0
       })
+      const activity = DraftUploadActivity.make({ by: editor.id, action: "Uploaded a file", detail })
+      const start = DraftStart.makeOption({ organizationId, fileName: head.fileName, needsAtStart: 1, activity })
+      const decision = DecisionRow.make({
+        row,
+        decision: decisionFromFlags({ accepted: ["uom"] }),
+        by: editor.id,
+        holds: 1
+      })
       const emptyLists = { decisions: [], history: [], cleared: [], decisionHistory: [], takenBack: [] }
       const before = yield* imports.decisions(importId, organizationId)
       expect(before.saves).toBe(0)
@@ -131,12 +139,7 @@ layer(fixture)("D1 draft comparison", (it) => {
           importId,
           place: InputPlace.make({ stream, seq: 1 }),
           at: DraftPlace.make({ change: 0, standing: "open" }),
-          start: DraftStart.makeOption({
-            organizationId,
-            fileName: head.fileName,
-            needsAtStart: 1,
-            activity: DraftUploadActivity.make({ by: editor.id, action: "Uploaded a file", detail })
-          }),
+          start,
           facts: [first]
         }),
         DraftWrite.make({
@@ -146,14 +149,15 @@ layer(fixture)("D1 draft comparison", (it) => {
           start: O.none(),
           at: DraftPlace.make({ change: 1, standing: "open" }),
           facts: [second],
-          decisions: [
-            DecisionRow.make({ row, decision: decisionFromFlags({ accepted: ["uom"] }), by: editor.id, holds: 1 })
-          ],
+          decisions: [decision],
           history: [act]
         })
       ])
       const after = yield* imports.decisions(importId, organizationId)
       expect(after.saves).toBe(0)
+      const read = yield* drafts.read(importId)
+      expect(read.start).toEqual(start)
+      expect(read.decisions).toEqual([decision])
       const timestamps = yield* sql`SELECT d.createdAt AS draft, r.updatedAt AS decision, a.createdAt AS activity
         FROM importDraft d JOIN importDecision r ON r.organizationId = d.organizationId AND r.importId = d.id
         JOIN activity a ON a.organizationId = d.organizationId AND a.detail = ${detail}

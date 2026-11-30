@@ -235,16 +235,12 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
             notImported: row.notImported
           }),
           // A take-back stamps who and when in one statement: an event is said only when both are stored.
-          ...(O.isNone(row.takenBackAt) ||
-          O.isNone(row.takenBackByName) ||
-          O.isNone(group) ||
-          group.value[0].row !== row
+          ...(O.isNone(row.attribution) || O.isNone(group) || group.value[0].row !== row
             ? []
             : [
                 ImportEvent.cases.TakenBack.make({
                   batchId: row.id,
-                  by: row.takenBackByName.value,
-                  at: row.takenBackAt.value,
+                  ...row.attribution.value,
                   ...sumTakeBackHistory(A.map(group.value, ({ row }) => row))
                 })
               ])

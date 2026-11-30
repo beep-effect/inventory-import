@@ -39,6 +39,8 @@ it("generates valid edit requests", () => {
   asserts.arbitrary().verifyGeneration()
 })
 
+it.effect("round-trips the editable columns", () => asserts.verifyRoundTripEffect())
+
 it.effect.each([
   { stocking: active, lotTracked: false, activeBit: 1, lotBit: 0, date: null },
   { stocking: inactive, lotTracked: true, activeBit: 0, lotBit: 1, date: null },

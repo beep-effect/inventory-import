@@ -109,7 +109,17 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   //
   // A list given a revision is put only while the draft is at it, before anything in the batch moves it: at another
   // one there is nothing to write from, so nothing of the save is written.
-  const putListOf = <Value, Wire>(of: S.Codec<Value, Wire>, list: ListName) => {
+  const listCodecs = {
+    sets: piece(DecisionEntry),
+    clears: piece(S.String),
+    keys: piece(S.String),
+    items: piece(ItemRead),
+    created: piece(CreatedRead),
+    suggestions: piece(S.String)
+  } satisfies Record<ListName, S.Codec<unknown, string>>
+  type ListPiece<Name extends ListName> = (typeof listCodecs)[Name]["Type"]
+  const putListOf = <Name extends ListName>(list: Name) => {
+    const codec: S.Codec<ListPiece<ListName>, string> = listCodecs[list]
     const put = D1.statement({
       Request: S.Struct({
         org: OrganizationId,
@@ -117,7 +127,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         write: S.String,
         list: ListName,
         seq: S.Int,
-        piece: piece(of),
+        piece: codec,
         expected: S.OptionFromNullOr(S.Int),
         expectedSaves: S.OptionFromNullOr(S.Int)
       }),
@@ -128,14 +138,18 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
           WHERE organizationId = ${r.org} AND id = ${r.id} AND revision = coalesce(${r.expected}, revision)
             AND saves = coalesce(${r.expectedSaves}, saves)`
     })
-    return (request: Omit<Parameters<typeof put>[0], "list">) => put({ ...request, list })
+    return (
+      request: Omit<Parameters<typeof put>[0], "list" | "piece"> & {
+        readonly piece: ListPiece<Name>
+      }
+    ) => put({ ...request, list })
   }
-  const putSets = putListOf(DecisionEntry, ListName.Enum.sets)
-  const putClears = putListOf(S.String, ListName.Enum.clears)
-  const putKeys = putListOf(S.String, ListName.Enum.keys)
-  const putItems = putListOf(ItemRead, ListName.Enum.items)
-  const putCreated = putListOf(CreatedRead, ListName.Enum.created)
-  const putSuggestions = putListOf(S.String, ListName.Enum.suggestions)
+  const putSets = putListOf(ListName.Enum.sets)
+  const putClears = putListOf(ListName.Enum.clears)
+  const putKeys = putListOf(ListName.Enum.keys)
+  const putItems = putListOf(ListName.Enum.items)
+  const putCreated = putListOf(ListName.Enum.created)
+  const putSuggestions = putListOf(ListName.Enum.suggestions)
   const dropLists = D1.statement({
     Request: S.Struct({ org: OrganizationId, write: S.String }),
     Result: NoRows,

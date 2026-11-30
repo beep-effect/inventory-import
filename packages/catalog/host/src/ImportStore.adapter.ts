@@ -19,7 +19,6 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -27,18 +26,10 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type { D1Shape } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import {
-  Change,
-  changeFromStored,
-  changeHowWords,
-  changeToStored
-} from "@inventory/catalog-contract/Import/values/Change.value"
+import { changeFromStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
-import { ChangeSource } from "@inventory/catalog-contract/Import/values/ChangeSource.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
-import { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -47,7 +38,6 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -58,6 +48,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Instant } from "@inventory/kernel/Text"
 
+import { ChangeInsert, storedChange } from "./internal/changeInsert.ts"
 import { columnsOf } from "./internal/importColumns.ts"
 import { confirmOf } from "./internal/importConfirm.ts"
 import { failedOf } from "./internal/importFailed.ts"
@@ -107,56 +98,6 @@ const Count = S.Array(S.Struct({ n: S.Int })).annotate({ description: "One COUNT
 // One decision as it travels to SQL: the row it is for, and the decision as the JSON `importDecision` stores.
 class DecisionEntry extends S.Opaque<DecisionEntry, { readonly brand: unique symbol }>()(
   S.Struct({ rowId: S.String, json: DecisionJson })
-) {}
-
-// One changed value a confirm items.
-// A change as `importChange`'s columns hold it: the words of `how` are the ones the table has always stored.
-const ChangeDecider = LiteralKit(["person", "rule"]).annotate({
-  identifier: "ChangeDecider",
-  description: "Who settled a cell change"
-})
-const ChangeAction = LiteralKit([
-  changeHowWords.acceptedProposal,
-  changeHowWords.typed,
-  changeHowWords.appliedByRule
-]).annotate({
-  identifier: "ChangeAction",
-  description: "The recorded words for how a cell was changed"
-})
-
-const storedChange = {
-  field: Field,
-  from: S.String,
-  to: S.String,
-  source: ChangeSource,
-  decidedBy: ChangeDecider,
-  how: ChangeAction,
-  basis: S.OptionFromNullOr(S.String),
-  confidence: S.OptionFromNullOr(Confidence)
-}
-
-const changeInsertFields = {
-  rowNumber: S.Int,
-  part: S.Int,
-  sku: S.String,
-  update: S.Boolean,
-  decidedByName: S.OptionFromNullOr(S.String)
-}
-
-class ChangeInsert extends S.Opaque<ChangeInsert, { readonly brand: unique symbol }>()(
-  S.Struct({ ...storedChange, ...changeInsertFields }).pipe(
-    S.decodeTo(
-      S.toType(S.Struct({ ...changeInsertFields, change: Change })),
-      SchemaTransformation.transform({
-        decode: (row) => ({
-          ...Struct.pick(row, ["rowNumber", "part", "sku", "update", "decidedByName"]),
-          change: changeFromStored(row)
-        }),
-        encode: ({ change, ...row }) => ({ ...changeToStored(change), ...row })
-      })
-    ),
-    S.annotate({ description: "One value a confirm writes that differs from the file" })
-  )
 ) {}
 
 // The pieces the long lists travel in (`internal/pieces.ts`): as many values as a statement reads well, and never more
@@ -216,23 +157,43 @@ const ChangeRow = StoredChangeRow.pipe(
   })
 )
 
-// A confirm as `importBatch` stores it: what it did, and the take-back that reversed it, if one did.
+// A confirm as importBatch stores it. Historical rows can have only half of the take-back stamp.
+const batchColumns = {
+  id: ConfirmId,
+  confirmedByName: S.String,
+  confirmedAt: Instant,
+  created: S.Int,
+  updated: S.Int,
+  already: S.Int,
+  notImported: S.Int,
+  takeBackId: S.OptionFromNullOr(S.String),
+  removed: S.Int,
+  restored: S.Int,
+  kept: S.Int
+}
 class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
   S.Struct({
-    id: ConfirmId,
-    confirmedByName: S.String,
-    confirmedAt: Instant,
-    created: S.Int,
-    updated: S.Int,
-    already: S.Int,
-    notImported: S.Int,
+    ...batchColumns,
     takenBackByName: S.OptionFromNullOr(S.String),
-    takenBackAt: S.OptionFromNullOr(Instant),
-    takeBackId: S.OptionFromNullOr(S.String),
-    removed: S.Int,
-    restored: S.Int,
-    kept: S.Int
-  }).annotate({ description: "One confirm of an import, and its take-back when there was one" })
+    takenBackAt: S.OptionFromNullOr(Instant)
+  }).pipe(
+    S.decodeTo(
+      S.toType(
+        S.Struct({
+          ...batchColumns,
+          attribution: S.Option(S.Struct({ by: S.String, at: Instant }))
+        })
+      ),
+      {
+        decode: SchemaGetter.transform(({ takenBackByName, takenBackAt, ...row }) => ({
+          ...row,
+          attribution: O.all({ by: takenBackByName, at: takenBackAt })
+        })),
+        encode: SchemaGetter.forbiddenEncoding
+      }
+    ),
+    S.annotate({ description: "One confirm of an import, and its take-back when there was one" })
+  )
 ) {}
 
 const now = DateTime.now

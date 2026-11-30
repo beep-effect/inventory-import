@@ -1,7 +1,15 @@
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
+
+import { D1Error } from "@beep/d1/D1Error"
 
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
@@ -61,6 +69,57 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
       expect(stored).toEqual(expect.arrayContaining([first, newRow]))
     })
   )
+  it.effect(
+    "rolls back the audit and earlier suggestion when a later suggestion fails",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError,
+      ImportStore | SuggestionStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+    > {
+      const store = yield* SuggestionStore
+      const sql = yield* SqlClient.SqlClient
+      const draft = yield* startDraft
+      const seed = Suggestion.cases.name.make({
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000005"),
+        rowId: RowId.make("row-2"),
+        rowNumber: 2,
+        from: "",
+        to: "Seeded name",
+        by: suggestedByRule,
+        confidence: "medium",
+        basis: "From the description."
+      })
+      const first = Suggestion.cases.name.make({
+        ...seed,
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000006"),
+        rowId: RowId.make("row-3"),
+        rowNumber: 3
+      })
+      const collision = Suggestion.cases.category.make({
+        ...seed,
+        kind: "category",
+        rowId: RowId.make("row-4"),
+        rowNumber: 4,
+        to: "components"
+      })
+      const seedAudit = yield* audit("Asked for suggestions")
+      yield* store.store(StoreSuggestions.make({ draft, suggestions: [seed], audit: seedAudit }))
+
+      const line = yield* audit("Asked for suggestions")
+      const written = yield* Effect.exit(
+        store.store(StoreSuggestions.make({ draft, suggestions: [first, collision], audit: line }))
+      )
+      const defect = Exit.findDefect(written)
+      assertTrue(Result.isSuccess(defect), "the failed batch must die")
+      expect(S.is(D1Error)(defect.success)).toBe(true)
+      const activities =
+        yield* sql`SELECT id FROM activity WHERE organizationId = ${editor.organizationId} AND id = ${line.id}`
+      expect(activities).toEqual([])
+      const stored = yield* store.list(draft, editor.organizationId)
+      expect(stored).toEqual([seed])
+    })
+  )
+
   it.effect(
     "does not store a fresh suggestion after its draft is confirmed",
     Effect.fnUntraced(function* (): Effect.fn.Return<

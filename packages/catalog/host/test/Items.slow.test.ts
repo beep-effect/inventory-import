@@ -123,6 +123,15 @@ layer(fixture)("the D1 Items endpoints", (it) => {
     })
   )
 
+  it.effect.each(["bracket st", "st bracket"])(
+    "requires both the indexed and short word in %s",
+    Effect.fnUntraced(function* (search): Effect.fn.Return<void, Forbidden, ItemsNeeds> {
+      const items = yield* itemsEndpoints
+      const page = yield* items.page({ query: ItemQueryParams.make({ ...query, search }) })
+      expect([skus(page), page.total]).toEqual([["ABC-0002"], 1])
+    })
+  )
+
   it.effect(
     "requires a search hit and at least one filter in an OR group",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
