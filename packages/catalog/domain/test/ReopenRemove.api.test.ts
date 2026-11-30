@@ -29,6 +29,7 @@ import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rej
 import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { StillBeingTakenBack } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { CountsDoNotAddUp } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
@@ -167,6 +168,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
         }
       | NotOpen
       | ReviewMovedOn
+      | StillBeingTakenBack
       | PlanBehind
       | NotWhatWasShown
       | ConfirmPlanExpired
@@ -232,6 +234,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ConsistencyTimeout
       | NotOpen
       | ReviewMovedOn
+      | StillBeingTakenBack
       | PlanBehind
       | NotWhatWasShown
       | ConfirmPlanExpired
@@ -254,6 +257,16 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
         skipped: []
       })
       yield* server.TakeBackImport({ importId, seen: 1, kept: 0, keptReplaced: 0 }).pipe(Effect.flatMap(applied))
+      // A reopen waits for the take-back's walk to be recorded.
+      yield* server.MarkItemsTakenBack({
+        importId,
+        takeBack: 2,
+        removed: plan.created,
+        restored: 0,
+        kept: 0,
+        keptReplaced: 0,
+        keptRows: []
+      })
       yield* member.ReopenImport({ importId, seen: 2 }).pipe(Effect.flatMap(applied))
       const reopened = yield* activity
       expect(reopened).toEqual(
@@ -297,6 +310,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ConsistencyTimeout
       | NotOpen
       | ReviewMovedOn
+      | StillBeingTakenBack
       | PlanBehind
       | NotWhatWasShown
       | ConfirmPlanExpired

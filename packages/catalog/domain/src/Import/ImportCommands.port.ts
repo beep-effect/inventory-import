@@ -20,7 +20,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { Member } from "@inventory/kernel/Member"
 
 import type { ConfirmStillSaving } from "../Confirm/ConfirmStillSaving.rejection.ts"
-import type { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn } from "./Import.rejection.ts"
+import type { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, StillBeingTakenBack } from "./Import.rejection.ts"
 import type { ConfirmPlanExpired, NotWhatWasShown, PlanBehind } from "./commands/ConfirmImport.command.ts"
 import type { HasItemsInForce } from "./commands/RemoveImport.command.ts"
 import type { NotClosed } from "./commands/ReopenImport.command.ts"
@@ -37,6 +37,7 @@ export type ConfirmRefused =
   | NotWhatWasShown
   | PlanBehind
   | ReviewMovedOn
+  | StillBeingTakenBack
 
 /** What the model may refuse a take-back with. */
 export type TakeBackRefused =
@@ -48,7 +49,13 @@ export type TakeBackRefused =
   | ReviewMovedOn
 
 /** What the model may refuse a reopen with. */
-export type ReopenRefused = ImportNotFound | ItemsStillBeingWritten | NotClosed | NotPermitted | ReviewMovedOn
+export type ReopenRefused =
+  | ImportNotFound
+  | ItemsStillBeingWritten
+  | NotClosed
+  | NotPermitted
+  | ReviewMovedOn
+  | StillBeingTakenBack
 
 /** What the model may refuse a removal with. */
 export type RemoveRefused = HasItemsInForce | ImportNotFound | NotOpen | NotPermitted | ReviewMovedOn

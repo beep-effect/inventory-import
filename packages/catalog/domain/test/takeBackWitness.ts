@@ -14,6 +14,7 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as MarkItemsTakenBack from "@inventory/catalog-domain/Import/commands/MarkItemsTakenBack.command"
 import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
@@ -22,6 +23,7 @@ import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/Import
 import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 
 import { ImportKey } from "../src/values/ImportKey.id.ts"
@@ -36,6 +38,8 @@ const actor = Actor.make({ organizationId, memberId: by, role: "editor", agent: 
 const file = { fileName: "items.csv", rows: 1, columns: columnsByHeading }
 const plan = "verify-confirm"
 const counts = { created: 1, updated: 0, already: 0, notImported: 0 }
+
+const walk = { takeBack: 2, removed: 1, kept: 0, restored: 0, keptReplaced: 0, keptRows: [] }
 
 const takeBackWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
   Story.provide(CurrentActor, actor),
@@ -57,6 +61,8 @@ const takeBackWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
   Story.then(life, ItemsWritten.Event.make({ plan, created: 1, updated: 0, skipped: [] })),
   Story.when(TakeBackImport.Command.make({ importId, seen: 1, kept: 0, keptReplaced: 0 })),
   Story.then(life, ImportTakenBack.Event.make({ change: 2, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by })),
+  Story.when(MarkItemsTakenBack.Command.make({ importId, ...walk })),
+  Story.then(life, ItemsTakenBack.Event.make({ ...walk, by })),
   Story.when(ReopenImport.Command.make({ importId, seen: 2 })),
   Story.then(life, ImportReopened.Event.make({ change: 3, by }))
 )

@@ -53,7 +53,8 @@ import {
   NoImportThere,
   NotOpen,
   NotPermitted,
-  ReviewMovedOn
+  ReviewMovedOn,
+  StillBeingTakenBack
 } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import type {
@@ -442,7 +443,8 @@ const ConfirmRefusal = S.Union([
   NotPermitted,
   NotWhatWasShown,
   PlanBehind,
-  ReviewMovedOn
+  ReviewMovedOn,
+  StillBeingTakenBack
 ])
 /** The refusals a take-back's send is answered with. */
 const TakeBackRefusal = S.Union([
@@ -454,7 +456,14 @@ const TakeBackRefusal = S.Union([
   ReviewMovedOn
 ])
 /** The refusals a reopen's send is answered with. */
-const ReopenRefusal = S.Union([ImportNotFound, ItemsStillBeingWritten, NotClosed, NotPermitted, ReviewMovedOn])
+const ReopenRefusal = S.Union([
+  ImportNotFound,
+  ItemsStillBeingWritten,
+  NotClosed,
+  NotPermitted,
+  ReviewMovedOn,
+  StillBeingTakenBack
+])
 /** The refusals a removal's send is answered with. */
 const RemoveRefusal = S.Union([HasItemsInForce, ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn])
 

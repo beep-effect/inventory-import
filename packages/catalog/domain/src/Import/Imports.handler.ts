@@ -95,7 +95,7 @@ import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
 import type { ImportNotFound as ImportNotFoundRefusal, NotOpen } from "./Import.rejection.ts"
-import { NotPermitted } from "./Import.rejection.ts"
+import { NotPermitted, StillBeingTakenBack } from "./Import.rejection.ts"
 import type { ConfirmRefused, TakeBackRefused } from "./ImportCommands.port.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
 import { ComparedAt, ImportStore, draftTries } from "./ImportStore.port.ts"
@@ -1321,6 +1321,7 @@ export const importsEndpoints = Effect.gen(function* () {
   } = dual(3, (actor: Member, draft: Draft, refused: SaidConfirmRefusal): Effect.Effect<never, ConfirmSendRefused> => {
     if (S.is(NotPermitted)(refused)) return Effect.fail(notPermitted(actor))
     if (S.is(ConfirmStillSaving)(refused)) return Effect.fail(busy({ draft: true, items: false }))
+    if (S.is(StillBeingTakenBack)(refused)) return Effect.fail(DraftBusy.make({ reason: "Try again in a moment." }))
     return Effect.fail(moved(draft.revision))
   })
 
@@ -1493,6 +1494,7 @@ export const importsEndpoints = Effect.gen(function* () {
           Effect.as(true),
           Effect.catchTags({
             ItemsStillBeingWritten: () => Effect.fail(DraftBusy.make({ reason: "Try again in a moment." })),
+            StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ reason: "Try again in a moment." })),
             NotClosed: () => Effect.succeed(true),
             NotPermitted: () => Effect.fail(notPermitted(actor)),
             // An import the model has no record of is reopened as before, with its audit line, and logged (Benjamin,
