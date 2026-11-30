@@ -262,6 +262,19 @@ describe("laws pattern-keys", () => {
         expect(second).toEqual([
           broken,
           `err: ${listed}  breaks the rule in 2 places, more than the 1 ${webLedger} holds it to: a listed file may only lose places. Fix the new ones`,
+          // Each key that names the grown file, at its package.json line, so the new one is found among them.
+          oneFile({
+            place: `${webManifest}:10`,
+            key: "./UploadMachine",
+            target: "./src/Upload.state.ts",
+            advice: `write the kind's one key, "./*.state": "./src/*.state.ts", and import the file by its path under src`
+          }),
+          oneFile({
+            place: `${webManifest}:11`,
+            key: "./Machine",
+            target: "./src/Upload.state.ts",
+            advice: `write the kind's one key, "./*.state": "./src/*.state.ts", and import the file by its path under src`
+          }),
           oneFile({
             place: `${webManifest}:12`,
             key: "./Other",
@@ -361,6 +374,21 @@ describe("laws pattern-keys", () => {
       expect(
         readKey({ dir: `${kit}/`, layer: "library", key: "./components/x", target: "./src/components/x.tsx" })
       ).toEqual(KeyReading.cases.Kept.make({ as: "vendored" }))
+      // A path through a vendored folder back out to a house file is an exact key, not a vendored one.
+      expect(
+        readKey({ dir: `${kit}/`, layer: "library", key: "./Sneak", target: "./src/components/../Theme.tsx" })
+      ).toEqual(
+        KeyReading.cases.Exact.make({
+          target: "./src/components/../Theme.tsx",
+          file: `${kit}/src/components/../Theme.tsx`
+        })
+      )
+      // A named exception holds in its own package only: catalog-web's fixture key copied elsewhere is an exact key.
+      expect(
+        readKey({ dir: "packages/access/web", layer: "web", key: "./CsvCorpus", target: "./test/csvCorpus.ts" })
+      ).toEqual(
+        KeyReading.cases.Exact.make({ target: "./test/csvCorpus.ts", file: "packages/access/web/test/csvCorpus.ts" })
+      )
     })
 
     it("says what to write for an exact key by its target's kind", () => {

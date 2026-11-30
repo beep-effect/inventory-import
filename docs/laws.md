@@ -202,7 +202,7 @@ profile, its copied tests included, with no override.
 `deterministicKeys` rule derives it); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
 `effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
 
-**Where a file sits and how it is read**, three laws over the registry of kinds
+**Where a file sits and how it is read**, laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
 [architecture](architecture.md), "Layout"):
 

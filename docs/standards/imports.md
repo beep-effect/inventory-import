@@ -10,7 +10,8 @@ My rules, 2026-11-29 (decision log: `explorations/ideal-architecture/DECISIONS.m
 one to six, and round seven in its `decisions/` folder; the work is `goals/import-organization`). A reader sees what a file depends on, layer by layer, before
 reading a line of it, and a path says whether it stays inside its package. The Effect rules (one path, one name) are
 [effect-imports.md](effect-imports.md), EI-1 to EI-5; these sit beside them. Every rule's check is built, and the goal
-closed on 2026-11-29.
+closed on 2026-11-29. IM-9 came later, from its own decision (`explorations/ideal-architecture/decisions/`,
+2026-11-29, a UI package exports one pattern key per kind), and its work is `goals/ui-grammar`.
 
 ## IM-1. Imports come in layers
 
@@ -124,8 +125,9 @@ domain and a contract do (`"./*.port": "./src/*.port.ts"`), with the extension o
 ```
 
 An import then names the file by its path under `src` and its kind: `@inventory/catalog-web/Notices/KeptNotices.component`.
-Which kinds a layer opens is the registry's `exportedBy` (`Kinds.schema.ts`); a slice's web package opens screen,
-component, atoms, runtime, rules, data and state (explorations/ideal-architecture, 2026-11-30), and what the client,
+Which kinds a layer opens is the registry's `exportedBy` (`Kinds.schema.ts`); a slice's web package may open screen,
+component, atoms, runtime, rules, data and state, each only once another package reads a file of that kind
+(explorations/ideal-architecture, 2026-11-30), and what the client,
 the review region, the kit and the form package open is Benjamin's, asked at each one's step. A key that names one
 file stays only where a decision names it (the kit's stylesheets and `StorageTwin`, the test fixtures of catalog-web
 and review, the kit's vendored components and hooks) or where the package's `ledgers/pattern-keys.json` lists it

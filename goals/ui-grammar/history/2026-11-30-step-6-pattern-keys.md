@@ -93,6 +93,17 @@ Each by breaking it once, seeing the test fail, and restoring it:
 `bun run beep laws boundaries` and `laws exports` printed the same before and after; `laws pattern-keys` prints
 `OK ... 6 UI packages ... 83 lines`; `registry-order:check` passes with the new script and task.
 
+## After review
+
+- A listed file that gains a second key is refused with each key that names it, at its `package.json` line, beside
+  the ledger's sentence (as `laws waits` does), so the new key is found among them.
+- A target that climbs out with `..` is never read as into the vendored folders: `"./src/components/../Theme.tsx"` is
+  an exact key. A test also holds a named exception to its own package.
+- The ledger is keyed by the file an exact key names, so renaming a listed key that still names the same file passes
+  unseen; the number of exact keys still cannot rise.
+- `CLAUDE.md` now points to IM-1 to IM-9, and `docs/laws.md` no longer counts the laws over the registry, so the
+  next law of step 6 does not edit that line.
+
 ## What was not checked
 
 - `bun run check` in full (the push's CI runs it); `bun run check:changed` passed before the commit.

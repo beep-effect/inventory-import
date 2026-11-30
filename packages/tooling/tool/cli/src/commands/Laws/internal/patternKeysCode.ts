@@ -317,7 +317,9 @@ export const readKey = ({
   )
     return KeyReading.cases.Kept.make({ as: "exception" })
   if (!P.isString(target)) return KeyReading.cases.NotAPath.make({})
-  if (isVendoredUi(targetFile({ dir: folder, target }))) return KeyReading.cases.Kept.make({ as: "vendored" })
+  // A target that climbs out (`..`) is never into the vendored folders, whatever folder it passes through.
+  if (!Str.includes("..")(target) && isVendoredUi(targetFile({ dir: folder, target })))
+    return KeyReading.cases.Kept.make({ as: "vendored" })
   if (!Str.includes("*")(key) && !Str.includes("*")(target))
     return KeyReading.cases.Exact.make({ target, file: targetFile({ dir: folder, target }) })
   return PatternReading.match(readPatternKey({ key, target, layer }), {

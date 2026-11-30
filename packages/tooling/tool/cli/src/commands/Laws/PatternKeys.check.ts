@@ -331,17 +331,20 @@ export const patternKeys = Effect.fn("PatternKeys.patternKeys")(function* (): Ef
   const named = A.dedupe(A.map(exact, ({ file }) => file))
   const standingOrUnlisted = A.flatMap(named, (file): ReadonlyArray<PatternKeysFinding> => {
     const here = A.filter(exact, (one) => one.file === file)
+    const keys = A.map(here, ({ advice, key, place: at, target: written }) =>
+      PatternKeysFinding.cases.OneFileKey.make({ place: at, key, target: written, advice })
+    )
     return O.match(standingOf(ledger.success, { file, now: A.length(here) }), {
-      onNone: () =>
-        A.map(here, ({ advice, key, place: at, target: written }) =>
-          PatternKeysFinding.cases.OneFileKey.make({ place: at, key, target: written, advice })
-        ),
+      onNone: () => keys,
       onSome: (standing) =>
         O.match(standingWords(standing, partOf(file)), {
           onNone: () => [],
-          onSome: (words) => [
-            PatternKeysFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) })
-          ]
+          // A file that gained a key shows each key that names it, at its line, so the new one is found among them.
+          onSome: (words) => {
+            const grew = Standing.$is("Grew")(standing)
+            const said = PatternKeysFinding.cases.Standing.make({ file, words, grew })
+            return grew ? A.prepend(keys, said) : A.of<PatternKeysFinding>(said)
+          }
         })
     })
   })
