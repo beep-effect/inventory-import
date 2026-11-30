@@ -45,6 +45,7 @@ const mutantsFile = json({
 })
 
 const tree = {
+  "node_modules/guarded/package.json": json({ name: "guarded", type: "module" }),
   "node_modules/guarded/lib/guard.js": guard,
   "node_modules/vitest/vitest.mjs": "\n",
   "packages/patches/vitest.config.ts": "export default {}\n",
