@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it, layer } from "@effect/vitest"
+import { describe, expect, layer } from "@effect/vitest"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -17,7 +17,6 @@ import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import * as TestSchema from "effect/testing/TestSchema"
 
 import { D1, D1Binding, NoRows } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
@@ -25,6 +24,9 @@ import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 
 import { boundDatabase } from "../src/Bindings.rules.ts"
 import { modelD1 } from "../src/Database.layer.ts"
+import { noteFixture } from "./support/note.ts"
+
+const { Note, NoteId } = noteFixture
 
 const TestDatabase = D1Test.layer(
   D1TestOptions.make({ migrations: new URL("./fixtures/migrations/", import.meta.url) })
@@ -41,27 +43,6 @@ const OnBinding = D1Binding.pipe(
   Layer.unwrap,
   Layer.provide(TestDatabase)
 )
-
-const NoteId = S.NonEmptyString.pipe(S.brand("NoteId"))
-class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: NoteId.pipe(S.annotateKey({ description: "The note's primary key" })),
-    body: S.String.pipe(
-      S.annotateKey({ description: "Allows empty text so the rollback test reaches the SQL constraint" })
-    ),
-    writtenAt: S.DateTimeUtcFromString.pipe(
-      S.annotateKey({ description: "When the note was written, stored as ISO text" })
-    )
-  }).annotate({ description: "A note written to and read from the fixture database" })
-) {}
-
-const noteAsserts = new TestSchema.Asserts(Note)
-
-it("generates valid notes", () => {
-  noteAsserts.arbitrary().verifyGeneration()
-})
-
-it.effect("round-trips notes with UTC times through ISO text", () => noteAsserts.verifyRoundTripEffect())
 
 const writtenAt = DateTime.makeUnsafe("2026-11-27T12:00:00.000Z")
 

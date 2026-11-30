@@ -1,6 +1,7 @@
 /** Site-issued cookies read by the Worker's own Better Auth adapter over the same memory store. */
 import { expect, layer, vi } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -123,7 +124,7 @@ layer(modelAuth({ BETTER_AUTH_SECURE_COOKIES: "false" }), { buildPerTest: true }
         expect(onSite.headers.get("set-cookie")).toContain("inventory.session_token=")
         const renewed = yield* siteExpiry(onSite.response)
         assertTrue(O.isSome(renewed), "The renewed site session must have an expiry")
-        expect(renewed.value).not.toEqual(signedIn.sessionEnds.value)
+        expect(DateTime.isGreaterThan(renewed.value, signedIn.sessionEnds.value)).toBe(true)
       },
       Effect.scoped,
       withWorkerSettings(O.some(siteSecret))

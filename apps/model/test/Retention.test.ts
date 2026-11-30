@@ -6,6 +6,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 
 import { Providers } from "@alchemy.run/cloudflare"
 import { isWorkflowResource } from "@alchemy.run/cloudflare/Workflows"
@@ -14,7 +15,7 @@ import { retentionWindows } from "@alchemy.run/domain/DurableObjects"
 import { StackContext } from "alchemy/StackContext"
 import { vi } from "vitest"
 
-import ModelWorker, { ModelWorkerEnv } from "@inventory/model-app/Worker"
+import ModelWorker, { ModelWorkerEnv, modelWorkerEnv } from "@inventory/model-app/Worker"
 
 vi.mock("@alchemy.run/domain/Cloudflare", { spy: true })
 
@@ -30,33 +31,41 @@ describe("the model Worker's deployment", () => {
     expect([windows.deliveries, windows.cancelled]).toEqual([week, week])
   })
 
-  it.effect(
-    "keeps its private address and registers the hourly sweep on the Worker",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const env = { BETTER_AUTH_SECURE_COOKIES: "true" }
-      const stack = StackContext.of({
-        name: "ModelWorkerTest",
-        stage: "test",
-        resources: {},
-        bindings: {},
-        actions: {}
+  for (const flag of ["true", "false"])
+    it.effect(
+      `keeps its private address and hourly sweep with Secure cookies set to ${flag}`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const database = "test-database"
+        const secret = Redacted.make("test-signing-secret")
+        const env = modelWorkerEnv({ database, secret, secureCookies: flag === "true" })
+        const stack = StackContext.of({
+          name: "ModelWorkerTest",
+          stage: "test",
+          resources: {},
+          bindings: {},
+          actions: {}
+        })
+        const worker = yield* ModelWorker.pipe(
+          Effect.provideService(ModelWorkerEnv, env),
+          Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ ALCHEMY_PHASE: "plan" })),
+          Effect.provideService(
+            Providers,
+            Providers.of({ kind: "ProviderCollection", providers: {}, get: () => undefined })
+          ),
+          Effect.provideService(StackContext, stack)
+        )
+        expect(worker.Props).toMatchObject({ workersDev: false, dev: { port: 1338 } })
+        expect(worker.Props.env).toMatchObject({
+          DB: database,
+          BETTER_AUTH_SECRET: secret,
+          BETTER_AUTH_SECURE_COOKIES: flag
+        })
+        expect(worker.Props).not.toHaveProperty("domain")
+        expect(worker.Props).not.toHaveProperty("routes")
+        const workflows = A.filter(R.values(stack.resources), isWorkflowResource)
+        expect(A.map(workflows, (workflow) => workflow.Props)).toContainEqual(
+          expect.objectContaining({ className: "ConfirmPlanSweep", schedules: ["0 * * * *"] })
+        )
       })
-      const worker = yield* ModelWorker.pipe(
-        Effect.provideService(ModelWorkerEnv, env),
-        Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ ALCHEMY_PHASE: "plan" })),
-        Effect.provideService(
-          Providers,
-          Providers.of({ kind: "ProviderCollection", providers: {}, get: () => undefined })
-        ),
-        Effect.provideService(StackContext, stack)
-      )
-      expect(worker.Props).toMatchObject({ workersDev: false, dev: { port: 1338 }, env })
-      expect(worker.Props).not.toHaveProperty("domain")
-      expect(worker.Props).not.toHaveProperty("routes")
-      const workflows = A.filter(R.values(stack.resources), isWorkflowResource)
-      expect(A.map(workflows, (workflow) => workflow.Props)).toContainEqual(
-        expect.objectContaining({ className: "ConfirmPlanSweep", schedules: ["0 * * * *"] })
-      )
-    })
-  )
+    )
 })

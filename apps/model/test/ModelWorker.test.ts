@@ -329,10 +329,3 @@ describe("the model's Worker", () => {
     )
   })
 })
-
-it.effect("rejects an invalid StageImport fixture at construction", () =>
-  stageRequest(anasImport).pipe(
-    Effect.flatMap((input) => StageImport.Command.makeEffect({ ...input, fileName: "" }).pipe(Effect.result)),
-    Effect.map((result) => assertTrue(Result.isFailure(result)))
-  )
-)

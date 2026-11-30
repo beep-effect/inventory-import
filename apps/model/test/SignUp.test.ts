@@ -1,10 +1,12 @@
 import { expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
+import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { signUpEmail } from "better-auth/api"
 import { expectTypeOf, vi } from "vitest"
 
 import { SignUp, siteOperation } from "./support/signIn.ts"
@@ -14,17 +16,19 @@ it("generates valid sign-up fixtures with the declared wire type", () => {
   new TestSchema.Asserts(SignUp).arbitrary().verifyGeneration()
 })
 
-it.effect("refuses a sign-up address without an @", () =>
-  S.decodeEffect(SignUp)({
-    email: "dana.example.test",
-    memberId: "mem_dana",
-    organizationId: "org_prairie",
-    role: "editor"
-  }).pipe(
-    Effect.flip,
-    Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
+it.prop("generates addresses accepted by the Better Auth sign-up route", [Arbitrary.schema(SignUp)], ([fixture]) => {
+  const body = signUpEmail().options.body
+  expect(body.safeParse({ name: "Dana", password: "a-password-long-enough", email: fixture.email }).success).toBe(true)
+})
+
+for (const email of ["dana.example.test", "dana@localhost"]) {
+  it.effect(`refuses the sign-up address "${email}"`, () =>
+    S.decodeEffect(SignUp)({ email, memberId: "mem_dana", organizationId: "org_prairie", role: "editor" }).pipe(
+      Effect.result,
+      Effect.map((result) => expect(result).toMatchObject(Result.fail(expect.any(S.SchemaError))))
+    )
   )
-)
+}
 
 it.effect("keeps the operation and original cause when the SDK rejects", () => {
   const cause = new Error("SDK rejected")

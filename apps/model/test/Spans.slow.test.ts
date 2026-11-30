@@ -14,20 +14,14 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Formatter from "effect/Formatter"
-import { dual } from "effect/Function"
 import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as HttpClient from "effect/http/HttpClient"
-import * as OtlpResource from "effect/observability/OtlpResource"
-import * as TestSchema from "effect/testing/TestSchema"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -48,6 +42,8 @@ import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 import { at, membershipOf, saidPerCall, signedInWorker, stageRequest, workerForMember } from "./support/binding.ts"
 import type { SiteAuthError } from "./support/signIn.ts"
 import { SignUp, authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
+import type { Recorded } from "./support/spans.ts"
+import { personalAttributes, seenOf, spanFixture } from "./support/spans.ts"
 
 /** A call taken: the receipt `TakeCall` answers with, which the viewer's refused check turns into a failure. */
 type Taken = Effect.Success<ReturnType<Domain.Api.ClientOf<typeof UsageServerApi>["TakeCall"]>>
@@ -97,22 +93,6 @@ const takeCalls = (outcome: string) =>
     (state) => state.count
   )
 
-/** A span as the test compares it: its name, its trace, and its original attributes. */
-class Seen extends S.Opaque<Seen, { readonly brand: unique symbol }>()(
-  S.Struct({
-    name: S.String.pipe(S.annotateKey({ description: "The recorded span name" })),
-    traceId: S.String.pipe(S.annotateKey({ description: "The trace this span belongs to" })),
-    attributes: S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The span's original attributes" }))
-  }).annotate({ description: "A span projected for assertions" })
-) {}
-
-const seenOf = (span: Tracer.NativeSpan): Seen =>
-  Seen.make({
-    name: span.name,
-    traceId: span.traceId,
-    attributes: R.fromEntries(A.fromIterable(span.attributes))
-  })
-
 const recordInto = (spans: Array<Tracer.NativeSpan>) =>
   Tracer.make({
     span: (options) => {
@@ -121,16 +101,6 @@ const recordInto = (spans: Array<Tracer.NativeSpan>) =>
       return span
     }
   })
-
-class Recorded extends S.Opaque<Recorded, { readonly brand: unique symbol }>()(
-  S.Struct({
-    spans: S.Array(Seen).pipe(S.annotateKey({ description: "Spans ended during the calls" })),
-    counted: S.Struct({
-      accepted: S.Finite.pipe(S.annotateKey({ description: "Increase in accepted calls" })),
-      refused: S.Finite.pipe(S.annotateKey({ description: "Increase in refused calls" }))
-    }).pipe(S.annotateKey({ description: "Change in call counters during the test" }))
-  }).annotate({ description: "Spans and metric changes recorded by the test" })
-) {}
 
 /**
  * One editor's call taken and read, and one viewer's check refused, through the Worker's own `fetch`, every span
@@ -171,7 +141,7 @@ const recorded = Effect.fnUntraced(
       expect(refused).toEqual(NotPermitted.make({ required: "editor" }))
     }).pipe(saidPerCall, Effect.withTracer(recordInto(ended)), Effect.scoped)
     const after = { accepted: yield* takeCalls("accepted"), refused: yield* takeCalls("NotPermitted") }
-    return Recorded.make({
+    return spanFixture.Recorded.make({
       spans: A.map(ended, seenOf),
       counted: { accepted: after.accepted - before.accepted, refused: after.refused - before.refused }
     })
@@ -179,40 +149,20 @@ const recorded = Effect.fnUntraced(
   withWorkerSettings(O.some(siteSecret))
 )
 
-/** The first span named `name`; none fails the test. */
-const named: {
-  (name: string): (spans: ReadonlyArray<Seen>) => Seen
-  (spans: ReadonlyArray<Seen>, name: string): Seen
-} = dual(2, (spans: ReadonlyArray<Seen>, name: string): Seen => {
-  const found = A.findFirst(spans, (span) => span.name === name)
-  assertTrue(O.isSome(found), `Expected recorded span "${name}"`)
-  return found.value
-})
-
 const ids = (member: typeof dana) => ({
   "actor.id": member.memberId,
   "actor.role": member.role,
   "organization.id": member.organizationId
 })
 
-const personalAttributes = (personal: string) => (attributes: ReadonlyArray<unknown>) =>
-  A.filter(attributes, (value) =>
-    Str.includes(personal)(Formatter.formatJson(OtlpResource.unknownToAttributeValue(value)))
-  )
-
 describe("the model Worker's own spans", () => {
-  it("detects an email inside an object-valued attribute", () => {
-    const profile = { contact: { email: dana.email } }
-    expect(personalAttributes(dana.email)([dana.memberId, dana.role, dana.organizationId, profile])).toEqual([profile])
-  })
-
   it.effect(
     "a call's trace holds the session's span with the member's ids, and the command sent and decided",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RecordError> {
-      const { spans } = yield* recorded()
-      const session = named(spans, "Usage.Session")
-      const send = named(spans, "Domain.send Allowance.TakeCall")
-      const decide = named(spans, "Domain.decide Allowance.TakeCall")
+      const snapshot = yield* recorded()
+      const session = spanFixture.Recorded.named(snapshot, "Usage.Session")
+      const send = spanFixture.Recorded.named(snapshot, "Domain.send Allowance.TakeCall")
+      const decide = spanFixture.Recorded.named(snapshot, "Domain.decide Allowance.TakeCall")
       expect(session.attributes).toMatchObject(ids(dana))
       // The session's ids are on every span inside the call, the library's send among them: on Durable Objects the
       // decide runs in the object, so it is found by the trace, not by the ids.
@@ -233,11 +183,11 @@ describe("the model Worker's own spans", () => {
     "the view's span for the event it applied is in the command's trace: this model's views are traced on purpose",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RecordError> {
       expect(usageLayerOptions.telemetry.views).toBe(true)
-      const { spans } = yield* recorded()
-      const view = named(spans, "Domain.view AllowanceToday")
+      const snapshot = yield* recorded()
+      const view = spanFixture.Recorded.named(snapshot, "Domain.view AllowanceToday")
       expect(view.attributes).toMatchObject({ "domain.event": "CallTaken", "domain.key": dana.organizationId })
-      expect(view.traceId).toBe(named(spans, "Domain.decide Allowance.TakeCall").traceId)
-      expect(named(spans, "Domain.validate AllowanceToday").attributes).toMatchObject(ids(dana))
+      expect(view.traceId).toBe(spanFixture.Recorded.named(snapshot, "Domain.decide Allowance.TakeCall").traceId)
+      expect(spanFixture.Recorded.named(snapshot, "Domain.validate AllowanceToday").attributes).toMatchObject(ids(dana))
     })
   )
 
@@ -289,11 +239,3 @@ it.effect(
     expect(names).not.toContain("Domain.view ImportStatus")
   })
 )
-
-it("describes the counted field on the enclosing key", () => {
-  expect(S.resolveAnnotationsKey(Recorded.fields.counted)?.description).toBe("Change in call counters during the test")
-})
-
-it("generates valid Recorded values", () => {
-  new TestSchema.Asserts(Recorded).arbitrary().verifyGeneration()
-})

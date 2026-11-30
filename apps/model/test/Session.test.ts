@@ -10,7 +10,6 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -78,7 +77,7 @@ const seenInside = Effect.gen(function* () {
   const logs = yield* References.CurrentLogAnnotations
   const spans = yield* References.TracerSpanAnnotations
   const span = yield* Effect.currentSpan
-  return { actor, logs, spans, callSpan: R.fromEntries(A.fromIterable(span.attributes)) }
+  return { actor, logs, spans, callSpan: R.fromEntries(span.attributes) }
 })
 
 /** An effect run on a lookup that refuses every call, in its own words. */

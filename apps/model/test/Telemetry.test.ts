@@ -25,12 +25,15 @@ import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import * as Output from "alchemy/Output"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 import * as State from "alchemy/State"
 
-import { Collector, ModelTelemetry, ModelWorkerCollector, exporterFor } from "../src/Telemetry.layer.ts"
+import { Collector, ModelWorkerCollector } from "@inventory/model-app/Worker"
+
+import { ModelTelemetry, exporterFor } from "../src/Telemetry.layer.ts"
 
 /** A collector as the stack hands it for staging: its base address and its header. */
 const staging: Collector = Collector.make({
@@ -138,6 +141,21 @@ const exportersOf = Effect.fnUntraced(function* (
 })
 
 describe("the model Worker's exporter", () => {
+  const bindingAsserts = new TestSchema.Asserts(BoundFromScalar)
+
+  it("generates valid scalar bindings", () => bindingAsserts.arbitrary().verifyGeneration())
+
+  it.effect("round-trips scalar bindings", () => bindingAsserts.verifyRoundTripEffect())
+
+  it.effect("encodes a plain binding as a string", () =>
+    bindingAsserts.encoding().succeedEffect(Bound.cases.plain.make({ text: "collector" }), "collector")
+  )
+
+  it.effect("encodes a secret binding as a Redacted string", () => {
+    const text = Redacted.make("Basic abc")
+    return bindingAsserts.encoding().succeedEffect(Bound.cases.secret.make({ text }), text)
+  })
+
   it.effect("decodes a secret binding without unwrapping its credential", () => {
     const text = Redacted.make("Basic abc")
     return S.decodeEffect(BoundFromScalar)(text).pipe(

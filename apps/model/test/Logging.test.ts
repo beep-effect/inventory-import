@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import { expect, layer } from "@effect/vitest"
+import { expect, it, layer } from "@effect/vitest"
 import * as Cause from "effect/Cause"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
@@ -16,6 +16,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Tracer from "effect/Tracer"
 import * as TestConsole from "effect/testing/TestConsole"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ModelLogging } from "../src/Telemetry.layer.ts"
 
@@ -27,19 +28,38 @@ const logging = (settings: Record<string, string>) =>
   )
 
 const InfoLine = S.fromJsonString(
-  S.Struct({
-    level: S.Literal("INFO"),
-    trace_id: S.String,
-    span_id: S.String
-  })
+  S.Struct({ level: S.tag("INFO"), trace_id: S.String, span_id: S.String, message: S.String })
 )
 
 const DefectLine = S.fromJsonString(
   S.Struct({
-    level: S.Literal("ERROR"),
-    annotations: S.Struct({ "error.kind": S.Literal("defect") }),
+    level: S.tag("ERROR"),
+    annotations: S.Struct({ "error.kind": S.tag("defect") }),
     message: S.String
   })
+)
+
+for (const [label, schema] of [
+  ["info", InfoLine],
+  ["defect", DefectLine]
+] as const) {
+  const asserts = new TestSchema.Asserts(schema)
+  it(`generates valid ${label} lines`, () => asserts.arbitrary().verifyGeneration())
+  it.effect(`round-trips ${label} lines as JSON`, () => asserts.verifyRoundTripEffect())
+}
+
+it.effect("refuses a JSON info line missing the level", () =>
+  S.decodeEffect(InfoLine)('{"message":"hello","trace_id":"trace","span_id":"span"}').pipe(
+    Effect.result,
+    Effect.map((result) => expect(result).toMatchObject(Result.fail(expect.any(S.SchemaError))))
+  )
+)
+
+it.effect("refuses a JSON defect line missing error.kind", () =>
+  S.decodeEffect(DefectLine)('{"level":"ERROR","annotations":{},"message":"failed"}').pipe(
+    Effect.result,
+    Effect.map((result) => expect(result).toMatchObject(Result.fail(expect.any(S.SchemaError))))
+  )
 )
 
 const span = Tracer.externalSpan({ traceId: "0af7651916cd43dd8448eb211c80319c", spanId: "b7ad6b7169203331" })
@@ -52,7 +72,7 @@ layer(logging({}), { buildPerTest: true })("the model Worker's logging, with not
       const lines = yield* TestConsole.logLines
       expect(lines.length).toBe(1)
       const line = yield* S.decodeUnknownEffect(InfoLine)(lines[0])
-      expect(line).toEqual({ level: "INFO", trace_id: span.traceId, span_id: span.spanId })
+      expect(line).toEqual({ level: "INFO", trace_id: span.traceId, span_id: span.spanId, message: "A call was taken" })
     })
   )
 
@@ -72,11 +92,13 @@ layer(logging({}), { buildPerTest: true })("the model Worker's logging, with not
 
 layer(logging({ LOG_FORMAT: "structured" }), { buildPerTest: true })("structured logging", (it) => {
   it.effect(
-    "the JSON line decoder refuses the structured console argument",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestConsole.TestConsole> {
+    "writes a structured entry with the message and trace identifiers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestConsole.TestConsole> {
       yield* Effect.logInfo("A call was taken").pipe(Effect.withParentSpan(span))
       const lines = yield* TestConsole.logLines
       expect(lines).toHaveLength(1)
+      const line = yield* S.decodeUnknownEffect(InfoLine.to)(lines[0])
+      expect(line).toEqual({ level: "INFO", trace_id: span.traceId, span_id: span.spanId, message: "A call was taken" })
       const rejected = yield* S.decodeUnknownEffect(InfoLine)(lines[0]).pipe(Effect.result)
       expect(rejected).toMatchObject(Result.fail(expect.any(S.SchemaError)))
     })

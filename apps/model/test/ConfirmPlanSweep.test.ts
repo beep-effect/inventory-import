@@ -10,6 +10,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -19,7 +20,6 @@ import type { MockInstance } from "vitest"
 import { vi } from "vitest"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { ConfirmPlanStoreShape } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -34,23 +34,8 @@ import { HostedModels, modelsOn } from "@inventory/model-app/Models"
 
 import { makeConfirmPlanSweep } from "../src/ConfirmPlanSweep.host.ts"
 import { CatalogTwins, PeopleStillIn } from "./support/binding.ts"
+import { first, importId, missing, organizationId, second } from "./support/sweepPlans.ts"
 
-const organizationId = "org_sweep"
-const importId = ImportId.make("00000000-0000-4000-8000-000000000001")
-const first = ExpiringConfirmPlan.make({
-  organizationId,
-  importId,
-  commandId: ConfirmId.make("00000000-0000-4000-8000-000000000002"),
-  stagedAt: 0,
-  generation: "first"
-})
-const second = ExpiringConfirmPlan.make({
-  organizationId,
-  importId,
-  commandId: ConfirmId.make("00000000-0000-4000-8000-000000000003"),
-  stagedAt: 1,
-  generation: "second"
-})
 const later = ExpiringConfirmPlan.make({
   organizationId,
   importId,
@@ -179,6 +164,25 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
   )
 
   it.effect(
+    "resumes the first uncached page with the saved cutoff and the cached page's last candidate",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
+      yield* TestClock.setTime(day + 10)
+      const sweep = yield* fixture([[later], []])
+      // The four persisted results are replayed before the first cache miss.
+      sweep.tasks
+        .mockReturnValueOnce(Effect.succeed(10))
+        .mockReturnValueOnce(Effect.succeed([first, second]))
+        .mockReturnValueOnce(Effect.void)
+        .mockReturnValueOnce(Effect.void)
+      yield* TestClock.adjust(Duration.hours(2))
+      yield* sweep.run
+      expect(sweep.expired.mock.calls[0]).toEqual([
+        ConfirmPlanExpiryPage.make({ before: 10, after: ExpiringConfirmPlan.makeOption(second), take: 100 })
+      ])
+    })
+  )
+
+  it.effect(
     "floors the cutoff at zero within the first 24 hours after the epoch",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
       yield* TestClock.setTime(day - 1)
@@ -219,11 +223,8 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
     "defers a candidate after terminal authorization failure and still fences the next one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
       yield* TestClock.setTime(day + 10)
-      const missing = ExpiringConfirmPlan.make({
-        ...first,
-        importId: ImportId.make("00000000-0000-4000-8000-000000000005")
-      })
       const sweep = yield* fixture([[missing, second], []])
+      const mark = (yield* TestConsole.logLines).length
       yield* sweep.run
       const remaining = yield* Ref.get(sweep.remaining)
       expect(remaining).toEqual([missing])
@@ -235,9 +236,10 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
         })
       )
       const lines = yield* TestConsole.logLines
-      expect(lines).toEqual(
-        expect.arrayContaining([expect.stringContaining("Confirm plan sweep will retry on a later run")])
+      const warnings = A.filter(A.drop(lines, mark), (line) =>
+        Str.includes("Confirm plan sweep will retry on a later run")(String(line))
       )
+      expect(warnings).toHaveLength(1)
     })
   )
 })
