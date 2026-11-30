@@ -552,24 +552,17 @@ function getDefaultScrollBehavior(): ScrollBehavior {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
 }
 
+type ScrollOptions = {
+  readonly scrollBehavior?: ScrollBehavior | undefined
+  readonly scrollOffset?: ScrollOffset | undefined
+}
+
 const onScrollToElement: {
-  (options: {
-    scrollBehavior?: ScrollBehavior | undefined
-    scrollOffset?: ScrollOffset | undefined
-  }): (element: HTMLElement) => void
-  (
-    element: HTMLElement,
-    options: { scrollBehavior?: ScrollBehavior | undefined; scrollOffset?: ScrollOffset | undefined }
-  ): void
+  (options: ScrollOptions): (element: HTMLElement) => void
+  (element: HTMLElement, options: ScrollOptions): void
 } = dual(
   2,
-  (
-    element: HTMLElement,
-    {
-      scrollBehavior = getDefaultScrollBehavior(),
-      scrollOffset
-    }: { scrollBehavior?: ScrollBehavior | undefined; scrollOffset?: ScrollOffset | undefined }
-  ): void => {
+  (element: HTMLElement, { scrollBehavior = getDefaultScrollBehavior(), scrollOffset }: ScrollOptions): void => {
     const offset: Required<ScrollOffset> = {
       top: 100,
       bottom: 100,
@@ -617,16 +610,14 @@ const getPlacement: {
   return `${side}-${align}`
 })
 
+type MaskOptions = { readonly padding?: number | undefined }
+
 const updateMask: {
-  (targetElement: HTMLElement, options: { padding?: number | undefined }): (tour: TourInstance) => void
-  (tour: TourInstance, targetElement: HTMLElement, options: { padding?: number | undefined }): void
+  (targetElement: HTMLElement, options: MaskOptions): (tour: TourInstance) => void
+  (tour: TourInstance, targetElement: HTMLElement, options: MaskOptions): void
 } = dual(
   3,
-  (
-    tour: TourInstance,
-    targetElement: HTMLElement,
-    { padding = DEFAULT_SPOTLIGHT_PADDING }: { padding?: number | undefined }
-  ): void => {
+  (tour: TourInstance, targetElement: HTMLElement, { padding = DEFAULT_SPOTLIGHT_PADDING }: MaskOptions): void => {
     const clientRect = targetElement.getBoundingClientRect()
     const viewportWidth = window.innerWidth
     const viewportHeight = window.innerHeight

@@ -61,23 +61,19 @@ type RootElement = React.ComponentRef<typeof ActionBar>
 type ItemElement = React.ComponentRef<typeof ActionBarItem>
 type CloseElement = React.ComponentRef<typeof ActionBarClose>
 
+type FocusOptions = { readonly preventScroll?: boolean | undefined }
+
 const focusFirst: {
-  (options: { preventScroll?: boolean | undefined }): (candidates: ReadonlyArray<HTMLElement>) => void
-  (candidates: ReadonlyArray<HTMLElement>, options: { preventScroll?: boolean | undefined }): void
-} = dual(
-  2,
-  (
-    candidates: ReadonlyArray<HTMLElement>,
-    { preventScroll = false }: { preventScroll?: boolean | undefined }
-  ): void => {
-    const PREVIOUSLY_FOCUSED_ELEMENT = document.activeElement
-    for (const candidate of candidates) {
-      if (candidate === PREVIOUSLY_FOCUSED_ELEMENT) return
-      candidate.focus({ preventScroll })
-      if (document.activeElement !== PREVIOUSLY_FOCUSED_ELEMENT) return
-    }
+  (options: FocusOptions): (candidates: ReadonlyArray<HTMLElement>) => void
+  (candidates: ReadonlyArray<HTMLElement>, options: FocusOptions): void
+} = dual(2, (candidates: ReadonlyArray<HTMLElement>, { preventScroll = false }: FocusOptions): void => {
+  const PREVIOUSLY_FOCUSED_ELEMENT = document.activeElement
+  for (const candidate of candidates) {
+    if (candidate === PREVIOUSLY_FOCUSED_ELEMENT) return
+    candidate.focus({ preventScroll })
+    if (document.activeElement !== PREVIOUSLY_FOCUSED_ELEMENT) return
   }
-)
+})
 
 /** The list from `startIndex` on, then what came before it: upstream's `wrapArray`, for 0 <= startIndex <= length. */
 const wrapArray: {
@@ -87,10 +83,12 @@ const wrapArray: {
   return A.appendAll(A.drop(array, startIndex), A.take(array, startIndex))
 })
 
+type DirectionOptions = { readonly dir?: Direction | undefined }
+
 const getDirectionAwareKey: {
-  (options: { dir?: Direction | undefined }): (key: string) => string
-  (key: string, options: { dir?: Direction | undefined }): string
-} = dual(2, (key: string, { dir }: { dir?: Direction | undefined }): string => {
+  (options: DirectionOptions): (key: string) => string
+  (key: string, options: DirectionOptions): string
+} = dual(2, (key: string, { dir }: DirectionOptions): string => {
   if (dir !== "rtl") return key
   return key === "ArrowLeft" ? "ArrowRight" : key === "ArrowRight" ? "ArrowLeft" : key
 })

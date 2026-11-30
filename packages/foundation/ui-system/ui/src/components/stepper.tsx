@@ -94,29 +94,24 @@ const MAP_KEY_TO_FOCUS_INTENT: Record<string, FocusIntent> = {
   End: "last"
 }
 
+type DirectionOptions = { readonly dir?: Direction | undefined }
+
 const getDirectionAwareKey: {
-  (options: { dir?: Direction | undefined }): (key: string) => string
-  (key: string, options: { dir?: Direction | undefined }): string
-} = dual(2, (key: string, { dir }: { dir?: Direction | undefined }): string => {
+  (options: DirectionOptions): (key: string) => string
+  (key: string, options: DirectionOptions): string
+} = dual(2, (key: string, { dir }: DirectionOptions): string => {
   if (dir !== "rtl") return key
   return key === "ArrowLeft" ? "ArrowRight" : key === "ArrowRight" ? "ArrowLeft" : key
 })
 
+type FocusIntentOptions = { readonly dir?: Direction | undefined; readonly orientation?: Orientation | undefined }
+
 const getFocusIntent: {
-  (options: {
-    dir?: Direction | undefined
-    orientation?: Orientation | undefined
-  }): (event: React.KeyboardEvent<TriggerElement>) => FocusIntent | undefined
-  (
-    event: React.KeyboardEvent<TriggerElement>,
-    options: { dir?: Direction | undefined; orientation?: Orientation | undefined }
-  ): FocusIntent | undefined
+  (options: FocusIntentOptions): (event: React.KeyboardEvent<TriggerElement>) => FocusIntent | undefined
+  (event: React.KeyboardEvent<TriggerElement>, options: FocusIntentOptions): FocusIntent | undefined
 } = dual(
   2,
-  (
-    event: React.KeyboardEvent<TriggerElement>,
-    { dir, orientation }: { dir?: Direction | undefined; orientation?: Orientation | undefined }
-  ): FocusIntent | undefined => {
+  (event: React.KeyboardEvent<TriggerElement>, { dir, orientation }: FocusIntentOptions): FocusIntent | undefined => {
     const key = getDirectionAwareKey(event.key, { dir })
     if (orientation === "horizontal" && ["ArrowUp", "ArrowDown"].includes(key)) return undefined
     if (orientation === "vertical" && ["ArrowLeft", "ArrowRight"].includes(key)) return undefined
@@ -124,23 +119,19 @@ const getFocusIntent: {
   }
 )
 
+type FocusOptions = { readonly preventScroll?: boolean | undefined }
+
 const focusFirst: {
-  (options: { preventScroll?: boolean | undefined }): (candidates: ReadonlyArray<HTMLElement>) => void
-  (candidates: ReadonlyArray<HTMLElement>, options: { preventScroll?: boolean | undefined }): void
-} = dual(
-  2,
-  (
-    candidates: ReadonlyArray<HTMLElement>,
-    { preventScroll = false }: { preventScroll?: boolean | undefined }
-  ): void => {
-    const PREVIOUSLY_FOCUSED_ELEMENT = document.activeElement
-    for (const candidate of candidates) {
-      if (candidate === PREVIOUSLY_FOCUSED_ELEMENT) return
-      candidate.focus({ preventScroll })
-      if (document.activeElement !== PREVIOUSLY_FOCUSED_ELEMENT) return
-    }
+  (options: FocusOptions): (candidates: ReadonlyArray<HTMLElement>) => void
+  (candidates: ReadonlyArray<HTMLElement>, options: FocusOptions): void
+} = dual(2, (candidates: ReadonlyArray<HTMLElement>, { preventScroll = false }: FocusOptions): void => {
+  const PREVIOUSLY_FOCUSED_ELEMENT = document.activeElement
+  for (const candidate of candidates) {
+    if (candidate === PREVIOUSLY_FOCUSED_ELEMENT) return
+    candidate.focus({ preventScroll })
+    if (document.activeElement !== PREVIOUSLY_FOCUSED_ELEMENT) return
   }
-)
+})
 
 const wrapArray: {
   (startIndex: number): <T>(array: T[]) => T[]
@@ -166,19 +157,21 @@ function byPosition<T extends { readonly element: HTMLElement }>(entries: Iterab
   return A.sort(entries, byDocumentPosition)
 }
 
+type DataStateOptions = { readonly variant?: "item" | "separator" | undefined }
+
 const getDataState: {
   (
     value: string | undefined,
     itemValue: string,
     stepState: StepState | undefined,
-    options: { variant?: "item" | "separator" | undefined }
+    options: DataStateOptions
   ): (steps: ReadonlyArray<StepState>) => DataState
   (
     steps: ReadonlyArray<StepState>,
     value: string | undefined,
     itemValue: string,
     stepState: StepState | undefined,
-    options: { variant?: "item" | "separator" | undefined }
+    options: DataStateOptions
   ): DataState
 } = dual(
   5,
@@ -187,7 +180,7 @@ const getDataState: {
     value: string | undefined,
     itemValue: string,
     stepState: StepState | undefined,
-    { variant = "item" }: { variant?: "item" | "separator" | undefined }
+    { variant = "item" }: DataStateOptions
   ): DataState => {
     const currentIndex = indexOfStep(steps, itemValue)
 
