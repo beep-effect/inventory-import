@@ -25,6 +25,7 @@
     "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
     "@beep/better-auth": "workspace:*",
     "@beep/d1": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
     "@inventory/access-domain": "workspace:*",
     "@inventory/access-host": "workspace:*",

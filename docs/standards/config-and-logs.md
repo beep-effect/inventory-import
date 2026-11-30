@@ -24,9 +24,19 @@ status: draft
   development. Check: `rg "console\." src/server` finds nothing.
 - **The level and format are settings**: `LOG_LEVEL` and `LOG_FORMAT`, read through `Config.LogLevel` and
   `Config.Literals`, with a comment beside them that lists the valid values (`All`, `Fatal`, `Error`, `Warn`,
-  `Info`, `Debug`, `Trace`, `None`; `pretty`, `json`, `logfmt`, `structured`), in `src/server/Settings.config.ts` and
+  `Info`, `Debug`, `Trace`, `None`; `pretty`, `json`, `logfmt`, `structured`), in `logSettings` of `@beep/observability/Logging` and
   `.dev.vars.example`. Check: `LOG_LEVEL=Debug` shows debug lines and
   `LOG_LEVEL=Warn` hides info lines (the second is a test in `apps/inventory/test/server/Observability.test.ts`).
+- **Both Workers install one logging layer**: `Logging.layer` of `@beep/observability/Logging`, the site's through
+  `src/server/Observability.layer.ts` and the model's as `ModelLogging`. It reads the two settings, installs the
+  console logger of the format and the failure reporter. Check: `apps/model/test/Logging.test.ts` holds that the
+  model's Worker honours `LOG_LEVEL` and `LOG_FORMAT` and reports a defect as one Error line.
+- **Every line logged inside a span carries its trace id and span id**: the fields `trace_id` and `span_id` in
+  `json` and `structured`, two more pairs in `logfmt`, a last part of the message in `pretty`. A line outside a span
+  carries neither. Check: a test for each Worker and one for each format
+  (`packages/foundation/primitive/observability/test/Logging.test.ts`).
+- **A log line stays an event on its span.** `Logger.layer` replaces the whole set of loggers, so a server layer
+  lists `Logger.tracerLogger` or passes `mergeWithExisting: true`. Check: `bun run loggers:check`.
 - **A log names who acted and what failed, never what is secret**: no key, cookie, token or row content beyond ids.
   Check: a server test reads the app's logs through `TestConsole` (the shared harness, `TestFetch`, hands the app the
   test's `Console`) and holds that a refused request's log names who acted and what failed, and holds no secret
@@ -46,6 +56,20 @@ status: draft
   can be dropped without a hook, and the code says so where that matters. Check: the comment sits beside the layer.
 
 ## Traces
+
+- **A span attribute's key comes from the one registry**, `SpanKey` of `@beep/observability/Keys`: OpenTelemetry's
+  name where one exists (`db.*`, `gen_ai.*`, `http.*`, `error.type`), and `import.`, `upload.`, `items.`, `auth.`
+  and `app.` otherwise. A key holds an id, a count, a size or a word from a fixed set, never row content, search
+  text, a name or a secret. Row counts use the five outcome words (`import.rows.ready`, `.needs_a_decision`,
+  `.cannot_import`, `.left_out`, `.already_there`). Check: `SpanAttributes` makes another key a type error (a
+  `@ts-expect-error` in `test/Keys.test.ts` of the package holds it).
+- **A metric label comes from the subset** `MetricLabel`: bounded words only, never an id. Check: the same test
+  holds that every label is a span key and none ends `.id`.
+- **Attributes are written through three helpers**, in the trailing-transform position of `Effect.fn`
+  (`@beep/observability/Span`): `Span.before` for what is known before the work, `Span.after` for what only the
+  answer knows, `Span.outcome` for `app.outcome` (`ok`, `refused`, `defect`, `interrupted`) and `error.type` (a
+  typed failure's name, never its message). `Span.outcome` goes after `Effect.orDie`, so it says what the caller
+  gets. Check: `test/Span.test.ts` of the package reads each ending from a recorded span.
 
 - **A span on every service call and on every sign-in call** (`Effect.fn("Service.method")`). Browser telemetry goes
   through our own origin, never straight to a third party. Check: one request shows its service spans in the log.

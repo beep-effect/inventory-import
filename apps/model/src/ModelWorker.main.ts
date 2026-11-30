@@ -34,7 +34,7 @@ import { modelD1 } from "./Database.layer.ts"
 import { workerOn } from "./Models.host.ts"
 import { modelRetention } from "./Retention.data.ts"
 import { authDatabaseOver, secureCookiesSetting, sessionsOver } from "./SignIn.layer.ts"
-import { ModelTelemetry } from "./Telemetry.layer.ts"
+import { ModelObservability } from "./Telemetry.layer.ts"
 
 /**
  * The bindings the stack gives this Worker beyond its own Durable Objects (`Bindings.rules.ts`), from the one entry the stack
@@ -82,5 +82,5 @@ const SessionsOnWorker = Layer.unwrap(
 export default class ModelWorker extends Cloudflare.Worker<ModelWorker>()(
   "ModelWorker",
   bindingsFromStack({ main: import.meta.url, ...address }),
-  workerOn({ platform: DurableObjects, sessions: SessionsOnWorker, telemetry: ModelTelemetry })
+  workerOn({ platform: DurableObjects, sessions: SessionsOnWorker, telemetry: ModelObservability })
 ) {}

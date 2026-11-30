@@ -299,3 +299,59 @@ Effect.flatMap(currentReference, (reference) =>
   true. Keep the ids the attempt sent (a `Ref` of the confirms it tried; a take-back's id made before anything is read)
   so the guard can name them.
 - The words, the fields and who sees the line are product decisions: ask before adding a new failure line.
+
+## One logging layer for both Workers
+
+Do not build a `Logger.layer` in a Worker: install the shared one. It reads `LOG_LEVEL` and `LOG_FORMAT`, writes the
+trace id and span id on every line logged inside a span, keeps each line as an event on its span, and reports a
+failure as one line (`packages/foundation/primitive/observability/src/Logging.ts`).
+
+```ts
+import * as Logging from "@beep/observability/Logging"
+
+app.pipe(Layer.provideMerge(Logging.layer({ production: true }))) // json unless LOG_FORMAT says otherwise
+```
+
+- `Logger.layer(loggers)` **replaces** the set (`node_modules/effect/src/Logger.ts`, `layer`: it starts from an empty
+  set unless `mergeWithExisting` is true), and Effect's default set holds `Logger.tracerLogger`. A layer that leaves
+  it out stops log lines from being span events. `bun run loggers:check` refuses one outside the browser; list
+  `Logger.tracerLogger` or pass `{ mergeWithExisting: true }`.
+- Effect's console formats print no trace id (`Logger.formatStructured` returns level, fiber, time, message, cause,
+  annotations and spans). Ours are `loggers` of the same module, built with `Logger.make`, which is handed the
+  fiber: the ids are those of `Tracer.ParentSpan` in `fiber.context`.
+- A level is a setting, never a logger: `References.MinimumLogLevel`. `Effect.logDebug` writes nothing at the
+  default, `Info`.
+
+## Attributes on a span
+
+A key comes from the registry and is written through one of three helpers, in the trailing-transform position of
+`Effect.fn`, so no handler is restructured (`@beep/observability/Keys`, `@beep/observability/Span`).
+
+```ts
+import * as Span from "@beep/observability/Span"
+
+export const commit = Effect.fn("Imports.commit")(
+  function* (write: Write): Effect.fn.Return<Confirmed, DraftMoved> {
+    /* ... */
+  },
+  (effect, write) =>
+    effect.pipe(
+      Span.before({ "import.id": write.draft, "import.rows": write.rows.length }), // known before the work
+      Span.after((done) => ({ "import.result": done.kind })), // what only the answer knows
+      Span.outcome((done) => done.kind !== "confirmed") // app.outcome, and error.type on a failure
+    )
+)
+```
+
+- A key outside `SpanKey` is a type error, and so is a value that is no string, finite number or boolean. A new key
+  is added to the registry first: an id, a count, a size or a word from a fixed set. Never row content, search
+  text, a file's name, an error's message, a name or an email.
+- `Span.before` builds its record when the function is called: fine for a count over a plan, not inside a loop over
+  rows.
+- `Span.outcome` writes `ok`, `refused`, `defect` or `interrupted`. **Where it sits decides the word**: after
+  `Effect.orDie` a typed failure reads `defect`, which is what the caller gets; before it, `refused`. Put it last.
+- `error.type` is the failure's name (the last part of a class identifier) or `"defect"`. The span's status stays
+  as Effect sets it: Error for a refusal and for a defect alike, which is why charts filter on `app.outcome`.
+- A metric label comes from `MetricLabel`, the subset of keys with bounded values. An organization, import or
+  member id is on a span and never a label.
+
