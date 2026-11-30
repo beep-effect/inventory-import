@@ -17,14 +17,17 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { Iri } from "./Graph.schema.ts"
-import { ObjectNode, byCodePoint, objectLine, quoted } from "./Graph.schema.ts"
+import { ObjectNode, byCodePoint, quoted } from "./Graph.schema.ts"
 import type { Projection } from "./Project.rules.ts"
 import { term } from "./Project.rules.ts"
 import { $OntologyId } from "./internal/identity.ts"
@@ -50,10 +53,22 @@ export declare namespace WriteRefused {
 }
 
 /** A local name written after a prefix without escaping: a letter or `_`, then letters, digits, `_` and `-`. */
-const isLocalName = (local: string): boolean => /^[A-Za-z_][A-Za-z0-9_-]*$/.test(local)
+const LocalName = S.String.check(S.isPattern(/^[A-Za-z_][A-Za-z0-9_-]*$/)).pipe(
+  $I.annoteSchema("LocalName", { description: "A local name that can be written without escaping" })
+)
 
 /** A prefix Turtle reads before the colon. `_` is not one: `_:x` is a blank node. */
-const isPrefixName = (prefix: string): boolean => /^[A-Za-z][A-Za-z0-9]*$/.test(prefix)
+const PrefixName = S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9]*$/)).pipe(
+  $I.annoteSchema("PrefixName", { description: "A letter followed by letters and digits" })
+)
+
+const HeaderLine = S.String.check(
+  S.makeFilter((line) => !/[\n\r]/.test(line), {
+    identifier: "HeaderLine",
+    title: "Single comment line",
+    description: "The comment must hold neither a line feed nor a carriage return."
+  })
+).pipe($I.annoteSchema("HeaderLine", { description: "One line of a Turtle file header" }))
 
 type Rendering = { readonly text: string; readonly prefix: O.Option<string> }
 
@@ -65,7 +80,7 @@ const renderIri: {
   O.match(
     A.findFirst(
       prefixes,
-      ([, namespace]) => Str.startsWith(namespace)(iri) && isLocalName(Str.slice(namespace.length)(iri))
+      ([, namespace]) => Str.startsWith(namespace)(iri) && S.is(LocalName)(Str.slice(namespace.length)(iri))
     ),
     {
       onNone: () => ({ text: `<${iri}>`, prefix: O.none() }),
@@ -80,7 +95,15 @@ const renderIri: {
 const isNfc = (value: string): boolean => Str.normalize("NFC")(value) === value
 
 /** The one spelling of each boolean the files write; XSD's `1` and `0` are refused, so a value has one text. */
-const booleans: ReadonlyArray<string> = ["true", "false"]
+export const BooleanLexical = LiteralKit(["true", "false"]).pipe(
+  $I.annoteSchema("BooleanLexical", { description: "The two Boolean spellings written as Turtle keywords" })
+)
+/** Runtime type of {@link BooleanLexical}. */
+export type BooleanLexical = typeof BooleanLexical.Type
+/** `BooleanLexical` on the wire. */
+export declare namespace BooleanLexical {
+  export type Encoded = "true" | "false"
+}
 
 /**
  * The shape of the lexical space of `xsd:dateTime` (XML Schema 1.1 part 2, section 3.3.7): a year of four digits or
@@ -88,10 +111,7 @@ const booleans: ReadonlyArray<string> = ["true", "false"]
  * zone. A day alone is none. The day's fit to its month is {@link dayFits}'s, not this pattern's.
  */
 const dateTimeForm =
-  /^-?(?:[1-9][0-9]{3,}|0[0-9]{3})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?|24:00:00(?:\.0+)?)(?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))?$/
-
-/** The year's digits, the month and the day of a text {@link dateTimeForm} accepts. */
-const datePart = /^-?([0-9]{4,})-([0-9]{2})-([0-9]{2})T/
+  /^-?([1-9][0-9]{3,}|0[0-9]{3})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?|24:00:00(?:\.0+)?)(?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))?$/
 
 /** The days of each month of a common year, January first. */
 const monthLengths: ReadonlyArray<number> = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
@@ -113,13 +133,29 @@ const isLeapYear = (digits: string): boolean => {
  */
 const dayFits = (value: string): boolean =>
   O.exists(
-    O.flatMap(Str.match(datePart)(value), (parts) => O.all([A.get(parts, 1), A.get(parts, 2), A.get(parts, 3)])),
+    O.flatMap(Str.match(dateTimeForm)(value), (parts) => O.all([A.get(parts, 1), A.get(parts, 2), A.get(parts, 3)])),
     ([year, month, day]) =>
       O.exists(
         A.get(monthLengths, Number(month) - 1),
         (length) => Number(day) <= length || (month === "02" && Number(day) === 29 && isLeapYear(year))
       )
   )
+
+/** An XML Schema date-time lexical value, with its original time and zone spellings. */
+export const DateTimeLexical = S.String.check(
+  S.isPattern(dateTimeForm),
+  S.makeFilter(dayFits, {
+    identifier: "CalendarDay",
+    title: "Calendar day",
+    description: "The day must fit the month, including February 29 in leap years."
+  })
+).pipe($I.annoteSchema("DateTimeLexical", { description: "The as-written text of an xsd:dateTime literal" }))
+/** Runtime type of {@link DateTimeLexical}. */
+export type DateTimeLexical = typeof DateTimeLexical.Type
+/** `DateTimeLexical` on the wire. */
+export declare namespace DateTimeLexical {
+  export type Encoded = string
+}
 
 /**
  * Why a literal's text is not one its datatype writes, or none when it is. The writer refuses such a literal, and the
@@ -132,10 +168,10 @@ export const misread: {
   (datatype: Iri): (value: string) => O.Option<string>
   (value: string, datatype: Iri): O.Option<string>
 } = dual(2, (value: string, datatype: Iri): O.Option<string> => {
-  if (datatype === term("xsd", "boolean") && !A.contains(booleans, value)) {
+  if (datatype === term("xsd", "boolean") && !S.is(BooleanLexical)(value)) {
     return O.some(`is no boolean the files write: "${value}" is neither true nor false`)
   }
-  if (datatype === term("xsd", "dateTime") && !(dateTimeForm.test(value) && dayFits(value))) {
+  if (datatype === term("xsd", "dateTime") && !S.is(DateTimeLexical)(value)) {
     return O.some(`is no xsd:dateTime: "${value}"`)
   }
   return O.none()
@@ -156,11 +192,11 @@ export const writeTurtle = Effect.fnUntraced(function* (
     R.toEntries(projection.prefixes),
     Order.mapInput(Order.flip(Order.Number), ([, namespace]: readonly [string, Iri]) => namespace.length)
   )
-  const used: Array<string> = []
+  const used = MutableHashSet.empty<string>()
   const iri = (value: Iri): string => {
     const rendered = renderIri(value, prefixes)
     if (O.isSome(rendered.prefix)) {
-      used.push(rendered.prefix.value)
+      MutableHashSet.add(used, rendered.prefix.value)
     }
     return rendered.text
   }
@@ -179,58 +215,62 @@ export const writeTurtle = Effect.fnUntraced(function* (
       },
       text: (words) => `"${quoted(words.value)}"@${words.language}`
     })
-  // A comment ends at a line break, so a header line that held one would be read as statements.
-  for (const line of projection.header) {
-    if (/[\n\r]/.test(line)) {
-      return yield* WriteRefused.make({ reason: "a header line holds a line break" })
-    }
+  if (O.isSome(A.findFirst(projection.header, (line) => !S.is(HeaderLine)(line)))) {
+    return yield* WriteRefused.make({ reason: "a header line holds a line break" })
   }
-  for (const [prefix] of prefixes) {
-    if (!isPrefixName(prefix)) {
-      return yield* WriteRefused.make({
-        reason: `${prefix} is no prefix Turtle reads: a letter, then letters and digits`
-      })
-    }
+  const badPrefix = A.findFirst(prefixes, ([prefix]) => !S.is(PrefixName)(prefix))
+  if (O.isSome(badPrefix)) {
+    const [prefix] = badPrefix.value
+    return yield* WriteRefused.make({
+      reason: `${prefix} is no prefix Turtle reads: a letter, then letters and digits`
+    })
   }
-  const blocks: Array<string> = []
-  for (const section of projection.sections) {
-    for (const triple of section) {
-      if (!A.contains(projection.predicates, triple.predicate)) {
-        return yield* WriteRefused.make({ reason: `${triple.predicate} is not a predicate this file writes` })
-      }
-      if (!ObjectNode.guards.iri(triple.object) && !isNfc(triple.object.value)) {
-        return yield* WriteRefused.make({ reason: `a value of ${triple.subject} is not NFC` })
-      }
-      if (ObjectNode.guards.literal(triple.object)) {
-        const wrong = misread(triple.object.value, triple.object.datatype)
-        if (O.isSome(wrong)) {
-          return yield* WriteRefused.make({ reason: `a value of ${triple.subject} ${wrong.value}` })
+  const sections = yield* Effect.forEach(
+    projection.sections,
+    Effect.fnUntraced(function* (section): Effect.fn.Return<ReadonlyArray<string>, WriteRefused> {
+      const refusal = A.findFirst(section, (triple): O.Option<string> => {
+        if (!A.contains(projection.predicates, triple.predicate)) {
+          return O.some(`${triple.predicate} is not a predicate this file writes`)
         }
+        if (!ObjectNode.guards.iri(triple.object) && !isNfc(triple.object.value)) {
+          return O.some(`a value of ${triple.subject} is not NFC`)
+        }
+        return ObjectNode.guards.literal(triple.object)
+          ? O.map(
+              misread(triple.object.value, triple.object.datatype),
+              (reason) => `a value of ${triple.subject} ${reason}`
+            )
+          : O.none()
+      })
+      if (O.isSome(refusal)) {
+        return yield* WriteRefused.make({ reason: refusal.value })
       }
-    }
-    const subjects = A.sort(A.dedupe(A.map(section, (triple) => triple.subject)), byCodePoint)
-    for (const subject of subjects) {
-      const own = A.filter(section, (triple) => triple.subject === subject)
-      const lines = A.getSomes(
-        A.map(projection.predicates, (predicate) => {
-          const objects = pipe(
-            A.filter(own, (triple) => triple.predicate === predicate),
-            A.map((triple) => triple.object),
-            A.dedupeWith((self, that) => objectLine(self) === objectLine(that)),
-            A.sort(Order.mapInput(byCodePoint, objectLine)),
-            A.map(object)
-          )
-          return A.isReadonlyArrayNonEmpty(objects)
-            ? O.some(`${predicate === type ? "a" : iri(predicate)} ${A.join(objects, " ,\n        ")}`)
-            : O.none()
-        })
-      )
-      blocks.push(`${iri(subject)} ${A.join(lines, " ;\n    ")} .`)
-    }
-  }
+      const subjects = A.sort(A.dedupe(A.map(section, (triple) => triple.subject)), byCodePoint)
+      return A.map(subjects, (subject) => {
+        const own = A.filter(section, (triple) => triple.subject === subject)
+        const lines = A.getSomes(
+          A.map(projection.predicates, (predicate) => {
+            const objects = pipe(
+              A.filter(own, (triple) => triple.predicate === predicate),
+              A.map((triple) => triple.object),
+              A.dedupeWith((self, that) => ObjectNode.objectLine(self) === ObjectNode.objectLine(that)),
+              A.sort(Order.mapInput(byCodePoint, ObjectNode.objectLine)),
+              A.map(object)
+            )
+            return A.isReadonlyArrayNonEmpty(objects)
+              ? O.some(`${predicate === type ? "a" : iri(predicate)} ${A.join(objects, " ,\n        ")}`)
+              : O.none()
+          })
+        )
+        return `${iri(subject)} ${A.join(lines, " ;\n    ")} .`
+      })
+    }),
+    { concurrency: 1 }
+  )
+  const blocks = A.flatten(sections)
   const declared = A.map(
     A.sort(
-      A.filter(R.toEntries(projection.prefixes), ([prefix]) => A.contains(used, prefix)),
+      A.filter(R.toEntries(projection.prefixes), ([prefix]) => MutableHashSet.has(used, prefix)),
       Order.mapInput(byCodePoint, ([prefix]: readonly [string, Iri]) => prefix)
     ),
     ([prefix, namespace]) => `@prefix ${prefix}: <${namespace}> .`

@@ -124,8 +124,8 @@ export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestT
         const begin: RequestTelemetryShape["begin"] = Effect.succeed(off)
         return RequestTelemetry.of({ begin })
       }
-      const begin: RequestTelemetryShape["begin"] = Effect.gen(function* () {
-        const scope = yield* Scope.make("parallel")
+      // What one request's scope holds, built into it: the exporters, DevTools around them, and the flush.
+      const builtIn = Effect.fnUntraced(function* (scope: Scope.Closeable): Effect.fn.Return<RequestScope> {
         const exports = O.isSome(collector)
           ? yield* collector.value(scope)
           : { tracer: Tracer.nativeTracer, context: Context.empty() }
@@ -161,6 +161,13 @@ export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestT
           })
         }
       })
+      // The scope is opened by hand, since it outlives the request's fiber (`done` closes it under `waitUntil`). So a
+      // build that fails, dies or is interrupted closes it here: nobody else holds it yet.
+      const begin: RequestTelemetryShape["begin"] = Effect.uninterruptibleMask((restore) =>
+        Effect.flatMap(Scope.make("parallel"), (scope) =>
+          restore(builtIn(scope)).pipe(Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))))
+        )
+      )
       return RequestTelemetry.of({ begin })
     })
   )

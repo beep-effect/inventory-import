@@ -51,8 +51,8 @@ const takeBackWitness = Story.make(Catalog, { layer: CatalogHandlersAnyone })(
     })
   ),
   Story.then(life, ImportConfirmed.Event.make({ change: 1, plan, by, ...counts })),
-  Story.when(MarkItemsWritten.Command.make({ importId, plan })),
-  Story.then(life, ItemsWritten.Event.make({ plan })),
+  Story.when(MarkItemsWritten.Command.make({ importId, plan, created: 1, updated: 0, skipped: [] })),
+  Story.then(life, ItemsWritten.Event.make({ plan, created: 1, updated: 0, skipped: [] })),
   Story.when(TakeBackImport.Command.make({ importId, seen: 1, kept: 0, keptReplaced: 0 })),
   Story.then(life, ImportTakenBack.Event.make({ change: 2, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by }))
 )

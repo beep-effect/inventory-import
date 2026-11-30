@@ -37,6 +37,7 @@ import {
   handWrittenAttributes,
   isBrowserCode,
   levelFor,
+  openScopes,
   replacedLoggers,
   squashes,
   strayMetrics,
@@ -370,5 +371,37 @@ export const e = Metric.value(a)
     expect(stray({ file: "packages/catalog/host/src/Upload.metrics.ts", source })).toEqual([10])
     expect(stray({ file: "packages/foundation/primitive/observability/src/Meter.rules.ts", source })).toEqual([8, 9])
     expect(stray({ file: "packages/catalog/host/test/a.test.ts", source })).toEqual([])
+  })
+})
+
+/** The lines the scopes law refuses in one file. */
+const open = (input: { readonly file: string; readonly source: string }) => readListed(input, openScopes).found
+
+describe("laws scopes", () => {
+  const unguarded = `${header}import * as Effect from "effect/Effect"
+import * as Scope from "effect/Scope"
+export const a = Effect.gen(function* () {
+  const scope = yield* Scope.make()
+  yield* Scope.close(scope, Exit.void)
+})
+`
+  const guarded = `${header}import * as Effect from "effect/Effect"
+import * as Scope from "effect/Scope"
+export const a = Effect.flatMap(Scope.make(), (scope) =>
+  build(scope).pipe(Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))))
+)
+`
+  const another = `${header}import { Scope } from "./Scope.id.ts"
+export const a = Scope.make({ org: "org_1", id: "imp_1" })
+`
+
+  it("refuses a scope opened by hand in a file with no guard that closes it", () => {
+    expect(open({ file: "apps/inventory/src/server/a.ts", source: unguarded })).toEqual([9])
+  })
+
+  it("passes a scope its file closes on failure, a Scope that is not Effect's, and a test", () => {
+    expect(open({ file: "apps/inventory/src/server/a.ts", source: guarded })).toEqual([])
+    expect(open({ file: "packages/catalog/host/src/a.ts", source: another })).toEqual([])
+    expect(open({ file: "apps/inventory/test/a.test.ts", source: unguarded })).toEqual([])
   })
 })

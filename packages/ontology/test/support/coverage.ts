@@ -13,11 +13,15 @@ import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { Vocabulary } from "@beep/vocabulary/Model"
 
 import report from "../../../../explorations/erp-ontology/research/18-party-slice-terms.md?raw"
+import { $OntologyId } from "../../src/internal/identity.ts"
+
+const $I = $OntologyId.create("Coverage")
 
 /** Report 18 as committed, the text the coverage is read from. */
 export const coverageReport: string = report
@@ -51,7 +55,23 @@ const parts: ReadonlyArray<readonly [part: string, type: string, field: string]>
 ]
 
 /** One row of the table: its Sutton types, its field cell, the fields it names and its "Placed as" cell. */
-type Row = readonly [types: ReadonlyArray<string>, field: string, fields: ReadonlyArray<string>, placedAs: string]
+const Row = S.Tuple([
+  S.Array(S.String.annotateKey({ description: "One Sutton type named in the first cell" })).annotateKey({
+    description: "The Sutton types"
+  }),
+  S.String.annotateKey({ description: "The original field cell" }),
+  S.Array(S.String.annotateKey({ description: "One field named in the second cell" })).annotateKey({
+    description: "The fields named in the row"
+  }),
+  S.String.annotateKey({ description: "The original placement cell" })
+]).pipe($I.annoteSchema("Row", { description: "One parsed row of the coverage table" }))
+type Row = typeof Row.Type
+
+const Cells = S.Tuple([
+  S.String.annotateKey({ description: "The Sutton type cell" }),
+  S.String.annotateKey({ description: "The field cell" }),
+  S.String.annotateKey({ description: "The placement cell" })
+]).pipe($I.annoteSchema("Cells", { description: "The three cells of a coverage table row" }))
 
 /** The names a cell gives in backticks, in order. */
 const namesIn = (cell: string): ReadonlyArray<string> =>
@@ -80,11 +100,11 @@ export const coverageRows = (text: string): ReadonlyArray<Row> =>
     A.filter(sectionLines(text), (line) => Str.startsWith("| `")(line)),
     (line: string) => {
       const cells = Str.split(Str.slice(2, -2)(line), " | ")
-      return O.match(O.all([A.get(cells, 0), A.get(cells, 1), A.get(cells, 2)]), {
-        onNone: () => [],
-        onSome: ([types, field, placedAs]) =>
-          A.length(cells) === 3 ? [[namesIn(types), field, namesIn(field), placedAs] as const] : []
-      })
+      return A.fromOption(
+        O.map(S.decodeUnknownOption(Cells, { onExcessProperty: "error" })(cells), ([types, field, placedAs]) =>
+          Row.make([namesIn(types), field, namesIn(field), placedAs])
+        )
+      )
     }
   )
 
