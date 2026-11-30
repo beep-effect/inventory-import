@@ -71,7 +71,7 @@ export const catalogStoresOn = <E, R>(database: Layer.Layer<D1 | SqlClient.SqlCl
 /**
  * The catalog's two Apis as the Worker serves them: the member's (the acts a page may send, `ImportStatus`,
  * `ImportActs` and the three reads) at `/catalog/member` and the server's (`StageImport`, `ConfirmImport`,
- * `TakeBackImport`, `RemoveImport`, `RecordSuggestion`) at `/catalog/server`. Resolved once, when the Worker starts.
+ * `MarkItemsWritten`, `TakeBackImport`, `RemoveImport`, `RecordSuggestion`) at `/catalog/server`. Resolved once at startup.
  */
 export const catalogServed = Effect.gen(function* () {
   const member = yield* CatalogMemberApi

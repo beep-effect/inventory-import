@@ -67,7 +67,7 @@ export class CountsDoNotAddUp extends Domain.Rejection(
  *
  * `seen`: the screen has received every change up to this number, its own acts' included. `planAt`: the handler
  * built the plan from rows written up to this number. `shown` and `plan`: what every row becomes, as one digest, as
- * the screen had it and as the plan has it. `created`, `updated`, `already` and `notImported` are the four outcomes,
+ * the screen had it and as the plan has it. `planId` names the staged plan. `created`, `updated`, `already` and `notImported` are the four outcomes,
  * and add up to the rows in the file.
  *
  * @category commands
@@ -78,6 +78,7 @@ export class Command extends Domain.Command(
   {
     middleware: [Session],
     input: {
+      planId: S.String.annotateKey({ description: "The command id under which the confirm plan was staged" }),
       importId: ImportKey,
       seen: Change,
       planAt: Change,
@@ -135,6 +136,7 @@ export const decide: {
     return [
       ImportConfirmed.Event.make({
         change: s.changes + 1,
+        plan: cmd.planId,
         created: cmd.created,
         updated: cmd.updated,
         already: cmd.already,
