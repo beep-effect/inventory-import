@@ -141,6 +141,7 @@
     "./StatusPill": "./src/StatusPill.component.tsx",
     "./TableSearch": "./src/TableSearch.component.tsx",
     "./TextWidth": "./src/TextWidth.ts",
+    "./Views": "./src/Views.component.tsx",
     "./Theme": "./src/Theme.tsx",
     "./theme.css": "./src/theme.css",
     "./utilities.css": "./src/utilities.css",

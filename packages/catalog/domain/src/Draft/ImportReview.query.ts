@@ -69,14 +69,22 @@ import { DraftPlace } from "./values/DraftPlace.value.ts"
  */
 export class ReviewProgress extends S.Opaque<ReviewProgress, { readonly brand: unique symbol }>()(
   S.Struct({
-    needsAtStart: S.Int.pipe(S.annotateKey({ description: "Rows that needed the person when the file was staged" })),
-    needs: S.Int.pipe(S.annotateKey({ description: "Rows that still need the person: decision and cannot together" })),
-    decision: S.Int.pipe(S.annotateKey({ description: "Rows that wait for a proposal or a choice: Needs a decision" })),
-    cannot: S.Int.pipe(S.annotateKey({ description: "Rows that wait for a typed value: Cannot import" })),
-    ready: S.Int.pipe(S.annotateKey({ description: "Rows a confirm would write now" })),
-    fixedRows: S.Int.pipe(S.annotateKey({ description: "Rows with a value a form-only rule changed, still in force" })),
-    fixedCells: S.Int.pipe(S.annotateKey({ description: "Values a form-only rule changed, still in force" })),
-    rows: S.Int.pipe(S.annotateKey({ description: "Record rows in the file: every row but blank and total rows" }))
+    needsAtStart: S.Natural.pipe(
+      S.annotateKey({ description: "Rows that needed the person when the file was staged" })
+    ),
+    needs: S.Natural.pipe(
+      S.annotateKey({ description: "Rows that still need the person: decision and cannot together" })
+    ),
+    decision: S.Natural.pipe(
+      S.annotateKey({ description: "Rows that wait for a proposal or a choice: Needs a decision" })
+    ),
+    cannot: S.Natural.pipe(S.annotateKey({ description: "Rows that wait for a typed value: Cannot import" })),
+    ready: S.Natural.pipe(S.annotateKey({ description: "Rows a confirm would write now" })),
+    fixedRows: S.Natural.pipe(
+      S.annotateKey({ description: "Rows with a value a form-only rule changed, still in force" })
+    ),
+    fixedCells: S.Natural.pipe(S.annotateKey({ description: "Values a form-only rule changed, still in force" })),
+    rows: S.Natural.pipe(S.annotateKey({ description: "Record rows in the file: every row but blank and total rows" }))
   }).annotate({ description: "How far the review is: rows that needed the person at first, and now" })
 ) {}
 /**

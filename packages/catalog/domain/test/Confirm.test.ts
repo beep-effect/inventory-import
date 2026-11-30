@@ -131,13 +131,12 @@ describe("a confirm a store can be handed", () => {
 // list: a write with an id missing would leave a ready row out without a word.
 describe("a confirm as it is written", () => {
   it.prop(
-    "is a write only with one id for each row its plan creates, and then none is left unpaired",
+    "is a write only with one id for each row its plan creates",
     [ConfirmWrite, ConfirmPlan, S.Array(ItemId)],
     ([rest, plan, itemIds]) => {
       const creates = A.filter(plan.rows, PlannedRow.guards.ready)
       const accepted = S.is(ConfirmWrite)({ ...rest, plan, itemIds })
       expect(accepted).toBe(itemIds.length === creates.length)
-      if (accepted) expect(A.zip(creates, itemIds).length).toBe(creates.length)
     }
   )
 })

@@ -51,7 +51,9 @@ only where it means something.
 - **AI output is a proposal.** It lands as Draft or Needs a decision, shows its reason, and the person confirms it.
   Show what the model did as past-tense lines ("Mapped 12 columns", "Flagged 3 rows").
 - Every async view has four states: loading (skeleton), empty (what to do next), error (what happened and what to
-  try), and data. Skeletons in the real boxes are in `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`).
+  try), and data. Skeletons in the real boxes are in `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`),
+  but for the page header's (`PageHeaderSkeleton`, beside its parts in `@inventory/ui/PageHeader`) and the saved views'
+  (`ViewsSkeleton`, beside `Views` in `@inventory/ui/Views`).
 - **Codes in `font-mono`**: a record's code, a SKU, a part number, a barcode, a lot or serial, a document number,
   anything a person compares character by character, wherever a table or card shows it. In `ReviewRegion` that is
   `code: true` on the column; elsewhere wrap the value in `Code`. Names, descriptions, quantities and money stay in the text face.
@@ -62,8 +64,9 @@ only where it means something.
 - **The shell names the job**: `AppShell` `title` (in `App.component.tsx` and `Workspace.component.tsx`) and `<title>` in `index.html`.
   **The `h1` is the job** ("Review records"); the file name, row count and duplicate
   rule go in the grey line under it.
-- **Title row**: `PageHeader` (`flex flex-wrap justify-between gap-4`, title block `min-w-0 flex-1 basis-60`, actions
-  `flex flex-wrap gap-2`).
+- **Title row**: `PageHeader`, a flat compound (`flex flex-wrap justify-between gap-4`): `PageHeaderContent` (the
+  title block, `min-w-0 flex-1 basis-60`) holds `PageHeaderTitle` and `PageHeaderLine` (`loading` keeps its height),
+  then `PageHeaderActions` (`flex flex-wrap gap-2`).
 - **Decide a layout from the room the page has**, not the window: the atoms `isNarrow` and `contentBelow(px)` from
   `@inventory/ui/ContentWidth` (read with `useAtomValue`) already subtract the sidebar. A `md:` class or
   `useIsMobile()` in a page is wrong on a tablet with the sidebar open.

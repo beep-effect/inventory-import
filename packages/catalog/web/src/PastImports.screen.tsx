@@ -5,13 +5,14 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
-import { answerOf } from "@inventory/client/Api"
+import { answerOf, apiNow, registryOf } from "@inventory/client/Api"
 import { whenShort } from "@inventory/ui/Dates"
 import type { ListColumn } from "@inventory/ui/ListTable"
 import { ListTable } from "@inventory/ui/ListTable"
@@ -100,12 +101,17 @@ const byColumn: ListColumn<PastImport> = {
   facet: true
 }
 
+function ConfirmedDate({ at }: { readonly at: DateTime.Utc }) {
+  const registry = useAtomValue(registryOf)
+  return whenShort(at, apiNow(registry))
+}
+
 const whenColumn: ListColumn<PastImport> = {
   id: "when",
   label: "When",
   width: O.some(132),
   value: O.some((past) => DateTime.formatIso(past.confirmedAt)),
-  cell: O.some((past) => whenShort(past.confirmedAt)),
+  cell: O.some((past) => <ConfirmedDate at={past.confirmedAt} />),
   title: O.some((past) => when(past.confirmedAt)),
   searchable: false
 }

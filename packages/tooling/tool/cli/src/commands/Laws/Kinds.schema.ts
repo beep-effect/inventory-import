@@ -199,6 +199,13 @@ const outside: ReadonlyArray<Layer> = [
 ]
 /** A kind every package may hold but a context's host and web: schemas and functions that ask for no service. */
 const plain: ReadonlyArray<Layer> = [...words, ...outside]
+/**
+ * A slice's web package opens the kinds the app reads of it, and only those: screen, component, atoms, runtime, rules,
+ * data and state (explorations/ideal-architecture, 2026-11-30, a slice's web package opens the kinds the app reads).
+ * Its value, browser, hook, main and form files stay closed. What the review region, the client, the kit and the app's
+ * web folder open is asked at each one's step of goals/ui-grammar.
+ */
+const opensToTheApp: ReadonlyArray<Layer> = ["web"]
 
 /** A block of a model that a file of its own ending holds alone: a view, a query, a policy. */
 const placed: {
@@ -344,7 +351,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
       web: "one machine: State, Message, Intent, initial and update, with the state's own cases, read whole as <Stem>State"
     },
     importedBy: everyone,
-    exportedBy: ["domain"]
+    exportedBy: ["domain", ...opensToTheApp]
   }),
   transition: Kind.make({
     declares: "the rules of a step, each by its name",
@@ -361,7 +368,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares: "functions that ask for no service",
     heldBy: [...plain, "web"],
     importedBy: everyone,
-    exportedBy: words
+    exportedBy: [...words, ...opensToTheApp]
   }),
   aggregate: Kind.make({
     declares: "one Domain.Aggregate",
@@ -491,26 +498,31 @@ export const kinds: Readonly<Record<string, Kind>> = {
   screen: Kind.make({
     declares: "one component, the screen, which places components and reads atoms: no other component, no atom built",
     heldBy: ["web", "app"],
-    importedBy: screens
+    importedBy: screens,
+    exportedBy: opensToTheApp
   }),
   // No atom is built outside an atoms file or a runtime file (2026-11-29, the atoms rule refined after the dry run).
   atoms: Kind.make({
     declares: "atoms, write atoms and functions that answer an atom",
     heldBy: ["web", "client", "review", "app", "library"],
-    importedBy: screens
+    importedBy: screens,
+    exportedBy: opensToTheApp
   }),
   runtime: Kind.make({
     declares:
-      "the context's atom runtime, the factories that make a kit of atoms and the Effects that work through the registry",
+      "the context's atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry",
     heldBy: ["web", "client", "review", "app", "library"],
     elsewhere: {
       client:
-        "the atom runtime every context's is built on, the factories that make a kit of atoms and the Effects that work through the registry",
-      review: "the atom runtime, the factories that make a kit of atoms and the Effects that work through the registry",
-      app: "the atom runtime every context's is built on, the factories that make a kit of atoms and the Effects that work through the registry",
-      library: "the atom runtime, the factories that make a kit of atoms and the Effects that work through the registry"
+        "the atom runtime every context's is built on, the factories that make a kit of atoms and the functions and Effects that work through the registry",
+      review:
+        "the atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry",
+      app: "the atom runtime every context's is built on, the factories that make a kit of atoms and the functions and Effects that work through the registry",
+      library:
+        "the atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry"
     },
-    importedBy: screens
+    importedBy: screens,
+    exportedBy: opensToTheApp
   }),
   // One file is one form, made with `@inventory/form`, so a form is found by its name and its parity test stands
   // beside it (decision 37).
@@ -547,7 +559,8 @@ export const kinds: Readonly<Record<string, Kind>> = {
   data: Kind.make({
     declares: "a table of constants",
     heldBy: ["web", "review", "ontology", "tool", "app", "library"],
-    importedBy: everyone
+    importedBy: everyone,
+    exportedBy: opensToTheApp
   }),
   vocab: Kind.make({
     declares: "a vocabulary, as one registry value",
@@ -566,7 +579,8 @@ export const kinds: Readonly<Record<string, Kind>> = {
     declares:
       "React components that are no screen, a flat compound: each named <Stem> or starting with it, its props <Component>Props",
     heldBy: ["web", "review", "app", "library"],
-    importedBy: everyone
+    importedBy: everyone,
+    exportedBy: opensToTheApp
   }),
   // A driver's is a function Better Auth calls back; a UI layer's holds React hooks only.
   hook: Kind.make({

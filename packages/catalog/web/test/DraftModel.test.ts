@@ -38,7 +38,7 @@ import {
   restoreReviewQueue,
   reviewQueueKey
 } from "../src/internal/reviewActStorage.ts"
-import { queueHistoryPress } from "../src/internal/reviewHistoryAct.ts"
+import { queueHistoryPress, readReviewHistory } from "../src/internal/reviewHistoryAct.ts"
 import { queuePressOnReview } from "../src/internal/reviewPressAct.ts"
 import { sendQueuedReviewAct } from "../src/internal/sendQueuedReviewAct.ts"
 import { modelWorld } from "./support/modelWorld.ts"
@@ -251,9 +251,10 @@ it.effect(
     yield* world.drain
 
     const client = yield* world.memberAs(ana)
-    const page = yield* client.MySteps({ importId }).pipe(Effect.orDie)
-    const selected = yield* Effect.fromOption(A.head(page.entries)).pipe(Effect.orDie)
-    expect(selected).toMatchObject({ step: press.step, inForce: true })
+    const history = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
+    expect(history).toMatchObject({ undo: [{ step: press.step, kind: "row", rows: [press.row] }], redo: [] })
+    const selected = yield* Effect.fromOption(A.head(history.undo)).pipe(Effect.orDie)
+    expect(selected).toMatchObject({ step: press.step, change: 1 })
     const read = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
     const undo = yield* queueHistoryPress({
       client,
@@ -270,9 +271,9 @@ it.effect(
 
     const undone = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
     expect(undone.own).toEqual({})
-    const afterUndo = yield* client.MySteps({ importId }).pipe(Effect.orDie)
-    const offered = yield* Effect.fromOption(A.head(afterUndo.entries)).pipe(Effect.orDie)
-    expect(offered).toMatchObject({ change: 1, redo: true })
+    const afterUndo = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
+    const offered = yield* Effect.fromOption(A.head(afterUndo.redo)).pipe(Effect.orDie)
+    expect(offered).toMatchObject({ change: 1, rows: [press.row] })
     const redo = yield* queueHistoryPress({
       client,
       importId,
@@ -379,8 +380,9 @@ it.effect(
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     yield* sendQueuedReviewAct({ client, act: undo }).pipe(Effect.orDie)
     yield* world.drain
-    const afterUndo = yield* client.MySteps({ importId }).pipe(Effect.orDie)
-    const offered = yield* Effect.fromOption(A.head(afterUndo.entries)).pipe(Effect.orDie)
+    const history = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
+    const offered = yield* Effect.fromOption(A.head(history.redo)).pipe(Effect.orDie)
+    expect(history.redo).toMatchObject([{ step: newer.step, change: 2, kind: "group", rows: ["row-2"] }])
     const undone = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
     const redo = yield* queueHistoryPress({
       client,

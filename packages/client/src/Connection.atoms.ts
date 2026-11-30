@@ -15,7 +15,7 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { apiRuntime } from "./Api.atoms.ts"
-import { failureOf } from "./SayError.rules.ts"
+import { failureOf, statusMayPass } from "./SayError.rules.ts"
 import { browserWindow } from "./Storage.browser.ts"
 
 /** The event the page sends itself when the server has answered a request. */
@@ -26,7 +26,7 @@ const answered = "inventory:server-answered"
  * own failure, and its "too many requests", are no answer.
  */
 export const serverAnswered = (status: number): void => {
-  if (status === 429 || status >= 500) return
+  if (statusMayPass(status)) return
   O.map(browserWindow(), (window) => window.dispatchEvent(new Event(answered)))
 }
 

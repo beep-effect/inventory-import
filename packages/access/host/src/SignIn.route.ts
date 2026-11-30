@@ -14,6 +14,8 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
@@ -98,12 +100,15 @@ export const SignInRoute = BetterAuth.route({
     request: HttpServerRequest.HttpServerRequest,
     publicOrigin
   ): Effect.fn.Return<O.Option<HttpServerResponse.HttpServerResponse>> {
-    const source = RequestSource.make({
+    const encoded: RequestSource.Encoded = {
       method: request.method,
-      fetchSite: O.fromUndefinedOr(request.headers["sec-fetch-site"]),
-      origin: O.fromUndefinedOr(request.headers["origin"]),
+      ...R.getSomes({
+        fetchSite: Headers.get(request.headers, "sec-fetch-site"),
+        origin: Headers.get(request.headers, "origin")
+      }),
       own: [...O.toArray(O.map(HttpServerRequest.toURL(request), (url) => url.origin)), ...O.toArray(publicOrigin)]
-    })
+    }
+    const source = yield* S.decodeEffect(RequestSource)(encoded).pipe(Effect.orDie)
     if (RequestSource.allows(source)) return O.none()
     yield* Effect.logWarning("Refused a sign-in request from another site").pipe(
       Effect.annotateLogs(R.getSomes({ "http.origin": source.origin, "http.sec_fetch_site": source.fetchSite }))

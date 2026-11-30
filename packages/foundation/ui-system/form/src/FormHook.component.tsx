@@ -14,8 +14,7 @@ import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
 // The one exception the atoms lint names (`.oxlintrc.atoms.jsonc`): the fields and the form read TanStack's store here.
@@ -35,21 +34,14 @@ import { Switch } from "@inventory/ui/components/switch"
 import { Textarea } from "@inventory/ui/components/textarea"
 
 import * as Form from "./Form.ts"
+import { errorMessage } from "./internal/errorMessage.ts"
 
 export const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts()
-
-/** An error as a sentence: a refusal's own, or a schema issue's message. */
-const sentence = (error: unknown): O.Option<string> =>
-  P.isString(error)
-    ? O.some(error)
-    : P.hasProperty(error, "message") && P.isString(error.message)
-      ? O.some(error.message)
-      : O.none()
 
 /** The first thing wrong with the box this is drawn in, as TanStack holds it. */
 const useProblem = (): O.Option<string> => {
   const field = useFieldContext<unknown>()
-  return useSelector(field.store, (state) => A.findFirst(state.meta.errors, sentence))
+  return useSelector(field.store, (state) => A.findFirst(state.meta.errors, (error) => errorMessage.sentence(error)))
 }
 
 const invalid = (problem: O.Option<string>) => (O.isSome(problem) ? { "aria-invalid": true as const } : {})
@@ -121,7 +113,7 @@ const openedOn = ({
   readonly put: (form: Form.ErrorsHolder) => void
 }): void => {
   put(form)
-  if (!R.isEmptyRecord(problems.fields)) queueMicrotask(() => focusFirstMarked(form))
+  if (Form.Problems.hasFields(problems)) queueMicrotask(() => focusFirstMarked(form))
 }
 
 /**
@@ -289,12 +281,6 @@ export const SwitchField = (props: { readonly label: string }) => {
   )
 }
 
-const isFormSentence = S.is(Form.FormSentence)
-
-/** An error of the whole form as a sentence: the layer's own, with its reference, or a schema's, with none. */
-const formSentence = (error: unknown): O.Option<Form.FormSentence> =>
-  isFormSentence(error) ? O.some(error) : O.map(sentence(error), Form.plainSentence)
-
 /**
  * What is wrong that no one box holds: a refusal the server gave of the whole form, or a failure, with the reference
  * of one on our side on a line of its own under the sentence, as every alert of the app shows it. Given no `title`,
@@ -303,7 +289,7 @@ const formSentence = (error: unknown): O.Option<Form.FormSentence> =>
  */
 export const FormProblem = (props: { readonly title?: string }) => {
   const form = useFormContext()
-  const said = useSelector(form.store, (state) => A.findFirst(state.errors, formSentence))
+  const said = useSelector(form.store, (state) => A.findFirst(state.errors, errorMessage.formSentence))
   return O.match(said, {
     onNone: () => null,
     onSome: (problem) =>

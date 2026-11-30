@@ -5,11 +5,10 @@
  * @packageDocumentation
  */
 
+import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-
-import { describe, expect, it } from "vitest"
 
 import { throwInTest } from "@beep/test-throw"
 

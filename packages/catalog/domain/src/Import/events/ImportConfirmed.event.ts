@@ -12,6 +12,12 @@ import * as Domain from "@alchemy.run/domain"
 
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
+import {
+  ConfirmPlanHistory,
+  containsPlanBoundary,
+  planToken,
+  unrecordedPlanHistory
+} from "../values/ConfirmPlanHistory.value.ts"
 
 /**
  * The import was confirmed: what became of its rows, as the four outcomes that add up to them.
@@ -78,6 +84,10 @@ export const evolve: {
   ImportState.guards.Open(s)
     ? ImportState.Imported.make({
         organizationId: s.organizationId,
+        planHistory:
+          s.planHistory.accepted === unrecordedPlanHistory || containsPlanBoundary(e.plan)
+            ? s.planHistory
+            : ConfirmPlanHistory.make({ ...s.planHistory, accepted: s.planHistory.accepted + planToken(e.plan) }),
         rows: s.rows,
         confirms: s.confirms + 1,
         matching: s.matching,

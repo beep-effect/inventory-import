@@ -5,6 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -39,18 +40,36 @@ it.prop(
   "belowSize is below's length after every event",
   { acts: S.Array(S.Struct({ undo: S.Boolean, by: S.String, below: S.String })) },
   ({ acts }) => {
-    const states = A.scan(
-      A.map(acts, (act, index) => ({ ...act, change: index + 1 })),
-      untouched,
-      (state: RowState.State, act): RowState.State =>
-        act.undo ? StepUndone.evolve(state, undone(act)) : RowDecided.evolve(state, decided(act))
-    )
-    expect(A.every(states, (state) => !RowState.guards.Decided(state) || state.belowSize === state.below.length)).toBe(
-      true
+    A.reduce(
+      acts,
+      { state: untouched, depth: 0 },
+      (prior: { readonly state: RowState.State; readonly depth: number }, act, index) => {
+        const event = { ...act, change: index + 1 }
+        const depth = act.undo ? Math.max(0, prior.depth - 1) : Math.min(2, prior.depth + 1)
+        const state = act.undo
+          ? StepUndone.evolve(prior.state, undone(event))
+          : RowDecided.evolve(prior.state, decided(event))
+        if (depth > 0) {
+          assertTrue(RowState.guards.Decided(state))
+          expect(state.belowSize).toBe(state.below.length)
+        } else {
+          expect(RowState.guards.Decided(state)).toBe(false)
+        }
+        return { state, depth }
+      }
     )
   },
   { arbitrary: { runs: 1000 } }
 )
+
+it("restores the older decision and the exact length of the text under it", () => {
+  const first = RowDecided.evolve(untouched, decided({ change: 1, by: "ana" }))
+  const second = RowDecided.evolve(first, decided({ change: 2, by: "dana" }))
+  const below = "kept 🧰"
+  const restored = StepUndone.evolve(second, undone({ change: 2, below }))
+  assertTrue(RowState.guards.Decided(restored))
+  expect([restored.change, restored.by, restored.below, restored.belowSize]).toEqual([1, "ana", below, below.length])
+})
 
 it("keeps history at MOST_BELOW and cuts history past it", () => {
   const long = Str.repeat(MOST_BELOW)("x")

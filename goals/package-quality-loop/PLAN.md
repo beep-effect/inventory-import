@@ -41,22 +41,23 @@ depends on. Packages in one wave run at once, at most four at a time. The vendor
 | A | `@beep/repo-cli` (`packages/tooling/tool/cli`) | #242 | 4 | done |
 | B | `@inventory/kernel` | #247 | 4 | done |
 | B | `@inventory/review`, walked once | #258 | 4 | done |
-| C | `@inventory/access-contract` | | | doing |
-| C | `@inventory/catalog-contract` | | | doing |
-| C | `@inventory/usage-contract` | | | todo |
-| C | `@inventory/client` | | | todo |
-| D | `@inventory/access-domain` | | | todo |
-| D | `@inventory/catalog-domain` | | | todo |
-| D | `@inventory/usage-domain` | | | todo |
+| C | `@inventory/access-contract` | #287 | 4 | done |
+| C | `@inventory/catalog-contract` | #311 | 4 | done |
+| C | `@inventory/usage-contract` | #305 | 4 | done |
+| C | `@inventory/client` | #374 | 4 | doing |
+| D | `@inventory/access-domain` | #349 | 4 | done |
+| D | `@inventory/catalog-domain` | | | doing |
+| D | `@inventory/usage-domain` | #352 | 4 | done |
+| D | `@inventory/form` (`packages/foundation/ui-system/form`), not in the table until now | #379 | 4 | doing |
 | D | `@inventory/access-web` | | | todo |
-| D | `@inventory/ontology` | | | todo |
-| E | `@inventory/access-host` | | | todo |
+| D | `@inventory/ontology` | #371 | 4 | done |
+| E | `@inventory/access-host` | #380 | 4 | doing |
 | E | `@inventory/catalog-host` | | | todo |
 | E | `@inventory/catalog-web` | | | todo |
 | F | `@inventory/model-app` (`apps/model`) | | | todo |
 | G | `@beep/infra` | | | todo |
 | H | `@inventory/app` (`apps/inventory`, its `scripts/` included) | | | todo |
-| I | The root's scripts and configs: `alchemy.run.ts`, `vitest.shared.ts`, `vitest.retries.ts`, `turbo.json`, the `tsconfig` files | | | todo |
+| I | The root's scripts and configs: `alchemy.run.ts`, `vitest.shared.ts`, `turbo.json`, the `tsconfig` files | | | todo |
 
 The screen packages, walked in the browser before their pull request is opened (answer 10): `@inventory/ui`,
 `@inventory/review`, `@inventory/access-web`, `@inventory/catalog-web`, `@inventory/app`.
@@ -106,7 +107,7 @@ vocabulary 10, openrouter 8, better-auth 5, d1 2. Each would change what a perso
 verifier's call, not checked one by one); none was changed. Ten of csv's closed on 2026-11-29, when the code they
 were in (the streaming channels and `Csv.decodeSchema`) was deleted, so 76 remain, csv 12. Two more went on the refresh after #222: the machine's state now keeps each cell's text and quotation flag together, and the streaming reader with its cumulative positions is gone; the header-row codec's half of a third stays, its streaming writer's half went. So 74 remain, csv 10, each cited at today's lines.
 
-Wave A's repo-cli (#242) held 25 and wave B 26 (kernel 2, review 24), in the same file.
+Wave A's repo-cli (#242) held 25 and wave B 26 (kernel 2, review 24), in the same file. Waves C and D so far held 58 (access-contract 6, catalog-contract 28, access-domain 9, ontology 15; usage-contract and usage-domain none), each re-cited against `main` after its pull request merged, and each still standing.
 
 ### Decided
 
@@ -137,6 +138,18 @@ None yet.
   17.6), and the patch tests' prover fixtures left out of the clone report.
 - **ui's browser fixture dropped.** The rounds added `packages/foundation/ui-system/ui/test/browser/`, which no check ran; Fallow failed on
   it as dead code, so #202 removed it and kept the vitest tests (ui had no `test` script before).
+- **No local full check from wave C on** (Benjamin, 2026-11-29): a branch is pushed once `check:changed` passes, and
+  CI's full check is the gate. Before that, a full check waited for a slot the orchestrator handed out.
+- **Three sessions more** (Benjamin, via the orchestrator): from wave D the packages are shared among this session and
+  three other sessions, each running the same driver on its own packages, one at a time and only once the packages it
+  depends on have merged. Session A has usage-domain, catalog-domain, catalog-host; B has ontology, catalog-web; C has
+  access-host, model-app, infra. The rows and the held findings stay with this session.
+- **`@inventory/form` was missing from the table.** access-web depends on it; it ran as a wave D package.
+- **The driver stages before it checks.** client's first round was rolled back because the fixer deleted a file
+  without staging the deletion, and `encoded:write` reads paths from the index. The round was recovered from its
+  repair commit, and `check:changed` now runs after `git add -A`.
+- **A merged branch is not pushed again.** access-domain's re-push after #349 had merged opened #356, which added
+  nothing and was closed; the close step now stops when the branch's pull request has merged.
 - **Screens outside a package's scope.** The ui walks noted things on catalog screens (the result names one "Not
   imported" part, not the five outcomes; "Clear the search" in the empty Items table drops focus). They are left for
   wave E (catalog-web).

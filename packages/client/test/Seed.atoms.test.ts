@@ -24,7 +24,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import type { Scope } from "effect/Scope"
+import type * as Scope from "effect/Scope"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -76,7 +76,9 @@ interface World {
   /** The requests that reached the server. */
   readonly starts: () => number
 }
-const world = Effect.fnUntraced(function* (overrides: Partial<typeof worldStart>): Effect.fn.Return<World> {
+const world = Effect.fnUntraced(function* (
+  overrides: Partial<typeof worldStart>
+): Effect.fn.Return<World, never, Scope.Scope> {
   const { takes, idle, holdsRuntime } = { ...worldStart, ...overrides }
   let reads = 0
   let starts = 0
@@ -97,8 +99,11 @@ const world = Effect.fnUntraced(function* (overrides: Partial<typeof worldStart>
   // runtime for the test, so the runtime is swept with the rest, as `registryOnTestClock` would not let it be.
   const registry = holdsRuntime
     ? yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.some(idle) })
-    : yield* Effect.map(onTestClock(layer), (api) =>
-        AtomRegistry.make({ initialValues: [provideApi(api)], defaultIdleTTL: idle })
+    : yield* Effect.flatMap(onTestClock(layer), (api) =>
+        Effect.acquireRelease(
+          Effect.sync(() => AtomRegistry.make({ initialValues: [provideApi(api)], defaultIdleTTL: idle })),
+          (registry) => Effect.sync(() => registry.dispose())
+        )
       )
   const seen = (atom: Query<string, never>) => registry.get(atom).pipe(AsyncResult.value, assertedValue)
   return { registry, layer, rows, forever, seen, reads: () => reads, starts: () => starts }
@@ -107,7 +112,7 @@ const world = Effect.fnUntraced(function* (overrides: Partial<typeof worldStart>
 describe("a read the screen gives its answer", () => {
   it.effect(
     "shows the given answer with no request, and asks the server on the next refresh",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
       t.registry.set(t.rows, "the staged view")
       t.registry.mount(t.rows)
@@ -122,7 +127,7 @@ describe("a read the screen gives its answer", () => {
 
   it.effect(
     "kept for the page: a return shows it and does not ask again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       yield* libraryClockFaked
       const t = yield* world({})
       const leave = t.registry.mount(t.forever)
@@ -141,7 +146,7 @@ describe("a read the screen gives its answer", () => {
 
   it.effect(
     "given a while before it is first shown: shown at once, and asked again behind it",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
       // An upload lands while the person is on another page; they open it later.
       t.registry.set(t.rows, "the staged view")
@@ -156,7 +161,7 @@ describe("a read the screen gives its answer", () => {
 
   it.effect(
     "let go: the answer it held and the answer it was given are gone, and the next look asks the server",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
       const leave = t.registry.mount(t.forever)
       yield* pass("50 millis")
@@ -176,7 +181,7 @@ describe("a read the screen gives its answer", () => {
 describe("an answer given while the read is being asked again", () => {
   it.effect(
     "shows at once, and the request that was out lands: it is not ended, and the server is asked once more",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
       t.registry.mount(t.rows)
       yield* pass("50 millis")
@@ -198,7 +203,7 @@ describe("an answer given while the read is being asked again", () => {
 
   it.effect(
     "three saves behind a read that is out: the read is asked once, lands, and is asked once more",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       // The server answers a read when the test says, so nothing here rests on how long anything takes.
       const waiting: Array<() => void> = []
       const t = yield* world({ takes: Effect.callback<void>((resume) => void waiting.push(() => resume(Effect.void))) })
@@ -213,12 +218,19 @@ describe("an answer given while the read is being asked again", () => {
       expect([t.seen(t.rows), t.starts()]).toEqual(["server's rows 1", 1])
       // The read is asked again, and while it is out three saves answer, each putting its own answer in place.
       t.registry.refresh(t.rows)
-      const shown: Array<string | undefined> = []
-      for (const save of ["save 1", "save 2", "save 3"]) {
-        yield* pass("2 millis")
-        t.registry.set(t.rows, save)
-        shown.push(t.seen(t.rows))
-      }
+      const shown = yield* Effect.forEach(
+        ["save 1", "save 2", "save 3"],
+        (save) =>
+          pass("2 millis").pipe(
+            Effect.andThen(
+              Effect.sync(() => {
+                t.registry.set(t.rows, save)
+                return t.seen(t.rows)
+              })
+            )
+          ),
+        { concurrency: 1 }
+      )
       expect(shown).toEqual(["save 1", "save 2", "save 3"])
       yield* settle
       // No save ended the request or started another: one is out, the one asked before the saves.
@@ -234,7 +246,7 @@ describe("an answer given while the read is being asked again", () => {
 
   it.effect(
     "an answer given after the request has landed stays, and nothing more is asked",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
       t.registry.mount(t.rows)
       yield* pass("50 millis")
@@ -246,7 +258,7 @@ describe("an answer given while the read is being asked again", () => {
 
   it.effect(
     "a look without asking: what is held, an answer given and not yet taken, or nothing, and no request",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
       expect(O.isNone(t.rows.peek(t.registry))).toBe(true)
       t.registry.set(t.rows, "the staged view")
@@ -264,7 +276,7 @@ describe("an answer given while the read is being asked again", () => {
 describe("a read let go while a screen still shows it", () => {
   it.effect(
     "asks the server at once, and is asked again by a later refresh: it is not cut off",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({})
       t.registry.mount(t.rows)
       yield* pass("50 millis")
@@ -292,7 +304,7 @@ class GoneServer extends Context.Service<GoneServer, GoneServerShape>()(
 describe("what a read shows besides the answer a screen gave", () => {
   it.effect(
     "a request that fails after an answer was given shows the failure, not the given answer",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       let asked = 0
       const layer = Layer.sync(GoneServer, () => {
         const rows: GoneServerShape["rows"] = Effect.suspend(() =>
@@ -317,7 +329,7 @@ describe("what a read shows besides the answer a screen gave", () => {
 
   it.effect(
     "a request of a read let go that lands late leaves the answer given to the read made since",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       yield* libraryClockFaked
       const t = yield* world({ takes: "200 millis", idle: 400 })
       const leave = t.registry.mount(t.rows)
@@ -325,12 +337,15 @@ describe("what a read shows besides the answer a screen gave", () => {
       t.registry.set(t.rows, "given to the first")
       t.registry.refresh(t.rows)
       yield* pass("20 millis")
+      expect([t.starts(), t.reads()]).toEqual([2, 1])
       leave()
       t.rows.letGo(t.registry)
       // Given to the read made since, which no screen shows: it stays until a screen takes it.
       t.registry.set(t.rows, "given to the second")
       // The first read's request lands late.
+      expect(t.reads()).toBe(1)
       yield* pass("180 millis")
+      expect([t.starts(), t.reads()]).toEqual([2, 2])
       // The library's clock: past the idle sweep (400 ms), which takes whatever nothing holds any more.
       yield* libraryTimePasses("1500 millis")
       expect(t.rows.peek(t.registry)).toEqual(O.some("given to the second"))
@@ -339,7 +354,7 @@ describe("what a read shows besides the answer a screen gave", () => {
 
   it.effect(
     "an ask after a request lands and before its once more is not ended by it",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({ takes: "20 millis" })
       t.registry.mount(t.rows)
       yield* pass("20 millis")
@@ -364,7 +379,7 @@ describe("what a read shows besides the answer a screen gave", () => {
 describe("a read let go after the screen left it", () => {
   it.effect(
     "is not kept again: nothing of it stays in this tab but what lives for the page",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       yield* libraryClockFaked
       const t = yield* world({ holdsRuntime: false })
       const leave = t.registry.mount(t.rows)
@@ -389,7 +404,7 @@ describe("a read let go after the screen left it", () => {
 describe("asking again for an answer no older than a write", () => {
   it.effect(
     "with no request out, the server is asked now",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({ takes: "30 millis" })
       t.registry.mount(t.rows)
       yield* pass("30 millis")
@@ -404,7 +419,7 @@ describe("asking again for an answer no older than a write", () => {
 
   it.effect(
     "a request that started after the write was sent is the answer wanted: nothing more is asked",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({ takes: "30 millis" })
       t.registry.mount(t.rows)
       yield* pass("30 millis")
@@ -421,7 +436,7 @@ describe("asking again for an answer no older than a write", () => {
 
   it.effect(
     "a request that started before the write was sent is left to land, then asked once more",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* world({ takes: "200 millis" })
       t.registry.mount(t.rows)
       yield* pass("200 millis")
@@ -445,7 +460,7 @@ describe("asking again for an answer no older than a write", () => {
 describe("an answer given on two pages at once", () => {
   it.effect(
     "is held by each page's own registry: one page giving its answer never lets the other's go",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       yield* libraryClockFaked
       const t = yield* world({})
       // Another page of the same app, beside the first (a test's second registry, or a second root).
@@ -466,3 +481,20 @@ describe("an answer given on two pages at once", () => {
     })
   )
 })
+
+it.effect(
+  "reclaims request markers when reads are repeatedly let go",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    yield* libraryClockFaked
+    const t = yield* world({})
+    for (const completed of A.range(1, 5)) {
+      const leave = t.registry.mount(t.rows)
+      yield* pass("10 millis")
+      expect(t.reads()).toBe(completed)
+      leave()
+      t.rows.letGo(t.registry)
+      yield* libraryTimePasses("200 millis")
+      expect(t.registry.getNodes().size).toBeLessThanOrEqual(5)
+    }
+  })
+)

@@ -18,10 +18,14 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
 /** The browser refused to ask for a lock (an origin without locks, a request aborted): nothing is held. */
-export class LockRefused extends S.TaggedError<LockRefused, { readonly brand: unique symbol }>()("LockRefused", {
-  lock: S.String,
-  reason: S.String
-}) {}
+export class LockRefused extends S.TaggedError<LockRefused, { readonly brand: unique symbol }>()(
+  "LockRefused",
+  {
+    lock: S.String.annotateKey({ description: "The name of the requested lock" }),
+    reason: S.String.annotateKey({ description: "Why the browser refused the lock request" })
+  },
+  { description: "A lock request the browser refused" }
+) {}
 /** `LockRefused` written out. */
 export declare namespace LockRefused {
   export interface Encoded {

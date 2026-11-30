@@ -10,6 +10,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 
 import type { Layer } from "../src/commands/Laws/Kinds.schema.ts"
@@ -133,21 +134,28 @@ describe("the registry of kinds", () => {
       )
     )
     const aRuntime =
-      "the atom runtime, the factories that make a kit of atoms and the Effects that work through the registry"
+      "the atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry"
     expect(said("runtime", "review")).toEqual(O.some(aRuntime))
     expect(said("runtime", "library")).toEqual(O.some(aRuntime))
   })
 
-  // Which kinds a UI layer opens to other packages is Benjamin's, still open (goals/ui-grammar, "Open, Benjamin's"):
-  // the batch leaves every row's exportedBy as it was.
-  it("opens none of the batch's kinds from a UI layer", () => {
-    const ui: ReadonlyArray<Layer> = ["web", "review", "app", "library", "client"]
-    for (const ending of ["component", "value", "browser", "hook", "runtime", "data", "main"]) {
-      expect(O.exists(R.get(kinds, ending), (kind) => A.some(ui, (layer) => A.contains(kind.exportedBy, layer)))).toBe(
-        false
+  // A slice's web package opens the kinds the app reads of it (explorations/ideal-architecture, 2026-11-30); what the
+  // review region, the client, the kit and the app open is still Benjamin's, asked at each one's step.
+  it("opens from a web package the seven kinds the app reads, and nothing from the other UI layers", () => {
+    const opened = A.filter(R.toEntries(kinds), ([, kind]) => A.contains(kind.exportedBy, "web"))
+    expect(
+      A.sort(
+        A.map(opened, ([ending]) => ending),
+        Order.String
       )
-    }
+    ).toEqual(["atoms", "component", "data", "rules", "runtime", "screen", "state"])
+    const others: ReadonlyArray<Layer> = ["review", "app", "library", "client"]
+    expect(
+      A.filter(R.toEntries(kinds), ([, kind]) => A.some(others, (layer) => A.contains(kind.exportedBy, layer)))
+    ).toEqual([])
     expect(O.map(R.get(kinds, "value"), (kind) => kind.exportedBy)).toEqual(O.some(["contract", "domain"]))
+    expect(O.map(R.get(kinds, "rules"), (kind) => kind.exportedBy)).toEqual(O.some(["contract", "domain", "web"]))
+    expect(O.map(R.get(kinds, "state"), (kind) => kind.exportedBy)).toEqual(O.some(["domain", "web"]))
   })
 
   it("gives every kind a layer that holds it and someone who may import it", () => {
