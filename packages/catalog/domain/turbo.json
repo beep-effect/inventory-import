@@ -60,7 +60,8 @@
     // The search of the whole model: the same blocks and the model that joins them, every other block it can come to
     // import, named by its ending (views, queries, projections, streams, policies, sagas, external systems, Apis,
     // middleware, request contexts, rewrites, compactions and the schemas they share), the ports the projections'
-    // Layers write through and their in-memory twins (`Item/ItemRowStore`, `Draft/DraftStore`), the rules `DraftRows`
+    // Layers write through and their in-memory twins (`Item/ItemRowStore`, `Draft/DraftStore`), the port the take-back's
+    // saga reads the items through (`Item/HeldItems`), the rules `DraftRows`
     // reads a match with (`Import/Rematch.rules.ts` and the review's rules it calls), the choices `ImportReview` reads
     // back from the columns for the review it runs (`Draft/ReviewChoices.rules.ts`), the rule of who may read an import (`Import/ImportReader.rules.ts`), its own test, and the lock file
     // that keeps the rules as written. `bun run beep laws model-inputs` walks the relative imports of the model and
@@ -83,6 +84,7 @@
         "src/**/*.model.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Item/HeldItems.port.ts",
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/Draft/ImportBatchStore.port.ts",
         "src/Draft/ImportBatches.rules.ts",
@@ -136,6 +138,7 @@
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Item/HeldItems.port.ts",
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/Draft/ImportBatchStore.port.ts",
         "src/Draft/ImportBatches.rules.ts",
@@ -193,6 +196,7 @@
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Item/HeldItems.port.ts",
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/Draft/ImportBatchStore.port.ts",
         "src/Draft/ImportBatches.rules.ts",

@@ -40,6 +40,7 @@ import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memo
 import type { ConfirmedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { MatchedSince } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { StillBeingTakenBack } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
@@ -363,6 +364,7 @@ describe("ImportStatus, read in process through Session", () => {
       | ConfirmedSince
       | MatchedSince
       | ReviewMovedOn
+      | StillBeingTakenBack
       | PlanBehind
       | NotWhatWasShown
       | CountsDoNotAddUp
@@ -415,6 +417,7 @@ describe("ImportStatus, read in process through Session", () => {
       | ConfirmedSince
       | MatchedSince
       | ReviewMovedOn
+      | StillBeingTakenBack
       | PlanBehind
       | NotWhatWasShown
       | CountsDoNotAddUp

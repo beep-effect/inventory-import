@@ -86,6 +86,8 @@ export const evolve: {
         confirmedAt: e.change,
         confirmedPlan: O.some(e.plan),
         writtenAt: s.writtenAt,
+        tookBackAt: s.tookBackAt,
+        walkedAt: s.walkedAt,
         inForce: s.inForce + e.created,
         replaced: s.replaced + e.updated,
         standing: s.standing + 1,

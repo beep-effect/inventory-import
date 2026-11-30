@@ -15,7 +15,14 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
-import { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, openSeenImport } from "../Import.rejection.ts"
+import {
+  ImportNotFound,
+  NotOpen,
+  NotPermitted,
+  ReviewMovedOn,
+  StillBeingTakenBack,
+  openSeenImport
+} from "../Import.rejection.ts"
 import type * as ImportState from "../Import.state.ts"
 import * as ImportConfirmed from "../events/ImportConfirmed.event.ts"
 import { Digest } from "../values/Digest.value.ts"
@@ -90,7 +97,16 @@ export class Command extends Domain.Command(
       notImported: S.Natural
     },
     events: [ImportConfirmed.Event],
-    rejects: [NotPermitted, ImportNotFound, NotOpen, ReviewMovedOn, PlanBehind, NotWhatWasShown, CountsDoNotAddUp]
+    rejects: [
+      NotPermitted,
+      ImportNotFound,
+      NotOpen,
+      ReviewMovedOn,
+      StillBeingTakenBack,
+      PlanBehind,
+      NotWhatWasShown,
+      CountsDoNotAddUp
+    ]
   },
   { description: "Confirm the import, naming the last change the screen received and what its button said" }
 ) {}
@@ -99,7 +115,13 @@ export class Command extends Domain.Command(
 export type Decided = ReadonlyArray<ImportConfirmed.Event>
 
 /** Refusals returned by `ConfirmImport`. */
-export type Refusal = OpenImportRefusal | CountsDoNotAddUp | NotWhatWasShown | PlanBehind | ReviewMovedOn
+export type Refusal =
+  | OpenImportRefusal
+  | CountsDoNotAddUp
+  | NotWhatWasShown
+  | PlanBehind
+  | ReviewMovedOn
+  | StillBeingTakenBack
 
 /**
  * Confirms an open import whose sender has received every change and whose plan is the one shown, recording one
@@ -109,8 +131,8 @@ export type Refusal = OpenImportRefusal | CountsDoNotAddUp | NotWhatWasShown | P
  *
  * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer; `ImportNotFound`
  * for an import never staged or another organization's; `NotOpen` for an import that is not open;
- * `ReviewMovedOn` when `seen` is not the last change;
- * `PlanBehind` when `planAt` is not; `NotWhatWasShown` when `plan` is not `shown`; `CountsDoNotAddUp` when the
+ * `ReviewMovedOn` when `seen` is not the last change; `StillBeingTakenBack` while the items of its last take-back are
+ * not all back; `PlanBehind` when `planAt` is not; `NotWhatWasShown` when `plan` is not `shown`; `CountsDoNotAddUp` when the
  * outcomes do not add up to the rows, or when what it creates would put more items in force than the file has rows.
  *
  * @category behavior
@@ -126,6 +148,8 @@ export const decide: {
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const { actor, state: s } = yield* openSeenImport(before, cmd)
+    // The items of the last take-back are not all back yet.
+    if (s.tookBackAt !== s.walkedAt) return yield* StillBeingTakenBack.make({})
     if (cmd.planAt !== s.changes) return yield* PlanBehind.make({ last: s.changes })
     if (cmd.plan !== cmd.shown) return yield* NotWhatWasShown.make({})
     if (cmd.created + cmd.updated + cmd.already + cmd.notImported !== s.rows) {

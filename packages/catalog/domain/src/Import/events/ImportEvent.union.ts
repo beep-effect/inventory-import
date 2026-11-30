@@ -16,6 +16,7 @@ import * as ImportRemoved from "./ImportRemoved.event.ts"
 import * as ImportReopened from "./ImportReopened.event.ts"
 import * as ImportStaged from "./ImportStaged.event.ts"
 import * as ImportTakenBack from "./ImportTakenBack.event.ts"
+import * as ItemsTakenBack from "./ItemsTakenBack.event.ts"
 import * as ItemsWritten from "./ItemsWritten.event.ts"
 import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
 
@@ -65,6 +66,7 @@ export const ImportEvent = S.Union([
   ImportConfirmed.Event,
   ItemsWritten.Event,
   ImportTakenBack.Event,
+  ItemsTakenBack.Event,
   ImportReopened.Event,
   ImportRemoved.Event
 ])
@@ -117,7 +119,9 @@ export declare namespace ImportEvent {
         readonly restored: number
         readonly keptReplaced: number
         readonly by: string
+        readonly since?: Change.Encoded
       }
+    | ItemsTakenBack.Event.Encoded
     | { readonly _tag: "ImportReopened"; readonly change: Change.Encoded; readonly by: string }
     | { readonly _tag: "ImportRemoved"; readonly change: Change.Encoded; readonly by: string }
 }
