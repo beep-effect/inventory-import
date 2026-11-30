@@ -22,6 +22,8 @@ import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import { Invariant } from "@inventory/kernel/Invariant"
+
 import type { AppShape, ToolAnswer } from "../src/App.service.ts"
 import { App } from "../src/App.service.ts"
 import type { CommandFailed, ToolUnstarted } from "../src/Cli.errors.ts"
@@ -74,7 +76,8 @@ const ran = Effect.fn("ran")(
       })
     const attach: AppShape["attach"] = () => Effect.succeed(0)
     const started: AppShape["started"] = () => Effect.void
-    const running: AppShape["running"] = () => Effect.die("db migrate starts nothing that keeps running")
+    const running: AppShape["running"] = () =>
+      Effect.die(Invariant.make({ message: "db migrate starts nothing that keeps running" }))
     const exists: AppShape["exists"] = () => Effect.succeed(false)
     const writeErr: AppShape["writeErr"] = (text) =>
       Effect.sync(() => MutableRef.update(written, (before) => `${before}${text}`))
