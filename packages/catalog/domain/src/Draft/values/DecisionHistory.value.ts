@@ -5,6 +5,7 @@
  */
 
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { DecisionStep } from "./DecisionStep.value.ts"
 import { UndoLevel } from "./UndoLevel.value.ts"
@@ -14,9 +15,10 @@ export class DecisionHistory extends S.Opaque<DecisionHistory, { readonly brand:
   S.Struct({
     by: S.String.annotateKey({ description: "The member who made the decision" }),
     entry: DecisionStep,
-    under: S.OptionFromNullOr(UndoLevel).annotateKey({
-      description: "The undo input for the current decision on a row"
-    })
+    under: S.NullOr(UndoLevel).pipe(
+      S.annotateKey({ description: "The undo input for the current decision on a row" }),
+      S.decodeTo(UndoLevel.pipe(S.toType, S.Option), SchemaTransformation.optionFromNullOr())
+    )
   }).annotate({ description: "One decision in the stored review history" })
 ) {}
 

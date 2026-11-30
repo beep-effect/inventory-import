@@ -10,6 +10,7 @@ import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
@@ -27,8 +28,10 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { dateReadings } from "../CellReading.rules.ts"
 import { cellAt, cellValue, filledAt, reviewText } from "../CellRules.rules.ts"
 import { keepSome, matchColumns, totalRowNumbers } from "../Mapping.rules.ts"
-import type { ItemsOfRow, RowItem, RowPart } from "../Review.rules.ts"
+import type { ItemsOfRow } from "../Review.rules.ts"
 import { DateField } from "../values/DateField.value.ts"
+import { RowItem } from "../values/RowItem.value.ts"
+import { RowPart } from "../values/RowPart.value.ts"
 
 export const preferredOf = (vendors: ReadonlyArray<Vendor>): ReadonlyArray<Vendor> =>
   A.filter(vendors, (vendor) => vendor.isPreferred)
@@ -41,14 +44,16 @@ export const ofEachField = <V>(of: (field: Field) => V): Record<Field, V> =>
   R.map(fieldLabels, (_label, field) => of(field))
 
 /** One item of the file before any decision: where it is, and its values by field. */
-export type FileRow = {
-  readonly rowNumber: number
-  readonly part: O.Option<RowPart>
-  readonly id: RowId
-  /** Its position among the file's items. */
-  readonly order: number
-  readonly file: Readonly<Record<Field, string>>
-}
+class FileRowSchema extends S.Opaque<FileRowSchema, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowNumber: S.Finite,
+    part: S.Option(RowPart),
+    id: RowId,
+    order: S.Finite.annotateKey({ description: "The item's position among the file's items." }),
+    file: S.Record(Field, S.String)
+  }).annotate({ identifier: "FileRow", description: "One item read from the file before decisions." })
+) {}
+export type FileRow = FileRowSchema
 
 /** What the review knows about the file before any decision: the items by field, and counts to quote as evidence. */
 export type Context = {
@@ -101,16 +106,20 @@ export const makeContext = (input: {
   const parts = A.flatMap(fileRows, (row) => {
     const file = read(row)
     const found = input.itemsOf({ row, file })
-    const held: ReadonlyArray<RowItem> = A.isReadonlyArrayNonEmpty(found) ? found : [{ part: O.none(), file }]
+    const held: ReadonlyArray<RowItem> = A.isReadonlyArrayNonEmpty(found)
+      ? found
+      : [RowItem.make({ part: O.none(), file }, { disableChecks: true })]
     return A.map(held, (item) => ({ row, item }))
   })
-  const rows = A.map(parts, ({ row, item }, order): FileRow => ({
-    rowNumber: row.rowNumber,
-    part: item.part,
-    id: rowId({ rowNumber: row.rowNumber, part: O.map(item.part, (part) => part.number) }),
-    order,
-    file: item.file
-  }))
+  const rows = A.map(parts, ({ row, item }, order): FileRow =>
+    FileRowSchema.make({
+      rowNumber: row.rowNumber,
+      part: item.part,
+      id: rowId({ rowNumber: row.rowNumber, part: O.map(item.part, (part) => part.number) }),
+      order,
+      file: item.file
+    })
+  )
   // Counted once per field and text, so evidence for 5,000 rows is not 5,000 passes over the file.
   const tallies = R.fromEntries(
     A.map(fields, (field) => [field, A.groupBy(rows, (row) => `v:${row.file[field]}`)] as const)

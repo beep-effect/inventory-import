@@ -140,7 +140,10 @@ const handed = (...batches: ReadonlyArray<ReadonlyArray<ItemRowsInput>>): Effect
       const built = yield* Layer.build(ItemRowsLive.pipe(Layer.provideMerge(itemRowsMemory)))
       const runtime = yield* Layer.build(RuntimeContext.phantom)
       const projection = Context.get(built, ItemRows)
-      for (const batch of batches) yield* projection.handle(batch).pipe(Effect.provideContext(runtime))
+      yield* Effect.forEach(batches, (batch) => projection.handle(batch).pipe(Effect.provideContext(runtime)), {
+        concurrency: 1,
+        discard: true
+      })
       return yield* Ref.get(Context.get(built, ItemRowsMemory).ref)
     })
   )

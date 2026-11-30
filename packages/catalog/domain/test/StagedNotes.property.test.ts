@@ -27,6 +27,7 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
 import { UploadHead, maxNotes } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { maxRowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
+import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { Column } from "@inventory/catalog-domain/Reading/values/Column.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind.value"
@@ -116,7 +117,7 @@ describe("a staged file's notes", () => {
       const formats = tier(counts.format, () => ({ kind: "formatNotShown", level: "info" }), message)
       const read = [...formats, ...layouts, ...warnings]
       const out = stageTable({
-        table: {
+        table: SpreadsheetTable.make({
           ...table,
           fileName: staged.fileName,
           headerRowNumber: staged.headerRowNumber,
@@ -124,15 +125,17 @@ describe("a staged file's notes", () => {
           rows: A.map(staged.rows, (row) =>
             Row.make({
               rowNumber: row.rowNumber,
-              cells: A.map(row.cells, (cell) => ({
-                text: cell.text,
-                type: "text" as const,
-                ...R.getSomes({ shown: cell.shown })
-              }))
+              cells: A.map(row.cells, (cell) =>
+                Cell.make({
+                  text: cell.text,
+                  type: "text",
+                  ...R.getSomes({ shown: cell.shown })
+                })
+              )
             })
           ),
           notes: read
-        }
+        })
       })
 
       expect(S.is(StagedTable)(out)).toBe(true)

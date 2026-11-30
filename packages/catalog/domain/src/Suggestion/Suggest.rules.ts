@@ -12,7 +12,11 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+import * as Tuple from "effect/Tuple"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -24,10 +28,9 @@ import {
   suggestionFits
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SuggestionBy, SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import type { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
-import { categories } from "@inventory/catalog-contract/values/Category.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
+import { Category, categories } from "@inventory/catalog-contract/values/Category.value"
+import { Field, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 
 import { isCategory } from "../Review/CellReading.rules.ts"
 import { cellValue, filledAt, isBlank, nameFromDescription, wordsIn } from "../Review/CellRules.rules.ts"
@@ -65,13 +68,51 @@ const open: {
   )
 )
 
+/** The questions and allowed categories sent to the suggestion model. */
+export class SuggestDigest extends S.Opaque<SuggestDigest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowsWithoutName: S.Array(S.Struct({ rowNumber: S.Int, sku: S.String, description: S.String, category: S.String })),
+    rowsWithoutCategory: S.Array(
+      S.Struct({ rowNumber: S.Int, written: S.String, name: S.String, description: S.String })
+    ),
+    categories: S.Array(Category),
+    fieldsWithoutColumn: S.Array(S.Struct({ field: Field, label: S.String })),
+    unusedHeadings: S.Array(S.Struct({ heading: S.String, filled: S.Natural, examples: S.Array(S.String) }))
+  }).annotate({ identifier: "SuggestDigest", description: "Open questions about one import, sent to the model." })
+) {}
+
+/** The digest sent in the model prompt. */
+export declare namespace SuggestDigest {
+  export interface Encoded {
+    readonly rowsWithoutName: ReadonlyArray<{
+      readonly rowNumber: number
+      readonly sku: string
+      readonly description: string
+      readonly category: string
+    }>
+    readonly rowsWithoutCategory: ReadonlyArray<{
+      readonly rowNumber: number
+      readonly written: string
+      readonly name: string
+      readonly description: string
+    }>
+    readonly categories: ReadonlyArray<Category.Encoded>
+    readonly fieldsWithoutColumn: ReadonlyArray<{ readonly field: Field.Encoded; readonly label: string }>
+    readonly unusedHeadings: ReadonlyArray<{
+      readonly heading: string
+      readonly filled: number
+      readonly examples: ReadonlyArray<string>
+    }>
+  }
+}
+
 /**
  * What a model is sent instead of the file: the few rows it must answer for, each with only the cells that bear on
  * the answer, the list a category must come from, and the fields and headings left without a match. Rows that
  * already have a suggestion, are left out or are settled are not in it, so asking twice asks nothing twice. A row
  * with no name and no description is not in it either: there is nothing to suggest a name from.
  */
-export const digest = (source: SuggestSource) => {
+export const digest = (source: SuggestSource): SuggestDigest => {
   const rows = source.review.rows
   const nameless = A.filter(
     rows,
@@ -84,7 +125,7 @@ export const digest = (source: SuggestSource) => {
       O.isNone(matchedColumn(match))
       && !A.some(source.suggestions, (s) => Suggestion.guards.column(s) && s.field === match.field)
   )
-  return {
+  return SuggestDigest.make({
     rowsWithoutName: A.map(A.take(nameless, suggestCap), (row) => ({
       rowNumber: row.rowNumber,
       sku: Str.slice(0, 40)(cellValue(row.file.sku)),
@@ -111,10 +152,8 @@ export const digest = (source: SuggestSource) => {
             3
           )
         }))
-  }
+  })
 }
-/** What `digest` returns: what a model is sent about one import. */
-export type SuggestDigest = ReturnType<typeof digest>
 
 /** How many questions a digest holds: with none, nobody is asked. */
 export const questions = (input: SuggestDigest): number =>
@@ -141,7 +180,59 @@ export const answerByRules = (input: SuggestDigest): SuggestAnswer =>
   )
 
 /** One answer the guard turned down, and why, in a sentence. */
-export type Refused = { readonly what: string; readonly why: string }
+export class Refused extends S.Opaque<Refused, { readonly brand: unique symbol }>()(
+  S.Struct({ what: S.String, why: S.String }).annotate({
+    identifier: "Refused",
+    description: "A model suggestion the guard turned down, and why."
+  })
+) {}
+/** A refusal on the wire. */
+export declare namespace Refused {
+  export interface Encoded {
+    readonly what: string
+    readonly why: string
+  }
+}
+
+class ProposedName extends S.Opaque<ProposedName, { readonly brand: unique symbol }>()(
+  S.Struct(Struct.omit(Suggestion.cases.name.fields, ["id"])).annotate({
+    identifier: "ProposedName",
+    description: "A name suggestion before a storage identity is assigned."
+  })
+) {}
+
+class ProposedCategory extends S.Opaque<ProposedCategory, { readonly brand: unique symbol }>()(
+  S.Struct(Struct.omit(Suggestion.cases.category.fields, ["id"])).annotate({
+    identifier: "ProposedCategory",
+    description: "A category suggestion before a storage identity is assigned."
+  })
+) {}
+
+class ProposedColumn extends S.Opaque<ProposedColumn, { readonly brand: unique symbol }>()(
+  S.Struct(Struct.omit(Suggestion.cases.column.fields, ["id"])).annotate({
+    identifier: "ProposedColumn",
+    description: "A column suggestion before a storage identity is assigned."
+  })
+) {}
+
+/** A checked suggestion before it receives its storage identity. */
+export const ProposedSuggestion = SuggestionKind.mapMembers(() =>
+  Tuple.make(ProposedName, ProposedCategory, ProposedColumn)
+).pipe(
+  S.annotate({ identifier: "ProposedSuggestion", description: "A checked suggestion before storage." }),
+  S.toTaggedUnion("kind")
+)
+/** A checked suggestion before storage, by kind. */
+export type ProposedSuggestion = typeof ProposedSuggestion.Type
+/** A checked suggestion encoded without a storage identity. */
+export declare namespace ProposedSuggestion {
+  export type Encoded =
+    | Omit<Suggestion.Name.Encoded, "id">
+    | Omit<Suggestion.Category.Encoded, "id">
+    | Omit<Suggestion.Column.Encoded, "id">
+}
+
+const readSuggestedName = S.decodeResult(S.String.check(S.isMinLength(1), S.isMaxLength(maxNameLength)))
 
 /**
  * Checks every answer before it is stored, and keeps only what the file supports: a name for a row that was asked
@@ -157,49 +248,54 @@ export const guard = (input: {
   readonly source: SuggestSource
   readonly answer: SuggestAnswer
   readonly by: SuggestionBy
-}): { readonly suggestions: ReadonlyArray<NewSuggestion>; readonly refused: ReadonlyArray<Refused> } => {
+}): { readonly suggestions: ReadonlyArray<ProposedSuggestion>; readonly refused: ReadonlyArray<Refused> } => {
   const { source, by } = input
   const asked = digest(source)
   const rows = source.review.rows
   const rowOf = (rowNumber: number): O.Option<ReviewedRow> => A.findFirst(rows, (row) => row.rowNumber === rowNumber)
-  type Judged = { readonly kept: O.Option<NewSuggestion>; readonly refused: O.Option<Refused> }
-  const no = (what: string, why: string): Judged => ({ kept: O.none(), refused: O.some({ what, why }) })
-  const yes = (kept: NewSuggestion): Judged => ({ kept: O.some(kept), refused: O.none() })
+  type Judged = Result.Result<ProposedSuggestion, Refused>
+  const no = (what: string, why: string): Judged => Result.fail(Refused.make({ what, why }))
 
   const names = A.map(
     A.dedupeWith(input.answer.names, (a, b) => a.rowNumber === b.rowNumber),
     (entry): Judged => {
-      const to = entry.name
-      const what = `Name "${Str.slice(0, 60)(to)}" for row ${entry.rowNumber}`
+      const what = `Name "${Str.slice(0, 60)(entry.name)}" for row ${entry.rowNumber}`
       const row = O.filter(rowOf(entry.rowNumber), (found) =>
         A.some(asked.rowsWithoutName, (shown) => shown.rowNumber === found.rowNumber)
       )
       if (O.isNone(row)) return no(what, "It is not a row with an empty name and a description.")
-      if (Str.isEmpty(to)) return no(what, "It is empty.")
-      if (to.length > maxNameLength) {
-        return no(what, `It is ${to.length} characters long. A name has at most ${maxNameLength}.`)
+      const name = readSuggestedName(entry.name)
+      if (Result.isFailure(name)) {
+        return no(
+          what,
+          Str.isEmpty(entry.name)
+            ? "It is empty."
+            : `It is ${entry.name.length} characters long. A name has at most ${maxNameLength}.`
+        )
       }
+      const to = name.success
       if (!suggestionFits({ kind: "name", to, file: row.value.file })) return no(what, "The row has a name.")
       const description = cellValue(row.value.file.description)
       const told = wordsIn(description)
       // Medium only when every word of the name is a word of the description: then it says nothing the file does not.
       const drawn = SuggestionBy.guards.model(by) && A.every(wordsIn(to), (word) => A.contains(told, word))
-      return yes({
-        kind: "name",
-        rowId: row.value.id,
-        rowNumber: row.value.rowNumber,
-        from: row.value.file.name,
-        to,
-        by,
-        confidence: drawn ? "medium" : "low",
-        basis: `Name is empty on row ${row.value.rowNumber}; its description says "${Str.slice(0, 200)(description)}"${
-          SuggestionBy.guards.rule(by)
-            ? ", and the name is its first words."
-            : drawn
-              ? ", and every word of the name is in it."
-              : ", and the name uses words that are not in it."
-        }`
-      })
+      return Result.succeed(
+        ProposedName.make({
+          rowId: row.value.id,
+          rowNumber: row.value.rowNumber,
+          from: row.value.file.name,
+          to,
+          by,
+          confidence: drawn ? "medium" : "low",
+          basis: `Name is empty on row ${row.value.rowNumber}; its description says "${Str.slice(0, 200)(description)}"${
+            SuggestionBy.guards.rule(by)
+              ? ", and the name is its first words."
+              : drawn
+                ? ", and every word of the name is in it."
+                : ", and the name uses words that are not in it."
+          }`
+        })
+      )
     }
   )
 
@@ -211,8 +307,8 @@ export const guard = (input: {
         A.some(asked.rowsWithoutCategory, (shown) => shown.rowNumber === found.rowNumber)
       )
       if (O.isNone(row)) return no(what, "It is not a row whose category is off the list.")
-      const to = A.findFirst(categories, (category) => category === entry.category)
-      if (O.isNone(to) || !suggestionFits({ kind: "category", to: to.value, file: row.value.file })) {
+      const to = entry.category
+      if (!S.is(Category)(to) || !suggestionFits({ kind: "category", to, file: row.value.file })) {
         return no(what, `It is not one of the ${categories.length} categories.`)
       }
       // The evidence a person would look at: the other rows whose name starts with the same word, and what they say.
@@ -224,20 +320,21 @@ export const guard = (input: {
           && O.exists(first, (word) => O.exists(A.head(wordsIn(other.values.name)), (theirs) => theirs === word))
           && isCategory(other.values.category)
       )
-      const agree = A.filter(kin, (other) => other.values.category === to.value).length
+      const agree = A.filter(kin, (other) => other.values.category === to).length
       const written = cellValue(row.value.file.category)
-      return yes({
-        kind: "category",
-        rowId: row.value.id,
-        rowNumber: row.value.rowNumber,
-        from: row.value.file.category,
-        to: to.value,
-        by,
-        confidence: kin.length >= 2 && agree * 2 > kin.length ? "medium" : "low",
-        basis: A.isReadonlyArrayEmpty(kin)
-          ? `"${written}" on row ${row.value.rowNumber} is not one of the ${categories.length} categories, and no other row's name starts with the same word.`
-          : `"${written}" on row ${row.value.rowNumber} is not one of the ${categories.length} categories; ${agree} of ${plural(kin.length, "other row", "other rows")} whose name starts with "${first}" ${agree === 1 ? "says" : "say"} ${to.value}.`
-      })
+      return Result.succeed(
+        ProposedCategory.make({
+          rowId: row.value.id,
+          rowNumber: row.value.rowNumber,
+          from: row.value.file.category,
+          to: to,
+          by,
+          confidence: kin.length >= 2 && agree * 2 > kin.length ? "medium" : "low",
+          basis: A.isReadonlyArrayEmpty(kin)
+            ? `"${written}" on row ${row.value.rowNumber} is not one of the ${categories.length} categories, and no other row's name starts with the same word.`
+            : `"${written}" on row ${row.value.rowNumber} is not one of the ${categories.length} categories; ${agree} of ${plural(kin.length, "other row", "other rows")} whose name starts with "${first}" ${agree === 1 ? "says" : "say"} ${to}.`
+        })
+      )
     }
   )
 
@@ -245,8 +342,8 @@ export const guard = (input: {
     A.dedupeWith(input.answer.columns, (a, b) => a.field === b.field),
     (entry): Judged => {
       const what = `Column "${Str.slice(0, 60)(entry.heading)}" for ${entry.field}`
-      const field = A.findFirst(fields, (candidate) => candidate === entry.field)
-      if (O.isNone(field) || !A.some(asked.fieldsWithoutColumn, (open) => open.field === field.value)) {
+      const field = entry.field
+      if (!S.is(Field)(field) || !A.some(asked.fieldsWithoutColumn, (open) => open.field === field)) {
         return no(what, "That field already has a column, or is not a field.")
       }
       const column = A.findFirst(source.review.unusedColumns, (candidate) => candidate.label === entry.heading)
@@ -256,22 +353,23 @@ export const guard = (input: {
         { onNone: A.empty<string>, onSome: (heading) => heading.examples }
       )
       const total = source.review.counts.fileRows
-      return yes({
-        kind: "column",
-        field: field.value,
-        column: column.value.index,
-        heading: column.value.label,
-        by,
-        confidence: column.value.filled * 2 > total ? "medium" : "low",
-        basis: `No heading matched ${fieldLabels[field.value]}; "${column.value.label}" has a value on ${column.value.filled} of ${plural(total, "row", "rows")}${A.isReadonlyArrayEmpty(examples) ? "" : `, such as ${A.join(examples, ", ")}`}.`
-      })
+      return Result.succeed(
+        ProposedColumn.make({
+          field: field,
+          column: column.value.index,
+          heading: column.value.label,
+          by,
+          confidence: column.value.filled * 2 > total ? "medium" : "low",
+          basis: `No heading matched ${fieldLabels[field]}; "${column.value.label}" has a value on ${column.value.filled} of ${plural(total, "row", "rows")}${A.isReadonlyArrayEmpty(examples) ? "" : `, such as ${A.join(examples, ", ")}`}.`
+        })
+      )
     }
   )
 
   const judged = [...names, ...cats, ...columns]
   return {
-    suggestions: A.getSomes(A.map(judged, (entry) => entry.kept)),
-    refused: A.getSomes(A.map(judged, (entry) => entry.refused))
+    suggestions: A.filterMap(judged, (entry) => entry),
+    refused: A.filterMap(judged, Result.flip)
   }
 }
 
