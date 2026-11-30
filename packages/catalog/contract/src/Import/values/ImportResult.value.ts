@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Num from "effect/Number"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -25,11 +26,11 @@ const RowCount = S.Natural
  * @example resultCounts([]) // { created: 0, updated: 0, already: 0, notImported: 0, takenBack: 0 }
  */
 export const resultCounts = (rows: ReadonlyArray<RowOutcome>) => ({
-  created: A.filter(rows, RowOutcome.isAnyOf(["created"])).length,
-  updated: A.filter(rows, RowOutcome.isAnyOf(["updated"])).length,
-  already: A.filter(rows, RowOutcome.isAnyOf(["already"])).length,
-  notImported: A.filter(rows, RowOutcome.isAnyOf(["notImported"])).length,
-  takenBack: A.filter(rows, RowOutcome.isAnyOf(["takenBack"])).length
+  created: A.countBy(rows, RowOutcome.isAnyOf(["created"])),
+  updated: A.countBy(rows, RowOutcome.isAnyOf(["updated"])),
+  already: A.countBy(rows, RowOutcome.isAnyOf(["already"])),
+  notImported: A.countBy(rows, RowOutcome.isAnyOf(["notImported"])),
+  takenBack: A.countBy(rows, RowOutcome.isAnyOf(["takenBack"]))
 })
 
 const resultFields = {
@@ -95,14 +96,13 @@ const addsUp = (result: ImportResultShape): boolean => {
   )
 }
 
-// What a generated result is drawn from: the rows, and how many more changed values there are than rows that hold
-// them. The counts are then counted, so every result generated adds up.
+// Draw two counts and put the smaller one first so fixed cells always cover fixed rows.
 class ImportResultSource extends S.Opaque<ImportResultSource, { readonly brand: unique symbol }>()(
   S.Struct({
     importedBy: resultFields.importedBy,
     importedAt: resultFields.importedAt,
-    fixedRows,
-    moreCells: RowCount,
+    fixedRows: RowCount,
+    fixedCells: RowCount,
     rows: resultFields.rows
   })
 ) {}
@@ -119,7 +119,10 @@ const CountedResult = S.declare((input: unknown): input is ImportResultShape => 
           importedBy: source.importedBy,
           importedAt: source.importedAt,
           ...resultCounts(source.rows),
-          fixed: { rows: source.fixedRows, cells: source.fixedRows + source.moreCells },
+          fixed: {
+            rows: Num.min(source.fixedRows, source.fixedCells),
+            cells: Num.max(source.fixedRows, source.fixedCells)
+          },
           rows: source.rows
         }),
         encode: (result) =>
@@ -127,7 +130,7 @@ const CountedResult = S.declare((input: unknown): input is ImportResultShape => 
             importedBy: result.importedBy,
             importedAt: result.importedAt,
             fixedRows: result.fixed.rows,
-            moreCells: result.fixed.cells - result.fixed.rows,
+            fixedCells: result.fixed.cells,
             rows: result.rows
           })
       })

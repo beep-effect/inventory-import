@@ -28,6 +28,7 @@ import { FormSentence, Problems, plainSentence } from "@inventory/form/Form"
 import {
   ChoiceField,
   FormProblem,
+  SubmitButton,
   TextField,
   drawnIn,
   fieldContext,
@@ -111,6 +112,13 @@ describe("a box of text", () => {
     expect(markup).not.toContain("type=")
     expect(markup).not.toContain("autoComplete=")
     expect(markup).not.toContain("required")
+    expect(markup).not.toContain("maxLength=")
+  })
+
+  it("hands its input the most characters it takes, as a password box of the sign-in page asks (step 4)", () => {
+    const { name } = opened()
+    const markup = drawn(name, React.createElement(TextField, { label: "Password", type: "password", maxLength: 128 }))
+    expect(markup).toContain('maxLength="128"')
   })
 })
 
@@ -196,6 +204,52 @@ describe("what is wrong with the whole form", () => {
 
   it("draws nothing when nothing is wrong with the form", () => {
     expect(alerted(Problems.make({ form: O.none(), fields: {} }))).toBe("")
+  })
+
+  it("draws the sentence alone as a line under the boxes when given no title, its reference under it", () => {
+    const { form } = opened()
+    supplierForm.put(
+      form,
+      "onSubmit",
+      Problems.make({
+        form: O.some(FormSentence.make({ sentence: "Invalid email or password", reference: O.some("7c6f") })),
+        fields: {}
+      })
+    )
+    const markup = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(formContext.Provider, { value: form }, React.createElement(FormProblem, {}))
+    )
+    expect(markup).toContain('role="alert"')
+    expect(markup).toContain('data-slot="field-error"')
+    expect(markup).toContain(
+      'Invalid email or password<span class="block">Reference <span class="font-mono">7c6f</span></span>'
+    )
+    expect(markup).not.toContain('data-slot="alert-title"')
+  })
+})
+
+describe("the form's button", () => {
+  /** The button, drawn in the form it reads. */
+  const button = (props: { readonly waiting?: boolean; readonly spinner?: boolean }): string => {
+    const { form } = opened()
+    return ReactDOMServer.renderToStaticMarkup(
+      React.createElement(
+        formContext.Provider,
+        { value: form },
+        React.createElement(SubmitButton, { ...props, children: "Sign in" })
+      )
+    )
+  }
+
+  it("says what it does, and draws no spinner unless asked", () => {
+    expect(button({})).toContain("Sign in")
+    expect(button({ waiting: true })).toContain("disabled")
+    expect(button({ waiting: true })).not.toContain('role="status"')
+  })
+
+  it("draws the kit's spinner before its words for a wait that is the person's own press", () => {
+    const markup = button({ waiting: true, spinner: true })
+    expect(markup).toMatch(/role="status".*Sign in/)
   })
 })
 

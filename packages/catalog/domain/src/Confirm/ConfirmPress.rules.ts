@@ -56,13 +56,14 @@ export const waitForDraftRows = Effect.fn("Confirm.waitForDraftRows")(function* 
 })
 
 /**
- * Prepare a confirm for an already authorized import. The handler supplies a current aggregate change, the
- * stored items with the ids and revisions used for comparison, and display names for the draft's decision makers.
+ * Prepare a confirm for an already authorized import. The handler supplies its organization, current aggregate
+ * change, stored items with their ids and revisions, and display names for the draft's decision makers.
  * Send the returned input using the same command id. Replays use the first staged input, including its place and
  * digest, even if the first send already advanced the import.
  */
 export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(input: {
   readonly importId: ImportKey
+  readonly organizationId: string
   readonly commandId: ConfirmId
   readonly seen: Change
   readonly shown: Digest
@@ -77,7 +78,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
 > {
   const drafts = yield* DraftStore
   const plans = yield* ConfirmPlanStore
-  const first = yield* plans.get(input.commandId)
+  const first = yield* plans.get({ organizationId: input.organizationId, commandId: input.commandId })
   const staged = yield* O.match(first, {
     onSome: Effect.succeed,
     onNone: Effect.fn("Confirm.buildPlan")(function* (): Effect.fn.Return<
@@ -110,8 +111,9 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
         { concurrency: 1 }
       )
       const authors = R.fromEntries(A.getSomes(names))
-      return yield* plans.stage(
-        StagedConfirmPlan.make({
+      return yield* plans.stage({
+        organizationId: input.organizationId,
+        plan: StagedConfirmPlan.make({
           commandId: input.commandId,
           seen: input.seen,
           shown: input.shown,
@@ -122,7 +124,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
             row.update ? A.fromOption(O.map(row.compared, ([target]) => target)) : []
           )
         })
-      )
+      })
     })
   })
   if (staged.plan.draft !== input.importId) return yield* notThere

@@ -15,6 +15,7 @@ import * as BigDecimal from "effect/BigDecimal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
@@ -176,7 +177,7 @@ const describesItems = (facets: ItemFacetsShape): boolean =>
   spans(facets.unitCost, facets.total)
 
 // What generated facets are counted from: the items themselves, as the host counts them in SQL.
-const FacetItems = S.Array(
+class FacetItem extends S.Opaque<FacetItem, { readonly brand: unique symbol }>()(
   S.Struct({
     category: Category,
     uom: Uom,
@@ -184,26 +185,26 @@ const FacetItems = S.Array(
     lotTracked: S.Boolean,
     quantityOnHand: quantityEnd,
     unitCost: UnitCost
+  }).annotate({
+    identifier: "FacetItem",
+    description: "The fields of one item used to count facets and set their ranges"
   })
-)
-type FacetItems = typeof FacetItems.Type
-type FacetItem = FacetItems[number]
+) {}
+const FacetItems = S.Array(FacetItem)
 
 /** Each value the items have, with how many have it: a value no item has is not listed. */
 const countsOf: {
   (valueOf: (item: FacetItem) => string): (items: ReadonlyArray<FacetItem>) => Listed
   (items: ReadonlyArray<FacetItem>, valueOf: (item: FacetItem) => string): Listed
 } = dual(2, (items: ReadonlyArray<FacetItem>, valueOf: (item: FacetItem) => string): Listed =>
-  A.map(A.dedupe(A.map(items, valueOf)), (value) => ({
-    value,
-    count: A.filter(items, (item) => valueOf(item) === value).length
-  }))
+  A.map(R.toEntries(A.groupBy(items, valueOf)), ([value, group]) => ({ value, count: group.length }))
 )
 
-const rangeOf = (ends: ReadonlyArray<number>): Range => {
-  const sorted = A.sort(ends, Order.Number)
-  return { min: A.head(sorted), max: A.last(sorted) }
-}
+const rangeOf = (ends: ReadonlyArray<number>): Range =>
+  A.match(ends, {
+    onEmpty: () => ({ min: O.none(), max: O.none() }),
+    onNonEmpty: (values) => ({ min: O.some(A.min(values, Order.Number)), max: O.some(A.max(values, Order.Number)) })
+  })
 
 const facetsOf = (items: ReadonlyArray<FacetItem>): ItemFacetsShape => ({
   total: items.length,

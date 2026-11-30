@@ -9,20 +9,34 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import * as HttpApi from "effect/http-api/HttpApi"
+import * as HttpApiClient from "effect/http-api/HttpApiClient"
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
+import { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
+import { ImportsApi, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import {
   RowDecision,
@@ -31,21 +45,25 @@ import {
 } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
+import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
 import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { UnitCost, decimalUnits, unitsToDecimal } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { UploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import {
   Suggestion,
   storedSuggestion,
+  suggestionFits,
   suggestionFromStored,
   suggestionToStored
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -90,6 +108,10 @@ const schemas: Readonly<Record<string, S.Top>> = {
 }
 
 describe("every schema generates only valid values", () => {
+  it("ImportStatus", () => {
+    new TestSchema.Asserts(ImportStatus).arbitrary().verifyGeneration(runs.arbitrary)
+  })
+
   for (const [name, schema] of R.toEntries(schemas)) {
     it.prop(
       name,
@@ -103,6 +125,27 @@ describe("every schema generates only valid values", () => {
 })
 
 describe("the wire", () => {
+  for (const [name, codec] of [
+    ["ImportId", ImportId],
+    ["ItemId", ItemId]
+  ] as const) {
+    it.effect(
+      `${name} accepts a version 4 UUID and refuses other UUID forms`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportId | ItemId> {
+        const decoding = new TestSchema.Asserts(codec).decoding()
+        const v4 = "550e8400-e29b-41d4-a716-446655440000"
+        yield* decoding.succeedEffect(v4, codec.make(v4))
+        for (const refused of [
+          "f81d4fae-7dec-11d0-a765-00a0c91e6bf6",
+          "00000000-0000-0000-0000-000000000000",
+          "ffffffff-ffff-ffff-ffff-ffffffffffff"
+        ]) {
+          yield* Effect.flip(decoding.decodeUnknownEffect(refused))
+        }
+      })
+    )
+  }
+
   it.effect("a cost is a decimal in code and its shortest digits on the wire", () =>
     Effect.gen(function* () {
       const cost = yield* S.decodeEffect(UnitCost)("012.50")
@@ -146,7 +189,7 @@ describe("the wire", () => {
         O.some("test/model"),
         O.none()
       ])
-      expect(suggestionFromStored(stored)).toEqual(O.some(suggestion))
+      assertSome(suggestionFromStored(stored), suggestion)
       const change = yield* S.decodeEffect(Change)({ how: "typed", field: "name", from: "", to: "Nylon Coil" })
       expect(changeFromStored(changeToStored(change))).toEqual(change)
     })
@@ -159,6 +202,323 @@ describe("the fields of an item", () => {
   it("have their labels in the order the screens list them", () => {
     expect(R.keys(fieldLabels)).toEqual(fields)
   })
+})
+
+describe("the SKU used for matching", () => {
+  it("ignores casing and whitespace and keeps a hyphen significant", () => {
+    expect(skuKey({ sku: " shh- 9574\t" })).toBe("SHH-9574")
+    expect(skuKey({ sku: "SHH-9574" })).toBe("SHH-9574")
+    expect(skuKey({ sku: "SHH9574" })).toBe("SHH9574")
+  })
+})
+
+describe("a stored suggestion", () => {
+  const id = SuggestionId.make("00000000-0000-4000-8000-000000000001")
+  const rowId = RowId.make("row-7")
+
+  it("round-trips rule attribution and a column at index zero, and drops incomplete rows", () => {
+    const provenance = { by: suggestedByRule, confidence: "low", basis: "The file suggests a category." } as const
+    const category = storedSuggestion({
+      id,
+      made: { ...provenance, kind: "category", rowId, rowNumber: 7, from: "coils", to: "components" }
+    })
+    const categoryRow = suggestionToStored(category)
+    expect(categoryRow).toMatchObject({
+      kind: "category",
+      field: "category",
+      by: "rule",
+      model: O.none(),
+      rowId: O.some(rowId),
+      rowNumber: O.some(7),
+      from: "coils",
+      to: "components",
+      column: O.none()
+    })
+    assertSome(suggestionFromStored(categoryRow), category)
+    assertNone(suggestionFromStored({ ...categoryRow, rowId: O.none() }))
+    assertNone(suggestionFromStored({ ...categoryRow, rowNumber: O.none() }))
+    assertSome(suggestionFromStored({ ...categoryRow, by: "model" }), category)
+    assertSome(suggestionFromStored({ ...categoryRow, by: "model", model: O.some("") }), category)
+
+    const column = storedSuggestion({
+      id,
+      made: { ...provenance, kind: "column", field: "sku", column: 0, heading: "Part code" }
+    })
+    const columnRow = suggestionToStored(column)
+    expect(columnRow).toMatchObject({
+      kind: "column",
+      field: "sku",
+      by: "rule",
+      model: O.none(),
+      rowId: O.none(),
+      rowNumber: O.none(),
+      from: "",
+      to: "Part code",
+      column: O.some(0)
+    })
+    assertSome(suggestionFromStored(columnRow), column)
+    assertNone(suggestionFromStored({ ...columnRow, column: O.none() }))
+  })
+
+  it("still fits only when the row needs the proposed name or category", () => {
+    const FileCells = S.Record(Field, S.String)
+    const file = FileCells.make({
+      sku: "AB-3",
+      name: "",
+      description: "Nylon coil",
+      category: "",
+      uom: "",
+      unitCost: "",
+      quantityOnHand: "",
+      reorderPoint: "",
+      isActive: "",
+      lotTracked: "",
+      tags: "",
+      firstReceivedOn: "",
+      discontinuedOn: "",
+      dimensions: "",
+      vendors: ""
+    })
+    const name = { kind: "name", to: "Nylon Coil", file } as const
+    expect(suggestionFits(name)).toBe(true)
+    expect(suggestionFits({ ...name, file: FileCells.make({ ...file, name: "   " }) })).toBe(true)
+    expect(suggestionFits({ ...name, file: FileCells.make({ ...file, name: "Existing coil" }) })).toBe(false)
+    expect(suggestionFits({ ...name, to: " Nylon Coil " })).toBe(false)
+    expect(suggestionFits({ ...name, to: Str.repeat(121)("x") })).toBe(false)
+
+    const category = {
+      kind: "category",
+      to: "components",
+      file: FileCells.make({ ...file, category: "coils" })
+    } as const
+    expect(suggestionFits(category)).toBe(true)
+    expect(suggestionFits({ ...category, to: "coils" })).toBe(false)
+    expect(suggestionFits({ ...category, file: FileCells.make({ ...file, category: "supplies" }) })).toBe(false)
+    expect(suggestionFits({ ...name, kind: "column" })).toBe(false)
+  })
+})
+
+describe("a table assistant command", () => {
+  it.effect(
+    "accepts 12 changes and refuses a thirteenth at changes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ViewCommand> {
+      const change = ViewChange.cases.search.make({ text: "steel" })
+      const wire = { changes: A.replicate(change, 12), cannot: "" }
+      const decoding = new TestSchema.Asserts(ViewCommand).decoding()
+      yield* decoding.succeedEffect(wire, ViewCommand.make(wire))
+
+      const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...wire, changes: [...wire.changes, change] }))
+      expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(issue).issues, (entry) => entry.path)).toEqual([
+        ["changes"]
+      ])
+    })
+  )
+})
+
+describe("stored change provenance", () => {
+  it.effect(
+    "accepts rule and model as proposal sources and refuses person at source",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Change> {
+      const proposal = {
+        how: "acceptedProposal",
+        field: "uom",
+        from: "bx",
+        to: "BX",
+        basis: "The unit is written as BX."
+      } as const
+      const decoding = new TestSchema.Asserts(Change.cases.acceptedProposal).decoding()
+      for (const source of ["rule", "model"] as const) {
+        const wire = { ...proposal, source }
+        yield* decoding.succeedEffect(wire, Change.cases.acceptedProposal.make({ ...wire, confidence: O.none() }))
+      }
+
+      const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...proposal, source: "person" }))
+      expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(issue).issues, (entry) => entry.path)).toEqual([
+        ["source"]
+      ])
+    })
+  )
+
+  it("records who proposed and who decided, and reads legacy missing evidence", () => {
+    const fields = {
+      field: "uom",
+      from: "bx",
+      to: "BX",
+      basis: "The unit is written as BX.",
+      confidence: O.some("high" as const)
+    } as const
+    const applied = Change.cases.appliedByRule.make(fields)
+    const rule = Change.cases.acceptedProposal.make({ ...fields, source: "rule" })
+    const model = Change.cases.acceptedProposal.make({ ...fields, source: "model" })
+    const typed = Change.cases.typed.make({ field: fields.field, from: fields.from, to: fields.to })
+    const typedRow = changeToStored(typed)
+    expect(typedRow).toMatchObject({
+      how: "typed or chose a value",
+      source: "person",
+      decidedBy: "person",
+      basis: O.none(),
+      confidence: O.none()
+    })
+    expect(changeFromStored(typedRow)).toEqual(typed)
+    const appliedRow = changeToStored(applied)
+    const ruleRow = changeToStored(rule)
+    const modelRow = changeToStored(model)
+    const evidence = { basis: O.some("The unit is written as BX."), confidence: O.some("high") }
+    expect(appliedRow).toMatchObject({ ...evidence, how: "applied by a rule", source: "rule", decidedBy: "rule" })
+    expect(ruleRow).toMatchObject({ ...evidence, how: "accepted a proposal", source: "rule", decidedBy: "person" })
+    expect(modelRow).toMatchObject({ ...evidence, how: "accepted a proposal", source: "model", decidedBy: "person" })
+    expect(changeFromStored(appliedRow)).toEqual(applied)
+    expect(changeFromStored(ruleRow)).toEqual(rule)
+    expect(changeFromStored(modelRow)).toEqual(model)
+    expect(changeFromStored({ ...modelRow, basis: O.none(), confidence: O.none() })).toEqual(
+      Change.cases.acceptedProposal.make({ ...fields, source: "model", basis: "", confidence: O.none() })
+    )
+  })
+})
+
+describe("the published decide response", () => {
+  it.effect(
+    "defaults an older response and preserves a current conflict with no stored decision",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      HttpApiEndpoint.Errors<typeof ImportsApi.endpoints.decide> | HttpClientError.HttpClientError | S.SchemaError
+    > {
+      const decode = HttpApiClient.decodeResponse(HttpApi.make("decideTest").add(ImportsApi), {
+        group: "imports",
+        endpoint: "decide"
+      })
+      const request = HttpClientRequest.put("/imports/550e8400-e29b-41d4-a716-446655440000/decisions")
+      const older = yield* decode(
+        HttpClientResponse.fromWeb(request, new Response('{"revision":7,"changed":false,"notApplied":[]}'))
+      )
+      expect(older.decidedSince).toEqual([])
+      const current = yield* decode(
+        HttpClientResponse.fromWeb(
+          request,
+          new Response(
+            '{"revision":8,"changed":false,"notApplied":[],"decidedSince":[{"rowId":"row-7","theirs":null}]}'
+          )
+        )
+      )
+      expect(current.decidedSince).toEqual([{ rowId: "row-7", theirs: O.none() }])
+    })
+  )
+})
+
+describe("a decision invalidated by a rematch", () => {
+  it.effect(
+    "defaults an older response to accept and preserves an explicit undo",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const decoding = new TestSchema.Asserts(StaleAccept).decoding()
+      const legacy = { rowId: RowId.make("row-7"), field: Field.make("unitCost") }
+      yield* decoding.succeedEffect(legacy, StaleAccept.make({ ...legacy, kind: "accept" }))
+      const undo = { ...legacy, kind: "undo" } as const
+      yield* decoding.succeedEffect(undo, StaleAccept.make(undo))
+    })
+  )
+})
+
+describe("the table assistant request", () => {
+  it.effect(
+    "drops surrounding spaces before applying both prompt bounds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ViewRequest> {
+      const asserts = new TestSchema.Asserts(ViewRequest)
+      const decoding = asserts.decoding()
+      const input = {
+        table: "Items",
+        columns: [
+          CatalogColumn.make({
+            id: "name",
+            label: "Name",
+            type: "text",
+            sortable: true,
+            hideable: true,
+            operators: ["iLike"],
+            values: []
+          })
+        ],
+        searchable: true
+      }
+      const prompt = Str.repeat(300)("x")
+      const request = ViewRequest.make({ ...input, prompt })
+      yield* decoding.succeedEffect({ ...input, prompt: `  ${prompt}  ` }, request)
+      const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
+      for (const invalid of ["   ", `  ${prompt}x  `]) {
+        const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...input, prompt: invalid }))
+        expect(A.map(formatIssue(issue).issues, (entry) => entry.path)).toEqual([["prompt"]])
+      }
+      yield* asserts.encoding().succeedEffect(request, { ...input, prompt })
+    })
+  )
+
+  it("leaves the table's between operator out of the assistant vocabulary", () => {
+    expect(S.is(FilterOperator)("isBetween")).toBe(true)
+    expect(S.is(ViewOperator)("isBetween")).toBe(false)
+  })
+})
+
+describe("the Items GET query", () => {
+  it.effect(
+    "decodes paging, preserves sort precedence, and points refusals to the query field",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ItemQueryParams> {
+      const decoding = new TestSchema.Asserts(ItemQueryParams).decoding()
+      const input = {
+        page: "2",
+        perPage: "20",
+        sort: '[{"id":"name","desc":false},{"id":"sku","desc":true}]',
+        filters: '[{"id":"name","value":"steel","variant":"text","operator":"iLike"}]',
+        joinOperator: "and"
+      }
+      yield* decoding.succeedEffect(
+        input,
+        ItemQueryParams.make({
+          page: 2,
+          perPage: 20,
+          sort: [
+            { id: "name", desc: false },
+            { id: "sku", desc: true }
+          ],
+          filters: [{ id: "name", value: "steel", variant: "text", operator: "iLike" }],
+          joinOperator: "and",
+          search: ""
+        })
+      )
+      const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
+      for (const [field, invalid, path] of [
+        ["page", "0", ["page"]],
+        ["page", "100001", ["page"]],
+        ["perPage", "0", ["perPage"]],
+        ["perPage", "51", ["perPage"]],
+        ["sort", "[", ["sort"]],
+        ["filters", '[{"id":"unknown","value":"steel","variant":"text","operator":"iLike"}]', ["filters", 0, "id"]]
+      ] as const) {
+        const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...input, [field]: invalid }))
+        expect(A.map(formatIssue(issue).issues, (entry) => entry.path)).toEqual([path])
+      }
+    })
+  )
+})
+
+describe("exact cost totals", () => {
+  it.effect(
+    "keeps four fractional digits through integer multiplication and formats whole dollars with cents",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const decode = S.decodeEffect(UnitCost)
+      for (const [digits, units, text] of [
+        ["0", 0n, "0.00"],
+        ["12.50", 125_000n, "12.50"],
+        ["0.1234", 1_234n, "0.1234"],
+        ["999999999999.9876", 9_999_999_999_999_876n, "999999999999.9876"]
+      ] as const) {
+        const cost = yield* decode(digits)
+        expect(decimalUnits(cost)).toBe(units)
+        expect(unitsToDecimal(units)).toBe(text)
+      }
+      const cost = yield* decode("0.1234")
+      expect(unitsToDecimal(decimalUnits(cost) * 3n)).toBe("0.3702")
+      expect(unitsToDecimal(120_000n)).toBe("12.00")
+    })
+  )
 })
 
 /** The Items address as the data table kit writes it: page 2 of 20, by name, the components only, a search typed. */
