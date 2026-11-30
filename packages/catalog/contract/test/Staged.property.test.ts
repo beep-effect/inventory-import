@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -89,15 +90,19 @@ describe("a staged head", () => {
 })
 
 /** This many copies of a note: none for 0 (`A.makeBy` makes one at least). */
-const copies = (count: number, note: StagedNote): ReadonlyArray<StagedNote> =>
+const copies: {
+  (count: number): (note: StagedNote) => ReadonlyArray<StagedNote>
+  (note: StagedNote, count: number): ReadonlyArray<StagedNote>
+} = dual(2, (note: StagedNote, count: number): ReadonlyArray<StagedNote> =>
   count === 0 ? [] : A.makeBy(count, () => note)
+)
 
 describe("a staged head's notes", () => {
   it.prop(
     "an upload sends at most the most a file may carry: that many is accepted, one more refused",
     [Arbitrary.schema(UploadHead), Arbitrary.schema(StagedNote)],
     ([head, note]) => {
-      const full = [...head.notes, ...copies(maxNotes - head.notes.length, note)]
+      const full = [...head.notes, ...copies(note, maxNotes - head.notes.length)]
       expect(full.length).toBe(1000)
       expect(S.is(UploadHead)({ ...head, notes: full })).toBe(true)
       expect(S.is(UploadHead)({ ...head, notes: [...full, note] })).toBe(false)
@@ -110,7 +115,7 @@ describe("a staged head's notes", () => {
     [Arbitrary.schema(UploadHead), Arbitrary.schema(StagedNote)],
     ([head, note]) =>
       Effect.gen(function* () {
-        const stored = StagedHead.make({ ...head, notes: [...head.notes, ...copies(maxNotes + 1, note)] })
+        const stored = StagedHead.make({ ...head, notes: [...head.notes, ...copies(note, maxNotes + 1)] })
         const json = yield* S.encodeEffect(StagedHeadJson)(stored)
         const read = yield* S.decodeEffect(StagedHeadJson)(json)
         expect(read.notes.length).toBe(head.notes.length + 1001)
@@ -161,7 +166,7 @@ describe("the start of an upload", () => {
     "is refused when its file carries more notes than an upload may send",
     [Arbitrary.schema(UploadStart), Arbitrary.schema(StagedNote)],
     ([start, note]) => {
-      const notes = [...start.head.notes, ...copies(maxNotes + 1 - start.head.notes.length, note)]
+      const notes = [...start.head.notes, ...copies(note, maxNotes + 1 - start.head.notes.length)]
       expect(S.is(UploadStart)({ ...start, head: { ...start.head, notes } })).toBe(false)
     },
     { arbitrary: { runs: 20 } }
