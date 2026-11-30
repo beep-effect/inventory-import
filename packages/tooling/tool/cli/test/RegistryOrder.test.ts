@@ -7,7 +7,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Scope from "effect/Scope"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { registryOrder, registryOrderSentence } from "../src/commands/Laws/RegistryOrder.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -21,8 +23,9 @@ const turbo = (tasks: ReadonlyArray<string>): string =>
   )}\n  }\n}\n`
 
 describe("laws registry-order", () => {
-  it.effect("passes when both registries are in name order, a root task before a package task", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes when both registries are in name order, a root task before a package task",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
       const found = yield* inTree(
         {
           "package.json": json({
@@ -40,8 +43,9 @@ describe("laws registry-order", () => {
     })
   )
 
-  it.effect("names each script and task that comes after one it sorts before", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names each script and task that comes after one it sorts before",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
       const found = yield* inTree(
         {
           "package.json": json({ name: "root", workspaces: ["packages/*"], scripts: { test: "z", check: "x" } }),

@@ -55,7 +55,7 @@ Status as of 2026-11-29; each goal's SPEC is the current word.
 | [shape-rules](../../goals/shape-rules/SPEC.md) | his six rules of 2026-11-29 | active |
 | [idiom-rules](../../goals/idiom-rules/SPEC.md) | his three rules of 2026-11-29 | active |
 | [import-organization](../../goals/import-organization/SPEC.md) | his rules of 2026-11-29, IM-1 to IM-8 | active |
-| [create-package](../../goals/create-package/SPEC.md) | his request of 2026-11-29, the decisions "`beep create-package`, rounds one to three" | active |
+| [create-package](../../goals/create-package/SPEC.md) | his request of 2026-11-29, the decisions "`beep create-package`, rounds one to three" | done |
 
 ## Where the research disagrees with the request
 

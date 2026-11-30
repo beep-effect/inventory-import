@@ -25,6 +25,8 @@ import * as Domain from "@alchemy.run/domain"
 
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 
+import { answersAfter } from "./TestWorld.fixture"
+
 export const CounterId = S.String.pipe(S.brand("CounterId")).annotate({ description: "The counter one row is about" })
 export type CounterId = typeof CounterId.Type
 export declare namespace CounterId {
@@ -233,7 +235,8 @@ export const judging = (holds: O.Option<Duration.Duration>) => {
     Judged,
     Effect.fn(function* (effect): Effect.fn.Return<RpcMiddleware.SuccessValue, Types.unhandled> {
       // Judged a moment after it is asked, as a server's session lookup is: a read's first state never comes at once.
-      yield* Effect.sleep("5 millis")
+      // 5 ms on the clock of the host's runtime, which is the test's own when the test builds the host (`answersAfter`).
+      yield* answersAfter("5 millis")(Effect.void)
       MutableRef.update(judged, (count) => count + 1)
       yield* O.match(holds, {
         onNone: () => Effect.void,
