@@ -54,7 +54,8 @@
     // The search of the whole model: the same blocks and the model that joins them, every other block it can come to
     // import, named by its ending (views, queries, projections, streams, policies, sagas, external systems, Apis,
     // middleware, request contexts, rewrites, compactions and the schemas they share), the ports the projections'
-    // Layers write through and their in-memory twins (`Item/ItemRowStore`, `Draft/DraftStore`), the rules `DraftRows`
+    // Layers write through and their in-memory twins (`Item/ItemRowStore`, `Draft/DraftStore`), the port the Result step's queries read through and its rules
+    // (`Draft/ImportResultStore.port.ts`, `Draft/ImportResult.rules.ts`), the rules `DraftRows`
     // reads a match with (`Import/Rematch.rules.ts` and the review's rules it calls), the choices `ImportReview` reads
     // back from the columns for the review it runs (`Draft/ReviewChoices.rules.ts`), the rule of who may read an import (`Import/ImportReader.rules.ts`), its own test, and the lock file
     // that keeps the rules as written. `bun run beep laws model-inputs` walks the relative imports of the model and
@@ -80,6 +81,8 @@
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/Draft/ImportBatchStore.port.ts",
         "src/Draft/ImportBatches.rules.ts",
+        "src/Draft/ImportResultStore.port.ts",
+        "src/Draft/ImportResult.rules.ts",
         "src/Confirm/ConfirmPlanStore.port.ts",
         "src/Draft/{DecisionHistory,DraftAccess}.rules.ts",
         "src/CommandText.rules.ts",
@@ -132,6 +135,8 @@
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/Draft/ImportBatchStore.port.ts",
         "src/Draft/ImportBatches.rules.ts",
+        "src/Draft/ImportResultStore.port.ts",
+        "src/Draft/ImportResult.rules.ts",
         "src/Confirm/ConfirmPlanStore.port.ts",
         "src/Draft/{DecisionHistory,DraftAccess}.rules.ts",
         "src/CommandText.rules.ts",
@@ -188,6 +193,8 @@
         "src/Draft/DraftStore.{port,memory}.ts",
         "src/Draft/ImportBatchStore.port.ts",
         "src/Draft/ImportBatches.rules.ts",
+        "src/Draft/ImportResultStore.port.ts",
+        "src/Draft/ImportResult.rules.ts",
         "src/Confirm/ConfirmPlanStore.port.ts",
         "src/Draft/{DecisionHistory,DraftAccess}.rules.ts",
         "src/CommandText.rules.ts",
