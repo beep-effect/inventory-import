@@ -41,6 +41,7 @@ import { silencedBy } from "./internal/directives.ts"
 import { notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
 import type { ThrowForm } from "./internal/throwCode.ts"
 import { readThrow, throwHelper } from "./internal/throwCode.ts"
+import { vendoredFolders } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Throw.rules")
 
@@ -60,8 +61,7 @@ export const kitDefectFile = "packages/foundation/modeling/identity/src/Defect.t
 export const throwLeftOut: ReadonlyArray<string> = [
   ".agents/",
   `${scratchpadFolder}/`,
-  "packages/foundation/ui-system/ui/src/components/",
-  "packages/foundation/ui-system/ui/src/hooks/",
+  ...vendoredFolders,
   kitDefectFile,
   throwHelperFile
 ]

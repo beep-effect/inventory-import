@@ -10,6 +10,8 @@
         "$TURBO_ROOT$/apps/**/package.json",
         "$TURBO_ROOT$/packages/**/package.json",
         "$TURBO_ROOT$/.claude/settings.json",
+        "$TURBO_ROOT$/packages/foundation/ui-system/ui/src/PageHeader.component.tsx",
+        "$TURBO_ROOT$/packages/access/web/src/People.screen.tsx",
         "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**"
       ]
     },

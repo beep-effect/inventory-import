@@ -1,0 +1,149 @@
+import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Layer from "effect/Layer"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import type * as SecureRandom from "effect/crypto/SecureRandom"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
+
+import { D1Error } from "@beep/d1/D1Error"
+
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
+import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
+
+import { editor, stores } from "./support/database.ts"
+import { audit, confirm, startDraft } from "./support/imports.ts"
+
+layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it) => {
+  it.effect(
+    "returns only the new suggestion when another entry in the batch conflicts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      ImportStore | SuggestionStore | SecureRandom.SecureRandom
+    > {
+      const store = yield* SuggestionStore
+      const draft = yield* startDraft
+      const first = Suggestion.cases.name.make({
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000001"),
+        rowId: RowId.make("row-2"),
+        rowNumber: 2,
+        from: "",
+        to: "Winning name",
+        by: suggestedByRule,
+        confidence: "medium",
+        basis: "From the description."
+      })
+      const losing = Suggestion.cases.name.make({
+        ...first,
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000002"),
+        to: "Losing name"
+      })
+      const newRow = Suggestion.cases.name.make({
+        ...first,
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000003"),
+        rowId: RowId.make("row-3"),
+        rowNumber: 3,
+        to: "New name",
+        confidence: "low"
+      })
+      const firstAudit = yield* audit("Asked for suggestions")
+      const mixedAudit = yield* audit("Asked for suggestions")
+      const written = yield* store.store(StoreSuggestions.make({ draft, suggestions: [first], audit: firstAudit }))
+      const made = yield* store.store(
+        StoreSuggestions.make({ draft, suggestions: [losing, newRow], audit: mixedAudit })
+      )
+      const stored = yield* store.list(draft, editor.organizationId)
+      expect(written).toEqual([first])
+      expect(made).toEqual([newRow])
+      expect(stored).toHaveLength(2)
+      expect(stored).toEqual(expect.arrayContaining([first, newRow]))
+    })
+  )
+  it.effect(
+    "rolls back the audit and earlier suggestion when a later suggestion fails",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError,
+      ImportStore | SuggestionStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+    > {
+      const store = yield* SuggestionStore
+      const sql = yield* SqlClient.SqlClient
+      const draft = yield* startDraft
+      const seed = Suggestion.cases.name.make({
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000005"),
+        rowId: RowId.make("row-2"),
+        rowNumber: 2,
+        from: "",
+        to: "Seeded name",
+        by: suggestedByRule,
+        confidence: "medium",
+        basis: "From the description."
+      })
+      const first = Suggestion.cases.name.make({
+        ...seed,
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000006"),
+        rowId: RowId.make("row-3"),
+        rowNumber: 3
+      })
+      const collision = Suggestion.cases.category.make({
+        ...seed,
+        kind: "category",
+        rowId: RowId.make("row-4"),
+        rowNumber: 4,
+        to: "components"
+      })
+      const seedAudit = yield* audit("Asked for suggestions")
+      yield* store.store(StoreSuggestions.make({ draft, suggestions: [seed], audit: seedAudit }))
+
+      const line = yield* audit("Asked for suggestions")
+      const written = yield* Effect.exit(
+        store.store(StoreSuggestions.make({ draft, suggestions: [first, collision], audit: line }))
+      )
+      const defect = Exit.findDefect(written)
+      assertTrue(Result.isSuccess(defect), "the failed batch must die")
+      expect(S.is(D1Error)(defect.success)).toBe(true)
+      const activities =
+        yield* sql`SELECT id FROM activity WHERE organizationId = ${editor.organizationId} AND id = ${line.id}`
+      expect(activities).toEqual([])
+      const stored = yield* store.list(draft, editor.organizationId)
+      expect(stored).toEqual([seed])
+    })
+  )
+
+  it.effect(
+    "does not store a fresh suggestion after its draft is confirmed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      ImportStore | SuggestionStore | SecureRandom.SecureRandom
+    > {
+      const store = yield* SuggestionStore
+      const draft = yield* startDraft
+      yield* confirm({ draft, rows: [], itemIds: [] })
+      const late = Suggestion.cases.name.make({
+        id: SuggestionId.make("30000000-0000-4000-8000-000000000004"),
+        rowId: RowId.make("row-4"),
+        rowNumber: 4,
+        from: "",
+        to: "Late name",
+        by: suggestedByRule,
+        confidence: "medium",
+        basis: "From the description."
+      })
+      const line = yield* audit("Asked for suggestions")
+      const written = yield* store.store(StoreSuggestions.make({ draft, suggestions: [late], audit: line }))
+      const listed = yield* store.list(draft, editor.organizationId)
+      expect([written, listed]).toEqual([[], []])
+    })
+  )
+})

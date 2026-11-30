@@ -181,8 +181,11 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
         // The driver's batch says how many statements it sent, in OpenTelemetry's name.
         expect(A.some(attributesOf("D1.batch"), (batch) => count(batch["db.operation.batch.size"]) > 1)).toBe(true)
 
-        // A second confirm of an import already confirmed is refused, and its span names the refusal.
-        yield* client.imports.commit({ params, payload }).pipe(marcus, Effect.flip)
+        // A second confirm of an import already confirmed (a new press: the same press sent again is answered as the
+        // first) is refused, and its span names the refusal.
+        yield* client.imports
+          .commit({ params, payload: ConfirmRequest.make({ ...payload, ...pressed(staged) }, { disableChecks: true }) })
+          .pipe(marcus, Effect.flip)
         // A confirm that was refused counts no row.
         const rowsRefused = yield* rowsCounted
         expect(rowsRefused).toEqual(rowsAfter)

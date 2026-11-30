@@ -20,6 +20,7 @@ import type { Pending } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
@@ -44,6 +45,14 @@ import type { ItemsGuard } from "../ImportStore.adapter.ts"
 import type { ImportReads } from "./importReads.ts"
 import { Acting } from "./importRows.ts"
 import { piece } from "./pieces.ts"
+
+const ListName = LiteralKit(["sets", "clears", "keys", "items", "created", "suggestions"]).pipe(
+  S.annotate({
+    identifier: "@beep/inventory/catalog/host/internal/importLists/ListName",
+    description: "Which list of values a save, match or confirm stages for its batch"
+  })
+)
+type ListName = typeof ListName.Type
 
 /** The write lists and their guard, and the members that save, reopen and list. */
 export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "countOpen">) => {
@@ -97,40 +106,50 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   // at one. At 50,000 rows a list is put in 25 statements (decisions set) or 10 (cleared, keys, items found, each
   // 50,000 created rows); texts long enough to pass `pieceBytes` a piece make more of them. Every other
   // statement here binds a fixed handful, its rows (if any) as one JSON value (a take-back's confirms, at most 10).
-  type ListName = "sets" | "clears" | "keys" | "items" | "created" | "suggestions"
   //
   // A list given a revision is put only while the draft is at it, before anything in the batch moves it: at another
   // one there is nothing to write from, so nothing of the save is written.
-  const putListOf = <Value, Wire>(of: S.Codec<Value, Wire>, list: ListName) =>
-    D1.statement({
+  const listCodecs = {
+    sets: piece(DecisionEntry),
+    clears: piece(S.String),
+    keys: piece(S.String),
+    items: piece(ItemRead),
+    created: piece(CreatedRead),
+    suggestions: piece(S.String)
+  } satisfies Record<ListName, S.Codec<unknown, string>>
+  type ListPiece<Name extends ListName> = (typeof listCodecs)[Name]["Type"]
+  const putListOf = <Name extends ListName>(list: Name) => {
+    const codec: S.Codec<ListPiece<ListName>, string> = listCodecs[list]
+    const put = D1.statement({
       Request: S.Struct({
         org: OrganizationId,
         id: S.String,
         write: S.String,
+        list: ListName,
         seq: S.Int,
-        piece: piece(of),
+        piece: codec,
         expected: S.OptionFromNullOr(S.Int),
         expectedSaves: S.OptionFromNullOr(S.Int)
       }),
       Result: NoRows,
       // A revision or a count of saves that is none holds at any: NULL leaves the column compared with itself.
       execute: (r) => sql`INSERT INTO importWriteList (organizationId, importId, writeId, list, seq, piece)
-          SELECT organizationId, id, ${r.write}, ${list}, ${r.seq}, ${r.piece} FROM importDraft
+          SELECT organizationId, id, ${r.write}, ${r.list}, ${r.seq}, ${r.piece} FROM importDraft
           WHERE organizationId = ${r.org} AND id = ${r.id} AND revision = coalesce(${r.expected}, revision)
             AND saves = coalesce(${r.expectedSaves}, saves)`
     })
-  // The statement that puts the pieces of one list, written by `of`: `putList(of, "keys")` or
-  // `of.pipe(putList("keys"))`.
-  const putList: {
-    (list: ListName): <Value, Wire>(of: S.Codec<Value, Wire>) => ReturnType<typeof putListOf<Value, Wire>>
-    <Value, Wire>(of: S.Codec<Value, Wire>, list: ListName): ReturnType<typeof putListOf<Value, Wire>>
-  } = dual(2, putListOf)
-  const putSets = DecisionEntry.pipe(putList("sets"))
-  const putClears = S.String.pipe(putList("clears"))
-  const putKeys = S.String.pipe(putList("keys"))
-  const putItems = ItemRead.pipe(putList("items"))
-  const putCreated = CreatedRead.pipe(putList("created"))
-  const putSuggestions = S.String.pipe(putList("suggestions"))
+    return (
+      request: Omit<Parameters<typeof put>[0], "list" | "piece"> & {
+        readonly piece: ListPiece<Name>
+      }
+    ) => put({ ...request, list })
+  }
+  const putSets = putListOf(ListName.Enum.sets)
+  const putClears = putListOf(ListName.Enum.clears)
+  const putKeys = putListOf(ListName.Enum.keys)
+  const putItems = putListOf(ListName.Enum.items)
+  const putCreated = putListOf(ListName.Enum.created)
+  const putSuggestions = putListOf(ListName.Enum.suggestions)
   const dropLists = D1.statement({
     Request: S.Struct({ org: OrganizationId, write: S.String }),
     Result: NoRows,
@@ -151,7 +170,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     ItemsGuard.make(
       {
         write,
-        asked: read.asked ? 1 : 0,
+        asked: read.asked,
         found: read.items.length,
         createdCount: read.created.length,
         suggestionCount: read.suggestions.length
@@ -309,7 +328,9 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   })
 
   // The open draft's revision and choices, and whether the stored items the save's judgement read are still so.
-  const OpenChoices = S.Array(S.Struct({ revision: S.Int, saves: S.Int, choicesJson: S.String, itemsSame: S.Int }))
+  const OpenChoices = S.Array(
+    S.Struct({ revision: S.Int, saves: S.Int, choicesJson: S.String, itemsSame: S.BooleanFromBit })
+  )
   const openChoices = D1.statement({
     Request: S.Struct({ ...Scope.fields, ...ItemsGuard.fields }),
     Result: OpenChoices,
@@ -364,7 +385,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         openChoices(save),
         touchDecisions({ ...save, ...acting(actor) }),
         bumpRevision(save),
-        openChoices({ ...save, asked: 0 }),
+        openChoices({ ...save, asked: false }),
         upsertDecisions({ ...save, ...acting(actor), at }),
         clearDecisions(save),
         countSave(save),
@@ -379,7 +400,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
             ? decisionsRematched
             : movedOn(before)
               ? decisionsMoved
-              : before.itemsSame !== 1
+              : !before.itemsSame
                 ? decisionsItemsChanged
                 : decisionsSaved({ revision: after.revision, changed: after.revision > before.revision })
       })

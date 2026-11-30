@@ -11,6 +11,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type { SchemaError } from "effect/Schema"
 import * as Str from "effect/String"
@@ -36,8 +37,11 @@ import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
+import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
@@ -387,6 +391,67 @@ layer(TypedApp)("take-back counts from D1", (it) => {
     })
   )
 })
+
+layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
+  "what a take-back would do now, as TakeBackPreview's store reads it from D1",
+  (it) => {
+    it.effect(
+      "names and counts the edited creation and the edited replacement in one batch, its counts adding up, as takeBackState reads them",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Effect.Error<ReturnType<typeof importWithReplacement>> | Effect.Error<ReturnType<TestClient["items"]["edit"]>>,
+        TestApiNeeds<"imports" | "items" | "activity"> | ImportStore | TakeBackPreviewStore
+      > {
+        const { client, marcus, second, insert } = yield* importWithReplacement(true)
+        const store = yield* ImportStore
+        const org = OrganizationId.make("org_prairie")
+        const previews = yield* TakeBackPreviewStore
+        const previewOf = previews.preview(second.id, org)
+        const before = yield* previewOf
+        const stored = yield* client.items.list().pipe(marcus)
+        const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
+        assertTrue(O.isSome(created), "expected created to be present")
+        yield* client.items
+          .edit({
+            params: { id: insert.id },
+            payload: ItemEdit.make({ ...insert, name: "Oak Foam Insert XL, edited" })
+          })
+          .pipe(marcus)
+        yield* client.items
+          .edit({
+            params: { id: created.value.id },
+            payload: ItemEdit.make({ ...created.value, name: "Poly Label Roll, edited" })
+          })
+          .pipe(marcus)
+        const after = yield* previewOf
+        expect([after.removable, after.restorable]).toEqual([before.removable - 1, before.restorable - 1])
+        expect(
+          A.sort(
+            A.map(after.changed, (item) => item.sku),
+            Str.Order
+          )
+        ).toEqual(["AAA-0002", "SHH-9574"])
+        expect([after.changedCount, after.changedCreatedCount, after.changedReplacedCount]).toEqual([2, 1, 1])
+        expect(after.changedCreatedCount + after.changedReplacedCount).toBe(after.changedCount)
+        // The same statements `ImportStore` runs: no second definition of what a take-back would do.
+        const state = yield* store.takeBackState(second.id, org)
+        const counts = yield* store.takeBackCounts(second.id, org)
+        expect(after).toEqual(
+          TakeBackPreviewRead.make({
+            removable: state.removable,
+            restorable: state.restorable,
+            changed: state.changed,
+            changedCount: state.changedCount,
+            kept: state.kept,
+            keptCount: state.keptCount,
+            changedCreatedCount: counts.kept,
+            changedReplacedCount: counts.keptReplaced
+          })
+        )
+      })
+    )
+  }
+)
 
 layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
   it.effect(
