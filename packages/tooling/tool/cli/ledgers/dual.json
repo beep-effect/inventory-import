@@ -45,8 +45,6 @@
   "packages/catalog/web/test/support/draftWorldParts.ts": 6,
   "packages/catalog/web/test/support/draftWorldPlay.ts": 2,
   "packages/catalog/web/test/xlsxCorpus.ts": 3,
-  "packages/drivers/openrouter/src/OpenRouter.service.ts": 1,
-  "packages/drivers/openrouter/test/OpenRouterSchemas.property.test.ts": 1,
   "packages/foundation/ui-system/ui/src/ListTable.component.tsx": 1,
   "packages/foundation/ui-system/ui/src/components/action-bar.tsx": 7,
   "packages/foundation/ui-system/ui/src/components/chart.tsx": 1,

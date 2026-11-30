@@ -31,6 +31,7 @@ for their port to commands (goals/commands-only) rather than being rewritten her
 - Client is done. The ledger records zero places, the package type-check passed, and the changed check passed.
 - Catalog contract is done. The ledger records zero places, the package type-check passed, and the changed check passed all 104 contract tests.
 - Catalog host is done. The ledger records zero places, the package type-check passed, and the changed check passed.
+- OpenRouter has zero places in the ledger, and its package type-check passed.
 
 ## Current blocker
 
