@@ -31,6 +31,7 @@ import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.check.ts"
 import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
 import { ScreensFinding, screensSentence } from "../src/commands/Laws/Screens.check.ts"
 import type { TryFinding } from "../src/commands/Laws/Try.check.ts"
+import { WordsFinding, wordsSentence } from "../src/commands/Laws/Words.check.ts"
 import type { PromiseUse } from "../src/commands/Laws/internal/promiseCode.ts"
 import type { TryForm } from "../src/commands/Laws/internal/tryCode.ts"
 import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
@@ -536,6 +537,44 @@ members<EffectImportsFinding>("laws imports", EffectImportsFinding, effectImport
       fault: ImportFault.cases.ReExport.make({ source: "effect" })
     }),
     `err:   src/a.ts:12  in a comment, re-export from "effect", a barrel. Re-export from the module's own path`
+  ]
+})
+
+const wordsRead =
+  "the UI packages' src/ and the app's src/web/ are read but tests and the kit's vendored folders; the files in ledgers/words.json are listed"
+
+members<WordsFinding>("laws words", WordsFinding, wordsSentence, {
+  Clean: [
+    WordsFinding.cases.Clean.make({ listed: 27 }),
+    `out: words:check OK  no new ...Words value outside a table in a .data.ts and no new ...Sentence function outside a .rules.ts: ledgers/words.json still lists 27 files that hold one, each at its number (${wordsRead})`
+  ],
+  Refused: [
+    WordsFinding.cases.Refused.make({ broken: true }),
+    `err: words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${wordsRead}):`
+  ],
+  Unlisted: [
+    WordsFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  Ledger: [
+    WordsFinding.cases.Ledger.make({ said: "a.ts  is in ledgers/words.json but not on main" }),
+    "err: a.ts  is in ledgers/words.json but not on main"
+  ],
+  At: [
+    WordsFinding.cases.At.make({
+      place: "packages/catalog/web/src/Notices/Notices.rules.ts:100",
+      name: "noticeWords",
+      kind: "function-words"
+    }),
+    "err: packages/catalog/web/src/Notices/Notices.rules.ts:100  noticeWords is a function, and a name ending Words is a table of constants: it builds a sentence, so call it noticeSentence and put it in a .rules.ts; see docs/ui.md"
+  ],
+  Standing: [
+    WordsFinding.cases.Standing.make({ file: "a.ts", grew: false, words: "breaks the rule no more" }),
+    "err: a.ts  breaks the rule no more"
+  ],
+  Unread: [
+    WordsFinding.cases.Unread.make({ place: "a.ts:1", why: "the file could not be parsed" }),
+    "err: a.ts:1  the file could not be parsed"
   ]
 })
 

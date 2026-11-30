@@ -1,0 +1,267 @@
+/**
+ * `...Words` is a table of constants in a `.data.ts` file; a function that builds a sentence is named `...Sentence`
+ * and sits in a `.rules.ts` file (Benjamin, 2026-11-29, explorations/module-taxonomy "four smaller conventions join the
+ * ui-grammar goal"; 2026-11-30 "the words law reads values only"). A screen's words are then found in one kind of file,
+ * and a name says whether it is a table to read or a function to call. The law reads the house source of every UI
+ * package (`internal/uiPackages.ts`): each package's `src/`, the app's `src/web/`, never a test and never the kit's
+ * vendored folders. What it reads in a file, and what that reading leaves out, is in `internal/wordsCode.ts`.
+ *
+ * `ledgers/words.json` (in each package) names the files that break the rule today, each with how many names, which only
+ * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
+ * its first place. `noticeWords` (`packages/catalog/web/src/Notices/Notices.rules.ts`) is listed by Benjamin's ruling
+ * of 2026-11-30 and renamed `noticeSentence` in catalog-web's own step. A file's line comes off in the commit that
+ * fixes it.
+ *
+ * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import { unreadSentence } from "./internal/budget.ts"
+import { isTest } from "./internal/idiomsCode.ts"
+import type { Ledger } from "./internal/ledger.ts"
+import {
+  Standing,
+  ledgerAgainst,
+  ledgerFiles,
+  ledgerShard,
+  readLedger,
+  standingOf,
+  standingWords
+} from "./internal/ledger.ts"
+import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import type { UiPackage } from "./internal/uiPackages.ts"
+import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
+import { WordsKind, readWords } from "./internal/wordsCode.ts"
+
+const $I = $RepoCliId.create("commands/Laws/Words.rules")
+
+/** The ledger's file, from the root. */
+export const wordsLedger = ledgerShard("words")
+
+/** The rule's home, from the root: every sentence points to it. */
+const standard = "docs/ui.md"
+
+/**
+ * What `laws words` finds: nothing; a refusal and each place, with its name and kind; a listed file whose number
+ * moved; what the ledger says; and a file it could not read.
+ *
+ * @category schemas
+ */
+export const WordsFinding = S.TaggedUnion({
+  Clean: {
+    listed: S.Int.pipe(
+      S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
+    )
+  },
+  ...ledgerLawCases,
+  At: {
+    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    name: S.String.pipe(S.annotateKey({ description: "The name declared there, ending Words or Sentence" })),
+    kind: WordsKind.pipe(S.annotateKey({ description: "What the name breaks" }))
+  },
+  Standing: {
+    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
+    grew: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
+    ),
+    ...standingFindingFields()
+  },
+  Unread: unreadFindingCase()
+}).pipe(
+  $I.annoteSchema("WordsFinding", {
+    description:
+      "Every ...Words value is a table in a .data.ts and every ...Sentence function is in a .rules.ts, or a refusal and each place"
+  })
+)
+
+/**
+ * The decoded value of `WordsFinding`.
+ *
+ * @category models
+ */
+export type WordsFinding = typeof WordsFinding.Type
+
+/**
+ * The encoded value of `WordsFinding`, written out.
+ *
+ * @category models
+ */
+export declare namespace WordsFinding {
+  export type Encoded =
+    | { readonly _tag: "Clean"; readonly listed: number }
+    | { readonly _tag: "Refused"; readonly broken: boolean }
+    | { readonly _tag: "Unlisted"; readonly why: string }
+    | { readonly _tag: "At"; readonly place: string; readonly name: string; readonly kind: WordsKind.Encoded }
+    | { readonly _tag: "Standing"; readonly file: string; readonly grew: boolean; readonly words: string }
+    | { readonly _tag: "Ledger"; readonly said: string }
+    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
+}
+
+/** The name with its ending put in place of `Words`: what a function named `...Words` is called instead. */
+const asSentence = (name: string): string => `${Str.slice(0, name.length - "Words".length)(name)}Sentence`
+
+/** What each kind of place is, and what to write instead. */
+const insteadOf = (at: { readonly kind: WordsKind; readonly name: string }): string => {
+  switch (at.kind) {
+    case "function-words":
+      return `${at.name} is a function, and a name ending Words is a table of constants: it builds a sentence, so call it ${asSentence(at.name)} and put it in a .rules.ts; see ${standard}`
+    case "value-words":
+      return `${at.name} is no table of constants (an atom, a schema, a decoder, a template or another value's name), and a name ending Words is one: name it for what it holds, or write the table as an object literal in a .data.ts; see ${standard}`
+    case "table-outside-data":
+      return `${at.name} is a table of words outside a .data.ts: move it to the .data.ts of its module, so every screen's words are set in one kind of file; see ${standard}`
+    case "sentence-outside-rules":
+      return `${at.name} builds a sentence outside a .rules.ts: move it to the .rules.ts of its module, beside the other functions of the screen; see ${standard}`
+  }
+}
+
+/** What the law reads, and what it leaves, as the output names them each time. */
+const notRead = `the UI packages' src/ and the app's src/web/ are read but tests and the kit's vendored folders; the files in ${wordsLedger} are listed`
+
+/**
+ * The line each finding prints.
+ *
+ * @category rendering
+ */
+export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match({
+  // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
+  Clean: ({ listed }) =>
+    out(
+      listed === 0
+        ? `words:check OK  every ...Words value is a table in a .data.ts and every ...Sentence function is in a .rules.ts (${notRead})`
+        : `words:check OK  no new ...Words value outside a table in a .data.ts and no new ...Sentence function outside a .rules.ts: ${wordsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
+    ),
+  Refused: ({ broken }) =>
+    broken
+      ? err(
+          `words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${notRead}):`
+        )
+      : err(`words:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+  At: ({ kind, name, place }) => err(`${place}  ${insteadOf({ kind, name })}`),
+  Standing: ({ file, words }) => err(`${file}  ${words}`),
+  Ledger: ({ said }) => err(said),
+  Unread: ({ place, why }) => err(`${place}  ${why}`)
+})
+
+/**
+ * Whether a file, from the root, is one the law reads: house source of a UI package, under its `src/` (the app's
+ * `src/web/`), and no test.
+ *
+ * @example isWordsRead(packages)("packages/catalog/web/src/Notices/Notices.rules.ts") // true
+ */
+export const isWordsRead =
+  (packages: ReadonlyArray<UiPackage>) =>
+  (file: string): boolean =>
+    isUiFile(file, packages) &&
+    A.some(packages, (ui) => Str.startsWith(`${ui.dir}src/`)(file)) &&
+    !isTest(file) &&
+    !Str.endsWith(".d.ts")(file)
+
+/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
+const answered = (input: {
+  readonly problems: ReadonlyArray<WordsFinding>
+  readonly listed: number
+}): ReadonlyArray<WordsFinding> =>
+  A.isReadonlyArrayNonEmpty(input.problems)
+    ? A.prepend(
+        input.problems,
+        WordsFinding.cases.Refused.make({
+          broken: A.some(
+            input.problems,
+            (problem) => WordsFinding.guards.At(problem) || (WordsFinding.guards.Standing(problem) && problem.grew)
+          )
+        })
+      )
+    : A.of(WordsFinding.cases.Clean.make({ listed: input.listed }))
+
+/** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
+const againstLedger =
+  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<WordsFinding> }) =>
+    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
+      onNone: () => at.found,
+      onSome: (standing) =>
+        O.match(standingWords(standing, wordsLedger), {
+          onNone: () => A.empty<WordsFinding>(),
+          // A file that gained a place shows them all, so the new one is found among them.
+          onSome: (words) => {
+            const grew = Standing.$is("Grew")(standing)
+            const said = WordsFinding.cases.Standing.make({ file: at.file, words, grew })
+            return grew ? A.prepend(at.found, said) : A.of<WordsFinding>(said)
+          }
+        })
+    })
+
+/** The places in one file, each as a finding at its line, or why it was not read. */
+const placesIn = Effect.fn("Words.placesIn")(function* (
+  file: string
+): Effect.fn.Return<ReadonlyArray<WordsFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const read = readWords({ file, source: yield* repo.text(repo.join(repo.root, file)) })
+  return O.match(read.unread, {
+    onNone: () =>
+      A.map(read.found, ({ kind, line, name }) => WordsFinding.cases.At.make({ place: `${file}:${line}`, name, kind })),
+    onSome: ({ line, unread }) =>
+      A.of<WordsFinding>(WordsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
+  })
+})
+
+/**
+ * Reads the house source of every UI package git would commit, from the repository's root, and holds what it finds to
+ * the ledger.
+ *
+ * @category rules
+ */
+export const words = Effect.fn("Words.words")(function* (): Effect.fn.Return<
+  ReadonlyArray<WordsFinding>,
+  RepoError,
+  Repo
+> {
+  const ledger = yield* readLedger(wordsLedger)
+  if (Result.isFailure(ledger)) {
+    return A.make(
+      WordsFinding.cases.Refused.make({ broken: false }),
+      WordsFinding.cases.Ledger.make({ said: ledger.failure })
+    )
+  }
+  const packages = yield* uiPackages()
+  const listed = yield* codeFiles(isWordsRead(packages))
+  if (Result.isFailure(listed)) {
+    return A.make(
+      WordsFinding.cases.Refused.make({ broken: false }),
+      WordsFinding.cases.Unlisted.make({ why: listed.failure })
+    )
+  }
+  const files = listed.success
+  const found = yield* Effect.forEach(
+    files,
+    (file) => Effect.map(placesIn(file), (places) => ({ file, found: places })),
+    { concurrency: 16 }
+  )
+  // A file the law could not read says only that: its places are unknown, so it is never held to the ledger, where it
+  // would read as clean and be told to take its line off, which the ledger cannot give back.
+  const held = A.flatMap(found, ({ file, found: places }) =>
+    A.some(places, WordsFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
+  )
+  const against = yield* ledgerAgainst({ path: wordsLedger, now: ledger.success, files })
+  return answered({
+    problems: A.appendAll(
+      A.map(against, (said) => WordsFinding.cases.Ledger.make({ said })),
+      held
+    ),
+    listed: A.length(ledgerFiles(ledger.success))
+  })
+})

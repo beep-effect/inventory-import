@@ -222,9 +222,9 @@ word, so no other change turns red for it. Only the ledgers that hold a number a
 unsafe-asserts ledger (a count by reason) and `defaults-baseline.json` follow a rename git sees and nothing else, so a
 split of a file either lists is Benjamin's to settle.
 
-**Where a file sits and how it is read**, two laws over the registry of kinds
+**Where a file sits and how it is read**, the laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
-[architecture](architecture.md), "Layout"):
+[architecture](architecture.md), "Layout") and over the names a UI file declares, in the order of their names:
 
 - **`laws block-files`** reads every package's `src`, and a domain's `test`. It refuses a file whose ending names no
   kind, a kind its layer does not hold, or one another kind says (`.store.ts` is `.port.ts`), and a file with no
@@ -244,6 +244,19 @@ split of a file either lists is Benjamin's to settle.
   with the longest prefix, so `@inventory/catalog-domain/Review/commands/DecideRow.command` is a command's file, and a
   screen that loads a port, a handler or an in-memory twin through a pattern is refused as through a key of its own.
   Its tests are `packages/tooling/tool/cli/test/Boundaries.test.ts`.
+- **`laws words`** (Benjamin, 2026-11-29 and 2026-11-30, explorations/module-taxonomy: "four smaller conventions",
+  "the words law reads values only"; `words:check`; the rule is the "Status" bullet of [ui](ui.md)) reads the house
+  source of every UI package (`Laws/internal/uiPackages.ts`: each package's `src/` and the app's `src/web/`, never a
+  test or the kit's vendored folders) and the names each module declares at its top, exported or not. A value named
+  `...Words` is a table of constants (an object or an array literal with no function in it, through `as const`,
+  `satisfies` or a type, or a schema's `make` of one object literal, as `defaultReviewWords`) and sits in a `.data.ts`;
+  a function named `...Words` is refused wherever it is (it builds a sentence: `...Sentence`), and so is a value named
+  `...Words` that is no table (an atom, a schema, a decoder, a template, a destructured name). A function named
+  `...Sentence` (a declaration, an arrow, `dual(…)`, `Effect.fn(…)`) sits in a `.rules.ts`. A type, an interface and a
+  class named `...Words` are a table's shape and pass; a schema or a guard named `...Sentence` passes. Not read: a
+  local, a parameter, a re-export, a property and a name with the word in its middle (`sourceWordsFor`). Its ledger
+  (`ledgers/words.json` in seven packages) held 48 places in 27 files when it landed, `noticeWords` among them by
+  Benjamin's ruling (renamed with catalog-web). Its tests are `packages/tooling/tool/cli/test/Words.test.ts`.
 
 **Not checked by the profile**, and still rules:
 
