@@ -61,4 +61,50 @@ two repo-CLI lockfile tests also failed in that run.
 
 ## Seen on screen
 
-Filled in by the orchestrating session.
+Headless browser, the dev server of this branch on port 5174, a fresh database, signed in as Dana Whitfield,
+`items_clean.csv` imported from "Use items_clean.csv" (25 items), 2026-11-29. Items, searched for SHH-9574, "Edit
+Oak Foam Insert".
+
+A save the form refuses:
+
+- The editor opened with focus in Name. Name emptied, `abc` in Unit cost, `21.5` in Qty on hand: nothing marked.
+- Save: "Name is empty. Every item needs a name.", "Unit cost is not an amount in dollars with up to 4 decimals.
+  Write it as digits, for example 12.50." and "Quantity on hand is not a whole number. Write it as digits, for
+  example 120.", the three boxes marked; focus was in Name.
+- Typed `Oak Foam Insert XL` with no click: the name's sentence and mark went, the other two stayed. `12.50` and
+  `3846`: both went.
+
+A good save, the request held four seconds in the browser to read the row:
+
+- Save: the editor closed; the row read "Oak Foam Insert XL, $12.50, 3,846 EA" and "Saving" where its Edit button
+  was. After the answer: the Edit button again and "Saved SHH-9574". After a reload: the same values.
+
+A save the server refuses (`journey item-editor --origin http://localhost:5174`, Chromium on this app, the first
+save answered in the browser with a 400 about Unit cost, the second sent to the real API):
+
+- It printed "SHH-9574: saw Saving, the refusal on Unit cost, focus on that box, and the corrected cost after
+  reload." It checks: "Oak Foam Insert was not saved." with "Edit again"; the editor reopened with `0.21` still
+  typed, Unit cost marked with "Unit cost was not accepted. Check it and try again.", focus in it; the sentence
+  still there after Tab, gone once the cost was retyped; "Saved SHH-9574"; the corrected cost after a reload.
+  Seen through the command's checks, not read by eye.
+
+Someone else's save:
+
+- Dana opened the editor, typed "Dana wrote this." in Description and `410` in Reorder point. In a second browser
+  session Marcus Oyelaran (Editor) opened the same item, typed `3848` in Qty on hand and saved: "Saved SHH-9574".
+- Dana pressed Save: the editor closed, the row read 3,848 EA (Marcus's), and a notice read "Changed by someone
+  else: Oak Foam Insert XL was changed by someone else just before you saved, so your change was not saved. Their
+  values are showing." with "Edit again". It went after about four seconds.
+- Edit again: the editor with "Changed by someone else: Someone changed SHH-9574 while you were editing it. Here is
+  the item as it is now: make your change again." above the boxes; Dana's description and `410` kept; no box
+  marked; focus in Name.
+- `x` in Qty on hand, Save: the box marked with its sentence, focus in it, the notice still above.
+- `3848`, Save: "Saved SHH-9574". After a reload the editor read the description "Dana wrote this.", 410 and 3848.
+
+Seen and not mended, the same on main: after "Edit again" on someone else's save, every box holds what the person
+had typed, Qty on hand included (it read 3847, the value Dana's editor opened with, while the row read Marcus's
+3,848), under a notice that says "Here is the item as it is now". Pressing Save there would have stored 3847 over
+Marcus's 3848 without a word. What a conflict keeps is Benjamin's to decide.
+
+Not seen: the dark theme, a phone's width, "Edit again" pressed after paging away from the row, a switch of
+organization between the save and "Edit again".
