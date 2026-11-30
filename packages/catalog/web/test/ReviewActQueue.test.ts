@@ -37,7 +37,7 @@ it("blocks a later group undo until the older send answers", () => {
   expect(sendNextAct(after)).toEqual(
     O.some({
       act: second,
-      queue: [{ act: second, state: "sent" }]
+      queue: [ReviewActEntry.make({ act: second, state: "sent" })]
     })
   )
 })
