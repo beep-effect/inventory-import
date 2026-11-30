@@ -1,0 +1,344 @@
+/**
+ * A take-back's walk of the items on the memory host, on an isolated model of its own (the import and its items, the
+ * projections `ItemRows` and `ImportBatches`, the sagas `CreateItems` and `TakeBackItems` and the policies that start
+ * them), unregistered in `Catalog` until the cutover, as `CreateItems` is tested. A confirm writes one item and
+ * replaces one; the take-back is pressed and its policy starts the walk; the walk removes, puts back and keeps, records
+ * what it did with `MarkItemsTakenBack`, and `ImportBatches` writes the take-back's counts, names each kept row and
+ * stamps the line when the walk was recorded. Said plainly: tests of what each valid act does, not a proof; the
+ * saga, the policy and the projection have no rule the prover reads.
+ *
+ * The one thing not to break: an item someone changed since the import wrote it is counted kept and named by its
+ * row, never counted removed or put back.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as TestClock from "effect/testing/TestClock"
+
+import * as Domain from "@alchemy.run/domain"
+import * as InMemory from "@alchemy.run/domain/InMemory"
+
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
+import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
+import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
+import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
+import type { ImportBatchesState } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+import { keptChangedSince } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+import { TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
+import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
+import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+
+import { ImportBatches, ImportBatchesLive } from "../src/Draft/ImportBatches.projection.ts"
+import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
+import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
+import { TakeBackItems, TakeBackItemsLive } from "../src/Item/TakeBackItems.saga.ts"
+import { TakeBackItemsOnTakenBack, TakeBackItemsOnTakenBackLive } from "../src/Item/TakeBackItemsOnTakenBack.policy.ts"
+import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
+import { confirmStock, confirmTable, reviewForConfirm } from "./confirmFixture.ts"
+import { EveryoneStillIn } from "./session.ts"
+
+/** The model a take-back's walk is tested on until it is registered in `Catalog`. */
+class TakeBackModel extends Domain.Model("TakeBackModel", {
+  aggregates: [Import, Item],
+  projections: [ItemRows, ImportBatches],
+  sagas: [CreateItems, TakeBackItems],
+  policies: [WriteOnConfirm, TakeBackItemsOnTakenBack]
+}) {}
+
+const organizationId = "org_prairie"
+const by = "ana"
+const owner = Actor.make({ organizationId, memberId: by, role: "editor", agent: O.none() })
+const editor = Actor.make({ ...owner, memberId: "dana" })
+const importId = ImportId.make("00000000-0000-4000-8000-000000000221")
+const seedImport = ImportId.make("00000000-0000-4000-8000-000000000222")
+const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000223")
+// Row 2 is created, row 3 replaces the stored bolt, row 4 is already there, row 5 is not imported.
+const plan = confirmPlan({
+  draft: importId,
+  review: reviewForConfirm({ storedItems: confirmStock, out: false }),
+  authors: {}
+})
+const itemText = S.fromJsonString(ItemFields)
+const walkKey = `takeback:${importId}:2`
+
+/** What a run leaves to look at, read once the walk has run. */
+type Walked = {
+  /** The walk's status, as the saga answers it. */
+  readonly status: unknown
+  /** The walk's status after the same take-back is started again. */
+  readonly restatus: unknown
+  /** How many commits starting it again added. */
+  readonly restartCommits: number
+  readonly life: ImportState.State
+  readonly rows: ItemRowsState["rows"]
+  readonly batches: ImportBatchesState
+  readonly pressedAt: DateTime.Utc
+  readonly created: string
+  readonly replaced: string
+}
+
+/**
+ * Confirms the plan (the bolt stored first, as the replace expects), lets the items be written, edits the item named
+ * by `edit` if any, presses Take back with that one counted kept, a minute later lets the walk run, and answers what
+ * is there to look at.
+ */
+const walkedAfter = Effect.fnUntraced(function* (
+  edit: "created" | "replaced" | "none"
+): Effect.fn.Return<Walked, never, Scope.Scope> {
+  const memory = yield* Effect.clockWith((clock) =>
+    Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
+  )
+  const model = yield* Layer.build(
+    TakeBackModel.layer(
+      Layer.mergeAll(
+        CreateItemsLive,
+        TakeBackItemsLive,
+        ItemRowsLive,
+        ImportBatchesLive,
+        WriteOnConfirmLive,
+        TakeBackItemsOnTakenBackLive
+      )
+    ).pipe(
+      Layer.provide(memory.layer),
+      Layer.provide(EveryoneStillIn),
+      Layer.provideMerge(importBatchesMemory),
+      Layer.provideMerge(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
+      Layer.provideMerge(ConfirmPlanStoreMemory)
+    )
+  ).pipe(Effect.orDie)
+  const imports = Context.get(model, Import)
+  const items = Context.get(model, Item)
+  const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
+  const update = yield* A.findFirst(plan.rows, PlannedRow.guards.update).pipe(Effect.fromOption, Effect.orDie)
+  const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.ready).pipe(Effect.fromOption, Effect.orDie)
+  const bolt = yield* A.findFirst(confirmStock, (item) => item.sku === update.sku).pipe(Effect.fromOption, Effect.orDie)
+  const original = yield* S.encodeEffect(itemText)(fieldsOf(bolt)).pipe(Effect.orDie)
+  yield* items
+    .send(
+      CreateItem.Command.make({
+        organizationId,
+        sku: bolt.sku,
+        fields: original,
+        version: "reviewed",
+        importId: seedImport,
+        confirm: "seed",
+        row: 1,
+        part: 0
+      })
+    )
+    .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+  yield* Context.get(model, ConfirmPlanStore).stage({
+    organizationId,
+    plan: StagedConfirmPlan.make({
+      commandId: confirmId,
+      seen: 0,
+      planAt: 0,
+      shown: "reviewed",
+      digest: "reviewed",
+      plan,
+      replacements: [
+        StagedReplacement.make({
+          row: RowId.make(`row-${update.rowNumber}`),
+          itemId: bolt.id,
+          revision: bolt.revision,
+          version: O.some("reviewed")
+        })
+      ]
+    })
+  })
+  yield* imports
+    .import(
+      Import.ref(importId),
+      [
+        ImportStaged.Event.make({
+          organizationId,
+          fileName: confirmTable.fileName,
+          rows: plan.rows.length,
+          columns: "by heading",
+          by
+        })
+      ],
+      { commandId: "stage-test" }
+    )
+    .pipe(Effect.orDie)
+  yield* imports
+    .send(
+      ConfirmImport.Command.make({
+        importId,
+        planId: confirmId,
+        seen: 0,
+        planAt: 0,
+        shown: "reviewed",
+        plan: "reviewed",
+        created: 1,
+        updated: 1,
+        already: 1,
+        notImported: 1
+      }),
+      { commandId: confirmId }
+    )
+    .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+  yield* Effect.repeat(tick, { times: 5 })
+  const created = ready.sku
+  const replaced = update.sku
+  // Dana edits one of the items the import wrote: it is on a version the import did not make.
+  if (edit !== "none") {
+    const sku = edit === "created" ? created : replaced
+    const stored = yield* items.get(Item.ref(`${organizationId}/${sku}`))
+    const version = stored.status === "Stored" ? stored.version : ""
+    const fields = yield* S.encodeEffect(itemText)(
+      ItemFields.make({ ...(edit === "created" ? ready.item : fieldsOf(bolt)), name: "Edited by Dana" })
+    ).pipe(Effect.orDie)
+    yield* items
+      .send(
+        ReplaceItem.Command.make({
+          organizationId,
+          sku,
+          expect: version,
+          fields,
+          version: "edited",
+          importId: seedImport,
+          confirm: "edit"
+        })
+      )
+      .pipe(Effect.provideService(CurrentActor, editor), Effect.orDie)
+  }
+  const pressedAt = yield* DateTime.now
+  yield* imports
+    .send(
+      TakeBackImport.Command.make({
+        importId,
+        seen: 1,
+        kept: edit === "created" ? 1 : 0,
+        keptReplaced: edit === "replaced" ? 1 : 0
+      })
+    )
+    .pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+  // The walk takes a minute: what it records carries that time, never the press's.
+  yield* TestClock.adjust("1 minute")
+  yield* Effect.repeat(tick, { times: 8 })
+  const walker = Context.get(model, TakeBackItems)
+  const status = yield* walker.get(walkKey).status
+  const life = yield* imports.get(Import.ref(importId))
+  const { rows } = yield* Ref.get(Context.get(model, ItemRowsMemory).ref)
+  const batches = yield* Ref.get(Context.get(model, ImportBatchesMemory).ref)
+  // The same take-back started again is the same run.
+  const commits = memory.control.commits.length
+  yield* walker.start(walkKey, { importId, organizationId, change: 2, since: 0, by })
+  yield* Effect.repeat(memory.control.drain, { times: 3 })
+  const restatus = yield* walker.get(walkKey).status
+  const restartCommits = memory.control.commits.length - commits
+  return { status, restatus, restartCommits, life, rows, batches, pressedAt, created, replaced }
+})
+
+describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
+  it.effect(
+    "an edited replacement is kept and named by its row; the created item is removed; the numbers are the walk's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const run = yield* walkedAfter("replaced")
+      const walked = {
+        removed: 1,
+        restored: 0,
+        kept: 0,
+        keptReplaced: 1,
+        keptRows: [{ row: "row-3", why: "replacedChangedSince" }]
+      }
+      expect(run.status).toMatchObject({ result: walked })
+      // `ItemsTakenBack` carried the walk's numbers: the import holds them, and the walk is recorded.
+      expect(ImportState.guards.TakenBack(run.life)).toBe(true)
+      expect(run.life).toMatchObject({ tookBackAt: 2, walkedAt: 2, removed: 1, kept: 0, inForce: 0 })
+      expect(ImportState.itemsBeingTakenBack(run.life)).toBe(false)
+      // The created item is gone; the edited bolt keeps Dana's edit.
+      expect(HashMap.has(run.rows, `${organizationId}/${run.created}`)).toBe(false)
+      expect(HashMap.get(run.rows, `${organizationId}/${run.replaced}`)).toMatchObject(O.some({ version: "edited" }))
+      // ImportBatches: the take-back's counts, the kept row named, the created row taken back, the line at the walk.
+      const batch = O.getOrThrow(HashMap.get(run.batches.batches, confirmId))
+      const takeBack = O.getOrThrow(batch.takeBack)
+      expect(takeBack.counts).toEqual(O.some(TakeBackCounts.make({ removed: 1, restored: 0, kept: 1 })))
+      expect(DateTime.Equivalence(takeBack.at, run.pressedAt)).toBe(true)
+      const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
+      expect(A.map(A.take(outcomes, 2), ({ outcome, reason }) => [outcome, reason])).toEqual([
+        ["takenBack", ""],
+        ["updated", keptChangedSince(run.replaced)]
+      ])
+      const line = O.getOrThrow(A.last(run.batches.lines))
+      expect([line.action, line.byName, line.detail]).toEqual([
+        "Took back an import",
+        "Member ana",
+        `${confirmTable.fileName}: removed 1 item, kept 1 that had changed since`
+      ])
+      expect(DateTime.isGreaterThan(line.at, run.pressedAt)).toBe(true)
+      // Started again under the same key: the same run, and no command sent.
+      expect(run.restartCommits).toBe(0)
+      expect(run.restatus).toMatchObject({ result: walked })
+    })
+  )
+
+  it.effect(
+    "with nothing edited, the created item is removed and the replaced one put back as it was",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const run = yield* walkedAfter("none")
+      expect(run.status).toMatchObject({
+        result: { removed: 1, restored: 1, kept: 0, keptReplaced: 0, keptRows: [] }
+      })
+      expect(HashMap.get(run.rows, `${organizationId}/${run.replaced}`)).toMatchObject(O.some({ version: "reviewed" }))
+      const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
+      expect(A.map(A.take(outcomes, 2), ({ outcome }) => outcome)).toEqual(["takenBack", "takenBack"])
+      expect(O.map(A.last(run.batches.lines), ({ detail }) => detail)).toEqual(
+        O.some(`${confirmTable.fileName}: removed 1 item, restored 1 item it had replaced`)
+      )
+    })
+  )
+
+  it.effect(
+    "an edited created item is kept, counted kept and named by its row, never counted removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const run = yield* walkedAfter("created")
+      expect(run.status).toMatchObject({
+        result: {
+          removed: 0,
+          restored: 1,
+          kept: 1,
+          keptReplaced: 0,
+          keptRows: [{ row: "row-2", why: "createdChangedSince" }]
+        }
+      })
+      expect(run.life).toMatchObject({ removed: 0, kept: 1, inForce: 1 })
+      expect(HashMap.get(run.rows, `${organizationId}/${run.created}`)).toMatchObject(O.some({ version: "edited" }))
+      const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
+      expect(A.map(A.take(outcomes, 2), ({ outcome, reason }) => [outcome, reason])).toEqual([
+        ["created", keptChangedSince(run.created)],
+        ["takenBack", ""]
+      ])
+    })
+  )
+})

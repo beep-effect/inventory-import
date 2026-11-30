@@ -120,6 +120,21 @@ export class MatchedSince extends Domain.Rejection(
   { description: "A column was matched again after this was made" }
 ) {}
 
+/**
+ * **Details**
+ *
+ * A take-back stands whose items are not all back yet (`tookBackAt` is not `walkedAt`); `ReopenImport` and
+ * `ConfirmImport` wait for its `ItemsTakenBack`.
+ *
+ * @category rejections
+ * @since 0.0.0
+ */
+export class StillBeingTakenBack extends Domain.Rejection(
+  "StillBeingTakenBack",
+  {},
+  { description: "This import is still being taken back. Try again in a moment." }
+) {}
+
 /** Refusals shared by commands that require an editor and an open import in their organization. */
 export type OpenImportRefusal = ImportNotFound | NotOpen | NotPermitted
 

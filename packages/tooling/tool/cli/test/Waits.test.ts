@@ -348,7 +348,7 @@ describe("laws waits", () => {
         expect(printed(report)).toEqual([
           `err: waits:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`,
           `err: packages/x/src/clock.ts  is held at 2 in ${waitsLedger}, above the 1 main holds it to: a number only falls`,
-          `err: packages/x/test/new.test.ts  is in ${waitsLedger} but not on main: a ledger only loses files. Fix the file instead`
+          `err: packages/x/test/new.test.ts  is in ${waitsLedger} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
         ])
       })
     )

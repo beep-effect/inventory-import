@@ -20,7 +20,9 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
+import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -29,15 +31,24 @@ import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import type { ImportBatchStoreShape } from "./ImportBatchStore.port.ts"
 import { ImportBatchStore } from "./ImportBatchStore.port.ts"
-import { countsOf, importedLine, rowCame, skippedOf } from "./ImportBatches.rules.ts"
+import {
+  countsOf,
+  importedLine,
+  keptChangedSince,
+  rowCame,
+  skipKeyOf,
+  skippedOf,
+  takenBackLine
+} from "./ImportBatches.rules.ts"
 import { BatchChange } from "./values/BatchChange.value.ts"
 import type { BatchConfirmed } from "./values/BatchConfirmed.value.ts"
 import { BatchLine } from "./values/BatchLine.value.ts"
 import { BatchOutcome } from "./values/BatchOutcome.value.ts"
 import type { BatchStaged } from "./values/BatchStaged.value.ts"
 import type { BatchTookBack } from "./values/BatchTookBack.value.ts"
+import type { BatchWalked } from "./values/BatchWalked.value.ts"
 import type { BatchWritten } from "./values/BatchWritten.value.ts"
-import { BatchTakeBack, ImportBatch } from "./values/ImportBatch.value.ts"
+import { BatchTakeBack, ImportBatch, TakeBackCounts } from "./values/ImportBatch.value.ts"
 import type { InputPlace } from "./values/InputPlace.value.ts"
 
 const isConfirmId = S.decodeUnknownOption(ConfirmId)
@@ -266,6 +277,7 @@ export const tookBackOnce: {
             takeBack: O.some(
               BatchTakeBack.make({
                 id: write.takeBack,
+                change: write.change,
                 by: write.by,
                 byName: write.byName,
                 at: write.at,
@@ -276,6 +288,85 @@ export const tookBackOnce: {
         : batch
     )
   }))
+)
+
+/**
+ * A take-back's items walked, made once: the take-back's counts on every batch it reversed, each kept row named with
+ * why, every other row those batches wrote marked taken back, and the take-back's line, stamped when the walk was
+ * recorded. A take-back not recorded, or an import not staged, writes nothing.
+ *
+ * **Details**
+ *
+ * The batches are the ones `tookBackOnce` marked with this take-back's change. The counts are the walk's: removed,
+ * restored, and kept, created and replaced together, as today's line counts them. A row is kept when the walk names
+ * its key (`skipKeyOf`); a kept row keeps the outcome its confirm wrote, as today, with `keptChangedSince` as its
+ * reason. A row created or updated with no reason is taken back. A row an earlier take-back kept keeps its reason.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const walkedOnce: {
+  (write: BatchWalked): (state: ImportBatchesState) => ImportBatchesState
+  (state: ImportBatchesState, write: BatchWalked): ImportBatchesState
+} = dual(2, (state: ImportBatchesState, write: BatchWalked): ImportBatchesState =>
+  once(state, write.place, (now) => {
+    const reversed = now.batches.pipe(
+      HashMap.values,
+      A.fromIterable,
+      A.filter((batch) =>
+        O.exists(batch.takeBack, (takeBack) => batch.importId === write.importId && takeBack.change === write.change)
+      )
+    )
+    const file = HashMap.get(now.files, write.importId)
+    if (!A.isReadonlyArrayNonEmpty(reversed) || O.isNone(file)) return now
+    const { walk } = write
+    const counts = TakeBackCounts.make({
+      removed: walk.removed,
+      restored: walk.restored,
+      kept: walk.kept + walk.keptReplaced
+    })
+    const keptRows = HashSet.fromIterable(A.map(walk.keptRows, ({ row }) => row))
+    const outcomes = O.map(HashMap.get(now.outcomes, write.importId), (was) =>
+      A.map(was, (row) =>
+        HashSet.has(keptRows, skipKeyOf(row))
+          ? BatchOutcome.make({ ...row, reason: keptChangedSince(row.sku) })
+          : (row.outcome === "created" || row.outcome === "updated") && Str.isEmpty(row.reason)
+            ? BatchOutcome.make({ ...row, outcome: "takenBack", reason: "", decidedBy: decidedByNobody })
+            : row
+      )
+    )
+    const line = BatchLine.make({
+      id: `ImportBatches:${markOf(write.place)}`,
+      organizationId: reversed[0].organizationId,
+      by: write.by,
+      byName: write.byName,
+      ...takenBackLine({
+        removed: counts.removed,
+        restored: counts.restored,
+        kept: counts.kept,
+        fileName: file.value.fileName
+      }),
+      at: write.at
+    })
+    return {
+      ...now,
+      batches: A.reduce(reversed, now.batches, (batches, batch) =>
+        HashMap.set(
+          batches,
+          batch.id,
+          ImportBatch.make({
+            ...batch,
+            takeBack: O.map(batch.takeBack, (takeBack) => BatchTakeBack.make({ ...takeBack, counts: O.some(counts) }))
+          })
+        )
+      ),
+      outcomes: O.match(outcomes, {
+        onNone: () => now.outcomes,
+        onSome: (rows) => HashMap.set(now.outcomes, write.importId, rows)
+      }),
+      lines: A.append(now.lines, line)
+    }
+  })
 )
 
 /**
@@ -358,7 +449,12 @@ export const ImportBatchStoreMemory: Layer.Layer<ImportBatchStore, never, Import
       ): Effect.fn.Return<void> {
         yield* Ref.update(ref, tookBackOnce(write))
       })
-      return ImportBatchStore.of({ staged, confirmed, written, tookBack })
+      const walked: ImportBatchStoreShape["walked"] = Effect.fn("ImportBatchStore.walked")(function* (
+        write: BatchWalked
+      ): Effect.fn.Return<void> {
+        yield* Ref.update(ref, walkedOnce(write))
+      })
+      return ImportBatchStore.of({ staged, confirmed, written, tookBack, walked })
     })
   )
 
