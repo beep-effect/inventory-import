@@ -22,7 +22,7 @@ Step 1 is on branch `goal/commands-only`, cut from `main` at `3ce824d9`. Each la
 | 2 | The app's CLI (`apps/inventory/cli`, `bin.main.ts`, its `package.json` lines) and the eleven small ports of wave 2; the two imported modules become `.ts` | agent | done |
 | 3 | The two browser journeys (`grid:keys`, `two-reviewers`); CI's job calls the command; `apps/inventory/scripts/` deleted | agent | done |
 | 4 | The five hooks as `beep hook <name>`; `.claude/settings.json` calls them; `.claude/hooks/` deleted; each hook seen refusing in a session | agent | todo |
-| 5 | The ontology's `bin.main.ts` with `write` and `reason`; `packages/ontology/scripts/` deleted | agent | todo |
+| 5 | The ontology's `bin.main.ts` with `write` and `reason`; `packages/ontology/scripts/` deleted | agent | done |
 | 6 | The workflows' places over the limit as `beep ci <step>` | agent | todo |
 | 7 | Python: the patches' mutants runner, then `repin.py` (a local registry, tarballs and hashes: the largest port, proved against the present pin with `--check` and with a repin to the same commit) | agent | todo |
 | 8 | Close: ledger empty and deleted, the documents name commands, `bun run check:full`, the closing note | agent | todo |
@@ -203,7 +203,40 @@ Choices the laws made:
   and `dev https` ask `App.exists`; `dev https`'s `made` reads both files of the pair in one pass; Lighthouse's
   `onSome` became two small functions; the tests' `built` reads as a pipe.
 
+## Step 5, as built
+
+The ontology has a CLI of its own, `packages/ontology/src/bin.main.ts`, with two commands: `write`
+(`commands/Write.command.ts`) and `reason` (`commands/Reason.command.ts`). The package's `reason` line is
+`bun src/bin.main.ts reason` and the root's `ontology:write` is `bun packages/ontology/src/bin.main.ts write`, so the
+turbo task `reason`, CI's job and `bun run check:full` are unchanged. The machine gate 9 runs on (the Javas, the jar
+and its fetch, ROBOT in a temporary folder) moved whole from the script to `ReasonMachine.service.ts`; what a run must
+come to stays in `Reason.service.ts`. A gate that failed has printed its lines and fails with `GateFailed`
+(in `Reason.service.ts`); `Ending.rules.ts` prints anything else whole, once, as the repository CLI's does.
+`packages/ontology/scripts/` is deleted, and `@effect/platform-bun` is now a dependency of the package, since `src`
+imports it.
+
+**The kind registry holds two more endings for the ontology**: `.command.ts` and `.main.ts`
+(`Laws/Kinds.schema.ts`), which only a tool and an app held. The SPEC names `packages/ontology/src/bin.main.ts` and
+the standard a `*.command.ts` for each command, and `block-files` refused both there. The machine is a `.service.ts`
+and the error sits in `Reason.service.ts`, so no other ending was added.
+
+The ledger loses the two files and two lines (`packages/ontology/package.json`, and one of the root's four).
+
+Old against new, on the same tree, standard output, standard error and the exit code compared:
+
+| Run | Result |
+| --- | --- |
+| `bun run ontology:write` | equal: the three `wrote ...` lines, exit 0, and no generated file changed |
+| `bun run reason` (Java 17.0.21, ROBOT v1.9.11 in the cache) | equal: `reason OK  gate 9, the reasoner:` and every run's line, exit 0 |
+| `reason` with neither `HOME` nor `XDG_CACHE_HOME` | equal: `reason FAIL  gate 9, the reasoner stopped:` and the config error, exit 1 |
+
 ## What was not checked
+
+- Step 5: a refusal of gate 9 itself (no Java 17, a jar that does not hash to the pin, a run that comes to the wrong
+  answer) was not provoked through the command; those paths are `Reason.service.ts`'s, which its tests cover with a
+  machine of their own, and the command words them with the script's own lines. A failure of `write` is now printed
+  by `Ending.rules.ts` (the cause, pretty) where the script left it to the runtime's report; that was not provoked.
+- Step 5: the old script's fetch of the jar into an empty cache was run once and passed; the command's was not.
 
 - The hook refusing inside a live Claude Code session: it was fed payloads by hand. Until this is on `main`, a
   session in the primary clone runs `main`'s CLI, which has no such command; that exits 1 and the write goes ahead.

@@ -60,7 +60,7 @@
     "module-headers:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws module-headers",
     "native-arrays:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws native-arrays",
     "ontology-terms:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws ontology-terms",
-    "ontology:write": "bun packages/ontology/scripts/write.ts",
+    "ontology:write": "bun packages/ontology/src/bin.main.ts write",
     "opaque-structs:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws opaque-structs",
     "patches:check": "bun packages/tooling/tool/cli/src/bin.main.ts patches check",
     "patches:installed": "bun packages/tooling/tool/cli/src/bin.main.ts patches installed",
