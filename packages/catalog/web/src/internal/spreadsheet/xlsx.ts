@@ -34,6 +34,7 @@ import { maxFileBytes, maxWorkbookInflatedBytes } from "@inventory/catalog-domai
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { ReadProgress } from "./read.ts"
 
@@ -44,7 +45,10 @@ const options = XlsxReadOptions.make({
   })
 })
 
-const withShown = (cell: Pick<Cell, "type" | "text">, shown: O.Option<string>, formula: O.Option<string>): Cell => {
+const withShown: {
+  (shown: O.Option<string>, formula: O.Option<string>): (cell: Pick<Cell, "type" | "text">) => Cell
+  (cell: Pick<Cell, "type" | "text">, shown: O.Option<string>, formula: O.Option<string>): Cell
+} = dual(3, (cell: Pick<Cell, "type" | "text">, shown: O.Option<string>, formula: O.Option<string>): Cell => {
   const display = O.filter(shown, (text) => text !== cell.text)
   return Cell.make(
     {
@@ -54,10 +58,13 @@ const withShown = (cell: Pick<Cell, "type" | "text">, shown: O.Option<string>, f
     },
     { disableChecks: true }
   )
-}
+})
 
 /** One cell of the package as the app's cell: its type, its text without coercion, and its displayed text. */
-const toCell = (cell: XlsxRow["cells"][number], system: XlsxDateSystem): Cell => {
+const toCell: {
+  (system: XlsxDateSystem): (cell: XlsxRow["cells"][number]) => Cell
+  (cell: XlsxRow["cells"][number], system: XlsxDateSystem): Cell
+} = dual(2, (cell: XlsxRow["cells"][number], system: XlsxDateSystem): Cell => {
   const empty = (): Cell => withShown(emptyCell, O.none(), cell.formula)
   return XlsxValue.match(cell.value, {
     Text: ({ text }) => withShown(Str.isEmpty(text) ? emptyCell : { type: "text", text }, O.none(), cell.formula),
@@ -81,7 +88,7 @@ const toCell = (cell: XlsxRow["cells"][number], system: XlsxDateSystem): Cell =>
     Blank: empty,
     Unreadable: empty
   })
-}
+})
 
 /** Why the package stopped, as the problem the person is told. */
 const problemOf: {
@@ -111,11 +118,21 @@ export const containerOf = (bytes: Uint8Array): XlsxContainer => Xlsx.container(
 /** Rows between two progress reports while a sheet's grid is built. */
 const reportEvery = 2000
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
-const listed = (items: ReadonlyArray<string>, limit: number): string =>
+const plural: {
+  (one: string, many: string): (n: number) => string
+  (n: number, one: string, many: string): string
+} = dual(3, (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`)
+const listed: {
+  (limit: number): (items: ReadonlyArray<string>) => string
+  (items: ReadonlyArray<string>, limit: number): string
+} = dual(2, (items: ReadonlyArray<string>, limit: number): string =>
   items.length <= limit ? A.join(items, ", ") : `${A.join(A.take(items, limit), ", ")} and ${items.length - limit} more`
+)
 
-const unreadableNote = (unreadable: A.NonEmptyReadonlyArray<string>, unreadableRows: ReadonlyArray<number>): Note =>
+const unreadableNote: {
+  (unreadableRows: ReadonlyArray<number>): (unreadable: A.NonEmptyReadonlyArray<string>) => Note
+  (unreadable: A.NonEmptyReadonlyArray<string>, unreadableRows: ReadonlyArray<number>): Note
+} = dual(2, (unreadable: A.NonEmptyReadonlyArray<string>, unreadableRows: ReadonlyArray<number>): Note =>
   Note.make(
     {
       kind: "unreadableCells",
@@ -125,6 +142,7 @@ const unreadableNote = (unreadable: A.NonEmptyReadonlyArray<string>, unreadableR
     },
     { disableChecks: true }
   )
+)
 
 /** Reads a workbook the person chose into a table from one sheet (`sheet`, or the one with the most data). */
 export const readXlsx = Effect.fn("readXlsx")(function* (input: {
@@ -152,7 +170,7 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
       index: number
     ): Effect.fn.Return<{ readonly grid: SheetGrid; readonly notes: ReadonlyArray<Note> }, FileProblem> {
       const sheet = yield* O.match(A.get(outline.sheets, index), {
-        onNone: () => Effect.die("sheet index out of range"),
+        onNone: () => Effect.die(Invariant.make({ message: "sheet index out of range" })),
         onSome: Effect.succeed
       })
       const total = sheet.count.rows

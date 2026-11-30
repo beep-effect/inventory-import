@@ -45,6 +45,7 @@ import {
   memberOfAnswer,
   settledBeforeOwnSwitch
 } from "@inventory/client/MemberAtoms"
+import { pageRuntime } from "@inventory/client/PageRuntime"
 import { failureOf } from "@inventory/client/SayError"
 import { sharedStorage, tabStorage } from "@inventory/client/Storage"
 import type { Member } from "@inventory/kernel/Member"
@@ -55,7 +56,7 @@ import { $AccessWebId } from "./internal/identity.ts"
 const $I = $AccessWebId.create("Session")
 
 /** The session's reader, asked for as this module loads, beside the first session request. */
-const decoder = Effect.runFork(
+const decoder = pageRuntime().runFork(
   Effect.tryPromise({ try: () => import("./internal/Session.decode.ts"), catch: (cause) => sessionFailure(cause) })
 )
 
@@ -190,11 +191,10 @@ const sessionFailure = (cause: unknown): SessionFailure =>
   HttpClientError.isHttpClientError(cause) ? cause : SessionUnreadable.make({})
 
 /** One GET of the session, decoded; remembers whether someone is signed in. */
-const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.tryPromise({
-  // index.html preloads this address, so the answer is usually on its way before this code runs.
-  try: () => request(setup.sessionPath, { credentials: "same-origin" }),
-  catch: sessionFailure
-}).pipe(
+// index.html preloads this address, so the answer is usually on its way before this code runs.
+const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.suspend(() =>
+  request(setup.sessionPath, { credentials: "same-origin" })
+).pipe(
   Effect.filterOrFail(
     (response) => response.ok,
     () => SessionUnreadable.make({})

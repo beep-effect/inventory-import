@@ -11,18 +11,24 @@
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as DevTools from "effect/devtools/DevTools"
+import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
+import type * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -30,6 +36,7 @@ import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import type * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServer from "effect/http/HttpServer"
 import type * as SqlClient from "effect/sql/SqlClient"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 
@@ -46,6 +53,7 @@ import { accessServices } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
+import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import {
   AssistantLogMemory,
   CatalogMemoryRef,
@@ -61,19 +69,10 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
+import type { Api } from "../../../src/api/v1/Api.contract.ts"
 import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
 import { Handlers } from "../../../src/server/App.handlers.ts"
 import { makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
-
-/** What a stand-in store may build on: the real store, or the test database itself (a store of its own on it). */
-type StoreNeeds = ImportStore | D1 | SqlClient.SqlClient
-import { dual } from "effect/Function"
-import type * as HttpApiClient from "effect/http-api/HttpApiClient"
-import type * as HttpApiTest from "effect/http-api/HttpApiTest"
-
-import { testAccountPassword } from "@inventory/access-host/TestAccounts"
-
-import type { Api } from "../../../src/api/v1/Api.contract.ts"
 import { ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
@@ -317,40 +316,69 @@ export const as =
       () => effect
     )
 
-/** The handlers on a fresh test database, with the real services, the given model and any stand-in around the store. */
-const handlersOn = <E, R>(
-  ai: Layer.Layer<OpenRouter, E, R>,
-  /**
-   * A stand-in around the real import store, or a store of its own on the test database (a test that puts another
-   * request between two steps): none by default.
-   */
-  around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
-) => {
-  // The usage model in memory reads its session the way the header identity does: whoever `as` named last.
-  const services = servicesWith({
-    ai,
-    production: false,
-    models: ModelsInMemory,
-    sessions: HeaderSessions.pipe(Layer.provide(directoryFollowing(() => MutableRef.get(acting))))
-  })
-  return Handlers.pipe(
-    Layer.provideMerge(HeaderIdentity),
-    Layer.provideMerge(SameOriginLive),
-    Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
-    // The header identity looks up whoever `as` named last, in the real `member` table.
-    Layer.provide(directoryFollowing(() => MutableRef.get(acting))),
-    Layer.provideMerge(
-      O.match(around, {
-        onNone: () => services,
-        onSome: (around) => around.pipe(Layer.provideMerge(services))
-      })
-    ),
-    Layer.provide(SignedOutAuth),
-    Layer.provideMerge(TestDatabase),
-    Layer.provideMerge(HttpServer.layerServices),
-    Layer.provide(settingsLayer(testSettings))
-  )
-}
+/** What a stand-in store may build on: the real store, or the test database itself (a store of its own on it). */
+type StoreNeeds = ImportStore | D1 | SqlClient.SqlClient
+
+type TestHandlers<E, R> = Layer.Layer<
+  Layer.Success<
+    | typeof Handlers
+    | typeof HeaderIdentity
+    | typeof SameOriginLive
+    | ReturnType<typeof HttpApiMiddleware.layerProblemDetails>
+    | ReturnType<typeof servicesWith>
+    | typeof TestDatabase
+    | typeof HttpServer.layerServices
+  >,
+  E | Config.ConfigError,
+  Exclude<
+    Exclude<Exclude<R, Layer.Success<typeof SignedOutAuth>>, Layer.Success<typeof TestDatabase>>,
+    Layer.Success<typeof HttpServer.layerServices>
+  >
+>
+
+/** The handlers on a fresh test database, with the real services and the given model.
+ * The stand-in can wrap the import store or build a separate one on the test database.
+ */
+const handlersOn: {
+  (
+    around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
+  ): <E, R>(ai: Layer.Layer<OpenRouter, E, R>) => TestHandlers<E, R>
+  <E, R>(
+    ai: Layer.Layer<OpenRouter, E, R>,
+    around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
+  ): TestHandlers<E, R>
+} = dual(
+  2,
+  <E, R>(
+    ai: Layer.Layer<OpenRouter, E, R>,
+    around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
+  ): TestHandlers<E, R> => {
+    // The usage model in memory reads its session the way the header identity does: whoever `as` named last.
+    const services = servicesWith({
+      ai,
+      production: false,
+      models: ModelsInMemory,
+      sessions: HeaderSessions.pipe(Layer.provide(directoryFollowing(() => MutableRef.get(acting))))
+    })
+    return Handlers.pipe(
+      Layer.provideMerge(HeaderIdentity),
+      Layer.provideMerge(SameOriginLive),
+      Layer.provideMerge(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
+      // The header identity looks up whoever `as` named last, in the real `member` table.
+      Layer.provide(directoryFollowing(() => MutableRef.get(acting))),
+      Layer.provideMerge(
+        O.match(around, {
+          onNone: () => services,
+          onSome: (around) => around.pipe(Layer.provideMerge(services))
+        })
+      ),
+      Layer.provide(SignedOutAuth),
+      Layer.provideMerge(TestDatabase),
+      Layer.provideMerge(HttpServer.layerServices),
+      Layer.provide(settingsLayer(testSettings))
+    )
+  }
+)
 
 /**
  * The handlers on a fresh test database with the real services and the given model (none, unless the test scripts
@@ -377,7 +405,13 @@ export interface TestFetchShape {
   readonly handle: (request: Request) => Effect.Effect<Response>
 }
 
-/** The app as the Worker serves it: security headers included. `dispose` runs when the test block ends. */
+/**
+ * The app as the Worker serves it: security headers included. `dispose` runs when the test block ends. The app runs in
+ * a runtime of its own (`HttpRouter.toWebHandler`), so it is handed the console of the test that builds it: under
+ * `it.effect` and `layer(...)` that is `TestConsole`, and the app's logs are read there (`loggedSince`) instead of
+ * printed. Merged, not only provided: the HTTP layer writes its own lines (a response sent, a failure reported) from
+ * the request's fiber, which runs in what the app's layer makes.
+ */
 export class TestFetch extends Context.Service<TestFetch, TestFetchShape>()(
   "@inventory/app/test/server/support/app/TestFetch"
 ) {
@@ -385,8 +419,9 @@ export class TestFetch extends Context.Service<TestFetch, TestFetchShape>()(
     Layer.effect(
       TestFetch,
       Effect.gen(function* () {
+        const console = yield* Console.Console
         const running = yield* Effect.acquireRelease(
-          Effect.sync(() => toServe(app)),
+          Effect.sync(() => toServe(app.pipe(Layer.provideMerge(Layer.succeed(Console.Console, console))))),
           (running) => running.dispose
         )
         const handle: TestFetchShape["handle"] = running.serve
@@ -394,6 +429,21 @@ export class TestFetch extends Context.Service<TestFetch, TestFetchShape>()(
       })
     )
 }
+
+/** How many lines the test's console holds now: the mark `loggedSince` reads from, since a `layer(...)` block shares one. */
+export const logMark: Effect.Effect<number> = Effect.map(TestConsole.logLines, A.length)
+
+/**
+ * What was logged since `mark`, as one text: each value the console was given, a line each. A log line of the default
+ * format is several values (its heading, the message, each annotation), so a test reads the text, not the count.
+ */
+export const loggedSince = (mark: number): Effect.Effect<string> =>
+  Effect.map(TestConsole.logLines, (lines) =>
+    A.join(
+      A.map(A.drop(lines, mark), (line) => (P.isString(line) ? line : Formatter.format(line))),
+      "\n"
+    )
+  )
 
 /** A response's body as text: the platform's promise, taken in. */
 export const textOf = (response: Response): Effect.Effect<string> => Effect.promise(() => response.text())

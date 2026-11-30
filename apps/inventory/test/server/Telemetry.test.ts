@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -16,6 +17,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 
 import { toTracedServe } from "../../src/server/App.layer.ts"
@@ -124,7 +126,10 @@ const serving = (settings: Record<string, string>) =>
     (served) => served.dispose
   )
 
-const page = (path: string, init: RequestInit) => new Request(`${testOrigin}${path}`, init)
+const page: {
+  (init: RequestInit): (path: string) => Request
+  (path: string, init: RequestInit): Request
+} = dual(2, (path: string, init: RequestInit): Request => new Request(`${testOrigin}${path}`, init))
 
 it.live("on: each request sends its traces, logs and metrics after it has answered", () =>
   Effect.scoped(
@@ -191,7 +196,7 @@ it.live(
           O.some([spans, O.some("Bearer ingest-test")])
         )
         // From another site: refused, and the collector is answered nothing (it sees only the batch above).
-        collectorSeen.answer = () => Effect.die("a refused batch must not be forwarded")
+        collectorSeen.answer = () => Effect.die(Invariant.make({ message: "a refused batch must not be forwarded" }))
         const refused = yield* served.serve(batch("cross-site", spans))
         expect(refused.status).toBe(403)
         // Over 1 MiB: refused, and not forwarded either.
@@ -217,10 +222,15 @@ const ownBatch = (body: string | ReadableStream<Uint8Array>) =>
   })
 
 /** The collector's answer with this status, body and headers. */
-const collectorSays =
+const collectorSays: {
+  (body: string, headers: Record<string, string>): (status: number) => Answer
+  (status: number, body: string, headers: Record<string, string>): Answer
+} = dual(
+  3,
   (status: number, body: string, headers: Record<string, string>): Answer =>
-  (request) =>
-    Effect.succeed(HttpClientResponse.fromWeb(request, new Response(body, { status, headers })))
+    (request) =>
+      Effect.succeed(HttpClientResponse.fromWeb(request, new Response(body, { status, headers })))
+)
 
 it.live("on: a batch the collector refuses reaches the page with its own answer, not as a stopped collector", () =>
   Effect.scoped(

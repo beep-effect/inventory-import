@@ -7,8 +7,8 @@ from: explorations/ideal-architecture
 
 # Plan
 
-[SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `closed` (tried, did
-not hold up, with the reason). This packet was written on 2026-11-26.
+[SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `dropped` (given up,
+or moved out of the goal, with the reason). This packet was written on 2026-11-26.
 
 Each step begins with its proof, because the report read every item from source and ran none. A proof that fails
 closes the step with what was seen; it does not get worked around.
@@ -16,22 +16,33 @@ closes the step with what was seen; it does not get worked around.
 | # | Step | Needs first | Status |
 | --- | --- | --- | --- |
 | 1 | CLI inspection: `docs/operations.md` with plan, drift, logs and state for a stage; the plan and its guard before each deploy in `deploy.yml` | nothing | done |
-| 2 | Limits and placement: measure a sign-in and a confirm of a large file, then declare them | a deployed stage to measure on: his | todo [notes](history/2026-11-29-status-notes.md) |
-| 3 | D1 export: `beep infra export --dry-run` and the procedure in `docs/operations.md` | answered 2026-11-26: his workstation, by hand | doing [notes](history/2026-11-29-status-notes.md) |
+| 2 | Limits and placement: measure a sign-in and a confirm of a large file, then declare them | a deployed stage to measure on: his | dropped [decision](../../explorations/ideal-architecture/decisions/2026-11-29-alchemy-uptake-closes-its-account-work-carried-as-follow-ups.md) |
+| 3 | D1 export: `beep infra export --dry-run` and the procedure in `docs/operations.md` | answered 2026-11-26: his workstation, by hand | done [notes](history/2026-11-29-status-notes.md) |
 | 4 | Stack tests: the harness in `scratchpad/` first (does it deploy this stack locally, where does its state go), then one test in `check:full` | npm's `@alchemy.run/test` 2.0.0-beta.87 (the registry never builds it) | done [notes](history/2026-11-29-status-notes.md) |
 | 5 | `alchemy dev` trial: `bun run dev:alchemy` beside `bun run dev`, compared and written up here | nothing | done [notes](history/2026-11-29-status-notes.md) |
 | 6 | Rate limiter: the binding in the stack and locally, the check in front of sign-in and the model | answered 2026-11-26: by address, 30 a minute, a failed binding lets the request on | done [notes](history/2026-11-29-status-notes.md) |
-| 7 | Access on previews: the policy in `planFor` for `pr-<number>` | answered 2026-11-26: the emails in the preview environment's secret `PREVIEW_ACCESS` | doing [notes](history/2026-11-29-status-notes.md) |
-| 8 | Telemetry export: a destination per stage that names a collector | answered 2026-11-26: staging and prod read a collector from their environment; none is named yet | doing [notes](history/2026-11-29-status-notes.md) |
+| 7 | Access on previews: the policy in `planFor` for `pr-<number>` | answered 2026-11-26: the emails in the preview environment's secret `PREVIEW_ACCESS` | done [notes](history/2026-11-29-status-notes.md) |
+| 8 | Telemetry export: a destination per stage that names a collector | answered 2026-11-26: staging and prod read a collector from their environment; none is named yet | done [notes](history/2026-11-29-status-notes.md) |
 
 The order is smallest and least blocked first: 1 and 5 need nothing from him; 4 needs one command of his; 2, 3, 6,
 7 and 8 each wait for one answer or one measurement.
 
 ## Current blocker
 
-Nothing an agent can do is left. Step 2 waits for Benjamin, and steps 6, 7, 8 and 3 are built and unseen on a real
-account: each is under "What Benjamin does by hand" and "What waits for a real account". Step 4's stack test runs in
-`check:full` on this machine and in CI's slow job.
+None: the goal closed on 2026-11-29 ([the decision](../../explorations/ideal-architecture/decisions/2026-11-29-alchemy-uptake-closes-its-account-work-carried-as-follow-ups.md)). Steps 3, 7 and 8 are done as built: their code and
+tests are merged, and what is left of each is in Benjamin's accounts. Step 2 is dropped from the goal: nothing is
+declared until a deployed stage is measured, and the measurement stays under "What Benjamin does by hand". Those
+lists and "What waits for a real account" are the follow-ups; each says what its first run should show.
+
+## Closing note
+
+What changed: the deploy shows its plan and stops one that loses the database (1); a stack test deploys the stack
+locally, signs in and imports a sample in `check:full` (4); `alchemy dev` was tried beside `bun run dev` and written
+up (5); the rate limiter stands in front of sign-in, sign-up and the model (6); a preview's plan carries an Access
+policy (7); a stage that names a collector declares where its telemetry goes (8); a dump has a dry run and a
+procedure (3). What was learned: every capability the report read from source held up as far as this machine can
+show it, and everything past that needs one of Benjamin's accounts, so a goal built only here ends at "built and
+unseen". The first preview, staging or production run after a by-hand step is where each follow-up is settled.
 
 ## What each proof must show
 

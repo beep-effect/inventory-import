@@ -16,6 +16,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -103,7 +104,10 @@ const copyOfFirst = ReplacedCopy.make({
 })
 
 /** The input the host hands the handler for the bolt's event at `seq`, its `seq`th. */
-const input = (event: ItemRowsInput["event"], seq: number): ItemRowsInput => ({
+const input: {
+  (seq: number): (event: ItemRowsInput["event"]) => ItemRowsInput
+  (event: ItemRowsInput["event"], seq: number): ItemRowsInput
+} = dual(2, (event: ItemRowsInput["event"], seq: number): ItemRowsInput => ({
   key: Item.ref(bolt),
   route: undefined,
   source: Item.ref(bolt),
@@ -118,7 +122,7 @@ const input = (event: ItemRowsInput["event"], seq: number): ItemRowsInput => ({
   },
   state: undefined,
   position: seq
-})
+}))
 
 /**
  * Hands each batch to the handler `ItemRowsLive` builds over the twin, in order, and answers what the twin holds. The

@@ -30,7 +30,12 @@ import {
 const nothing = "so nothing was changed."
 const quoted = (text: string) => `“${text}”`
 
-const findColumn = (columns: ColumnCatalog, id: string) => A.findFirst(columns, (column) => column.id === id)
+const findColumn: {
+  (id: string): (columns: ColumnCatalog) => O.Option<CatalogColumn>
+  (columns: ColumnCatalog, id: string): O.Option<CatalogColumn>
+} = dual(2, (columns: ColumnCatalog, id: string): O.Option<CatalogColumn> =>
+  A.findFirst(columns, (column) => column.id === id)
+)
 
 const isNumber = (text: string) => O.isSome(Str.match(/^-?\d+(\.\d+)?$/)(Str.trim(text)))
 
@@ -127,7 +132,10 @@ export const rulesRead =
 
 const clean = (text: string) => Str.trim(Str.replace(/[.!?]+$/, "")(Str.trim(Str.toLowerCase(text))))
 
-const columnNamed = (columns: ColumnCatalog, words: string): O.Option<CatalogColumn> => {
+const columnNamed: {
+  (words: string): (columns: ColumnCatalog) => O.Option<CatalogColumn>
+  (columns: ColumnCatalog, words: string): O.Option<CatalogColumn>
+} = dual(2, (columns: ColumnCatalog, words: string): O.Option<CatalogColumn> => {
   const wanted = clean(Str.replace(/^the\s+/, "")(Str.replace(/\s+column$/, "")(words)))
   const plain = Str.replace(/s$/, "")(wanted)
   return A.findFirst(columns, (column) => {
@@ -135,14 +143,17 @@ const columnNamed = (columns: ColumnCatalog, words: string): O.Option<CatalogCol
     const id = Str.toLowerCase(column.id)
     return label === wanted || id === wanted || label === plain || id === plain
   })
-}
+})
 
 /** Whether a column's heading or id is these words: "Preferred", "Preferred?", "Preferred vendor" for "preferred". */
-const headedBy = (column: CatalogColumn, words: string): boolean => {
+const headedBy: {
+  (words: string): (column: CatalogColumn) => boolean
+  (column: CatalogColumn, words: string): boolean
+} = dual(2, (column: CatalogColumn, words: string): boolean => {
   const label = Str.replace(/[?:]+$/, "")(Str.toLowerCase(column.label))
   const id = Str.toLowerCase(column.id)
   return label === words || id === words || Str.startsWith(`${words} `)(label)
-}
+})
 
 const yesWords = ["yes", "true", "y"]
 
@@ -153,7 +164,10 @@ const yesWords = ["yes", "true", "y"]
  *
  * @example flagNamed(columns, "preferred") // O.some({ kind: "filter", column: "preferred", operator: "eq", values: ["true"] })
  */
-const flagNamed = (columns: ColumnCatalog, words: string): O.Option<ViewChange> => {
+const flagNamed: {
+  (words: string): (columns: ColumnCatalog) => O.Option<ViewChange>
+  (columns: ColumnCatalog, words: string): O.Option<ViewChange>
+} = dual(2, (columns: ColumnCatalog, words: string): O.Option<ViewChange> => {
   const negated = O.isSome(Str.match(/^(?:not |non-|non )/)(words))
   const rest = Str.replace(/^(?:the )?(?:not |non-|non )?(?:the )?/, "")(words)
   // A noun after the name is the rows themselves ("preferred ones", "preferred links"): the name is what is left.
@@ -193,7 +207,7 @@ const flagNamed = (columns: ColumnCatalog, words: string): O.Option<ViewChange> 
     }
   }
   return O.none()
-}
+})
 
 const descending = /\s+(descending|desc|reversed|in reverse|high to low|largest first|z to a|newest first)$/
 const ascending = /\s+(ascending|asc|low to high|smallest first|a to z|oldest first)$/

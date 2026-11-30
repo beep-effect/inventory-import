@@ -329,6 +329,10 @@ apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026
                         Its tests call it through its own `fetch` in process; `*.slow.test.ts` needs D1.
 packages/foundation/ui-system/ui/             @inventory/ui: the vendored shadcn, Dice UI and tablecn components and hooks (as published, one
                         exact export each), the theme (`theme.css`, the Tailwind entry) and the shared screen pieces.
+packages/foundation/ui-system/form/  @inventory/form: the layer between TanStack Form and Effect (a form declared once from
+                        the schema of its boxes, its submit an atom, a refusal put back on its boxes) and TanStack's
+                        form hook bound to the kit's fields. The one module that reads TanStack's store
+                        (`FormHook.component.tsx`, the atoms lint's named exception).
 packages/review/         @inventory/review: the review region and its saved progress.
 packages/client/         @inventory/client: the browser's seam to the API with no contract in it (the API's atoms: reads,
                         writes and optimistic writes bound to a client; who is signed in, as an atom; `sayError`; the
@@ -360,7 +364,7 @@ packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d
 packages/ontology/       @inventory/ontology: what is made from the vocabulary and what checks it. The projector and the
                         writer (generated/ holds the OWL and SKOS Turtle, never edited by hand: `bun run
                         ontology:write`), the lift of a record to triples, the competency questions and their fixtures,
-                        and seven of the vocabulary's nine gates as tests, the last a reasoner (`scripts/reason.ts`,
+                        and seven of the vocabulary's nine gates as tests, the last a reasoner (`src/bin.main.ts reason`,
                         pinned in `robot.lock.json`); the other two are the type-check and the `ontology-terms` law. Nothing imports it. Its goals are goals/erp-vocabulary and goals/party-slice.
 packages/infra/          @beep/infra: what is deployed, per stage. The stage plan as a schema and a pure function
                         (`StagePlan.rules.ts`: what each stage gets, decided from its name), the app's Alchemy stack
@@ -440,7 +444,7 @@ Paths in this file and in `docs/` that start `src/`, `test/`, `migrations/`, `pu
 `apps/inventory/`.
 
 **The kind of a file.** A file's ending names its kind: `Import.aggregate.ts` is an aggregate, `Uom.value.ts` a
-value. The registry of kinds (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`) holds 61 kinds, says
+value. The registry of kinds (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`) holds 62 kinds, says
 which layers may hold each, and names no file by its path. Every package has a layer: a context's four by the
 `beep.layer` of its `package.json`, an app by its folder, and the rest by that field or their family (the kernel, a
 driver, the client, the review kit, the infrastructure, the ontology, a tool, a library). `bun run beep laws block-files` refuses
@@ -454,16 +458,16 @@ each package's `src`, tests, `internal/` and vendored files left out:
 | contract | 3 | `value` 43, `read` 11, `id` 6, `payload` 6, `rejection` 3, `contract` 2, `port` 1, `rules` 1 | `command`, `external`, `schema` |
 | domain | 3 | `value` 41, `rules` 24, `event` 14, `command` 12, `port` 9, `transition` 8, `handler` 7, `api` 5, `aggregate` 4, `decision` 4, `state` 4, `union` 4, `rejection` 3, `context` 2, `handlers` 2, `id` 2, `memory` 2, `middleware` 2, `model` 2, `ports` 2, `view` 2, `reference` 1 | `compaction`, `external`, `policy`, `projection`, `query`, `rewrite`, `saga`, `schema`, `sealed`, `stream` |
 | host | 2 | `adapter` 11, `host` 2, `http` 2, `test-layer` 2, `config` 1, `route` 1 | `cli`, `cron`, `mcp`, `singleton`, `toolkit` |
-| web | 2 | `screen` 14, `atoms` 6, `state` 4, `data` 2, `runtime` 2, `rules` 1 | none |
+| web | 2 | `screen` 14, `atoms` 6, `state` 4, `data` 2, `runtime` 2, `rules` 1 | `form` |
 | kernel | 1 | `schema` 6, `context` 2, `middleware` 2, `errors` 1, `id` 1, `port` 1, `rules` 1, `vocab` 1 | `service` |
 | driver | 3 | `schema` 4, `service` 4, `errors` 3, `test-layer` 3, `config` 2, `hook` 1 | `rules` |
 | client | 1 | `atoms` 6, `browser` 2, `runtime` 2, `rules` 1 | `schema` |
 | review kit | 1 | `atoms` 3, `schema` 3, `component` 1, `data` 1, `hook` 1, `rules` 1 | none |
 | infrastructure | 1 | `stack` 4, `rules` 3, `schema` 1, `service` 1 | none |
-| ontology | 1 | `rules` 8, `data` 2, `schema` 1, `service` 1 | none |
+| ontology | 1 | `rules` 9, `command` 3, `data` 2, `service` 2, `main` 1, `schema` 1 | none |
 | tool | 2 | `check` 26, `task` 18, `command` 16, `schema` 13, `data` 4, `rules` 3, `service` 3, `errors` 2, `main` 2 | none |
 | app | 2 | `layer` 13, `component` 8, `rules` 5, `data` 4, `screen` 4, `main` 3, `runtime` 3, `service` 3, `atoms` 2, `config` 2, `host` 2, `route` 2, `browser` 1, `contract` 1, `handlers` 1 | `schema` |
-| library | 9 | `schema` 13, `component` 9, `atoms` 3, `errors` 2, `rules` 1, `vocab` 1; named for their module 126 | none |
+| library | 10 | `schema` 13, `component` 10, `atoms` 3, `errors` 2, `rules` 1, `vocab` 1; named for their module 127 | none |
 
 What each kind's files declare is its row's `declares`. A word can mean another thing in another layer, and the row
 says so (`elsewhere`): a tool's `.command.ts` is a command of the terminal, the kernel's `.context.ts` a service a

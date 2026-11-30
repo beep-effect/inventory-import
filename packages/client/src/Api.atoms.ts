@@ -30,7 +30,11 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Reactivity from "effect/reactivity/Reactivity"
 
-import { memberKey } from "./Member.atoms.ts"
+import { Invariant } from "@inventory/kernel/Invariant"
+
+import type { NotSentElsewhere } from "./Member.atoms.ts"
+import { asPressed, memberKey } from "./Member.atoms.ts"
+import { pageRuntime } from "./PageRuntime.browser.ts"
 import { isTransient } from "./SayError.rules.ts"
 
 /**
@@ -45,7 +49,7 @@ export const keepUnwatched = 5 * 60_000
  * does, every API atom fails with a defect naming the omission, which no screen should ever show.
  */
 export const apiRuntime: Atom.AtomRuntime<unknown> = Effect.die(
-  "The app did not provide the API's layer to the atom registry (provideApi)."
+  Invariant.make({ message: "The app did not provide the API's layer to the atom registry (provideApi)." })
 ).pipe(Layer.effectContext, Atom.runtime)
 
 /**
@@ -62,7 +66,7 @@ export const provideApi = <R>(layer: Layer.Layer<R>): readonly [Atom.Atom<unknow
  * One instance for the tab, not one per registry, so code that is not an atom (an upload when it lands, a confirm or a
  * take-back once the server has answered) can say what it changed with `invalidate`.
  */
-const reactivity: Reactivity.Reactivity = Effect.runSync(Reactivity.make)
+const reactivity: Reactivity.Reactivity = pageRuntime().runSync(Reactivity.make)
 
 /** Says that what `keys` name has changed: every read registered under one of them asks again. */
 export const invalidate = (keys: Reactivity.KeysInput): void => reactivity.invalidateUnsafe(keys)
@@ -133,7 +137,8 @@ const freshEnough = Duration.seconds(1)
 
 /**
  * What the API's runtime holds in `registry`, its clock among them: what an Effect started outside an atom runs with,
- * so it keeps the time the atoms keep (a test's clock, when a test gives the runtime one). Read only once the runtime
+ * so it keeps the time the atoms keep (a test's clock, when a test gives the runtime one). Such an Effect runs on the
+ * page's runtime (its loggers, tracer and defect reporter) with these given to it. Read only once the runtime
  * is there, so nothing here starts building it; until then, Effect's defaults, the wall clock among them.
  */
 const servicesIn = (registry: AtomRegistry.AtomRegistry): Context.Context<never> =>
@@ -145,7 +150,7 @@ const servicesIn = (registry: AtomRegistry.AtomRegistry): Context.Context<never>
  * here, so the two are read from the same clock.
  */
 export const apiNow = (registry: AtomRegistry.AtomRegistry): DateTime.Utc =>
-  Effect.runSyncWith(servicesIn(registry))(DateTime.now)
+  pageRuntime().runSync(DateTime.now.pipe(Effect.provideContext(servicesIn(registry))))
 
 /**
  * After everything that is running now: a write to an atom is never made from inside another atom's read. One turn of
@@ -156,7 +161,9 @@ const later: {
   (act: () => void): (registry: AtomRegistry.AtomRegistry) => void
   (registry: AtomRegistry.AtomRegistry, act: () => void): void
 } = dual(2, (registry: AtomRegistry.AtomRegistry, act: () => void): void => {
-  Effect.runForkWith(servicesIn(registry))(Effect.yieldNow.pipe(Effect.andThen(Effect.sync(act))))
+  pageRuntime().runFork(
+    Effect.yieldNow.pipe(Effect.andThen(Effect.sync(act)), Effect.provideContext(servicesIn(registry)))
+  )
 })
 
 /** The registry an atom is read in, for a write that has to hold something in it. */
@@ -196,20 +203,21 @@ const keepFor = (
   done: () => void
 ): Keep => {
   const release = registry.mount(held)
-  // On the API's runtime, so the five minutes pass on its clock.
-  const timer = Effect.runForkWith(servicesIn(registry))(
+  // On the page's runtime with the API runtime's services, so the five minutes pass on its clock.
+  const timer = pageRuntime().runFork(
     Effect.sleep(keeping === "page" ? Duration.infinity : keepUnwatched).pipe(
       Effect.andThen(
         Effect.sync(() => {
           release()
           done()
         })
-      )
+      ),
+      Effect.provideContext(servicesIn(registry))
     )
   )
   return {
     letGo: () => {
-      Effect.runFork(timer.pipe(Fiber.interrupt))
+      pageRuntime().runFork(timer.pipe(Fiber.interrupt))
       release()
     }
   }
@@ -407,22 +415,24 @@ export interface ApiAtoms<Id, Client> {
   readonly write: <Input>() => {
     (options: {
       readonly reactivityKeys: O.Option<Reactivity.KeysInput>
-    }): <A, E>(self: (client: Client, input: Input) => Effect.Effect<A, E>) => Atom.AtomResultFn<Input, A, E>
+    }): <A, E>(
+      self: (client: Client, input: Input) => Effect.Effect<A, E>
+    ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
     <A, E>(
       self: (client: Client, input: Input) => Effect.Effect<A, E>,
       options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
-    ): Atom.AtomResultFn<Input, A, E>
+    ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
   }
   /**
    * One program against the API with the write retries, to run on `apiRuntime`: for a write built of several steps
    * (the optimistic write). It requires the client's tag, which the runtime provides.
    */
-  readonly send: <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.Effect<A, E, Id>
+  readonly send: <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.Effect<A, E | NotSentElsewhere, Id>
   /**
    * One program against the API, sent once and never again: for a write that names nothing a retry could match (a
    * confirm, a take-back), where a second send after a lost answer would be refused as already done.
    */
-  readonly ask: <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.Effect<A, E, Id>
+  readonly ask: <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.Effect<A, E | NotSentElsewhere, Id>
 }
 
 /**
@@ -688,24 +698,27 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
       })
     })
   })
-  function send<A, E>(use: (client: Client) => Effect.Effect<A, E>): Effect.Effect<A, E, Id> {
-    return Effect.flatMap(client, use).pipe(Effect.retry(writeRetry))
+  // Each send of a write goes as the member who pressed it or not at all (`asPressed`), a retry too.
+  function send<A, E>(use: (client: Client) => Effect.Effect<A, E>): Effect.Effect<A, E | NotSentElsewhere, Id> {
+    return Effect.flatMap(client, use).pipe(asPressed, Effect.retry(writeRetry))
   }
   const write = <Input>() =>
     dual<
       (options: {
         readonly reactivityKeys: O.Option<Reactivity.KeysInput>
-      }) => <A, E>(self: (client: Client, input: Input) => Effect.Effect<A, E>) => Atom.AtomResultFn<Input, A, E>,
+      }) => <A, E>(
+        self: (client: Client, input: Input) => Effect.Effect<A, E>
+      ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>,
       <A, E>(
         self: (client: Client, input: Input) => Effect.Effect<A, E>,
         options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
-      ) => Atom.AtomResultFn<Input, A, E>
+      ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
     >(
       2,
       <A, E>(
         self: (client: Client, input: Input) => Effect.Effect<A, E>,
         options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
-      ): Atom.AtomResultFn<Input, A, E> =>
+      ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere> =>
         apiRuntime.fn<Input>()(
           (input) => {
             const keys = options.reactivityKeys
@@ -718,8 +731,8 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
           { concurrent: true }
         )
     )
-  function ask<A, E>(use: (client: Client) => Effect.Effect<A, E>): Effect.Effect<A, E, Id> {
-    return Effect.flatMap(client, use)
+  function ask<A, E>(use: (client: Client) => Effect.Effect<A, E>): Effect.Effect<A, E | NotSentElsewhere, Id> {
+    return asPressed(Effect.flatMap(client, use))
   }
   return { query, write, send, ask }
 }

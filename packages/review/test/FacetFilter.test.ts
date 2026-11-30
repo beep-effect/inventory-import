@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 
 import type { ColumnDef } from "@tanstack/react-table"
@@ -16,7 +17,6 @@ import { batch, createAtom } from "@tanstack/store"
 import { renderPhaseReactivity } from "@tanstack/table-core/reactivity"
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
-import { describe, expect, it } from "vitest"
 
 import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"

@@ -10,12 +10,19 @@
  * - A swallow with no log: `Effect.ignore` or `Effect.ignoreCause` that is not called with options naming `log`
  *   (`Effect.ignore({ log: "Warn" })`, `Effect.ignore(effect, { log: "Debug" })`), and a promise's `.catch` given a
  *   function that does nothing (`.catch(() => {})`, `.catch(() => undefined)`), anywhere but a test.
+ * - A refusal that does not declare its reporting: a class whose annotations give a 4xx `httpApiStatus` and whose
+ *   body does not declare `[ErrorReporter.severity]`, Warn for a 409 and a 429 and Info for the rest, anywhere but a
+ *   test. Undeclared, the reporter writes it at Info, which a 409 is not.
+ * - A defect that is a text: `Effect.die` given a string literal or a template, in any file, a test's too. It has no
+ *   tag to search by.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import { bare, isNamed, isTest } from "./idiomsCode.ts"
 import type { ListedSource } from "./listed.ts"
@@ -45,6 +52,48 @@ export const squashes: {
   if (isTest(read.file)) return []
   return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> =>
     isMemberNamed(node, ["squash"]) && isNamed(bare(node["object"]), ["Cause"]) ? [node.start] : []
+  )
+})
+
+/** The folders whose code runs in the browser: the app's page, the web packages, and the packages every page uses. */
+const browserFolders: ReadonlyArray<RegExp> = [
+  /^apps\/[^/]+\/src\/web\//,
+  /^packages\/[^/]+\/web\/src\//,
+  /^packages\/client\/src\//,
+  /^packages\/review\/src\//,
+  /^packages\/foundation\/ui-system\/ui\/src\//
+]
+
+/**
+ * True for a file whose code runs in the browser, by its folder.
+ *
+ * @example isBrowserCode("packages/client/src/Api.atoms.ts") // true
+ */
+export const isBrowserCode = (file: string): boolean => A.some(browserFolders, (folder) => folder.test(file))
+
+/** Effect's runners on the default runtime: the page's own runtime, its loggers and its reporter, are not behind them. */
+const globalRunners: ReadonlyArray<string> = [
+  "runFork",
+  "runPromise",
+  "runPromiseExit",
+  "runSync",
+  "runSyncExit",
+  "runCallback"
+]
+
+/**
+ * The offset of each `Effect.run*` on the default runtime in browser code that is not a test. The forms that take the
+ * services to run on (`Effect.runForkWith(services)`) are not places: they run where the caller already runs.
+ *
+ * @example globalRuns(program, { file: "packages/client/src/Api.atoms.ts", source, comments }) // [offset of `Effect.runFork`]
+ */
+export const globalRuns: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file) || !isBrowserCode(read.file)) return []
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> =>
+    isMemberNamed(node, globalRunners) && isNamed(bare(node["object"]), ["Effect"]) ? [node.start] : []
   )
 })
 
@@ -144,3 +193,90 @@ export const swallows: {
       : []
   })
 })
+
+/** A literal's value, when the node is a literal. */
+const literalOf = (value: unknown): O.Option<unknown> => {
+  const node = bare(value)
+  return isNode(node) && node.type === "Literal" ? O.some(node["value"]) : O.none()
+}
+
+/** The 4xx status a class's heritage declares, as an `httpApiStatus` with a number, anywhere in its annotations. */
+const refusalStatus = (heritage: unknown): O.Option<number> =>
+  isNode(heritage)
+    ? A.findFirst(nodesOf(heritage), (node) =>
+        node.type === "Property" && isNamed(node["key"], ["httpApiStatus"])
+          ? O.filter(O.filter(literalOf(node["value"]), P.isNumber), (status) => status >= 400 && status < 500)
+          : O.none()
+      )
+    : O.none()
+
+/** The key `[ErrorReporter.severity]`, as a member of a class's body writes it. */
+const isSeverityKey = (key: unknown): boolean => {
+  const node = bare(key)
+  return isMemberNamed(node, ["severity"]) && isNamed(bare(node["object"]), ["ErrorReporter"])
+}
+
+/**
+ * The level a class's body declares under `[ErrorReporter.severity]`: the first text in that member, a getter that
+ * returns it or a field that holds it. None when no member declares one.
+ */
+const declaredLevel = (body: unknown): O.Option<string> =>
+  isNode(body)
+    ? A.findFirst(listIn(body, "body"), (member) =>
+        isNode(member) && member["computed"] === true && isSeverityKey(member["key"]) && isNode(member["value"])
+          ? A.findFirst(nodesOf(member["value"]), (node) => O.filter(literalOf(node), P.isString))
+          : O.none()
+      )
+    : O.none()
+
+/**
+ * The level a refusal of `status` declares (Benjamin, 2026-11-29, "a routine refusal is one log line with no stack"):
+ * Warn for a 409 and a 429, Info for the rest.
+ *
+ * @example levelFor(409) // "Warn"
+ */
+export const levelFor = (status: number): "Warn" | "Info" => (status === 409 || status === 429 ? "Warn" : "Info")
+
+/**
+ * The offset of each class whose annotations give a 4xx `httpApiStatus` and whose body does not declare
+ * `[ErrorReporter.severity]` at the level its status asks for, in a file that is not a test.
+ *
+ * @example undeclaredRefusals(program, { file: "a.ts", source, comments }) // [offset of `class Gone`]
+ */
+export const undeclaredRefusals: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file)) return []
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
+    if (node.type !== "ClassDeclaration" && node.type !== "ClassExpression") return []
+    return O.match(refusalStatus(node["superClass"]), {
+      onNone: () => [],
+      onSome: (status) => (O.contains(declaredLevel(node["body"]), levelFor(status)) ? [] : [node.start])
+    })
+  })
+})
+
+/** A text written in the code: a string literal or a template. */
+const isText = (value: unknown): boolean => {
+  const node = bare(value)
+  return O.exists(literalOf(node), P.isString) || (isNode(node) && node.type === "TemplateLiteral")
+}
+
+/**
+ * The offset of each `Effect.die` given a text (a string literal or a template), in any file, a test's too: a defect
+ * is a tagged error, `Invariant` or one named for what broke, so its line has a tag to search by and a stack.
+ *
+ * @example stringDies(program) // [offset of each `Effect.die` given a text]
+ */
+export const stringDies = (program: Node): ReadonlyArray<number> =>
+  A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
+    if (node.type !== "CallExpression") return []
+    const callee = bare(node["callee"])
+    return isNode(callee) &&
+      isMemberNamed(callee, ["die"]) &&
+      isNamed(bare(callee["object"]), ["Effect"]) &&
+      A.some(listIn(node, "arguments"), isText)
+      ? [node.start]
+      : []
+  })

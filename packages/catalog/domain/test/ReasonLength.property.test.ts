@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -71,7 +72,10 @@ const longest = (lines: ReadonlyArray<ReadonlyArray<string>>): number => {
 // A cell as the file may hold it, in every band of length up to the staged cell's own bound: the schema's text as it
 // is drawn (short), then one just past what a sentence says back, one past a whole reason, and one at the bound.
 const Text = StagedCell.fields.text
-const between = (minimum: number, maximum: number) => Text.check(S.isMinLength(minimum), S.isMaxLength(maximum))
+const between: {
+  (maximum: number): (minimum: number) => S.String
+  (minimum: number, maximum: number): S.String
+} = dual(2, (minimum: number, maximum: number): S.String => Text.check(S.isMinLength(minimum), S.isMaxLength(maximum)))
 const Cell = S.Union([Text, between(81, 400), between(401, 4000), between(4001, 20000), between(32767, 32767)])
 const Line = S.Tuple(A.map(headings, () => Cell))
 

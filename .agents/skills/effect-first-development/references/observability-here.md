@@ -141,6 +141,130 @@ prefetchChunk(() => import("./ReviewStep.screen.tsx"))
   pages take it from there. `React.lazy` stays where a package cannot: the data-table filters in `packages/ui` and the
   review's `PhoneDrawer` (decision "lazy-screen-missing-chunk").
 
+## A refusal on one line
+
+A 4xx error class declares the level its refusal is logged at (`bun run reporting:check`): Warn for a 409 and a 429,
+Info for the rest. `ErrorReporter.severity` is a key Effect reads off the error
+(`node_modules/effect/src/ErrorReporter.ts`); on an `S.TaggedError` it is a getter.
+
+```ts
+export class LastAdmin extends S.TaggedError<LastAdmin, { readonly brand: unique symbol }>($I`LastAdmin`)(
+  "LastAdmin",
+  { reason: Sentence },
+  $I.annoteError<LastAdmin>("LastAdmin", { description: "…", httpApiStatus: 409 })
+) {
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Warn"
+  }
+}
+```
+
+- A `Domain.Rejection` class takes a field instead, `override readonly [ErrorReporter.severity]?: LogLevel.Severity =
+  "Info"`: a model's Api decodes a rejection to its schema's type, where the key is optional.
+- What a reader of the log needs besides the tag goes in `[ErrorReporter.attributes]`, never row content or a name
+  (`NotSignedIn`'s is `{ "app.not_signed_in.cause": this.cause }`).
+- `[ErrorReporter.ignore]` is not used: a refusal is still a line, at Info.
+- A middleware that annotates the logs with who acted reports inside itself, `httpEffect.pipe(Effect.withErrorReporting,
+  …provideService, …annotateLogs)`, so the line names the actor; the HTTP layer's own report then finds it written.
+
+## A broken invariant
+
+`Effect.die` takes a tagged error, never a text (`bun run die:check`). In the app and its packages that is the kernel's
+`Invariant`; a package the kernel is out of reach of declares its own with a `message` field.
+
+```ts
+import { Invariant } from "@inventory/kernel/Invariant"
+
+return yield* A.head(rows).pipe(
+  O.match({
+    onNone: () => Effect.die(Invariant.make({ message: "The row just written could not be read back" })),
+    onSome: Effect.succeed
+  })
+)
+```
+
+- The field is `message`, so `Cause.pretty` prints it after the tag.
+- If the person is meant to read it, it is not a defect: make it a typed failure with its words in `sayError`.
+
+## A refusal the browser makes itself
+
+`NotSentElsewhere` (a write pressed for the organization the person has left) is a typed failure of the kit's write
+atoms (`asPressed` in `packages/client/src/Member.atoms.ts`, run by `send` and `ask`). The HTTP client cannot fail with
+it (`HttpClient.transform` keeps the client's own failures), so `ofThisPage` hands the 401 on and the atom turns it
+into `NotSentElsewhere` once it knows the page is another member's. A screen that types its write's failures names it:
+`Effect.Error<ReturnType<Client["items"]["edit"]>> | NotSentElsewhere`.
+
+## A reference for a failure on our side
+
+The reference is the trace id, whole: `TraceId` (`@inventory/kernel/Ids`), 32 hex characters. It is read, never made
+up, and only the "on our side" sentence carries it.
+
+- **Server.** A handler defect becomes an empty 500 (`node_modules/effect/src/http/HttpServerError.ts`,
+  `causeResponse`), so the id travels in a header, `referenceHeader` (`x-reference`). `RequestReference`
+  (`apps/inventory/src/server/Telemetry.layer.ts`) is a global `HttpRouter.middleware` that reads
+  `Effect.currentParentSpan` and adds the header through `HttpEffect.withPreResponseHandler`, which runs on the
+  failure path too, to any answer of 500 or more. The server's span exists with telemetry off. `logReporter` adds the
+  same id to the defect's line as `reference`.
+- **Browser, a request that answered 500.** `sayError` reads the header off the `HttpClientError`'s response
+  (`answeredReference` in `packages/client/src/SayError.rules.ts`).
+- **Browser, a defect of its own.** There is no request, so the report opens a root span,
+  `Effect.makeSpan("browser.defect", { root: true })`, reports the cause under it (`Effect.withParentSpan`,
+  `ErrorReporter.report`) and ends it; its trace id is the reference (`failureReporting.defect` in
+  `apps/inventory/src/web/lib/Failures.browser.ts`). `packages/client` cannot import the app's runtime, so the app
+  hands it in: `installFailureReporting(failureReporting)` in `web.main.tsx`.
+
+```ts
+import { referenceLine, sayError } from "@inventory/client/SayError"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine"
+
+const said = sayError(error, { fields: {} }) // Said.reference is O.Option<TraceId>
+// A screen: under its sentence. Draws nothing when there is no reference.
+<AlertDescription>{said.sentence}<ReferenceLine reference={said.reference} /></AlertDescription>
+// A text: O.some("Reference 0af7…") or none.
+referenceLine(said)
+```
+
+- `toastError` and `toastCause` add the line themselves.
+- A surface that keeps only a string (a stored message, a conversation line) shows the sentence without it, and the
+  console line still holds it. Give a new surface the whole `Said`.
+- In the browser nothing reports a failure by itself: only an explicit `ErrorReporter.report` or
+  `Effect.withErrorReporting` reaches `ErrorReporter.layer([browserReporter])`. `sayError` calls it once per error
+  (a `WeakMap`), so a sentence drawn on every render writes one line.
+
+## The browser's console
+
+`apps/inventory/src/web/lib/Telemetry.layer.ts` sets the loggers. In development the readable logger stays. Deployed,
+`quietConsole` (`Failures.layer.ts`) is the only console logger: Warn, Error and Fatal, the message's text parts, the
+`error.type` annotation in brackets and `Reference <traceId>` when the line has a span. It drops every part of the
+message that is not text, so a failure object, a cause or a row never reaches a console someone screenshots.
+
+```ts
+// Said to the person, and one tag-only line: "A failure was said (Forbidden)".
+Effect.logWarning("A failure was said").pipe(Effect.annotateLogs(errorType, tagOf(error)))
+```
+
+With telemetry on, the same lines and the defect's span leave through `/api/otlp` (the switching logger and tracer).
+
+## Running an effect in the browser
+
+Never on Effect's default runtime (`bun run runs:check`): a global `Effect.runFork(effect)` has no logger of ours, no
+reporter and no tracer, so a failure inside it is written nowhere we read.
+
+```ts
+import { pageRuntime } from "@inventory/client/PageRuntime" // "@inventory/ui/PageRuntime" in ui and review
+
+pageRuntime().runFork(effect) // an event handler, a callback from the browser
+catalogRuntime().runFork(effect) // where the context has its own runtime
+```
+
+- In an atom, use the atom's runtime (`runtime.fn`, `runtime.atom`); in the app, `appRuntime`.
+- `pageRuntime()` is `appRuntime` once `web.main.tsx` has installed it (`installPageRuntime`, `installUiRuntime`),
+  and an empty `ManagedRuntime` before that and in a test. There are two holders because the UI packages may not
+  import `@inventory/client`.
+- `Effect.runSyncWith(context)`, `runForkWith` and the other `*With` forms name their context and pass: a logger or
+  a reporter is handed the fiber, and runs on `fiber.context`.
+- The reader worker is the law's one exception: it has no page, and posts its failures to the page that owns it.
+
 ## Recording a failure outside the failed transaction
 
 A write that dies leaves nothing behind it: the batch is rolled back, and so is any audit line inside it. A line that

@@ -803,3 +803,79 @@ Same server, own headless browser, fresh page loads, Dana Whitfield, Admin.
 Also seen: while the reader alert shows, the list of earlier saved imports (five, each with "Remove" and "Continue")
 is hidden too, though those open from the server without the reader. Finding 2 is unchanged: the worker record's cause
 is still "Error: The reader's code did not load".
+
+## 2026-11-29: failures-said step 4, refusal lines and the cause of NotSignedIn (commit 9c6bb03d, branch failures-said/reporting-declared)
+
+Dev server http://localhost:5174, own headless browser (playwright-qa), 1440-wide default window. Server log read from
+`.scratch-dev.log`. Each refusal also writes the ordinary `Sent HTTP response` access line every request writes.
+
+- **409**: as Dana (Admin), People, set "Role of Dana Whitfield" to "Editor: can import". Toast: "That did not work /
+  Dana Whitfield's role was not changed. Dana Whitfield is the only admin of Example Works (test). Make someone else an
+  admin first." The select went back to Admin. Log: `WARN ... Refused POST /api/v1/people/mem_dana/role: LastAdmin`,
+  `actor.id: mem_dana`, `actor.role: admin`, `organization.id: org_prairie`, `error.kind: failure`,
+  `error.type: @beep/inventory/access/contract/People/People/LastAdmin`. No stack, no reason, no name.
+- **403**: Priya (Viewer) sees no write control on People or Import ("Importing needs an editor"), so the request was
+  sent by `fetch` from her page: `POST /api/v1/people/mem_marcus/role {"role":"editor"}` (Marcus's current role) gave
+  403. Log: `INFO ... Refused POST /api/v1/people/mem_marcus/role: Forbidden`, `actor.id: mem_priya`, `actor.role:
+  viewer`, `organization.id: org_prairie`, `error.type: @beep/inventory/kernel/AccessError/Forbidden`. No stack.
+- **"another member"**: switching account in the user menu of a second tab makes the first tab follow at once (storage
+  event), so the case is reached only by signing in with `fetch('/api/auth/sign-in/email')` from tab 2. Two tries
+  (tab 1 showed Priya, pressed Items; then showed Dana, pressed Activity): the server logged `Refused GET
+  /api/v1/items/page: NotSignedIn`, `app.not_signed_in.cause: another member` (and items/facets, imports/changes,
+  activity), then the tab reloaded itself to `/` within about 60 ms as the cookie's member. "We could not tell who you
+  are" was not seen on screen (a MutationObserver on toasts and alerts caught nothing).
+- **"no session"**: `fetch('/api/auth/sign-out')` from tab 2, then Items in tab 1: `app.not_signed_in.cause: no
+  session` logged twice; the tab reloaded and development signed in as Dana by itself. No words seen.
+- **Upload from a stale page**: tab 1 showed Dana (Admin), the cookie was Priya's; "Use items_clean.csv" sent `POST
+  /api/v1/imports/uploads` with no `x-page-member` header; the server judged it as Priya: `Refused POST
+  /api/v1/imports/uploads: Forbidden`, `actor.id: mem_priya`. Toast under Dana's name: "The file was not saved / You
+  are a viewer in Example Works (test). This needs the editor role: ask an admin there."
+- **Sample**: as Dana, "Use items_messy.csv" reached Review: "200 rows read · 20 values fixed for you"; Needs a decision
+  24, Cannot import 21, Ready 155, All 200 (24 + 21 + 155 = 200); button "Import 155, skip 45". Items "0 items",
+  Activity one line "Uploaded a file ... 200 rows staged, nothing imported yet", People 3 people. No console error or
+  warning as Dana. As Priya's page, Items logged `WARN useDataTable: the config has no matching column for "edit"`.
+
+| # | Finding | Steps | Expected | Happened |
+| --- | --- | --- | --- | --- |
+| 1 | The upload request carries no `x-page-member`, so it is judged as whoever the cookie names | Tab 1 Dana, tab 2 signs in as Priya by fetch, tab 1 presses "Use items_clean.csv" | 401 "another member" | 403 as Priya; with an editor's cookie the file would be saved as that editor from Dana's screen (inferred, not tried) |
+| 2 | The new "another member" and "no session" sentences never reach the screen | as above, press Items or Activity | Toast "We could not tell who you are" | Silent reload to `/` as the other member; the press (Items, Activity) is lost |
+| 3 | The 403 toast names a viewer while the sidebar shows Dana, Admin | finding 1 | Words that match who the page is for | "You are a viewer in Example Works (test)" under "Dana Whitfield, Admin" |
+| 4 | Console warning on Items for a viewer | Items as Priya | No warning | `useDataTable: the config has no matching column for "edit"` |
+
+Not tested: step 6 measurements, dark theme, narrow window, keyboard, Confirm and the result, second organization.
+My MutationObserver's `QA-SEEN` console lines were forwarded into `.scratch-dev.log` by Vite; they are mine, not the
+app's. Screenshot: `.scratch/shots/failures-said-4-C-review.png` (Review at 1440).
+
+## 2026-11-29: failures-said step 5, the reference of a failure on our side (commit 24c7bd67 plus the reporter's annotation, branch failures-said/defect-reference)
+
+A second dev server on port 5174 from the step's worktree, a fresh local database, as Dana Whitfield (Admin) on
+People. Each defect was forced by one uncommitted line, `Effect.die(Invariant.make({ message: "forced…" }))`, removed
+after the look; no stored row was changed by hand.
+
+- **A handler that dies, in a toast**: the line stood in `changeRole` (`People.handler.ts`). Set "Role of Priya Raman"
+  to "Editor: can import". Toast: "Something went wrong on our side / Priya Raman's role was not changed. It may not
+  have gone through. Reload the page to see what is stored before trying again. / Reference
+  c43235b474315133f6452e75fc82db77", the reference on a line of its own. The role went back to Viewer. Server log: one
+  ERROR line "Invariant: forced for the look" with `reference: c43235b474315133f6452e75fc82db77`, `error.kind: defect`
+  and the actor and organization ids.
+- **A handler that dies, in an alert**: the same line stood in `addPerson`. "Add a person", typed
+  tom@sample-supply.test, pressed Add. Alert in the dialog: "Not added / It may not have gone through. Reload the page
+  to see what is stored before trying again. / Reference 3f24c38d1c8764e71689dd5acb529662". Server log: one line with
+  `reference: 3f24c38d1c8764e71689dd5acb529662`.
+- **A defect in the browser**: the line stood in `sendRoleChange` (`People.screen.tsx`), so no request was sent. Set
+  Priya Raman's role to Editor. Toast: the same sentence with "Reference dee7eb64bfae255e2ee2374ce1d3e139". Browser
+  console: one line, "ERROR … A defect in the browser … Invariant: forced in the browser for the look", with its stack
+  and `{error.kind: defect, error.type: Invariant, reference: dee7eb64bfae255e2ee2374ce1d3e139}`. The first look found
+  no id on that line in development (the readable logger prints no trace id); the reporter now annotates it, and the
+  second look read the same id in both places.
+
+| # | Finding | Steps | Expected | Happened |
+| --- | --- | --- | --- | --- |
+| 1 | A write that answers 500 is sent three times, each with its own trace id | the handler look above | One reference to quote | The toast shows the last send's reference; the two before it are in the log under their own ids. The retry is `writeRetry` (`Api.atoms.ts`), older than this step |
+| 2 | The dialog's alert keeps its own title, "Not added", so "Something went wrong on our side" is not read there | Add a person with the handler dying | The title a toast shows | "Not added", then the sentence and the reference |
+| 3 | Each defect is in the server log twice: the reporter's ERROR line with the reference, and an INFO line from the HTTP layer with the same stack and no reference | any dying handler | One record | Two |
+
+Not seen on screen: a deployed build's console (`quietConsole`, tests only), the lines and the span arriving at
+`/api/otlp` with telemetry on, the reference under a failure on Items, Activity, the Import page and the item editor
+(the component is the same; only People was forced), the dark theme, a narrow window. Screenshots:
+`.scratch/shots/step5-server-defect-toast.png`, `step5-server-defect-alert.png`, `step5-browser-defect-toast.png`.

@@ -11,6 +11,12 @@
  *   `${cause}`, which read "[object Object]" for an object and lose a nested cause.
  * - `swallow:check`: a failure dropped on purpose names its log level: `Effect.ignore({ log: "Warn" })`, never a bare
  *   `Effect.ignore`, `Effect.ignoreCause` or a promise's `.catch(() => {})`, where nothing is ever known of it.
+ * - `reporting:check`: every error class with a 4xx `httpApiStatus` declares how it is reported,
+ *   `[ErrorReporter.severity]` at Warn for a 409 and a 429 and Info for the rest, so a refusal is one line with no
+ *   stack at its level (Benjamin, 2026-11-29, "a routine refusal is one log line with no stack").
+ * - `die:check`: a defect is a tagged error, `Invariant` of `@inventory/kernel/Invariant` or one named for what
+ *   broke, never a text given to `Effect.die`. Unlike the others it reads tests too: a test's defect is searched for
+ *   by its tag as well.
  *
  * What none reads is what the shapes laws leave out (`shapesLeftOut`), the kit's hashed files among it.
  *
@@ -20,7 +26,14 @@
 import * as O from "effect/Option"
 
 import { shapesLeftOut } from "./Shapes.check.ts"
-import { causeStrings, squashes, swallows } from "./internal/failuresCode.ts"
+import {
+  causeStrings,
+  globalRuns,
+  squashes,
+  stringDies,
+  swallows,
+  undeclaredRefusals
+} from "./internal/failuresCode.ts"
 import type { ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
 
@@ -80,3 +93,67 @@ export const squashSentence = listedSentence(squashSpec)
 
 /** The lines `laws cause-string` prints. */
 export const causeStringSentence = listedSentence(causeStringSpec)
+
+/** What the declared-reporting law is. */
+export const reportingSpec: ListedSpec = {
+  check: "reporting:check",
+  rule: "every error class with a 4xx status declares how it is reported",
+  instead:
+    'a class whose annotations give a 4xx httpApiStatus and whose body does not declare [ErrorReporter.severity] at the level its status asks for (Warn for a 409 and a 429, Info for the rest): in its body write override get [ErrorReporter.severity](): LogLevel.Severity { return "Info" } (a Domain.Rejection, whose Api decodes to its schema\'s type: override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"), with ErrorReporter from effect/ErrorReporter and LogLevel from effect/LogLevel, so the refusal is one line with no stack at its level',
+  ledger: O.none(),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: undeclaredRefusals,
+  exceptions: []
+}
+
+/** What the text-defect law is. */
+export const dieSpec: ListedSpec = {
+  check: "die:check",
+  rule: "a defect is a tagged error, never a text given to Effect.die",
+  instead:
+    "an Effect.die given a string or a template: write Effect.die(Invariant.make({ message })) with Invariant from @inventory/kernel/Invariant, saying what broke, or where the kernel is out of reach (a driver, the tooling) a tagged error of the package named for what broke. Effect.die is for a broken invariant only: a refusal the person reads is a typed failure",
+  ledger: O.none(),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: stringDies,
+  exceptions: []
+}
+
+/** `laws reporting [file...]`: over the files named, or every file when none is. */
+export const reporting = (only: ReadonlyArray<string>) => listedLawOf({ spec: reportingSpec, only })
+
+/** The lines `laws reporting` prints. */
+export const reportingSentence = listedSentence(reportingSpec)
+
+/** `laws die [file...]`: over the files named, or every file when none is. */
+export const die = (only: ReadonlyArray<string>) => listedLawOf({ spec: dieSpec, only })
+
+/** The lines `laws die` prints. */
+export const dieSentence = listedSentence(dieSpec)
+
+/** What the browser-runtime law is. */
+export const runsSpec: ListedSpec = {
+  check: "runs:check",
+  rule: "browser code runs an Effect on the page's runtime, never on Effect's default one",
+  instead:
+    "an Effect.runFork, runPromise, runSync or another Effect.run* in browser code: it runs on Effect's default runtime, where the page's loggers, its tracer and its defect reporter are not, so a failure there reaches nobody. Run it on the page's runtime: pageRuntime().runFork(effect) from @inventory/client/PageRuntime (catalogRuntime() in the catalog screens, the runtime a review region is given), or make it an atom's Effect. A form that names the services it runs on (Effect.runForkWith(services)) is not refused",
+  ledger: O.none(),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: globalRuns,
+  exceptions: [
+    {
+      file: "packages/catalog/web/src/internal/reader.worker.ts",
+      places: 1,
+      reason:
+        'the file reader\'s Web Worker entry: a worker has no page runtime to run on, and this is where its one Effect starts, as a main is (Benjamin, 2026-11-29, decision "run-law-one-exception")'
+    }
+  ]
+}
+
+/** `laws runs [file...]`: over the files named, or every file when none is. */
+export const runs = (only: ReadonlyArray<string>) => listedLawOf({ spec: runsSpec, only })
+
+/** The lines `laws runs` prints. */
+export const runsSentence = listedSentence(runsSpec)

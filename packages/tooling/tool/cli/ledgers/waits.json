@@ -24,6 +24,5 @@
   "packages/client/test/Freshness.atoms.test.ts": 5,
   "packages/foundation/ui-system/ui/src/Dates.ts": 1,
   "packages/review/src/SavedProgress.hook.ts": 1,
-  "packages/review/test/SavedProgress.test.ts": 1,
   "packages/tooling/tool/cli/test/PrSession.test.ts": 1
 }

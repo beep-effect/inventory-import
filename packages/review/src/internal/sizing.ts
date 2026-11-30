@@ -9,37 +9,48 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
-import type { ColumnSize } from "../ReviewRegion.schema.ts"
+import { ColumnSize } from "../ReviewRegion.schema.ts"
+import { $ReviewId } from "./identity.ts"
 
-/** One column as the rule sees it, in the table's order, the record's own column first. */
-export type SizedColumn = {
-  readonly id: string
-  readonly size: ColumnSize
-  /** A `fit` column: the width its longest value and its header need. A `fill` column: the least it may take. */
-  readonly need: number
-  /** Higher stays longer. */
-  readonly priority: number
-  /**
-   * Never moved into the detail: the first column, a column the person turned on themselves, the column the problems
-   * on screen are about.
-   */
-  readonly keep: boolean
-}
+const $I = $ReviewId.create("sizing")
 
-export type ColumnPlan = {
-  /** The columns left in the table, in order, each with its width. */
-  readonly shown: ReadonlyArray<{ readonly id: string; readonly width: number }>
-  /** The column that takes whatever the others leave (drawn without a fixed width): the first `fill`, else the first. */
-  readonly flex: O.Option<string>
-  /** The columns moved into each row's detail, in the table's order. */
-  readonly folded: ReadonlyArray<string>
-  /** The table's least width: the room when it fits, more when it must scroll sideways. */
-  readonly minWidth: number
-  readonly scrolls: boolean
-}
+/** One column as the rule sees it, in table order. */
+class SizedColumn extends S.Opaque<SizedColumn, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String,
+    size: ColumnSize,
+    need: S.Finite.pipe(
+      S.annotateKey({ description: "Width of the longest value and header, or the minimum for a fill column" })
+    ),
+    priority: S.Finite.pipe(S.annotateKey({ description: "Columns with higher priority stay longer" })),
+    keep: S.Boolean.pipe(S.annotateKey({ description: "Whether the column must stay in the table" }))
+  }).pipe($I.annoteSchema("SizedColumn", { description: "A measured column before table widths are assigned" }))
+) {}
+/** A column's measurements before planning. */
+export type SizedColumnInput = Parameters<typeof SizedColumn.make>[0]
+
+/** Widths and visibility for the columns in one table. */
+class ColumnPlan extends S.Opaque<ColumnPlan, { readonly brand: unique symbol }>()(
+  S.Struct({
+    shown: S.Array(S.Struct({ id: S.String, width: S.Finite })),
+    flex: S.Option(S.String).pipe(S.annotateKey({ description: "Column taking the room left by the others" })),
+    folded: S.Array(S.String).pipe(S.annotateKey({ description: "Columns moved to the row detail, in table order" })),
+    minWidth: S.Finite,
+    scrolls: S.Boolean
+  }).pipe($I.annoteSchema("ColumnPlan", { description: "Columns left in the table or moved to row detail" }))
+) {}
+
+/** Structural equality for published table plans. */
+export const sameColumnPlan: {
+  (that: ColumnPlan): (self: ColumnPlan) => boolean
+  (self: ColumnPlan, that: ColumnPlan): boolean
+} = dual(2, S.toEquivalence(ColumnPlan))
 
 /**
  * Widths for the columns the person is showing, given the room the table has and what it takes beside them
@@ -57,33 +68,35 @@ export type ColumnPlan = {
  * }).folded // ["note"]: the lowest priority goes first, and the name keeps its 200
  */
 export function planColumns(input: {
-  readonly columns: ReadonlyArray<SizedColumn>
+  readonly columns: ReadonlyArray<SizedColumnInput>
   readonly fixed: number
   readonly room: number
 }): ColumnPlan {
-  const { columns, fixed, room } = input
-  const folded: Array<string> = []
-  const isShown = (column: SizedColumn): boolean => !A.contains(folded, column.id)
+  const { fixed, room } = input
+  const columns = A.map(input.columns, (column) => SizedColumn.make(column))
+  const folded = MutableHashSet.empty<string>()
+  const isShown = (column: SizedColumn): boolean => !MutableHashSet.has(folded, column.id)
   const total = (): number => A.reduce(columns, fixed, (sum, column) => (isShown(column) ? sum + column.need : sum))
 
   // The lowest priority first; between equals, the one furthest right. `fit` columns go before any `fill` one.
-  const next = (size: SizedColumn["size"]) =>
-    A.head(
-      A.sort(
-        A.filter(
-          A.map(columns, (column, index) => ({ column, index })),
-          ({ column, index }) => index > 0 && column.size === size && !column.keep && isShown(column)
-        ),
-        (
-          a: { readonly column: SizedColumn; readonly index: number },
-          b: { readonly column: SizedColumn; readonly index: number }
-        ) => Num.sign(a.column.priority - b.column.priority || b.index - a.index)
-      )
-    )
-  while (total() > room) {
-    const candidate = O.orElse(next("fit"), () => next("fill"))
-    if (O.isNone(candidate)) break
-    folded.push(candidate.value.column.id)
+  const candidates = A.sort(
+    A.filter(
+      A.map(columns, (column, index) => ({ column, index })),
+      ({ column, index }) => index > 0 && !column.keep
+    ),
+    (
+      a: { readonly column: SizedColumn; readonly index: number },
+      b: { readonly column: SizedColumn; readonly index: number }
+    ) =>
+      a.column.size !== b.column.size
+        ? a.column.size === "fit"
+          ? -1
+          : 1
+        : Num.sign(a.column.priority - b.column.priority || b.index - a.index)
+  )
+  for (const { column } of candidates) {
+    if (total() <= room) break
+    MutableHashSet.add(folded, column.id)
   }
 
   const shown = A.filter(columns, isShown)
@@ -97,7 +110,7 @@ export function planColumns(input: {
     O.orElse(A.head(fills), () => A.head(shown)),
     (column) => column.id
   )
-  return {
+  return ColumnPlan.make({
     shown: A.map(shown, (column) => ({
       id: column.id,
       width:
@@ -109,12 +122,12 @@ export function planColumns(input: {
     })),
     flex,
     folded: A.map(
-      A.filter(columns, (column) => A.contains(folded, column.id)),
+      A.filter(columns, (column) => MutableHashSet.has(folded, column.id)),
       (column) => column.id
     ),
     minWidth: used,
     scrolls
-  }
+  })
 }
 
 /** A column's priority as the rule reads it: its own number, else 1 for a `core` column and 0 for the rest. */

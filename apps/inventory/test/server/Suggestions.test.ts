@@ -10,6 +10,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -30,6 +31,7 @@ import {
   taken as callTaken,
   usedUp as callsUsedUp
 } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
+import type { ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import type { SuggestSource } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { digest, guard } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
@@ -41,26 +43,43 @@ import { usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.
 import messy from "../../public/samples/items_messy.csv?raw"
 import { stage } from "./support/files.ts"
 
-const sourceOf = (suggestions: ReadonlyArray<Suggestion>, flags: Readonly<Record<string, RowDecisionFlags.Encoded>>) =>
-  Effect.map(stage(new File([messy], "items_messy.csv")), (table): SuggestSource => ({
-    table,
-    review: review({
-      ...noHistory,
+const sourceOf: {
+  (
+    flags: Readonly<Record<string, RowDecisionFlags.Encoded>>
+  ): (suggestions: ReadonlyArray<Suggestion>) => Effect.Effect<SuggestSource>
+  (
+    suggestions: ReadonlyArray<Suggestion>,
+    flags: Readonly<Record<string, RowDecisionFlags.Encoded>>
+  ): Effect.Effect<SuggestSource>
+} = dual(
+  2,
+  (
+    suggestions: ReadonlyArray<Suggestion>,
+    flags: Readonly<Record<string, RowDecisionFlags.Encoded>>
+  ): Effect.Effect<SuggestSource> =>
+    Effect.map(stage(new File([messy], "items_messy.csv")), (table): SuggestSource => ({
       table,
-      choices: [],
-      decisions: R.map(flags, decisionFromFlags),
-      storedItems: [],
+      review: review({
+        ...noHistory,
+        table,
+        choices: [],
+        decisions: R.map(flags, decisionFromFlags),
+        storedItems: [],
+        suggestions
+      }),
       suggestions
-    }),
-    suggestions
-  }))
+    }))
+)
 
-const rowOf = (source: SuggestSource, rowNumber: number) => {
+const rowOf: {
+  (rowNumber: number): (source: SuggestSource) => ReviewedRow
+  (source: SuggestSource, rowNumber: number): ReviewedRow
+} = dual(2, (source: SuggestSource, rowNumber: number): ReviewedRow => {
   const valueOption = A.findFirst(source.review.rows, (row) => row.rowNumber === rowNumber)
   assertTrue(O.isSome(valueOption), "expected value to be present")
   const value = valueOption.value
   return value
-}
+})
 
 describe("the guard", () => {
   it.effect("turns down a category outside the five, a name over 120 characters and a row nobody asked about", () =>

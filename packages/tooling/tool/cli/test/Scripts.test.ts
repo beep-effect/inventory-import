@@ -6,11 +6,16 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import type * as Result from "effect/Result"
 import * as Runtime from "effect/Runtime"
+import * as Sink from "effect/Sink"
+import * as Stdio from "effect/Stdio"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -23,10 +28,12 @@ import {
   scripts,
   scriptsExceptions,
   scriptsHook,
+  scriptsHookMain,
   scriptsLedger,
   scriptsSentence
 } from "../src/commands/Laws/Scripts.check.ts"
 import { lineRuns, workflowPlaces } from "../src/commands/Laws/internal/scriptsCode.ts"
+import { consoleLines } from "./support/console.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -337,4 +344,55 @@ describe("laws scripts-hook", () => {
   it("ends the process with exit code 2 when it refuses", () => {
     expect(Runtime.getErrorExitCode(HookRefused.make({}))).toBe(2)
   })
+
+  /**
+   * The hook's program on a Write of `file` (from the root), its payload on standard input: how it ended, and the
+   * lines the rule renders for the same payload, which are what it should print.
+   */
+  const mainFor = Effect.fn("mainFor")(function* (
+    file: string
+  ): Effect.fn.Return<
+    { readonly result: Result.Result<void, HookRefused>; readonly rendered: ReadonlyArray<string> },
+    RepoError,
+    Repo
+  > {
+    const repo = yield* Repo
+    yield* repo.run("git", ["init", "-q"])
+    yield* repo.write(repo.join(repo.root, scriptsLedger), json({}))
+    const stdin = json({ tool_name: "Write", tool_input: { file_path: repo.join(repo.root, file), content: "" } })
+    const stdio = Stdio.make({
+      args: Effect.succeed([]),
+      stdin: Stream.make(new TextEncoder().encode(stdin)),
+      stdout: () => Sink.drain,
+      stderr: () => Sink.drain
+    })
+    const result = yield* scriptsHookMain(scriptsExceptions).pipe(
+      Effect.provideService(Stdio.Stdio, stdio),
+      Effect.result
+    )
+    const found = yield* scriptsHook({ stdin, exceptions: scriptsExceptions })
+    const rendered = A.map(render(scriptsSentence(scriptsExceptions))(found).lines, (line) => line.text)
+    return { result, rendered }
+  })
+
+  // What Claude Code shows the agent is what the program printed on standard error before it failed.
+  it.effect("prints the refusal on standard error and fails with HookRefused, as Claude Code reads it", () =>
+    Effect.gen(function* () {
+      const { result, rendered } = yield* inTree({}, mainFor("tools/new.mjs"))
+      assertFailure(result, HookRefused.make({}))
+      const [logs, errors] = yield* consoleLines
+      expect(rendered).toHaveLength(1)
+      expect(String(rendered[0])).toMatch(/^scripts:check {2}tools\/new\.mjs would be a script file/)
+      expect([logs, errors]).toEqual([[], rendered])
+    })
+  )
+
+  it.effect("prints nothing and passes for a .ts file", () =>
+    Effect.gen(function* () {
+      const { result } = yield* inTree({}, mainFor("tools/new.ts"))
+      assertSuccess(result, undefined)
+      const [logs, errors] = yield* consoleLines
+      expect([logs, errors]).toEqual([[], []])
+    })
+  )
 })

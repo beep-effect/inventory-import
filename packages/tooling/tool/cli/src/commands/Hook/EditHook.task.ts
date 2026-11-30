@@ -43,6 +43,12 @@ import { defaults, defaultsSentence, exemptions } from "../Laws/Defaults.check.t
 import {
   causeString,
   causeStringSentence,
+  die,
+  dieSentence,
+  reporting,
+  reportingSentence,
+  runs,
+  runsSentence,
   squash,
   squashSentence,
   swallow,
@@ -95,7 +101,10 @@ const lawHooks: { readonly [hook in LawHook]: LawHookSpec } = {
       (file) => Effect.map(collections([file]), render(collectionsSentence)),
       (file) => Effect.map(squash([file]), render(squashSentence)),
       (file) => Effect.map(causeString([file]), render(causeStringSentence)),
-      (file) => Effect.map(swallow([file]), render(swallowSentence))
+      (file) => Effect.map(swallow([file]), render(swallowSentence)),
+      (file) => Effect.map(reporting([file]), render(reportingSentence)),
+      (file) => Effect.map(die([file]), render(dieSentence)),
+      (file) => Effect.map(runs([file]), render(runsSentence))
     ]
   }
 }

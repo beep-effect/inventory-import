@@ -40,6 +40,11 @@ import type { VitestAnswer, VitestShape } from "../src/commands/Mutants/Vitest.s
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
+/** A test that reached the Vitest stand-in before setting it up: a defect with a tag. */
+class NotSetUp extends S.TaggedError<NotSetUp, { readonly brand: unique symbol }>()("NotSetUp", {
+  message: S.String
+}) {}
+
 const aggregate = `export const Shop = {
   decide: {
     Sell: Effect.fn("Shop.Sell")(function* (s, cmd) {
@@ -256,7 +261,7 @@ const mutantTests = layer(
       const current = Effect.flatMap(
         Ref.get(active),
         O.match({
-          onNone: () => Effect.die("The test did not set up its Vitest stand-in"),
+          onNone: () => Effect.die(NotSetUp.make({ message: "The test did not set up its Vitest stand-in" })),
           onSome: Effect.succeed
         })
       )

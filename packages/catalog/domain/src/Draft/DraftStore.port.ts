@@ -65,7 +65,11 @@ export interface DraftStoreShape {
   readonly compared: (importId: ImportKey) => Effect.Effect<DraftCompared>
   /** What is written of the import: its start, rows, take-backs and place. */
   readonly read: (importId: ImportKey) => Effect.Effect<DraftRead>
-  /** Writes one import's writes, in order, each at most once by its place. */
+  /**
+   * Writes one import's writes, in order, each at most once by its place. A removing write records Activity, then
+   * deletes the import's rows in foreign-key order. On D1 that is importSuggestion, importDecision, importChunk,
+   * importChange, importOutcome, importReplaced, importBatch, and then importDraft. Activity and the marker survive.
+   */
   readonly write: (writes: ReadonlyArray<DraftWrite>) => Effect.Effect<void>
 }
 

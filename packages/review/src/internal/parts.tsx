@@ -9,7 +9,10 @@ import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
@@ -26,6 +29,8 @@ import {
 } from "lucide-react"
 import { Slot } from "radix-ui"
 import * as React from "react"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { contentBelow, narrowBelow } from "@inventory/ui/ContentWidth"
 import { sourceAndConfidence } from "@inventory/ui/ProposalSource"
@@ -60,6 +65,7 @@ import { defaultReviewWords } from "../ReviewWords.data.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
 import { refCallback } from "./browser.ts"
 import { $ReviewId } from "./identity.ts"
+import { editText } from "./schema/EditText.schema.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
@@ -69,7 +75,12 @@ const isCellMarkProposed = CellMark.guards.proposed
 // Layout: a table when the page has 1101px, a shorter table on a tablet, one decision at a time on a phone
 // ---------------------------------------------------------------------------------------------------------------
 
-export type Layout = "wide" | "medium" | "narrow"
+const Layout = LiteralKit(["wide", "medium", "narrow"]).pipe(
+  $ReviewId.create("parts").annoteSchema("Layout", { description: "The review layout for the available page width" })
+)
+
+/** Which review layout the available width selects. */
+export type Layout = typeof Layout.Type
 
 // Widths of the page's own area (the window less the sidebar), from `@inventory/ui/ContentWidth`.
 const narrowUnder = narrowBelow
@@ -80,7 +91,11 @@ const mediumUnder = 1101
  * so nothing measures layout. Every part of the region reads it here.
  */
 export const regionLayout: Atom.Atom<Layout> = Atom.readable((get) =>
-  get(contentBelow(narrowUnder)) ? "narrow" : get(contentBelow(mediumUnder)) ? "medium" : "wide"
+  get(contentBelow(narrowUnder))
+    ? Layout.Enum.narrow
+    : get(contentBelow(mediumUnder))
+      ? Layout.Enum.medium
+      : Layout.Enum.wide
 )
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -95,17 +110,22 @@ export const PhoneDrawer = React.lazy(() =>
 
 /**
  * What one overlay holds: open when nobody controls it, mounted once opened (so closing slides it away), whether a
- * resting mouse opened it, and the timer that will open or close it.
+ * resting mouse opened it.
  */
 type OverlayHeld = {
   readonly open: boolean
   readonly opened: boolean
   readonly byHover: boolean
-  readonly timer: number
 }
-const OverlayScope = ScopedAtom.make(() =>
-  Atom.make<OverlayHeld>({ open: false, opened: false, byHover: false, timer: 0 })
-)
+const OverlayScope = ScopedAtom.make(() => {
+  const held: OverlayHeld = { open: false, opened: false, byHover: false }
+  const timer = MutableRef.make(0)
+  const stopTimer = () => window.clearTimeout(MutableRef.get(timer))
+  const hoverTrigger = refCallback<HTMLElement, undefined | (() => void)>((node) =>
+    O.isSome(node) ? stopTimer : undefined
+  )
+  return Atom.make({ ...held, timer, stopTimer, hoverTrigger })
+})
 
 type OverlayProps = {
   readonly trigger: React.ReactNode
@@ -144,18 +164,18 @@ export function Overlay(props: OverlayProps) {
 function OverlayBody(props: OverlayProps) {
   const layout = useAtomValue(regionLayout)
   const [held, setHeld] = useAtom(OverlayScope.use())
+  const { timer, stopTimer, hoverTrigger } = held
   const { open = held.open, align = "start", side = "bottom" } = props
   const setOpen = (next: boolean) => {
     setHeld((before) => ({ ...before, open: next }))
     props.onOpenChange?.(next)
   }
-  const body = typeof props.children === "function" ? props.children(() => setOpen(false)) : props.children
+  const body = P.isFunction(props.children) ? props.children(() => setOpen(false)) : props.children
   const opened = held.opened
   const setOpened = (next: boolean) => setHeld((before) => ({ ...before, opened: next }))
   const byHover = held.byHover
   const setByHover = (next: boolean) =>
     setHeld((before) => (before.byHover === next ? before : { ...before, byHover: next }))
-  const stopTimer = () => window.clearTimeout(held.timer)
   const trigger = React.useRef<HTMLElement>(null)
   if (layout === "narrow") {
     return (
@@ -193,11 +213,13 @@ function OverlayBody(props: OverlayProps) {
   }
   const later = (next: boolean, wait: number) => {
     stopTimer()
-    const timer = window.setTimeout(() => {
-      setByHover(next)
-      setOpen(next)
-    }, wait)
-    setHeld((before) => ({ ...before, timer }))
+    MutableRef.set(
+      timer,
+      window.setTimeout(() => {
+        setByHover(next)
+        setOpen(next)
+      }, wait)
+    )
   }
   const mouse = (event: React.PointerEvent) => props.hover === true && event.pointerType === "mouse"
   return (
@@ -211,6 +233,7 @@ function OverlayBody(props: OverlayProps) {
     >
       <PopoverTrigger
         asChild
+        ref={hoverTrigger}
         onPointerEnter={(event) => {
           if (mouse(event) && !open) later(true, 450)
         }}
@@ -517,7 +540,7 @@ function CutBody(props: CutTextProps) {
   const scope = useAtomValue(CutScope.use())
   const [{ cut, open }, setHeld] = useAtom(scope.held)
   const setOpen = (next: boolean | ((before: boolean) => boolean)) =>
-    setHeld((before) => ({ ...before, open: typeof next === "function" ? next(before.open) : next }))
+    setHeld((before) => ({ ...before, open: P.isFunction(next) ? next(before.open) : next }))
   return (
     <HoverCard openDelay={350} closeDelay={100} open={open && cut} onOpenChange={setOpen}>
       <HoverCardTrigger asChild>
@@ -687,33 +710,11 @@ export function WhyBody(props: {
   )
 }
 
-const $I = $ReviewId.create("parts")
-
-/** The form's submitted text: outside spaces removed, and a blank box never submitted. */
-const SubmittedText = S.Trim.check(S.isNonEmpty()).pipe(
-  $I.annoteSchema("SubmittedText", {
-    description: "The edit form's trimmed, nonempty submitted text"
-  })
-)
-
-/** The box's raw text and the checked value it can submit, read once at each input event. */
-class EditText extends S.Opaque<EditText, { readonly brand: unique symbol }>()(
-  S.Struct({
-    text: S.String.pipe(S.annotateKey({ description: "The person's exact text in the box" })),
-    submission: SubmittedText.pipe(
-      S.toType,
-      S.Option,
-      S.annotateKey({ description: "The trimmed, nonempty value, or none for a blank box" })
-    )
-  }).pipe($I.annoteSchema("EditText", { description: "The edit form's raw input and checked submission" }))
-) {}
+const decodeEdit = S.decodeResult(editText.codec)
+const readEdit = (text: string) => Result.getOrThrowWith(decodeEdit(text), identity)
 
 /** What one edit form holds; a later value from outside does not move it. */
-const EditScope = ScopedAtom.make((opened: string) =>
-  Atom.make<EditText>(
-    EditText.make({ text: opened, submission: S.decodeOption(SubmittedText)(opened) }, { disableChecks: true })
-  )
-)
+const EditScope = ScopedAtom.make((opened: string) => Atom.make(readEdit(opened)))
 
 type EditFormProps = {
   readonly label: string
@@ -750,14 +751,7 @@ function EditBody(props: EditFormProps) {
           autoFocus
           autoComplete="off"
           className="max-md:h-11"
-          onChange={(event) =>
-            setValue(
-              EditText.make(
-                { text: event.target.value, submission: S.decodeOption(SubmittedText)(event.target.value) },
-                { disableChecks: true }
-              )
-            )
-          }
+          onChange={(event) => setValue(readEdit(event.target.value))}
         />
       </Field>
       <Button type="submit" variant="secondary" size={props.size} disabled={O.isNone(value.submission)}>

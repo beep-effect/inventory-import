@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
@@ -38,6 +39,7 @@ import type { DraftRowsState } from "@inventory/catalog-domain/Draft/DraftStore.
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftCompared } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
+import { DraftActivity } from "@inventory/catalog-domain/Draft/values/DraftActivity.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftUploadActivity } from "@inventory/catalog-domain/Draft/values/DraftUploadActivity.value"
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
@@ -47,6 +49,9 @@ import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
 import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
+import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -113,7 +118,10 @@ const counted = (input: {
   })
 }
 
-const groupCounted = (change: number, top: number) =>
+const groupCounted: {
+  (top: number): (change: number) => GroupCounted.Event
+  (change: number, top: number): GroupCounted.Event
+} = dual(2, (change: number, top: number): GroupCounted.Event =>
   GroupCounted.Event.make({
     change,
     step: "g1",
@@ -122,6 +130,7 @@ const groupCounted = (change: number, top: number) =>
     by: "ana",
     top
   })
+)
 
 const groupDecided = (input: { readonly change: number; readonly patch: string }) =>
   GroupDecided.Event.make({
@@ -138,17 +147,32 @@ const groupDecided = (input: { readonly change: number; readonly patch: string }
     under: 0
   })
 
-const envelopeAt = (stream: string, seq: number) => ({
+interface TestEnvelope {
+  readonly id: ImportId
+  readonly stream: string
+  readonly seq: number
+  readonly at: DateTime.Utc
+  readonly commandId: string
+  readonly correlationId: string
+}
+
+const envelopeAt: {
+  (seq: number): (stream: string) => TestEnvelope
+  (stream: string, seq: number): TestEnvelope
+} = dual(2, (stream: string, seq: number): TestEnvelope => ({
   id,
   stream,
   seq,
   at: DateTime.makeUnsafe(Date.UTC(2026, 10, 29)),
   commandId: `${stream}:${seq}`,
   correlationId: `${stream}:${seq}`
-})
+}))
 
 /** The input the host hands the handler for the import's event at `seq` in its stream. */
-const ofImport = (event: DraftRowsInput["event"], seq: number): DraftRowsInput => ({
+const ofImport: {
+  (seq: number): (event: DraftRowsInput["event"]) => DraftRowsInput
+  (event: DraftRowsInput["event"], seq: number): DraftRowsInput
+} = dual(2, (event: DraftRowsInput["event"], seq: number): DraftRowsInput => ({
   key: Import.ref(id),
   route: undefined,
   source: Import.ref(id),
@@ -156,7 +180,7 @@ const ofImport = (event: DraftRowsInput["event"], seq: number): DraftRowsInput =
   envelope: envelopeAt(importStream, seq),
   state: undefined,
   position: seq
-})
+}))
 
 /** The input for the group g1's own event, routed to its import. */
 const ofGroup = (event: DraftRowsInput["event"]): DraftRowsInput => ({
@@ -195,23 +219,37 @@ const handedOver =
     )
 const handed = handedOver((state) => state)
 
+const oneRow = stagedTableOf({ fileName: "items.csv", headings: ["SKU"], lines: [{ SKU: "HBM-0008" }] })
+const handedWithFile = handedOver((state) => ({
+  ...state,
+  compared: HashMap.set(state.compared, id, { table: oneRow, storedItems: [], createdIds: [], suggestions: [] })
+}))
+
 const byRow = Order.mapInput(Order.String, (row: DecisionRow) => row.row)
 /** The rows the twin holds for the import, in row order. */
 const rowsOf = (state: DraftRowsState) =>
   O.map(HashMap.get(state.decisions, id), (rows) => rows.pipe(HashMap.toValues, A.sort(byRow)))
-const rowOf = (state: DraftRowsState, row: string) =>
+const rowOf: {
+  (row: string): (state: DraftRowsState) => O.Option<DecisionRow>
+  (state: DraftRowsState, row: string): O.Option<DecisionRow>
+} = dual(2, (state: DraftRowsState, row: string): O.Option<DecisionRow> =>
   O.flatMap(HashMap.get(state.decisions, id), (rows) => HashMap.get(rows, RowId.make(row)))
+)
 const historyOf = (state: DraftRowsState) => HashMap.get(state.history, id)
 const takenBackOf = (state: DraftRowsState) => HashMap.get(state.takenBack, id)
 const placeOf = (state: DraftRowsState) => HashMap.get(state.places, id)
 
-const decisionRow = (row: string, flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string) =>
+const decisionRow: {
+  (flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string): (row: string) => DecisionRow
+  (row: string, flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string): DecisionRow
+} = dual(4, (row: string, flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string): DecisionRow =>
   DecisionRow.make({
     row: RowId.make(row),
     decision: decisionFromFlags(flags),
     holds,
     by
   })
+)
 
 describe("DraftRows, through the handler its Layer builds", () => {
   it.effect("a staging input handed twice writes the draft start and Activity once", () =>
@@ -232,6 +270,65 @@ describe("DraftRows, through the handler its Layer builds", () => {
         ])
       )
       expect(HashSet.size(state.marks)).toBe(1)
+    })
+  )
+
+  it.effect("a removal handed twice deletes the draft once and leaves one removal line and marker", () =>
+    Effect.gen(function* () {
+      const start = ofImport(ImportStaged.Event.make({ ...staged, rows: oneRow.rows.length }), 1)
+      const act = ofImport(counted({ change: 1, row: "row-2", by: "ana", flags: leftOut }), 2)
+      const remove = ofImport(ImportRemoved.Event.make({ change: 2, by: "ben" }), 3)
+      const state = yield* handedWithFile([start, act], [remove], [remove])
+      expect(HashMap.get(state.starts, id)).toEqual(O.none())
+      expect(HashMap.get(state.decisionHistory, id)).toEqual(O.none())
+      expect(HashMap.get(state.facts, id)).toEqual(O.none())
+      expect(rowsOf(state)).toEqual(O.none())
+      expect(historyOf(state)).toEqual(O.none())
+      expect(takenBackOf(state)).toEqual(O.none())
+      expect(placeOf(state)).toEqual(O.none())
+      expect(HashMap.get(state.compared, id)).toEqual(O.none())
+      expect(HashMap.get(state.activity, id)).toEqual(
+        O.some([
+          DraftUploadActivity.make({
+            by: "ana",
+            action: "Uploaded a file",
+            detail: "items.csv: 1 rows staged, nothing imported yet"
+          }),
+          DraftActivity.make({
+            by: "ben",
+            action: "Removed an import",
+            detail: "items.csv: 1 row, nothing had been imported"
+          })
+        ])
+      )
+      expect(state.marks).toEqual(HashSet.fromIterable([`${importStream}:1`, `${importStream}:2`, `${importStream}:3`]))
+    })
+  )
+
+  it.effect("a reopen handed twice records one reopen line", () =>
+    Effect.gen(function* () {
+      const start = ofImport(ImportStaged.Event.make({ ...staged, rows: oneRow.rows.length }), 1)
+      const confirmed = ofImport(
+        ImportConfirmed.Event.make({ change: 1, created: 1, updated: 0, already: 0, notImported: 0, by: "ana" }),
+        2
+      )
+      const reopen = ofImport(ImportReopened.Event.make({ change: 2, by: "ben" }), 3)
+      const state = yield* handedWithFile([start, confirmed, reopen], [reopen])
+      expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "open" })))
+      expect(HashMap.get(state.activity, id)).toEqual(
+        O.some([
+          DraftUploadActivity.make({
+            by: "ana",
+            action: "Uploaded a file",
+            detail: "items.csv: 1 rows staged, nothing imported yet"
+          }),
+          DraftActivity.make({
+            by: "ben",
+            action: "Reopened an import",
+            detail: "items.csv: to fix the rows that were not imported"
+          })
+        ])
+      )
     })
   )
 
