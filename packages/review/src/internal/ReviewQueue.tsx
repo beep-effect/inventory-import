@@ -66,7 +66,7 @@ import type {
 import { Entry, ReviewRow, firstCellName, proposedMark } from "../ReviewRegion.schema.ts"
 import { defaultReviewWords } from "../ReviewWords.data.ts"
 import type { GroupActions, RowActions } from "./ReviewGrid.tsx"
-import { decided as queueProgress } from "./draft/lines.ts"
+import { decided } from "./draft/lines.ts"
 import { $ReviewId } from "./identity.ts"
 import { CellValue, ColumnText, DecisionTag, EditForm, GroupChange, Overlay, Reason, ReasonTag } from "./parts.tsx"
 
@@ -156,9 +156,6 @@ const makeQueue = (region: Region): Queue => {
 
 /** One queue's atoms, made when it is first drawn from the region it is in. */
 const QueueScope = ScopedAtom.make((region: Region) => Atom.make(makeQueue(region)))
-
-/** The phone queue’s completed decisions and effective total. */
-export const decided = queueProgress
 
 // Decide how an absent cell is drawn only where the screen needs text.
 const cellText = (cells: TotalCells, column: string): string => TotalCells.textOrEmpty(cells, column)
