@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -42,18 +43,16 @@ if (files.some((file) => file.includes("hang"))) {
     // Let Node reap the child when the group is signalled. Exit even if the child missed the signal.
     setTimeout(() => process.exit(0), 300).unref()
   })
-  setTimeout(() => {
-    const child = spawn(process.execPath, ["-e", "process.send('ready'); setInterval(() => {}, 1000)"], {
-      stdio: ["ignore", "ignore", "ignore", "ipc"]
-    })
-    // Reap the descendant before exiting, including when both receive the group signal.
-    child.once("exit", () => process.exit(0))
-    child.once("message", () => {
-      writeSync(2, "still proving the rule\\n")
-      writeFileSync(root + "/ready.tmp", JSON.stringify([process.pid, child.pid]))
-      renameSync(root + "/ready.tmp", root + "/ready.json")
-    })
-  }, 2100)
+  const child = spawn(process.execPath, ["-e", "process.send('ready'); setInterval(() => {}, 1000)"], {
+    stdio: ["ignore", "ignore", "ignore", "ipc"]
+  })
+  // Reap the descendant before exiting, including when both receive the group signal.
+  child.once("exit", () => process.exit(0))
+  child.once("message", () => {
+    writeSync(2, "still proving the rule\\n")
+    writeFileSync(root + "/ready.tmp", JSON.stringify([process.pid, child.pid]))
+    renameSync(root + "/ready.tmp", root + "/ready.json")
+  })
 } else {
   const test = { title: "it holds", fullName: "it holds", status: "passed", failureMessages: [] }
   const results = files.map((file) => ({ name: root + "/" + file, status: "passed", message: "", assertionResults: [test] }))
@@ -139,8 +138,11 @@ describe("the mutants' Vitest service", () => {
     )
   )
 
-  it.effect("stops a run at its limit with its descendant, and keeps what it printed before", () =>
-    inTree(
+  const stopsAtItsLimit = Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    RepoError | PlatformError.PlatformError | Cause.TimeoutError
+  > {
+    yield* inTree(
       tree,
       Effect.gen(function* () {
         const repo = yield* Repo
@@ -160,6 +162,7 @@ describe("the mutants' Vitest service", () => {
         const fiber = yield* vitest
           .run(Vitest.Request.make({ copy, files: ["test/hang.test.ts"], nice: 0, limit: 2 }))
           .pipe(Effect.forkScoped)
+        // Wait for the real process to print and publish its PIDs before moving the run's clock.
         const pids = yield* TestClock.withLive(waitForReady(ready).pipe(Effect.timeout("8 seconds")))
         yield* TestClock.adjust("2 seconds")
         const answer = yield* Fiber.join(fiber)
@@ -173,5 +176,6 @@ describe("the mutants' Vitest service", () => {
         expect(A.map(checks, ({ code }) => code === 0)).toEqual([false, false])
       }).pipe(withVitest)
     )
-  )
+  })
+  it.effect("stops a run at its limit with its descendant, and keeps what it printed before", stopsAtItsLimit)
 })

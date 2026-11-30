@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
@@ -8,6 +9,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Scope from "effect/Scope"
 import * as Tracer from "effect/Tracer"
+import * as TestClock from "effect/testing/TestClock"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
@@ -155,4 +157,42 @@ it.live("off, the default: nothing is built, and the request answers as before",
       yield* settled(served.pending)
     })
   )
+)
+
+it.effect(
+  "gives open spans two seconds and a silent exporter four more seconds after the answer",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const closing = yield* Deferred.make<void>()
+    const silentCollector = Layer.succeed(
+      Collector,
+      O.some((scope) =>
+        Scope.addFinalizer(
+          scope,
+          Deferred.succeed(closing, undefined).pipe(Effect.andThen(Effect.never), Effect.interruptible)
+        ).pipe(Effect.as({ tracer: Tracer.nativeTracer, context: Context.empty() }))
+      )
+    )
+    const telemetry = yield* RequestTelemetry.layer.pipe(
+      Layer.provide(silentCollector),
+      Layer.provide(settingsLayer(testSettings)),
+      Layer.build,
+      Effect.map(Context.get(RequestTelemetry)),
+      Effect.orDie
+    )
+    const request = yield* telemetry.begin
+    // Leave a span open, as a request could do when it has already answered.
+    yield* Effect.makeSpan("still-open").pipe(Effect.provideContext(request.context))
+    const done = yield* request.done.pipe(Effect.forkChild({ startImmediately: true }))
+    yield* TestClock.adjust("1999 millis")
+    const closedEarly = yield* Deferred.isDone(closing)
+    expect(closedEarly).toBe(false)
+    yield* TestClock.adjust("1 millis")
+    const startedClosing = yield* Deferred.isDone(closing)
+    expect(startedClosing).toBe(true)
+    yield* TestClock.adjust("3999 millis")
+    expect(done.pollUnsafe()).toBeUndefined()
+    yield* TestClock.adjust("1 millis")
+    expect(done.pollUnsafe()).toBeDefined()
+    yield* Fiber.join(done)
+  })
 )

@@ -47,14 +47,17 @@ export const sessionOf = (actor: Actor) =>
   )
 
 /**
- * The usage model on a memory host whose clock reads `now` (milliseconds), so a test's day is the day it names, and
- * its view's `validate` over a member record that holds everyone. Built once per test; every client reaches it.
+ * The usage model on a memory host that stamps each call from the test's clock. Its view validates against a member
+ * record that holds everyone. Built once per test; every client reaches it.
  */
-export const usageInMemory = (now: number) =>
-  Usage.layer(AllowanceTodayLive).pipe(
-    Layer.provide(InMemory.make({ now: () => now }).layer),
-    Layer.provide(EveryoneStillIn)
+export const usageInMemory = Effect.clockWith((clock) =>
+  Effect.succeed(
+    Usage.layer(AllowanceTodayLive).pipe(
+      Layer.provide(InMemory.make({ now: () => clock.currentTimeMillisUnsafe() }).layer),
+      Layer.provide(EveryoneStillIn)
+    )
   )
+)
 
 /**
  * A client of `api` (`UsageServerApi`, `UsageMemberApi`) in process, acting as `actor`: what it still needs is the
