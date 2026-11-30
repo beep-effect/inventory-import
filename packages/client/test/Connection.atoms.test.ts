@@ -41,6 +41,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
+import { makeFetch } from "./support/Fetch.fixture"
 
 beforeEach(() => {
   Object.assign(globalThis, { window: new EventTarget() })
@@ -123,10 +124,13 @@ describe("a read that could not be made", () => {
       const native = new Response("native response", { status: 201 })
       Object.assign(globalThis, {
         location: { href: "http://localhost/" },
-        fetch: (_input: unknown, init: RequestInit) => {
-          observed = init
-          return Effect.runPromiseWith(context)(Effect.succeed(native))
-        }
+        fetch: makeFetch({
+          context,
+          observe: (init) => {
+            observed = init
+          },
+          response: native
+        })
       })
       const response = yield* request("/api/v1/items", {
         method: "POST",
