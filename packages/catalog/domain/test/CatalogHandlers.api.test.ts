@@ -17,6 +17,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 
 import * as Domain from "@alchemy.run/domain"
 import { DefinitionError, UnvalidatedRead } from "@alchemy.run/domain/DefinitionError"
@@ -69,8 +70,9 @@ const diedWith = (defect: unknown): unknown =>
 const nothingDied: unknown = { died: "nothing" }
 
 describe("Catalog.layer(CatalogHandlers), built on the memory platform over the ports' twins", () => {
-  it.effect("a staging sent through the server's Api in process is answered, its event recorded", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a staging sent through the server's Api in process is answered, its event recorded",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       const model = yield* Layer.build(CatalogHandlers.pipe(hostedWith))
       const built = yield* Layer.build(
         CatalogServerApi.layerClientInProcess.pipe(
@@ -96,8 +98,9 @@ describe("Catalog.layer(CatalogHandlers), built on the memory platform over the 
     })
   )
 
-  it.effect("with the guarded view's validate left out, building the model dies UnvalidatedRead naming the view", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "with the guarded view's validate left out, building the model dies UnvalidatedRead naming the view",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       // @ts-expect-error A type error first: the model's Layer must be given `ImportStatus`'s validator.
       const unvalidated = withoutImportStatus.pipe(hostedWith)
       const died = yield* Layer.build(unvalidated).pipe(
