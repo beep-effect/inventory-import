@@ -14,7 +14,10 @@ import * as A from "effect/Array"
 import type * as ByteSize from "effect/ByteSize"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
@@ -149,6 +152,20 @@ export declare namespace ProgressStep {
 
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(1_000_000))
 
+/** Rows the person unticked, keyed by the fix group they were unticked in. */
+export const UntickedRows = S.Record(
+  S.String.annotateKey({ description: "The fix group's id" }),
+  S.Array(RowKey.annotateKey({ description: "An unticked row's id" })).annotateKey({
+    description: "The unticked rows in this fix group"
+  })
+).pipe($I.annoteSchema("UntickedRows", { description: "Rows the person unticked in each fix group" }))
+/** The decoded unticked rows by fix group. */
+export type UntickedRows = typeof UntickedRows.Type
+/** Unticked rows as they are stored. */
+export declare namespace UntickedRows {
+  export type Encoded = { readonly [groupId: string]: ReadonlyArray<RowKey.Encoded> }
+}
+
 /** Everything a screen keeps for one person: the step, the file, the decisions, and a count to offer "Continue" by. */
 export class SavedProgress extends S.Opaque<SavedProgress, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -167,6 +184,15 @@ export class SavedProgress extends S.Opaque<SavedProgress, { readonly brand: uni
     review: S.OptionFromNullOr(StoredReview).pipe(
       S.annotateKey({ description: "The decisions and their history; null before the review" }),
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    unticked: UntickedRows.pipe(
+      S.annotateKey({ description: "The unticked rows in each fix group" }),
+      S.optionalKey,
+      S.decodeTo(UntickedRows, {
+        decode: SchemaGetter.withDefault<UntickedRows>(Effect.succeed({})),
+        encode: SchemaGetter.transformOptional(O.filter((groups) => !R.isEmptyReadonlyRecord(groups)))
+      }),
+      S.withConstructorDefault(Effect.succeed({}))
     ),
     decided: Count.pipe(
       S.annotateKey({ description: 'Rows the person has decided, for "3 of 7 decided"' }),
@@ -189,6 +215,7 @@ export declare namespace SavedProgress {
     readonly step: ProgressStep.Encoded
     readonly file: StoredFile.Encoded | null
     readonly review: StoredReview.Encoded | null
+    readonly unticked?: UntickedRows.Encoded
     readonly decided: number
     readonly needed: number
     readonly savedAt: string

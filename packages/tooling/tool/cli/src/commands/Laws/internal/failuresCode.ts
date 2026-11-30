@@ -55,6 +55,48 @@ export const squashes: {
   )
 })
 
+/** The folders whose code runs in the browser: the app's page, the web packages, and the packages every page uses. */
+const browserFolders: ReadonlyArray<RegExp> = [
+  /^apps\/[^/]+\/src\/web\//,
+  /^packages\/[^/]+\/web\/src\//,
+  /^packages\/client\/src\//,
+  /^packages\/review\/src\//,
+  /^packages\/foundation\/ui-system\/ui\/src\//
+]
+
+/**
+ * True for a file whose code runs in the browser, by its folder.
+ *
+ * @example isBrowserCode("packages/client/src/Api.atoms.ts") // true
+ */
+export const isBrowserCode = (file: string): boolean => A.some(browserFolders, (folder) => folder.test(file))
+
+/** Effect's runners on the default runtime: the page's own runtime, its loggers and its reporter, are not behind them. */
+const globalRunners: ReadonlyArray<string> = [
+  "runFork",
+  "runPromise",
+  "runPromiseExit",
+  "runSync",
+  "runSyncExit",
+  "runCallback"
+]
+
+/**
+ * The offset of each `Effect.run*` on the default runtime in browser code that is not a test. The forms that take the
+ * services to run on (`Effect.runForkWith(services)`) are not places: they run where the caller already runs.
+ *
+ * @example globalRuns(program, { file: "packages/client/src/Api.atoms.ts", source, comments }) // [offset of `Effect.runFork`]
+ */
+export const globalRuns: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file) || !isBrowserCode(read.file)) return []
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> =>
+    isMemberNamed(node, globalRunners) && isNamed(bare(node["object"]), ["Effect"]) ? [node.start] : []
+  )
+})
+
 /** A value that is a cause by its name: `cause`, or a member `.cause`. */
 const isCauseByName = (value: unknown): boolean => {
   const node = bare(value)

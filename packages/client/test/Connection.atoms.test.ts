@@ -9,10 +9,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -131,17 +133,15 @@ describe("a read that could not be made", () => {
           return Effect.runPromiseWith(context)(Effect.succeed(native))
         }
       })
-      const response = yield* Effect.promise(() =>
-        request("/api/v1/items", {
-          method: "POST",
-          body: "request body",
-          credentials: "include",
-          cache: "no-store",
-          redirect: "manual",
-          integrity: "sha256-example",
-          signal
-        })
-      )
+      const response = yield* request("/api/v1/items", {
+        method: "POST",
+        body: "request body",
+        credentials: "include",
+        cache: "no-store",
+        redirect: "manual",
+        integrity: "sha256-example",
+        signal
+      })
       assertDefined(observed)
       expect([observed.credentials, observed.cache, observed.redirect, observed.integrity]).toEqual([
         "include",
@@ -241,11 +241,22 @@ const lostConnection = RpcClientError.RpcClientError.make({
   })
 })
 
+type WatchAnswer = Stream.Stream<number, WatchError>
+type WatchedWorld = {
+  readonly server: MutableRef.MutableRef<{ readonly answer: WatchAnswer; readonly times: number }>
+  readonly stop: () => void
+  readonly failures: () => number
+  readonly read: () => AsyncResult.AsyncResult<number, Cause.NoSuchElementError | WatchError>
+}
+
 /**
  * A watched key on a model's client stub, run on the test's clock: the stub's `watch` answers as the test says, its
  * state then kept open, and `times` counts how often it was opened. Seen by a page signed in as Dana.
  */
-const watchedWorld = (clock: Clock.Clock, first: Stream.Stream<number, WatchError>) => {
+const watchedWorld: {
+  (first: WatchAnswer): (clock: Clock.Clock) => WatchedWorld
+  (clock: Clock.Clock, first: WatchAnswer): WatchedWorld
+} = dual(2, (clock: Clock.Clock, first: WatchAnswer): WatchedWorld => {
   const server = MutableRef.make<{ readonly answer: Stream.Stream<number, WatchError>; readonly times: number }>({
     answer: first,
     times: 0
@@ -278,7 +289,7 @@ const watchedWorld = (clock: Clock.Clock, first: Stream.Stream<number, WatchErro
   const failures = () => A.filter(seen, (now) => AsyncResult.isFailure(now) && !now.waiting).length
   const read = () => registry.get(total("c-1"))
   return { server, stop, failures, read }
-}
+})
 
 /** The stub's state once it answers: the key's total, and the read kept open. */
 const answers = (total: number) => Stream.concat(Stream.make(total), Stream.never)

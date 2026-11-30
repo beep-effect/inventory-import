@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -52,16 +53,23 @@ const line = (values: typeof lineStart): string =>
     ","
   )
 
-const reviewed = (rows: ReadonlyArray<string>, storedItems: ReadonlyArray<ItemFields>) =>
+const reviewed: {
+  (storedItems: ReadonlyArray<ItemFields>): (rows: ReadonlyArray<string>) => Effect.Effect<Review>
+  (rows: ReadonlyArray<string>, storedItems: ReadonlyArray<ItemFields>): Effect.Effect<Review>
+} = dual(2, (rows: ReadonlyArray<string>, storedItems: ReadonlyArray<ItemFields>): Effect.Effect<Review> =>
   Effect.map(stage(textFile(A.join([head, ...rows], "\n"))), (table) =>
     review({ ...noHistory, table, choices: [], decisions: {}, storedItems })
   )
+)
 
-const rowOf = (result: Review, rowNumber: number) => {
+const rowOf: {
+  (rowNumber: number): (result: Review) => Review["rows"][number]
+  (result: Review, rowNumber: number): Review["rows"][number]
+} = dual(2, (result: Review, rowNumber: number): Review["rows"][number] => {
   const expectedSome1 = A.findFirst(result.rows, (row) => row.rowNumber === rowNumber)
   assertTrue(O.isSome(expectedSome1), "expected A.findFirst(result.rows, (row) => row.rowNumber === rowNumber)")
   return expectedSome1.value
-}
+})
 
 describe("a second import", () => {
   it.effect(

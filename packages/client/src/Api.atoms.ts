@@ -34,6 +34,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { NotSentElsewhere } from "./Member.atoms.ts"
 import { asPressed, memberKey } from "./Member.atoms.ts"
+import { pageRuntime } from "./PageRuntime.browser.ts"
 import { isTransient } from "./SayError.rules.ts"
 
 /**
@@ -65,7 +66,7 @@ export const provideApi = <R>(layer: Layer.Layer<R>): readonly [Atom.Atom<unknow
  * One instance for the tab, not one per registry, so code that is not an atom (an upload when it lands, a confirm or a
  * take-back once the server has answered) can say what it changed with `invalidate`.
  */
-const reactivity: Reactivity.Reactivity = Effect.runSync(Reactivity.make)
+const reactivity: Reactivity.Reactivity = pageRuntime().runSync(Reactivity.make)
 
 /** Says that what `keys` name has changed: every read registered under one of them asks again. */
 export const invalidate = (keys: Reactivity.KeysInput): void => reactivity.invalidateUnsafe(keys)
@@ -135,8 +136,8 @@ interface Out {
 const freshEnough = Duration.seconds(1)
 
 /** After everything that is running now: a write to an atom is never made from inside another atom's read. */
-const later = (act: () => void): void => {
-  Effect.runFork(Effect.sync(act).pipe(Effect.delay(Duration.zero)))
+export const later = (act: () => void): void => {
+  pageRuntime().runFork(Effect.sync(act).pipe(Effect.delay(Duration.zero)))
 }
 
 /** The registry an atom is read in, for a write that has to hold something in it. */
@@ -169,30 +170,31 @@ interface Keep {
  * Holds `held` in `registry` for `keepUnwatched`, then lets it go and calls `done`. Letting go early stops the timer.
  * Once nothing holds a read, the registry lets it go after its own idle time (400 ms in the app).
  */
-const keepFor = (
-  registry: AtomRegistry.AtomRegistry,
-  held: Atom.Atom<unknown>,
-  keeping: Keeping,
-  done: () => void
-): Keep => {
-  const release = registry.mount(held)
-  const timer = Effect.runFork(
-    Effect.sleep(keeping === "page" ? Duration.infinity : keepUnwatched).pipe(
-      Effect.andThen(
-        Effect.sync(() => {
-          release()
-          done()
-        })
+const keepFor: {
+  (held: Atom.Atom<unknown>, keeping: Keeping, done: () => void): (registry: AtomRegistry.AtomRegistry) => Keep
+  (registry: AtomRegistry.AtomRegistry, held: Atom.Atom<unknown>, keeping: Keeping, done: () => void): Keep
+} = dual(
+  4,
+  (registry: AtomRegistry.AtomRegistry, held: Atom.Atom<unknown>, keeping: Keeping, done: () => void): Keep => {
+    const release = registry.mount(held)
+    const timer = pageRuntime().runFork(
+      Effect.sleep(keeping === "page" ? Duration.infinity : keepUnwatched).pipe(
+        Effect.andThen(
+          Effect.sync(() => {
+            release()
+            done()
+          })
+        )
       )
     )
-  )
-  return {
-    letGo: () => {
-      Effect.runFork(timer.pipe(Fiber.interrupt))
-      release()
+    return {
+      letGo: () => {
+        pageRuntime().runFork(timer.pipe(Fiber.interrupt))
+        release()
+      }
     }
   }
-}
+)
 
 /** What a sign-out names, so each registry lets go of what it holds for the person (`givenHeld`). */
 const everyRead: Reactivity.KeysInput = ["every read held, for anyone"]

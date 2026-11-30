@@ -46,8 +46,10 @@
     // A package's check may run the repository's own commands (quality strict, laws exports). Their source, and the
     // kit it is built on, reach the hash through the CLI's own `transit`, and nothing else does it: the root has no
     // dependency on the CLI, which would put its source into every task's hash, a proof's included (goals/ci-speed).
+    // It waits for each package's drift test of its written-out Encoded types (`//#encoded:write`, below), which git
+    // ignores: the type-check of that file is the drift's one gate (goals/merge-conflicts, step 3).
     "check": {
-      "dependsOn": ["transit", "@beep/repo-cli#transit"],
+      "dependsOn": ["transit", "@beep/repo-cli#transit", "//#encoded:write"],
       "outputs": []
     },
     // oxlint, and the design-system lint in packages with screens. A package's own lint profile is in its files; the
@@ -60,8 +62,9 @@
     // The fast tests. Their limits and retries are the root's (vitest.shared.ts, vitest.retries.ts), which every
     // package's vitest.config.ts imports. `PROPERTY_RUNS` gives the longest properties fewer runs on a pull request
     // (vitest.shared.ts), so it is in the hash: a result made at one count is never replayed at the other.
+    // It too waits for `//#encoded:write`, so Vitest never collects a drift test while it is written.
     "test": {
-      "dependsOn": ["transit"],
+      "dependsOn": ["transit", "//#encoded:write"],
       "env": ["PROPERTY_RUNS"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/vitest.retries.ts"],
       "outputs": []
@@ -479,12 +482,18 @@
       ],
       "outputs": []
     },
-    // Each schema's written-out Encoded has its generated drift test (`beep laws encoded`).
-    "//#encoded:check": {
+    // Writes each package's drift test of its written-out Encoded types (`beep laws encoded --write`), and removes one
+    // a package no longer needs. Git ignores the files (goals/merge-conflicts, step 3): every package's `check` and
+    // `test` wait for this task, and its outputs are the files, so a replay puts them back. What a package exports
+    // (its package.json) names the import a test writes, and oxfmt orders the imports, so both are inputs.
+    "//#encoded:write": {
       "inputs": [
         ".gitignore",
+        ".oxfmtrc.json",
         "bun.lock",
+        "**/package.json",
         "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/test/Encoded.types.test.ts",
         "!**/node_modules/**",
         "!apps/**/{dist,.wrangler,.turbo}/**",
         "!packages/**/{dist,.turbo}/**",
@@ -492,7 +501,7 @@
         "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
         "packages/tooling/tool/cli/src/**"
       ],
-      "outputs": []
+      "outputs": ["{apps,packages}/**/test/Encoded.types.test.ts", "!**/node_modules/**"]
     },
     // Every emptiness test is a predicate of effect/Array or effect/String (`beep laws empty-checks`).
     "//#empty-checks:check": {
@@ -630,6 +639,23 @@
       ],
       "outputs": []
     },
+    // Browser code runs an Effect on the page's runtime, never through a global Effect.run* (`beep laws runs`).
+    "//#runs:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every collection is Effect's, never the native Map or Set, as a value or a type (`beep laws collections`).
     "//#collections:check": {
       "inputs": [
@@ -645,7 +671,8 @@
       ],
       "outputs": []
     },
-    // Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return (`beep laws fn-return`).
+    // Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return, and no function returns Effect.gen
+    // (`beep laws fn-return`).
     "//#fn-return:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,

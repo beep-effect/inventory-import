@@ -1,7 +1,8 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/test/FileSystem.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/test/FileSystem.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import { it } from "@effect/vitest";
+import { throwInTest } from "@beep/test-throw";
 import { FileSystem, Path } from "@beep/utils";
 import { AppendFileSyncOptions, RmSyncOptions } from "@beep/utils/FileSystem";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -200,9 +201,7 @@ it.layer(NodeCrypto.layer, { timeout: "5 seconds" })("FileSystem sync wrappers",
     "maps failures without an errno code to Unknown and preserves their cause",
     Effect.fnUntraced(function* () {
       const cause = new Error("File-system backend unavailable");
-      const stat = vi.spyOn(NFS, "statSync").mockImplementation(() => {
-        throw cause;
-      });
+      const stat = vi.spyOn(NFS, "statSync").mockImplementation(() => throwInTest(cause));
       const error = yield* Effect.flip(FileSystem.statSync("unavailable.txt")).pipe(
         Effect.ensuring(Effect.sync(() => stat.mockRestore()))
       );

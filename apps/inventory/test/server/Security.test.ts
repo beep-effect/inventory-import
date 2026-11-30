@@ -5,6 +5,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
@@ -12,9 +13,20 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+import { RequestSource } from "@inventory/kernel/SameOrigin"
 
+import { logRefused } from "../../src/server/SameOrigin.layer.ts"
 import { safeRedirectPath } from "../../src/server/Security.rules.ts"
-import { TestFetch, inMemoryApp, noNetwork, send, testSettings } from "./support/app.ts"
+import {
+  TestFetch,
+  inMemoryApp,
+  logMark,
+  loggedSince,
+  noNetwork,
+  send,
+  testOrigin,
+  testSettings
+} from "./support/app.ts"
 
 // What the Worker sends back over HTTP, through the same `fetch` it exports: headers, the cross-origin policy, the
 // cross-site write check, request validation and the OpenAPI document. Storage is in memory; nothing here needs SQL.
@@ -69,8 +81,9 @@ const view = (prompt: string) => ({
 })
 
 layer(App)("the API over HTTP", (it) => {
-  it.effect("grants no other origin access, and every answer carries the security headers", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "grants no other origin access, and every answer carries the security headers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       // Another site, and another app on this machine (a localhost origin), get no CORS grant.
       for (const origin of ["https://elsewhere.example", "http://localhost:5999"]) {
         const read = yield* send({
@@ -118,8 +131,9 @@ layer(App)("the API over HTTP", (it) => {
     })
   )
 
-  it.effect("refuses a write another site asked for before it acts as anyone, and takes the app's own", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a write another site asked for before it acts as anyone, and takes the app's own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const write = (headers: Record<string, string>) =>
         send({
           method: "POST",
@@ -150,8 +164,40 @@ layer(App)("the API over HTTP", (it) => {
     })
   )
 
-  it.effect("lists every problem in a request at once, with the message written for a missing field", () =>
-    Effect.gen(function* () {
+  // A refused request's log names who acted and what failed, and holds nothing secret the request carried
+  // (docs/standards/config-and-logs.md). A cross-site write is refused before identity is read, so who acted is the
+  // site the browser said the request came from.
+  it.effect(
+    "logs a refused write with the site that asked, once, and nothing secret the request carried",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const mark = yield* logMark
+      // Built here, so the file holds no key-shaped string for the key scan (bun run beep laws keys) to refuse.
+      const session = `${"session-"}0123456789abcdef`
+      const token = `${"token-"}fedcba9876543210`
+      const refused = yield* send({
+        method: "POST",
+        actingAs: O.some("mem_dana"),
+        path: "/api/v1/assistant/view",
+        body: O.some(view("sort by the cost of SKU-4471")),
+        headers: {
+          "sec-fetch-site": "cross-site",
+          origin: "https://elsewhere.example",
+          cookie: `better-auth.session_token=${session}`,
+          authorization: `Bearer ${token}`
+        }
+      })
+      expect(refused.status).toBe(403)
+      const logged = yield* loggedSince(mark)
+      expect(Str.split("Refused a write from another site")(logged)).toHaveLength(2)
+      expect(logged).toContain("https://elsewhere.example")
+      expect(logged).toContain("cross-site")
+      for (const secret of [session, token, "SKU-4471"]) expect(logged).not.toContain(secret)
+    })
+  )
+
+  it.effect(
+    "lists every problem in a request at once, with the message written for a missing field",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const twoWrong = yield* send({
         method: "POST",
         actingAs: O.none(),
@@ -177,8 +223,9 @@ layer(App)("the API over HTTP", (it) => {
     })
   )
 
-  it.effect("serves the OpenAPI document with the descriptions written on the schemas, and no reference page", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "serves the OpenAPI document with the descriptions written on the schemas, and no reference page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const document = yield* send({
         method: "GET",
         body: O.none(),
@@ -225,3 +272,33 @@ it("sends a person back only to a path on this site", () => {
   expect(safeRedirectPath("javascript:alert(1)")).toEqual(O.none())
   expect(safeRedirectPath("imports")).toEqual(O.none())
 })
+
+// The warning for a refused cross-site write, as the middleware and the forwarding route (Model.route.ts) write it:
+// the message, then where the browser said the request came from, as annotations, and nothing else.
+it.effect(
+  "logs a refused cross-site write with its origin and fetch site, and nothing else",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    yield* logRefused(
+      RequestSource.make({
+        method: "POST",
+        fetchSite: O.some("cross-site"),
+        origin: O.some("https://elsewhere.example"),
+        own: [testOrigin]
+      })
+    )
+    const lines = yield* TestConsole.logLines
+    expect(A.drop(lines, 1)).toEqual([
+      "Refused a write from another site",
+      { "http.origin": "https://elsewhere.example", "http.sec_fetch_site": "cross-site" }
+    ])
+  })
+)
+
+it.effect(
+  "leaves out what the browser did not say",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    yield* logRefused(RequestSource.make({ method: "POST", fetchSite: O.some("same-site"), origin: O.none(), own: [] }))
+    const lines = yield* TestConsole.logLines
+    expect(A.drop(lines, 1)).toEqual(["Refused a write from another site", { "http.sec_fetch_site": "same-site" }])
+  })
+)

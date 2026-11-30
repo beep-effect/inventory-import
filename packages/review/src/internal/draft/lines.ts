@@ -19,14 +19,21 @@ import { Fix, ProblemKind } from "../../ReviewRegion.schema.ts"
 import { $ReviewId } from "../identity.ts"
 import { kindCount, waitingGroups } from "./groups.ts"
 
+// Resolve Fix only after the modules in the review schema cycle have loaded.
+let fixEquivalence = () => {
+  const compare = S.toEquivalence(Fix)
+  fixEquivalence = () => compare
+  return compare
+}
+
 /**
  * Two fixes that say the same thing. A rule's fix held back as a proposal is a checked copy of the row's own
  * (`Problem.make`), so the two are told to be one by what they say, never by being one object.
  */
-let sameFix = (left: Fix, right: Fix): boolean => {
-  sameFix = S.toEquivalence(Fix)
-  return sameFix(left, right)
-}
+const sameFix: {
+  (right: Fix): (left: Fix) => boolean
+  (left: Fix, right: Fix): boolean
+} = dual(2, (left: Fix, right: Fix): boolean => fixEquivalence()(left, right))
 
 /**
  * The table's lines while one kind of problem (or the rules' own fixes) is on screen: each group of identical fixes

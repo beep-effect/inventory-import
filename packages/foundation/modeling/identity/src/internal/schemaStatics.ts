@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/identity/src/internal/schemaStatics.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/identity/src/internal/schemaStatics.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Preserve caller-owned schema statics across Effect annotation rebuilds.
  *
@@ -8,6 +8,7 @@
 import * as A from "effect/Array";
 import { dual } from "effect/Function";
 import * as S from "effect/Schema";
+import { defect } from "../Defect.ts";
 
 // This module is initialized by Id.ts before its identity composers exist.
 class SchemaStaticPreservationError extends S.TaggedError<
@@ -86,10 +87,11 @@ export const preserve: {
     const descriptor = Reflect.getOwnPropertyDescriptor(source, key);
 
     if (descriptor !== undefined && !Reflect.defineProperty(annotated, key, descriptor)) {
-      // Synchronous invariant boundary: never return a falsely preserved schema.
-      throw SchemaStaticPreservationError.make({
-        message: "Cannot preserve a custom static on the rebuilt schema.",
-      });
+      defect(
+        SchemaStaticPreservationError.make({
+          message: "Cannot preserve a custom static on the rebuilt schema.",
+        })
+      );
     }
   }
 
