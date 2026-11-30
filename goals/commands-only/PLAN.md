@@ -24,7 +24,7 @@ Step 1 merged as pull request 160. Each later step is its own branch from `main`
 | 5 | The ontology's `bin.main.ts` with `write` and `reason`; `packages/ontology/scripts/` deleted | agent | done |
 | 6 | The workflows' places over the limit as `beep ci <step>` | agent | done |
 | 7 | Python: the patches' mutants runner, then `repin.py` (a local registry, tarballs and hashes: the largest port, proved against the present pin with `--check` and with a repin to the same commit; [as built](#step-7-as-built); pull request 310) | agent | done |
-| 8 | Close: ledger empty and deleted, the documents name commands, `bun run check:full`, the closing note ([as built](#step-8-as-built)) | agent | done |
+| 8 | Close: ledger empty and deleted, the documents name commands, `bun run check:full`, the closing note ([as built](#step-8-as-built); pull request 360) | agent | done |
 
 Not steps, and Benjamin's throughout: an exception to the law; merging each pull request.
 
