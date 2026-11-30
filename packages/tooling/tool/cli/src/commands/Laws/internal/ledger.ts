@@ -6,8 +6,9 @@
  * code, not by a review: a file that gains a place is refused, so no new one goes in under a file already listed; a
  * file that loses one is refused until its number is lowered, so it cannot gain it back later; a file at none comes
  * off; an entry for a file that is not there is refused; and the ledger itself is compared with the same file at its
- * base, so a number that rose or a file added is refused, whatever the same commit wrote. The base's ledger is every
- * part it held, wherever it kept them: a base from before the parts held one file in the CLI's folder.
+ * base, so a number that rose or a file added is refused, whatever the same commit wrote, unless the file added is
+ * carried (below). The base's ledger is every part it held, wherever it kept them: a base from before the parts held
+ * one file in the CLI's folder.
  *
  * The base is where this branch left `main` (the merge base of HEAD and `origin/main`, else `main`). In CI's run for a
  * push, a step of its own runs the laws again with the commit CI names in `LEDGER_BASE` (ci.yml): the last commit
@@ -30,14 +31,18 @@
  * committed), git sees no move but a new file, beside the old name changed or, when the file there is the base's own,
  * unchanged; and the moved file is refused as any new file is.
  *
- * A split, or a move git does not see, is carried by hand (Benjamin, 2026-11-29: a moved or split file's entries
- * follow it, and the count never grows): the new path's line names where its places came from,
- * `{ "places": 5, "from": ["packages/x/src/Big.tsx"] }`, in the part of the package the new file is in. Each path in
- * `from` must be one the base's ledger lists, and the places of every line that names it, with what it still holds
- * itself, come to no more than the base held it at (lines that name several share one total). A chain works the same
- * way: a carried file on main is a source like any other. A `from` has done its work once main lists its line: it may
- * be taken off then, and it must be in the change that next changes the line, so it lasts no longer than the line's
- * number does. A line left as it is on main keeps its `from` without a word, so a merge after it turns nothing red.
+ * A split, or a move git does not see, is carried by hand: the new path's line names where its places came from,
+ * `{ "places": 5, "from": ["packages/x/src/Big.tsx"] }`, in the part of the package the new file is in. Benjamin's
+ * decision allows it in the ui-grammar goal only (2026-11-29: a moved or split file's entries follow it, and the count
+ * never grows; any other goal still asks him), and the pull request's body lists each line carried; the law does not
+ * know a goal, so that reach is held by review. Each path in `from` must be one the base's ledger lists, and the places
+ * of every line that names it, with what it still holds itself (at its path, or where git sees it moved), come to no
+ * more than the base held it at (lines that name several share one total). A chain works the same way: a carried file
+ * on main is a source like any other. A `from` has done its work once main lists its line (judged against where the
+ * branch left main, on a push too): it may be taken off then, `laws lower` takes it off, and it must be off in the
+ * change that next changes the line. A line left as it is on main keeps its `from` without a word, so a merge after
+ * it turns nothing red. Only the ledgers of a number a file follow a split: the unsafe-asserts ledger (by reason) and
+ * the defaults baseline follow a rename git sees, and nothing else.
  *
  * @packageDocumentation
  */
@@ -50,13 +55,15 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Tuple from "effect/Tuple"
 
 import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
@@ -69,6 +76,30 @@ export type Ledger = Readonly<Record<string, number>>
 /** A number of places in a ledger: one at least, since a file at none comes off. */
 const Places = S.Int.check(S.isGreaterThanOrEqualTo(1))
 
+/** The paths a carried line came from: one at least, each a path main's ledger lists. */
+const FromPaths = S.NonEmptyArray(S.NonEmptyString.pipe(S.annotateKey({ description: "One path main's ledger lists" })))
+
+/** What a ledger line is: a file's number alone, or its places carried from files main lists. */
+const LedgerLineKind = LiteralKit(["plain", "carried"])
+
+/**
+ * The line of a file listed as its number of places alone.
+ *
+ * @category schemas
+ */
+export class Plain extends S.Opaque<Plain, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("plain").pipe(S.annotateKey({ description: "A line that is the file's number alone" })),
+    places: Places.pipe(S.annotateKey({ description: "The places the file holds" }))
+  }).pipe($I.annoteSchema("PlainLine", { description: "A ledger line that is the file's number of places" }))
+) {}
+export declare namespace Plain {
+  export interface Encoded {
+    readonly kind: "plain"
+    readonly places: number
+  }
+}
+
 /**
  * The line of a file main's ledger does not list, whose places were carried from files it does: a split, or a move git
  * does not see as one. `from` names those files, from the root, as main's ledger names them.
@@ -77,10 +108,9 @@ const Places = S.Int.check(S.isGreaterThanOrEqualTo(1))
  */
 export class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }>()(
   S.Struct({
+    kind: S.tag("carried").pipe(S.annotateKey({ description: "A line carried from files main lists" })),
     places: Places.pipe(S.annotateKey({ description: "The places the file holds now, as a plain line's number" })),
-    from: S.NonEmptyArray(S.String.pipe(S.annotateKey({ description: "One path main's ledger lists" }))).pipe(
-      S.annotateKey({ description: "The files on main whose places this file holds now" })
-    )
+    from: FromPaths.pipe(S.annotateKey({ description: "The files on main whose places this file holds now" }))
   }).pipe(
     $I.annoteSchema("Carried", {
       description: "A ledger line carried from files main lists, held with them to what main held them at"
@@ -89,31 +119,75 @@ export class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }
 ) {}
 export declare namespace Carried {
   export interface Encoded {
+    readonly kind: "carried"
     readonly places: number
     readonly from: A.NonEmptyReadonlyArray<string>
   }
 }
 
 /**
- * One line of a ledger as its part holds it: the file's number of places, or a carried line.
+ * A carried line as its part writes it: its places and where they came from, with no kind.
  *
  * @category schemas
  */
-export const LedgerLine = S.Union([Places, Carried]).pipe(
+export class CarriedWritten extends S.Opaque<CarriedWritten, { readonly brand: unique symbol }>()(
+  S.Struct({
+    places: Places.pipe(S.annotateKey({ description: "The places the file holds now" })),
+    from: FromPaths.pipe(S.annotateKey({ description: "The files on main whose places this file holds now" }))
+  }).pipe($I.annoteSchema("CarriedWritten", { description: "A carried ledger line as its part writes it" }))
+) {}
+export declare namespace CarriedWritten {
+  export interface Encoded {
+    readonly places: number
+    readonly from: A.NonEmptyReadonlyArray<string>
+  }
+}
+
+/**
+ * One line of a ledger: written as the file's number alone, or as `{ "places": n, "from": [paths] }`, so every part
+ * written before a line could be carried reads as it did; decoded into its kind.
+ *
+ * @category schemas
+ */
+export const LedgerLine = LedgerLineKind.mapMembers(() =>
+  Tuple.make(
+    Places.pipe(
+      S.decodeTo(
+        Plain,
+        SchemaTransformation.transform({
+          decode: (places): Plain.Encoded => ({ kind: "plain", places }),
+          encode: (line) => line.places
+        })
+      ),
+      S.annotateKey({ description: "A file's number of places, written as the number alone" })
+    ),
+    CarriedWritten.pipe(
+      S.decodeTo(
+        Carried,
+        SchemaTransformation.transform({
+          decode: (line): Carried.Encoded => ({ kind: "carried", places: line.places, from: line.from }),
+          encode: (line) => CarriedWritten.make({ places: line.places, from: line.from })
+        })
+      ),
+      S.annotateKey({ description: "A file's places with the files on main they came from" })
+    )
+  )
+).pipe(
+  S.toTaggedUnion("kind"),
   $I.annoteSchema("LedgerLine", {
     description: "A file's number of places, or its places with the files they came from"
   })
 )
 export type LedgerLine = typeof LedgerLine.Type
 export declare namespace LedgerLine {
-  export type Encoded = number | Carried.Encoded
+  export type Encoded = number | CarriedWritten.Encoded
 }
 
 /** Each listed file, from the root, with its line as written: a number, or a carried line. */
 type LedgerLines = Readonly<Record<string, LedgerLine>>
 
 /** The number of places a line holds the file to. */
-const placesOf = (line: LedgerLine): number => (P.isNumber(line) ? line : line.places)
+const placesOf = (line: LedgerLine): number => line.places
 
 /**
  * What the carried lines of a ledger say against the ledger at the base (`before`, by path there), each as one
@@ -397,22 +471,65 @@ const LedgerJson = S.fromJsonString(S.Record(S.String, LedgerLine))
 const ledgerWhat =
   'an object of files, each with a number of places, one at least, or { "places": n, "from": [the files on main they came from] }'
 
-/** Decodes one part of a ledger, each line as written. */
-const decodeLines = (text: string): O.Option<LedgerLines> => S.decodeOption(LedgerJson)(text)
+/** Decodes one part of a ledger, each line as written; a key a carried line does not have makes it no ledger. */
+const decodeLines = (text: string): O.Option<LedgerLines> =>
+  S.decodeOption(LedgerJson, { onExcessProperty: "error" })(text)
 
 /** Decodes one part of a ledger: each file's number of places. */
 const decodeLedger = (text: string): O.Option<Ledger> => O.map(decodeLines(text), R.map(placesOf))
 
 /** The carried lines of a ledger: each file with the files its places came from. */
 const carriedOf = (lines: LedgerLines): Readonly<Record<string, Carried["from"]>> =>
-  R.filterMap(lines, (line) => (P.isNumber(line) ? Result.failVoid : Result.succeed(line.from)))
+  R.filterMap(
+    lines,
+    LedgerLine.match({
+      plain: () => Result.failVoid,
+      carried: (line) => Result.succeed(line.from)
+    })
+  )
 
-/** A part of a ledger as it is written: two spaces, its files in name order. */
-const LedgerText = S.fromJsonString(S.Record(S.String, LedgerLine), { space: 2 })
+/** A string as JSON writes it, quoted. */
+const JsonString = S.fromJsonString(S.String)
+
+/** The width the formatter keeps a line to (`.oxfmtrc.json`, `printWidth`). */
+const printWidth = 120
+
+/**
+ * One line of a part as the formatter (oxfmt) leaves it: `  "file": n`, or a carried line's object on lines of its
+ * own with its `from` on one line while that fits the width, else a path a line.
+ */
+const lineText = Effect.fnUntraced(function* (at: {
+  readonly file: string
+  readonly line: LedgerLine
+}): Effect.fn.Return<string, RepoError> {
+  const { file, line } = at
+  const quote = (text: string) =>
+    S.encodeEffect(JsonString)(text).pipe(
+      Effect.mapError((cause) => RepoError.make({ path: file, message: cause.message }))
+    )
+  const key = yield* quote(file)
+  return yield* LedgerLine.match(line, {
+    plain: ({ places }) => Effect.succeed(`  ${key}: ${places}`),
+    carried: ({ places, from }) =>
+      Effect.map(Effect.forEach(from, quote, { concurrency: 1 }), (paths) => {
+        const flat = `    "from": [${A.join(paths, ", ")}]`
+        const listed =
+          flat.length <= printWidth
+            ? flat
+            : `    "from": [\n${A.join(
+                A.map(paths, (path) => `      ${path}`),
+                ",\n"
+              )}\n    ]`
+        return `  ${key}: {\n    "places": ${places},\n${listed}\n  }`
+      })
+  })
+})
 
 /**
  * Writes the ledger `shard` as each package's part: a file in the part of its own package, in name order, a file at
- * no place left out, and a part left with no file removed. What it says is each part it wrote or removed.
+ * no place left out, and a part left with no file removed, each in the formatter's layout. A carried line keeps its
+ * `from` until main lists its file; then the `from` has done its work and the line is written as its number alone. What
+ * it says is each part it wrote or removed.
  *
  * @category rules
  */
@@ -424,33 +541,39 @@ export const writeLedger = Effect.fn("ledger.writeLedger")(function* (at: {
   const found = yield* ledgerPartsIn({ root: repo.root, shard: at.shard })
   if (Result.isFailure(found)) return yield* RepoError.make({ path: at.shard, message: found.failure })
   const partOf = shardFor({ shard: at.shard, packages: found.success.packages })
-  // A carried line keeps its from while it is written again: only its number is the writer's.
-  const carried = Result.match(
-    joinParts({ decode: decodeLines, what: ledgerWhat })({ shard: at.shard, ...found.success }),
-    { onFailure: (): Readonly<Record<string, Carried["from"]>> => ({}), onSuccess: carriedOf }
+  const onMain = yield* linesOnMain(at.shard)
+  // A carried line keeps its from while main does not list its file: only its number is the writer's.
+  const carried = R.filter(
+    Result.match(joinParts({ decode: decodeLines, what: ledgerWhat })({ shard: at.shard, ...found.success }), {
+      onFailure: (): Readonly<Record<string, Carried["from"]>> => ({}),
+      onSuccess: carriedOf
+    }),
+    (_, file: string) => !O.exists(onMain, (lines) => R.has(lines, file))
   )
   const files = A.filter(ledgerFiles(at.ledger), (file) => O.exists(R.get(at.ledger, file), (n) => n > 0))
   const wanted = A.dedupe(A.map(files, partOf))
   const written = yield* Effect.forEach(
     wanted,
     Effect.fnUntraced(function* (part: string): Effect.fn.Return<string, RepoError> {
-      const entries = A.map(
+      const lines = yield* Effect.forEach(
         A.filter(files, (file) => partOf(file) === part),
-        (file): [string, LedgerLine] => {
+        (file) => {
           const places = O.getOrElse(R.get(at.ledger, file), () => 0)
-          return O.match(R.get(carried, file), {
-            onNone: () => [file, places],
-            onSome: (from) => [file, Carried.make({ places, from })]
+          return lineText({
+            file,
+            line: O.match(R.get(carried, file), {
+              onNone: (): LedgerLine => Plain.make({ places }),
+              onSome: (from): LedgerLine => Carried.make({ places, from })
+            })
           })
-        }
+        },
+        { concurrency: 1 }
       )
-      const text = yield* S.encodeEffect(LedgerText)(R.fromEntries(entries)).pipe(
-        Effect.mapError((cause) => RepoError.make({ path: part, message: cause.message }))
-      )
+      const text = `{\n${A.join(lines, ",\n")}\n}\n`
       const full = repo.join(repo.root, part)
       const now = yield* repo.exists(full)
-      if (now && (yield* repo.text(full)) === `${text}\n`) return ""
-      yield* repo.write(full, `${text}\n`)
+      if (now && (yield* repo.text(full)) === text) return ""
+      yield* repo.write(full, text)
       return part
     }),
     { concurrency: 1 }
@@ -829,7 +952,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
           const now = O.getOrElse(R.get(input.now, file), () => 0)
           const from = O.getOrElse(R.get(carried, file), A.empty<string>)
           const same =
-            !P.isNumber(there) &&
+            LedgerLine.guards.carried(there) &&
             there.places === now &&
             A.length(there.from) === A.length(from) &&
             A.every(from, (source) => A.contains(there.from, source))

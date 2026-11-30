@@ -92,7 +92,29 @@ describe("a ledger line follows a split", () => {
     expect(Result.isSuccess(S.decodeResult(LedgerLine)({ places: 3, from: [big] }))).toBe(true)
     expect(Result.isFailure(S.decodeUnknownResult(LedgerLine)({ places: 3, from: [] }))).toBe(true)
     expect(Result.isFailure(S.decodeResult(LedgerLine)({ places: 0, from: [big] }))).toBe(true)
+    expect(Result.isFailure(S.decodeResult(LedgerLine)({ places: 3, from: [""] }))).toBe(true)
+    // A number alone reads as a plain line, and each line writes as it was read.
+    expect(S.decodeResult(LedgerLine)(3)).toEqual(Result.succeed(expect.objectContaining({ kind: "plain", places: 3 })))
+    expect(Result.flatMap(S.decodeResult(LedgerLine)(3), S.encodeResult(LedgerLine))).toEqual(Result.succeed(3))
+    expect(Result.flatMap(S.decodeResult(LedgerLine)({ places: 3, from: [big] }), S.encodeResult(LedgerLine))).toEqual(
+      Result.succeed({ places: 3, from: [big] })
+    )
   })
+
+  it.effect(
+    "a carried line with a key it does not have is no ledger",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = yield* split({
+        main: onMainBig,
+        after: {
+          ...ledger({ [big]: 1, [left]: { places: 2, from: [big], note: "split" } }),
+          [big]: directives(1),
+          [left]: directives(2)
+        }
+      })
+      expect(said).toContainEqual(expect.stringContaining(`err: ${diagnosticsLedger} is not a ledger`))
+    })
+  )
 
   it.effect(
     "a split's new files name the file on main they came from, in their own package's part, and hold its places",
@@ -161,6 +183,34 @@ describe("a ledger line follows a split", () => {
         }
       })
       expect(twice).toContainEqual(expect.stringContaining(`err: ${left}  is carried from ${big}`))
+    })
+  )
+
+  it.effect(
+    "a source git sees moved still counts what it holds at its new path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const moved = "packages/x/src/big2.ts"
+      const moveAndSplit = (kept: number) =>
+        inTree(
+          onMainBig,
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            yield* onMain()
+            yield* repo.run("git", ["mv", big, moved])
+            yield* write({
+              ...ledger({ [moved]: kept, [left]: { places: 2, from: [big] } }),
+              [moved]: directives(kept),
+              [left]: directives(2)
+            })
+            return yield* run
+          })
+        )
+      const within = yield* moveAndSplit(4)
+      expect(within).toEqual(ok)
+      const above = yield* moveAndSplit(5)
+      expect(above).toContain(
+        `err: ${left}  is carried from ${big}, which main's ${diagnosticsLedger} holds at 6, but the lines that hold them now come to 7 (${left} 2 in ${diagnosticsLedger}, ${moved} 5 in ${diagnosticsLedger}): a split only moves places. Lower those lines to 6 in all, or fix the new places`
+      )
     })
   )
 
@@ -240,6 +290,10 @@ describe("a ledger line follows a split", () => {
       const plain = { ...ledger({ [left]: 3 }), [left]: directives(3) }
       const added = yield* split({ main: plain, after: ledger({ [left]: { places: 3, from: [big] } }) })
       expect(added).toContainEqual(expect.stringContaining(`err: ${left}  has a from in ${diagnosticsLedger}`))
+      // A from main holds that loses a source, at the same number, is a changed line too.
+      const two = { ...ledger({ [left]: { places: 3, from: [big, right] } }), [left]: directives(3) }
+      const fewer = yield* split({ main: two, after: ledger({ [left]: { places: 3, from: [big] } }) })
+      expect(fewer).toContainEqual(expect.stringContaining(`err: ${left}  has a from in ${diagnosticsLedger}`))
     })
   )
 
@@ -270,20 +324,48 @@ describe("a ledger line follows a split", () => {
   )
 
   it.effect(
-    "lowering a ledger keeps a carried line's from",
+    "lowering a ledger keeps a from main does not list yet, in the formatter's layout, and the law then holds",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const text = yield* inTree(
-        ledger({ [left]: { places: 3, from: [big] }, [right]: 2 }),
+      const found = yield* inTree(
+        onMainBig,
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
-          yield* writeLedger({ shard: diagnosticsLedger, ledger: { [left]: 2, [right]: 1 } })
-          return yield* repo.text(repo.join(repo.root, diagnosticsLedger))
+          yield* write({
+            ...ledger({ [big]: 3, [left]: { places: 3, from: [big] } }),
+            [big]: directives(3),
+            [left]: directives(2)
+          })
+          yield* writeLedger({ shard: diagnosticsLedger, ledger: { [big]: 3, [left]: 2 } })
+          return { text: yield* repo.text(repo.join(repo.root, diagnosticsLedger)), said: yield* run }
         })
       )
-      expect(text).toEqual(
-        `{\n  "${left}": {\n    "places": 2,\n    "from": [\n      "${big}"\n    ]\n  },\n  "${right}": 1\n}\n`
+      expect(found.text).toEqual(
+        `{\n  "${big}": 3,\n  "${left}": {\n    "places": 2,\n    "from": ["${big}"]\n  }\n}\n`
       )
+      expect(found.said).toEqual(ok)
+    })
+  )
+
+  it.effect(
+    "lowering a ledger takes off a from main lists already, and the law then holds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const found = yield* inTree(
+        {
+          ...ledger({ [left]: { places: 3, from: [big] }, [right]: 2 }),
+          [left]: directives(3),
+          [right]: directives(2)
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          yield* write({ [left]: directives(2), [right]: directives(1) })
+          yield* writeLedger({ shard: diagnosticsLedger, ledger: { [left]: 2, [right]: 1 } })
+          return { text: yield* repo.text(repo.join(repo.root, diagnosticsLedger)), said: yield* run }
+        })
+      )
+      expect(found.text).toEqual(`{\n  "${left}": 2,\n  "${right}": 1\n}\n`)
+      expect(found.said).toEqual(ok)
     })
   )
 })
