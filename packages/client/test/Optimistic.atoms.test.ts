@@ -4,6 +4,11 @@
  * refused edit is taken back the moment it is refused while the other keeps showing (Benjamin: "Take it back at
  * once"), and the screen ends at the server's word; two refused edits end where the screen started, unread.
  *
+ * On the test's clock (`./TestWorld.fixture`): the server answers when the test says so, and what a write starts runs
+ * with time standing still (`settle`). One test crosses a time a library reads from the wall clock: the registry's
+ * idle sweep (`setTimeout` and `Date.now()` in `effect/reactivity/AtomRegistry.ts`), which lets the write of a row that
+ * left the screen go. It fakes that clock with vi for its own run (`libraryClockFaked`) and moves it by hand.
+ *
  * @packageDocumentation
  */
 
@@ -14,19 +19,18 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { makeApiAtoms, provideApi } from "@inventory/client/Api"
+import { makeApiAtoms } from "@inventory/client/Api"
 import { provideMember } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { libraryClockFaked, libraryTimePasses, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
 
 type Item = { readonly name: string; readonly unit: string }
@@ -54,11 +58,29 @@ const memberOf = (organization: string) =>
     })
   )
 
-/** Long enough for the registry to run what a write started. */
-const settle = Effect.sleep("10 millis")
-
 const worldStart = { idleTTL: O.none<number>(), readAgainAfterRefusal: false }
-const world = (overrides: Partial<typeof worldStart>) => {
+/** One item on screen and the write that edits it, in a registry on the test's clock. */
+interface World {
+  /** The item as the screen shows it, and whether a write is still out. */
+  readonly seen: () => { readonly item: Item; readonly waiting: boolean }
+  /** The person saves an edit. */
+  readonly press: (input: Edit) => void
+  /** The server answers the `n`th edit it was sent. */
+  readonly answer: (n: number) => Effect.Effect<boolean>
+  /** The server refuses the `n`th edit it was sent. */
+  readonly refuse: (n: number) => Effect.Effect<boolean>
+  /** The row that holds the write leaves the screen. */
+  readonly leave: () => void
+  /** The write's own result, as the row's Save button reads it. */
+  readonly write: () => { readonly waiting: boolean; readonly tag: string }
+  /** The person switches to another organization. */
+  readonly switchTo: (organization: string) => void
+  /** The reads the server answered. */
+  readonly reads: () => number
+  /** The item as the server holds it. */
+  readonly stored: () => Item
+}
+const world = Effect.fnUntraced(function* (overrides: Partial<typeof worldStart>): Effect.fn.Return<World> {
   const options = { ...worldStart, ...overrides }
   let item: Item = { name: "Bolt", unit: "each" }
   let reads = 0
@@ -88,9 +110,10 @@ const world = (overrides: Partial<typeof worldStart>) => {
     onRefused: () => true,
     readAgainAfterRefusal: options.readAgainAfterRefusal
   })
-  const registry = AtomRegistry.make({
-    initialValues: [provideApi(layer), provideMember(signedIn)],
-    ...R.getSomes({ defaultIdleTTL: options.idleTTL })
+  const registry = yield* registryOnTestClock({
+    api: layer,
+    initialValues: [provideMember(signedIn)],
+    idleTTL: options.idleTTL
   })
   registry.mount(itemShown)
   // The row that holds the write: let go when the row leaves the screen.
@@ -118,12 +141,12 @@ const world = (overrides: Partial<typeof worldStart>) => {
   /** The person switches to another organization: the session now acts for it. */
   const switchTo = (organization: string) => registry.set(signedIn, memberOf(organization))
   return { seen, press, answer, refuse, leave, write, switchTo, reads: () => reads, stored: () => item }
-}
+})
 
 describe("two optimistic edits in flight", () => {
-  it.live("shows both at once and ends with both, read again once", () =>
+  it.effect("shows both at once and ends with both, read again once", () =>
     Effect.gen(function* () {
-      const t = world({})
+      const t = yield* world({})
       yield* settle
       t.press({ name: "Hex bolt" })
       t.press({ unit: "box" })
@@ -143,9 +166,9 @@ describe("two optimistic edits in flight", () => {
     })
   )
 
-  it.live("takes a refused edit back at once, keeps the other, and ends at the server's word", () =>
+  it.effect("takes a refused edit back at once, keeps the other, and ends at the server's word", () =>
     Effect.gen(function* () {
-      const t = world({})
+      const t = yield* world({})
       yield* settle
       t.press({ name: "Hex bolt" })
       t.press({ unit: "box" })
@@ -162,9 +185,9 @@ describe("two optimistic edits in flight", () => {
     })
   )
 
-  it.live("ends where it started, without reading again, when both are refused", () =>
+  it.effect("ends where it started, without reading again, when both are refused", () =>
     Effect.gen(function* () {
-      const t = world({})
+      const t = yield* world({})
       yield* settle
       t.press({ name: "Hex bolt" })
       t.press({ unit: "box" })
@@ -181,19 +204,21 @@ describe("two optimistic edits in flight", () => {
 })
 
 describe("an optimistic edit whose row leaves the screen", () => {
-  it.live("runs to its end: saved, nothing left on its way, read again once", () =>
+  it.effect("runs to its end: saved, nothing left on its way, read again once", () =>
     Effect.gen(function* () {
-      // The registry lets an atom nobody reads go after 20 ms, as the app's does after 400.
-      const t = world({ idleTTL: O.some(20) })
+      // The registry lets an atom nobody reads go after 20 ms, as the app's does after 400, on the library's wall clock.
+      yield* libraryClockFaked
+      const t = yield* world({ idleTTL: O.some(20) })
       yield* settle
       t.press({ name: "Hex bolt" })
       yield* settle
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "each" }, waiting: true })
-      // The row unmounts (another page, another screen) while the save is still out, and its atom is let go.
+      // The row unmounts (another page, another screen) while the save is still out, and its atom is let go: past the
+      // registry's idle sweep (20 ms of the library's clock), which is what lets it go.
       t.leave()
-      yield* Effect.sleep("80 millis")
+      yield* libraryTimePasses("80 millis")
       yield* t.answer(0)
-      yield* Effect.sleep("40 millis")
+      yield* settle
       expect(t.stored()).toEqual({ name: "Hex bolt", unit: "each" })
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "each" }, waiting: false })
       expect(t.reads()).toBe(2)
@@ -201,7 +226,7 @@ describe("an optimistic edit whose row leaves the screen", () => {
       t.press({ unit: "box" })
       yield* settle
       yield* t.answer(1)
-      yield* Effect.sleep("40 millis")
+      yield* settle
       expect(t.seen()).toEqual({ item: { name: "Hex bolt", unit: "box" }, waiting: false })
       expect(t.reads()).toBe(3)
     })
@@ -209,9 +234,9 @@ describe("an optimistic edit whose row leaves the screen", () => {
 })
 
 describe("an optimistic edit that answers after the person switched organization", () => {
-  it.live("takes its change off and reads nothing again: the reads on screen are the other organization's", () =>
+  it.effect("takes its change off and reads nothing again: the reads on screen are the other organization's", () =>
     Effect.gen(function* () {
-      const t = world({})
+      const t = yield* world({})
       yield* settle
       expect(t.reads()).toBe(1)
       t.press({ name: "Hex bolt" })
@@ -221,7 +246,7 @@ describe("an optimistic edit that answers after the person switched organization
       yield* settle
       expect(t.reads()).toBe(2)
       yield* t.answer(0)
-      yield* Effect.sleep("40 millis")
+      yield* settle
       // The save landed, for the organization it was pressed in.
       expect(t.stored()).toEqual({ name: "Hex bolt", unit: "each" })
       // Nothing was asked again with the new session, for either organization, and nothing is left on its way.
@@ -230,9 +255,9 @@ describe("an optimistic edit that answers after the person switched organization
     })
   )
 
-  it.live("still reads again what the person signed in now saved, when an older save for another answers last", () =>
+  it.effect("still reads again what the person signed in now saved, when an older save for another answers last", () =>
     Effect.gen(function* () {
-      const t = world({})
+      const t = yield* world({})
       yield* settle
       t.press({ name: "Hex bolt" })
       yield* settle
@@ -246,7 +271,7 @@ describe("an optimistic edit that answers after the person switched organization
       yield* settle
       expect(t.reads()).toBe(2)
       yield* t.answer(0)
-      yield* Effect.sleep("40 millis")
+      yield* settle
       expect(t.reads()).toBe(3)
       expect(t.seen().waiting).toBe(false)
     })
@@ -254,15 +279,15 @@ describe("an optimistic edit that answers after the person switched organization
 })
 
 describe("a refused write that asks for its reads again", () => {
-  it.live("takes the change back at once, then shows what the server holds now", () =>
+  it.effect("takes the change back at once, then shows what the server holds now", () =>
     Effect.gen(function* () {
       // A remove refused because someone else already removed it: the list must not keep showing what is gone.
-      const t = world({ readAgainAfterRefusal: true })
+      const t = yield* world({ readAgainAfterRefusal: true })
       yield* settle
       t.press({ name: "Hex bolt" })
       yield* settle
       yield* t.refuse(0)
-      yield* Effect.sleep("40 millis")
+      yield* settle
       expect(t.seen()).toEqual({ item: { name: "Bolt", unit: "each" }, waiting: false })
       // The first read, and one more after the refusal.
       expect(t.reads()).toBe(2)

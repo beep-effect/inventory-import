@@ -14,6 +14,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -137,6 +138,25 @@ describe("a staged head's notes", () => {
   )
 })
 
+/** The start of an upload of a CSV with two columns, as the browser sends it: 1,200 rows in three pieces. */
+const start = {
+  key: "upload-1",
+  head: {
+    fileName: "items.csv",
+    kind: "csv",
+    sheet: null,
+    headerRowNumber: 1,
+    columns: [
+      { index: 0, letter: "A", label: "SKU" },
+      { index: 1, letter: "B", label: "Name" }
+    ],
+    notes: []
+  },
+  rowCount: 1200,
+  chunkCount: 3
+}
+const starts = new TestSchema.Asserts(UploadStart)
+
 describe("the start of an upload", () => {
   it.prop(
     "announces at least one row and no more than an import stages",
@@ -183,6 +203,29 @@ describe("the start of an upload", () => {
         expect(A.map(issues, (issue) => issue.path)).toEqual([["chunkCount"]])
       }),
     runs
+  )
+
+  it.effect("is sent and read back as itself, for every start the browser can announce", () =>
+    starts.verifyRoundTripEffect(runs.arbitrary)
+  )
+
+  // The words are this repository's own, in the 400 the browser gets: the pieces, the rows, and why.
+  it.effect("refuses three pieces for two rows, saying why on the number of pieces", () =>
+    starts
+      .decoding()
+      .failEffect(
+        { ...start, rowCount: 2, chunkCount: 3 },
+        `3 pieces cannot carry 2 rows: each carries one row at least and ${chunkRows} at most\n  at ["chunkCount"]`
+      )
+  )
+
+  it.effect("refuses two pieces for 1,200 rows, saying why on the number of pieces", () =>
+    starts
+      .decoding()
+      .failEffect(
+        { ...start, rowCount: 1200, chunkCount: 2 },
+        `2 pieces cannot carry 1200 rows: each carries one row at least and ${chunkRows} at most\n  at ["chunkCount"]`
+      )
   )
 
   it.prop(

@@ -1,0 +1,381 @@
+/**
+ * What each `ci` step decides, as pure functions over what it was given and what git, gh or fallow answered: the
+ * candidates for the bans' ledgers' base and the one taken, the shared cache's lines, the pin's, the heads a deploy
+ * waits on, the security comment's Markdown and the nightly issue's words. Every sentence a step prints is here.
+ *
+ * The one thing not to break: each is what the shell or the script it replaces decided and printed, word for word, so
+ * a log reads as it did. The Markdown is jq's byte for byte: a `|` in the evidence becomes `\\|` (two backslashes, as
+ * jq's `gsub("\\|"; "\\\\|")` wrote it) and a line break a space, and the text ends with jq's `-r` line break.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import { dual, pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
+import * as Str from "effect/String"
+
+import type { BaseCandidate, CacheSettings, IssueComment, OpenIssue, RobotPin, SecurityReport } from "./Ci.schema.ts"
+import { LedgerBase, MainHead, ReleaseHead, RunnerLine } from "./Ci.schema.ts"
+
+/** A plain line for the runner. */
+const plain = (line: { readonly name: string; readonly value: string }): RunnerLine => RunnerLine.cases.Plain.make(line)
+
+/**
+ * The candidates for the ledgers' base, in the order they are tried: on main the last passing push and then the
+ * push's `before`; on any other branch the last passing push alone. A value left empty is no candidate.
+ *
+ * @example baseCandidates({ branch: "main", passed: O.some("a1"), before: "b2" }) // ["a1", "b2"]
+ * @category rules
+ */
+export const baseCandidates = (input: {
+  readonly branch: string
+  readonly passed: O.Option<string>
+  readonly before: string
+}): ReadonlyArray<string> => {
+  const passed = O.getOrElse(input.passed, () => "")
+  const words = input.branch === "main" ? `${passed} ${input.before}` : passed
+  return A.filter(Str.split(/\s+/)(words), Str.isNonEmpty)
+}
+
+/**
+ * The base the ledgers are compared with: the first candidate that holds the ledgers and that HEAD holds; else the
+ * first that holds them whose meeting with HEAD holds them too; else none, and the law takes its own.
+ *
+ * @category rules
+ */
+export const ledgerBase = (candidates: ReadonlyArray<BaseCandidate>): LedgerBase =>
+  pipe(
+    A.findFirst(candidates, (candidate) => candidate.holds && candidate.ancestor),
+    O.map((candidate): LedgerBase => LedgerBase.cases.Candidate.make({ commit: candidate.commit })),
+    O.orElse(() =>
+      A.findFirst(candidates, (candidate) =>
+        candidate.holds
+          ? O.map(candidate.joined, (joined) =>
+              LedgerBase.cases.Joined.make({ commit: joined, candidate: candidate.commit })
+            )
+          : O.none()
+      )
+    ),
+    O.getOrElse((): LedgerBase => LedgerBase.cases.LawsOwn.make({}))
+  )
+
+/**
+ * What the base step hands the runner: `ledger_base=<commit>` when it named one.
+ *
+ * @category rules
+ */
+export const ledgerBaseOutput: (base: LedgerBase) => ReadonlyArray<RunnerLine> = LedgerBase.match({
+  Candidate: ({ commit }) => A.of(plain({ name: "ledger_base", value: commit })),
+  Joined: ({ commit }) => A.of(plain({ name: "ledger_base", value: commit })),
+  LawsOwn: () => A.empty()
+})
+
+/**
+ * What the base step says, on standard output.
+ *
+ * @category rendering
+ */
+export const ledgerBaseSentence: (base: LedgerBase) => string = LedgerBase.match({
+  Candidate: ({ commit }) => `The bans' ledgers are compared with ${commit}`,
+  Joined: ({ candidate, commit }) =>
+    `The bans' ledgers are compared with ${commit}, where ${candidate} and this push meet`,
+  LawsOwn: () =>
+    "No candidate holds the ledgers: the law takes its own base (the merge base with main; on main, HEAD^1)"
+})
+
+/**
+ * The base step's warning when gh cannot list the branch's passing runs: the runner shows it, and the step goes on.
+ *
+ * @category rendering
+ */
+export const ghWarning =
+  "::warning::gh could not list this branch's passing runs, so the bans' ledgers fall back to the push's before or the law's own base"
+
+/**
+ * The shared cache for this run, when every setting is given; none keeps turbo's local cache.
+ *
+ * @category rules
+ */
+export const sharedCache = (settings: CacheSettings): O.Option<CacheSettings> =>
+  A.every([settings.api, settings.team, Redacted.value(settings.token)], Str.isNonEmpty) ? O.some(settings) : O.none()
+
+/**
+ * The four variables turbo reads, for GITHUB_ENV; the token is a secret, never printed.
+ *
+ * @category rules
+ */
+export const sharedCacheEnv = (settings: CacheSettings): ReadonlyArray<RunnerLine> => [
+  plain({ name: "TURBO_API", value: settings.api }),
+  plain({ name: "TURBO_TEAM", value: settings.team }),
+  RunnerLine.cases.Secret.make({ name: "TURBO_TOKEN", value: settings.token }),
+  plain({ name: "TURBO_CACHE", value: settings.mode })
+]
+
+/**
+ * What the shared cache's step says.
+ *
+ * @category rendering
+ */
+export const sharedCacheSentence = (shared: O.Option<CacheSettings>): string =>
+  O.match(shared, {
+    onNone: () => "No shared cache for this run: turbo keeps its local cache",
+    onSome: (settings) => `The shared cache, team ${settings.team}: ${settings.mode}`
+  })
+
+/** A pin's value is plain when it is letters, digits and dots only, as the job's keys and paths need. */
+const plainValue = /^[A-Za-z0-9.]+$/
+
+/** The pin's three values as text, each plain. */
+interface PlainPin {
+  readonly release: string
+  readonly sha256: string
+  readonly javaMajor: string
+}
+
+/** One value of the pin as text, when it is plain; the key's name when it is not, or is not there. */
+const plainOf = (pin: {
+  readonly key: keyof PlainPin
+  readonly value: O.Option<string | number>
+}): Result.Result<string, string> =>
+  pipe(
+    O.map(pin.value, (one) => `${one}`),
+    O.filter((text) => plainValue.test(text)),
+    Result.fromOption(() => pin.key)
+  )
+
+/**
+ * The pin's release, hash and Java version, each plain, or the first key, in that order, that is not.
+ *
+ * @example plainPin(RobotPin.make({ release: O.some("v1.9.11"), sha256: O.some("ab"), javaMajor: O.some(17) })) // Result.succeed({ release: "v1.9.11", sha256: "ab", javaMajor: "17" })
+ * @category rules
+ */
+export const plainPin = (pin: RobotPin): Result.Result<PlainPin, string> =>
+  Result.all({
+    release: plainOf({ key: "release", value: pin.release }),
+    sha256: plainOf({ key: "sha256", value: pin.sha256 }),
+    javaMajor: plainOf({ key: "javaMajor", value: pin.javaMajor })
+  })
+
+/**
+ * What the pin step says when a value of the pin is not plain, on standard error.
+ *
+ * @category rendering
+ */
+export const pinRefused = (key: string): string => `robot.lock.json has no plain ${key}`
+
+/** Where the reasoner keeps its cache, under the runner's temporary folder. */
+const cacheOf = (temp: string) => `${temp}/cache`
+
+/**
+ * The cache folder for GITHUB_ENV: the reasoner keeps its jar under it.
+ *
+ * @category rules
+ */
+export const pinEnv = (temp: string): ReadonlyArray<RunnerLine> =>
+  A.of(plain({ name: "XDG_CACHE_HOME", value: cacheOf(temp) }))
+
+/**
+ * The step's outputs: Java's major version, the jar's hash, and the folder the jar is kept in.
+ *
+ * @category rules
+ */
+export const pinOutput: {
+  (temp: string): (pin: PlainPin) => ReadonlyArray<RunnerLine>
+  (pin: PlainPin, temp: string): ReadonlyArray<RunnerLine>
+} = dual(2, (pin: PlainPin, temp: string): ReadonlyArray<RunnerLine> => [
+  plain({ name: "java", value: pin.javaMajor }),
+  plain({ name: "sha256", value: pin.sha256 }),
+  plain({ name: "folder", value: `${cacheOf(temp)}/inventory-import/robot/${pin.release}` })
+])
+
+/**
+ * The commit `git ls-remote` gives for exactly this ref: it lists every ref whose name ends as the one asked for, so
+ * only the line whose name is the ref is read.
+ *
+ * @example refAt("1111\trefs/heads/a/refs/heads/main\n2222\trefs/heads/main\n", "refs/heads/main") // O.some("2222")
+ * @category rules
+ */
+export const refAt: {
+  (ref: string): (said: string) => O.Option<string>
+  (said: string, ref: string): O.Option<string>
+} = dual(2, (said: string, ref: string): O.Option<string> =>
+  A.findFirst(Str.split("\n")(said), (line) => {
+    const fields = A.filter(Str.split(/\s+/)(line), Str.isNonEmpty)
+    return A.get(fields, 1).pipe(
+      O.filter((name) => name === ref),
+      O.flatMap(() => A.head(fields))
+    )
+  })
+)
+
+/**
+ * Whether staging may deploy the commit CI checked, from what `git ls-remote origin refs/heads/main` said.
+ *
+ * @category rules
+ */
+export const mainHead = (input: { readonly said: string; readonly checked: string }): MainHead =>
+  O.match(refAt(input.said, "refs/heads/main"), {
+    onNone: (): MainHead => MainHead.cases.Unknown.make({}),
+    onSome: (main): MainHead =>
+      main === input.checked
+        ? MainHead.cases.AtHead.make({})
+        : MainHead.cases.Moved.make({ checked: input.checked, main })
+  })
+
+/**
+ * What staging's step hands the runner: `deploy=true` for main's head, `deploy=false` for an older commit.
+ *
+ * @category rules
+ */
+export const mainHeadOutput: (head: MainHead) => ReadonlyArray<RunnerLine> = MainHead.match({
+  Unknown: () => A.empty(),
+  AtHead: () => A.of(plain({ name: "deploy", value: "true" })),
+  Moved: () => A.of(plain({ name: "deploy", value: "false" }))
+})
+
+/**
+ * What staging's step says, and where: nothing for main's head.
+ *
+ * @category rendering
+ */
+export const mainHeadSaid: (head: MainHead) => O.Option<{ readonly to: "out" | "err"; readonly text: string }> =
+  MainHead.match({
+    Unknown: () => O.some({ to: "err" as const, text: "git could not say where main is, so nothing is deployed." }),
+    AtHead: () => O.none(),
+    Moved: ({ checked, main }) =>
+      O.some({
+        to: "out" as const,
+        text: `Not deploying ${checked}: main is at ${main} now, and that commit's own CI run deploys staging.`
+      })
+  })
+
+/**
+ * Whether production may deploy a release after its approval, from what `git ls-remote` said of its branch and of
+ * its tag's commit.
+ *
+ * @category rules
+ */
+export const releaseHead = (input: {
+  readonly branch: string
+  readonly tag: string
+  readonly checked: string
+  readonly branchSaid: string
+  readonly tagSaid: string
+}): ReleaseHead => {
+  const head = refAt(input.branchSaid, `refs/heads/${input.branch}`)
+  const tagged = refAt(input.tagSaid, `refs/tags/${input.tag}^{}`)
+  return O.match(O.all({ head, tagged }), {
+    onNone: (): ReleaseHead => ReleaseHead.cases.Unknown.make({ branch: input.branch, tag: input.tag }),
+    onSome: (found): ReleaseHead =>
+      found.head === input.checked && found.tagged === input.checked
+        ? ReleaseHead.cases.Current.make({})
+        : ReleaseHead.cases.Replaced.make({
+            branch: input.branch,
+            tag: input.tag,
+            checked: input.checked,
+            head: found.head,
+            tagged: found.tagged
+          })
+  })
+}
+
+/**
+ * What production's step says on standard error when it refuses; nothing when the release may deploy.
+ *
+ * @category rendering
+ */
+export const releaseHeadRefusal: (head: ReleaseHead) => O.Option<string> = ReleaseHead.match({
+  Unknown: ({ branch, tag }) => O.some(`git could not say where ${branch} and ${tag} are, so nothing is deployed.`),
+  Current: () => O.none(),
+  Replaced: ({ branch, checked, head, tag, tagged }) =>
+    O.some(
+      `Not deploying ${tag} at ${checked}: ${branch} is at ${head} and ${tag} at ${tagged} now. A later release of this line took its place.`
+    )
+})
+
+/**
+ * The first line of the security comment, by which the step finds its own comment again.
+ *
+ * @category rules
+ */
+export const securityMarker = "<!-- fallow-security -->"
+
+/** A finding's evidence as one table cell: each `|` written `\\|`, as jq wrote it, and each line break a space. */
+const cell = (evidence: string) => pipe(evidence, Str.replaceAll("|", "\\\\|"), Str.replaceAll("\n", " "))
+
+/**
+ * The security comment's Markdown, as jq wrote it from fallow's report, with its last line break.
+ *
+ * @category rendering
+ */
+export const securityMarkdown = (report: SecurityReport): string => {
+  const findings = report.security_findings
+  const table = A.isReadonlyArrayEmpty(findings)
+    ? "None."
+    : "Candidates to verify, not vulnerabilities. Advisory; nothing here fails the run.\n\n" +
+      "| Severity | Category | Where | Evidence |\n| --- | --- | --- | --- |\n" +
+      A.join(
+        A.map(
+          findings,
+          (finding) =>
+            `| ${finding.severity} | ${finding.category} | \`${finding.path}:${finding.line}\` | ${cell(finding.evidence)} |`
+        ),
+        "\n"
+      )
+  return `${securityMarker}\n### fallow: security candidates on changed lines\n\n${table}\n`
+}
+
+/**
+ * The comment the step wrote before, if any: the first whose body starts with the marker.
+ *
+ * @category rules
+ */
+export const stickyComment = (comments: ReadonlyArray<IssueComment>): O.Option<IssueComment> =>
+  A.findFirst(comments, (comment) => Str.startsWith(securityMarker)(comment.body))
+
+/**
+ * The label on the nightly proofs' issue.
+ *
+ * @category rules
+ */
+export const nightlyLabel = "proofs-nightly"
+
+/**
+ * The title of the nightly proofs' issue, when one is opened.
+ *
+ * @category rules
+ */
+export const nightlyTitle = "The nightly proofs failed"
+
+/**
+ * A run's address on GitHub, as Actions' context builds it.
+ *
+ * @example runAddress({ server: "https://github.com", repository: "o/r", runId: "7" }) // "https://github.com/o/r/actions/runs/7"
+ * @category rules
+ */
+export const runAddress = (run: {
+  readonly server: string
+  readonly repository: string
+  readonly runId: string
+}): string => `${run.server}/${run.repository}/actions/runs/${run.runId}`
+
+/**
+ * The comment or issue body: the job's sentence, then the run's address.
+ *
+ * @category rendering
+ */
+export const nightlyBody: {
+  (address: string): (sentence: string) => string
+  (sentence: string, address: string): string
+} = dual(2, (sentence: string, address: string): string => `${sentence}: ${address}`)
+
+/**
+ * The open issue to comment on: the first of the list that is not a pull request, which the list holds too.
+ *
+ * @category rules
+ */
+export const issueToComment = (open: ReadonlyArray<OpenIssue>): O.Option<OpenIssue> =>
+  A.findFirst(open, (issue) => !issue.pullRequest)

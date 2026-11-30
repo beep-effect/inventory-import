@@ -8,8 +8,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
@@ -38,8 +40,9 @@ const refused =
   "err: conflict-markers:check FAIL  a merge conflict was committed: settle it, keeping what each side meant, and take its lines out, at:"
 
 describe("laws conflict-markers", () => {
-  it.effect("passes a tree with none, a Markdown heading's underline and a quoted conflict in a code block", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes a tree with none, a Markdown heading's underline and a quoted conflict in a code block",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
       const report = yield* inTree(
         {
           "packages/x/src/a.ts": lines("export const a = 1", `// ${open} is said, not written at the start`),
@@ -53,8 +56,9 @@ describe("laws conflict-markers", () => {
     })
   )
 
-  it.effect("names each line of a conflict, in code, in a comment, in a new file and in Markdown outside a block", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names each line of a conflict, in code, in a comment, in a new file and in Markdown outside a block",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
       const report = yield* inTree(
         {
           "packages/x/src/Root.ts": lines("/**", open, " * ours", between, " * theirs", close, " */"),
