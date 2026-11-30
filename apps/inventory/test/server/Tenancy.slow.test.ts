@@ -12,8 +12,10 @@ import * as D1Client from "@effect/sql-d1/D1Client"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type * as SqlConnection from "effect/sql/SqlConnection"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
@@ -158,8 +160,13 @@ layer(TestDatabase)("tenancy in the database", (it) => {
     })
   )
 
-  it.effect("scopes every new projection table to the import's organization", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "scopes every new projection table to the import's organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | ReadonlyArray<SqlConnection.Row>,
+      Layer.Success<typeof TestDatabase>
+    > {
       const sql = yield* D1Client.D1Client
       const id = "projection-tenancy"
       const prairie = "org_prairie"

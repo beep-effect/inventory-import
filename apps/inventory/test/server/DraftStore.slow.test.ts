@@ -13,8 +13,10 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -239,8 +241,13 @@ const snapshot = Effect.fn("DraftStoreTest.snapshot")(function* (input: {
 const draftDatabase = DraftStoreD1.pipe(Layer.provide(SecureRandom.layerWebCrypto), Layer.provideMerge(TestDatabase))
 
 layer(draftDatabase)("DraftStore on D1", (it) => {
-  it.effect("round-trips the same start, row act, group, undo, match, reopen and removal as the twin", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "round-trips the same start, row act, group, undo, match, reopen and removal as the twin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | S.SchemaError,
+      Layer.Success<typeof draftDatabase> | Scope.Scope
+    > {
       const d1 = yield* DraftStore
       const sql = yield* SqlClient.SqlClient
       const memory = yield* Layer.build(draftRowsMemory)
@@ -345,8 +352,13 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     })
   )
 
-  it.effect("reads a staged file, stored items, created rows and suggestions from the same organization", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a staged file, stored items, created rows and suggestions from the same organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | S.SchemaError,
+      Layer.Success<typeof draftDatabase> | Scope.Scope
+    > {
       const d1 = yield* DraftStore
       const sql = yield* SqlClient.SqlClient
       const newId = Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
@@ -400,8 +412,13 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     })
   )
 
-  it.effect("snapshots each member's name when writing today's Activity and leaves removal redelivery inert", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "snapshots each member's name when writing today's Activity and leaves removal redelivery inert",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | S.SchemaError,
+      Layer.Success<typeof draftDatabase> | Scope.Scope
+    > {
       const d1 = yield* DraftStore
       const sql = yield* SqlClient.SqlClient
       const id = yield* Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
