@@ -140,6 +140,7 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
       Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.succeedContext(rows)),
+      Layer.provide(Layer.succeedContext(plans)),
       Layer.provide(draftStoreLayer)
     )
   )

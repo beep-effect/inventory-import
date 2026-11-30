@@ -29,10 +29,12 @@ import { uploadPieceChars, uploadPieceDuration } from "@inventory/catalog-host/U
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { Models } from "../../src/server/Models.service.ts"
 import { RedactedParams } from "../../src/server/Observability.layer.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { itemsWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
@@ -92,7 +94,7 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
   (it) => {
     it.effect(
       "say the upload's sizes, the confirm's rows by outcome, what was stored, and the take-back",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestApiNeeds<"imports" | "items">> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, TestApiNeeds<"imports" | "items"> | Models> {
         const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
         const marcus = as("mem_marcus")
         const table = yield* stage(new File([messy], "items_messy.csv"))
@@ -195,6 +197,7 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
           "error.type": "AlreadyImported"
         })
 
+        yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
         const view = yield* client.imports.get({ params }).pipe(marcus)
         yield* client.imports.takeBack({ params, payload: takeBackOf(view) }).pipe(marcus)
         expect(lastOf("Imports.takeBack")).toMatchObject({

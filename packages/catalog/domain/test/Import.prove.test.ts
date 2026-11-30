@@ -33,11 +33,11 @@ layer(NodeServices.layer)("Import", (it) => {
         Str.replace(/✗ Import folds ActCounted, GroupCounted[^\n]*\n[^\n]*\n/, "")(Prove.render(report))
       )
       expect(aggregateFailures(report), said).toEqual([])
-      // The 29 rules of a step, and past 4,096 paths the prover proves nothing: a check that adds paths shows here
+      // The 30 rules of a step, and past 4,096 paths the prover proves nothing: a check that adds paths shows here
       // first. The item-writing check doubles TakeBackImport from 39 paths to 78; recording a take-back's walk
       // (`MarkItemsTakenBack`, catalog-22) is 78 of its own, and waiting for that walk takes ReopenImport from 50 to 58.
       // ConfirmImport is 94 with both its later checks: the walk's wait and the fenced plan (`ConfirmPlanExpired`).
-      expect(report.transitions.length, said).toBe(29)
+      expect(report.transitions.length, said).toBe(30)
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said

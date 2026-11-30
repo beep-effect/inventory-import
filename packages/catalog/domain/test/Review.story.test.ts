@@ -622,7 +622,8 @@ it.effect(
         staged,
         counted({ change: 1, step: "a1", row: "row-12", by: "ana", flags: leftOut }),
         groupCounted(2),
-        confirmed(3)
+        confirmed(3),
+        written({ change: 3, created: 155, updated: 0 })
       ),
       Story.given(row12, decided({ change: 1, by: "ana", step: "a1", flags: leftOut })),
       Story.given(g1, groupDecided(2)),
@@ -801,6 +802,8 @@ it.effect(
           by: "ana"
         })
       ),
+      Story.when(markWritten({ change: 3, created: 0, updated: 0 })),
+      Story.then(life, written({ change: 3, created: 0, updated: 0 })),
       Story.when(ReopenImport.Command.make({ importId: id, seen: 3 })),
       Story.then(life, ImportReopened.Event.make({ change: 4, by: "ana" })),
       // More than the file has rows is never in force.
