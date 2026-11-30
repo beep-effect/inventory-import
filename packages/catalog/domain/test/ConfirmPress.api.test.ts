@@ -50,6 +50,7 @@ import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecid
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import { notThere } from "@inventory/catalog-domain/Import/ImportReader.rules"
 import { NotWhatWasShown } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
@@ -459,6 +460,27 @@ describe("preparing a confirm press on the memory host", () => {
       const input = { ...press(host), seen: 0, readLastChange: Effect.succeed(0) }
       const command = yield* prepare(input, { ...host, drafts: { ...host.drafts, read } })
       expect(command.planAt).toBe(1)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "refuses to reuse another import's staged plan under the same command id",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PrepareFailure | NoPlan | Effect.Success<Prepared>,
+      Scope.Scope
+    > {
+      const host = yield* hosted(false)
+      const input = press(host)
+      yield* prepare(input, host)
+      const key = { organizationId: input.organizationId, commandId: input.commandId }
+      const before = yield* host.plans.get(key).pipe(Effect.flatMap(Effect.fromOption))
+      const other = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+      expect(other).not.toBe(input.importId)
+      const refused = yield* prepare({ ...input, importId: other }, host).pipe(Effect.flip)
+      expect(refused).toEqual(notThere)
+      const after = yield* host.plans.get(key)
+      expect(after).toEqual(O.some(before))
     }, Effect.scoped)
   )
 

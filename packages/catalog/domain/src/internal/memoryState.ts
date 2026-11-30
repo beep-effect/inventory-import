@@ -17,7 +17,6 @@ import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { Activity } from "@inventory/kernel/Activity"
@@ -35,10 +34,30 @@ export type TwinParts = {
   readonly random: SecureRandom.SecureRandom["Service"]
 }
 
-export const DecisionJson = S.fromJsonString(RowDecision)
-export const ChoicesJson = MappingChoice.pipe(S.Array, S.fromJsonString)
-export const MovesJson = ColumnMove.pipe(S.Array, S.fromJsonString)
-export const TakenBackJson = MatchTakeBack.pipe(S.Array, S.fromJsonString)
+export const ChoicesJson = MappingChoice.pipe(S.Array, S.fromJsonString).annotate({
+  identifier: "ChoicesJson",
+  description: "Saved mapping choices, stored as JSON text."
+})
+export type ChoicesJson = typeof ChoicesJson.Type
+export declare namespace ChoicesJson {
+  export type Encoded = string
+}
+export const MovesJson = ColumnMove.pipe(S.Array, S.fromJsonString).annotate({
+  identifier: "MovesJson",
+  description: "Moves recorded by a match, stored as JSON text."
+})
+export type MovesJson = typeof MovesJson.Type
+export declare namespace MovesJson {
+  export type Encoded = string
+}
+export const TakenBackJson = MatchTakeBack.pipe(S.Array, S.fromJsonString).annotate({
+  identifier: "TakenBackJson",
+  description: "Decisions taken back by a match, stored as JSON text."
+})
+export type TakenBackJson = typeof TakenBackJson.Type
+export declare namespace TakenBackJson {
+  export type Encoded = string
+}
 
 export const line = (input: {
   readonly id: string

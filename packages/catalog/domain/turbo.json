@@ -24,10 +24,11 @@
     // nothing else brings it, and without that edge an edit to `@beep/schema` would replay an old proof. It is
     // replayed until one of them changes, or the limits and retries its vitest config takes from the root: an edit to
     // a handler, a store or a rule of this package that the commands do not import does not run the proofs again.
+    // The catalog contract transit covers runtime schemas the proof imports, including RowDecision through FlagsText.
     // A handler's own default is a `.reference.ts`
     // (`Review/ItemsOfRow.reference.ts`), never a `.context.ts` (Benjamin, 2026-11-26, and again on 2026-11-27).
     "prove": {
-      "dependsOn": ["//#patches:installed", "@inventory/kernel#transit"],
+      "dependsOn": ["//#patches:installed", "@inventory/kernel#transit", "@inventory/catalog-contract#transit"],
       "inputs": [
         "package.json",
         "turbo.json",
@@ -70,7 +71,7 @@
       // UPDATE_VERIFY_LOCK=1 it locks every rule as written and passes. Both are in the hash, so a run under one is
       // never replayed as a run under another.
       "env": ["CI", "UPDATE_VERIFY_LOCK"],
-      "dependsOn": ["//#patches:installed", "@inventory/kernel#transit"],
+      "dependsOn": ["//#patches:installed", "@inventory/kernel#transit", "@inventory/catalog-contract#transit"],
       "inputs": [
         "package.json",
         "turbo.json",
