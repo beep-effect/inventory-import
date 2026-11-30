@@ -21,8 +21,6 @@ import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
-import * as InMemory from "@alchemy.run/domain/InMemory"
-
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -33,6 +31,7 @@ import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { columnsByHeading } from "./columnTexts.ts"
+import { memoryOnTestClock } from "./memory.ts"
 import { CatalogHandlersAnyone, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
@@ -88,7 +87,7 @@ const group = {
  * the record of every commit, and a read of the import's status once the receipts given have landed.
  */
 const staged = Effect.gen(function* () {
-  const memory = InMemory.make()
+  const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(memory.layer)))
   const over = Layer.merge(sessionAs(ana), Layer.succeedContext(model))
   const server = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
