@@ -9,7 +9,7 @@ import * as Context from "effect/Context"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import type * as O from "effect/Option"
+import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 
@@ -51,7 +51,11 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
     joinedAt: S.Option(S.DateTimeUtc),
     removed: S.Boolean
   }).pipe($I.annoteSchema("MemoryMembership", { description: "A membership row in the access twin" }))
-) {}
+) {
+  /** Retains the historical row while ending the account's access. */
+  static readonly retire = (row: MemoryMembership): MemoryMembership =>
+    MemoryMembership.make({ ...row, removed: true, userId: O.none() })
+}
 /** The encoded value of `MemoryMembership`, written out: the membership row as a seed gives it. */
 export declare namespace MemoryMembership {
   export interface Encoded {

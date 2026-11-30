@@ -73,14 +73,11 @@ export class MemberDirectory extends Context.Service<MemberDirectory, MemberDire
       ): Effect.fn.Return<O.Option<Member>> {
         const state = yield* Ref.get(ref)
         const mine = of(state, user.userId)
-        return O.match(user.active, {
-          onNone: () => O.map(A.head(mine), (row) => row.member),
-          onSome: (organization) =>
-            O.map(
-              A.findFirst(mine, (row) => row.member.organizationId === organization),
-              (row) => row.member
-            )
+        const membership = O.match(user.active, {
+          onNone: () => A.head(mine),
+          onSome: (organization) => A.findFirst(mine, (row) => row.member.organizationId === organization)
         })
+        return O.map(membership, (row) => row.member)
       })
       const organizationsOf: MemberDirectoryShape["organizationsOf"] = Effect.fn("Members.organizationsOf")(function* (
         user: UserId

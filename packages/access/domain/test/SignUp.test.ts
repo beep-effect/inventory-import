@@ -8,9 +8,11 @@ import { expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { mayCreateAccount, signUpOfferOf } from "@inventory/access-domain/Session/SignUp.rules"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
+import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 
 it.effect("opens only an exact open setting and closes empty or mistyped settings", () =>
@@ -60,3 +62,20 @@ it.effect("normalizes repeated separators, Unicode whitespace and duplicate emai
 it.prop("generates only normalized admission keys", [Arbitrary.schema(SignUpEmail)], ([key]) => {
   expect(S.is(SignUpEmail)(key)).toBe(true)
 })
+
+const setting = new TestSchema.Asserts(SignUpSetting)
+
+it.effect(
+  "decodes the setting and encodes the canonical words for each offer",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const open = SignUpOpen.make({})
+    const closed = SignUpInvited.make({ emails: [] })
+    const invited = SignUpInvited.make({ emails: ["ada@example.com", "bo@example.com"] })
+    yield* setting.decoding().succeedEffect(" OPEN ", open)
+    yield* setting.decoding().succeedEffect("closed", closed)
+    yield* setting.decoding().succeedEffect("Ada@Example.com, ADA@example.com BO@example.com", invited)
+    yield* setting.encoding().succeedEffect(open, "open")
+    yield* setting.encoding().succeedEffect(closed, "")
+    yield* setting.encoding().succeedEffect(invited, "ada@example.com,bo@example.com")
+  })
+)

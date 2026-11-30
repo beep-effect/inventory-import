@@ -32,15 +32,11 @@ export const SignUpSetting = SignUpWords.pipe(
   S.decodeTo(
     SignUpRule,
     SchemaTransformation.transform({
-      decode: (
-        words
-      ): { readonly kind: "open" } | { readonly kind: "invited"; readonly emails: ReadonlyArray<string> } =>
+      decode: (words): SignUpRule.Encoded =>
         words.length === 1 && words[0] === "open"
           ? { kind: "open" }
           : { kind: "invited", emails: A.dedupe(A.filter(words, (word) => Str.includes("@")(word))) },
-      encode: (
-        rule: { readonly kind: "open" } | { readonly kind: "invited"; readonly emails: ReadonlyArray<string> }
-      ): ReadonlyArray<string> => (rule.kind === "open" ? ["open"] : rule.emails)
+      encode: (rule: SignUpRule.Encoded): ReadonlyArray<string> => (rule.kind === "open" ? ["open"] : rule.emails)
     })
   ),
   $I.annoteSchema("SignUpSetting", { description: "The SIGN_UP setting decoded into an account admission rule" })
