@@ -4,6 +4,13 @@
  * change) is not asked again when a screen comes back to it. An answer given while a request is out never ends that
  * request: it lands, and the server is asked once more, because the given answer may be the newer of the two.
  *
+ * On the test's clock (`./TestWorld.fixture`): a request's start, the time an answer was given and its age, the hold of
+ * a read nobody looks at and the server's own time all move only with `TestClock.adjust`. Four tests also cross a time a
+ * library reads from the wall clock: the registry's idle sweep (`setTimeout` and `Date.now()` in
+ * `effect/reactivity/AtomRegistry.ts`) and `Atom.swr`'s freshness (`Date.now()` in `effect/reactivity/Atom.ts`, against
+ * the `Date.now()` stamp `AsyncResult` puts on a request's answer). Each fakes that clock with vi for its own run
+ * (`libraryClockFaked`) and moves it by hand, saying which library it moves for where it does.
+ *
  * @packageDocumentation
  */
 
@@ -20,9 +27,19 @@ import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
+import type { Query } from "@inventory/client/Api"
 import { makeApiAtoms, provideApi } from "@inventory/client/Api"
 
+import {
+  answersAfter,
+  libraryClockFaked,
+  libraryTimePasses,
+  onTestClock,
+  registryOnTestClock,
+  settle
+} from "./TestWorld.fixture"
 import { assertedValue } from "./support"
 
 interface RowServerShape {
@@ -33,19 +50,40 @@ class RowServer extends Context.Service<RowServer, RowServerShape>()(
   "@inventory/client/test/Seed.atoms.test/RowServer"
 ) {}
 
-const worldStart: { readonly takes: Duration.Input | Effect.Effect<void>; readonly idle: number } = {
+/** Moves the test's clock by `by`, then lets what the answers woke run (`later`'s writes, the refreshes they start). */
+const pass = (by: Duration.Input): Effect.Effect<void> => Effect.andThen(TestClock.adjust(by), settle)
+
+const worldStart: {
+  readonly takes: Duration.Input | Effect.Effect<void>
+  readonly idle: number
+  readonly holdsRuntime: boolean
+} = {
   takes: "10 millis",
-  idle: 50
+  idle: 50,
+  holdsRuntime: true
 }
-const world = (overrides: Partial<typeof worldStart>) => {
-  const { takes, idle } = { ...worldStart, ...overrides }
+/** Two reads of one server, one kept while unwatched and one for the page, in a registry on the test's clock. */
+interface World {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly layer: Layer.Layer<RowServer>
+  readonly rows: Query<string, never>
+  readonly forever: Query<string, never>
+  /** The answer `atom` shows, which the test requires. */
+  readonly seen: (atom: Query<string, never>) => string
+  /** The requests the server answered. */
+  readonly reads: () => number
+  /** The requests that reached the server. */
+  readonly starts: () => number
+}
+const world = Effect.fnUntraced(function* (overrides: Partial<typeof worldStart>): Effect.fn.Return<World> {
+  const { takes, idle, holdsRuntime } = { ...worldStart, ...overrides }
   let reads = 0
   let starts = 0
   const layer = Layer.sync(RowServer, () => {
     const rows: RowServerShape["rows"] = Effect.sync(() => {
       starts += 1
     }).pipe(
-      Effect.andThen(Effect.isEffect(takes) ? takes : Effect.sleep(takes)),
+      Effect.andThen(Effect.isEffect(takes) ? takes : answersAfter(takes)(Effect.void)),
       Effect.andThen(Effect.sync(() => `server's rows ${++reads}`))
     )
     return RowServer.of({ rows })
@@ -53,119 +91,131 @@ const world = (overrides: Partial<typeof worldStart>) => {
   const api = makeApiAtoms(RowServer)
   const rows = api.query((server) => server.rows, { keep: "unwatched", reactivityKeys: O.none() })
   const forever = api.query((server) => server.rows, { keep: "page", reactivityKeys: O.none() })
-  const registry = AtomRegistry.make({ initialValues: [provideApi(layer)], defaultIdleTTL: idle })
-  const seen = (atom: typeof rows) => registry.get(atom).pipe(AsyncResult.value, assertedValue)
+  // The idle sweep is on the library's wall clock: `idle` is its millis, faked where a test crosses it. A test that
+  // counts what the registry still holds once the screen has gone takes a registry that does not hold the API's
+  // runtime for the test, so the runtime is swept with the rest, as `registryOnTestClock` would not let it be.
+  const registry = holdsRuntime
+    ? yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.some(idle) })
+    : yield* Effect.map(onTestClock(layer), (api) =>
+        AtomRegistry.make({ initialValues: [provideApi(api)], defaultIdleTTL: idle })
+      )
+  const seen = (atom: Query<string, never>) => registry.get(atom).pipe(AsyncResult.value, assertedValue)
   return { registry, layer, rows, forever, seen, reads: () => reads, starts: () => starts }
-}
+})
 
 describe("a read the screen gives its answer", () => {
-  it.live("shows the given answer with no request, and asks the server on the next refresh", () =>
+  it.effect("shows the given answer with no request, and asks the server on the next refresh", () =>
     Effect.gen(function* () {
-      const t = world({})
+      const t = yield* world({})
       t.registry.set(t.rows, "the staged view")
       t.registry.mount(t.rows)
-      yield* Effect.sleep("50 millis")
+      yield* pass("50 millis")
       expect(t.seen(t.rows)).toBe("the staged view")
       expect(t.reads()).toBe(0)
       t.registry.refresh(t.rows)
-      yield* Effect.sleep("50 millis")
+      yield* pass("50 millis")
       expect(t.seen(t.rows)).toBe("server's rows 1")
     })
   )
 
-  it.live("kept for the page: a return shows it and does not ask again", () =>
+  it.effect("kept for the page: a return shows it and does not ask again", () =>
     Effect.gen(function* () {
-      const t = world({})
+      yield* libraryClockFaked
+      const t = yield* world({})
       const leave = t.registry.mount(t.forever)
-      yield* Effect.sleep("50 millis")
+      yield* pass("50 millis")
       expect(t.seen(t.forever)).toBe("server's rows 1")
       leave()
-      yield* Effect.sleep("1200 millis")
+      // The library's clock: past the idle sweep, and past the second after which `Atom.swr` would ask a read again,
+      // both read from the wall clock. A read kept for the page has no `Atom.swr`, which only this wait can show.
+      yield* libraryTimePasses("1200 millis")
       t.registry.mount(t.forever)
-      yield* Effect.sleep("50 millis")
+      yield* pass("50 millis")
       expect(t.seen(t.forever)).toBe("server's rows 1")
       expect(t.reads()).toBe(1)
     })
   )
 
-  it.live("given a while before it is first shown: shown at once, and asked again behind it", () =>
+  it.effect("given a while before it is first shown: shown at once, and asked again behind it", () =>
     Effect.gen(function* () {
-      const t = world({})
+      const t = yield* world({})
       // An upload lands while the person is on another page; they open it later.
       t.registry.set(t.rows, "the staged view")
-      yield* Effect.sleep("1100 millis")
+      yield* TestClock.adjust("1100 millis")
       t.registry.mount(t.rows)
-      yield* Effect.sleep("5 millis")
       expect(t.seen(t.rows)).toBe("the staged view")
-      yield* Effect.sleep("80 millis")
+      yield* pass("80 millis")
       expect(t.seen(t.rows)).toBe("server's rows 1")
       expect(t.reads()).toBe(1)
     })
   )
 
-  it.live("let go: the answer it held and the answer it was given are gone, and the next look asks the server", () =>
+  it.effect("let go: the answer it held and the answer it was given are gone, and the next look asks the server", () =>
     Effect.gen(function* () {
-      const t = world({})
+      const t = yield* world({})
       const leave = t.registry.mount(t.forever)
-      yield* Effect.sleep("50 millis")
+      yield* pass("50 millis")
       expect(t.seen(t.forever)).toBe("server's rows 1")
       leave()
       // The import was removed: nothing of it stays in this tab, not even what a screen put in place for it.
       t.registry.set(t.forever, "rows given by a screen")
       t.forever.letGo(t.registry)
-      yield* Effect.sleep("80 millis")
+      yield* pass("80 millis")
       t.registry.mount(t.forever)
-      yield* Effect.sleep("50 millis")
+      yield* pass("50 millis")
       expect(t.seen(t.forever)).toBe("server's rows 2")
     })
   )
 })
 
 describe("an answer given while the read is being asked again", () => {
-  it.live("shows at once, and the request that was out lands: it is not ended, and the server is asked once more", () =>
-    Effect.gen(function* () {
-      const t = world({})
-      t.registry.mount(t.rows)
-      yield* Effect.sleep("50 millis")
-      expect(t.seen(t.rows)).toBe("server's rows 1")
-      // Asked again (a save said somebody else changed it); before the answer, another answer is put in place.
-      t.registry.refresh(t.rows)
-      yield* Effect.sleep("2 millis")
-      t.registry.set(t.rows, "a save's own answer")
-      yield* Effect.sleep("3 millis")
-      expect([t.seen(t.rows), t.starts()]).toEqual(["a save's own answer", 2])
-      // The request that was on its way answers, and because an answer was given while it was out, once more.
-      yield* Effect.sleep("80 millis")
-      expect([t.seen(t.rows), t.starts(), t.reads()]).toEqual(["server's rows 3", 3, 3])
-      // The given answer is gone with the request's: a look without asking finds the server's word.
-      expect(t.rows.peek(t.registry)).toEqual(O.some("server's rows 3"))
-    })
+  it.effect(
+    "shows at once, and the request that was out lands: it is not ended, and the server is asked once more",
+    () =>
+      Effect.gen(function* () {
+        const t = yield* world({})
+        t.registry.mount(t.rows)
+        yield* pass("50 millis")
+        expect(t.seen(t.rows)).toBe("server's rows 1")
+        // Asked again (a save said somebody else changed it); before the answer, another answer is put in place.
+        t.registry.refresh(t.rows)
+        yield* pass("2 millis")
+        t.registry.set(t.rows, "a save's own answer")
+        yield* pass("3 millis")
+        expect([t.seen(t.rows), t.starts()]).toEqual(["a save's own answer", 2])
+        // The request that was on its way answers, and because an answer was given while it was out, once more.
+        yield* pass("5 millis")
+        yield* pass("10 millis")
+        expect([t.seen(t.rows), t.starts(), t.reads()]).toEqual(["server's rows 3", 3, 3])
+        // The given answer is gone with the request's: a look without asking finds the server's word.
+        expect(t.rows.peek(t.registry)).toEqual(O.some("server's rows 3"))
+      })
   )
 
-  it.live("three saves behind a read that is out: the read is asked once, lands, and is asked once more", () =>
+  it.effect("three saves behind a read that is out: the read is asked once, lands, and is asked once more", () =>
     Effect.gen(function* () {
       // The server answers a read when the test says, so nothing here rests on how long anything takes.
       const waiting: Array<() => void> = []
-      const t = world({ takes: Effect.callback<void>((resume) => void waiting.push(() => resume(Effect.void))) })
+      const t = yield* world({ takes: Effect.callback<void>((resume) => void waiting.push(() => resume(Effect.void))) })
       const answer = Effect.sync(() => {
         const next = waiting.shift()
         assertDefined(next)
         next()
-      }).pipe(Effect.andThen(Effect.sleep("20 millis")))
+      }).pipe(Effect.andThen(settle))
       t.registry.mount(t.rows)
-      yield* Effect.sleep("20 millis")
+      yield* settle
       yield* answer
       expect([t.seen(t.rows), t.starts()]).toEqual(["server's rows 1", 1])
       // The read is asked again, and while it is out three saves answer, each putting its own answer in place.
       t.registry.refresh(t.rows)
       const shown: Array<string | undefined> = []
       for (const save of ["save 1", "save 2", "save 3"]) {
-        yield* Effect.sleep("2 millis")
+        yield* pass("2 millis")
         t.registry.set(t.rows, save)
         shown.push(t.seen(t.rows))
       }
       expect(shown).toEqual(["save 1", "save 2", "save 3"])
-      yield* Effect.sleep("20 millis")
+      yield* settle
       // No save ended the request or started another: one is out, the one asked before the saves.
       expect([t.seen(t.rows), t.starts(), t.reads()]).toEqual(["save 3", 2, 1])
       // It lands, and the server is asked once more for what the saves left: once, not once per save. Until that
@@ -177,27 +227,27 @@ describe("an answer given while the read is being asked again", () => {
     })
   )
 
-  it.live("an answer given after the request has landed stays, and nothing more is asked", () =>
+  it.effect("an answer given after the request has landed stays, and nothing more is asked", () =>
     Effect.gen(function* () {
-      const t = world({})
+      const t = yield* world({})
       t.registry.mount(t.rows)
-      yield* Effect.sleep("50 millis")
+      yield* pass("50 millis")
       t.registry.set(t.rows, "a save's own answer")
-      yield* Effect.sleep("60 millis")
+      yield* pass("60 millis")
       expect([t.seen(t.rows), t.starts()]).toEqual(["a save's own answer", 1])
     })
   )
 
-  it.live("a look without asking: what is held, an answer given and not yet taken, or nothing, and no request", () =>
+  it.effect("a look without asking: what is held, an answer given and not yet taken, or nothing, and no request", () =>
     Effect.gen(function* () {
-      const t = world({})
+      const t = yield* world({})
       expect(O.isNone(t.rows.peek(t.registry))).toBe(true)
       t.registry.set(t.rows, "the staged view")
       expect(t.rows.peek(t.registry)).toEqual(O.some("the staged view"))
-      yield* Effect.sleep("30 millis")
+      yield* pass("30 millis")
       expect(t.reads()).toBe(0)
       t.registry.mount(t.rows)
-      yield* Effect.sleep("30 millis")
+      yield* pass("30 millis")
       expect(t.rows.peek(t.registry)).toEqual(O.some("the staged view"))
       expect(t.reads()).toBe(0)
     })
@@ -205,17 +255,17 @@ describe("an answer given while the read is being asked again", () => {
 })
 
 describe("a read let go while a screen still shows it", () => {
-  it.live("asks the server at once, and is asked again by a later refresh: it is not cut off", () =>
+  it.effect("asks the server at once, and is asked again by a later refresh: it is not cut off", () =>
     Effect.gen(function* () {
-      const t = world({})
+      const t = yield* world({})
       t.registry.mount(t.rows)
-      yield* Effect.sleep("50 millis")
+      yield* pass("50 millis")
       expect(t.seen(t.rows)).toBe("server's rows 1")
       t.rows.letGo(t.registry)
-      yield* Effect.sleep("50 millis")
+      yield* pass("50 millis")
       expect([t.seen(t.rows), t.reads()]).toEqual(["server's rows 2", 2])
       t.registry.refresh(t.rows)
-      yield* Effect.sleep("50 millis")
+      yield* pass("50 millis")
       expect([t.seen(t.rows), t.reads()]).toEqual(["server's rows 3", 3])
     })
   )
@@ -232,7 +282,7 @@ class GoneServer extends Context.Service<GoneServer, GoneServerShape>()(
 ) {}
 
 describe("what a read shows besides the answer a screen gave", () => {
-  it.live("a request that fails after an answer was given shows the failure, not the given answer", () =>
+  it.effect("a request that fails after an answer was given shows the failure, not the given answer", () =>
     Effect.gen(function* () {
       let asked = 0
       const layer = Layer.sync(GoneServer, () => {
@@ -243,43 +293,47 @@ describe("what a read shows besides the answer a screen gave", () => {
       })
       const api = makeApiAtoms(GoneServer)
       const rows = api.query((server) => server.rows, { keep: "unwatched", reactivityKeys: O.none() })
-      const registry = AtomRegistry.make({ initialValues: [provideApi(layer)], defaultIdleTTL: 50 })
+      const registry = yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.some(50) })
       registry.mount(rows)
-      yield* Effect.sleep("30 millis")
+      yield* settle
       registry.set(rows, "a save's own answer")
       expect(registry.get(rows).pipe(AsyncResult.value, assertedValue)).toBe("a save's own answer")
       // The import was removed elsewhere: the next look is refused, and the screen is told so.
       registry.refresh(rows)
-      yield* Effect.sleep("30 millis")
+      yield* settle
       const now = registry.get(rows)
       expect([AsyncResult.isFailure(now), now.waiting, asked]).toEqual([true, false, 2])
     })
   )
 
-  it.live("a request of a read let go that lands late leaves the answer given to the read made since", () =>
+  it.effect("a request of a read let go that lands late leaves the answer given to the read made since", () =>
     Effect.gen(function* () {
-      const t = world({ takes: "200 millis", idle: 400 })
+      yield* libraryClockFaked
+      const t = yield* world({ takes: "200 millis", idle: 400 })
       const leave = t.registry.mount(t.rows)
-      yield* Effect.sleep("250 millis")
+      yield* pass("200 millis")
       t.registry.set(t.rows, "given to the first")
       t.registry.refresh(t.rows)
-      yield* Effect.sleep("20 millis")
+      yield* pass("20 millis")
       leave()
       t.rows.letGo(t.registry)
       // Given to the read made since, which no screen shows: it stays until a screen takes it.
       t.registry.set(t.rows, "given to the second")
-      yield* Effect.sleep("1500 millis")
+      // The first read's request lands late.
+      yield* pass("180 millis")
+      // The library's clock: past the idle sweep (400 ms), which takes whatever nothing holds any more.
+      yield* libraryTimePasses("1500 millis")
       expect(t.rows.peek(t.registry)).toEqual(O.some("given to the second"))
     })
   )
 
-  it.live("an ask after a request lands and before its once more is not ended by it", () =>
+  it.effect("an ask after a request lands and before its once more is not ended by it", () =>
     Effect.gen(function* () {
-      const t = world({ takes: "20 millis" })
+      const t = yield* world({ takes: "20 millis" })
       t.registry.mount(t.rows)
-      yield* Effect.sleep("40 millis")
+      yield* pass("20 millis")
       t.registry.refresh(t.rows)
-      yield* Effect.sleep("5 millis")
+      yield* pass("5 millis")
       t.registry.set(t.rows, "a save's own answer")
       // The moment the request lands, a save's answer asks again: nothing is out then, so a request leaves now.
       let asked = false
@@ -288,7 +342,8 @@ describe("what a read shows besides the answer a screen gave", () => {
         asked = true
         t.rows.askAgain(O.none())(t.registry)
       })
-      yield* Effect.sleep("80 millis")
+      yield* pass("15 millis")
+      yield* pass("20 millis")
       // That request left after the save's answer was given: it is the once more, and nothing ends it.
       expect([t.seen(t.rows), t.starts(), t.reads()]).toEqual(["server's rows 3", 3, 3])
     })
@@ -296,18 +351,20 @@ describe("what a read shows besides the answer a screen gave", () => {
 })
 
 describe("a read let go after the screen left it", () => {
-  it.live("is not kept again: nothing of it stays in this tab but what lives for the page", () =>
+  it.effect("is not kept again: nothing of it stays in this tab but what lives for the page", () =>
     Effect.gen(function* () {
-      const t = world({})
+      yield* libraryClockFaked
+      const t = yield* world({ holdsRuntime: false })
       const leave = t.registry.mount(t.rows)
-      yield* Effect.sleep("40 millis")
+      yield* pass("10 millis")
       expect(t.seen(t.rows)).toBe("server's rows 1")
       // The screen leaves, and within the idle time the read is let go (the import was removed).
       leave()
-      yield* Effect.sleep("10 millis")
+      yield* pass("10 millis")
       t.rows.letGo(t.registry)
-      // Past the idle time: what it showed and what asked for it are gone. Kept again, they would stay for minutes.
-      yield* Effect.sleep("300 millis")
+      // The library's clock, past the idle sweep (50 ms): what it showed and what asked for it are gone. Kept again,
+      // they would stay for minutes.
+      yield* libraryTimePasses("300 millis")
       expect(
         A.filter(A.fromIterable(t.registry.getNodes().keys()), (key) => Atom.isAtom(key) && !key.keepAlive)
       ).toEqual([])
@@ -318,70 +375,73 @@ describe("a read let go after the screen left it", () => {
 })
 
 describe("asking again for an answer no older than a write", () => {
-  it.live("with no request out, the server is asked now", () =>
+  it.effect("with no request out, the server is asked now", () =>
     Effect.gen(function* () {
-      const t = world({ takes: "30 millis" })
+      const t = yield* world({ takes: "30 millis" })
       t.registry.mount(t.rows)
-      yield* Effect.sleep("60 millis")
-      t.rows.askAgain(t.registry, O.some(DateTime.nowUnsafe()))
-      yield* Effect.sleep("5 millis")
+      yield* pass("30 millis")
+      const sent = yield* DateTime.now
+      t.rows.askAgain(t.registry, O.some(sent))
+      yield* settle
       expect(t.starts()).toBe(2)
-      yield* Effect.sleep("60 millis")
+      yield* pass("30 millis")
       expect([t.seen(t.rows), t.starts()]).toEqual(["server's rows 2", 2])
     })
   )
 
-  it.live("a request that started after the write was sent is the answer wanted: nothing more is asked", () =>
+  it.effect("a request that started after the write was sent is the answer wanted: nothing more is asked", () =>
     Effect.gen(function* () {
-      const t = world({ takes: "30 millis" })
+      const t = yield* world({ takes: "30 millis" })
       t.registry.mount(t.rows)
-      yield* Effect.sleep("60 millis")
-      const sent = DateTime.nowUnsafe()
-      yield* Effect.sleep("3 millis")
+      yield* pass("30 millis")
+      const sent = yield* DateTime.now
+      yield* pass("3 millis")
       t.registry.refresh(t.rows)
-      yield* Effect.sleep("3 millis")
+      yield* pass("3 millis")
       t.rows.askAgain(t.registry, O.some(sent))
-      yield* Effect.sleep("90 millis")
+      yield* pass("27 millis")
+      yield* pass("30 millis")
       expect([t.seen(t.rows), t.starts()]).toEqual(["server's rows 2", 2])
     })
   )
 
-  it.live("a request that started before the write was sent is left to land, then asked once more", () =>
+  it.effect("a request that started before the write was sent is left to land, then asked once more", () =>
     Effect.gen(function* () {
-      // A read slow enough that what happens while it is out stays inside it on a busy machine.
-      const t = world({ takes: "200 millis" })
+      const t = yield* world({ takes: "200 millis" })
       t.registry.mount(t.rows)
-      yield* Effect.sleep("300 millis")
+      yield* pass("200 millis")
       t.registry.refresh(t.rows)
-      yield* Effect.sleep("3 millis")
-      const sent = DateTime.nowUnsafe()
-      yield* Effect.sleep("3 millis")
+      yield* pass("3 millis")
+      const sent = yield* DateTime.now
+      yield* pass("3 millis")
       t.rows.askAgain(t.registry, O.some(sent))
       t.rows.askAgain(t.registry, O.some(sent))
-      yield* Effect.sleep("10 millis")
+      yield* pass("10 millis")
       // Not ended and not started again: the one request is still out.
       expect([t.starts(), t.reads()]).toEqual([2, 1])
-      yield* Effect.sleep("300 millis")
+      yield* pass("184 millis")
       expect([t.seen(t.rows), t.starts()]).toEqual(["server's rows 2", 3])
-      yield* Effect.sleep("300 millis")
+      yield* pass("200 millis")
       expect([t.seen(t.rows), t.starts()]).toEqual(["server's rows 3", 3])
     })
   )
 })
 
 describe("an answer given on two pages at once", () => {
-  it.live("is held by each page's own registry: one page giving its answer never lets the other's go", () =>
+  it.effect("is held by each page's own registry: one page giving its answer never lets the other's go", () =>
     Effect.gen(function* () {
-      const t = world({})
+      yield* libraryClockFaked
+      const t = yield* world({})
       // Another page of the same app, beside the first (a test's second registry, or a second root).
-      const other = AtomRegistry.make({ initialValues: [provideApi(t.layer)], defaultIdleTTL: 50 })
+      const other = yield* registryOnTestClock({ api: t.layer, initialValues: [], idleTTL: O.some(50) })
       t.registry.set(t.rows, "page one's view")
       other.set(t.rows, "page two's view")
-      // Nobody shows either for longer than the idle time: each given answer is still held where it was given.
-      yield* Effect.sleep("200 millis")
+      // The library's clock: nobody shows either for longer than the idle sweep (50 ms); each given answer is still
+      // held where it was given.
+      yield* libraryTimePasses("200 millis")
       other.mount(t.rows)
       t.registry.mount(t.rows)
-      yield* Effect.sleep("5 millis")
+      yield* settle
       expect([other.get(t.rows).pipe(AsyncResult.value, assertedValue), t.seen(t.rows), t.reads()]).toEqual([
         "page two's view",
         "page one's view",
