@@ -692,7 +692,7 @@
       },
       "Row.ARowKeepsTheSizeOfBelow": {
         "kind": "transition",
-        "source": "({ after }) => RowState.TheSizeOfBelowIsTrue(after)"
+        "source": "({ after }) =>\n  !RowState.guards.Decided(after) || after.belowSize === after.below.length"
       }
     }
   }
