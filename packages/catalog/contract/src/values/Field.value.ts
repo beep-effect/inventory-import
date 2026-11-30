@@ -4,10 +4,10 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
-/** The fields of an item, in the order the screens list them. */
-export const fields = [
+/** One field of an item that a file column can be matched to. */
+export const Field = LiteralKit([
   "sku",
   "name",
   "description",
@@ -23,12 +23,13 @@ export const fields = [
   "discontinuedOn",
   "dimensions",
   "vendors"
-] as const
-
-/** One field of an item that a file column can be matched to. */
-export const Field = S.Literals(fields).annotate({
+]).annotate({
   description: "One field of an item that a file column can be matched to"
 })
+
+/** The fields of an item, in the order the screens list them. */
+export const fields = Field.literals
+
 /** The decoded value of `Field`: one field of an item that a file column can be matched to. */
 export type Field = typeof Field.Type
 /** The encoded value of `Field`, written out. */

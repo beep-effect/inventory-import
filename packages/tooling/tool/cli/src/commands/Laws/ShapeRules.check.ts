@@ -22,7 +22,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { shapesLeftOut } from "./Shapes.check.ts"
-import { ledgersFolder } from "./internal/ledger.ts"
+import { ledgerShard } from "./internal/ledger.ts"
 import type { ListedException, ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
 import {
@@ -216,7 +216,7 @@ export const fnGenSpec: ListedSpec = {
   rule: "every function that returns an Effect generator is written Effect.fn or Effect.fnUntraced",
   instead:
     'a function returning Effect.gen(function* …): write Effect.fn("name")(function* (…): Effect.fn.Return<A, E, R> { … }) for a named step, or Effect.fnUntraced(function* (…): Effect.fn.Return<A, E, R> { … }) for a callback or a loop; a .pipe(…) after the gen goes after the generator, as Effect.fn\'s own pipeables or on the call',
-  ledger: O.some(`${ledgersFolder}/fn-gen.json`),
+  ledger: O.some(ledgerShard("fn-gen")),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: generatorsWrapped,

@@ -50,7 +50,7 @@ import type { Ledger } from "./internal/ledger.ts"
 import {
   Standing,
   ledgerAgainst,
-  ledgersFolder,
+  ledgerShard,
   readLedger,
   readLedgerIn,
   standingOf,
@@ -62,7 +62,7 @@ import { ScriptsKind, runLinesAllowed, scriptFileKind, scriptLines, workflowPlac
 const $I = $RepoCliId.create("commands/Laws/Scripts.rules")
 
 /** The ledger's file, from the root. */
-export const scriptsLedger = `${ledgersFolder}/scripts.json`
+export const scriptsLedger = ledgerShard("scripts")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/commands-only.md"
