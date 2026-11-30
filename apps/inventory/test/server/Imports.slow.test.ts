@@ -12,7 +12,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import type { SchemaError } from "effect/Schema"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -21,15 +21,17 @@ import type { HttpClientError } from "effect/http/HttpClientError"
 import type { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
   DraftBusy,
   DraftMoved,
-  ImportNotFound,
+  ImportKept,
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
@@ -40,10 +42,13 @@ import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { Models } from "../../src/server/Models.service.ts"
 import { cost, digits } from "../support/cost.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { recorded } from "./support/model.ts"
+import { pressed, removeOf, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("an import of items", (it) => {
@@ -51,7 +56,7 @@ layer(TypedApp)("an import of items", (it) => {
     "is confirmed, counted from what is stored, loaded again without creating anything twice, and taken back",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      | SchemaError
+      | S.SchemaError
       | FileProblem
       | Forbidden
       | NotSignedIn
@@ -115,7 +120,7 @@ layer(TypedApp)("an import of items", (it) => {
         .commit({
           params: { id: staged.id },
           payload: ConfirmRequest.make(
-            { revision: saved.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(staged), revision: saved.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -198,7 +203,7 @@ layer(TypedApp)("an import of items", (it) => {
         .commit({
           params: { id: again.id },
           payload: ConfirmRequest.make(
-            { revision: again.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(again), revision: again.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -218,7 +223,7 @@ layer(TypedApp)("an import of items", (it) => {
         .commit({
           params: { id: first.id },
           payload: ConfirmRequest.make(
-            { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -230,6 +235,7 @@ layer(TypedApp)("an import of items", (it) => {
           params: { id: third.id },
           payload: ConfirmRequest.make(
             {
+              ...pressed(third),
               revision: third.revision,
               madeOn: { "row-2": third.revision },
               set: { "row-2": decisionFromFlags({ stored: "replace" }) },
@@ -277,13 +283,48 @@ layer(TypedApp)("an import of items", (it) => {
       const before = yield* client.imports.get({ params: { id: first.id } }).pipe(marcus)
       expect([before.takeBack.removable, before.takeBack.changedCount]).toEqual([24, 1])
       const taken = yield* client.imports
-        .takeBack({ params: { id: first.id }, payload: { confirms: before.takeBack.confirms } })
+        .takeBack({ params: { id: first.id }, payload: takeBackOf(before) })
         .pipe(marcus)
       const takenResultOption = taken.result
       assertTrue(O.isSome(takenResultOption), "expected takenResult to be present")
       const takenResult = takenResultOption.value
       expect([taken.status, takenResult.takenBack, takenResult.created]).toEqual(["takenBack", 24, 1])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(157)
+    })
+  )
+})
+
+layer(TypedApp)("a removal sent to the catalog's model (host-18)", (it) => {
+  it.effect(
+    "records ImportRemoved by the person who pressed it, and the import is gone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportKept
+      | ImportNotFound
+      | ImportView
+      | DraftMoved
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports"> | Models
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const marcus = as("mem_marcus")
+      const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
+      yield* client.imports.remove({ params: { id: staged.id }, payload: removeOf(staged) }).pipe(marcus)
+      const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
+      expect(A.map(events, (event) => [event.tag, event.by])).toEqual([
+        ["ImportStaged", O.some("mem_marcus")],
+        ["ImportRemoved", O.some("mem_marcus")]
+      ])
+      const gone = yield* client.imports.get({ params: { id: staged.id } }).pipe(marcus, Effect.flip)
+      expect(S.is(ImportNotFound)(gone)).toBe(true)
     })
   )
 })

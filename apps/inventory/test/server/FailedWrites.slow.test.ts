@@ -13,6 +13,7 @@ import { afterEach, beforeEach, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -41,7 +42,6 @@ import type {
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
@@ -53,6 +53,7 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 /** The defect a lost answer is, here: the batch landed, and what it answered never came back. */
@@ -226,8 +227,13 @@ const stageOf = <A, E>(exit: Exit.Exit<A, E>) =>
     O.map((error) => error.stage)
   )
 
-const confirmOf = (revision: number) =>
-  ConfirmRequest.make({ revision, madeOn: {}, set: {}, clear: [] }, { disableChecks: true })
+/** A new press of Confirm on what `view` shows, naming `revision`. */
+const confirmOf: {
+  (revision: number): (view: ImportView) => ConfirmRequest
+  (view: ImportView, revision: number): ConfirmRequest
+} = dual(2, (view: ImportView, revision: number): ConfirmRequest =>
+  ConfirmRequest.make({ ...pressed(view), revision, madeOn: {}, set: {}, clear: [] }, { disableChecks: true })
+)
 
 layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
   it.effect(
@@ -258,7 +264,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const itemsBefore = yield* client.items.list().pipe(marcus)
       yield* arm({ at: "commit", how: "midway" })
       const exit = yield* client.imports
-        .commit({ params, payload: confirmOf(staged.revision) })
+        .commit({ params, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus, Effect.exit)
       // The person still gets the failure: the batch's own defect, as before this line existed, nothing in its place.
       expect(stageOf(exit)).toEqual(O.some("execute"))
@@ -281,7 +287,9 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
         still.revision
       ]).toEqual([0, 0, 0, "open", staged.revision])
       // Confirmed again with nothing broken, it imports: the failed one held nothing back.
-      const confirmed = yield* client.imports.commit({ params, payload: confirmOf(staged.revision) }).pipe(marcus)
+      const confirmed = yield* client.imports
+        .commit({ params, payload: confirmOf(staged, staged.revision) })
+        .pipe(marcus)
       expect(confirmed.status).toBe("imported")
     })
   )
@@ -308,7 +316,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const before = yield* client.activity.recent().pipe(marcus)
       yield* arm({ at: "commit", how: "afterward" })
       const exit = yield* client.imports
-        .commit({ params: { id: staged.id }, payload: confirmOf(staged.revision) })
+        .commit({ params: { id: staged.id }, payload: confirmOf(staged, staged.revision) })
         .pipe(marcus, Effect.exit)
       expect(
         Exit.findDefect(exit).pipe(
@@ -353,12 +361,12 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "taken.csv")) }).pipe(marcus)
       const params = { id: staged.id }
-      const confirmed = yield* client.imports.commit({ params, payload: confirmOf(staged.revision) }).pipe(marcus)
+      const confirmed = yield* client.imports
+        .commit({ params, payload: confirmOf(staged, staged.revision) })
+        .pipe(marcus)
       const itemsBefore = yield* client.items.list().pipe(marcus)
       yield* arm({ at: "takeBack", how: "midway" })
-      const exit = yield* client.imports
-        .takeBack({ params, payload: { confirms: confirmed.takeBack.confirms } })
-        .pipe(marcus, Effect.exit)
+      const exit = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus, Effect.exit)
       expect(stageOf(exit)).toEqual(O.some("execute"))
       const trail = yield* client.activity.recent().pipe(marcus)
       const failed = A.filter(trail, (line) => line.action === "Take-back failed, nothing was changed")
@@ -409,17 +417,15 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
         .pipe(as("mem_dana"))
       const before = yield* client.activity.recent().pipe(marcus)
       const moved = yield* Effect.flip(
-        client.imports.commit({ params, payload: confirmOf(staged.revision) }).pipe(marcus)
+        client.imports.commit({ params, payload: confirmOf(staged, staged.revision) }).pipe(marcus)
       )
       expect(S.is(DraftMoved)(moved)).toBe(true)
       const viewer = as("mem_priya")
       const forbidden = yield* Effect.flip(
-        client.imports.commit({ params, payload: confirmOf(staged.revision + 1) }).pipe(viewer)
+        client.imports.commit({ params, payload: confirmOf(staged, staged.revision + 1) }).pipe(viewer)
       )
       const backForbidden = yield* Effect.flip(
-        client.imports
-          .takeBack({ params, payload: { confirms: [ConfirmId.make("00000000-0000-4000-8000-000000000001")] } })
-          .pipe(viewer)
+        client.imports.takeBack({ params, payload: takeBackOf(staged) }).pipe(viewer)
       )
       expect([S.is(Forbidden)(forbidden), S.is(Forbidden)(backForbidden)]).toEqual([true, true])
       const trail = yield* client.activity.recent().pipe(marcus)

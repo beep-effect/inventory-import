@@ -14,7 +14,6 @@ import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import * as Span from "@beep/observability/Span"
 
-import { changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import {
@@ -131,9 +130,9 @@ export const confirmOf = (
         SELECT json_extract(value, '$.id'), ${r.org}, json_extract(value, '$.sku'), json_extract(value, '$.skuKey'),
           json_extract(value, '$.name'), json_extract(value, '$.description'), json_extract(value, '$.category'),
           json_extract(value, '$.uom'), json_extract(value, '$.unitCost'), json_extract(value, '$.quantityOnHand'),
-          json_extract(value, '$.reorderPoint'), json_extract(value, '$.stocking.kind') = 'active',
+          json_extract(value, '$.reorderPoint'), json_extract(value, '$.isActive'),
           json_extract(value, '$.lotTracked'), json_extract(value, '$.tags'),
-          json_extract(value, '$.firstReceivedOn'), json_extract(value, '$.stocking.on'),
+          json_extract(value, '$.firstReceivedOn'), json_extract(value, '$.discontinuedOn'),
           json_extract(value, '$.dimensions'), json_extract(value, '$.vendors'), ${r.id},
           ${r.batch}, json_extract(value, '$.rowNumber'), json_extract(value, '$.part'), ${r.actor}, ${r.name}, ${r.at}
         FROM json_each(${r.items}) WHERE ${thisConfirm(r.org, r.batch)}
@@ -170,10 +169,10 @@ export const confirmOf = (
           uom = json_extract(e.value, '$.uom'), unitCost = json_extract(e.value, '$.unitCost'),
           quantityOnHand = json_extract(e.value, '$.quantityOnHand'),
           reorderPoint = json_extract(e.value, '$.reorderPoint'),
-          isActive = json_extract(e.value, '$.stocking.kind') = 'active',
+          isActive = json_extract(e.value, '$.isActive'),
           lotTracked = json_extract(e.value, '$.lotTracked'), tags = json_extract(e.value, '$.tags'),
           firstReceivedOn = json_extract(e.value, '$.firstReceivedOn'),
-          discontinuedOn = json_extract(e.value, '$.stocking.on'),
+          discontinuedOn = json_extract(e.value, '$.discontinuedOn'),
           dimensions = json_extract(e.value, '$.dimensions'), vendors = json_extract(e.value, '$.vendors'),
           revision = item.revision + 1, updatedById = ${r.actor}, updatedBy = ${r.name}, updatedAt = ${r.at}
         FROM (SELECT found.rowid AS at, j.value AS value FROM json_each(${r.items}) AS j
@@ -267,10 +266,10 @@ export const confirmOf = (
       "import.id": write.draft,
       "import.revision": write.expected,
       "import.rows": rows.length,
-      "import.rows.created": A.filter(rows, PlannedRow.guards.ready).length,
-      "import.rows.updated": A.filter(rows, PlannedRow.guards.update).length,
-      "import.rows.already_there": A.filter(rows, PlannedRow.guards.already).length,
-      "import.rows.not_imported": A.filter(rows, PlannedRow.guards.notImported).length
+      "import.rows.created": A.countBy(rows, PlannedRow.guards.ready),
+      "import.rows.updated": A.countBy(rows, PlannedRow.guards.update),
+      "import.rows.already_there": A.countBy(rows, PlannedRow.guards.already),
+      "import.rows.not_imported": A.countBy(rows, PlannedRow.guards.notImported)
     } as const
     return effect.pipe(
       Effect.orDie,
@@ -327,7 +326,7 @@ export const confirmOf = (
         A.map(row.changes, (entry) =>
           ChangeInsert.make(
             {
-              ...changeToStored(entry.change),
+              change: entry.change,
               decidedByName: entry.decidedByName,
               rowNumber: row.rowNumber,
               part: row.part,
@@ -359,7 +358,7 @@ export const confirmOf = (
       dropLists(lists)
     ])
     // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.
-    if (A.isReadonlyArrayNonEmpty(A.flatten(answers))) return confirmWritten
+    if (A.some(answers, A.isReadonlyArrayNonEmpty)) return confirmWritten
     // Nothing was written. Still open at another revision: the draft moved on. Still open at the revision the confirm
     // was made on: a stored item its judgement read changed (revisions only go up, so the draft never came back).
     const open = yield* run(openRevision(Scope.make({ org: audit.org, id: write.draft }, { disableChecks: true })))
