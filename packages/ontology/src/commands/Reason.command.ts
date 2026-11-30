@@ -22,7 +22,7 @@ const failed = GateFailed.make({ gate: "reason" })
  *
  * @category commands
  */
-export const runReason = Effect.fn("ontology.reason")(function* (): Effect.fn.Return<void, GateFailed> {
+export const runReason = Effect.fn("ontology.runReason")(function* (): Effect.fn.Return<void, GateFailed> {
   return yield* Layer.build(machineLive).pipe(
     Effect.flatMap((context) => reason().pipe(Effect.provideContext(context))),
     Effect.scoped,

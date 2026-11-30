@@ -25,8 +25,9 @@ vi.mock("sonner", () => ({
 const settle = Effect.sleep("30 millis")
 
 describe("the page's registry", () => {
-  it.live("is the root's, the one the page is drawn in, and the only one", () =>
-    Effect.gen(function* () {
+  it.live(
+    "is the root's, the one the page is drawn in, and the only one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const page = openPage({ ...pageStart() })
       vi.resetModules()
       const [root, member] = yield* Effect.all(

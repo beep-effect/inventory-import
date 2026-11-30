@@ -1,9 +1,0 @@
-{
-  "packages/drivers/better-auth/test/BetterAuth.layer.test.ts": 11,
-  "packages/drivers/better-auth/test/BetterAuth.schema.property.test.ts": 1,
-  "packages/drivers/better-auth/test/BetterAuth.test.ts": 11,
-  "packages/drivers/better-auth/test/BetterAuthClient.preload.test.ts": 1,
-  "packages/drivers/better-auth/test/BetterAuthClient.slow.test.ts": 3,
-  "packages/drivers/better-auth/test/BetterAuthClient.test.ts": 7,
-  "packages/drivers/better-auth/test/BetterAuthHooks.test.ts": 2
-}

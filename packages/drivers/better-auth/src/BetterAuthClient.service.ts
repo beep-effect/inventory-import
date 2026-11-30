@@ -30,14 +30,14 @@ const asked = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<v
   const answer = yield* Effect.tryPromise({ try: call, catch: unanswered })
   const { error } = yield* decodeAnswer(answer).pipe(Effect.mapError(unanswered))
   if (O.isSome(error)) {
-    const { status, message } = error.value
-    return yield* BetterAuthRefused.make({ status: O.some(status), sentence: message })
+    const { status, code, message } = error.value
+    return yield* BetterAuthRefused.make({ status: O.some(status), code, sentence: message })
   }
 })
 
 /**
- * What a screen can ask of Better Auth. None of them says who is signed in afterwards: the app asks its own session
- * endpoint for that.
+ * What a screen can ask of Better Auth. A refusal carries the SDK's code when it gives one. The app asks its own
+ * session endpoint to learn who is signed in afterwards.
  *
  * @category models
  */

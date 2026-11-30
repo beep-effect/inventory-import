@@ -41,11 +41,24 @@ export const prOpenCommand = Command.make(
         "A sweep: labelled `sweep`, and refused while another sweep is open (docs/standards/sweeps.md)"
       ),
       Flag.withDefault(false)
+    ),
+    revert: Flag.Boolean("revert").pipe(
+      Flag.withDescription(
+        "The pull request undoes changes its base has on purpose: the check that refuses a file put back is skipped"
+      ),
+      Flag.withDefault(false)
     )
   },
   (args) =>
     openPr(
-      openRequest({ title: args.title, bodyFile: args.bodyFile, base: args.base, draft: args.draft, sweep: args.sweep })
+      openRequest({
+        title: args.title,
+        bodyFile: args.bodyFile,
+        base: args.base,
+        draft: args.draft,
+        sweep: args.sweep,
+        revert: args.revert
+      })
     ).pipe(Effect.flatMap((outcome) => printed(outcomeLines(outcome))))
 ).pipe(
   Command.withDescription(

@@ -35,7 +35,7 @@ import { modelD1 } from "./Database.layer.ts"
 import { workerOn } from "./Models.host.ts"
 import { modelRetention } from "./Retention.data.ts"
 import { authDatabaseOver, secureCookiesSetting, sessionsOver } from "./SignIn.layer.ts"
-import { ModelTelemetry } from "./Telemetry.layer.ts"
+import { ModelObservability } from "./Telemetry.layer.ts"
 
 /**
  * The bindings the stack gives this Worker beyond its own Durable Objects (`Bindings.rules.ts`), from the one entry the stack
@@ -45,6 +45,7 @@ export { ModelWorkerEnv, modelWorkerEnv } from "./Bindings.rules.ts"
 
 /** The collector the stack gives this Worker (`Telemetry.layer.ts`), and its schema, from the same one entry. */
 export { Collector, ModelWorkerCollector } from "./Telemetry.layer.ts"
+export { traceSamplingRate } from "./TraceSampling.config.ts"
 
 /**
  * The platform of every model of the Worker: Cloudflare's Durable Objects, one set of options (receipts kept for
@@ -102,6 +103,6 @@ export default class ModelWorker extends Cloudflare.Worker<ModelWorker>()(
     platform: DurableObjects,
     sessions: SessionsOnWorker,
     catalogStores: CatalogStoresOnWorker,
-    telemetry: ModelTelemetry
+    telemetry: ModelObservability
   })
 ) {}

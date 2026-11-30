@@ -20,6 +20,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { decodeJsonc } from "../src/Sync.rules.ts"
 import { compilerProfileSource, rootSources, workspaceManifestGlobs } from "./support/rootSources.ts"
@@ -56,13 +57,15 @@ const turboFiles = Effect.gen(function* () {
   const present = yield* Effect.filter(candidates, (path) => repo.exists(path), { concurrency: 1 })
   return yield* Effect.forEach(
     present,
-    (path) =>
-      Effect.gen(function* () {
-        const file = repo.relative(path, repo.root)
-        const source = yield* repo.text(path)
-        const decoded = yield* decodeJsonc(TurboFile)(file, source)
-        return { file, decoded }
-      }),
+    Effect.fnUntraced(function* (path): Effect.fn.Return<
+      { readonly file: string; readonly decoded: TurboFile },
+      RepoError
+    > {
+      const file = repo.relative(path, repo.root)
+      const source = yield* repo.text(path)
+      const decoded = yield* decodeJsonc(TurboFile)(file, source)
+      return { file, decoded }
+    }),
     { concurrency: 1 }
   )
 })
@@ -71,8 +74,9 @@ const turboFiles = Effect.gen(function* () {
 const secretFiles = ["!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
 
 layer(here)("turbo's results, shared between machines", (it) => {
-  it.effect("no task that stores files under dist stores a .dev.vars or a .env with them", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "no task that stores files under dist stores a .dev.vars or a .env with them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = yield* turboFiles
       const storing = A.flatMap(files, ({ file, decoded }) =>
         A.flatMap(R.toEntries(decoded.tasks), ([name, task]) => {
@@ -88,8 +92,9 @@ layer(here)("turbo's results, shared between machines", (it) => {
     })
   )
 
-  it.effect("the root depends on no workspace, so no package's source is in every task's hash", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the root depends on no workspace, so no package's source is in every task's hash",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const source = yield* repo.text(repo.join(repo.root, "package.json"))
       const root = yield* decodeJsonc(Manifest)("package.json", source)
@@ -100,8 +105,9 @@ layer(here)("turbo's results, shared between machines", (it) => {
     })
   )
 
-  it.effect("the Node and the bun every task runs under are in every task's hash", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the Node and the bun every task runs under are in every task's hash",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const files = yield* turboFiles
       const inputs = A.flatMap(files, ({ file, decoded }) =>
@@ -122,37 +128,37 @@ layer(here)("turbo's results, shared between machines", (it) => {
 
   it.effect(
     "every file of another package the CLI's tests read is an input of their task, so a change there is never replayed",
-    () =>
-      Effect.gen(function* () {
-        const files = yield* turboFiles
-        const inputs = A.flatMap(files, ({ file, decoded }) =>
-          file === "turbo.json"
-            ? R.get(decoded.tasks, "@beep/repo-cli#test").pipe(
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const inputs = A.flatMap(files, ({ file, decoded }) =>
+        file === "turbo.json"
+          ? R.get(decoded.tasks, "@beep/repo-cli#test").pipe(
+              O.flatMap((task) => task.inputs),
+              O.toArray,
+              A.flatten
+            )
+          : file === "packages/tooling/tool/cli/turbo.json"
+            ? R.get(decoded.tasks, "test").pipe(
                 O.flatMap((task) => task.inputs),
                 O.toArray,
                 A.flatten
               )
-            : file === "packages/tooling/tool/cli/turbo.json"
-              ? R.get(decoded.tasks, "test").pipe(
-                  O.flatMap((task) => task.inputs),
-                  O.toArray,
-                  A.flatten
-                )
-              : []
-        )
-        expect(inputs).toContain("$TURBO_EXTENDS$")
-        expect(inputs).toEqual(expect.arrayContaining(A.map(workspaceManifestGlobs, (glob) => `$TURBO_ROOT$/${glob}`)))
-        // A file is covered by its own path from the root, a folder by every file under it.
-        const uncovered = A.filter(
-          rootSources,
-          ({ path, folder }) => !A.contains(inputs, folder ? `$TURBO_ROOT$/${path}/**` : `$TURBO_ROOT$/${path}`)
-        )
-        expect(A.map(uncovered, ({ path }) => path)).toEqual([])
-      })
+            : []
+      )
+      expect(inputs).toContain("$TURBO_EXTENDS$")
+      expect(inputs).toEqual(expect.arrayContaining(A.map(workspaceManifestGlobs, (glob) => `$TURBO_ROOT$/${glob}`)))
+      // A file is covered by its own path from the root, a folder by every file under it.
+      const uncovered = A.filter(
+        rootSources,
+        ({ path, folder }) => !A.contains(inputs, folder ? `$TURBO_ROOT$/${path}/**` : `$TURBO_ROOT$/${path}`)
+      )
+      expect(A.map(uncovered, ({ path }) => path)).toEqual([])
+    })
   )
 
-  it.effect("includes the root compiler profile in the CLI slow task and inherits its shared inputs", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "includes the root compiler profile in the CLI slow task and inherits its shared inputs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const files = yield* turboFiles
       const slow = A.flatMap(files, ({ file, decoded }) =>
         file === "packages/tooling/tool/cli/turbo.json"

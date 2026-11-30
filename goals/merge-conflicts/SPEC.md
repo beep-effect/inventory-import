@@ -42,7 +42,7 @@ change to what a law counts. Conflicts between two feature branches in the same 
       `bun run check`.
 - [x] `packages/tooling/tool/cli/ledgers` holds no count of another package's file, and every law's total equals its
       total before the move.
-- [ ] `package.json`'s `check`, `check:full` and `check:ci` name no law; scripts and `turbo.json` tasks out of name
+- [x] `package.json`'s `check`, `check:full` and `check:ci` name no law; scripts and `turbo.json` tasks out of name
       order fail `bun run check`.
 - [x] `docs/standards/` holds the sweep standard, and `bun run beep pr open` refuses a second pull request labelled
       `sweep` while one is open.

@@ -33,6 +33,8 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type { BetterAuthOptions } from "better-auth"
 import { betterAuth } from "better-auth"
 
+import * as Span from "@beep/observability/Span"
+
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import type { BetterAuthOperation } from "./BetterAuth.errors.ts"
 import { BetterAuthConfigError, BetterAuthError } from "./BetterAuth.errors.ts"
@@ -202,14 +204,19 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
         const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (
           request: Request
         ): Effect.fn.Return<Response, BetterAuthError> {
-          yield* Effect.annotateCurrentSpan({
+          const asked = {
             "auth.endpoint": endpointTemplate(request, routes, tracePrefix, skipTrailingSlashes),
-            "http.method": request.method
-          })
+            "http.request.method": request.method
+          } as const
+          yield* Span.note(asked)
           const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("handle") })
-          yield* Effect.annotateCurrentSpan("http.status", response.status)
+          const answered = { "http.response.status_code": response.status } as const
+          yield* Span.note(answered)
+          // A sign-in, a sign-up or a sign-out is said once, by the endpoint's template and the status: never an
+          // email. A read (the session a page asks for) writes no line.
+          if (request.method !== "GET") yield* Span.line("Auth request answered", { ...asked, ...answered })
           return response
-        })
+        }, Span.outcome())
         const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (
           headers: Headers
         ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
@@ -218,9 +225,9 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             catch: failedAt("session")
           })
           const found = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("session")))
-          yield* Effect.annotateCurrentSpan("auth.signedIn", O.isSome(found))
+          yield* Span.note({ "auth.signed_in": O.isSome(found) })
           return found
-        })
+        }, Span.outcome())
         return BetterAuth.of({ publicOrigin, handle, session })
       }).pipe(Effect.withSpan("BetterAuth.layer"))
     ).pipe(Layer.provide(SecureRandom.layerWebCrypto))

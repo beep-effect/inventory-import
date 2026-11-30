@@ -17,22 +17,35 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import type { HttpClientError } from "effect/http/HttpClientError"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type {
+  AcceptsTakenBack,
+  DraftBusy,
+  ImportNotFound,
+  RevisionAhead,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
 import { AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
@@ -43,83 +56,118 @@ const undoUnit = { "row-18": decisionFromFlags({ reverted: ["uom"] }) }
 layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
   it.effect(
     "made on an older picture it is refused and writes nothing; made again on the newer one it writes, unsent rows too",
-    () =>
-      Effect.gen(function* () {
-        const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
-        const marcus = as("mem_marcus")
-        const dana = as("mem_dana")
-        const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
-        const params = { id: staged.id }
-        // Dana decides a row Marcus's screen has not shown: the draft moves on by one.
-        const theirs = yield* client.imports
-          .decide({
-            params,
-            payload: SaveRequest.make(
-              {
-                over: {},
-                madeOn: R.map(acceptComma, () => staged.revision),
-                set: acceptComma,
-                clear: []
-              },
-              { disableChecks: true }
-            )
-          })
-          .pipe(dana)
-        expect(theirs).toEqual({ revision: staged.revision + 1, changed: true, notApplied: [], decidedSince: [] })
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | ImportView
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | DraftMoved
+      | AcceptsTakenBack
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"activity" | "imports" | "items">
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
+      const marcus = as("mem_marcus")
+      const dana = as("mem_dana")
+      const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
+      const params = { id: staged.id }
+      // Dana decides a row Marcus's screen has not shown: the draft moves on by one.
+      const theirs = yield* client.imports
+        .decide({
+          params,
+          payload: SaveRequest.make(
+            {
+              over: {},
+              madeOn: R.map(acceptComma, () => staged.revision),
+              set: acceptComma,
+              clear: []
+            },
+            { disableChecks: true }
+          )
+        })
+        .pipe(dana)
+      expect(theirs).toEqual({ revision: staged.revision + 1, changed: true, notApplied: [], decidedSince: [] })
 
-        // Marcus confirms the picture he has, with a decision of his own he had not sent yet.
-        const refused = yield* Effect.flip(
-          client.imports
-            .commit({
-              params,
-              payload: ConfirmRequest.make(
-                {
-                  revision: staged.revision,
-                  madeOn: R.map(undoUnit, () => staged.revision),
-                  set: undoUnit,
-                  clear: ["row-55"]
-                },
-                { disableChecks: true }
-              )
-            })
-            .pipe(marcus)
-        )
-        expect(S.is(DraftMoved)(refused) ? refused.revision : refused).toBe(theirs.revision)
-        // Nothing was written: no item, the import open where Dana left it, her decision there and his not.
-        expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
-        const still = yield* client.imports.get({ params }).pipe(marcus)
-        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", theirs.revision, ["row-55"]])
-        const trail = yield* client.activity.recent().pipe(marcus)
-        expect(A.filter(trail, (line) => line.action === "Imported items")).toEqual([])
-
-        // He has the newer picture now and confirms it: her row and his are both in what is written.
-        const confirmed = yield* client.imports
+      // Marcus confirms the picture he has, with a decision of his own he had not sent yet.
+      const refused = yield* Effect.flip(
+        client.imports
           .commit({
             params,
             payload: ConfirmRequest.make(
               {
-                revision: still.revision,
-                madeOn: R.map(undoUnit, () => still.revision),
+                revision: staged.revision,
+                madeOn: R.map(undoUnit, () => staged.revision),
                 set: undoUnit,
-                clear: []
+                clear: ["row-55"]
               },
               { disableChecks: true }
             )
           })
           .pipe(marcus)
-        const resultOption = confirmed.result
-        assertTrue(O.isSome(resultOption), "expected result to be present")
-        const result = resultOption.value
-        expect([confirmed.status, result.created, result.notImported]).toEqual(["imported", 155, 45])
-        expect(A.sort(R.keys(confirmed.decisions), Order.String)).toEqual(["row-18", "row-55"])
-        // One revision on, so the confirmed import is never taken for the open one it was made from.
-        expect(confirmed.revision).toBe(still.revision + 1)
-        expect((yield* client.items.list().pipe(marcus)).length).toBe(155)
-      })
+      )
+      expect(S.is(DraftMoved)(refused) ? refused.revision : refused).toBe(theirs.revision)
+      // Nothing was written: no item, the import open where Dana left it, her decision there and his not.
+      expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
+      const still = yield* client.imports.get({ params }).pipe(marcus)
+      expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["open", theirs.revision, ["row-55"]])
+      const trail = yield* client.activity.recent().pipe(marcus)
+      expect(A.filter(trail, (line) => line.action === "Imported items")).toEqual([])
+
+      // He has the newer picture now and confirms it: her row and his are both in what is written.
+      const confirmed = yield* client.imports
+        .commit({
+          params,
+          payload: ConfirmRequest.make(
+            {
+              revision: still.revision,
+              madeOn: R.map(undoUnit, () => still.revision),
+              set: undoUnit,
+              clear: []
+            },
+            { disableChecks: true }
+          )
+        })
+        .pipe(marcus)
+      const resultOption = confirmed.result
+      assertTrue(O.isSome(resultOption), "expected result to be present")
+      const result = resultOption.value
+      expect([confirmed.status, result.created, result.notImported]).toEqual(["imported", 155, 45])
+      expect(A.sort(R.keys(confirmed.decisions), Order.String)).toEqual(["row-18", "row-55"])
+      // One revision on, so the confirmed import is never taken for the open one it was made from.
+      expect(confirmed.revision).toBe(still.revision + 1)
+      expect((yield* client.items.list().pipe(marcus)).length).toBe(155)
+    })
   )
 
-  it.effect("the write itself refuses another revision, whatever was read before it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the write itself refuses another revision, whatever was read before it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | ImportNotFound
+      | AlreadyImported
+      | DraftBusy
+      | RevisionAhead
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      ImportStore | TestApiNeeds<"imports" | "items">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const store = yield* ImportStore
       const marcus = as("mem_marcus")
@@ -180,8 +228,21 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
     })
   )
 
-  it.effect("of two confirms of the same picture sent at once, one writes and the other is told so", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "of two confirms of the same picture sent at once, one writes and the other is told so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | FileProblem
+      | Forbidden
+      | NotSignedIn
+      | UploadNotFound
+      | BadRequestProblem
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError,
+      TestApiNeeds<"imports" | "items">
+    > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_twice.csv")) }).pipe(marcus)

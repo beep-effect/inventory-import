@@ -24,27 +24,33 @@ import { aiSettings } from "./Settings.config.ts"
 
 /**
  * The model from the settings (Settings.config.ts), over a given HTTP client: the Worker's is `fetch` (`ModelLive`); a test
- * passes a scripted one.
+ * passes a scripted one. A production build never logs the provider's own error text, which can quote a row of the
+ * person's file (Benjamin, 2026-11-29, "the provider's text is logged in development only").
  */
-export const modelLayer: Layer.Layer<OpenRouter, never, HttpClient.HttpClient> = Layer.unwrap(
-  Effect.gen(function* () {
-    const settings = yield* aiSettings
-    const model = yield* S.decodeEffect(ModelId)(settings.model)
-    const fallbackModels = yield* S.decodeEffect(S.Array(ModelId))(settings.fallbackModels)
-    return OpenRouter.layer(
-      OpenRouterSettings.make({
-        enabled: settings.enabled,
-        model,
-        fallbackModels,
-        apiKey: settings.openRouterKey
-      }),
-      ModelPolicy.default
-    )
-  })
-).pipe(Layer.orDie)
+export const modelLayer = (options: {
+  readonly production: boolean
+}): Layer.Layer<OpenRouter, never, HttpClient.HttpClient> =>
+  Layer.unwrap(
+    Effect.gen(function* () {
+      const settings = yield* aiSettings
+      const model = yield* S.decodeEffect(ModelId)(settings.model)
+      const fallbackModels = yield* S.decodeEffect(S.Array(ModelId))(settings.fallbackModels)
+      return OpenRouter.layer(
+        OpenRouterSettings.make({
+          enabled: settings.enabled,
+          model,
+          fallbackModels,
+          providerText: !options.production,
+          apiKey: settings.openRouterKey
+        }),
+        ModelPolicy.default
+      )
+    })
+  ).pipe(Layer.orDie)
 
 /** The model the Worker uses: `modelLayer` over `fetch`. */
-export const ModelLive = modelLayer.pipe(Layer.provide(FetchHttpClient.layer))
+export const ModelLive = (options: { readonly production: boolean }) =>
+  modelLayer(options).pipe(Layer.provide(FetchHttpClient.layer))
 
 /** What will answer a model call, in the contract's words, for `/api/v1/system/status`. */
 export const aiStatusOf = (status: ModelStatus): AiStatus =>

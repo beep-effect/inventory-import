@@ -28,7 +28,7 @@ import {
 } from "@inventory/access-domain/Access.memory"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { dana, samAccount } from "./support.ts"
+import { dana, samAccount, seed } from "./support.ts"
 
 const empty = { accounts: [], memberships: [], lines: [] }
 
@@ -58,8 +58,9 @@ it.effect(
 )
 
 describe("the access twin's initial state", () => {
-  it.effect("constructs and decodes empty tables when a seed leaves them out", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "constructs and decodes empty tables when a seed leaves them out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       expect(AccessMemoryState.make({})).toEqual(empty)
       const decoded = yield* S.decodeEffect(AccessMemoryState)({})
       expect(decoded).toEqual(empty)
@@ -69,13 +70,29 @@ describe("the access twin's initial state", () => {
     })
   )
 
-  it.effect("preserves supplied accounts and memberships through constructor and decoding defaults", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "preserves supplied accounts and memberships through constructor and decoding defaults",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const emailKey = EmailToFind.make("sam@example.test")
       const account = MemoryAccount.make({ ...samAccount, emailKey })
       expect(AccessMemoryState.make({ accounts: [account] })).toEqual({ ...empty, accounts: [account] })
       const decoded = yield* S.decodeEffect(AccessMemoryState)({ memberships: [dana] })
       expect(decoded).toEqual({ ...empty, memberships: [dana] })
+      const accounts = yield* Effect.forEach(
+        seed.accounts,
+        (seedAccount) =>
+          Effect.map(S.decodeEffect(EmailToFind)(seedAccount.email), (key) =>
+            MemoryAccount.make({ ...seedAccount, emailKey: key })
+          ),
+        { concurrency: 1 }
+      )
+      const made = AccessMemoryState.make({ ...seed, accounts })
+      expect(made).toEqual({ ...empty, ...seed, accounts })
+      const roundTripped = yield* S.decodeEffect(AccessMemoryState)({
+        accounts: made.accounts,
+        memberships: made.memberships
+      })
+      expect(roundTripped).toEqual(made)
     })
   )
 

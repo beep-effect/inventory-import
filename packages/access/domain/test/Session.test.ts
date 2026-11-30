@@ -7,6 +7,7 @@
 import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type { NoSuchElementError } from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -20,6 +21,7 @@ import { MemoryMembership, accessMemory } from "@inventory/access-domain/Access.
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { actorOf, membersOfActor, sessionState } from "@inventory/access-domain/Session/Session.handler"
 import { MemberId, UserId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
 
 import {
   as,
@@ -58,8 +60,9 @@ const firstMembership = MemoryMembership.make({
 const orderedSeed = { ...seed, memberships: [firstMembership, dana, elena] }
 
 layer(accessMemory(seed))("the session", (it) => {
-  it.effect("nobody signed in: sign in to continue, and an answer with nothing but the features", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "nobody signed in: sign in to continue, and an answer with nothing but the features",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Member, MemberDirectory> {
       const refused = yield* O.none().pipe(actorOf, Effect.flip)
       expect(refused.reason).toBe("Sign in to continue.")
       const state = yield* sessionState({ user: O.none(), features: withOffer })
@@ -67,8 +70,9 @@ layer(accessMemory(seed))("the session", (it) => {
     })
   )
 
-  it.effect("signed up and in no organization: said so, and the answer has an email and no actor", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "signed up and in no organization: said so, and the answer has an email and no actor",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Member, MemberDirectory> {
       const sam = O.some(signedIn(samAccount))
       const refused = yield* sam.pipe(actorOf, Effect.flip)
       expect(refused.reason).toBe("You are signed in but not part of an organization yet.")
@@ -94,8 +98,9 @@ layer(accessMemory(seed))("the session", (it) => {
     })
   )
 
-  it.effect("a member reads the people of their own organization only", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a member reads the people of their own organization only",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NoSuchElementError, MemberDirectory> {
       const members = yield* membersOfActor().pipe(as(elena))
       expect(A.map(members, (member) => member.name)).toEqual(["Elena Sokolova", "Dana Whitfield"])
     })

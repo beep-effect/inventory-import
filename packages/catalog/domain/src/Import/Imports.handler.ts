@@ -20,6 +20,9 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import type { SpanAttributes } from "@beep/observability/Keys"
+import * as Span from "@beep/observability/Span"
+
 import { ConfirmRequest, SaveRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   ImportView,
@@ -200,6 +203,16 @@ type ServerReview = {
   readonly authors: Readonly<Record<string, string>>
   readonly current: Review
 }
+
+/** A review's rows by the five outcome words, as a span says them: they add up to `import.rows`. */
+const rowCounts = (counts: Review["counts"]): SpanAttributes => ({
+  "import.rows": counts.rows,
+  "import.rows.ready": counts.ready,
+  "import.rows.needs_a_decision": counts.decision,
+  "import.rows.cannot_import": counts.cannot,
+  "import.rows.left_out": counts.out,
+  "import.rows.already_there": counts.already
+})
 
 /** What a save sends: the rows it decides and clears, the revision each was made on, and the rows that waited. */
 type SaveAsked = Pick<SaveRequest, "madeOn" | "set" | "clear"> & { readonly over: Over }
@@ -589,40 +602,52 @@ export const importsEndpoints = Effect.gen(function* () {
     (actor: Member, draft: Draft, table: StagedTable, unsaved: O.Option<DecisionDelta>): Effect.Effect<ServerReview>
   } = dual(
     4,
-    Effect.fn("imports.reviewOf")(function* (
-      actor: Member,
-      draft: Draft,
-      table: StagedTable,
-      unsaved: O.Option<DecisionDelta>
-    ): Effect.fn.Return<ServerReview> {
-      const choices = yield* imports.choices(draft)
-      const held = yield* imports.decisions(draft.id, actor.organizationId)
-      const stored = O.match(unsaved, {
-        onNone: () => held,
-        onSome: (delta) => withUnsaved(held, { delta, author: actor.name, authorId: actor.id })
-      })
-      const storedItems = yield* storedFor(actor, table, choices, stored.decisions)
-      const created = yield* imports.createdRows(draft.id, actor.organizationId)
-      const createdIds = A.map(created, (row) => rowId({ rowNumber: row.rowNumber, part: O.some(row.part) }))
-      // The rows behind them, as the view has always said them: one number per row, however many items it holds.
-      const createdRows = A.dedupe(A.map(created, (item) => item.rowNumber))
-      const decisions = carryDecisions({ table, choices, decisions: stored.decisions, mode: ruleFixes, itemsOf })
-      // The stored suggestions: the review turns each into a proposal that waits, here exactly as on the screen.
-      const suggestions = yield* suggestionStore.list(draft.id, actor.organizationId)
-      return {
-        table,
-        suggestions,
-        choices,
-        storedItems,
-        createdRows,
-        createdIds,
-        decisions,
-        // What is stored, before the rules' own fixes are held back: the rows that have a decision of their own.
-        saved: stored.decisions,
-        authors: stored.authors,
-        current: review({ table, choices, decisions, storedItems, createdIds, itemsOf, suggestions })
-      }
-    })
+    // Its span says the import, its rows by outcome and the cells the rules fixed. Never a row's value.
+    Effect.fn("imports.reviewOf")(
+      function* (
+        actor: Member,
+        draft: Draft,
+        table: StagedTable,
+        unsaved: O.Option<DecisionDelta>
+      ): Effect.fn.Return<ServerReview> {
+        const choices = yield* imports.choices(draft)
+        const held = yield* imports.decisions(draft.id, actor.organizationId)
+        const stored = O.match(unsaved, {
+          onNone: () => held,
+          onSome: (delta) => withUnsaved(held, { delta, author: actor.name, authorId: actor.id })
+        })
+        const storedItems = yield* storedFor(actor, table, choices, stored.decisions)
+        const created = yield* imports.createdRows(draft.id, actor.organizationId)
+        const createdIds = A.map(created, (row) => rowId({ rowNumber: row.rowNumber, part: O.some(row.part) }))
+        // The rows behind them, as the view has always said them: one number per row, however many items it holds.
+        const createdRows = A.dedupe(A.map(created, (item) => item.rowNumber))
+        const decisions = carryDecisions({ table, choices, decisions: stored.decisions, mode: ruleFixes, itemsOf })
+        // The stored suggestions: the review turns each into a proposal that waits, here exactly as on the screen.
+        const suggestions = yield* suggestionStore.list(draft.id, actor.organizationId)
+        return {
+          table,
+          suggestions,
+          choices,
+          storedItems,
+          createdRows,
+          createdIds,
+          decisions,
+          // What is stored, before the rules' own fixes are held back: the rows that have a decision of their own.
+          saved: stored.decisions,
+          authors: stored.authors,
+          current: review({ table, choices, decisions, storedItems, createdIds, itemsOf, suggestions })
+        }
+      },
+      <E, R>(effect: Effect.Effect<ServerReview, E, R>, _actor: Member, draft: Draft) =>
+        effect.pipe(
+          Span.before({ "import.id": draft.id }),
+          Span.after((made) => ({
+            ...rowCounts(made.current.counts),
+            "import.review.fixed_cells": made.current.fixed.cells
+          })),
+          Span.outcome()
+        )
+    )
   )
 
   const viewOf = (actor: Member, draft: Draft) =>
@@ -835,81 +860,97 @@ export const importsEndpoints = Effect.gen(function* () {
     >
   } = dual(
     6,
-    Effect.fn("imports.confirmChecked")(function* (
-      actor: Member,
-      id: ImportId,
-      payload: ConfirmRequest,
-      triesLeft: number,
-      earlier: O.Option<HeldTries>,
-      tried: Ref.Ref<ReadonlyArray<ConfirmId>>
-    ): Effect.fn.Return<
-      Draft,
-      AlreadyImported | ImportNotFound | RevisionAhead | DraftMoved | AcceptsTakenBack | DraftBusy
-    > {
-      const draft = yield* find(actor, id)
-      if (!DraftStatus.is.open(draft.status)) return yield* closed(draft)
-      // A revision the draft has not reached is not taken on the client's word.
-      const madeOn = madeOnRead({ ...payload, over: {} })
-      if (latestNamed(madeOn, payload.revision) > draft.revision) return yield* ahead(draft)
-      // Somebody has changed the draft since the picture this confirm was made on: nothing is written, and the
-      // person is shown the newer picture before they confirm. The store checks the same again inside its write.
-      if (draft.revision !== payload.revision) return yield* moved(draft.revision)
-      // A decision among the ones it carries, made before a column it rests on was matched again (an accept, an undone
-      // fix, a Replace or Keep-stored, a keep-one-of-two), is about what the row no longer reads: confirming would
-      // write another thing than the screen shows. Nothing is written.
-      const {
-        notApplied: stale,
-        read,
-        held
-      } = yield* judged(actor, draft, { madeOn, set: payload.set }, earlier, noneWaited)
-      if (A.isReadonlyArrayNonEmpty(stale)) {
-        return yield* AcceptsTakenBack.make({ reason: takenBackReason(stale), accepts: stale })
-      }
-      // Decisions made a moment before the confirm, not saved yet, are the person's own: the review counts them, and
-      // the store saves them in the confirm's own write.
-      // Rows of the payload, decoded where it came in: not checked again.
-      const unsaved: DecisionDelta = DecisionDelta.make(
-        { set: payload.set, clear: payload.clear },
-        { disableChecks: true }
-      )
-      const table = yield* imports.table(draft, actor.organizationId)
-      const { current, authors } = yield* reviewOf(actor, draft, table, O.some(unsaved))
-      const plan = confirmPlan({ draft: draft.id, review: current, authors })
-      // The ids of the confirm and of each item it creates are made here, so the store only writes.
-      const confirm = yield* random.uuidV4()
-      const itemIds = yield* Effect.forEach(
-        A.filter(plannedItems(plan), PlannedRow.guards.ready),
-        () => Effect.map(random.uuidV4(), (id) => ItemId.make(id)),
-        { concurrency: 1 }
-      )
-      const audit = yield* auditLine(actor, "Imported items")
-      const confirmId = ConfirmIdSchema.make(confirm)
-      // Kept before it is sent: a write that dies leaves its line only while no confirm this request sent is stored.
-      yield* Ref.update(tried, A.append(confirmId))
-      const done = yield* imports.commit(
-        ConfirmWrite.make({
-          draft: draft.id,
-          fileName: draft.fileName,
-          confirm: confirmId,
-          plan,
-          itemIds,
-          audit,
-          expected: payload.revision,
-          unsaved,
-          read
+    // Its span says the import, the revision confirmed on and the tries left; the body adds the rows by outcome. A
+    // refusal reads `refused` with its tag (`DraftMoved`, `AlreadyImported`), and each retry is a child span.
+    Effect.fn("imports.confirmChecked")(
+      function* (
+        actor: Member,
+        id: ImportId,
+        payload: ConfirmRequest,
+        triesLeft: number,
+        earlier: O.Option<HeldTries>,
+        tried: Ref.Ref<ReadonlyArray<ConfirmId>>
+      ): Effect.fn.Return<
+        Draft,
+        AlreadyImported | ImportNotFound | RevisionAhead | DraftMoved | AcceptsTakenBack | DraftBusy
+      > {
+        const draft = yield* find(actor, id)
+        if (!DraftStatus.is.open(draft.status)) return yield* closed(draft)
+        // A revision the draft has not reached is not taken on the client's word.
+        const madeOn = madeOnRead({ ...payload, over: {} })
+        if (latestNamed(madeOn, payload.revision) > draft.revision) return yield* ahead(draft)
+        // Somebody has changed the draft since the picture this confirm was made on: nothing is written, and the
+        // person is shown the newer picture before they confirm. The store checks the same again inside its write.
+        if (draft.revision !== payload.revision) return yield* moved(draft.revision)
+        // A decision among the ones it carries, made before a column it rests on was matched again (an accept, an undone
+        // fix, a Replace or Keep-stored, a keep-one-of-two), is about what the row no longer reads: confirming would
+        // write another thing than the screen shows. Nothing is written.
+        const {
+          notApplied: stale,
+          read,
+          held
+        } = yield* judged(actor, draft, { madeOn, set: payload.set }, earlier, noneWaited)
+        if (A.isReadonlyArrayNonEmpty(stale)) {
+          return yield* AcceptsTakenBack.make({ reason: takenBackReason(stale), accepts: stale })
+        }
+        // Decisions made a moment before the confirm, not saved yet, are the person's own: the review counts them, and
+        // the store saves them in the confirm's own write.
+        // Rows of the payload, decoded where it came in: not checked again.
+        const unsaved: DecisionDelta = DecisionDelta.make(
+          { set: payload.set, clear: payload.clear },
+          { disableChecks: true }
+        )
+        const table = yield* imports.table(draft, actor.organizationId)
+        const { current, authors } = yield* reviewOf(actor, draft, table, O.some(unsaved))
+        yield* Span.note(rowCounts(current.counts))
+        const plan = confirmPlan({ draft: draft.id, review: current, authors })
+        // The ids of the confirm and of each item it creates are made here, so the store only writes.
+        const confirm = yield* random.uuidV4()
+        const itemIds = yield* Effect.forEach(
+          A.filter(plannedItems(plan), PlannedRow.guards.ready),
+          () => Effect.map(random.uuidV4(), (id) => ItemId.make(id)),
+          { concurrency: 1 }
+        )
+        const audit = yield* auditLine(actor, "Imported items")
+        const confirmId = ConfirmIdSchema.make(confirm)
+        // Kept before it is sent: a write that dies leaves its line only while no confirm this request sent is stored.
+        yield* Ref.update(tried, A.append(confirmId))
+        const done = yield* imports.commit(
+          ConfirmWrite.make({
+            draft: draft.id,
+            fileName: draft.fileName,
+            confirm: confirmId,
+            plan,
+            itemIds,
+            audit,
+            expected: payload.revision,
+            unsaved,
+            read
+          })
+        )
+        return yield* Confirmed.match(done, {
+          confirmed: () => Effect.succeed(draft),
+          closed: () => Effect.fail(closed(draft)),
+          moved: (now) => Effect.fail(moved(now.revision)),
+          // Only what the judgement read beside the import changed: the draft is still the one the screen showed.
+          itemsChanged: () =>
+            triesLeft <= 1
+              ? Effect.fail(busy({ draft: false, items: true }))
+              : confirmChecked(actor, id, payload, triesLeft - 1, held, tried)
         })
-      )
-      return yield* Confirmed.match(done, {
-        confirmed: () => Effect.succeed(draft),
-        closed: () => Effect.fail(closed(draft)),
-        moved: (now) => Effect.fail(moved(now.revision)),
-        // Only what the judgement read beside the import changed: the draft is still the one the screen showed.
-        itemsChanged: () =>
-          triesLeft <= 1
-            ? Effect.fail(busy({ draft: false, items: true }))
-            : confirmChecked(actor, id, payload, triesLeft - 1, held, tried)
-      })
-    })
+      },
+      <A, E, R>(
+        effect: Effect.Effect<A, E, R>,
+        _actor: Member,
+        id: ImportId,
+        payload: ConfirmRequest,
+        triesLeft: number
+      ) =>
+        effect.pipe(
+          Span.before({ "import.id": id, "import.revision": payload.revision, "app.retry.left": triesLeft }),
+          Span.outcome()
+        )
+    )
   )
 
   const gone = () =>

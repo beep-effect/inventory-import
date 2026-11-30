@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
+import type { TestFetch } from "./support/app.ts"
 import { browser, signInApp, signInStart } from "./support/app.ts"
 
 // Closed sign-up end to end (decision "infra I8"), through the Worker's own composition on a real D1 database: a
@@ -18,8 +19,9 @@ const person = (email: string) => ({ name: "Ada Park", email, password: "a long 
 layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" })(
   "a production build with no SIGN_UP setting",
   (it) => {
-    it.effect("refuses a sign-up, says why, makes no account, and tells the page not to offer one", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "refuses a sign-up, says why, makes no account, and tells the page not to offer one",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
         const ada = browser("10.0.1.1")
         const refused = yield* ada.send("/api/auth/sign-up/email", {
           method: "POST",
@@ -48,8 +50,9 @@ layer(
   signInApp({ ...signInStart, production: true, settings: { SIGN_UP: "Owner@Example.test, second@example.test" } }),
   { timeout: "60 seconds" }
 )("a production build whose owner named two emails", (it) => {
-  it.effect("makes the first admin of an organization from a named email, and refuses any other", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "makes the first admin of an organization from a named email, and refuses any other",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const stranger = browser("10.0.2.1")
       const refused = yield* stranger.send("/api/auth/sign-up/email", {
         method: "POST",

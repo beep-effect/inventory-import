@@ -33,6 +33,8 @@ import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import * as Domain from "@alchemy.run/domain"
 import type { ApiServer, ClientOf } from "@alchemy.run/domain/Api"
 
+import * as Span from "@beep/observability/Span"
+
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import type { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
@@ -46,8 +48,7 @@ import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
 import { HostedModels, modelsOn } from "@inventory/model-app/Models"
 import type { ModelAllowanceGatewayShape } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { ModelAllowanceGateway, usedUpSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import type { AllowanceAnswer } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
-import { taken, usedUp } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
+import { AllowanceAnswer, taken, usedUp } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
@@ -266,19 +267,33 @@ export const ModelAllowanceOverUsage = Layer.effect(
   ModelAllowanceGateway,
   Effect.gen(function* () {
     const models = yield* Models
-    const take: ModelAllowanceGatewayShape["take"] = Effect.fn("ModelAllowance.take")(function* (
-      purpose: ModelCallPurpose
-    ): Effect.fn.Return<AllowanceAnswer, never, CurrentActor | Scope.Scope> {
-      const actor = yield* CurrentActor
-      const request = yield* Effect.serviceOption(HttpServerRequest.HttpServerRequest)
-      const headers = O.match(request, { onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) })
-      const server = yield* models.usageServer
-      return yield* server.TakeCall({ organizationId: actor.organizationId, purpose }, { headers }).pipe(
-        Effect.as(taken),
-        Effect.catchTag("DayUsedUp", () => Effect.succeed(usedUp(usedUpSentence))),
-        Effect.orDie
-      )
-    }, Effect.scoped)
+    // Its span says what the call is for, and `refused` when the day's allowance is used up. `Span.outcome` goes
+    // before `Effect.scoped`, so it reads the answer.
+    const take: ModelAllowanceGatewayShape["take"] = Effect.fn("ModelAllowance.take")(
+      function* (purpose: ModelCallPurpose): Effect.fn.Return<AllowanceAnswer, never, CurrentActor | Scope.Scope> {
+        const actor = yield* CurrentActor
+        const request = yield* Effect.serviceOption(HttpServerRequest.HttpServerRequest)
+        const headers = O.match(request, { onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) })
+        const server = yield* models.usageServer
+        return yield* server.TakeCall({ organizationId: actor.organizationId, purpose }, { headers }).pipe(
+          Effect.as(taken),
+          // Said once, with what the call was for: the rules then answer in the model's place.
+          Effect.catchTag("DayUsedUp", () =>
+            Effect.as(
+              Span.line("The day's AI calls are used up", { "app.ai.purpose": purpose }),
+              usedUp(usedUpSentence)
+            )
+          ),
+          Effect.orDie
+        )
+      },
+      <E, R>(effect: Effect.Effect<AllowanceAnswer, E, R>, purpose: ModelCallPurpose) =>
+        effect.pipe(
+          Span.before({ "app.ai.purpose": purpose }),
+          Span.outcome<AllowanceAnswer>(AllowanceAnswer.guards.usedUp),
+          Effect.scoped
+        )
+    )
     return ModelAllowanceGateway.of({ take })
   })
 )

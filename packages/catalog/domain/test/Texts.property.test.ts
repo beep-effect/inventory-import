@@ -89,73 +89,81 @@ it.effect.prop(
     rows: S.Array(RowKey),
     patches: S.Array(Patch).check(S.isMaxLength(4))
   },
-  ({ columns, decision, field, hands, other, patches, rows, turn }) =>
-    Effect.gen(function* () {
-      // Columns: by heading or by hand, the same column is the same text.
-      const byHeading = fieldColumnsOf(matchesOf(columns, () => false))
-      const mixed = fieldColumnsOf(matchesOf(columns, (name) => A.contains(hands, name)))
-      const text = yield* S.encodeEffect(ColumnsText)(byHeading)
-      const mixedText = yield* S.encodeEffect(ColumnsText)(mixed)
-      expect(byHeading).toEqual(columns)
-      expect(mixedText).toBe(text)
-      // The same value built in another order of fields is the same text.
-      const { sku, ...rest } = columns
-      const backwards = yield* S.encodeEffect(ColumnsText)({ ...rest, sku })
-      expect(backwards).toBe(text)
-      // Fifteen fields fit the import's `Columns`, and read back.
-      expect(text.length).toBeLessThan(10_000)
-      expect(S.is(Columns)(text)).toBe(true)
-      const columnsBack = yield* S.decodeEffect(ColumnsText)(text)
-      expect(columnsBack).toEqual(columns)
-      // A difference in one field is another text.
-      const next = sameColumn(columns[field], other)
-        ? FieldColumn.guards.notMatched(other)
-          ? NoneOnPurpose.make({})
-          : NotMatched.make({})
-        : other
-      const changedText = yield* S.encodeEffect(ColumnsText)({ ...columns, [field]: next })
-      expect(changedText).not.toBe(text)
-      // None on purpose is not no column found, though neither reads a column.
-      const onPurpose = { ...columns, [field]: NoneOnPurpose.make({}) }
-      const notFound = { ...columns, [field]: NotMatched.make({}) }
-      const onPurposeText = yield* S.encodeEffect(ColumnsText)(onPurpose)
-      const notFoundText = yield* S.encodeEffect(ColumnsText)(notFound)
-      expect(onPurposeText).not.toBe(notFoundText)
-      expect(columnRead(onPurpose, { field, columnCount: 5 })).toEqual(O.none())
-      expect(columnRead(notFound, { field, columnCount: 5 })).toEqual(O.none())
-      // A position the file does not have is read as no column.
-      const at = { ...columns, [field]: ColumnAt.make({ index: 5 }) }
-      expect(columnRead(at, { field, columnCount: 6 })).toEqual(O.some(5))
-      expect(columnRead(at, { field, columnCount: 5 })).toEqual(O.none())
+  Effect.fnUntraced(function* ({
+    columns,
+    decision,
+    field,
+    hands,
+    other,
+    patches,
+    rows,
+    turn
+  }): Effect.fn.Return<void, S.SchemaError> {
+    // Columns: by heading or by hand, the same column is the same text.
+    const byHeading = fieldColumnsOf(matchesOf(columns, () => false))
+    const mixed = fieldColumnsOf(matchesOf(columns, (name) => A.contains(hands, name)))
+    const text = yield* S.encodeEffect(ColumnsText)(byHeading)
+    const mixedText = yield* S.encodeEffect(ColumnsText)(mixed)
+    expect(byHeading).toEqual(columns)
+    expect(mixedText).toBe(text)
+    // The same value built in another order of fields is the same text.
+    const { sku, ...rest } = columns
+    const backwards = yield* S.encodeEffect(ColumnsText)({ ...rest, sku })
+    expect(backwards).toBe(text)
+    // Fifteen fields fit the import's `Columns`, and read back.
+    expect(text.length).toBeLessThan(10_000)
+    expect(S.is(Columns)(text)).toBe(true)
+    const columnsBack = yield* S.decodeEffect(ColumnsText)(text)
+    expect(columnsBack).toEqual(columns)
+    // A difference in one field is another text.
+    const next = sameColumn(columns[field], other)
+      ? FieldColumn.guards.notMatched(other)
+        ? NoneOnPurpose.make({})
+        : NotMatched.make({})
+      : other
+    const changedText = yield* S.encodeEffect(ColumnsText)({ ...columns, [field]: next })
+    expect(changedText).not.toBe(text)
+    // None on purpose is not no column found, though neither reads a column.
+    const onPurpose = { ...columns, [field]: NoneOnPurpose.make({}) }
+    const notFound = { ...columns, [field]: NotMatched.make({}) }
+    const onPurposeText = yield* S.encodeEffect(ColumnsText)(onPurpose)
+    const notFoundText = yield* S.encodeEffect(ColumnsText)(notFound)
+    expect(onPurposeText).not.toBe(notFoundText)
+    expect(columnRead(onPurpose, { field, columnCount: 5 })).toEqual(O.none())
+    expect(columnRead(notFound, { field, columnCount: 5 })).toEqual(O.none())
+    // A position the file does not have is read as no column.
+    const at = { ...columns, [field]: ColumnAt.make({ index: 5 }) }
+    expect(columnRead(at, { field, columnCount: 6 })).toEqual(O.some(5))
+    expect(columnRead(at, { field, columnCount: 5 })).toEqual(O.none())
 
-      // Rows: 50,000 ids at their longest fit, and the same ids in another order, named twice, are the same text.
-      const inOrder = yield* S.encodeEffect(GroupRows)([rowsOf(longestIds)])
-      const turned = [...A.reverse(A.drop(longestIds, turn)), ...A.take(longestIds, turn), ...A.take(longestIds, 3)]
-      const again = yield* S.encodeEffect(GroupRows)([rowsOf(turned)])
-      expect(again).toBe(inOrder)
-      expect(S.is(Rows)(inOrder)).toBe(true)
-      const few = yield* S.encodeEffect(GroupRows)([rowsOf(rows), rowsOf(A.reverse(rows))])
-      const fewBack = yield* S.decodeEffect(GroupRows)(few)
-      expect(fewBack).toEqual([rowsOf(rows), rowsOf(rows)])
+    // Rows: 50,000 ids at their longest fit, and the same ids in another order, named twice, are the same text.
+    const inOrder = yield* S.encodeEffect(GroupRows)([rowsOf(longestIds)])
+    const turned = [...A.reverse(A.drop(longestIds, turn)), ...A.take(longestIds, turn), ...A.take(longestIds, 3)]
+    const again = yield* S.encodeEffect(GroupRows)([rowsOf(turned)])
+    expect(again).toBe(inOrder)
+    expect(S.is(Rows)(inOrder)).toBe(true)
+    const few = yield* S.encodeEffect(GroupRows)([rowsOf(rows), rowsOf(A.reverse(rows))])
+    const fewBack = yield* S.decodeEffect(GroupRows)(few)
+    expect(fewBack).toEqual([rowsOf(rows), rowsOf(rows)])
 
-      // Patch: what a group does reads back, and a text that fits is a `Patch`.
-      const patchText = yield* S.encodeEffect(GroupPatches)(patches)
-      const patchesBack = yield* S.decodeEffect(GroupPatches)(patchText)
-      expect(patchesBack).toEqual(patches)
-      expect(S.is(PatchText)(patchText)).toBe(patchText.length <= 10_000)
+    // Patch: what a group does reads back, and a text that fits is a `Patch`.
+    const patchText = yield* S.encodeEffect(GroupPatches)(patches)
+    const patchesBack = yield* S.decodeEffect(GroupPatches)(patchText)
+    expect(patchesBack).toEqual(patches)
+    expect(S.is(PatchText)(patchText)).toBe(patchText.length <= 10_000)
 
-      // Flags: two equal decisions are one text, no decision is "{}", and the text reads back.
-      const flags = yield* S.encodeEffect(FlagsText)(decision)
-      const equal = decisionOf({ ...decision, edits: R.fromEntries(A.reverse(R.toEntries(decision.edits))) })
-      expect(sameDecision(equal, decision)).toBe(true)
-      const equalFlags = yield* S.encodeEffect(FlagsText)(equal)
-      expect(equalFlags).toBe(flags)
-      expect(S.is(Flags)(flags)).toBe(true)
-      const decisionBack = yield* S.decodeEffect(FlagsText)(flags)
-      expect(sameDecision(decisionBack, decision)).toBe(true)
-      const none = yield* S.encodeEffect(FlagsText)(nothingDecided)
-      expect(none).toBe(NO_DECISION)
-    }),
+    // Flags: two equal decisions are one text, no decision is "{}", and the text reads back.
+    const flags = yield* S.encodeEffect(FlagsText)(decision)
+    const equal = decisionOf({ ...decision, edits: R.fromEntries(A.reverse(R.toEntries(decision.edits))) })
+    expect(sameDecision(equal, decision)).toBe(true)
+    const equalFlags = yield* S.encodeEffect(FlagsText)(equal)
+    expect(equalFlags).toBe(flags)
+    expect(S.is(Flags)(flags)).toBe(true)
+    const decisionBack = yield* S.decodeEffect(FlagsText)(flags)
+    expect(sameDecision(decisionBack, decision)).toBe(true)
+    const none = yield* S.encodeEffect(FlagsText)(nothingDecided)
+    expect(none).toBe(NO_DECISION)
+  }),
   { arbitrary: { runs: 40 } }
 )
 

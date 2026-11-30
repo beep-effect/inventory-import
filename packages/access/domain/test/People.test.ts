@@ -123,8 +123,17 @@ const lines = Effect.map(recentActivity(), (found) => A.map(found, (line) => `${
 
 describe("people", () => {
   layer(Layer.mergeAll(accessMemory(renamedAccount), SecureRandom.layerWebCrypto))("adding", (it) => {
-    it.effect("everyone sees the list; only an admin adds, and an add is one audit line", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "everyone sees the list; only an admin adds, and an add is one audit line",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | S.SchemaError
+        | Forbidden
+        | Cause.NoSuchElementError
+        | AddPersonProblem
+        | Result.Result<Person, AddPersonProblem>,
+        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
+      > {
         const seen = yield* listPeople().pipe(as(priya))
         expect(A.map(seen, ({ memberId, name, role }) => [memberId, name, role])).toEqual([
           [dana.member.id, "Dana Whitfield", "admin"],
@@ -261,8 +270,13 @@ describe("people", () => {
   })
 
   layer(App)("the last admin", (it) => {
-    it.effect("cannot be demoted or removed; with a second admin the first steps down", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "cannot be demoted or removed; with a second admin the first steps down",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        void | Cause.NoSuchElementError | Forbidden | LastAdmin | PersonNotFound | Person | Member,
+        MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom | AccessMemoryRef
+      > {
         const role = (role: Role) => ChangeRole.make({ role })
         const self = dana.member.id
         const refusal = LastAdmin.make({

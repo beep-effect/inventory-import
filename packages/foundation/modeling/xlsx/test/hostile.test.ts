@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
@@ -18,6 +19,7 @@ import * as Str from "effect/String"
 
 import { Xlsx } from "@beep/xlsx/Xlsx"
 import type { XlsxFatalFinding } from "@beep/xlsx/XlsxDiagnostic"
+import type { XlsxParseError } from "@beep/xlsx/XlsxError"
 import { XlsxLimits, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
 import type { XlsxRead } from "@beep/xlsx/XlsxRead"
 
@@ -56,8 +58,9 @@ const one = (xml: string): RecipeInput => ({ sheets: [{ name: "S", xml }] })
 const cell = "<c><v>1</v></c>"
 
 describe("hostile files", () => {
-  it.effect("a part that inflates from a few kilobytes past the cap on inflated bytes", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a part that inflates from a few kilobytes past the cap on inflated bytes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const bytes = yield* workbook(
         one(sheet(`<row r="1"><c r="A1" t="inlineStr"><is><t>${Str.repeat(8 * 1024 * 1024)(" ")}</t></is></c></row>`))
       )
@@ -69,16 +72,18 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("a file larger than the cap on its own bytes, before anything is inflated", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a file larger than the cap on its own bytes, before anything is inflated",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const bytes = yield* workbook(one(sheet("")))
       const finding = yield* findingOf(bytes, { maxInputBytes: ByteSize.bytes(100) })
       expect(finding).toMatchObject({ kind: "LimitExceeded", limit: "inputBytes" })
     })
   )
 
-  it.effect("one cell of 20 MiB", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "one cell of 20 MiB",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const text = Str.repeat(20 * 1024 * 1024)("x")
       const finding = yield* builtFindingOf(
         one(sheet(`<row r="1"><c r="A1" t="inlineStr"><is><t>${text}</t></is></c></row>`)),
@@ -89,8 +94,9 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("counts inline and joined shared text at the exact cell cap", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "counts inline and joined shared text at the exact cell cap",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead | XlsxParseError> {
       const options = XlsxReadOptions.make({ limits: XlsxLimits.make({ maxCellChars: 8 }) })
       const inline = (text: string) => one(sheet(`<row><c t="inlineStr"><is><t>${text}</t></is></c></row>`))
       const shared = (tail: string) => ({
@@ -109,8 +115,9 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("allows exactly the part and sheet caps and refuses one more", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "allows exactly the part and sheet caps and refuses one more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead | XlsxParseError> {
       const recipe = one(sheet(""))
       const parts = yield* partsOf(recipe)
       const bytes = yield* archive(parts)
@@ -130,8 +137,9 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("counts inflated bytes across separate parts", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "counts inflated bytes across separate parts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead | XlsxParseError> {
       const extra = Str.repeat(2048)("x")
       const parts = yield* partsOf({
         ...one(sheet("")),
@@ -157,8 +165,9 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("more rows than the cap, and a row numbered past the last a sheet has", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "more rows than the cap, and a row numbered past the last a sheet has",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const rows = Str.repeat(1001)("<row/>")
       const many = yield* builtFindingOf(one(sheet(rows)), { ...big, maxRows: 1000 })
       expect(many).toMatchObject({ kind: "LimitExceeded", limit: "rows" })
@@ -167,15 +176,17 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("a row of 16,385 cells", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a row of 16,385 cells",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const finding = yield* builtFindingOf(one(sheet(`<row r="1">${Str.repeat(16_385)(cell)}</row>`)), big)
       expect(finding).toMatchObject({ kind: "LimitExceeded", limit: "columns", path: "xl/worksheets/sheet1.xml" })
     })
   )
 
-  it.effect("accepts the caller's column cap and refuses the next column", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "accepts the caller's column cap and refuses the next column",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead | XlsxParseError> {
       const limits = { maxColumns: 2 }
       const bytes = yield* workbook(one(sheet('<row r="1"><c r="B1"><v>1</v></c></row>')))
       const found = yield* Xlsx.parse(bytes, XlsxReadOptions.make({ limits: XlsxLimits.make(limits) }))
@@ -187,8 +198,9 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("more shared text entries than the cap", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "more shared text entries than the cap",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const table = `<sst xmlns="x">${Str.repeat(11)("<si><t>a</t></si>")}</sst>`
       const finding = yield* builtFindingOf(
         { ...one(sheet("")), sharedStrings: table },
@@ -198,16 +210,18 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("XML nested deeper than any workbook is", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "XML nested deeper than any workbook is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const deep = `${Str.repeat(5000)("<a>")}${Str.repeat(5000)("</a>")}`
       const finding = yield* builtFindingOf(one(`<worksheet>${deep}</worksheet>`), big)
       expect(finding).toMatchObject({ kind: "LimitExceeded", limit: "xml", path: "xl/worksheets/sheet1.xml" })
     })
   )
 
-  it.effect("a DOCTYPE with entities, which are never expanded", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a DOCTYPE with entities, which are never expanded",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const bomb =
         '<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol"><!ENTITY lol2 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;">' +
         '<!ENTITY xxe SYSTEM "file:///etc/passwd">]>' +
@@ -217,8 +231,9 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("XML that is not well-formed, with where", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "XML that is not well-formed, with where",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const finding = yield* builtFindingOf(
         one('<worksheet><sheetData>\n<row r="1"><c></row></sheetData></worksheet>'),
         big
@@ -227,8 +242,9 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("reports empty metadata and validates trailing content after a metadata root", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports empty metadata and validates trailing content after a metadata root",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const base = one(sheet('<row r="1"><c r="A1"><v>1</v></c></row>'))
       const empty = yield* builtFindingOf({ ...base, styles: "" }, big)
       expect(empty).toMatchObject({
@@ -243,8 +259,9 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("one path twice in the archive", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "one path twice in the archive",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const parts = yield* partsOf(one(sheet('<row r="1"><c r="A1"><v>1</v></c></row>')))
       const bytes = yield* archive([
         ...parts,
@@ -258,8 +275,9 @@ describe("hostile files", () => {
   // The reader goes through the entries in order and checks each against its checksum, so a cut inside an entry
   // is a typed failure. A cut after the last entry, inside the directory that follows them, loses nothing the
   // reader uses: such a file reads, to the very values of the whole file, and never to anything else.
-  it.effect("a file cut short at every hundredth byte", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a file cut short at every hundredth byte",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead | XlsxParseError> {
       const bytes = yield* workbook(one(sheet('<row r="1"><c r="A1"><v>1</v></c></row>')))
       const whole = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -305,8 +323,12 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("checks the checksum even for a complete part the workbook does not use", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "checks the checksum even for a complete part the workbook does not use",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | XlsxRead | XlsxParseError | Cause.NoSuchElementError
+    > {
       const extra = "checksum-marker"
       const parts = yield* partsOf({
         ...one(sheet('<row r="1"><c r="A1"><v>1</v></c></row>')),
@@ -324,8 +346,9 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("an encrypted entry", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an encrypted entry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const bytes = yield* workbook(one(sheet("")))
       // Bit 0 of the general purpose flags of the first local header says the entry is encrypted.
       const marked = new Uint8Array(bytes)
@@ -337,8 +360,9 @@ describe("hostile files", () => {
     })
   )
 
-  it.effect("bytes that are no archive at all", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "bytes that are no archive at all",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, XlsxRead> {
       const finding = yield* findingOf(new TextEncoder().encode("SKU,Name\nA-1,Bolt\n"), big)
       expect(finding).toMatchObject({ kind: "NotAWorkbook", container: "notAnArchive" })
       const garbage = yield* findingOf(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4, 5, 6, 7, 8, 9]), big)

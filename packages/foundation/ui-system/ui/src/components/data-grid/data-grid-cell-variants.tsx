@@ -20,10 +20,11 @@
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+// Local change: `Effect` and `Result` carry the file actions' outcomes.
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
-// Local change: `Result`, for the same.
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
@@ -35,6 +36,8 @@ import * as React from "react"
 import type { ExternalToast } from "sonner"
 import { toast } from "sonner"
 
+// Local change: run file-cell actions on the page runtime.
+import { pageRuntime } from "@inventory/ui/PageRuntime"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
@@ -83,7 +86,7 @@ import {
   parseLocalDate,
   // Local change: `selectEditableText` is imported where upstream imported `replaceEditableText`.
   selectEditableText,
-  // Local change: `settle`, for the `try` statements upstream has here (none in this repository).
+  // Local change: adapt the upload and delete callbacks to Effects.
   settle
 } from "@inventory/ui/components/data-grid/data-grid-utils"
 // Local change: `getBadgeOverflow` where upstream called `useBadgeOverflow`, whose memo keyed on a label function made
@@ -830,7 +833,8 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     errorTimer.start(clearError, 2000)
   }
 
-  const addFiles = async (newFiles: File[]) => {
+  // Local change: keep file validation and the upload in one Effect.
+  const addFiles = Effect.fnUntraced(function* (newFiles: File[]): Effect.fn.Return<void> {
     if (readOnly || isPending || A.isReadonlyArrayEmpty(newFiles)) return
     clearError()
 
@@ -882,19 +886,17 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     const options = cell.table.options
     const uploadFiles = options.uploadFiles
     if (uploadFiles) {
-      // Local change: `settle` where upstream has a `try` statement; a refused upload says why, as upstream's did.
-      // Called on the options, as upstream called it.
-      const uploaded = await settle(
-        () =>
-          uploadFiles.call(options, {
-            files: accepted.map(({ file }) => file),
-            rowId,
-            columnId
-          }),
-        (error) =>
-          error instanceof Error
-            ? error.message
-            : `Failed to upload ${accepted.length} file${accepted.length !== 1 ? "s" : ""}`
+      // Local change: a refused upload still shows a toast and clears the progress state.
+      const uploaded = yield* Effect.result(
+        settle(
+          () =>
+            uploadFiles.call(options, {
+              files: accepted.map(({ file }) => file),
+              rowId,
+              columnId
+            }),
+          `Failed to upload ${accepted.length} file${accepted.length !== 1 ? "s" : ""}`
+        )
       )
       if (Result.isFailure(uploaded)) {
         toast.error(uploaded.failure)
@@ -911,9 +913,10 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
 
     cell.setValue([...getFilesCellValue(cell.getValue()), ...uploadedFiles.filter((file) => file.url !== undefined)])
     clearUploadingFiles()
-  }
+  })
 
-  const deleteFiles = async (fileIds: string[]) => {
+  // Local change: keep the delete and its pending state in one Effect.
+  const deleteFiles = Effect.fnUntraced(function* (fileIds: string[]): Effect.fn.Return<void> {
     if (readOnly || isPending) return
     clearError()
 
@@ -929,21 +932,17 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     const options = cell.table.options
     const deleteFiles = options.deleteFiles
     if (deleteFiles) {
-      // Local change: `settle` where upstream has a `try` statement; a refused delete says why, as upstream's did.
-      // Called on the options, as upstream called it.
-      const deleted = await settle(
-        () =>
-          deleteFiles.call(options, {
-            fileIds: idListToDelete,
-            rowId,
-            columnId
-          }),
-        (error) =>
-          error instanceof Error
-            ? error.message
-            : filesToDelete.length === 1
-              ? `Failed to delete ${filesToDelete[0]?.name}`
-              : "Failed to delete files"
+      // Local change: a refused delete still shows a toast and clears the pending state.
+      const deleted = yield* Effect.result(
+        settle(
+          () =>
+            deleteFiles.call(options, {
+              fileIds: idListToDelete,
+              rowId,
+              columnId
+            }),
+          filesToDelete.length === 1 ? `Failed to delete ${filesToDelete[0]?.name}` : "Failed to delete files"
+        )
       )
       if (Result.isFailure(deleted)) {
         toast.error(deleted.failure)
@@ -954,13 +953,15 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
 
     cell.setValue(getFilesCellValue(cell.getValue()).filter((file) => !HashSet.has(idsToDelete, file.id)))
     setDeletingIds(HashSet.empty())
-  }
+  })
 
   const containerRef = React.useRef<HTMLDivElement>(null)
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const dropzoneRef = React.useRef<HTMLDivElement>(null)
 
-  const onDropFiles = (droppedFiles: File[]) => void addFiles(droppedFiles)
+  const onDropFiles = (droppedFiles: File[]) => {
+    pageRuntime().runFork(addFiles(droppedFiles))
+  }
 
   const { isDragActive: isDraggingOver, dropTargetProps: cellDropProps } = useFileDropTarget(onDropFiles)
   const { isDragActive: isDragging, dropTargetProps: dropzoneDropProps } = useFileDropTarget(onDropFiles)
@@ -978,7 +979,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
 
   const onFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = Array.from(event.target.files ?? [])
-    void addFiles(selectedFiles)
+    pageRuntime().runFork(addFiles(selectedFiles))
     event.target.value = ""
   }
 
@@ -1094,7 +1095,9 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
                     type="button"
                     variant="ghost"
                     className="h-6 text-xs text-muted-foreground"
-                    onClick={() => void deleteFiles(cellValue.map((file) => file.id))}
+                    onClick={() => {
+                      pageRuntime().runFork(deleteFiles(cellValue.map((file) => file.id)))
+                    }}
                     disabled={isPending}
                   >
                     Clear all
@@ -1130,7 +1133,9 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
                           variant="ghost"
                           size="icon"
                           className="size-5 rounded-sm"
-                          onClick={() => void deleteFiles([file.id])}
+                          onClick={() => {
+                            pageRuntime().runFork(deleteFiles([file.id]))
+                          }}
                           disabled={isPending}
                         >
                           <X className="size-3" />
