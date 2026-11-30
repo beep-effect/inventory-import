@@ -17,6 +17,7 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NotPermitted, requireOwnedImport } from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
 import * as ItemsWritten from "../events/ItemsWritten.event.ts"
+import { ItemWriteTotals } from "../values/ItemWriteTotals.value.ts"
 
 /** Report completion for the plan staged under the confirm's command id. */
 export class Command extends Domain.Command(
@@ -25,7 +26,8 @@ export class Command extends Domain.Command(
     middleware: [Session],
     input: {
       importId: ImportKey,
-      plan: S.String.annotateKey({ description: "The command id under which the confirm plan was staged" })
+      plan: S.String.annotateKey({ description: "The command id under which the confirm plan was staged" }),
+      ...ItemWriteTotals.fields
     },
     events: [ItemsWritten.Event],
     rejects: [NotPermitted, ImportNotFound]
@@ -35,7 +37,7 @@ export class Command extends Domain.Command(
 
 /** `MarkItemsWritten` on the wire. */
 export declare namespace Command {
-  export interface Encoded {
+  export interface Encoded extends ItemWriteTotals.Encoded {
     readonly _tag: "MarkItemsWritten"
     readonly importId: ImportKey.Encoded
     readonly plan: string
@@ -59,6 +61,17 @@ export const decide: {
     if (!ImportState.guards.Imported(s) && !ImportState.guards.Open(s)) return []
     if (O.isNone(s.confirmedPlan) || s.confirmedPlan.value !== cmd.plan) return []
     if (s.writtenAt === s.confirmedAt) return []
-    return [ItemsWritten.Event.make({ plan: cmd.plan })]
+    const plannedCreates = ImportState.guards.Imported(s) ? s.created : s.pendingCreates
+    const plannedUpdates = ImportState.guards.Imported(s) ? s.updated : s.pendingUpdates
+    if (cmd.created > plannedCreates || cmd.updated > plannedUpdates) return []
+    if (plannedCreates - cmd.created > s.inForce || plannedUpdates - cmd.updated > s.replaced) return []
+    return [
+      ItemsWritten.Event.make({
+        plan: cmd.plan,
+        created: cmd.created,
+        updated: cmd.updated,
+        skipped: cmd.skipped
+      })
+    ]
   })
 )

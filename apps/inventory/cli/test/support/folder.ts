@@ -1,24 +1,27 @@
 /**
- * A command run on a small app folder written to a real temporary folder: the files a test names, the App service
- * pointed at that folder, and a console that keeps what was printed. Every case builds its own folder, and it is
- * removed when the case ends.
+ * A command line of the app's CLI run on a small app folder written to a real temporary folder: the files a test
+ * names, the App service pointed at that folder with the tools a test stands in for, the environment the test gives
+ * (and nothing of the process's own), and a console that keeps what was printed. Every case builds its own folder,
+ * and it is removed when the case's scope closes.
  *
  * @packageDocumentation
  */
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import type * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
-import type * as Stdio from "effect/Stdio"
-import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Command from "effect/cli/Command"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import type { AppShape } from "../../src/App.service.ts"
 import { App } from "../../src/App.service.ts"
 
 /** File contents by path from the app's folder. */
@@ -29,6 +32,11 @@ export interface Ran<A, E> {
   readonly out: ReadonlyArray<string>
   readonly err: ReadonlyArray<string>
   readonly result: Result.Result<A, E>
+}
+
+/** What a command line run in a folder gave, and where the folder was (it is removed once the run ends). */
+export interface RanIn<E> extends Ran<void, E> {
+  readonly root: string
 }
 
 /** Gives `effect` what `layer` makes, built for this run and let go when it ends. */
@@ -66,24 +74,51 @@ export const printed = Effect.gen(function* () {
 })
 
 /**
- * Runs `command` with the App service on a temporary folder that holds `tree`, and gives back what it printed and how
- * it ended.
+ * The app's command line for one group, as `bin.main.ts` runs it (`inventory <group> <command>`), its version aside.
+ *
+ * @example
+ * const build = cliOf(buildCommand)
+ * build(["build", "identity"])
  */
-export const inFolder = Effect.fnUntraced(
-  function* <A, E>(input: {
-    readonly tree: Tree
-    readonly command: Effect.Effect<A, E, App | FileSystem.FileSystem>
-  }): Effect.fn.Return<
-    Ran<A, E>,
-    never,
-    ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path | Scope.Scope | Stdio.Stdio
-  > {
+export const cliOf = <const Name extends string, Input, ContextInput, E, Requires>(
+  group: Command.Command<Name, Input, ContextInput, E, Requires>
+) => Command.runWith(Command.make("inventory").pipe(Command.withSubcommands([group])), { version: "0.0.0" })
+
+/** The app on `root`, with the tools a test stands in for in place of its own. */
+const appWith = (input: { readonly root: string; readonly tools: Partial<AppShape> }) =>
+  Layer.effect(
+    App,
+    Effect.map(App, (app) => App.of({ ...app, ...input.tools }))
+  ).pipe(Layer.provide(App.inFolder(input.root)))
+
+/**
+ * Runs a command line (`run`) with the App service on a temporary folder that holds `tree`, the tools `tools` gives
+ * stood in for, and `env` as the whole environment; gives back what it printed, how it ended and where the folder was.
+ */
+export const ranIn = Effect.fnUntraced(function* <E>(input: {
+  readonly tree: Tree
+  readonly run: Effect.Effect<void, E, App | NodeServices.NodeServices>
+  readonly tools?: (root: string) => Effect.Effect<Partial<AppShape>, never, FileSystem.FileSystem | Path.Path>
+  readonly env?: Readonly<Record<string, string>>
+}): Effect.fn.Return<RanIn<E>, never, Scope.Scope> {
+  // Fresh, so each run has a console of its own, also when a case runs several.
+  const context = yield* Layer.build(Layer.merge(NodeServices.layer, TestConsole.layer).pipe(Layer.fresh))
+  return yield* Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-cli-" }).pipe(Effect.orDie)
     yield* planted({ root, tree: input.tree })
-    const result = yield* Effect.result(input.command.pipe(built(App.inFolder(root))))
+    const tools = yield* O.match(O.fromUndefinedOr(input.tools), {
+      onNone: () => Effect.succeed({}),
+      onSome: (made) => made(root)
+    })
+    const app = yield* Layer.build(appWith({ root, tools }).pipe(Layer.fresh))
+    const env = O.getOrElse(O.fromUndefinedOr(input.env), () => ({}))
+    const result = yield* input.run.pipe(
+      Effect.provideContext(app),
+      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(env)),
+      Effect.result
+    )
     const { out, err } = yield* printed
-    return { out, err, result }
-  },
-  built(Layer.merge(NodeServices.layer, TestConsole.layer))
-)
+    return { out, err, result, root }
+  }).pipe(Effect.provideContext(context))
+}, Effect.scoped)

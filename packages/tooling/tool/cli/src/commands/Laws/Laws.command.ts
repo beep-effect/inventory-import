@@ -38,6 +38,8 @@ import {
   reportingSentence,
   runs,
   runsSentence,
+  scopes,
+  scopesSentence,
   spanKeys,
   spanKeysSentence,
   squash,
@@ -160,7 +162,7 @@ export const privatePathsCommand = Command.make("private-paths", {}, () =>
   Effect.flatMap(privatePaths(), emit(privatePathsSentence))
 ).pipe(Command.withDescription("No home path or private folder is named in any file of the scratchpad"))
 
-/** `laws scripts`: every runnable thing is a command, but in the files its ledger names. */
+/** `laws scripts`: every runnable thing is a command, but under the law's exceptions. */
 export const scriptsCommand = Command.make("scripts", {}, () =>
   Effect.flatMap(scripts(scriptsExceptions), emit(scriptsSentence(scriptsExceptions)))
 ).pipe(
@@ -171,7 +173,7 @@ export const scriptsCommand = Command.make("scripts", {}, () =>
 
 /**
  * `laws scripts-hook`: Claude Code's `PreToolUse` hook on `Write`. Reads the payload from standard input and refuses,
- * with exit 2, a file the scripts law would count as a new script file; says nothing otherwise.
+ * with exit 2, a file the scripts law would count as a script file; says nothing otherwise.
  */
 export const scriptsHookCommand = Command.make("scripts-hook", {}, () => scriptsHookMain(scriptsExceptions)).pipe(
   Command.withDescription(
@@ -433,6 +435,14 @@ export const metricsCommand = Command.make("metrics", { files }, (flags) =>
 ).pipe(Command.withDescription("No metric made outside a .metrics.ts file, and none labelled past the allowed subset"))
 
 /**
+ * `laws scopes [file...]`: a scope opened by hand (`Scope.make` of `effect/Scope`) has, in its file, the guard that
+ * closes it on every exit (goals/rich-telemetry, step 6). Given files it reads only those.
+ */
+export const scopesCommand = Command.make("scopes", { files }, (flags) =>
+  Effect.flatMap(scopes(flags.files), emit(scopesSentence))
+).pipe(Command.withDescription("No scope opened by hand without the guard that closes it on every exit"))
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -550,6 +560,7 @@ export const lawsCommand = Command.make("laws").pipe(
     loggersCommand,
     spanKeysCommand,
     metricsCommand,
+    scopesCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,

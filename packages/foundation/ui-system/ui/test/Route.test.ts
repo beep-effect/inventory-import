@@ -2,7 +2,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { afterEach, expect, it, vi } from "vitest"
 
-import { location, navigate } from "@inventory/ui/Route"
+import { leaveApp, leavingApp, location, navigate } from "@inventory/ui/Route"
 
 import { HistoryWindow } from "./support/History.twin.ts"
 
@@ -36,4 +36,17 @@ it("follows push, replace, Back and Forward through the same location atom", () 
   expect(browser.location.href).toBe("https://inventory.test/import?id=abc&step=confirm")
   expect(popped).toHaveBeenCalledTimes(2)
   registry.dispose()
+})
+
+// Pinned for goals/ui-grammar: the screens that ask before the page is left listen for this event by name.
+it("sends the event inventory:leaving-app before it leaves the page", () => {
+  expect(leavingApp).toBe("inventory:leaving-app")
+  const said: Array<string> = []
+  const browser = Object.assign(new EventTarget(), {
+    location: { assign: (to: string) => said.push(`left for ${to}`) }
+  })
+  browser.addEventListener("inventory:leaving-app", (event) => said.push(event.type))
+  vi.stubGlobal("window", browser)
+  leaveApp("/sign-in")
+  expect(said).toEqual(["inventory:leaving-app", "left for /sign-in"])
 })

@@ -61,6 +61,39 @@ it.each([
   expect(registry.get(theme)).toBe(expected)
 })
 
+// Pinned for goals/ui-grammar: a moved file must keep the key and the bare words a person already has stored.
+it.each(["light", "dark", "system"] as const)("stores %s under the key theme as the bare word", (choice) => {
+  const stored: Record<string, string> = {}
+  vi.stubGlobal("window", {
+    matchMedia: () => new DeviceScheme(),
+    localStorage: {
+      getItem: (key: string) => StorageTwin.getItem(stored, key),
+      setItem: (key: string, value: string) => {
+        stored[key] = value
+      }
+    }
+  })
+  const registry = AtomRegistry.make()
+  onTestFinished(() => registry.dispose())
+  registry.set(theme, choice)
+  expect(stored).toEqual({ theme: choice })
+})
+
+it.each([
+  ["light", "light"],
+  ["dark", "dark"],
+  ["system", "system"],
+  ['"dark"', "light"],
+  ["Dark", "light"],
+  ["", "light"]
+])("reads %j stored under the key theme as %s", (word, expected) => {
+  const stored: Record<string, string> = { theme: word, "inventory:theme": "dark" }
+  vi.stubGlobal("window", { localStorage: { getItem: (key: string) => StorageTwin.getItem(stored, key) } })
+  const registry = AtomRegistry.make()
+  onTestFinished(() => registry.dispose())
+  expect(registry.get(theme)).toBe(expected)
+})
+
 it("defaults to Light when storage refuses a read and retains the choice if a write is refused", () => {
   const refused = () => Result.getOrThrow(Result.fail(new TypeError("Storage refused")))
   vi.stubGlobal("window", { localStorage: { getItem: refused, setItem: refused } })

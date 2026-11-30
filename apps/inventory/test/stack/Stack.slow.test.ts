@@ -598,12 +598,12 @@ const retryFinishedUpload = Effect.fnUntraced(function* (): Effect.fn.Return<
   const table = yield* stage(new File([clean], "finish-retry.csv"))
   const { id, chunks } = yield* beginUpload({ client, table, key: O.none() })
   yield* Effect.forEach(chunks, (_, seq) => sendChunk({ client, id, chunks, seq }), { concurrency: 1, discard: true })
-  yield* finishUpload({ client, id }).pipe(Effect.asVoid)
+  const first = yield* finishUpload({ client, id })
   const retried = yield* finishUpload({ client, id })
-  deepStrictEqual(
-    [retried.id, retried.fileName, retried.progress.rows, retried.progress.ready],
-    [id, table.fileName, 25, 25]
-  )
+  // The retry answers what the lost first answer said. How many of the 25 rows are Ready depends on what earlier
+  // tests stored for this account (the first test confirms the same items), so the counts are compared, not fixed.
+  deepStrictEqual([first.id, first.fileName, first.progress.rows], [id, table.fileName, 25])
+  deepStrictEqual([retried.id, retried.fileName, retried.progress], [first.id, first.fileName, first.progress])
   const rows = yield* client.imports.table({ params: { id } }).pipe(Effect.orDie)
   deepStrictEqual(rows.rows, table.rows)
   const uploads = yield* client.activity.recent().pipe(Effect.orDie)

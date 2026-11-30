@@ -7,7 +7,7 @@ from: goals/test-services
 
 # The client on TestClock, 2026-11-29
 
-Pull request 2's status cell in [PLAN.md](../PLAN.md) is `doing` until its pull request merges. Row by row (ids of
+Pull request 2 merged as #304. Row by row (ids of
 [research 02](../../../explorations/effect-test-services/research/02-testclock-inventory.md)):
 
 - TC-25: done. A read's start, a given answer's age and the time it was given come from the API runtime's `Clock`

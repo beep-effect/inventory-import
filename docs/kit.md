@@ -25,7 +25,7 @@ and the decisions behind them in `DECISIONS.md`.
 | A spreadsheet to edit in bulk | `DataGrid` + `useDataGrid` from the tablecn registry (TanStack Table 9, virtualised) | `packages/foundation/ui-system/ui/src/components/data-grid/` |
 | Something on its way | `PageHeaderSkeleton`, `TableSkeleton`, `TablePageSkeleton`, `ReviewSkeleton`, `UploadSkeleton`, `StepsSkeleton` in the real boxes | `@inventory/ui/Skeletons` (`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`) |
 | A failure, in words | `sayError(error)`: title, sentence and every problem; `toastError`; `answeredByLine` for which path answered | `@inventory/client/SayError`; `answeredByLine` in `packages/catalog/web/src/internal/answeredBy.ts` |
-| Every problem of a form at once | `formProblems` and `problemOf`, shown with `FieldError` under each field (the record editor reads its form with `readRecordForm` from the domain instead) | `src/web/lib/Form.rules.ts`, `packages/catalog/web/src/ItemEditor.screen.tsx` |
+| A form and its problems | `@inventory/form`: declare it through the context's `makeForms` factory and open it with the definition's `useForm` | [Forms standard](standards/forms.md), `packages/catalog/web/src/ItemEdit.form.ts` and `ItemEditor.screen.tsx` |
 | Reading and writing the API | `makeApiAtoms(tag)`: `query` (a read as an atom), `write`, `ask`, `send`; `invalidate(keys)`; `optimisticWrite`; each package's keys | `@inventory/client/Api`, `@inventory/client/OptimisticAtoms`; `packages/catalog/web/src/Catalog.data.ts`, `packages/access/web/src/Access.data.ts` |
 | Act on selected rows or cells | `ActionBar`, passed to `DataGrid` as `actionBar` | `packages/foundation/ui-system/ui/src/components/action-bar.tsx` |
 | A change before it happens | `ProposedValue`: `<del>` and `<ins>` with hidden "was" and "now" | `packages/foundation/ui-system/ui/src/ProposedValue.component.tsx` |
@@ -350,9 +350,10 @@ const save = useAtomSet(saveRecord)
   before the server answers is optimistic (`optimisticWrite` from `@inventory/client/OptimisticAtoms`); one only the
   server knows (a confirm, a take-back, adding a person by email) is `ask` and shows its progress instead. A write is
   sent again only by `send` and `write`, and only for a failure that may pass.
-- **Every problem of a form at once**: run every field's check (`readRecordForm` in `packages/catalog/contract/src/Item/Item.read.ts`, or
-  `formProblems` from `src/web/lib/Form.rules.ts`), show each under its field with `FieldError`, and send nothing while one is
-  open. In the record editor an empty Name and a price with three decimals are both named after one press.
+- **Every problem of a form at once.** Open the definition with `useForm`. Draw boxes with the bound `TextField`,
+  `LongTextField`, `ChoiceField` and `SwitchField` on `form.AppField`. Use `FormProblem` for problems of the whole form
+  and `SubmitButton` for its submit. The layer marks all invalid boxes on Save, then checks them as the person types.
+  An empty Name and a price with three decimals are both named after one press. [Forms standard](standards/forms.md)
 - **A failure in words**: `sayError(error)` gives `{ title, sentence, problems }` for any failure the browser can
   meet (a typed API error, a refused request with every field named, the network, a server error, an answer that
   could not be read, a file's problem). The screen shows those; the raw failure goes to the console once. A
@@ -447,7 +448,7 @@ bun run check
   - `components/faceted.tsx`, `components/sortable.tsx`, `components/calendar.tsx`, `components/slider.tsx`
   - batch 2, the data grid: `components/data-grid/` (the files `.oxlintrc.kit.json` names)
   - batch 3, the frame and the form pieces: `hooks/use-mobile.ts`; `components/sidebar.tsx`, `sticky-table.tsx`,
-    `form.tsx`, `field.tsx`, `toggle-group.tsx`, `input-otp.tsx`, `chart.tsx`, `carousel.tsx`
+    `field.tsx`, `toggle-group.tsx`, `input-otp.tsx`, `chart.tsx`, `carousel.tsx`
   - batch 4: `components/stepper.tsx`, `file-upload.tsx`, `tour.tsx`, `action-bar.tsx`; the kit's
     `use-ref-with-init`, `use-value-as-ref` and `use-isomorphic-layout-effect` are deleted (Benjamin, 2026-11-29)
   - every other kit file imports React's values by name (no `import * as React`), its types read through React's

@@ -72,7 +72,6 @@
         "react-day-picker": "catalog:",
         "react-dom": "catalog:",
         "react-grab": "^0.2.0",
-        "react-hook-form": "catalog:",
         "react-resizable-panels": "catalog:",
         "recharts": "catalog:",
         "sonner": "catalog:",
@@ -576,7 +575,6 @@
         "lucide-react": "catalog:",
         "radix-ui": "catalog:",
         "react-day-picker": "catalog:",
-        "react-hook-form": "catalog:",
         "react-resizable-panels": "catalog:",
         "recharts": "catalog:",
         "sonner": "catalog:",
@@ -841,7 +839,6 @@
     "react": "^19.3.1",
     "react-day-picker": "^10.0.2",
     "react-dom": "^19.3.1",
-    "react-hook-form": "^7.92.0",
     "react-resizable-panels": "^4.27.0",
     "recharts": "^3.11.3",
     "sonner": "^2.0.8",
@@ -2112,8 +2109,6 @@
     "react-dom": ["react-dom@19.3.1", "", { "dependencies": { "scheduler": "^0.28.0" }, "peerDependencies": { "react": "^19.3.1" } }, "sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ=="],
 
     "react-grab": ["react-grab@0.2.0", "", { "dependencies": { "@react-grab/cli": "0.2.0", "bippy": "^0.6.1" }, "peerDependencies": { "react": ">=17.0.0" }, "optionalPeers": ["react"], "bin": "bin/cli.js" }, "sha512-ohhsfXD4qN0j6cMQd56aaVJBPDF3kUdviF/Od1Eak/rEIXQ3svQ4gjkwTfuTZwTBnxHRL16p9JqdlVQO5nUHqA=="],
-
-    "react-hook-form": ["react-hook-form@7.92.0", "", { "peerDependencies": { "@types/react": "*", "react": "^16.8.0 || ^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-O5ILyY5fYHN7N13Pfxpe55KboyNFsJdM03BHpshQkClJd8raugiAUGY7VjifITrfhVxyx81ko25azXCoayhf1w=="],
 
     "react-is": ["react-is@19.3.1", "", {}, "sha512-RRieF6IyxQBkcK6pP8xOHprLTPW6QjRkbGdImtqNme+/hYVwCZkLQLdlZGOhUqXwkS9IEynaGvPJtv6XB/cz0Q=="],
 

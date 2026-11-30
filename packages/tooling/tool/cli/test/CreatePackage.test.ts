@@ -119,7 +119,9 @@ describe("create-package derives", () => {
   })
 
   it("the path from a package's folder to a file of the repository", () => {
-    expect(pathFrom("packages/pricing/web")("packages/ui/src/theme.css")).toBe("../../ui/src/theme.css")
+    expect(pathFrom("packages/pricing/web")("packages/foundation/ui-system/ui/src/theme.css")).toBe(
+      "../../foundation/ui-system/ui/src/theme.css"
+    )
     expect(pathFrom("apps/inventory")("packages/pricing/web")).toBe("../../packages/pricing/web")
     expect(pathFrom("apps/inventory/src/web")("packages/foundation/ui-system/charts")).toBe(
       "../../../../packages/foundation/ui-system/charts"
@@ -205,7 +207,7 @@ const tools: Tools = {
 
 const scripts = { check: "tsrs -p tsconfig.json", lint: "oxlint --quiet src", test: "vitest run" }
 
-// A root as the repository's has it, cut down to what create-package reads and edits.
+// A miniature repository with its own layout. The command preserves its existing package registrations.
 const root: Tree = {
   "package.json": json({
     name: "root",

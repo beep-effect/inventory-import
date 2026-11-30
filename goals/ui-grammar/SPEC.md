@@ -146,7 +146,6 @@ pilot tells more than a guess would.
 - Which kinds each UI layer opens. The app reads screens, components, atoms, the runtime, rules, data and one state
   file from `packages/catalog/web` today
   ([research 05](../../explorations/module-taxonomy/research/05-catalog-web-placed.md)).
-- Whether the `app` layer holds `value` and `hook`.
 - Which files may sit at the root of a package that has module folders: only those whose stem is the context's
   name, as in the domain, or others too.
 - A table of columns whose cells draw JSX (the Items, Result, People and Activity tables): the cells as named
@@ -177,6 +176,7 @@ In `explorations/module-taxonomy/decisions/`:
 - [a web state file has one shape](../../explorations/module-taxonomy/decisions/2026-11-29-a-web-state-file-has-one-shape.md)
 - [the review region's machine keeps its shape](../../explorations/module-taxonomy/decisions/2026-11-29-the-review-regions-machine-keeps-its-shape.md)
 - [the UI layers' batch of kinds](../../explorations/module-taxonomy/decisions/2026-11-29-the-ui-layers-batch-of-kinds.md)
+  and [the app layer holds value and hook](../../explorations/module-taxonomy/decisions/2026-11-30-the-app-layer-holds-value-and-hook.md)
 - [a UI shape is a file for each exported shape](../../explorations/module-taxonomy/decisions/2026-11-29-a-ui-shape-is-a-file-for-each-exported-shape.md)
 - [four smaller conventions join](../../explorations/module-taxonomy/decisions/2026-11-29-four-smaller-conventions-join-the-ui-grammar.md)
 - [the UI grammar is a goal, built pilot first](../../explorations/module-taxonomy/decisions/2026-11-29-the-ui-grammar-is-a-goal-built-pilot-first.md)
