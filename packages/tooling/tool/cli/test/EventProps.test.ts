@@ -490,18 +490,21 @@ const Ref = forwardRef<HTMLDivElement, RefProps>((props, ref) => <div ref={ref} 
 })
 
 layer(here)("the real files event-props is held to", (it) => {
-  /** The refused props of a file of the repository, as `line prop kind`. */
+  /**
+   * The refused props of a file of the repository, as `prop kind`: no line, which moves with every change to the file
+   * (the live review moved these two by one between this law's first run and its merge).
+   */
   const read = Effect.fn("read")(function* (path: string): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
     const repo = yield* Repo
     const source = yield* repo.text(repo.join(repo.root, path))
-    return atIn({ file: path, source })
+    return A.map(readEventProps({ file: path, source }).found, ({ kind, prop }) => `${prop} ${kind}`)
   })
 
   it.effect(
     "the review region's props hold the two atoms named on<X>, and nothing else",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const refusedThere = yield* read(reviewPropsSource)
-      expect(refusedThere).toEqual(["54 onState atom", "61 onAct atom"])
+      expect(refusedThere).toEqual(["onState atom", "onAct atom"])
     })
   )
 

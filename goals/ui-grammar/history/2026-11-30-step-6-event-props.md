@@ -82,7 +82,7 @@ Its first run on this branch found 2 props in 1 file, the design's census exactl
 
 | Package | Files | Props | Examples |
 | --- | --- | --- | --- |
-| `packages/review` | 1 | 2 | `src/internal/schema/props.ts:54` `onState: Atom.Writable<unknown, ReviewState>`; `src/internal/schema/props.ts:61` `onAct?: Atom.Writable<unknown, Act>` |
+| `packages/review` | 1 | 2 | `src/internal/schema/props.ts:55` `onState: Atom.Writable<unknown, ReviewState>`; `src/internal/schema/props.ts:62` `onAct?: Atom.Writable<unknown, Act>` |
 
 Every other UI package holds none, so no other package has the file. `packages/review/ledgers/event-props.json` is
 `{ "packages/review/src/internal/schema/props.ts": 2 }`, keyed by the path from the root; it only falls, compared with
@@ -114,7 +114,7 @@ The real files: `props.ts` gives exactly `54 onState atom` and `61 onAct atom`, 
 `packages/catalog/web/src/Notices/` (every file), `PageHeader.component.tsx` and `Views.component.tsx`.
 
 `bun run event-props:check` on this branch: OK, the ledger lists 1 file. With the ledger file moved away it fails
-with the two lines at `props.ts:54` and `:61`.
+with the two lines at `props.ts:54` and `:61` (`:55` and `:62` once main's live review was merged in).
 
 ## Not checked
 
