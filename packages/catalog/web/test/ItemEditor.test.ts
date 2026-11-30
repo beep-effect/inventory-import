@@ -16,6 +16,7 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -140,12 +141,12 @@ type Refusal = Forbidden | ItemChanged | HttpApiError.BadRequestProblem
 const world = Effect.fnUntraced(function* (): Effect.fn.Return<{
   readonly registry: AtomRegistry.AtomRegistry
   readonly out: () => Deferred.Deferred<StoredItem, Refusal>
-  readonly requests: Array<ItemEdit>
-  readonly server: { stored: StoredItem }
+  readonly requests: ReadonlyArray<ItemEdit>
+  readonly server: MutableRef.MutableRef<StoredItem>
 }> {
   const answers: Array<Deferred.Deferred<StoredItem, Refusal>> = []
   const requests: Array<ItemEdit> = []
-  const server = { stored: item }
+  const server = MutableRef.make(item)
   const registry = yield* registryOnTestClock({
     ...registryStart,
     endpoints: {
@@ -156,7 +157,7 @@ const world = Effect.fnUntraced(function* (): Effect.fn.Return<{
           answers.push(answer)
           return Deferred.await(answer)
         },
-        page: () => Effect.succeed(ItemPage.make({ data: [server.stored], total: 1, pageCount: 1 })),
+        page: () => Effect.succeed(ItemPage.make({ data: [MutableRef.get(server)], total: 1, pageCount: 1 })),
         facets: () => Effect.succeed(emptyFacets)
       }
     },
@@ -253,16 +254,19 @@ describe("Save, Edit again, then Save", () => {
       registry.set(itemEditForm.press, reopened)
       yield* pending
       expect(registry.get(saveOut(itemId))).toBe(true)
-      server.stored = StoredItem.make({
-        ...item,
-        name: typed.name,
-        unitCost: BigDecimal.make(22n, 2),
-        revision: 4
-      })
-      yield* Deferred.succeed(out(), server.stored)
+      MutableRef.set(
+        server,
+        StoredItem.make({
+          ...item,
+          name: typed.name,
+          unitCost: BigDecimal.make(22n, 2),
+          revision: 4
+        })
+      )
+      yield* Deferred.succeed(out(), MutableRef.get(server))
       yield* answered
       expect(registry.get(saveOut(itemId))).toBe(false)
-      expect(shown()).toEqual(O.some(server.stored))
+      expect(shown()).toEqual(server.pipe(MutableRef.get, O.some))
       expect(EditorState.guards.Closed(registry.get(itemEditor(itemId)))).toBe(true)
     })
   )
@@ -353,7 +357,7 @@ describe("a save of an item whose row has left the screen", () => {
       yield* pending
       expect(requests).toMatchObject([{ revision: 3, quantityOnHand: 500 }])
       const theirs = StoredItem.make({ ...item, quantityOnHand: 501, revision: 4 })
-      server.stored = theirs
+      MutableRef.set(server, theirs)
       yield* Deferred.fail(
         out(),
         ItemChanged.make({ reason: "Someone changed this item since you opened it.", item: theirs })
@@ -386,8 +390,11 @@ describe("a save of an item whose row has left the screen", () => {
       expect(A.last(requests)).toMatchObject({
         value: { revision: 4, name: typed.name, unitCost: BigDecimal.make(21n, 2), quantityOnHand: 501 }
       })
-      server.stored = StoredItem.make({ ...theirs, name: typed.name, unitCost: BigDecimal.make(21n, 2), revision: 5 })
-      yield* Deferred.succeed(out(), server.stored)
+      MutableRef.set(
+        server,
+        StoredItem.make({ ...theirs, name: typed.name, unitCost: BigDecimal.make(21n, 2), revision: 5 })
+      )
+      yield* Deferred.succeed(out(), MutableRef.get(server))
       yield* answered
       expect(EditorState.guards.Closed(registry.get(itemEditor(itemId)))).toBe(true)
     })
@@ -401,7 +408,8 @@ describe("an item edited again after its save has answered, before the table is 
       // The server keeps the item and refuses an edit on any revision but the stored one, as the real one does, a
       // moment after the request (an answer is never in the same tick as the press). The table's first read answers
       // at once; every read after it (the one a save asks for) answers when the test says.
-      const server = { stored: item, reads: 0 }
+      const server = MutableRef.make(item)
+      const reads = MutableRef.make(0)
       const late = Deferred.makeUnsafe<void>()
       const pageOf = (row: StoredItem) => ItemPage.make({ data: [row], total: 1, pageCount: 1 })
       const registry = yield* registryOnTestClock({
@@ -411,30 +419,31 @@ describe("an item edited again after its save has answered, before the table is 
             edit: (request: { readonly payload: ItemEdit }) =>
               answersAfter("1 millis")(
                 Effect.suspend(() =>
-                  request.payload.revision === server.stored.revision
+                  request.payload.revision === MutableRef.get(server).revision
                     ? Effect.sync(() => {
                         const { revision: _revision, ...values } = request.payload
-                        server.stored = StoredItem.make({
-                          ...server.stored,
-                          ...values,
-                          revision: server.stored.revision + 1
-                        })
-                        return server.stored
+                        MutableRef.set(
+                          server,
+                          StoredItem.make({
+                            ...MutableRef.get(server),
+                            ...values,
+                            revision: MutableRef.get(server).revision + 1
+                          })
+                        )
+                        return MutableRef.get(server)
                       })
                     : Effect.fail(
                         ItemChanged.make({
                           reason: "Someone changed this item since you opened it.",
-                          item: server.stored
+                          item: MutableRef.get(server)
                         })
                       )
                 )
               ),
-            page: () => {
-              server.reads += 1
-              return server.reads === 1
-                ? Effect.succeed(pageOf(server.stored))
-                : Deferred.await(late).pipe(Effect.map(() => pageOf(server.stored)))
-            },
+            page: () =>
+              MutableRef.incrementAndGet(reads) === 1
+                ? Effect.succeed(server.pipe(MutableRef.get, pageOf))
+                : Deferred.await(late).pipe(Effect.map(() => server.pipe(MutableRef.get, pageOf))),
             facets: () => Effect.succeed(emptyFacets)
           }
         }
@@ -489,7 +498,7 @@ describe("an item edited again after its save has answered, before the table is 
       // Nobody else touched the item: the second save is kept, on the revision the first one made.
       const refused = A.filter(A.drop(page.toasts, toastsBefore), (said) => said.title === "Changed by someone else")
       expect(refused).toEqual([])
-      expect(server.stored).toMatchObject({ name: "Hex bolt M6 × 20", revision: 5 })
+      expect(MutableRef.get(server)).toMatchObject({ name: "Hex bolt M6 × 20", revision: 5 })
 
       yield* Deferred.succeed(late, undefined)
       yield* settle

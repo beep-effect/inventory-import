@@ -273,7 +273,10 @@ export const registryOnTestClock = Effect.fnUntraced(function* (
     client: catalogClientWith(input.endpoints),
     time
   })
-  if (O.isSome(scope)) yield* Scope.addFinalizer(scope.value, dispose)
+  yield* O.match(scope, {
+    onNone: () => Effect.void,
+    onSome: (open) => Scope.addFinalizer(open, dispose)
+  })
   return registry
 })
 

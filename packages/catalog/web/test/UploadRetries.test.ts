@@ -28,8 +28,8 @@ vi.mock("sonner", () => ({ toast: vi.fn() }))
 vi.mock("../src/ReviewStep.screen.tsx", () => ({ ReviewStep: () => null }))
 
 class Reader {
-  onmessage: ((event: { readonly data: ReadMessage }) => void) | null = null
-  onerror = null
+  readonly onmessage: ((event: { readonly data: ReadMessage }) => void) | null = null
+  readonly onerror = null
 
   postMessage() {
     this.onmessage?.({
