@@ -36,8 +36,9 @@ const rows: ReadonlyArray<StagedRow> = [
 ]
 
 describe("a chunk of rows crossing from the reader to the page", () => {
-  it.effect("decodes to the same rows after the copy, when it crosses in the wire's form", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes to the same rows after the copy, when it crosses in the wire's form",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const wire = yield* S.encodeEffect(Chunk)(rows)
       const encoded = O.some(wire)
       assertSome(
@@ -49,8 +50,9 @@ describe("a chunk of rows crossing from the reader to the page", () => {
     })
   )
 
-  it.effect("is refused by the wire when the decoded rows cross as they are", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is refused by the wire when the decoded rows cross as they are",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const exit = yield* Effect.exit(S.encodeUnknownEffect(Chunk)(structuredClone(rows)))
       expect(Exit.isFailure(exit)).toBe(true)
     })
@@ -59,7 +61,7 @@ describe("a chunk of rows crossing from the reader to the page", () => {
 
 // The request crosses the other way: encoded by the page, cloned, decoded by the worker. Its sheet is written as null
 // the first time and as the sheet's name once chosen, never as an Option, which the copy would turn into a plain
-// object; and each request reads back after the copy as the one the page sent.
+// object; and each request's sheet reads back after the copy as the one the page sent.
 describe("a read request crossing from the page to the reader", () => {
   const requests = new TestSchema.Asserts(ReadRequest)
   const file = new File(["sku,name\nBLT-0042,Bolt\n"], "items.csv")
@@ -70,8 +72,9 @@ describe("a read request crossing from the page to the reader", () => {
     requests.arbitrary().verifyGeneration()
   })
 
-  it.effect("is written with a null sheet the first time, and with the sheet's name once one is chosen", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is written with a null sheet the first time, and with the sheet's name once one is chosen",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       yield* requests.encoding().succeedEffect(firstRead, { file, sheet: null })
       yield* requests.encoding().succeedEffect(chosenSheet, { file, sheet: "Stock" })
     })
@@ -80,12 +83,19 @@ describe("a read request crossing from the page to the reader", () => {
   it.effect.each([
     { read: "the first read", request: firstRead },
     { read: "a chosen sheet", request: chosenSheet }
-  ])("reads back after the copy as the request the page sent, for $read", ({ request }) =>
-    Effect.gen(function* () {
+  ])(
+    "reads back after the copy as the request the page sent, for $read",
+    Effect.fnUntraced(function* ({
+      request
+    }: {
+      readonly request: ReadRequest
+    }): Effect.fn.Return<void, S.SchemaError> {
       const wire = yield* S.encodeEffect(ReadRequest)(request)
-      const crossed = yield* S.decodeEffect(ReadRequest)(structuredClone(wire))
+      // The sheet is copied; the file is handed on as it is. Node's structured clone gives a File back as a Blob
+      // without its name, where the browser's keeps the File, so the copy of the file is the browser's to hold.
+      const crossed = yield* S.decodeEffect(ReadRequest)({ file: wire.file, sheet: structuredClone(wire.sheet) })
       deepStrictEqual(crossed.sheet, request.sheet)
-      deepStrictEqual([crossed.file.name, crossed.file.size], [request.file.name, request.file.size])
+      deepStrictEqual(crossed.file, request.file)
     })
   )
 

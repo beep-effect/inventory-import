@@ -22,8 +22,9 @@ const instants = new TestSchema.Asserts(D1Instant)
 
 describe("a moment as D1 stores it", () => {
   // The first and the last moment with a four-digit year.
-  it.effect.each(["0000-01-01T00:00:00.000Z", "9999-12-31T23:59:59.999Z"])("reads %s and binds it as itself", (text) =>
-    Effect.gen(function* () {
+  it.effect.each(["0000-01-01T00:00:00.000Z", "9999-12-31T23:59:59.999Z"])(
+    "reads %s and binds it as itself",
+    Effect.fnUntraced(function* (text: string): Effect.fn.Return<void> {
       const moment = DateTime.makeUnsafe(text)
       yield* instants.decoding().succeedEffect(text, moment)
       yield* instants.encoding().succeedEffect(moment, text)
@@ -33,13 +34,12 @@ describe("a moment as D1 stores it", () => {
   // The moment just outside each: written with a sign and six digits, which would sort before 1970.
   it.effect.each(["-000001-12-31T23:59:59.999Z", "+010000-01-01T00:00:00.000Z"])(
     "refuses to read %s, or to bind it",
-    (text) =>
-      Effect.gen(function* () {
-        const unread = yield* Effect.flip(read(text))
-        const unbound = yield* DateTime.makeUnsafe(text).pipe(bound, Effect.flip)
-        expect(S.isSchemaError(unread)).toBe(true)
-        expect(S.isSchemaError(unbound)).toBe(true)
-      })
+    Effect.fnUntraced(function* (text: string): Effect.fn.Return<void, DateTime.Utc | string> {
+      const unread = yield* Effect.flip(read(text))
+      const unbound = yield* DateTime.makeUnsafe(text).pipe(bound, Effect.flip)
+      expect(S.isSchemaError(unread)).toBe(true)
+      expect(S.isSchemaError(unbound)).toBe(true)
+    })
   )
 
   it.effect.prop(

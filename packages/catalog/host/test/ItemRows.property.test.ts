@@ -137,8 +137,9 @@ const sameItem = S.toEquivalence(ItemInsert)
 describe("an item as a confirm writes it", () => {
   it.effect("is written with every field and the key of its SKU", () => items.encoding().succeedEffect(item, written))
 
-  it.effect("reads back without its key, whatever key was written", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads back without its key, whatever key was written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const read = yield* S.decodeEffect(ItemInsert)(written)
       assertTrue(sameItem(read, item), "the written item reads back as the item")
       const readOtherKey = yield* S.decodeEffect(ItemInsert)({ ...written, skuKey: "aat 7076" })
