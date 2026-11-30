@@ -7,7 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -209,8 +209,12 @@ export interface LineGroup {
 }
 
 /** A press on every line that offers it, where more than one does. */
-const onAll = (words: string, picks: ReadonlyArray<LinePick>): ReadonlyArray<LinesAction> =>
+const onAll: {
+  (words: string): (picks: ReadonlyArray<LinePick>) => ReadonlyArray<LinesAction>
+  (picks: ReadonlyArray<LinePick>, words: string): ReadonlyArray<LinesAction>
+} = dual(2, (picks: ReadonlyArray<LinePick>, words: string): ReadonlyArray<LinesAction> =>
   picks.length > 1 ? [{ label: `${words} for all ${picks.length}`, picks }] : []
+)
 
 /**
  * The lines above the review by what they ask, each group in the file's order (row 9 before row 10). One press settles
@@ -239,10 +243,10 @@ export const lineGroups = (input: {
       )
     )
     const alls: Record<Asked, ReadonlyArray<LinesAction>> = {
-      since: [...onAll("Use mine", own), ...onAll("Keep theirs", theirs)],
-      saved: [...onAll("Use mine", own), ...onAll("Keep what is saved", theirs)],
-      tabs: canDecide ? onAll("Keep this tab's", own) : onAll("Keep what is saved", theirs),
-      refused: onAll("Dismiss", theirs)
+      since: [...onAll(own, "Use mine"), ...onAll(theirs, "Keep theirs")],
+      saved: [...onAll(own, "Use mine"), ...onAll(theirs, "Keep what is saved")],
+      tabs: canDecide ? onAll(own, "Keep this tab's") : onAll(theirs, "Keep what is saved"),
+      refused: onAll(theirs, "Dismiss")
     }
     const lines = A.map(of, ([rowId, line]) => ({ rowId, ...lineWords({ rowId, line, canDecide }) }))
     return [{ asked, lines, all: alls[asked] }]
@@ -363,7 +367,10 @@ export const takeBackWords = (taken: MatchTakeBack): string => {
 }
 
 /** True when a row's stored decision has that part again: it was decided again since the match took it back. */
-const decidedAgain = (taken: MatchTakeBack, decision: RowDecision): boolean => {
+const decidedAgain: {
+  (taken: MatchTakeBack): (decision: RowDecision) => boolean
+  (decision: RowDecision, taken: MatchTakeBack): boolean
+} = dual(2, (decision: RowDecision, taken: MatchTakeBack): boolean => {
   const again: Record<TakenBackKind, boolean> = {
     accept: A.contains(decision.accepted, taken.field),
     undo: A.contains(decision.reverted, taken.field),
@@ -371,7 +378,7 @@ const decidedAgain = (taken: MatchTakeBack, decision: RowDecision): boolean => {
     twin: hasKeep(decision)
   }
   return again[taken.kind]
-}
+})
 
 /**
  * One match's take-back as the line above the review says it, for the rows not decided again since: none once there is
@@ -387,7 +394,7 @@ export const takeBackLine = (input: {
   const { canDecide, decisions, taken } = input
   const rows = A.filter(
     taken.rows,
-    (rowId) => !O.exists(R.get(decisions, rowId), (decision) => decidedAgain(taken, decision))
+    (rowId) => !O.exists(R.get(decisions, rowId), (decision) => decidedAgain(decision, taken))
   )
   // Rows past the first ones are only counted: whether they were decided again is not known here.
   const count = taken.count - (taken.rows.length - rows.length)
