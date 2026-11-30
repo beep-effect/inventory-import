@@ -1,8 +1,4 @@
 {
-  ".github/workflows/ci.yml": 7,
-  ".github/workflows/deploy.yml": 2,
-  ".github/workflows/fallow.yml": 2,
-  ".github/workflows/proofs-nightly.yml": 5,
   "package.json": 4,
   "packages/ontology/package.json": 1,
   "packages/ontology/scripts/reason.ts": 1,

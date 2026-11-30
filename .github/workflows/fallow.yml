@@ -78,33 +78,16 @@ jobs:
           branded-token: false
       # Security candidates on the lines the pull request changed, for a person or an agent to check, in a sticky
       # comment of their own and never in the Security tab (decision 8). The Action posts no comment for `security`
-      # (its comment steps skip that command), so this step writes it. It runs when the audit failed too.
+      # (its comment steps skip that command), so this step writes it: `bun run beep ci security` renders fallow's
+      # JSON as the table, adds it to the run's summary, and edits the comment that starts with its marker or adds
+      # one. It runs when the audit failed too.
       - name: Security candidates
         if: ${{ !cancelled() && steps.profile.outputs.run != 'false' }}
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: HEAD^1
           PR: ${{ github.event.pull_request.number }}
-        run: |
-          bunx fallow security --changed-since "$BASE" --format json --quiet > "$RUNNER_TEMP/security.json" || true
-          marker='<!-- fallow-security -->'
-          jq -r --arg marker "$marker" '
-            (.security_findings // []) as $f
-            | "\($marker)\n### fallow: security candidates on changed lines\n\n"
-              + (if ($f | length) == 0 then "None."
-                 else "Candidates to verify, not vulnerabilities. Advisory; nothing here fails the run.\n\n"
-                   + "| Severity | Category | Where | Evidence |\n| --- | --- | --- | --- |\n"
-                   + ($f | map("| \(.severity) | \(.category) | `\(.path):\(.line)` | \(.evidence | gsub("\\|"; "\\\\|") | gsub("\n"; " ")) |") | join("\n"))
-                 end)
-          ' "$RUNNER_TEMP/security.json" > "$RUNNER_TEMP/security.md"
-          cat "$RUNNER_TEMP/security.md" >> "$GITHUB_STEP_SUMMARY"
-          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
-            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
-          if [ -n "$id" ]; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/security.md" > /dev/null
-          else
-            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/security.md" > /dev/null
-          fi
+        run: bun run beep ci security "$BASE" "$PR"
 
   badge:
     name: Fallow health badge
@@ -124,16 +107,14 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx fallow health --format badge --quiet > "$RUNNER_TEMP/health.svg"
       # The badge is the only file of an orphan branch that has no history worth keeping, so each push replaces it.
+      # Five git lines, kept as glue rather than a command: they only hand a file to git.
       - name: Write it to the badges branch
         run: |
-          cd "$RUNNER_TEMP"
-          git init -q -b badges badges
-          cd badges
-          cp ../health.svg health.svg
-          git add health.svg
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "chore: fallow health badge for ${GITHUB_SHA::7}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" badges
+          git init -q -b badges "$RUNNER_TEMP/badges"
+          cp "$RUNNER_TEMP/health.svg" "$RUNNER_TEMP/badges/health.svg"
+          git -C "$RUNNER_TEMP/badges" add health.svg
+          git -C "$RUNNER_TEMP/badges" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "chore: fallow health badge for ${GITHUB_SHA::7}"
+          git -C "$RUNNER_TEMP/badges" push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" badges
 
   mutation:
     name: Fallow mutation sample, ${{ matrix.package }}

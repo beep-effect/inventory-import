@@ -23,7 +23,7 @@ Step 1 is on branch `goal/commands-only`, cut from `main` at `3ce824d9`. Each la
 | 3 | The two browser journeys (`grid:keys`, `two-reviewers`); CI's job calls the command; `apps/inventory/scripts/` deleted | agent | done |
 | 4 | The five hooks as `beep hook <name>`; `.claude/settings.json` calls them; `.claude/hooks/` deleted; each hook seen refusing in a session | agent | done |
 | 5 | The ontology's `bin.main.ts` with `write` and `reason`; `packages/ontology/scripts/` deleted | agent | todo |
-| 6 | The workflows' places over the limit as `beep ci <step>` | agent | todo |
+| 6 | The workflows' places over the limit as `beep ci <step>` | agent | done |
 | 7 | Python: the patches' mutants runner, then `repin.py` (a local registry, tarballs and hashes: the largest port, proved against the present pin with `--check` and with a repin to the same commit) | agent | todo |
 | 8 | Close: ledger empty and deleted, the documents name commands, `bun run check:full`, the closing note | agent | todo |
 
@@ -239,7 +239,88 @@ every one. That costs about 160 ms of processor time a call, measured over repea
 300 ms. Wall-clock times varied too much with the machine's load to be worth a number. The four hooks after an edit
 started bun before and still do, once each.
 
+## Step 6, as built
+
+The repository's CLI has a `ci` group (`packages/tooling/tool/cli/src/commands/Ci/`): the schemas
+(`Ci.schema.ts`), the pure decisions (`Ci.rules.ts`), two services (`Runner`, which appends to `GITHUB_OUTPUT`,
+`GITHUB_ENV` and `GITHUB_STEP_SUMMARY` or prints the lines on standard output where one is unset; `CiGitHub`, the six
+`gh` calls the steps make), the programs (`Ci.task.ts`) and the commands (`Ci.command.ts`), registered in
+`Root.command.ts`. `gh` itself is started by `src/Gh.task.ts`, which `pr`'s GitHub service now uses too: fallow's
+audit found the two copies. Each of the 16 places is now one line, `run: bun run beep ci <step> ...`, with the `env:` it had:
+
+- **`ci ledger-base`** (ci.yml, `rest`): the base the bans' ledgers are compared with on a push. The step moved
+  from before the setup to after `bun install`, since it needs bun; its output is still read only by "The bans'
+  ledgers against the last passing push".
+- **`ci shared-cache`** (ci.yml, `rest`, `web`, `slow`, `model`): the four lines of turbo's shared cache, or the
+  sentence that there is none.
+- **`ci robot-pin`** (ci.yml, `reason`): reads `robot.lock.json` with a schema of its own (not `@inventory/ontology`'s)
+  and keeps the `^[A-Za-z0-9.]+$` check on `release`, `sha256` and `javaMajor`.
+- **`ci main-head <commit>`** (deploy.yml, `staging`) and **`ci release-head <branch> <tag> <commit>`**
+  (`production`): the two deploy guards. Node, bun and the install now come first in both jobs and always run, a
+  comment in the workflow says what that costs: an install on a run that deploys nothing.
+- **`ci security <base> [<pr>]`** (fallow.yml, `audit`): fallow's JSON rendered by `securityMarkdown`, a pure rule
+  that ports the jq program, then the summary and the sticky comment (edited when one starts with the marker, else
+  added).
+- **`ci nightly-failed <sentence>`** (proofs-nightly.yml, five jobs): replaces `actions/github-script`. It goes
+  through `gh api` with `GH_TOKEN: ${{ github.token }}`, builds the run's address from `GITHUB_SERVER_URL`,
+  `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, and keeps each job's sentence word for word. The two sentences that
+  hold ": " are a one-line `run: |` block, since YAML does not take them as a plain value.
+
+**The badge stays glue.** fallow.yml's "Write it to the badges branch" is five lines of git (`git init`, `cp`, and
+three `git -C "$RUNNER_TEMP/badges"` lines, the commit on one), which the law allows: a command would only wrap five
+calls to git and hand them a token.
+
+The ledger loses its four workflow lines (ci.yml 7, deploy.yml 2, fallow.yml 2, proofs-nightly.yml 5): it holds 10
+places in 7 files. `test/Ci.test.ts` runs every command against stand-ins for GitHub and real temporary git
+repositories (the ledger base with an ancestor, a candidate off HEAD's history so its merge base is taken, no
+candidate holding the ledgers, and main's `BEFORE` as the second candidate; the two deploy guards on the cases
+`DeployWorkflow.test.ts` ran the shell on, which that file no longer runs); `test/Ci.property.test.ts` generates
+from each schema and holds the ledger base's rule.
+
+**Old against new.** Each shell step ran under `bash -e` and each command ran on the same tree, with the same
+variables and fake runner files; stdout, stderr, the exit code and what each wrote to `GITHUB_OUTPUT` and
+`GITHUB_ENV` were compared.
+
+| Command | Cases | Result |
+| --- | --- | --- |
+| `shared-cache` | all set; `TEAM` empty; `TOKEN` unset | equal |
+| `robot-pin` | the real pin | equal |
+| `robot-pin` | a sha with a space; a release `../x` | exit 1 both; node printed a stack, the command one sentence |
+| `robot-pin` | `sha256` missing | differs: node wrote `sha256=undefined` and passed, the command exits 1 with "no plain sha256" |
+| `main-head` | at main; moved on; a decoy branch, both ways; origin unreachable; no main on origin | equal |
+| `release-head` | still the head; no such tag; no such branch; replaced; later; tag moved; decoy branch; decoy tag; later with decoys; decoy tag at the head; unreachable | equal |
+| `ledger-base` | ancestor; merge base; no candidate; main's `BEFORE` second; a release branch; no passing run; not fetched, and all zeros | equal |
+| `ledger-base` | `gh` fails; `gh` absent | stdout, output and exit equal; stderr worded otherwise (the command names the step and gh's exit) |
+| `security` (the rule) | no findings; a pipe, a newline, `\r` and a backslash before a pipe in evidence; the key missing; `null`; real fallow output (14 findings, 4,086 bytes) | equal byte for byte with jq |
+| `security` (the command) | real `fallow security` since `HEAD~40` | the summary equal byte for byte with jq's |
+
+What differs from the shell:
+
+- `bun run beep` prints `$ bun run …bin.main.ts -- ci <step>` on standard error before each command: one line more
+  in the log.
+- On a workstation, with `GITHUB_ENV` unset, the shared cache's token prints as `<redacted>`.
+- `security`: output from fallow that is not its JSON (or no output) fails the step with a sentence; jq printed
+  nothing for an empty report, and the shell then wrote an empty summary and comment.
+- `security` lists the comments with `gh api --paginate --slurp` (gh 2.48 or later) and sends each body as a JSON
+  document on standard input, where the shell used `-F body=@file`.
+- `robot-pin`: a value that is neither a string nor a number fails the decode, where node stringified it.
+- `nightly-failed` needs bun and `bun install`, which every nightly job has before its work; `github-script` did not.
+  A job whose install failed can no longer open the issue.
+- The deploy jobs install before the guard, so a run that deploys nothing, or a production run the guard refuses,
+  spends an install with the job's secrets in its environment, as the deploy steps after it always did.
+
 ## What was not checked
+
+- Step 6: nothing ran on a GitHub runner. The commands were run on this workstation against fake runner files,
+  temporary git repositories and stand-ins for `gh`; no real GitHub API write was made (the comment, the issue).
+- Step 6: deploy.yml's staging and production jobs and proofs-nightly.yml cannot be run from here; their steps are
+  held by `DeployWorkflow.test.ts` (as text) and `Ci.test.ts` (run), not by a run.
+- Step 6: `gh api --paginate --slurp` on a pull request with more than one page of comments, and the runner's `gh`
+  version, were not checked.
+- Step 6: the badge's push was not run. Its first four lines were, in a scratch folder: one commit on `badges`,
+  holding `health.svg` alone, by `github-actions[bot]`, with the message's seven-character sha.
+- Step 6: how long the install now costs the staging and production jobs on a run that deploys nothing was not
+  measured.
 
 - Step 4: no hook was seen firing in a live Claude Code session: a session reads `.claude/settings.json` of the
   checkout it started in, and none was started in this branch's. Each was fed payloads by hand.
