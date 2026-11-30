@@ -28,6 +28,7 @@ import type { TakeBackWrite } from "@inventory/catalog-domain/Import/values/Take
 import type { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import { nothingInForce, tookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import { lineOf } from "./auditLine.ts"
@@ -301,11 +302,11 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
       return TakeBackState.make({
         confirms: A.map(confirms, (row) => row.id),
         removable: yield* O.match(A.head(removable), {
-          onNone: () => Effect.die("removable count returned no row"),
+          onNone: () => Effect.die(Invariant.make({ message: "removable count returned no row" })),
           onSome: (row) => Effect.succeed(row.n)
         }),
         restorable: yield* O.match(A.head(restorable), {
-          onNone: () => Effect.die("restorable count returned no row"),
+          onNone: () => Effect.die(Invariant.make({ message: "restorable count returned no row" })),
           onSome: (row) => Effect.succeed(row.n)
         }),
         changed: named(changed),

@@ -19,7 +19,7 @@ root=$(git -C "$(dirname "$file")" rev-parse --show-toplevel 2>/dev/null) || exi
 PATH="$HOME/.local/share/mise/shims:$PATH"
 command -v bun >/dev/null 2>&1 || exit 0
 said=""
-for law in empty-checks module-headers native-arrays collections squash cause-string swallow; do
+for law in empty-checks module-headers native-arrays collections squash cause-string swallow reporting die; do
   # A checkout cut before a law came in does not have it: skip it there, as a checkout without the laws says nothing.
   grep -q "Command.make(\"$law\"" "$root/packages/tooling/tool/cli/src/commands/Laws/Laws.command.ts" 2>/dev/null || continue
   out=$(cd "$root" && bun packages/tooling/tool/cli/src/bin.main.ts laws "$law" "$file" 2>&1) || said="$said$out

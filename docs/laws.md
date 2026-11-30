@@ -128,9 +128,12 @@ profile, its copied tests included, with no override.
   turns an interrupt into an error and drops a defect beside a failure (`squash:check`); and a cause is made text by
   `Formatter.format` of `effect/Formatter`, never by `String(cause)` or `${cause}` (`cause-string:check`); and a failure
   dropped on purpose names its log level, `Effect.ignore({ log: "Warn", message })`, never a bare `Effect.ignore`,
-  `Effect.ignoreCause` or a promise's `.catch(() => {})` (`swallow:check`). None has a
-  ledger or an exception, and none reads a test. Given files (`bun run beep laws squash <file>…`), each reads only
-  those, and in a Claude Code session both read each file as it is edited (`.claude/hooks/idioms.sh`).
+  `Effect.ignoreCause` or a promise's `.catch(() => {})` (`swallow:check`); and every error class with a 4xx
+  `httpApiStatus` declares `[ErrorReporter.severity]`, Warn for a 409 and a 429 and Info for the rest, so a refusal
+  is one line at that level with no stack (`reporting:check`); and `Effect.die` takes an `Invariant`
+  (`@inventory/kernel/Invariant`) or another tagged error, never a string or a template (`die:check`). None has a
+  ledger or an exception, and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
+  each reads only those, and in a Claude Code session each reads each file as it is edited (`.claude/hooks/idioms.sh`).
 - **Time in a test is `TestClock`'s** (Benjamin, 2026-11-29; `docs/standards/engineering.md`, "Tests",
   goals/test-services): no test waits in real time, through `Effect.sleep` or a call of `setTimeout` (bare or through
   `globalThis`, `window` or `self`), and no source reads the wall clock through `DateTime.nowUnsafe`, which `TestClock`

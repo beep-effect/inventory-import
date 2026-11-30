@@ -32,6 +32,7 @@ import * as Str from "effect/String"
 import { ClassTerm, IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
+import { Invariant } from "@inventory/kernel/Invariant"
 import { vocabulary as kernelVocabulary } from "@inventory/kernel/Terms"
 
 import unescaped from "../fixtures/negative/gate2-unescaped.ttl?raw"
@@ -169,7 +170,7 @@ describe("gate 2, re-parse", () => {
       const context = yield* threadContext
       const definition = 'A "human" being, \\ written on\ntwo lines\twith a tab\rand a return.'
       const person = yield* O.match(R.get(context.vocabulary.classes, "Person"), {
-        onNone: () => Effect.die("the vocabulary has no Person"),
+        onNone: () => Effect.die(Invariant.make({ message: "the vocabulary has no Person" })),
         onSome: Effect.succeed
       })
       const variant = Vocabulary.make({
