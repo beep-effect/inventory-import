@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemForm } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import { ItemFormReading, readItemForm } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 const form: ItemForm = {
   name: "Steel Coil",
@@ -56,7 +57,8 @@ describe("the edit form", () => {
   it.effect("reads nothing the edit's own schema then refuses", () =>
     Effect.gen(function* () {
       const read = readItemForm({ form: { ...form, description: Str.repeat(maxDescriptionLength)("x") }, revision: 1 })
-      if (!ItemFormReading.$is("Edit")(read)) return yield* Effect.die("the form at its limits should read")
+      if (!ItemFormReading.$is("Edit")(read))
+        return yield* Effect.die(Invariant.make({ message: "the form at its limits should read" }))
       // What the browser's client does before sending: encode the edit through the contract.
       const sent = yield* S.encodeEffect(ItemEdit)(read.edit)
       expect(sent.name).toBe("Steel Coil")

@@ -221,7 +221,10 @@ export declare namespace ModelInputsFinding {
 const turboDefault = "$TURBO_DEFAULT$"
 
 /** A count and its noun, one or many. */
-const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
+const plural: {
+  (one: string, many: string): (count: number) => string
+  (count: number, one: string, many: string): string
+} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
 
 /**
  * The line each finding prints.
@@ -337,7 +340,10 @@ interface Reading {
  * What the inputs make of a file, given it from the package and from the root. `$TURBO_DEFAULT$` is every file inside
  * the package, as turbo reads only the package's own files for it: never one reached through `../`.
  */
-const readingOf = (inputs: ReadonlyArray<string>, fromPackage: string, fromRoot: string): Reading => {
+const readingOf: {
+  (fromPackage: string, fromRoot: string): (inputs: ReadonlyArray<string>) => Reading
+  (inputs: ReadonlyArray<string>, fromPackage: string, fromRoot: string): Reading
+} = dual(3, (inputs: ReadonlyArray<string>, fromPackage: string, fromRoot: string): Reading => {
   const fits = (glob: string): boolean =>
     glob === turboDefault
       ? !Str.startsWith("../")(fromPackage)
@@ -351,13 +357,16 @@ const readingOf = (inputs: ReadonlyArray<string>, fromPackage: string, fromRoot:
     ),
     takenBy: A.findFirst(inputs, (glob) => Str.startsWith("!")(glob) && fits(Str.slice(1)(glob)))
   }
-}
+})
 
 /** Whether the inputs read a file: a glob reads it and no `!` glob takes it out. */
 const reads = (reading: Reading): boolean => reading.kept && O.isNone(reading.takenBy)
 
 /** The input that reads a file and every file of its kind: its ending under its top folder, or the file itself. */
-const globFor = (fromPackage: string, fromRoot: string): string => {
+const globFor: {
+  (fromRoot: string): (fromPackage: string) => string
+  (fromPackage: string, fromRoot: string): string
+} = dual(2, (fromPackage: string, fromRoot: string): string => {
   if (Str.startsWith("../")(fromPackage)) return `$TURBO_ROOT$/${fromRoot}`
   const segments = Str.split("/")(fromPackage)
   return O.match(
@@ -367,7 +376,7 @@ const globFor = (fromPackage: string, fromRoot: string): string => {
       onSome: (found) => `${A.headNonEmpty(segments)}/**/*.${A.join(A.drop(found, 1), ".")}`
     }
   )
-}
+})
 
 /** The two kinds of walk: from the whole model, or from the blocks a proof runs. */
 type Side = "model" | "proof"

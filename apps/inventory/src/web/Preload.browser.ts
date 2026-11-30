@@ -10,16 +10,19 @@
 import * as O from "effect/Option"
 import * as UrlParams from "effect/http/UrlParams"
 
+import type { ChunkLoad } from "@inventory/client/Chunk"
+import { prefetchChunk } from "@inventory/client/Chunk"
 import { early } from "@inventory/client/Early"
 
 import { apiPrefix } from "../api/v1/Version.data.ts"
 
 /** The workspace's chunk: the shell's sidebar, the API client and every page's way in. */
-export const workspace = () => import("./Workspace.component.tsx")
+export const workspace: ChunkLoad<typeof import("./Workspace.component.tsx")> = () =>
+  import("./Workspace.component.tsx")
 
 // The code of the page the address names, for the moment the workspace asks for it. Asked for with the workspace's
 // chunk, so the two arrive together instead of one after the other.
-const pageCode = (path: string, step: O.Option<string>): ReadonlyArray<() => Promise<unknown>> =>
+const pageCode = (path: string, step: O.Option<string>): ReadonlyArray<ChunkLoad<unknown>> =>
   path === "/items"
     ? [() => import("@inventory/catalog-web/ItemsPage")]
     : path === "/activity"
@@ -37,14 +40,14 @@ let preloaded = false
 export const preload = () => {
   if (preloaded) return
   preloaded = true
-  void workspace()
+  prefetchChunk(workspace)
   const params = UrlParams.fromInput(new URLSearchParams(window.location.search))
   const opened = UrlParams.getFirst(params, "import")
   for (const load of pageCode(
     window.location.pathname,
     O.flatMap(opened, () => UrlParams.getFirst(params, "step"))
   ))
-    void load()
+    prefetchChunk(load)
   // The import page's and the breadcrumb's atoms (`importViewShown`, `importTable`) take these answers on their first
   // request (`takeEarly`): asked for now, they are on their way before the page's code has loaded. Nothing else asks.
   O.map(

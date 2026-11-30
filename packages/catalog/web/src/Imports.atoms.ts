@@ -26,6 +26,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 import { apiRuntime, invalidate, perKey } from "@inventory/client/Api"
+import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
 import { navigate } from "@inventory/ui/Route"
 
@@ -34,7 +35,10 @@ import type { CatalogClient, Client } from "./Catalog.runtime.ts"
 import { catalogApi } from "./Catalog.runtime.ts"
 import { forgetDraft, removedHere } from "./Draft.atoms.ts"
 
-type ImportEndpointError<K extends keyof Client["imports"]> = Effect.Error<ReturnType<Client["imports"][K]>>
+/** What an import's request can fail with: the endpoint's refusals, and a write not sent after a switch of organization. */
+type ImportEndpointError<K extends keyof Client["imports"]> =
+  | Effect.Error<ReturnType<Client["imports"][K]>>
+  | NotSentElsewhere
 
 /**
  * One import as the server has it now: status, decisions, what is already stored, the result once confirmed. Asked

@@ -20,6 +20,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -138,15 +139,25 @@ const services: Readonly<Record<string, BlockKind>> = {
 
 const domain = "@alchemy.run/domain"
 
-const nameOf = (node: Node, key: string): O.Option<string> =>
+const nameOf: {
+  (key: string): (node: Node) => O.Option<string>
+  (node: Node, key: string): O.Option<string>
+} = dual(2, (node: Node, key: string): O.Option<string> =>
   O.flatMap(child(node, key), (found) => O.liftPredicate(found["name"], P.isString))
-const stringOf = (node: Node, key: string): O.Option<string> =>
+)
+const stringOf: {
+  (key: string): (node: Node) => O.Option<string>
+  (node: Node, key: string): O.Option<string>
+} = dual(2, (node: Node, key: string): O.Option<string> =>
   O.flatMap(child(node, key), (found) => O.liftPredicate(found["value"], P.isString))
+)
 const specifiersOf = (node: Node): ReadonlyArray<Node> =>
   A.filter(A.isArray(node["specifiers"]) ? node["specifiers"] : [], isNode)
 const typeOnly = (node: Node): boolean => node["importKind"] === "type"
-const nodesOf = (node: Node, key: string): ReadonlyArray<Node> =>
-  A.filter(A.isArray(node[key]) ? node[key] : [], isNode)
+const nodesOf: {
+  (key: string): (node: Node) => ReadonlyArray<Node>
+  (node: Node, key: string): ReadonlyArray<Node>
+} = dual(2, (node: Node, key: string): ReadonlyArray<Node> => A.filter(A.isArray(node[key]) ? node[key] : [], isNode))
 
 /** Nodes that only wrap the expression inside them, under `expression`: it is what they are. */
 const wrappers = [
@@ -290,7 +301,10 @@ const identifierOf = (node: Node): O.Option<string> =>
   )
 
 /** The kind a call makes, when its callee, unwrapped, is one of the file's makers. */
-const kindOfCall = (call: Node, bindings: Bindings): O.Option<BlockKind> =>
+const kindOfCall: {
+  (bindings: Bindings): (call: Node) => O.Option<BlockKind>
+  (call: Node, bindings: Bindings): O.Option<BlockKind>
+} = dual(2, (call: Node, bindings: Bindings): O.Option<BlockKind> =>
   O.flatMap(O.map(child(call, "callee"), unwrapped), (callee) =>
     callee.type === "Identifier"
       ? O.flatMap(identifierOf(callee), (name) => R.get(bindings.names, name))
@@ -302,6 +316,7 @@ const kindOfCall = (call: Node, bindings: Bindings): O.Option<BlockKind> =>
           )
         : O.none()
   )
+)
 
 /** A call's first argument when it is a string written out: the name a block gives itself (`Domain.View("Inline")`). */
 const firstText = (call: Node): O.Option<string> =>
@@ -335,8 +350,10 @@ const holdsNoCode = (statement: Node): boolean =>
     }))
 
 /** A name as an import or an export writes it: an identifier, or a string (`export { a as "b" }`). */
-const writtenName = (node: Node, key: string): O.Option<string> =>
-  O.orElse(nameOf(node, key), () => stringOf(node, key))
+const writtenName: {
+  (key: string): (node: Node) => O.Option<string>
+  (node: Node, key: string): O.Option<string>
+} = dual(2, (node: Node, key: string): O.Option<string> => O.orElse(nameOf(node, key), () => stringOf(node, key)))
 
 /** The names one statement at a file's top exports: what it declares, or each name of a list with no module. */
 const exportedBy = (statement: Node): ReadonlyArray<string> =>

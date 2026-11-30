@@ -66,7 +66,7 @@ const staged = Effect.gen(function* () {
     CatalogServerApi.layerClientInProcess.pipe(Layer.provide(Layer.merge(sessionAs(ana), Layer.succeedContext(model))))
   )
   yield* Context.get(server, CatalogServerApi.Client).StageImport(
-    { importId, rows: 3, columns: columnsByHeading },
+    { importId, fileName: "items.csv", rows: 3, columns: columnsByHeading },
     { consistency: "strong" }
   )
   const asAna = yield* memberAs(sessionAs(ana))

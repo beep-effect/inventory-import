@@ -1,10 +1,14 @@
 /**
- * The rejections several commands of the import return, and the four decisions with them.
+ * The rejections several commands of the import return, the four decisions with them, and how a command on an open
+ * import opens (`openImport`, `openSeenImport`).
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
+import * as ErrorReporter from "effect/ErrorReporter"
+import { dual } from "effect/Function"
+import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -12,6 +16,7 @@ import * as Domain from "@alchemy.run/domain"
 import { Role } from "@inventory/kernel/Role"
 
 import type { Actor } from "../Actor/Actor.context.ts"
+import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Change } from "../values/Change.value.ts"
 import * as ImportState from "./Import.state.ts"
 
@@ -29,7 +34,13 @@ export class NotPermitted extends Domain.Rejection(
   "NotPermitted",
   { required: Role.pipe(S.annotateKey({ description: "The lowest role that may do this" })) },
   { description: "The person's role is too low for this", httpApiStatus: 403 }
-) {}
+) {
+  /**
+   * A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
+   * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
+   */
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+}
 
 /**
  * What a person reads of an import their organization has none of: the words `/api/v1` says today.
@@ -53,7 +64,13 @@ export class ImportNotFound extends Domain.Rejection(
   "ImportNotFound",
   { reason: S.Literal(NoImportThere).pipe(S.annotateKey({ description: "The sentence the person reads" })) },
   { description: "No import with this id is in the person's organization", httpApiStatus: 404 }
-) {}
+) {
+  /**
+   * A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
+   * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
+   */
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+}
 /**
  * **Details**
  *
@@ -133,3 +150,35 @@ export const requireOpenImport = Effect.fn("Import.requireOpenImport")(function*
   if (!ImportState.guards.Open(state)) return yield* NotOpen.make({})
   return state
 })
+
+/** The sender, and the open import a command of the import requires of them. */
+type OpenedImport = { readonly actor: Actor; readonly state: ImportState.Open }
+
+/** The sender, read from `CurrentActor`, and the open import a command of the import requires of them. */
+export const openImport = Effect.fn("Import.openImport")(function* (
+  state: ImportState.State
+): Effect.fn.Return<OpenedImport, OpenImportRefusal, CurrentActor> {
+  const actor = yield* CurrentActor
+  return { actor, state: yield* requireOpenImport({ state, actor }) }
+})
+
+/** `openImport`, then `ReviewMovedOn` unless the sender's screen has received the import's last change, `seen`. */
+export const openSeenImport: {
+  (cmd: {
+    readonly seen: number
+  }): (self: ImportState.State) => Effect.Effect<OpenedImport, OpenImportRefusal | ReviewMovedOn, CurrentActor>
+  (
+    self: ImportState.State,
+    cmd: { readonly seen: number }
+  ): Effect.Effect<OpenedImport, OpenImportRefusal | ReviewMovedOn, CurrentActor>
+} = dual(
+  2,
+  Effect.fn("Import.openSeenImport")(function* (
+    self: ImportState.State,
+    cmd: { readonly seen: number }
+  ): Effect.fn.Return<OpenedImport, OpenImportRefusal | ReviewMovedOn, CurrentActor> {
+    const opened = yield* openImport(self)
+    if (cmd.seen !== opened.state.changes) return yield* ReviewMovedOn.make({ last: opened.state.changes })
+    return opened
+  })
+)

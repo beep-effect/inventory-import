@@ -35,6 +35,7 @@ import { AuthSecret, authSessionOf, resolveAuthSecret } from "@beep/better-auth/
 import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { authRules } from "@inventory/access-host/AuthOptions"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { secretBinding, secureCookiesBinding } from "./Bindings.rules.ts"
 
@@ -58,7 +59,10 @@ const siteSecret = Effect.gen(function* () {
   const choice = yield* Effect.fromResult(resolveAuthSecret({ secret: given, production: true }))
   return yield* AuthSecret.match(choice, {
     configured: ({ secret }) => Effect.succeed(secret),
-    ephemeral: () => Effect.die("A secret of the model Worker's own would read no session the site signed.")
+    ephemeral: () =>
+      Effect.die(
+        Invariant.make({ message: "A secret of the model Worker's own would read no session the site signed." })
+      )
   })
 }).pipe(Effect.orDie)
 

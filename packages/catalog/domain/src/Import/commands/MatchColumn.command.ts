@@ -15,14 +15,7 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
-import {
-  ConfirmedSince,
-  ImportNotFound,
-  MatchedSince,
-  NotOpen,
-  NotPermitted,
-  requireOpenImport
-} from "../Import.rejection.ts"
+import { ConfirmedSince, ImportNotFound, MatchedSince, NotOpen, NotPermitted, openImport } from "../Import.rejection.ts"
 import type * as ImportState from "../Import.state.ts"
 import * as ColumnMatched from "../events/ColumnMatched.event.ts"
 import { Columns } from "../values/Columns.value.ts"
@@ -80,8 +73,7 @@ export const decide: {
     before: ImportState.State,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
-    const actor = yield* CurrentActor
-    const s = yield* requireOpenImport({ state: before, actor })
+    const { actor, state: s } = yield* openImport(before)
     if (cmd.opening !== s.confirms) return yield* ConfirmedSince.make({})
     if (cmd.saw !== s.matching) return yield* MatchedSince.make({ matching: s.matching })
     // Every field reads this already, by its heading or by hand: nothing is recorded, and nothing is taken back.

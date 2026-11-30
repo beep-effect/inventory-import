@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import type * as Path from "effect/Path"
+import * as S from "effect/Schema"
 
 import * as Verify from "@alchemy.run/domain/Verify"
 
@@ -21,6 +22,11 @@ import { LocalTally } from "./LocalTally.aggregate.ts"
 import { Loosened } from "./Loosened.aggregate.ts"
 import { Slipping } from "./Slipping.aggregate.ts"
 import { Tally } from "./Tally.aggregate.ts"
+
+/** Verification passed where the patch's case must refuse: the test's own invariant, a defect with a tag. */
+class StillVerified extends S.TaggedError<StillVerified, { readonly brand: unique symbol }>()("StillVerified", {
+  message: S.String
+}) {}
 
 const refusal = Effect.fnUntraced(function* ({
   target,
@@ -33,7 +39,9 @@ const refusal = Effect.fnUntraced(function* ({
     source: new URL(`./${name}.aggregate.ts`, import.meta.url),
     lock: new URL(`./${name}.lock.json`, import.meta.url)
   }).pipe(
-    Effect.flatMap(() => Effect.die(`Expected verification to refuse ${name}, but it succeeded`)),
+    Effect.flatMap(() =>
+      Effect.die(StillVerified.make({ message: `Expected verification to refuse ${name}, but it succeeded` }))
+    ),
     Effect.catchTag("NotVerified", (error) => Effect.succeed(error.message))
   )
 })

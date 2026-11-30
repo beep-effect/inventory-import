@@ -56,6 +56,52 @@ can do about it.
   not keep is said in the Upload step beside the file's name for as long as it is true, in `sayError`'s words
   (`fileNotKept`), and logged at Warn. Check: `bun run swallow:check` refuses a bare `Effect.ignore`,
   `Effect.ignoreCause` and `.catch(() => {})`; with IndexedDB refused, choose a file and read the line.
+- **A crash leaves one record, with its stack**: a reader-worker crash, `worker.onerror`, a request to an app whose
+  layer did not build and a CLI failure at its root each write one record holding the whole cause, `Cause.pretty` with
+  its stack, and never two. The reader worker posts the cause to the page (`Crashed`), and the page writes it with
+  `Effect.logError("The file reader stopped", cause)`; the Worker's entry answers 500 with the security headers and an
+  empty body, and logs "The app could not answer" with the cause (`unanswered` in `apps/inventory/src/server/App.layer.ts`);
+  the CLI prints `sayEnding(cause)` (`packages/tooling/tool/cli/src/Ending.rules.ts`) and `runMain` prints nothing.
+  Check: `packages/catalog/web/test/ReaderWorker.test.ts`, `packages/catalog/web/test/UploadOwner.test.ts` ("an upload
+  whose reader failed"), `apps/inventory/test/server/Crashes.test.ts` and `packages/tooling/tool/cli/test/Ending.test.ts`.
+- **A stack crosses only between our own ends**: a defect carried from the reader worker to the page, the cause of a
+  wrapped driver error that is only logged, and a cause kept for the console are `S.Defect({ includeStack: true })`.
+  A schema encoded into an HTTP response body keeps `S.Defect()` or no defect at all, so no body ever holds a stack,
+  a file path or a defect's text. Check: `apps/inventory/test/server/Crashes.test.ts` sends a request whose handler
+  dies and reads the body; `rg 'includeStack: true'` names only page-internal and server-side schemas.
+- **A newer version and a moved file are said, never read as a bug**: a chunk of the page's code that did not load
+  (a deploy replaced it) is `ChunkNotLoaded` (`loadChunk` from `@inventory/client/Chunk`) and reads "A newer version is
+  out. Reload to carry on." with a Reload button, and the page never reloads by itself; a chosen file that can no
+  longer be read is `FileMoved` (`fileBytes` from `@inventory/client/File`) and reads "The file was moved or changed,
+  choose it again." Both words are in `sayError` (`newerVersion`, `reloadAction`). A screen that is its own chunk is
+  `lazyScreen(loadChunk(() => import("…")).pipe(Effect.map((module) => module.Screen)))` from
+  `@inventory/catalog-web/LazyScreen`, never `React.lazy`: one that did not load draws `NewerVersion` in its place, not
+  a blank page. A chunk fetched ahead is `prefetchChunk(load)` (`@inventory/client/Chunk`), never `void import(…)`: one
+  that does not load is logged at Debug, and no rejection goes unhandled. `React.lazy` stays only where a package
+  cannot import both the client and the UI: the data-table filters in `packages/ui` and the review's phone drawer.
+  Check: `packages/client/test/SayError.test.ts` ("a chunk of the page's code that did not load, and a file moved on
+  disk"), `packages/catalog/web/test/ReaderWorker.test.ts` and `packages/catalog/web/test/LazyScreen.test.ts`;
+  `rg 'React\.lazy\(|void import\(' apps packages --glob '!**/test/**'` names only those three places.
+- **A routine refusal is one log line with no stack** (Benjamin, 2026-11-29): a 403, a 404 or a 409 is the app
+  working, not a bug. Every error class with a 4xx `httpApiStatus` declares its level, `[ErrorReporter.severity]`:
+  Warn for a 409 and a 429, Info for the rest. The server's reporter (`apps/inventory/src/server/Observability.layer.ts`,
+  `logReporter`) writes it as "Refused POST /api/v1/people: Forbidden", with `error.type` and the actor and
+  organization ids, never its `reason` (which can name a person) and never a stack; only a defect carries one. Check:
+  `bun run reporting:check` refuses a 4xx class that does not declare it; `apps/inventory/test/server/RefusalLines.test.ts`
+  sends a 403 and a 409 and reads one line each.
+- **A defect is a broken invariant, and `Effect.die` takes an `Invariant`** (`@inventory/kernel/Invariant`), never a
+  text: `Effect.die(Invariant.make({ message: "item count returned no row" }))`. Its line has a tag to search by, and
+  its message says what broke, never row content or a secret. Anything the person is meant to read is a typed failure
+  instead. Check: `bun run die:check` refuses `Effect.die` given a string or a template, tests included.
+- **A write not sent after a switch of organization is a refusal** (Benjamin, 2026-11-29): `NotSentElsewhere` is in
+  the write atoms' failures, said in its own words ("You opened another organization before it was sent…"), and is
+  never a defect, so the browser does not report it as a bug. Check: `packages/client/test/SignedIn.atoms.test.ts` and
+  `apps/inventory/test/web/session.test.ts`, "a write she pressed for the organization she left".
+- **Who is not signed in says why** (Benjamin, 2026-11-29): `NotSignedIn` keeps its tag and gains a `cause`, "no
+  session" or "another member" (a page opened for somebody else than the browser's session now). Its log line carries
+  `app.not_signed_in.cause`, and the person reads "You are signed in as someone else in this browser. Reload to carry
+  on as them." for the second. Check: `packages/client/test/SayError.test.ts`, "says who is not signed in by its
+  cause".
 - **A confirm or take-back that fails on our side leaves an Activity entry** (Benjamin, 2026-11-29): "Import failed,
   nothing was written" or "Take-back failed, nothing was changed", with the file's name, who tried and the reference
   (the request's trace id, `Activity.reference`; none when no span is there), and no count. Only a defect writes it:

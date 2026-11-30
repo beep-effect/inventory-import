@@ -14,7 +14,7 @@ tools read.
 In the examples, `A` is `effect/Array` and `Str` is `effect/String`.
 
 These are the idiom *rules*: laws that refuse an edit. The idiom *hints* and *indexes* from beep-effect are another
-thing that shares the word. `.claude/hooks/schema-idiom.sh` hints at a schema field named like a richer value, and
+thing that shares the word. `bun run beep hook schema-idiom` hints at a schema field named like a richer value, and
 `bun run beep schema-idioms` and `bun run beep effect-idioms` look up the Schema index and the Effect module index.
 They only advise and fail no law; the one exception is each index's `index --check`, which exits non-zero when the
 committed index is stale (decision of 2026-11-29, "effect idioms", in `explorations/ideal-architecture/DECISIONS.md`).
@@ -121,5 +121,5 @@ holds exactly its number, so one place fixed is a lower number to write. Adding 
 rules, round three" and "native array and string methods, round two" in `explorations/ideal-architecture/DECISIONS.md`).
 
 Given files (`bun run beep laws empty-checks <file>…`, `laws module-headers <file>…`, `laws native-arrays <file>…`),
-each law reads only those. That is how the Claude Code edit hook (`.claude/hooks/idioms.sh`) answers an edit at once,
+each law reads only those. That is how the Claude Code edit hook (`bun run beep hook idioms`) answers an edit at once,
 with the line and what to write.
