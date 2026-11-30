@@ -148,7 +148,7 @@ export const privatePathsCommand = Command.make("private-paths", {}, () =>
   Effect.flatMap(privatePaths(), emit(privatePathsSentence))
 ).pipe(Command.withDescription("No home path or private folder is named in any file of the scratchpad"))
 
-/** `laws scripts`: every runnable thing is a command, but in the files its ledger names. */
+/** `laws scripts`: every runnable thing is a command, but under the law's exceptions. */
 export const scriptsCommand = Command.make("scripts", {}, () =>
   Effect.flatMap(scripts(scriptsExceptions), emit(scriptsSentence(scriptsExceptions)))
 ).pipe(
@@ -159,7 +159,7 @@ export const scriptsCommand = Command.make("scripts", {}, () =>
 
 /**
  * `laws scripts-hook`: Claude Code's `PreToolUse` hook on `Write`. Reads the payload from standard input and refuses,
- * with exit 2, a file the scripts law would count as a new script file; says nothing otherwise.
+ * with exit 2, a file the scripts law would count as a script file; says nothing otherwise.
  */
 export const scriptsHookCommand = Command.make("scripts-hook", {}, () => scriptsHookMain(scriptsExceptions)).pipe(
   Command.withDescription(
