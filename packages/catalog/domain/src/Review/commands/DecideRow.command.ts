@@ -16,14 +16,7 @@ import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
 import { Import } from "../../Import/Import.aggregate.ts"
-import {
-  ConfirmedSince,
-  ImportNotFound,
-  MatchedSince,
-  NotOpen,
-  NotPermitted,
-  requireOpenImport
-} from "../../Import/Import.rejection.ts"
+import { ConfirmedSince, ImportNotFound, MatchedSince, NotOpen, NotPermitted } from "../../Import/Import.rejection.ts"
 import * as ActCounted from "../../Import/events/ActCounted.event.ts"
 import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
@@ -36,7 +29,7 @@ import { Label } from "../../values/Label.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 import { Step } from "../../values/Step.value.ts"
 import type { RowReviewRefusal } from "../Review.rejection.ts"
-import { GroupedSince, UndoneSince, requireRowOfImport, whose } from "../Review.rejection.ts"
+import { GroupedSince, UndoneSince, openRowReview, whose } from "../Review.rejection.ts"
 import { replyToRow } from "../ReviewReply.rules.ts"
 
 /**
@@ -240,42 +233,16 @@ export const decide: {
     { life: read, row }: Reads,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
-    const actor = yield* CurrentActor
-    const life = { state: yield* requireOpenImport({ state: read.state, actor }), record: read.record }
-    yield* requireRowOfImport({ row: row.state, importId: cmd.importId, organizationId: life.state.organizationId })
     // The same press sent again: the row holds this very act already, and it is written once. Its sender is answered
     // as the first time, with nothing new, whatever landed on the import between the two sendings: a confirm and a
     // reopening, or an act on a group, which the copy cannot have seen (2026-11-22, by the rule on a press from a
-    // screen that is behind; a row's undo sent twice is answered the same way). It is asked inside each refusal, so
-    // that its comparisons are not taken on every way through this `decide` by the prover.
-    if (cmd.opening !== life.state.confirms) {
-      if (
-        RowState.holdsThisAct({
-          row: row.state,
-          step: cmd.step,
-          by: actor.memberId,
-          flags: cmd.flags,
-          madeOn: cmd.madeOn
-        })
-      ) {
-        return []
-      }
-      return yield* ConfirmedSince.make({})
-    }
-    if (cmd.sawGroup !== life.state.lastGroup) {
-      if (
-        RowState.holdsThisAct({
-          row: row.state,
-          step: cmd.step,
-          by: actor.memberId,
-          flags: cmd.flags,
-          madeOn: cmd.madeOn
-        })
-      ) {
-        return []
-      }
-      return yield* GroupedSince.make({})
-    }
+    // screen that is behind; a row's undo sent twice is answered the same way). `openRowReview` asks it inside each
+    // refusal, so that its comparisons are not taken on every way through this `decide` by the prover.
+    const sentAgain = (by: string) =>
+      RowState.holdsThisAct({ row: row.state, step: cmd.step, by, flags: cmd.flags, madeOn: cmd.madeOn })
+    const opened = yield* openRowReview({ read, row, cmd }, sentAgain)
+    if (O.isNone(opened)) return []
+    const { actor, life } = opened.value
     // `covered` is asked once, and each side makes its own checks: the prover takes both sides of every question it
     // cannot settle, each time it is asked, and with `covered` asked again after the checks the relation of a row
     // to its import's organization is past 4,096 paths and no longer proved.
