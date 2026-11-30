@@ -19,10 +19,12 @@
  *       yield* settle
  *     }))
  *
- * `registryOnTestClock` takes what `registryFor` takes. Where a test builds its registry in a plain function (a
+ * `registryOnTestClock` takes what `registryFor` takes and releases the timed registry and its runtimes in the
+ * test's Effect scope. Where a test builds its registry in a plain function (a
  * `world`), take the time once and hand it in: `const time = yield* testTime`, then
  * `registryFor({ ...registryStart, time: O.some(time), endpoints })`. `registryFor` with `time: O.none()` (what
- * `registryStart` holds, so every caller that does not say otherwise) is the live registry it always was.
+ * `registryStart` holds, so every caller that does not say otherwise) builds a live registry. Plain calls have
+ * no Effect scope.
  *
  * `configureCatalog` is module-wide: the last registry built binds the catalog for the whole file. Each `registryFor`
  * binds it again, so a test that builds its own registry is on its own runtimes; a test that calls `configureCatalog`
@@ -50,9 +52,8 @@
  *
  * - the registry's idle sweep (`idleTTL`, as the app's 400 ms): `setTimeout` and `Date.now()` in
  *   `effect/reactivity/AtomRegistry.ts` (`:681`, `:688`);
- * - `Atom.swr`'s freshness: `Date.now()` in `effect/reactivity/Atom.ts`;
- * - `Atom.debounce`: `setTimeout`;
- * - `sayError`'s log and `request` (`@inventory/client/Http`), which run on runtimes of their own.
+ * - `Atom.swr`'s freshness: `Date.now()` in `effect/reactivity/Atom.ts:2532`;
+ * - `Atom.debounce`: `setTimeout` in `effect/reactivity/Atom.ts:2336`.
  *
  * A test that crosses one of these fakes the library's wall clock with vi for its own run: `yield* libraryClockFaked`
  * first, before the registry is built, then `yield* libraryTimePasses("400 millis")` where the library's time has to
@@ -60,6 +61,9 @@
  * library's line. Where that does not fit, the wait stays as it is and is named as a candidate exception, for
  * Benjamin. These helpers, `testTime`, `onTestClock`, `settle` and `answersAfter` are the client's
  * (`@inventory/client/TestWorld`, `packages/client/test/TestWorld.fixture.ts`): import them from there.
+ *
+ * The repository's `sayError` logger and `request` (`@inventory/client/Http`) run on separate runtimes.
+ * The catalog fixture supplies its clock only to the runtimes it builds.
  *
  * @packageDocumentation
  */
@@ -70,6 +74,7 @@ import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -81,10 +86,10 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { CatalogApiClient, CatalogBinding, CatalogClientShape } from "@inventory/catalog-web/Catalog"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
-import { apiRuntime, provideApi } from "@inventory/client/Api"
+import { apiRuntime, forgetReads, provideApi } from "@inventory/client/Api"
 import { makeApi } from "@inventory/client/ApiRuntime"
 import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/MemberAtoms"
-import { testTime } from "@inventory/client/TestWorld"
+import { settle, testTime } from "@inventory/client/TestWorld"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 declare const typedClient: CatalogApiClient
@@ -191,24 +196,25 @@ const liveRegistry = (options: {
 
 /**
  * The registry on `time`: the three runtimes `configureCatalog` binds and the atoms' API runtime, each with `time`
- * merged in. The API runtime is held for the test's life, as the app's root holds it for the page's
- * (`registryOnTestClock` in `@inventory/client/TestWorld` does the same; it is an Effect, and this is built inside a
- * plain function): an answer a test gives a read before anything is read is then stamped on the test's clock too.
+ * merged in. The API runtime is held as in `@inventory/client/TestWorld` so an answer a test gives before
+ * anything is read is stamped on the test's clock.
  */
 const timedRegistry = (options: {
-  readonly input: RegistryInput
+  readonly input: Omit<RegistryInput, "time">
   readonly client: CatalogApiClient
   readonly time: Layer.Layer<never>
-}): AtomRegistry.AtomRegistry => {
+}): { readonly registry: AtomRegistry.AtomRegistry; readonly dispose: Effect.Effect<void> } => {
   const { client, input, time } = options
   // The calls are the app's own `makeApi`, over a runtime of the stand-in and the test's time.
-  const api = makeApi(ManagedRuntime.make(Layer.merge(catalogLayer(client), time)), CatalogClient)
+  const apiCalls = ManagedRuntime.make(Layer.merge(catalogLayer(client), time))
+  const api = makeApi(apiCalls, CatalogClient)
+  const runtime = ManagedRuntime.make(time)
   const callWrite = input.writesRetried === true ? api.callWrite : api.call
   configureCatalog({
     call: api.call,
     callWrite,
     fork: api.fork,
-    runtime: ManagedRuntime.make(time),
+    runtime,
     apiPrefix: "/api/v1"
   })
   const registry = AtomRegistry.make({
@@ -219,8 +225,23 @@ const timedRegistry = (options: {
     ],
     ...R.getSomes({ defaultIdleTTL: input.idleTTL })
   })
-  registry.mount(apiRuntime)
-  return registry
+  const unmount = registry.mount(apiRuntime)
+  return {
+    registry,
+    // Finish the interrupted calls' handlers while they can still reach the registry.
+    dispose: runtime.disposeEffect.pipe(
+      Effect.andThen(apiCalls.disposeEffect),
+      Effect.andThen(settle),
+      Effect.ensuring(
+        Effect.sync(() => {
+          // Queries normally keep a read when its screen unmounts. Clear those holds on page teardown.
+          forgetReads()
+          unmount()
+          registry.dispose()
+        })
+      )
+    )
+  }
 }
 
 export const registryFor = (input: RegistryInput): AtomRegistry.AtomRegistry => {
@@ -228,13 +249,25 @@ export const registryFor = (input: RegistryInput): AtomRegistry.AtomRegistry => 
   const client = catalogClientWith(input.endpoints)
   return O.match(input.time, {
     onNone: () => liveRegistry({ input, client }),
-    onSome: (time) => timedRegistry({ input, client, time })
+    onSome: (time) => timedRegistry({ input, client, time }).registry
   })
 }
 
 /** `registryFor` on the clock of the `it.effect` test that builds it: see this file's header. */
-export const registryOnTestClock = (input: Omit<RegistryInput, "time">): Effect.Effect<AtomRegistry.AtomRegistry> =>
-  Effect.map(testTime, (time) => registryFor({ ...input, time: O.some(time) }))
+export const registryOnTestClock = Effect.fnUntraced(function* (
+  input: Omit<RegistryInput, "time">
+): Effect.fn.Return<AtomRegistry.AtomRegistry> {
+  const time = yield* testTime
+  // it.effect supplies the scope. Callers outside it retain the plain fixture's lifetime.
+  const scope = yield* Effect.serviceOption(Scope.Scope)
+  const { registry, dispose } = timedRegistry({
+    input,
+    client: catalogClientWith(input.endpoints),
+    time
+  })
+  if (O.isSome(scope)) yield* Scope.addFinalizer(scope.value, dispose)
+  return registry
+})
 
 /** A registry whose catalog client answers with `endpoints`, which lets an atom go the moment nobody reads it. */
 export const registryWith = (endpoints: EndpointStandIns): AtomRegistry.AtomRegistry =>

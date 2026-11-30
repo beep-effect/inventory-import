@@ -327,10 +327,12 @@ describe("a saved decision", () => {
       decide(t.registry, id, { "row-1": O.some(out) })
       yield* settle
       // The import is read again after the save left (the person came back to the tab), and is still out.
+      yield* TestClock.adjust("1 millis")
       t.registry.refresh(importView(id))
       yield* settle
       expect(t.gets()).toBe(1)
       // Two revisions on: somebody else saved between. The read left before this answer, so it may not have it.
+      yield* TestClock.adjust("1 millis")
       yield* t.answerSave(0, 12, true)
       yield* settle
       expect(t.gets()).toBe(1)
@@ -356,6 +358,7 @@ describe("a saved decision", () => {
       decide(t.registry, id, { "row-1": O.some(out) })
       yield* settle
       // Another person saved in between, so this tab asks for the new picture.
+      yield* TestClock.adjust("1 millis")
       yield* t.answerSave(0, 12, true)
       yield* settle
       expect(t.gets()).toBe(1)
@@ -367,6 +370,7 @@ describe("a saved decision", () => {
       expect(t.gets()).toBe(2)
       t.registry.set(draftEvents(id), DraftEvent.ConfirmPressed())
       yield* settle
+      expect(t.draft().heldBack).toMatchObject(O.some({ read: false }))
       const theirs: SavedDecisions = { "row-1": out, "row-5": kept }
       yield* t.answerGet(1, t.atRevision({ revision: 12, decisions: theirs }))
       yield* settle

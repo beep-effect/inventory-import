@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import type * as Layer from "effect/Layer"
@@ -12,9 +13,10 @@ import { vi } from "vitest"
 
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { importTable, openImports, openWorkbook, removeImport } from "@inventory/catalog-web/Imports"
-import { answersAfter, settle, testTime } from "@inventory/client/TestWorld"
+import { settle, testTime } from "@inventory/client/TestWorld"
 // Removing an open import. The rules that hurt when wrong: a card for an import that no longer exists must not stay
 // on the first screen (after a refusal the list is asked again), an import somebody already removed counts as removed,
 // and nothing of a removed import is kept in the tab, its staged rows least of all.
@@ -33,7 +35,9 @@ vi.hoisted(() => {
 })
 
 /** What the server answers a removal with. */
-type Remove = () => Effect.Effect<void, ImportNotFound | AlreadyImported>
+type Remove = (request: {
+  readonly params: { readonly id: ImportId }
+}) => Effect.Effect<void, ImportNotFound | AlreadyImported>
 
 /** A server with two open imports; `remove` answers as the test says, on `time` (the test's clock). */
 const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<never> }) => {
@@ -173,15 +177,27 @@ describe("removing an open import", () => {
   it.effect(
     "leaves the other imports' removal alone while one is on its way",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      // The server answers the removal after 60 ms of the test's time, which the test never moves: it stays on its way.
-      const t = yield* world(() => answersAfter("60 millis")(Effect.void))
+      const requested: Array<ImportId> = []
+      const answer = yield* Deferred.make<void>()
+      const t = yield* world(({ params }) =>
+        Effect.suspend(() => {
+          requested.push(params.id)
+          return Deferred.await(answer)
+        })
+      )
       yield* settle
       t.registry.mount(removeImport(t.first.id))
       t.registry.mount(removeImport(t.second.id))
       t.registry.set(removeImport(t.first.id), t.first)
       yield* settle
+      expect(requested).toEqual([t.first.id])
       expect(t.registry.get(removeImport(t.first.id)).waiting).toBe(true)
       expect(t.registry.get(removeImport(t.second.id)).waiting).toBe(false)
+      yield* Deferred.succeed(answer, undefined)
+      yield* settle
+      const removed = t.registry.get(removeImport(t.first.id))
+      expect(AsyncResult.isSuccess(removed)).toBe(true)
+      expect(removed.waiting).toBe(false)
     })
   )
 })

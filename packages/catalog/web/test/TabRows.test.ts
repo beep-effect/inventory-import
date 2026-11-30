@@ -40,7 +40,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import type * as ReviewDraft from "../src/ReviewDraft.atoms.ts"
-import { noticeWords } from "../src/internal/notices.ts"
+import { noticeWords, noticesFromText } from "../src/internal/notices.ts"
 import { TabIdentity } from "./support/TabIdentity.schema.ts"
 import { WebLocks } from "./support/webLocks.adapter.ts"
 
@@ -808,7 +808,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       const record = (n: string) => `progress:v1:org_prairie:mem_dana:notices%3A${n}`
       const left = (at: number) => `[{"_tag":"TakenUp","importId":"i","fileName":null,"rows":["row-1"],"at":${at}}]`
       // The test's clock stands at a day of its own: a notice left now is stamped, and the month bounded, from it.
-      const now = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-29T12:00:00Z"))
+      const now = DateTime.toEpochMillis(DateTime.makeUnsafe("2000-01-31T12:00:00Z"))
       yield* TestClock.setTime(now)
       const day = 24 * 60 * 60 * 1000
       // Thirty tabs taken up from within the month, one longer ago than that, and one of another member's.
@@ -827,6 +827,8 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       yield* settle
       taker.open(id)
       yield* settle
+      const stored = noticesFromText(R.get(browser.kept, record(gone.id)))
+      expect(O.map(stored, (notices) => A.map(notices, (notice) => notice.at))).toEqual(O.some([now]))
       const ofDana = A.filter(R.keys(browser.kept), Str.startsWith(record("")))
       // The newest twenty: the one just left, and the nineteen before it. Nothing of another member's is touched.
       expect([
@@ -837,9 +839,10 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
         A.contains(ofDana, record("old")),
         R.has(browser.kept, "progress:v1:org_prairie:mem_marcus:notices%3Atheirs")
       ]).toEqual([20, true, true, false, false, true])
-      // Fewer than twenty: one from longer ago than a month still goes when the next is left.
+      // Below the count cap, age alone decides which side of the 30-day cutoff survives.
       for (const n of A.range(1, 30)) delete browser.kept[record(`tab-${n}`)]
-      browser.kept[record("old")] = left(now - 31 * day)
+      browser.kept[record("old")] = left(now - 30 * day - 1)
+      browser.kept[record("recent")] = left(now - 30 * day + 1)
       taker.decide(id, "row-5", out)
       yield* settle
       taker.close()
@@ -848,7 +851,7 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       next.open(id)
       yield* settle
       const few = A.filter(R.keys(browser.kept), Str.startsWith(record("")))
-      expect(A.sort(few, Str.Order)).toEqual(A.sort([record(gone.id), record(taker.id)], Str.Order))
+      expect(A.sort(few, Str.Order)).toEqual(A.sort([record(gone.id), record(taker.id), record("recent")], Str.Order))
     })
   )
 })
@@ -936,6 +939,8 @@ describe("an import removed", () => {
     "found gone by a tab still open: its rows and those of her closed tabs are named there, and let go",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
+      const now = DateTime.toEpochMillis(DateTime.makeUnsafe("2000-01-31T12:00:00Z"))
+      yield* TestClock.setTime(now)
       const id = ImportId.make("00000000-0000-4000-8000-0000000000b2")
       const open = yield* tab({}, dana)
       yield* settle
@@ -962,6 +967,8 @@ describe("an import removed", () => {
         ],
         []
       ])
+      const stored = noticesFromText(R.get(browser.kept, `progress:v1:org_prairie:mem_dana:notices%3A${open.id}`))
+      expect(O.map(stored, (notices) => A.map(notices, (notice) => notice.at))).toEqual(O.some([now]))
     })
   )
 })
