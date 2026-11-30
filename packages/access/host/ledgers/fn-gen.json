@@ -1,0 +1,7 @@
+{
+  "packages/access/host/test/AuthOptions.test.ts": 4,
+  "packages/access/host/test/AuthSettings.property.test.ts": 4,
+  "packages/access/host/test/SessionLookup.test.ts": 9,
+  "packages/access/host/test/SessionSpans.test.ts": 3,
+  "packages/access/host/test/Sessions.test.ts": 3
+}
