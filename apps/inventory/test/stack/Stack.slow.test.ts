@@ -66,12 +66,14 @@ import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"
 
 import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
-import { modelsOn } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn } from "@inventory/model-app/Models"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
@@ -457,8 +459,18 @@ test(
     // On Durable Objects, at the address `alchemy dev` gives the model's Worker.
     const onObjects = yield* UsageServerApi.clientHttp(`${model}${serverPathOf("usage")}`).pipe(Effect.flatMap(calls))
     // In memory, on the model Worker's own composition (`modelsOn`), judged over the same sessions.
-    const hosted = yield* Layer.build(modelsOn({ platform: Domain.InMemory, sessions: sessionsOverSite(url) }))
-    const inMemory = yield* UsageServerApi.clientInProcess.pipe(Effect.provideContext(hosted), Effect.flatMap(calls))
+    const built = yield* Layer.build(
+      modelsOn({
+        platform: Domain.InMemory,
+        sessions: sessionsOverSite(url),
+        catalogStores: Layer.merge(draftRowsMemory, itemRowsMemory)
+      })
+    )
+    const hosted = Context.get(built, HostedModels)
+    const inMemory = yield* UsageServerApi.clientInProcess.pipe(
+      Effect.provideContext(hosted.usage),
+      Effect.flatMap(calls)
+    )
     deepStrictEqual(compared(inMemory), compared(onObjects))
     // And what the list holds: forty taken, then the day used up, the viewer's check not permitted, the other
     // organization's allowance not found, the first organization's call taken, and nobody refused with the sentence.
@@ -482,7 +494,7 @@ test(
       atLeast: lastOf(onObjects)
     })
     const readInMemory = yield* UsageMemberApi.clientInProcess.pipe(
-      Effect.provideContext(hosted),
+      Effect.provideContext(hosted.usage),
       Effect.flatMap((reader) =>
         reader.AllowanceToday.get(elena.organizationId, { ...as(admin), atLeast: lastOf(inMemory) })
       )
