@@ -37,7 +37,7 @@
 import * as O from "effect/Option"
 
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { ledgersFolder } from "./internal/ledger.ts"
+import { ledgerShard } from "./internal/ledger.ts"
 import type { ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
 import { helpersNotDual, mutableProperties } from "./internal/shapesCode.ts"
@@ -64,7 +64,7 @@ export const readonlySpec: ListedSpec = {
   rule: "every property, index signature, class field and mapped property is readonly, with readonly arrays",
   instead:
     "a property that is not readonly, or a mutable array in one: write readonly (ReadonlyArray for an array), and keep a value that must change in a Ref or a MutableRef",
-  ledger: O.some(`${ledgersFolder}/readonly.json`),
+  ledger: O.some(ledgerShard("readonly")),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: mutableProperties,
