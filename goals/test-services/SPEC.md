@@ -2,7 +2,7 @@
 type: Goal
 title: "Test services"
 description: Every timed test on TestClock behind a law whose ledger reaches zero, printed output tested at its seams through TestConsole, and a TestSchema test for each codec that lacks one, in six pull requests.
-status: active
+status: done
 from: explorations/effect-test-services
 ---
 
@@ -55,29 +55,31 @@ and where it is the wrong tool. [PLAN.md](PLAN.md) has the steps.
 
 ## Acceptance
 
-- [ ] `bun run check` fails on a new `Effect.sleep` in a test and on a new `DateTime.nowUnsafe` in source, each
+- [x] `bun run check` fails on a new `Effect.sleep` in a test and on a new `DateTime.nowUnsafe` in source, each
       shown by adding one and reading the sentence it prints.
-- [ ] The law's ledger is empty: `packages/tooling/tool/cli/ledgers/waits.json` holds `{}`, or the file is gone.
-- [ ] The law names no exceptions ([decision](../../explorations/effect-test-services/decisions/2026-11-30-the-law-ends-with-no-exception.md)).
-- [ ] The test configurations specify no retries, and
+- [x] The law's ledger is empty: `packages/tooling/tool/cli/ledgers/waits.json` holds `{}`, or the file is gone.
+- [x] The law names no exceptions ([decision](../../explorations/effect-test-services/decisions/2026-11-30-the-law-ends-with-no-exception.md)).
+- [x] The test configurations specify no retries, and
       `VITEST_MAX_WORKERS=1 taskset -c 0-3 bun run check:full -- --force --continue --concurrency=2` is green three
       times in a row (the recipe of `docs/standards/engineering.md`).
-- [ ] `rg "vi\.useFakeTimers" apps packages` names only tests where a library reads the real clock, each saying
+      Made on `22650aea`, the head that merged as pull request 378: 169 of 169 tasks each time, 2026-11-30.
+- [x] `rg "vi\.useFakeTimers" apps packages` names only tests where a library reads the real clock, each saying
       which in a comment.
-- [ ] `Telemetry.test.ts`'s silent-collector test no longer takes ten seconds (its duration in the run's report).
-- [ ] `emit`, `check affects` (the `run=` last line), `check run`'s failures, `laws scripts-hook`, `infra`, the root
+- [x] `Telemetry.test.ts`'s silent-collector test no longer takes ten seconds (its duration in the run's report).
+- [x] `emit`, `check affects` (the `run=` last line), `check run`'s failures, `laws scripts-hook`, `infra`, the root
       command and `bin.main.ts` each have a test that reads `TestConsole`: `bun run test` in
       `packages/tooling/tool/cli`.
-- [ ] A server test fails when a refused request's log leaves out who acted, and when it holds a secret (each shown
+- [x] A server test fails when a refused request's log leaves out who acted, and when it holds a secret (each shown
       by breaking the log once).
-- [ ] `SayError.test.ts` asserts one `console.log` call where it means "once", and has no `console.error` spy.
-- [ ] `ItemRow`, `ItemInsert`, `ItemFacets`, `ItemQueryParams`, `ProviderCostUsd` and the three keys each have a
+- [x] `SayError.test.ts` has no `console.error` spy. Its "once" moved: `sayError` no longer logs by itself since
+      pull request 265, and `Reference.test.ts` holds that a failure is handed over once.
+- [x] `ItemRow`, `ItemInsert`, `ItemFacets`, `ItemQueryParams`, `ProviderCostUsd` and the three keys each have a
       `TestSchema` test; no test of the four schemas of class C raises `maxDiscards` or filters its generated values.
-- [ ] `UnitCost`'s refused texts are each a failure named per input, and the rows TS-2, TS-7, TS-8, TS-9, TS-10,
+- [x] `UnitCost`'s refused texts are each a failure named per input, and the rows TS-2, TS-7, TS-8, TS-9, TS-10,
       TS-12, TS-13, TS-20, TS-23 and TS-28 run on `TestSchema`'s Effect forms: `bun run test` in each package.
-- [ ] `docs/standards/engineering.md`, `schema-first.md`, `config-and-logs.md`, `docs/building.md` and
+- [x] `docs/standards/engineering.md`, `schema-first.md`, `config-and-logs.md`, `docs/building.md` and
       `docs/laws.md` say what was decided, and `engineering.md` no longer says "Not held today".
-- [ ] `goals/commands-only/SPEC.md` says a ported command keeps its output proof as a `TestConsole` test.
+- [x] `goals/commands-only/SPEC.md` says a ported command keeps its output proof as a `TestConsole` test.
 
 ## Decisions
 

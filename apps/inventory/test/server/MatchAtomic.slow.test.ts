@@ -72,6 +72,7 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { pressed, takeBackOf } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 /** What runs around one of the store's next batches: just before it is sent, and just after it answered. */
@@ -474,7 +475,7 @@ const judgedAgainst = Effect.fn("judgedAgainst")(function* (
       .commit({
         params: { id: stocking.id },
         payload: ConfirmRequest.make(
-          { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+          { ...pressed(stocking), revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
           { disableChecks: true }
         )
       })
@@ -786,7 +787,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         .commit({
           params: { id: stocked.id },
           payload: ConfirmRequest.make(
-            { revision: stocked.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(stocked), revision: stocked.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -822,7 +823,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         {
           after: O.none(),
           before: client.imports
-            .takeBack({ params: { id: stocked.id }, payload: { confirms: confirmed.takeBack.confirms } })
+            .takeBack({ params: { id: stocked.id }, payload: takeBackOf(confirmed) })
             .pipe(as("mem_marcus"), Effect.orDie, O.some)
         },
         { before: O.none(), after: O.none() }
@@ -890,7 +891,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         .commit({
           params: { id: stocking.id },
           payload: ConfirmRequest.make(
-            { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(stocking), revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -949,7 +950,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         .commit({
           params: { id: stocking.id },
           payload: ConfirmRequest.make(
-            { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(stocking), revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -1126,6 +1127,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           params,
           payload: ConfirmRequest.make(
             {
+              ...pressed(matched),
               revision: matched.revision,
               madeOn: { "row-2": view.revision },
               set: replace,
@@ -1172,7 +1174,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         .commit({
           params: { id: stocking.id },
           payload: ConfirmRequest.make(
-            { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(stocking), revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -1224,6 +1226,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           params,
           payload: ConfirmRequest.make(
             {
+              ...pressed(matched),
               revision: matched.revision,
               madeOn: { "row-2": view.revision },
               set: replace,
@@ -1333,6 +1336,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           params,
           payload: ConfirmRequest.make(
             {
+              ...pressed(matched),
               revision: matched.revision,
               madeOn: { "row-2": view.revision },
               set: replace,
@@ -1383,11 +1387,12 @@ layer(App)("a match and another person's write that fall into each other", (it) 
       const params = { id: view.id }
       // Row 2 left out; row 3 imported under a SKU typed for it, which no question to the review looks up.
       const first = flags({ "row-2": { out: true }, "row-3": { edits: { sku: "TYP-0001" } } })
-      const confirmed = yield* client.imports
+      yield* client.imports
         .commit({
           params,
           payload: ConfirmRequest.make(
             {
+              ...pressed(view),
               revision: view.revision,
               madeOn: R.map(first, () => view.revision),
               set: first,
@@ -1408,7 +1413,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         {
           after: O.none(),
           before: client.imports
-            .takeBack({ params, payload: { confirms: confirmed.takeBack.confirms } })
+            .takeBack({ params, payload: takeBackOf(matched) })
             .pipe(as("mem_dana"), Effect.orDie, O.some)
         },
         { before: O.none(), after: O.none() }
@@ -1461,7 +1466,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         .commit({
           params: { id: stocking.id },
           payload: ConfirmRequest.make(
-            { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(stocking), revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -1561,7 +1566,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         .commit({
           params: { id: stocking.id },
           payload: ConfirmRequest.make(
-            { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(stocking), revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -1705,7 +1710,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         .commit({
           params,
           payload: ConfirmRequest.make(
-            { revision: view.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -1851,16 +1856,19 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
       TestApiNeeds<"imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
-      const confirmed = (id: ImportId, revision: number) =>
+      const confirmed = (shown: ImportView) =>
         client.imports.commit({
-          params: { id },
-          payload: ConfirmRequest.make({ revision, madeOn: {}, set: {}, clear: [] }, { disableChecks: true })
+          params: { id: shown.id },
+          payload: ConfirmRequest.make(
+            { ...pressed(shown), revision: shown.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
         })
       const stocking = yield* upload({
         client,
         table: tableOf([{ ...item, sku: "CCC-0001", name: "Jute Sack", unit_cost: "5" }], "sack-stock.csv")
       }).pipe(as("mem_marcus"))
-      yield* confirmed(stocking.id, stocking.revision).pipe(as("mem_marcus"))
+      yield* confirmed(stocking).pipe(as("mem_marcus"))
       // The sack reads 5 under "unit_cost" and 7 under "Net cost"; the burlap sack is created by the confirm below.
       const view = yield* upload({
         client,
@@ -1873,7 +1881,7 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
         )
       }).pipe(as("mem_marcus"))
       const params = { id: view.id }
-      yield* confirmed(view.id, view.revision).pipe(as("mem_marcus"))
+      yield* confirmed(view).pipe(as("mem_marcus"))
       const open = yield* client.imports.reopen({ params }).pipe(as("mem_marcus"))
       const mine = decisionFromFlags({ stored: "replace", edits: { name: "Sack" } })
       yield* client.imports
@@ -1888,8 +1896,7 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
       const match = yield* client.imports
         .match({ params, payload: { field: "unitCost", column: O.some(column("Net cost")) } })
         .pipe(as("mem_marcus"))
-      const confirms = match.takeBack.confirms
-      const takeBack = client.imports.takeBack({ params, payload: { confirms } }).pipe(as("mem_marcus"))
+      const takeBack = client.imports.takeBack({ params, payload: takeBackOf(match) }).pipe(as("mem_marcus"))
       yield* around([
         { after: O.none(), before: takeBack.pipe(Effect.orDie, O.some) },
         { before: O.none(), after: O.none() }

@@ -270,11 +270,11 @@ export const memoryDrafts = ({
   )
 
   const reopenBy: {
-    (draft: Draft): (actor: Member) => Effect.Effect<void>
-    (actor: Member, draft: Draft): Effect.Effect<void>
+    (draft: Draft, audit: boolean): (actor: Member) => Effect.Effect<void>
+    (actor: Member, draft: Draft, audit: boolean): Effect.Effect<void>
   } = dual(
-    2,
-    Effect.fnUntraced(function* (actor: Member, draft: Draft): Effect.fn.Return<void> {
+    3,
+    Effect.fnUntraced(function* (actor: Member, draft: Draft, audit: boolean): Effect.fn.Return<void> {
       const id = yield* random.uuidV4()
       const at = yield* DateTime.now
       yield* Ref.update(ref, (state) => {
@@ -285,6 +285,7 @@ export const memoryDrafts = ({
           ...entry,
           draft: { ...entry.draft, status: "open", revision: entry.draft.revision + 1 }
         }))
+        if (!audit) return next
         return {
           ...next,
           activity: A.append(
@@ -444,7 +445,10 @@ export const memoryDrafts = ({
       compare: CompareAtMatch
     ) => matchColumnBy(actor, self, choice, detail, compare)
   )
-  const reopen: ImportStoreShape["reopen"] = dual(2, (self: Draft, actor: Member) => reopenBy(actor, self))
+  const reopen: ImportStoreShape["reopen"] = dual(
+    3,
+    (self: Draft, actor: Member, options: { readonly audit: boolean }) => reopenBy(actor, self, options.audit)
+  )
   const table: ImportStoreShape["table"] = dual(2, (self: Draft, organizationId: OrganizationId) => {
     const perform: {
       (draft: Draft): (organizationId: OrganizationId) => Effect.Effect<StagedTable>
