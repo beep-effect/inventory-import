@@ -29,6 +29,7 @@ import * as R from "effect/Record"
 import * as References from "effect/References"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 
 import { TraceId } from "@inventory/kernel/Ids"
@@ -37,15 +38,13 @@ import { TraceId } from "@inventory/kernel/Ids"
 export const errorType = "error.type"
 
 /**
- * A failure's tag, and nothing else of it: its `_tag`, else its `name` (a platform's `DOMException`, a `TypeError`).
+ * A failure's kind, and nothing else of it: the last part of its `name`, as the server's lines say it. A schema's
+ * tagged error is named by its identifier, whose last part is its tag; a platform's error by its class.
  *
  * @example tagOf(Forbidden.make({ reason, required })) // O.some("Forbidden")
  */
-export const tagOf = (error: unknown): O.Option<string> => {
-  if (P.hasProperty(error, "_tag") && P.isString(error._tag)) return O.some(error._tag)
-  if (P.hasProperty(error, "name") && P.isString(error.name)) return O.some(error.name)
-  return O.none()
-}
+export const tagOf = (error: unknown): O.Option<string> =>
+  P.hasProperty(error, "name") && P.isString(error.name) ? A.last(Str.split(error.name, "/")) : O.none()
 
 /** The tag of what a cause holds: its typed failure's, else its first defect's. */
 const tagOfCause = (cause: Cause.Cause<unknown>): O.Option<string> =>
