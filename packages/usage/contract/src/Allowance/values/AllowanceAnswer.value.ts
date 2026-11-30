@@ -45,7 +45,9 @@ export declare namespace AllowanceAnswerKind {
 
 /** One call was taken. */
 export class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(AllowanceAnswerKind.Enum.taken) }).pipe(
+  S.Struct({
+    kind: S.tag(AllowanceAnswerKind.Enum.taken).pipe(S.annotateKey({ description: "A call taken from the allowance" }))
+  }).pipe(
     S.annotateKey({ description: "One call was taken from the day's allowance: make the call" }),
     $I.annoteSchema("Taken", { description: "One call was taken from the day's allowance: make the call" })
   )
@@ -61,7 +63,9 @@ export declare namespace Taken {
 /** The day's calls are used. */
 export class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag(AllowanceAnswerKind.Enum.usedUp),
+    kind: S.tag(AllowanceAnswerKind.Enum.usedUp).pipe(
+      S.annotateKey({ description: "A call refused because the allowance is exhausted" })
+    ),
     reason: Sentence.pipe(
       S.annotateKey({ description: "That the day's calls are used and when they come back, for the person" })
     )

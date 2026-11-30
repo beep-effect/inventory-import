@@ -37,6 +37,13 @@ describe("AllowanceAnswer", () => {
     )
   })
 
+  it("describes the kind field of both allowance answers", () => {
+    expect(S.resolveAnnotationsKey(Taken.fields.kind)?.description).toBe("A call taken from the allowance")
+    expect(S.resolveAnnotationsKey(UsedUp.fields.kind)?.description).toBe(
+      "A call refused because the allowance is exhausted"
+    )
+  })
+
   it.effect(
     "decodes and encodes a taken call",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
@@ -90,21 +97,32 @@ it("UsedUp generates only valid values", () => {
 })
 
 describe("ModelCallsUsedUp", () => {
+  const codec = new TestSchema.Asserts(ModelCallsUsedUp)
   const decode = S.decodeUnknownEffect(ModelCallsUsedUp)
-  const encodeRefusal = S.encodeEffect(ModelCallsUsedUp)(ModelCallsUsedUp.make({ reason: usedUpSentence }))
+  const encode = S.encodeEffect(ModelCallsUsedUp)
+  const encodeRefusal = encode(ModelCallsUsedUp.make({ reason: usedUpSentence }))
 
   it("generates only valid values", () => {
-    new TestSchema.Asserts(ModelCallsUsedUp).arbitrary().verifyGeneration()
+    codec.arbitrary().verifyGeneration()
   })
+
+  it.effect("encodes and decodes back to itself", () => codec.verifyRoundTripEffect())
+
+  it.effect(
+    "round-trips a 1,000-character reason",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const reason = Str.repeat(1_000)("x")
+      const wire = yield* encode(ModelCallsUsedUp.make({ reason }))
+      const refusal = yield* decode(wire)
+      expect(refusal.reason).toBe(reason)
+    })
+  )
 
   it.effect.each([
     { shape: "whitespace-only", reason: "   " },
     { shape: "1,001-character", reason: Str.repeat(1_001)("x") }
   ])("refuses a $shape reason", ({ reason }) =>
-    encodeRefusal.pipe(
-      Effect.flatMap((wire) => Effect.flip(decode({ ...wire, reason }))),
-      Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
-    )
+    encodeRefusal.pipe(Effect.flatMap((wire) => Effect.flip(decode({ ...wire, reason }))))
   )
 })
 
