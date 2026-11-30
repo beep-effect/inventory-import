@@ -1,13 +1,19 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
+import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as Scheduler from "effect/Scheduler"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
 import * as HttpBody from "effect/http/HttpBody"
@@ -15,6 +21,7 @@ import type * as HttpClientError from "effect/http/HttpClientError"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as HttpRouter from "effect/http/HttpRouter"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -27,7 +34,8 @@ import { Member } from "@inventory/kernel/Member"
 
 import { toTracedServe } from "../../src/server/App.layer.ts"
 import { RequestTelemetry } from "../../src/server/RequestTelemetry.service.ts"
-import { collector } from "../../src/server/Telemetry.layer.ts"
+import { OtlpProxyRoute, RequestMetrics, collector } from "../../src/server/Telemetry.layer.ts"
+import { httpDuration } from "../../src/server/Telemetry.metrics.ts"
 import {
   afterAnswerInto,
   inMemoryApp,
@@ -43,8 +51,8 @@ import {
 // Telemetry to a collector (src/server/Telemetry.layer.ts). On: every request's traces, logs and metrics are sent once it
 // has answered, and the browser's batches are forwarded from the app's own pages only. A stopped collector costs the
 // page nothing. Off: nothing is sent and there is no forwarding route. The collector is a stand-in at
-// http://collector.test: the app's HTTP client, answered in Effect. Each test runs on the real clock, as the Worker
-// does: the exporter waits between its tries, and a test clock would hold that wait forever.
+// http://collector.test: the app's HTTP client, answered in Effect. The timed relay test runs the proxy route on
+// its own test clock, independently of the exporters' isolate-wide cooldown.
 
 const tom = Member.make({
   id: MemberId.make("mem_tom"),
@@ -107,168 +115,175 @@ const network = standInHttp((request) =>
 
 /** The Worker's `fetch` on the in-memory app with these settings, and what it handed to `waitUntil`. */
 const serving = (settings: Record<string, string>) =>
-  Effect.acquireRelease(
-    Effect.sync(() => {
-      const pending: Array<Fiber.Fiber<void>> = []
-      const app = inMemoryApp({
-        docs: false,
-        member: tom,
-        ai: OpenRouterTest.off("noKey", ModelId.make("test/model")),
-        http: network,
-        settings
-      })
-      const served = toTracedServe({
-        app: Layer.merge(
-          app,
-          HttpRouter.add(
-            "GET",
-            "/api/test/telemetry",
-            Effect.logWarning("The test route answered").pipe(Effect.as(HttpServerResponse.empty({ status: 200 })))
-          )
-        ),
-        telemetry: RequestTelemetry.layer.pipe(
-          Layer.provide(collector({ production: false })),
-          Layer.provide(network),
-          Layer.provide(settingsLayer(settings))
-        ),
-        afterAnswer: afterAnswerInto(pending)
-      })
-      return { ...served, pending }
-    }),
-    (served) => served.dispose
-  )
+  Effect.contextWith((context: Context.Context<never>) => {
+    const time = context.pipe(Context.pick(Clock.Clock, Scheduler.Scheduler), Layer.succeedContext)
+    return Effect.acquireRelease(
+      Effect.sync(() => {
+        const pending: Array<Fiber.Fiber<void>> = []
+        const app = inMemoryApp({
+          docs: false,
+          member: tom,
+          ai: OpenRouterTest.off("noKey", ModelId.make("test/model")),
+          http: network,
+          settings
+        })
+        const served = toTracedServe({
+          app: Layer.mergeAll(
+            app,
+            time,
+            HttpRouter.add(
+              "GET",
+              "/api/test/telemetry",
+              Effect.logWarning("The test route answered").pipe(Effect.as(HttpServerResponse.empty({ status: 200 })))
+            )
+          ),
+          telemetry: RequestTelemetry.layer.pipe(
+            Layer.provide(collector({ production: false })),
+            Layer.provide(network),
+            Layer.provide(settingsLayer(settings)),
+            Layer.merge(time)
+          ),
+          afterAnswer: afterAnswerInto(pending)
+        })
+        return { ...served, pending }
+      }),
+      (served) => served.dispose
+    )
+  })
+
+/** Drain the exporters after advancing their retry and shutdown timers. */
+const flushOnTestClock = Effect.fnUntraced(function* (
+  pending: ReadonlyArray<Fiber.Fiber<void>>
+): Effect.fn.Return<void> {
+  const done = yield* settled(pending).pipe(Effect.forkChild)
+  yield* TestClock.adjust("6 seconds")
+  expect(done.pollUnsafe()).toBeDefined()
+  yield* Fiber.join(done)
+})
 
 const page: {
   (init: RequestInit): (path: string) => Request
   (path: string, init: RequestInit): Request
 } = dual(2, (path: string, init: RequestInit): Request => new Request(`${testOrigin}${path}`, init))
 
-it.live("on: each request sends its traces, logs and metrics after it has answered", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      collectorSeen.reset()
-      const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
-      for (const path of ["/api/v1/identity/me", "/api/v1/activity", "/api/v1/system/status"]) {
-        const answer = yield* served.serve(page(path, {}))
-        expect(answer.status).toBe(200)
-      }
-      yield* settled(served.pending)
-      const count = (signal: string) => A.filter(collectorSeen.sent, (path) => path === `/v1/${signal}`).length
-      expect([count("traces"), count("metrics")]).toEqual([3, 3])
-      expect(count("logs")).toBeLessThanOrEqual(3)
-    })
-  )
+it.live(
+  "on: each request sends its traces, logs and metrics after it has answered",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+    for (const path of ["/api/v1/identity/me", "/api/v1/activity", "/api/v1/system/status"]) {
+      const answer = yield* served.serve(page(path, {}))
+      expect(answer.status).toBe(200)
+    }
+    yield* settled(served.pending)
+    const count = (signal: string) => A.filter(collectorSeen.sent, (path) => path === `/v1/${signal}`).length
+    expect([count("traces"), count("metrics")]).toEqual([3, 3])
+    expect(count("logs")).toBeLessThanOrEqual(3)
+  }, Effect.scoped)
 )
 
-it.live("on: every batch names this isolate as one instance, so its counters are one series", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      collectorSeen.reset()
-      const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
-      for (const path of ["/api/v1/identity/me", "/api/v1/activity"]) yield* served.serve(page(path, {}))
-      yield* settled(served.pending)
-      const instances = A.dedupe(
-        A.flatMap(collectorSeen.bodies, (body) =>
-          A.flatMap(
-            A.fromIterable(Str.matchAll(/"key":"service\.instance\.id","value":\{"stringValue":"([^"]+)"/g)(body)),
-            (m) => A.fromNullishOr(m[1])
-          )
+it.live(
+  "on: every batch names this isolate as one instance, so its counters are one series",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+    for (const path of ["/api/v1/identity/me", "/api/v1/activity"]) yield* served.serve(page(path, {}))
+    yield* settled(served.pending)
+    const instances = A.dedupe(
+      A.flatMap(collectorSeen.bodies, (body) =>
+        A.flatMap(
+          A.fromIterable(Str.matchAll(/"key":"service\.instance\.id","value":\{"stringValue":"([^"]+)"/g)(body)),
+          (m) => A.fromNullishOr(m[1])
         )
       )
-      expect(collectorSeen.bodies.length).toBeGreaterThanOrEqual(4)
-      expect(instances.length).toBe(1)
-    })
-  )
+    )
+    expect(collectorSeen.bodies.length).toBeGreaterThanOrEqual(4)
+    expect(instances.length).toBe(1)
+  }, Effect.scoped)
 )
 
 /** The collector's header, as the site's settings hold it: the standard OTLP variable, its value URL-encoded. */
 const collectorHeader = { OTEL_EXPORTER_OTLP_HEADERS: "authorization=Bearer%20ingest-test" }
 
-it.effect("the Worker exports all three signals with the collector authorization header", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      collectorSeen.reset()
-      const served = yield* serving({ ...testSettings, ...collectorHeader, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
-      expect((yield* served.serve(page("/api/test/telemetry", {}))).status).toBe(200)
-      yield* settled(served.pending)
-      expect(A.sort(collectorSeen.sent, Order.String)).toEqual(["/v1/logs", "/v1/metrics", "/v1/traces"])
-      expect(collectorSeen.authorizations).toEqual(A.replicate(O.some("Bearer ingest-test"), 3))
-    })
-  )
+it.effect(
+  "the Worker exports all three signals with the collector authorization header",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    const served = yield* serving({ ...testSettings, ...collectorHeader, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+    expect((yield* served.serve(page("/api/test/telemetry", {}))).status).toBe(200)
+    yield* settled(served.pending)
+    expect(A.sort(collectorSeen.sent, Order.String)).toEqual(["/v1/logs", "/v1/metrics", "/v1/traces"])
+    expect(collectorSeen.authorizations).toEqual(A.replicate(O.some("Bearer ingest-test"), 3))
+  }, Effect.scoped)
 )
 
-it.effect("rate zero suppresses trace export and keeps logs and metrics", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      collectorSeen.reset()
-      const served = yield* serving({
-        ...testSettings,
-        OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
-        TELEMETRY_TRACE_SAMPLING_RATE: "0"
-      })
-      expect((yield* served.serve(page("/api/test/telemetry", {}))).status).toBe(200)
-      yield* settled(served.pending)
-      expect(A.sort(collectorSeen.sent, Order.String)).toEqual(["/v1/logs", "/v1/metrics"])
+it.effect(
+  "rate zero suppresses trace export and keeps logs and metrics",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    const served = yield* serving({
+      ...testSettings,
+      OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
+      TELEMETRY_TRACE_SAMPLING_RATE: "0"
     })
-  )
+    expect((yield* served.serve(page("/api/test/telemetry", {}))).status).toBe(200)
+    yield* settled(served.pending)
+    expect(A.sort(collectorSeen.sent, Order.String)).toEqual(["/v1/logs", "/v1/metrics"])
+  }, Effect.scoped)
 )
 
-it.effect("a stalled collector leaves the response available and the background flush finishes by its deadline", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      collectorSeen.reset()
-      collectorSeen.answer = () => Effect.never
-      const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
-      const answer = yield* served.serve(page("/api/test/telemetry", {}))
-      expect(answer.status).toBe(200)
-      yield* TestClock.adjust("2 seconds")
-      expect(A.sort(collectorSeen.sent, Order.String)).toEqual(["/v1/logs", "/v1/metrics", "/v1/traces"])
-      expect(A.map(served.pending, (fiber) => fiber.pollUnsafe())).toEqual([undefined])
-      yield* TestClock.adjust("2 seconds")
-      expect(
-        A.map(served.pending, (fiber) => O.fromUndefinedOr(fiber.pollUnsafe()).pipe(O.exists(Exit.isSuccess)))
-      ).toEqual([true])
-    })
-  )
+it.effect(
+  "a stalled collector leaves the response available and the background flush finishes by its deadline",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    collectorSeen.answer = () => Effect.never
+    const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+    const answer = yield* served.serve(page("/api/test/telemetry", {}))
+    expect(answer.status).toBe(200)
+    yield* TestClock.adjust("2 seconds")
+    expect(A.sort(collectorSeen.sent, Order.String)).toEqual(["/v1/logs", "/v1/metrics", "/v1/traces"])
+    expect(A.map(served.pending, (fiber) => fiber.pollUnsafe())).toEqual([undefined])
+    yield* TestClock.adjust("2 seconds")
+    expect(
+      A.map(served.pending, (fiber) => O.fromUndefinedOr(fiber.pollUnsafe()).pipe(O.exists(Exit.isSuccess)))
+    ).toEqual([true])
+  }, Effect.scoped)
 )
 
-it.live(
+it.effect(
   "on: the browser's batches are forwarded unchanged with the collector's header, from the app's own pages only, at most 1 MiB, and a stopped collector costs nothing",
-  () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        collectorSeen.reset()
-        const served = yield* serving({ ...testSettings, ...collectorHeader, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
-        const status = yield* Effect.flatMap(served.serve(page("/api/otlp/status", {})), jsonOf)
-        expect(status).toEqual({ on: true })
-        const batch = (site: string, body: string) =>
-          page("/api/otlp/v1/traces", {
-            method: "POST",
-            headers: { "content-type": "application/json", "sec-fetch-site": site, origin: testOrigin },
-            body
-          })
-        const spans = '{"resourceSpans":[{"scopeSpans":[]}]}'
-        const forwarded = yield* served.serve(batch("same-origin", spans))
-        const reached = A.findFirstIndex(collectorSeen.sent, (path) => path === "/v1/traces")
-        expect(forwarded.status).toBe(200)
-        // The page's batch, as it was posted, and the collector's header, which the page never holds.
-        expect(O.map(reached, (at) => [collectorSeen.bodies[at], collectorSeen.authorizations[at]])).toEqual(
-          O.some([spans, O.some("Bearer ingest-test")])
-        )
-        // From another site: refused, and the collector is answered nothing (it sees only the batch above).
-        collectorSeen.answer = () => Effect.die(Invariant.make({ message: "a refused batch must not be forwarded" }))
-        const refused = yield* served.serve(batch("cross-site", spans))
-        expect(refused.status).toBe(403)
-        // Over 1 MiB: refused, and not forwarded either.
-        const tooLarge = yield* served.serve(batch("same-origin", `{"pad":"${Str.repeat(1_048_576)("x")}"}`))
-        expect(tooLarge.status).toBe(413)
-        // The stack is stopped: the batch is dropped quietly, with no failed request in the page's console.
-        collectorSeen.answer = unreachable
-        const stopped = yield* served.serve(batch("same-origin", spans))
-        expect(stopped.status).toBe(204)
-        yield* settled(served.pending)
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    const served = yield* serving({ ...testSettings, ...collectorHeader, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+    const status = yield* Effect.flatMap(served.serve(page("/api/otlp/status", {})), jsonOf)
+    expect(status).toEqual({ on: true })
+    const batch = (site: string, body: string) =>
+      page("/api/otlp/v1/traces", {
+        method: "POST",
+        headers: { "content-type": "application/json", "sec-fetch-site": site, origin: testOrigin },
+        body
       })
+    const spans = '{"resourceSpans":[{"scopeSpans":[]}]}'
+    const forwarded = yield* served.serve(batch("same-origin", spans))
+    const reached = A.findFirstIndex(collectorSeen.sent, (path) => path === "/v1/traces")
+    expect(forwarded.status).toBe(200)
+    // The page's batch, as it was posted, and the collector's header, which the page never holds.
+    expect(O.map(reached, (at) => [collectorSeen.bodies[at], collectorSeen.authorizations[at]])).toEqual(
+      O.some([spans, O.some("Bearer ingest-test")])
     )
+    // From another site: refused, and the collector is answered nothing (it sees only the batch above).
+    collectorSeen.answer = () => Effect.die(Invariant.make({ message: "a refused batch must not be forwarded" }))
+    const refused = yield* served.serve(batch("cross-site", spans))
+    expect(refused.status).toBe(403)
+    // Over 1 MiB: refused, and not forwarded either.
+    const tooLarge = yield* served.serve(batch("same-origin", `{"pad":"${Str.repeat(1_048_576)("x")}"}`))
+    expect(tooLarge.status).toBe(413)
+    // The stack is stopped: the batch is dropped quietly, with no failed request in the page's console.
+    collectorSeen.answer = unreachable
+    const stopped = yield* served.serve(batch("same-origin", spans))
+    expect(stopped.status).toBe(204)
+    yield* flushOnTestClock(served.pending)
+  })
 )
 
 /** A batch of spans from the app's own page. */
@@ -295,71 +310,113 @@ const collectorSays: {
       Effect.succeed(HttpClientResponse.fromWeb(request, new Response(body, { status, headers })))
 )
 
-it.live("on: a batch the collector refuses reaches the page with its own answer, not as a stopped collector", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      collectorSeen.reset()
-      const served = yield* serving({ ...testSettings, ...collectorHeader, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
-      const spans = '{"resourceSpans":[]}'
-      // A token it does not accept: the page's exporter is told so, as it was before the relay.
-      collectorSeen.answer = collectorSays(401, "bad token", { "content-type": "text/plain", "set-cookie": "c=1" })
-      const badToken = yield* served.serve(ownBatch(spans))
-      const badTokenSaid = [
-        badToken.status,
-        yield* Effect.promise(() => badToken.text()),
-        badToken.headers.get("set-cookie")
-      ]
-      // Too many at once: the status and when to try again, so the exporter's back-off works.
-      collectorSeen.answer = collectorSays(429, "", { "retry-after": "7" })
-      const throttled = yield* served.serve(ownBatch(spans))
-      yield* settled(served.pending)
-      expect([badTokenSaid, [throttled.status, throttled.headers.get("retry-after")]]).toEqual([
-        [401, "bad token", null],
-        [429, "7"]
-      ])
+it.effect(
+  "on: a batch the collector refuses reaches the page with its own answer, not as a stopped collector",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    const served = yield* serving({ ...testSettings, ...collectorHeader, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+    const spans = '{"resourceSpans":[]}'
+    // A token it does not accept: the page's exporter is told so, as it was before the relay.
+    collectorSeen.answer = collectorSays(401, "bad token", { "content-type": "text/plain", "set-cookie": "c=1" })
+    const badToken = yield* served.serve(ownBatch(spans))
+    const badTokenSaid = [
+      badToken.status,
+      yield* Effect.promise(() => badToken.text()),
+      badToken.headers.get("set-cookie")
+    ]
+    // Too many at once: the status and when to try again, so the exporter's back-off works.
+    collectorSeen.answer = collectorSays(429, "", { "retry-after": "7" })
+    const throttled = yield* served.serve(ownBatch(spans))
+    yield* flushOnTestClock(served.pending)
+    expect([badTokenSaid, [throttled.status, throttled.headers.get("retry-after")]]).toEqual([
+      [401, "bad token", null],
+      [429, "7"]
+    ])
+  })
+)
+
+it.effect(
+  "on: a collector silent for ten seconds is a quiet 204, and a post with no length is not read past 1 MiB",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const received = yield* Deferred.make<string>()
+    const sent = A.empty<string>()
+    const route = OtlpProxyRoute.pipe(
+      Layer.provide(
+        standInHttp((request) =>
+          Effect.suspend(() => {
+            if (!Str.startsWith(endpoint)(request.url)) return unreachable(request)
+            const path = Str.slice(endpoint.length)(request.url)
+            sent.push(path)
+            return Deferred.succeed(received, path).pipe(Effect.andThen(Effect.never))
+          })
+        )
+      ),
+      Layer.provide(settingsLayer({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint }))
+    )
+    const handle = yield* HttpRouter.toHttpEffect(route).pipe(Effect.orDie)
+    const send = (body: string | ReadableStream<Uint8Array>) =>
+      handle.pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(ownBatch(body))))
+    // A body that declares no length, sends 1 MiB and one byte, and never ends: refused once it passes 1 MiB.
+    const endless = new ReadableStream<Uint8Array>({
+      start: (controller) => controller.enqueue(new Uint8Array(1_048_577))
     })
-  )
+    const unmeasured = yield* send(endless).pipe(Effect.orDie)
+    expect(unmeasured.status).toBe(413)
+    expect(sent).not.toContain("/v1/traces")
+    const silent = yield* send('{"resourceSpans":[]}').pipe(Effect.orDie, Effect.forkChild)
+    const path = yield* Deferred.await(received)
+    expect(path).toBe("/v1/traces")
+    yield* TestClock.adjust("9999 millis")
+    expect(silent.pollUnsafe()).toBeUndefined()
+    yield* TestClock.adjust("1 millis")
+    expect(silent.pollUnsafe()).toBeDefined()
+    expect((yield* Fiber.join(silent)).status).toBe(204)
+  })
+)
+
+it.effect(
+  "records the handler's elapsed milliseconds in the request duration histogram",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const path = "/api/v1/timed/42"
+    const routes = Layer.merge(
+      HttpRouter.add("GET", path, Effect.succeed(HttpServerResponse.empty()).pipe(Effect.delay("1200 millis"))),
+      RequestMetrics
+    )
+    const handle = yield* HttpRouter.toHttpEffect(routes).pipe(Effect.orDie)
+    const registry = Metric.MetricRegistry.defaultValue()
+    const duration = Metric.withAttributes(httpDuration, {
+      "http.request.method": "GET",
+      "http.route": "/api/v1/timed",
+      "http.response.status_class": "2xx"
+    })
+    yield* TestClock.setTime(10_000)
+    const answer = yield* handle.pipe(
+      Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(page(path, {}))),
+      Effect.provideService(Metric.MetricRegistry, registry),
+      Effect.orDie,
+      Effect.forkChild({ startImmediately: true })
+    )
+    yield* TestClock.adjust("1200 millis")
+    expect((yield* Fiber.join(answer)).status).toBe(204)
+    const state = yield* Metric.value(duration).pipe(Effect.provideService(Metric.MetricRegistry, registry))
+    expect({ count: state.count, sum: state.sum }).toEqual({ count: 1, sum: 1200 })
+  })
 )
 
 it.live(
-  "on: a collector silent for ten seconds is a quiet 204, and a post with no length is not read past 1 MiB",
-  () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        collectorSeen.reset()
-        const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
-        // A body that declares no length, sends 1 MiB and one byte, and never ends: refused once it passes 1 MiB.
-        const endless = new ReadableStream<Uint8Array>({
-          start: (controller) => controller.enqueue(new Uint8Array(1_048_577))
-        })
-        const unmeasured = yield* served.serve(ownBatch(endless))
-        expect(unmeasured.status).toBe(413)
-        expect(collectorSeen.sent).not.toContain("/v1/traces")
-        // A collector that takes the batch and never answers.
-        collectorSeen.answer = () => Effect.never
-        const silent = yield* served.serve(ownBatch('{"resourceSpans":[]}'))
-        expect(silent.status).toBe(204)
-        yield* settled(served.pending)
-      })
-    ),
-  20_000
-)
-
-it.live("off, the default: nothing is sent, and the page is told so without a failed request", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      collectorSeen.reset()
-      const served = yield* serving(testSettings)
-      const me = yield* served.serve(page("/api/v1/identity/me", {}))
-      const status = yield* Effect.flatMap(served.serve(page("/api/otlp/status", {})), jsonOf)
-      const forward = yield* served.serve(page("/api/otlp/v1/traces", { method: "POST", body: "{}" }))
-      yield* settled(served.pending)
-      expect({ me: me.status, status, forward: forward.status }).toEqual({
-        me: 200,
-        status: { on: false },
-        forward: 404
-      })
-      expect(collectorSeen.sent).toEqual([])
+  "off, the default: nothing is sent, and the page is told so without a failed request",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    const served = yield* serving(testSettings)
+    const me = yield* served.serve(page("/api/v1/identity/me", {}))
+    const status = yield* Effect.flatMap(served.serve(page("/api/otlp/status", {})), jsonOf)
+    const forward = yield* served.serve(page("/api/otlp/v1/traces", { method: "POST", body: "{}" }))
+    yield* settled(served.pending)
+    expect({ me: me.status, status, forward: forward.status }).toEqual({
+      me: 200,
+      status: { on: false },
+      forward: 404
     })
-  )
+    expect(collectorSeen.sent).toEqual([])
+  }, Effect.scoped)
 )

@@ -326,6 +326,15 @@ export const StageUploadOverCatalog = Layer.effect(
   StageUpload,
   Effect.gen(function* () {
     const models = yield* Models
+    // The upload becoming an import, as the store's own finish said it before the host took the write: which import,
+    // and how it ended.
+    const staged = <E, R>(effect: Effect.Effect<void, E, R>, staging: Parameters<StageUploadShape["stage"]>[0]) =>
+      effect.pipe(
+        Span.before({ "import.id": staging.upload.id }),
+        Span.after(() => ({ "import.result": "finished" })),
+        Span.outcome(),
+        Effect.scoped
+      )
     const stage: StageUploadShape["stage"] = Effect.fn("StageUpload.stage")(function* ({
       upload,
       table,
@@ -372,7 +381,7 @@ export const StageUploadOverCatalog = Layer.effect(
           }
         })
       )
-    }, Effect.scoped)
+    }, staged)
     return StageUpload.of({ stage })
   })
 )
