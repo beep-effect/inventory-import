@@ -26,6 +26,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
@@ -36,7 +37,9 @@ import { ImportActsLive } from "../src/Draft/ImportActs.stream.ts"
 import { ImportReviewLive } from "../src/Draft/ImportReview.query.ts"
 import { MyStepUnderLive } from "../src/Draft/MyStepUnder.query.ts"
 import { MyStepsLive } from "../src/Draft/MySteps.query.ts"
+import { CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
 import { ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
+import { WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 
@@ -44,7 +47,7 @@ const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
 const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
 
 /** The catalog's model ports, each by its memory twin: what a host gives in place of D1 and the member table. */
-const ports = Layer.mergeAll(EveryoneStillIn, itemRowsMemory, draftRowsMemory)
+const ports = Layer.mergeAll(EveryoneStillIn, itemRowsMemory, draftRowsMemory, ConfirmPlanStoreMemory)
 
 /** The model as a host builds it from a Layer of handlers: on the memory platform, over the ports' twins. */
 const hostedWith = (handlers: typeof CatalogHandlers) =>
@@ -57,7 +60,9 @@ const withoutImportStatus = Layer.mergeAll(
   DraftRowsLive,
   ImportReviewLive,
   MyStepsLive,
-  MyStepUnderLive
+  MyStepUnderLive,
+  CreateItemsLive,
+  WriteOnConfirmLive
 )
 
 /** What a Layer's build died with, as plain data: a definition error's reason and what it names, or the defect itself. */

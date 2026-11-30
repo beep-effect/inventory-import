@@ -62,6 +62,7 @@ import {
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
+import { patternKeys, patternKeysSentence } from "./PatternKeys.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promiseSentence, promises } from "./Promises.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
@@ -120,7 +121,10 @@ export const atomNamesCommand = Command.make("atom-names", {}, () =>
   )
 )
 
-/** `laws block-files`: every block of a model is in the file its ending names, and the reserved endings are freed. */
+/**
+ * `laws block-files`: every block of a model is in the file its ending names, the reserved endings are freed, and in a
+ * UI package src/internal/ holds identity.ts and nothing else, but in the files its ledger names.
+ */
 export const blockFilesCommand = Command.make("block-files", {}, () =>
   Effect.flatMap(blockFiles(), emit(blockFilesSentence))
 ).pipe(
@@ -365,6 +369,15 @@ export const opaqueStructsCommand = Command.make("opaque-structs", {}, () =>
   Effect.flatMap(opaqueStructs, emit(opaqueStructsSentence))
 ).pipe(Command.withDescription("Every named struct schema is an S.Opaque class"))
 
+/** `laws pattern-keys`: a UI package exports one pattern key for each kind it opens, but the exact keys its ledger lists. */
+export const patternKeysCommand = Command.make("pattern-keys", {}, () =>
+  Effect.flatMap(patternKeys(), emit(patternKeysSentence))
+).pipe(
+  Command.withDescription(
+    "Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception"
+  )
+)
+
 /** `laws places <path>`: every place under a path that breaks the dual or a shape-rules law, excepted files included. */
 export const placesCommand = Command.make(
   "places",
@@ -572,6 +585,7 @@ export const lawsCommand = Command.make("laws").pipe(
     nativeArraysCommand,
     ontologyTermsCommand,
     opaqueStructsCommand,
+    patternKeysCommand,
     placesCommand,
     privatePathsCommand,
     promisesCommand,

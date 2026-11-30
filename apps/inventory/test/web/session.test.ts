@@ -39,6 +39,7 @@ import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import { Event as ActCounted } from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
@@ -1080,7 +1081,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
     modelApp.modelsOn({
       platform: Domain.InMemory,
       sessions: Layer.succeed(lookups.SessionLookup, lookup),
-      catalogStores: Layer.merge(draftTwin.draftRowsMemory, itemTwin.itemRowsMemory)
+      catalogStores: Layer.mergeAll(draftTwin.draftRowsMemory, itemTwin.itemRowsMemory, ConfirmPlanStoreMemory)
     })
   )
   const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)

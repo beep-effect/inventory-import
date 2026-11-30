@@ -14,8 +14,8 @@ import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
+import type { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { answerOf, apiNow, registryOf } from "@inventory/client/Api"
-import type { Activity } from "@inventory/kernel/Activity"
 import { when, whenShort } from "@inventory/ui/Dates"
 import type { ListColumn } from "@inventory/ui/ListTable"
 import { ListTable } from "@inventory/ui/ListTable"
@@ -23,7 +23,7 @@ import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 
 import { accessApi, accessKeys } from "./Access.runtime.ts"
 
-type AuditEvent = (typeof Activity.json)["Type"]
+type AuditEvent = AuditTrail[number]
 
 function EventDate({ at }: { readonly at: DateTime.Utc }) {
   const registry = useAtomValue(registryOf)

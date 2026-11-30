@@ -4,7 +4,7 @@
  * Alchemy's default one: the stack yields the model's Worker first, since the site's Worker binds it, and a Worker
  * on the default port would take it from the site (`@alchemy.run/cloudflare/src/Workers/Worker.ts`, `dev.port`: the
  * next free port when it is taken). The one thing not to break: `workersDev` stays `false`, and no `domain` or
- * `routes` is added (`test/ModelWorker.test.ts` reads this).
+ * `routes` is added (`test/Retention.test.ts` checks the declaration).
  *
  * @packageDocumentation
  */

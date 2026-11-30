@@ -336,7 +336,7 @@ describe("laws atom-names, over a repository", () => {
         inRepository({ [other]: keyed(1), [ledgerPart]: json({ [file]: 2, [other]: 1 }) })
       )
       expect(added).toContain(
-        `err: ${other}  is in ${ledgerPart} but not on main: a ledger only loses files. Fix the file instead`
+        `err: ${other}  is in ${ledgerPart} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
       )
     })
   )

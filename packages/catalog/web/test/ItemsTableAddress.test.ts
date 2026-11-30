@@ -80,6 +80,8 @@ const typed = (value: string): ColumnFilterItem => ({
 })
 
 beforeEach(() => {
+  // The vendored data table's one-timer schedules the address write with setTimeout, a library's wall clock
+  // (@inventory/ui's components/data-table/data-table-state.ts).
   vi.useFakeTimers()
   browser.go(null, "", "/items?page=3")
 })

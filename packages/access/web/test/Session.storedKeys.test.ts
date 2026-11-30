@@ -7,48 +7,109 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertExitFailure, assertFailure, assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as Console from "effect/Console"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
+import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as References from "effect/References"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as Tracer from "effect/Tracer"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import { afterEach, vi } from "vitest"
 
-import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import type { BetterAuthClient } from "@beep/better-auth/Client"
+import { BetterAuthRefused, Credentials } from "@beep/better-auth/ClientSchema"
 
+import { NoOrganization, Ready, SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
+import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import type { SessionFailure, SwitchRefused } from "@inventory/access-web/Session"
 import {
+  SessionUnreadable,
   askedWhenChangedElsewhere,
   changedKey,
+  refreshSession,
   reloadStalePage,
   session,
   sessionEnded,
+  sessionView,
   signInAs,
+  signInWithPassword,
   signOut,
   signedOutHere,
   stalePage,
+  switchOrganization,
   wasSignedIn
 } from "@inventory/access-web/Session"
+import { beforeOwnSwitch } from "@inventory/client/MemberAtoms"
+import { installPageRuntime, pageRuntime } from "@inventory/client/PageRuntime"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import { DisplayName } from "@inventory/kernel/Text"
 
-// Better Auth agrees to every sign-out and sign-in, and the page is never left.
+import { makeRegistry } from "./Fixtures.ts"
+
+const auth = vi.hoisted(() => ({
+  calls: Array<string>(),
+  credentials: Array<Credentials>(),
+  switches: Array<string>(),
+  refuseSignOut: false,
+  refuseSignIn: false
+}))
+const refused = BetterAuthRefused.make({ status: O.none(), sentence: O.some("Refused") })
 vi.mock("@beep/better-auth/Client", () => ({
-  betterAuthClient: { signOut: Effect.void, signIn: () => Effect.void }
+  betterAuthClient: {
+    preload: Effect.void,
+    setActiveOrganization: (id) =>
+      Effect.sync(() => {
+        auth.switches.push(id)
+      }),
+    signOut: Effect.suspend(() => {
+      auth.calls.push("sign-out")
+      return auth.refuseSignOut ? Effect.fail(refused) : Effect.void
+    }),
+    signIn: (credentials) =>
+      Effect.suspend(() => {
+        auth.calls.push("sign-in")
+        auth.credentials.push(credentials)
+        return auth.refuseSignIn ? Effect.fail(refused) : Effect.void
+      }),
+    signUp: () => Effect.void,
+    createOrganization: () => Effect.void
+  } satisfies BetterAuthClient
 }))
-// Where the page is sent is recorded.
-const route = vi.hoisted(() => ({ to: Array<string>() }))
+const route = vi.hoisted(() => ({ to: Array<string>(), exits: Array<string>() }))
 vi.mock("@inventory/ui/Route", () => ({
-  leaveApp: () => undefined,
-  navigate: (at: string) => {
-    route.to.push(at)
-  }
+  leaveApp: (at: string) => route.exits.push(at),
+  navigate: (at: string) => route.to.push(at)
 }))
-// The server answers every ask of the session with `answer`, and each ask is counted.
-const server = vi.hoisted(() => ({ answer: "", asked: Array<RequestInfo | URL>() }))
+const server = vi.hoisted(() => ({
+  answer: "",
+  pending: Array<Deferred.Deferred<Response, HttpClientError.HttpClientError>>(),
+  asked: Array<RequestInfo | URL>()
+}))
 vi.mock("@inventory/client/Http", () => ({
   request: (input: RequestInfo | URL) =>
-    Effect.sync(() => {
+    Effect.suspend(() => {
       server.asked.push(input)
-      return new Response(server.answer, { status: 200 })
+      return O.match(A.head(server.pending), {
+        onNone: () => Effect.sync(() => new Response(server.answer)),
+        onSome: Deferred.await
+      })
     })
 }))
 
@@ -76,33 +137,37 @@ const openPage = (page: { readonly shared: Record<string, string>; readonly tab:
   )
 }
 
-/** The session's answers, as the server writes them. */
-const nobody = `{"status":"signed-out","features":{"testAccounts":null,"pwnedPasswordCheck":false,"signUp":"closed"}}`
-const inNoOrganization =
-  `{"status":"no-organization","email":"dana@example.com","organizations":[],` +
-  `"features":{"testAccounts":null,"pwnedPasswordCheck":false,"signUp":"closed"}}`
-const danaInPrairie =
-  `{"status":"ready","email":"dana@example.com","actor":{"id":"mem_dana","name":"dana","role":"admin",` +
-  `"organizationId":"org_prairie","organizationName":"prairie"},"organizations":[{"id":"org_prairie","name":"Prairie"}],` +
-  `"features":{"testAccounts":null,"pwnedPasswordCheck":false,"signUp":"closed"}}`
+const encodeSession = S.encodeEffect(S.fromJsonString(SessionState))
+const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
+const email = AccountEmail.make("dana@example.com")
+const organizationId = OrganizationId.make("org_prairie")
+const dana = Ready.make({
+  email,
+  features,
+  actor: Member.make({
+    id: MemberId.make("mem_dana"),
+    name: DisplayName.make("dana"),
+    role: "admin",
+    organizationId,
+    organizationName: DisplayName.make("prairie")
+  }),
+  organizations: [OrganizationChoice.make({ id: organizationId, name: DisplayName.make("Prairie") })]
+})
+const nobody = SignedOut.make({ features })
+const inNoOrganization = NoOrganization.make({ email, organizations: [], features })
 
-// No real wait: the fibers are given turns until what was asked for has happened (no more than a thousand, so a
-// wait that never ends fails on the line below it), and a fixed number of turns where the test says that nothing
-// happens.
-const until = (done: () => boolean): Effect.Effect<void> => Effect.repeat(Effect.yieldNow, { until: done, times: 1000 })
-const settle = Effect.repeat(Effect.yieldNow, { times: 50 })
+const settled = AtomRegistry.getResult(session, { suspendOnWaiting: true })
 
-/** The session asked on a fresh page, answered with `answer`, and the atoms that are mounted with it. */
+/** The session asked on a fresh page, with an optional cross-tab listener. */
 const askedOnce = Effect.fnUntraced(function* (input: {
-  readonly answer: string
+  readonly answer: SessionState
   readonly heard: boolean
-}): Effect.fn.Return<AtomRegistry.AtomRegistry> {
-  server.answer = input.answer
-  const registry = AtomRegistry.make()
-  registry.mount(session)
-  if (input.heard) registry.mount(askedWhenChangedElsewhere)
-  yield* until(() => A.isReadonlyArrayNonEmpty(server.asked))
-  yield* settle
+}): Effect.fn.Return<AtomRegistry.AtomRegistry, S.SchemaError | SessionFailure, Scope.Scope> {
+  server.answer = yield* encodeSession(input.answer)
+  const registry = yield* makeRegistry()
+  yield* AtomRegistry.mount(registry, session)
+  if (input.heard) yield* AtomRegistry.mount(registry, askedWhenChangedElsewhere)
+  yield* settled(registry)
   return registry
 })
 
@@ -112,6 +177,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
   server.asked.length = 0
   route.to.length = 0
+  route.exits.length = 0
+  auth.calls.length = 0
+  auth.credentials.length = 0
+  auth.switches.length = 0
+  auth.refuseSignOut = false
+  auth.refuseSignIn = false
+  server.pending.length = 0
+  vi.restoreAllMocks()
 })
 
 describe("signed in last time, kept under signed-in in the storage every tab shares", () => {
@@ -131,15 +204,25 @@ describe("signed in last time, kept under signed-in in the storage every tab sha
 
   it.live(
     "is written as yes when the session answers someone, and forgotten when it answers nobody",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
       const shared: Record<string, string> = {}
       openPage({ shared, tab: {} })
-      const someone = yield* askedOnce({ answer: inNoOrganization, heard: false })
+      const noOrganization = yield* askedOnce({ answer: inNoOrganization, heard: false }).pipe(
+        Effect.map((registry) => registry.get(sessionView)),
+        Effect.scoped
+      )
+      expect(noOrganization.status).toBe("no-organization")
+      assertSome(noOrganization.email, email)
+      assertNone(noOrganization.actor)
       expect(shared).toEqual({ "signed-in": "yes" })
-      someone.dispose()
-      const left = yield* askedOnce({ answer: nobody, heard: false })
+      const signedOut = yield* askedOnce({ answer: nobody, heard: false }).pipe(
+        Effect.map((registry) => registry.get(sessionView)),
+        Effect.scoped
+      )
+      expect(signedOut.status).toBe("signed-out")
+      assertNone(signedOut.email)
+      assertNone(signedOut.actor)
       expect(shared).toEqual({})
-      left.dispose()
     })
   )
 })
@@ -169,23 +252,54 @@ describe("a session found ended, kept under session-ended in the tab's own stora
 
   it.live(
     "is written as the member and the address, on two lines, when the page is reloaded after it ended",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
       const tab: Record<string, string> = {}
       openPage({ shared: {}, tab })
       vi.stubGlobal("window", Object.assign(window, { location: { pathname: "/items", search: "?search=oak" } }))
-      const registry = yield* askedOnce({ answer: danaInPrairie, heard: false })
-      server.answer = nobody
+      const registry = yield* askedOnce({ answer: dana, heard: false })
+      server.answer = yield* encodeSession(nobody)
+      const subscribe = registry.subscribe.bind(registry)
+      const unsubscribe = vi.fn()
+      vi.spyOn(registry, "subscribe").mockImplementation((atom, listener, options) => {
+        const stop = subscribe(atom, listener, options)
+        return () => {
+          stop()
+          if (atom === stalePage) unsubscribe()
+        }
+      })
       registry.refresh(session)
-      yield* settle
-      expect(O.map(registry.get(stalePage), (stale) => stale.ended)).toEqual(O.some(true))
+      const stale = yield* AtomRegistry.toStream(registry, stalePage).pipe(
+        Stream.filter(O.isSome),
+        Stream.map(({ value }) => value),
+        Stream.runHead
+      )
+      expect(unsubscribe).toHaveBeenCalledTimes(1)
+      expect(O.map(stale, ({ ended }) => ended)).toEqual(O.some(true))
       registry.set(reloadStalePage, undefined)
       expect(tab).toEqual({ "session-ended": "mem_dana/org_prairie\n/items?search=oak" })
-      registry.dispose()
+      expect(route.exits).toEqual(["/"])
+    })
+  )
+
+  it.live(
+    "keeps an empty member line when the account had no organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+      const tab: Record<string, string> = {}
+      openPage({ shared: {}, tab })
+      vi.stubGlobal("window", Object.assign(window, { location: { pathname: "/items", search: "?search=oak" } }))
+      const registry = yield* askedOnce({ answer: inNoOrganization, heard: false })
+      server.answer = yield* encodeSession(nobody)
+      registry.refresh(session)
+      yield* Effect.repeat(Effect.yieldNow, { until: () => A.isReadonlyArrayNonEmpty(route.exits) })
+      expect(tab).toEqual({ "session-ended": "\n/items?search=oak" })
+      expect(sessionEnded()).toBe(true)
+      expect(route.exits).toEqual(["/"])
     })
   )
 
   it.live.each([
     ["mem_dana/org_prairie\n/items?search=oak", ["/items?search=oak"]],
+    ["mem_dana/org_prairie\n/items?search=oak\nextra", ["/items?search=oak"]],
     ["mem_marcus/org_prairie\n/items?search=oak", []],
     ["mem_dana/org_northline\n/items", []],
     ["mem_dana/org_prairie\n//elsewhere.example/items", []],
@@ -194,13 +308,16 @@ describe("a session found ended, kept under session-ended in the tab's own stora
     ["/items", []]
   ] as const)(
     "is read as %j by Dana in Prairie: the page is taken to %j, and it is forgotten",
-    Effect.fnUntraced(function* ([text, to]): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* ([text, to]: readonly [string, ReadonlyArray<string>]): Effect.fn.Return<
+      void,
+      S.SchemaError | SessionFailure,
+      Scope.Scope
+    > {
       const tab: Record<string, string> = { "session-ended": text }
       openPage({ shared: {}, tab })
-      const registry = yield* askedOnce({ answer: danaInPrairie, heard: false })
+      yield* askedOnce({ answer: dana, heard: false })
       expect(route.to).toEqual(to)
       expect(tab).toEqual({})
-      registry.dispose()
     })
   )
 })
@@ -212,18 +329,21 @@ describe("who is signed in changed, said under inventory:signed-in-changed in th
 
   it.live(
     "is heard from another tab as a storage event of that key, and the session is asked again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
       openPage({ shared: {}, tab: {} })
       vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }))
-      const registry = yield* askedOnce({ answer: inNoOrganization, heard: true })
-      expect(server.asked.length).toBe(1)
+      const registry = yield* askedOnce({ answer: nobody, heard: true })
+      const pending = yield* Deferred.make<Response, HttpClientError.HttpClientError>()
+      server.pending.push(pending)
       window.dispatchEvent(Object.assign(new Event("storage"), { key: "signed-in" }))
-      yield* settle
       expect(server.asked.length).toBe(1)
       window.dispatchEvent(Object.assign(new Event("storage"), { key: "inventory:signed-in-changed" }))
-      yield* until(() => server.asked.length === 2)
+      yield* Effect.repeat(Effect.yieldNow, { until: () => server.asked.length === 2 })
+      const response = yield* encodeSession(inNoOrganization)
+      yield* Deferred.succeed(pending, new Response(response))
+      const answer = yield* settled(registry)
+      expect(answer).toEqual(inNoOrganization)
       expect(server.asked.length).toBe(2)
-      registry.dispose()
     })
   )
 
@@ -237,6 +357,7 @@ describe("who is signed in changed, said under inventory:signed-in-changed in th
       expect(R.keys(shared)).toEqual(["inventory:signed-in-changed"])
       expect(shared["inventory:signed-in-changed"]).toMatch(uuidV4)
       expect(tab).toEqual({ "signed-out-here": "yes" })
+      expect(route.exits).toEqual(["/"])
     })
   )
 
@@ -253,6 +374,326 @@ describe("who is signed in changed, said under inventory:signed-in-changed in th
       expect(first).toMatch(uuidV4)
       expect(shared["inventory:signed-in-changed"]).toMatch(uuidV4)
       expect(shared["inventory:signed-in-changed"]).not.toBe(first)
+      expect(route.exits).toEqual(["/", "/"])
     })
   )
 })
+
+it.live(
+  "preserves a return path when storage refuses to forget it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+    const tab = Object.freeze({ "session-ended": "mem_dana/org_prairie\n/items" })
+    openPage({ shared: {}, tab })
+    expect(sessionEnded()).toBe(true)
+    yield* askedOnce({ answer: dana, heard: false })
+    expect(route.to).toEqual([])
+    expect(tab["session-ended"]).toBe("mem_dana/org_prairie\n/items")
+  })
+)
+
+it.live(
+  "releases the registry and browser listener on a failed fixture exit",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    openPage({ shared: {}, tab: {} })
+    vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }))
+    const removed = vi.spyOn(window, "removeEventListener")
+    const started = yield* Deferred.make<AtomRegistry.AtomRegistry>()
+    const cleaning = Effect.gen(function* () {
+      const registry = yield* askedOnce({ answer: nobody, heard: true })
+      yield* Deferred.succeed(started, registry)
+      return yield* refused
+    }).pipe(Effect.scoped, Effect.exit)
+    const exit = yield* cleaning
+    assertExitFailure(exit, Cause.fail(refused))
+    const registry = yield* Deferred.await(started)
+    expect(registry.getNodes().size).toBe(0)
+    expect(removed.mock.calls).toContainEqual(["storage", expect.any(Function)])
+  })
+)
+
+it.effect(
+  "mounts the cross-tab atom without browser globals",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const registry = yield* makeRegistry()
+    yield* AtomRegistry.mount(registry, askedWhenChangedElsewhere)
+    expect(server.asked).toEqual([])
+    assertNone(registry.get(stalePage))
+  })
+)
+
+it.effect(
+  "replaces the account even when the preliminary sign-out is refused",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthRefused> {
+    openPage({ shared: {}, tab: { "signed-out-here": "yes" } })
+    auth.refuseSignOut = true
+    const account = { email: "dana@example.com", password: "a password" }
+    yield* signInAs(account)
+    expect(auth.calls).toEqual(["sign-out", "sign-in"])
+    assertSome(A.head(auth.credentials), Credentials.make(account))
+    expect(route.exits).toEqual(["/"])
+    yield* signInWithPassword(account)
+    expect(auth.calls).toEqual(["sign-out", "sign-in", "sign-in"])
+    assertSome(A.get(auth.credentials, 1), Credentials.make(account))
+  })
+)
+
+it.effect.each(["replacement sign-in", "sign-out"])(
+  "a refused %s keeps the page and stored keys",
+  Effect.fnUntraced(function* (action: string): Effect.fn.Return<void> {
+    const shared = { "signed-in": "yes" }
+    const tab = { "signed-out-here": "yes" }
+    openPage({ shared, tab })
+    auth.refuseSignIn = true
+    auth.refuseSignOut = true
+    const result = yield* Effect.result(
+      action === "sign-out" ? signOut : signInAs({ email: "dana@example.com", password: "a password" })
+    )
+    assertFailure(result, refused)
+    expect(auth.calls).toEqual(action === "sign-out" ? ["sign-out"] : ["sign-out", "sign-in"])
+    expect(shared).toEqual({ "signed-in": "yes" })
+    expect(tab).toEqual({ "signed-out-here": "yes" })
+    expect(route.exits).toEqual([])
+  })
+)
+
+const pendingSession = Effect.fnUntraced(function* (): Effect.fn.Return<
+  {
+    readonly pending: Deferred.Deferred<Response, HttpClientError.HttpClientError>
+    readonly registry: AtomRegistry.AtomRegistry
+  },
+  never,
+  Scope.Scope
+> {
+  const pending = yield* Deferred.make<Response, HttpClientError.HttpClientError>()
+  server.pending.push(pending)
+  const registry = yield* makeRegistry()
+  yield* AtomRegistry.mount(registry, session)
+  return { pending, registry }
+})
+
+it.live(
+  "cancels the old successful body and releases its lock when the session is refreshed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+    openPage({ shared: {}, tab: {} })
+    const { pending, registry } = yield* pendingSession()
+    const reading = yield* Deferred.make<void>()
+    const cancelling = yield* Deferred.make<void>()
+    const gate = new TransformStream<Uint8Array, Uint8Array>()
+    const reader = yield* Effect.acquireRelease(
+      Effect.sync(() => gate.readable.getReader()),
+      (held) => Effect.sync(() => held.releaseLock())
+    )
+    const writer = yield* Effect.acquireRelease(
+      Effect.sync(() => gate.writable.getWriter()),
+      (held) => Effect.sync(() => held.releaseLock())
+    )
+    const finishCancel = yield* Effect.cached(Effect.promise(() => writer.close()))
+    yield* Effect.addFinalizer(() => finishCancel)
+    const cancel = vi.fn(() => {
+      Deferred.doneUnsafe(cancelling, Effect.void)
+      return reader.closed
+    })
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull: () => {
+          Deferred.doneUnsafe(reading, Effect.void)
+        },
+        cancel
+      },
+      { highWaterMark: 0 }
+    )
+    yield* Deferred.succeed(pending, new Response(stream))
+    yield* Deferred.await(reading)
+
+    server.pending.length = 0
+    server.answer = yield* encodeSession(dana)
+    registry.set(refreshSession, undefined)
+    yield* Deferred.await(cancelling)
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(stream.locked).toBe(false)
+    yield* finishCancel
+    const replacement = yield* settled(registry)
+    expect(replacement).toEqual(dana)
+    expect(stream.locked).toBe(false)
+  })
+)
+
+it.live(
+  "keeps the actor's display name when its UTF-8 bytes cross chunks",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+    openPage({ shared: {}, tab: {} })
+    const { pending, registry } = yield* pendingSession()
+    const name = DisplayName.make("Dána")
+    const answer = Ready.make({ ...dana, actor: Member.make({ ...dana.actor, name }) })
+    const json = yield* encodeSession(answer)
+    const encoder = new TextEncoder()
+    const bytes = encoder.encode(json)
+    const leadingByte = A.findFirstIndex(bytes, (byte) => byte === 0xc3)
+    const split = O.getOrThrow(leadingByte) + 1
+    expect(bytes[split]).toBe(0xa1)
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes.subarray(0, split))
+        controller.enqueue(bytes.subarray(split))
+        controller.close()
+      }
+    })
+    yield* Deferred.succeed(pending, new Response(stream))
+    const settledAnswer = yield* settled(registry)
+    assertSome(
+      O.map(SessionState.actorOf(settledAnswer), (actor) => actor.name),
+      name
+    )
+    expect(stream.locked).toBe(false)
+  })
+)
+
+it.live(
+  "keeps a ready view while refreshing and shows the failure beside the retained answer",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+    openPage({ shared: {}, tab: {} })
+    const registry = yield* askedOnce({ answer: dana, heard: false })
+    const pending = yield* Deferred.make<Response, HttpClientError.HttpClientError>()
+    server.pending.push(pending)
+    registry.refresh(session)
+    const shown = registry.get(sessionView)
+    expect(shown.status).toBe("ready")
+    assertSome(shown.actor, dana.actor)
+    assertNone(shown.error)
+    yield* Deferred.succeed(pending, new Response(null, { status: 500 }))
+    const result = yield* Effect.result(settled(registry))
+    assertFailure(result, SessionUnreadable.make({}))
+    const failed = registry.get(sessionView)
+    expect(failed.status).toBe("ready")
+    assertSome(failed.actor, dana.actor)
+    expect(O.isSome(failed.error)).toBe(true)
+  })
+)
+
+it.live(
+  "waits for the original member's work before asking Better Auth to switch",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure | SwitchRefused, Scope.Scope> {
+    openPage({ shared: {}, tab: {} })
+    const registry = yield* askedOnce({ answer: dana, heard: false })
+    const cleaning = yield* Deferred.make<void>()
+    const cleaned = yield* Deferred.make<void>()
+    registry.set(beforeOwnSwitch, [Deferred.succeed(cleaning, undefined).pipe(Effect.andThen(Deferred.await(cleaned)))])
+    const answer = yield* Deferred.make<Response, HttpClientError.HttpClientError>()
+    server.pending.push(answer)
+    const chosen = OrganizationId.make("org_north")
+    const switched = Ready.make({ ...dana, actor: Member.make({ ...dana.actor, organizationId: chosen }) })
+    const json = yield* encodeSession(switched)
+    yield* AtomRegistry.mount(registry, switchOrganization)
+    registry.set(switchOrganization, chosen)
+
+    yield* Deferred.await(cleaning)
+    expect(auth.switches).toEqual([])
+    expect(server.asked).toHaveLength(1)
+    yield* Deferred.succeed(cleaned, undefined)
+    yield* Effect.repeat(Effect.yieldNow, { until: () => server.asked.length === 2 })
+    expect(auth.switches).toEqual([chosen])
+    yield* Deferred.succeed(answer, new Response(json))
+    yield* AtomRegistry.getResult(registry, switchOrganization, { suspendOnWaiting: true })
+    const replacement = yield* settled(registry)
+    expect(replacement).toEqual(switched)
+  })
+)
+
+it.live.each(["malformed JSON", "wrong shape", "transport failure"])(
+  "keeps the existing failure for %s",
+  Effect.fnUntraced(function* (defect: string): Effect.fn.Return<void, never, Scope.Scope> {
+    const { pending, registry } = yield* pendingSession()
+    const offline = new HttpClientError.HttpClientError({
+      reason: new HttpClientError.TransportError({
+        request: HttpClientRequest.get("http://localhost/api/v1/identity/session"),
+        cause: "offline"
+      })
+    })
+    if (defect === "transport failure") yield* Deferred.fail(pending, offline)
+    else yield* Deferred.succeed(pending, new Response(defect === "malformed JSON" ? "{" : "{}"))
+    const result = yield* Effect.result(settled(registry))
+    assertFailure(result, defect === "transport failure" ? offline : SessionUnreadable.make({}))
+  })
+)
+
+it.live.each(["absent", "cancelled", "cannot cancel"])(
+  "keeps an unreadable session failure when the HTTP error body is %s",
+  Effect.fnUntraced(function* (body: string): Effect.fn.Return<void, never, Scope.Scope> {
+    const { pending, registry } = yield* pendingSession()
+    const cancel = vi.fn()
+    if (body === "cannot cancel") cancel.mockRejectedValue("cancel refused")
+    const stream = new ReadableStream({ cancel })
+    yield* Deferred.succeed(pending, new Response(body === "absent" ? null : stream, { status: 403 }))
+    const result = yield* Effect.result(settled(registry))
+    assertFailure(result, SessionUnreadable.make({}))
+    expect(cancel).toHaveBeenCalledTimes(body === "absent" ? 0 : 1)
+  })
+)
+
+it.effect(
+  "starts one decoder on the installed runtime before a held answer and logs a failed switch read there",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure | SwitchRefused, Scope.Scope> {
+    const spans: Array<string> = []
+    const console = yield* Console.Console
+    const previous = pageRuntime()
+    const runtime = ManagedRuntime.make(
+      Layer.mergeAll(
+        Layer.succeed(
+          Tracer.Tracer,
+          Tracer.make({
+            span: (options) => {
+              spans.push(options.name)
+              return Tracer.nativeTracer.span(options)
+            }
+          })
+        ),
+        Logger.layer([Logger.consoleLogFmt]),
+        Layer.succeed(Console.Console, console),
+        Layer.succeed(References.MinimumLogLevel, "Debug")
+      )
+    )
+    installPageRuntime(runtime)
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => installPageRuntime(previous)).pipe(Effect.andThen(runtime.disposeEffect))
+    )
+    // Re-evaluate the module exactly as a fresh page does.
+    vi.resetModules()
+    const fresh = yield* Effect.tryPromise({
+      try: () => import("@inventory/access-web/Session"),
+      catch: () => SessionUnreadable.make({})
+    })
+    const page = yield* Effect.tryPromise({
+      try: () => import("@inventory/client/PageRuntime"),
+      catch: () => SessionUnreadable.make({})
+    })
+    const previousFresh = page.pageRuntime()
+    page.installPageRuntime(runtime)
+    yield* Effect.addFinalizer(() => Effect.sync(() => page.installPageRuntime(previousFresh)))
+    openPage({ shared: {}, tab: {} })
+    const held = yield* Deferred.make<Response, HttpClientError.HttpClientError>()
+    server.pending.push(held)
+    const registry = yield* makeRegistry()
+    yield* AtomRegistry.mount(registry, fresh.session)
+    yield* Effect.repeat(Effect.yieldNow, {
+      until: () => A.contains(spans, "Session.loadDecoder") && server.asked.length === 1
+    })
+    expect(spans).toEqual(["Session.loadDecoder"])
+    const answered = yield* Deferred.isDone(held)
+    expect(answered).toBe(false)
+    const json = yield* encodeSession(dana)
+    yield* Deferred.succeed(held, new Response(json))
+    const answer = yield* AtomRegistry.getResult(registry, fresh.session, { suspendOnWaiting: true })
+    expect(answer).toEqual(dana)
+    const refusedAnswer = yield* Deferred.make<Response, HttpClientError.HttpClientError>()
+    server.pending.splice(0, 1, refusedAnswer)
+    yield* Deferred.succeed(refusedAnswer, new Response(null, { status: 503 }))
+    yield* AtomRegistry.mount(registry, fresh.switchOrganization)
+    registry.set(fresh.switchOrganization, organizationId)
+    yield* AtomRegistry.getResult(registry, fresh.switchOrganization, { suspendOnWaiting: true })
+    expect(spans).toEqual(["Session.loadDecoder"])
+    const lines = yield* TestConsole.logLines
+    expect(lines).toContainEqual(
+      expect.stringContaining("The session could not be read after a switch; it is asked again")
+    )
+  })
+)

@@ -38,6 +38,7 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { DraftRowsState } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftCompared } from "@inventory/catalog-domain/Draft/DraftStore.port"
@@ -620,6 +621,7 @@ const hosted = Effect.gen(function* () {
       Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.succeedContext(drafts)),
+      Layer.provide(ConfirmPlanStoreMemory),
       Layer.provide(itemRowsMemory)
     )
   )

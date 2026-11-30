@@ -42,6 +42,7 @@ import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { DraftRowsMemoryShape } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DraftRowsMemory, DraftStoreMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftCompared, DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
@@ -221,6 +222,7 @@ const hostedOn = Effect.fnUntraced(function* (
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
       Layer.provide(recordOf(removed)),
+      Layer.provide(ConfirmPlanStoreMemory),
       Layer.provide(itemRowsMemory),
       Layer.provide(Layer.succeedContext(store))
     )

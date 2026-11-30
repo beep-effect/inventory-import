@@ -1,7 +1,7 @@
 ---
 type: History
 title: "Step 6, atom-names: what the law reads, its first ledger, and what was proven"
-description: The law of atom names built standalone in step 6, what it reads in a UI package's .atoms.ts files and what it cannot read, its first run's 36 names in 7 files by package, the tests proven by breaking what each guards, and what was not checked.
+description: The law of atom names built standalone in step 6, what it reads in a UI package's .atoms.ts files and what it cannot read, its first run's 36 names in 7 files (49 in 8 once main was merged) by package, the tests proven by breaking what each guards, and what was not checked.
 from: goals/ui-grammar
 ---
 
@@ -44,7 +44,11 @@ declares `x` with; a name handed on from an import or re-exported is read for it
 
 ## The ledger, by package
 
-The first run found 36 names in 7 files, the design's census to the name (its line numbers have moved since):
+The first run found 36 names in 7 files, the design's census to the name (its line numbers have moved since). Main
+then added thirteen with the live review (pull request 403): `followModelDraft = perKey(…)` in
+`ReviewDraft.atoms.ts`, and a new file, `LiveReview.atoms.ts`, with twelve keyed atoms that do not end in `Of`. The
+ledger the pull request carries lists them as it found them: 49 names in 8 files, ReviewDraft at 20, LiveReview at
+12 and catalog/web at 45. The table is the first run's:
 
 | Package | Names | Files | Two of them |
 | --- | --- | --- | --- |

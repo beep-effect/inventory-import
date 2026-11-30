@@ -11,6 +11,7 @@ import type * as DateTime from "effect/DateTime"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 
 /**
@@ -86,6 +87,12 @@ export declare namespace TakeBackCounts {
 /**
  * The take-back that reversed a confirm: who and when, and its counts once they are stored.
  *
+ * **Details**
+ *
+ * One take-back may reverse several confirms, and each of their batches holds the same take-back: `counts` are what
+ * the take-back's walk did across all of them (Benjamin, 2026-11-30: the take-back's numbers are what its walk did),
+ * so a reader counts a take-back once, not once a batch.
+ *
  * @category models
  * @since 0.0.0
  */
@@ -94,6 +101,7 @@ export class BatchTakeBack extends S.Opaque<BatchTakeBack, { readonly brand: uni
     id: S.String.check(S.isMinLength(1)).pipe(
       S.annotateKey({ description: "The take-back's command id: one take-back may reverse several confirms" })
     ),
+    change: Change.pipe(S.annotateKey({ description: "The change of the import the take-back was recorded at" })),
     by: S.String.pipe(S.annotateKey({ description: "The id of the member who took the import back" })),
     byName: S.String.check(S.isMinLength(1)).pipe(
       S.annotateKey({
@@ -102,7 +110,7 @@ export class BatchTakeBack extends S.Opaque<BatchTakeBack, { readonly brand: uni
     ),
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the take-back was recorded" })),
     counts: S.Option(TakeBackCounts).pipe(
-      S.annotateKey({ description: "What it did; none until the items' process has stored it" })
+      S.annotateKey({ description: "What its walk did across every confirm it reversed; none until the walk is done" })
     )
   }).annotate({ description: "The take-back that reversed a confirm" })
 ) {}
@@ -115,6 +123,7 @@ export class BatchTakeBack extends S.Opaque<BatchTakeBack, { readonly brand: uni
 export declare namespace BatchTakeBack {
   export interface Encoded {
     readonly id: string
+    readonly change: Change.Encoded
     readonly by: string
     readonly byName: string
     readonly at: DateTime.Utc
