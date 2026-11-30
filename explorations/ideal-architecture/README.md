@@ -5,7 +5,7 @@ description: What inventory-import becomes as a model-first Turborepo of deep pa
 status: graduated
 stage: graduated
 next: its goals carry the work (the table "Goals" below); DECISIONS.md stays the binding architecture log
-goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, beep-xlsx, infra, atoms, tooling-cli, defaults-at-boundaries, defaults-closeout, focus-and-friction, person-session, alchemy-uptake, ci-speed, shape-rules, idiom-rules, import-organization, change-classification, create-package]
+goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, beep-xlsx, infra, atoms, tooling-cli, defaults-at-boundaries, defaults-closeout, focus-and-friction, person-session, alchemy-uptake, ci-speed, ci-cache, shape-rules, idiom-rules, import-organization, change-classification, create-package]
 ---
 
 # Ideal architecture
@@ -50,6 +50,7 @@ Status as of 2026-11-29; each goal's SPEC is the current word.
 | [person-session](../../goals/person-session/SPEC.md) | step 3 of focus-and-friction, on his answer | active; step 1 is his |
 | [alchemy-uptake](../../goals/alchemy-uptake/SPEC.md) | his request, from [research 05](research/05-alchemy-unused.md) | done |
 | [ci-speed](../../goals/ci-speed/SPEC.md) | his request of 2026-11-26 for an audit | active |
+| [ci-cache](../../goals/ci-cache/SPEC.md) | ci-speed's step 9, moved by his decision of 2026-11-29 | active |
 | [change-classification](../../goals/change-classification/SPEC.md) | his request of 2026-11-29, the decision "change classification, round two" | done |
 | [shape-rules](../../goals/shape-rules/SPEC.md) | his six rules of 2026-11-29 | active |
 | [idiom-rules](../../goals/idiom-rules/SPEC.md) | his three rules of 2026-11-29 | active |
