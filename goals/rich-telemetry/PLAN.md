@@ -17,7 +17,7 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 | 3 | Confirm, take-back, sign-in and model calls each log their outcome once, by ids; `ai.detail` in development only | 1 | done |
 | 4 | The `.metrics.ts` kind; instruments for model use, row outcomes, uploads and refusals | 1 | done |
 | 5 | The site Worker exports under the model Worker's rule, with the authorization header, flushed under `waitUntil` with a timeout; one rate setting per stage, shared with Cloudflare's sampling | 1; turning it on is Benjamin's (a collector URL) | done |
-| 6 | The per-request scope guarded on every exit, with a law for scopes opened by hand; reads stop when the client leaves and writes finish; one browser runtime under hot reload | a measurement of what a Worker is told when a connection drops | todo |
+| 6 | The per-request scope guarded on every exit, with a law for scopes opened by hand; reads stop when the client leaves and writes finish; one browser runtime under hot reload | a measurement of what a Worker is told when a connection drops | done |
 | 7 | `config-and-logs.md` promoted from draft; the reference's telemetry half; the list of general fixes for create-beep-app and beep-effect | 1 to 6 | todo |
 
 ## Acceptance
@@ -33,8 +33,9 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
       that read each count before and after, not over a fresh registry: see the choices below).
 - [ ] With a collector URL set in a test stage, the site Worker's spans, logs and metrics arrive, and a request
       whose flush exceeds the timeout still answers. Not verified against a real collector until Benjamin names one.
-- [ ] A request that fails or is interrupted closes its telemetry scope (a test); a search whose client leaves ends
+- [x] A request that fails or is interrupted closes its telemetry scope (a test); a search whose client leaves ends
       its span as interrupted, and a Confirm whose client leaves still writes and records its result.
+      Checked in tests, where the request's `signal` is aborted by hand; not seen on a deployed Worker.
 - [ ] `config-and-logs.md` is no longer a draft, the reference's telemetry half exists, and the brief's upstream
       list is written.
 
@@ -108,3 +109,27 @@ All in [the packet's decisions](../../explorations/observability/decisions/), on
   reports is not counted.
 - **Step 4: `.metrics.ts` holding "nothing else" is not checked**: the law reads where a maker is called, not what
   else a metrics file declares.
+- **Step 6: what a Worker is told when a connection drops.** From Cloudflare's documentation (read 2026-11-30):
+  `request.signal` fires `abort` when the client disconnects, by default only from compatibility date 2026-11-17 and
+  before it with the `enable_request_signal` flag; work for the request "may be canceled" once the client is gone,
+  and `waitUntil` extends it by up to 30 seconds. Ours is 2026-11-01, so the flag is now set in `wrangler.jsonc` and
+  the stack. Measured locally (Miniflare 5.20261127.1-beta, workerd 1.20261127.1, a throwaway probe): through
+  Miniflare's entry proxy the Worker's signal did not abort when the client did, with the flag or without, so the
+  local run neither confirms nor denies it. **Not measured on the edge**: nothing was deployed for it.
+- **Step 6: the audit had the default reversed.** It says a handler runs uninterruptibly and a Confirm whose client
+  leaves finishes. In the installed Effect the web handler is uninterruptible but the router then makes each route
+  interruptible (`HttpRouter.ts`, `uninterruptible: false`), so a Confirm was stoppable the day the platform began
+  to send the signal (the compatibility date after 2026-11-17 would have done it with no code change). The work was
+  therefore to make writes finish, not to make reads stop: every endpoint that is not a GET or a HEAD is registered
+  `{ uninterruptible: true }`, by the method its contract declares (`finishingWrites`).
+- **Step 6: a read is a GET or a HEAD, and nothing finer.** The three POSTs that only read (`items.view`,
+  `imports.suggest`, `system.checkAi`) run to their end like a write; two of them spend a model call that is counted
+  either way. The routes outside the API contract (Better Auth's, the model's forwarding route, the browser's
+  telemetry) are left as the library runs them: interruptible, and Better Auth's own promise is not stopped by it.
+- **Step 6: the law is `scopes:check`, and it reads a file, not a function.** It refuses a `Scope.make` of
+  `effect/Scope` in a file with no guard (`Effect.onError`, `onExit`, `ensuring`, `acquireRelease`,
+  `acquireUseRelease`) that holds a `Scope.close`. It found one place, the browser's exporters, now closed if they
+  cannot be started. It does not prove the guard is on the same scope.
+- **Step 6: the browser's one runtime is `import.meta.hot.dispose` on `appRuntime`.** Not seen on screen: no dev
+  server was started for it. The browser exporters' scope stays open for the life of the page, as before.
+

@@ -38,6 +38,8 @@ import {
   reportingSentence,
   runs,
   runsSentence,
+  scopes,
+  scopesSentence,
   spanKeys,
   spanKeysSentence,
   squash,
@@ -433,6 +435,14 @@ export const metricsCommand = Command.make("metrics", { files }, (flags) =>
 ).pipe(Command.withDescription("No metric made outside a .metrics.ts file, and none labelled past the allowed subset"))
 
 /**
+ * `laws scopes [file...]`: a scope opened by hand (`Scope.make` of `effect/Scope`) has, in its file, the guard that
+ * closes it on every exit (goals/rich-telemetry, step 6). Given files it reads only those.
+ */
+export const scopesCommand = Command.make("scopes", { files }, (flags) =>
+  Effect.flatMap(scopes(flags.files), emit(scopesSentence))
+).pipe(Command.withDescription("No scope opened by hand without the guard that closes it on every exit"))
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -550,6 +560,7 @@ export const lawsCommand = Command.make("laws").pipe(
     loggersCommand,
     spanKeysCommand,
     metricsCommand,
+    scopesCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,

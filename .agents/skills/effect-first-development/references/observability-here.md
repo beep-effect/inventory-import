@@ -443,3 +443,27 @@ yield* Meter.put(importRows, { "import.row.outcome": "ready" }, counts.ready)
 - A test reads a count before and after with `Meter.read(instrument, labels)`; a fresh `Metric.MetricRegistry` is a
   native `Map`, which this repository refuses.
 - Count where the outcome is stored, not where it is asked for: a Confirm that wrote nothing counts no row.
+
+## A scope opened by hand, and a client that leaves
+
+```ts
+// The scope outlives the fiber that opens it, so nothing owns it: close it here if the build does not finish.
+const begin = Effect.uninterruptibleMask((restore) =>
+  Effect.flatMap(Scope.make("parallel"), (scope) =>
+    restore(builtIn(scope)).pipe(Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))))
+  )
+)
+```
+
+- Reach for `Effect.scoped`, a layer or `Effect.acquireRelease` first. `Scope.make` is for a scope that must outlive
+  its fiber: a request's exporters, closed under `waitUntil`.
+- `bun run scopes:check` refuses a `Scope.make` of `effect/Scope` in a file with no guard that holds a `Scope.close`.
+- Whoever is handed the scope closes it on every exit: `Effect.acquireUseRelease(begin, use, release)`, never
+  `begin`, then the work, then the close on the next line.
+- The router makes a route's handler interruptible, and the request's `signal` interrupts it. A new endpoint is
+  covered by its method: a GET stops when its client leaves, anything else is registered uninterruptible by
+  `finishingWrites` (`apps/inventory/src/server/WhenLeft.rules.ts`). A route added outside the API contract says
+  `{ uninterruptible: true }` itself if it writes.
+- An in-memory read answers in one turn, before the signal is listened to: test a client that leaves on the real
+  store, and make it leave as a named span starts (`WhenLeft.slow.test.ts`), not on a timer.
+

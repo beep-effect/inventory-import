@@ -251,6 +251,45 @@ export const strayMetrics: {
   })
 })
 
+/** The calls that run a finalizer when their effect ends: where a scope opened by hand is closed. */
+const guards = ["onError", "onExit", "ensuring", "acquireRelease", "acquireUseRelease"]
+
+/** Whether a node is a call of `object.member(...)`, for one of the members named. */
+const callOf =
+  (named: { readonly object: string; readonly members: ReadonlyArray<string> }) =>
+  (node: Node): boolean => {
+    if (node.type !== "CallExpression") return false
+    const callee = bare(node["callee"])
+    return isNode(callee) && isMemberNamed(callee, named.members) && isNamed(bare(callee["object"]), [named.object])
+  }
+
+const isGuard = callOf({ object: "Effect", members: guards })
+const isScopeClose = callOf({ object: "Scope", members: ["close"] })
+const isScopeMake = callOf({ object: "Scope", members: ["make"] })
+
+/** Whether the file takes `Scope` from Effect: other modules have a `Scope` of their own (a store's key). */
+const importsEffectScope = (program: Node): boolean =>
+  A.some(
+    nodesOf(program),
+    (node) => node.type === "ImportDeclaration" && isNode(node["source"]) && node["source"]["value"] === "effect/Scope"
+  )
+
+/**
+ * The offset of each `Scope.make(…)` of `effect/Scope` in a file that is not a test and holds no guard: a call of
+ * `Effect.onError`, `onExit`, `ensuring`, `acquireRelease` or `acquireUseRelease` with a `Scope.close` inside it.
+ *
+ * @example openScopes(program, { file: "apps/x/src/a.ts", source, comments }) // [offset of `Scope.make()`]
+ */
+export const openScopes: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file) || !importsEffectScope(program)) return []
+  const all = nodesOf(program)
+  const guarded = A.some(all, (node) => isGuard(node) && A.some(nodesOf(node), isScopeClose))
+  return guarded ? [] : A.flatMap(all, (node) => (isScopeMake(node) ? [node.start] : []))
+})
+
 /**
  * The offset of each cause made text by `String(…)` or in a template, in a file that is not a test.
  *
