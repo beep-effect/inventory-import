@@ -1,9 +1,9 @@
 /**
- * The `PreToolUse` hook program on Bash: decode Claude Code's payload from standard input and print the refusal for
- * its command, if it has one: a pull request body written past the footer (`PrHook.rules.ts`) or a push CLAUDE.md
- * keeps for Benjamin (`PushHook.rules.ts`). `.claude/hooks/bash-guard.sh` turns a printed refusal into exit 2 with the
- * words on standard error, which Claude Code hands back to the agent. A payload that does not decode, or any failure,
- * prints nothing: the hook never stops a command it cannot read.
+ * The `PreToolUse` hook program on Bash: decode Claude Code's payload and say the refusal for its command, if it has
+ * one: a pull request body written past the footer (`PrHook.rules.ts`) or a push CLAUDE.md keeps for Benjamin
+ * (`PushHook.rules.ts`). `hook bash` prints it on standard error and ends with exit 2, which Claude Code hands back to
+ * the agent. A payload that does not decode, or any failure, says nothing: the hook never stops a command it cannot
+ * read.
  *
  * @packageDocumentation
  */
@@ -14,8 +14,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Stdio from "effect/Stdio"
-import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
 import { CheckedOut } from "./CheckedOut.service.ts"
@@ -70,23 +68,21 @@ export const pushHookOutput: {
 )
 
 /**
- * The hook program: read the payload, print the refusal when there is one.
+ * What the hook says of one payload: the refusal of its pull request body or of its push, or nothing. It never fails.
  *
  * @category use-cases
  */
-export const prHookMain: Effect.Effect<void, never, Stdio.Stdio | CheckedOut> = Effect.gen(function* () {
-  const stdio = yield* Stdio.Stdio
-  const stdin = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
-  const home = yield* Config.option(Config.String("HOME")).pipe(Config.map(O.filter(Str.isNonEmpty)))
-  const refusal = yield* O.match(prHookOutput(stdin), {
-    onNone: () => pushHookOutput(stdin, home),
-    onSome: Effect.succeedSome
-  })
-  yield* O.match(refusal, {
-    onNone: () => Effect.void,
-    onSome: (said) => Stream.run(Stream.make(`${said}\n`), stdio.stdout())
-  })
-}).pipe(
-  Effect.ignoreCause({ log: "Debug", message: "The pull request hook failed; a hook never stops a command" }),
-  Effect.withSpan("Pr.prHookMain")
+export const prHookSays = Effect.fn("Pr.prHookSays")(
+  function* (stdin: string): Effect.fn.Return<O.Option<string>, Config.ConfigError, CheckedOut> {
+    const home = yield* Config.option(Config.String("HOME")).pipe(Config.map(O.filter(Str.isNonEmpty)))
+    return yield* O.match(prHookOutput(stdin), {
+      onNone: () => pushHookOutput(stdin, home),
+      onSome: Effect.succeedSome
+    })
+  },
+  Effect.catchCause((cause) =>
+    Effect.logDebug("The pull request hook failed; a hook never stops a command", cause).pipe(
+      Effect.as(O.none<string>())
+    )
+  )
 )

@@ -9,8 +9,7 @@
 
 import { SCHEMA_INDEX_DIRECTORY } from "../../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
 
-/** Claude Code's pull request hook and its registration. */
-export const prHookSource = ".claude/hooks/bash-guard.sh"
+/** Claude Code's settings, where each hook is registered. */
 export const claudeSettingsSource = ".claude/settings.json"
 
 /** The compiler profile copied by the scratch template integration suite. */
@@ -43,7 +42,6 @@ export const rootSources = [
   { path: modelWorkerSource, folder: false },
   { path: backfillWaitSource, folder: false },
   { path: workflowsFolder, folder: true },
-  { path: prHookSource, folder: false },
   { path: claudeSettingsSource, folder: false },
   { path: SCHEMA_INDEX_DIRECTORY, folder: true }
 ] as const
