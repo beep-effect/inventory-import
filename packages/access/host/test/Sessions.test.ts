@@ -6,10 +6,13 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
@@ -17,15 +20,29 @@ import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { accessServices } from "@inventory/access-host/Host"
 import { Sessions } from "@inventory/access-host/SessionIdentity"
 
-const app = (build: { readonly production: boolean }, settings?: Record<string, string>) =>
-  accessServices(build).pipe(
-    Layer.provide(accessMemory()),
-    Layer.provide(BetterAuthTest.signedOut),
-    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ...settings })))
-  )
+const app: {
+  (
+    settings: Record<string, string>
+  ): (build: { readonly production: boolean }) => Layer.Layer<SecureRandom.SecureRandom | Sessions, Config.ConfigError>
+  (
+    build: { readonly production: boolean },
+    settings: Record<string, string>
+  ): Layer.Layer<SecureRandom.SecureRandom | Sessions, Config.ConfigError>
+} = dual(
+  2,
+  (
+    build: { readonly production: boolean },
+    settings: Record<string, string>
+  ): Layer.Layer<SecureRandom.SecureRandom | Sessions, Config.ConfigError> =>
+    accessServices(build).pipe(
+      Layer.provide(accessMemory()),
+      Layer.provide(BetterAuthTest.signedOut),
+      Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ...settings })))
+    )
+)
 const answer = Effect.flatMap(Sessions, (sessions) => sessions.state(new Headers()))
 
-layer(app({ production: false }))("a development build", (it) => {
+layer(app({ production: false }, {}))("a development build", (it) => {
   it.effect("offers the test accounts the database holds (none here) and skips the breach check", () =>
     Effect.gen(function* () {
       const state = yield* answer
@@ -36,7 +53,7 @@ layer(app({ production: false }))("a development build", (it) => {
   )
 })
 
-layer(app({ production: true }))("a production build", (it) => {
+layer(app({ production: true }, {}))("a production build", (it) => {
   it.effect("offers no test accounts and checks new passwords against known breaches", () =>
     Effect.gen(function* () {
       const state = yield* answer

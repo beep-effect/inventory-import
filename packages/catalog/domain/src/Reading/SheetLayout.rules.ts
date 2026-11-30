@@ -8,7 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -141,7 +141,10 @@ const Rows = (rows: ReadonlyArray<number>): string => Str.capitalize(describeRow
  *
  * @example listUpTo(["C5", "C9"], 3) // "C5 and C9"
  */
-const listUpTo = (items: ReadonlyArray<string>, limit: number): string => {
+const listUpTo: {
+  (limit: number): (items: ReadonlyArray<string>) => string
+  (items: ReadonlyArray<string>, limit: number): string
+} = dual(2, (items: ReadonlyArray<string>, limit: number): string => {
   const shown = A.take(items, limit)
   const more = items.length - shown.length
   if (more > 0) return `${A.join(shown, ", ")} and ${more} more`
@@ -149,7 +152,7 @@ const listUpTo = (items: ReadonlyArray<string>, limit: number): string => {
     onEmpty: () => "none",
     onNonEmpty: (init, last) => (A.isReadonlyArrayNonEmpty(init) ? `${A.join(init, ", ")} and ${last}` : last)
   })
-}
+})
 
 /** How many items a message names before it counts the rest. */
 const shownInList = 3
@@ -160,15 +163,24 @@ const listOf = (items: ReadonlyArray<string>): string => listUpTo(items, shownIn
 /** The rows a note about a column, a sheet or the whole file names: none. */
 const noRows: ReadonlyArray<number> = []
 
-const note = (kind: NoteKind, level: Note["level"], message: string, rows: ReadonlyArray<number>): Note =>
+const note: {
+  (level: Note["level"], message: string, rows: ReadonlyArray<number>): (kind: NoteKind) => Note
+  (kind: NoteKind, level: Note["level"], message: string, rows: ReadonlyArray<number>): Note
+} = dual(4, (kind: NoteKind, level: Note["level"], message: string, rows: ReadonlyArray<number>): Note =>
   Note.make({ kind, level, message, rows }, { disableChecks: true })
+)
 
 /** How much of a cell a message quotes before it cuts the text. */
 const quotedLength = 60
 
 /** A text in quotes for a message, cut at `max` characters with "...". */
-const quoteUpTo = (text: string, max: number): string =>
-  `"${text.length > max ? `${Str.trimEnd(Str.slice(0, max)(text))}...` : text}"`
+const quoteUpTo: {
+  (max: number): (text: string) => string
+  (text: string, max: number): string
+} = dual(
+  2,
+  (text: string, max: number): string => `"${text.length > max ? `${Str.trimEnd(Str.slice(0, max)(text))}...` : text}"`
+)
 
 /** `quoteUpTo` at the usual length. */
 const quote = (text: string): string => quoteUpTo(text, quotedLength)

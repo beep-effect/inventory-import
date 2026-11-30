@@ -14,6 +14,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -64,7 +65,10 @@ const column = (heading: Heading): number => {
   return value
 }
 
-const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable =>
+const tableOf: {
+  (fileName: string): (lines: ReadonlyArray<Line>) => StagedTable
+  (lines: ReadonlyArray<Line>, fileName: string): StagedTable
+} = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable =>
   StagedTable.make({
     fileName,
     kind: "csv",
@@ -77,6 +81,7 @@ const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable =>
       cells: A.map(headings, (heading) => StagedCell.make({ text: line[heading], shown: O.none() }))
     }))
   })
+)
 
 const item = {
   sku: "",
@@ -92,45 +97,51 @@ const item = {
   quantity_on_hand: "10"
 }
 /** What the organization already has: two items, confirmed from a first file. */
-const stocked = tableOf("stocked.csv", [
-  { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
-  { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
-])
+const stocked = tableOf(
+  [
+    { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
+    { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
+  ],
+  "stocked.csv"
+)
 /**
  * The file reviewed. Row 2's cost differs from the stored item's in every cost column; row 3's cost reads the stored
  * 3 only in "List cost". Rows 4 and 5 share a SKU, but not an alternative code. Row 6 has a unit a rule fixes.
  */
-const reviewed = tableOf("reviewed.csv", [
-  {
-    ...item,
-    sku: "AAA-0001",
-    name: "Oak Crate",
-    unit_cost: "99.00",
-    "List cost": "99.00",
-    "Net cost": "99.00",
-    "Alt code": "ZZZ-0001"
-  },
-  {
-    ...item,
-    sku: "AAA-0002",
-    name: "Steel Bolt",
-    unit_cost: "9.00",
-    "List cost": "3",
-    "Net cost": "9.00",
-    "Alt code": "ZZZ-0002"
-  },
-  { ...item, sku: "BBB-0001", name: "Twin A", unit_cost: "1", "Alt code": "YYY-0001" },
-  { ...item, sku: "BBB-0001", name: "Twin B", unit_cost: "2", "Alt code": "YYY-0002" },
-  {
-    ...item,
-    sku: "CCC-0001",
-    name: "Hemp Rope",
-    uom: "each",
-    unit_cost: "4",
-    "Alt code": "XXX-0001",
-    "Pack unit": "kg"
-  }
-])
+const reviewed = tableOf(
+  [
+    {
+      ...item,
+      sku: "AAA-0001",
+      name: "Oak Crate",
+      unit_cost: "99.00",
+      "List cost": "99.00",
+      "Net cost": "99.00",
+      "Alt code": "ZZZ-0001"
+    },
+    {
+      ...item,
+      sku: "AAA-0002",
+      name: "Steel Bolt",
+      unit_cost: "9.00",
+      "List cost": "3",
+      "Net cost": "9.00",
+      "Alt code": "ZZZ-0002"
+    },
+    { ...item, sku: "BBB-0001", name: "Twin A", unit_cost: "1", "Alt code": "YYY-0001" },
+    { ...item, sku: "BBB-0001", name: "Twin B", unit_cost: "2", "Alt code": "YYY-0002" },
+    {
+      ...item,
+      sku: "CCC-0001",
+      name: "Hemp Rope",
+      uom: "each",
+      unit_cost: "4",
+      "Alt code": "XXX-0001",
+      "Pack unit": "kg"
+    }
+  ],
+  "reviewed.csv"
+)
 
 const marcus = as("mem_marcus")
 const dana = as("mem_dana")
@@ -237,8 +248,12 @@ const scenario = Effect.fn("scenario")(function* (input: {
   }
 })
 
-const decided = (decisions: Readonly<Record<string, unknown>>, rows: ReadonlyArray<string>) =>
+const decided: {
+  (decisions: Readonly<Record<string, unknown>>): (rows: ReadonlyArray<string>) => Array<O.Option<unknown>>
+  (rows: ReadonlyArray<string>, decisions: Readonly<Record<string, unknown>>): Array<O.Option<unknown>>
+} = dual(2, (rows: ReadonlyArray<string>, decisions: Readonly<Record<string, unknown>>): Array<O.Option<unknown>> =>
   A.map(rows, (row) => R.get(decisions, row))
+)
 
 /** What row 6's unit reads, and the fix it is offered, as the screen draws the import's review from this view. */
 const unitOfRow6 = (view: ImportView) => {
@@ -279,8 +294,8 @@ layer(TypedApp)("a Replace or Keep-stored across a re-match of the SKU column", 
       ]
       expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
       const undecided = [O.some(decisionFromFlags({})), O.some(decisionFromFlags({}))]
-      expect(decided(done.saved, ["row-2", "row-3"])).toEqual(undecided)
-      expect(decided(done.matched, ["row-2", "row-3"])).toEqual(undecided)
+      expect(decided(["row-2", "row-3"], done.saved)).toEqual(undecided)
+      expect(decided(["row-2", "row-3"], done.matched)).toEqual(undecided)
     })
   )
 })
@@ -326,8 +341,8 @@ layer(TypedApp)("a keep-one-of-two across a re-match of the SKU column", (it) =>
       ]
       expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
       const after = [O.some(decisionFromFlags({})), O.some(decisionFromFlags({ out: true }))]
-      expect(decided(done.saved, ["row-4", "row-5"])).toEqual(after)
-      expect(decided(done.matched, ["row-4", "row-5"])).toEqual(after)
+      expect(decided(["row-4", "row-5"], done.saved)).toEqual(after)
+      expect(decided(["row-4", "row-5"], done.matched)).toEqual(after)
     })
   )
 })
@@ -343,8 +358,8 @@ layer(TypedApp)("a Replace or Keep-stored across a re-match of another column", 
       const named = [{ rowId: "row-3", field: "unitCost", kind: "stored" }]
       expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
       const after = [O.some(decisionFromFlags({ stored: "replace" })), O.some(decisionFromFlags({}))]
-      expect(decided(done.saved, ["row-2", "row-3"])).toEqual(after)
-      expect(decided(done.matched, ["row-2", "row-3"])).toEqual(after)
+      expect(decided(["row-2", "row-3"], done.saved)).toEqual(after)
+      expect(decided(["row-2", "row-3"], done.matched)).toEqual(after)
     })
   )
 })
@@ -401,8 +416,8 @@ layer(TypedApp)("an undone fix across a re-match of its field's column", (it) =>
         const named = [{ rowId: "row-6", field: "uom", kind: "undo" }]
         expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
         const after = [O.some(decisionFromFlags({ edits: { name: "Hemp Rope 10m" } }))]
-        expect(decided(done.saved, ["row-6"])).toEqual(after)
-        expect(decided(done.matched, ["row-6"])).toEqual(after)
+        expect(decided(["row-6"], done.saved)).toEqual(after)
+        expect(decided(["row-6"], done.matched)).toEqual(after)
         // The fix the person undid was for "each"; the row now reads "kg", and its own fix is in force.
         expect(unitOfRow6(done.matchedView)).toEqual(O.some({ reads: "KG", fix: O.some("KG") }))
         expect(
@@ -427,8 +442,8 @@ layer(TypedApp)("a field moved off its column when a person gives that column to
       ]
       expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
       const after = [O.some(decisionFromFlags({})), O.some(decisionFromFlags({}))]
-      expect(decided(done.saved, ["row-6", "row-2"])).toEqual(after)
-      expect(decided(done.matched, ["row-6", "row-2"])).toEqual(after)
+      expect(decided(["row-6", "row-2"], done.saved)).toEqual(after)
+      expect(decided(["row-6", "row-2"], done.matched)).toEqual(after)
     })
   )
 })
@@ -503,9 +518,10 @@ layer(TypedApp)("a Replace whose row stops reading under the column its field is
     Effect.gen(function* () {
       const { client } = yield* seeded
       // Row 2 differs from its stored item on the name only; its cost reads 3 as stored, "Net cost" says "call".
-      const reads = tableOf("reads.csv", [
-        { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "call" }
-      ])
+      const reads = tableOf(
+        [{ ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "call" }],
+        "reads.csv"
+      )
       const view = yield* upload({ client, table: reads }).pipe(marcus)
       const params = { id: view.id }
       yield* client.imports
@@ -539,9 +555,10 @@ layer(TypedApp)("a Replace whose row one match stops reading under two fields at
     () =>
       Effect.gen(function* () {
         const { client } = yield* seeded
-        const displaced = tableOf("displaced.csv", [
-          { ...item, sku: "AAA-0002", name: "Steel Bolt XL", uom: "EA", unit_cost: "4.58" }
-        ])
+        const displaced = tableOf(
+          [{ ...item, sku: "AAA-0002", name: "Steel Bolt XL", uom: "EA", unit_cost: "4.58" }],
+          "displaced.csv"
+        )
         const view = yield* upload({ client, table: displaced }).pipe(marcus)
         const params = { id: view.id }
         const replace = flags({ "row-2": { stored: "replace" } })
@@ -640,7 +657,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
           .pipe(marcus)
         yield* picked(matching.id)
         const matched = yield* client.imports.get({ params: { id: matching.id } }).pipe(marcus)
-        expect([decided(matched.decisions, rows), matched.takenBack]).toEqual([asMade, []])
+        expect([decided(rows, matched.decisions), matched.takenBack]).toEqual([asMade, []])
         const trail = yield* client.activity.recent().pipe(marcus)
         expect(
           A.sort(
@@ -664,7 +681,7 @@ layer(TypedApp)("a field matched by hand to the column it already reads", (it) =
           .pipe(marcus)
         expect(saved.notApplied).toEqual([])
         const after = yield* client.imports.get({ params }).pipe(marcus)
-        expect(decided(after.decisions, rows)).toEqual(asMade)
+        expect(decided(rows, after.decisions)).toEqual(asMade)
         const confirmed = yield* client.imports
           .commit({
             params,
@@ -704,7 +721,7 @@ layer(TypedApp)("a field matched to another column and back to the one it read",
           { rowId: "row-6", field: "uom", kind: "undo" }
         ]
         expect([done.notApplied, done.refused, done.confirm]).toEqual([named, named, nothingWritten])
-        expect(decided(done.matched, ["row-2", "row-3", "row-4", "row-6"])).toEqual(
+        expect(decided(["row-2", "row-3", "row-4", "row-6"], done.matched)).toEqual(
           A.replicate(O.some(decisionFromFlags({})), 4)
         )
       })
@@ -768,7 +785,7 @@ layer(TypedApp)("a Replace or Keep-stored on an import matched before moves were
       const further = yield* client.imports
         .match({ params: other, payload: { field: "unitCost", column: O.some(column("Net cost")) } })
         .pipe(dana)
-      expect(decided(further.decisions, ["row-2", "row-3"])).toEqual(undecided)
+      expect(decided(["row-2", "row-3"], further.decisions)).toEqual(undecided)
       expect(A.map(further.takenBack, (entry) => [entry.field, entry.kind, entry.rows])).toEqual([
         ["unitCost", "stored", ["row-2", "row-3"]]
       ])

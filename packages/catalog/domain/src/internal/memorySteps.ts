@@ -32,7 +32,10 @@ import type { MemConfirm, MemDecision, MemItem, MemOutcome, MemReplaced, MemSet 
 import { inForce, mapDraft, readNow, sameDraft } from "./memoryState.ts"
 
 // The fields a replace writes over and a take-back puts back: every value but the SKU and the item's origin.
-const withFields = (item: StoredItem, fields: ItemFields): StoredItem => ({
+const withFields: {
+  (fields: ItemFields): (item: StoredItem) => StoredItem
+  (item: StoredItem, fields: ItemFields): StoredItem
+} = dual(2, (item: StoredItem, fields: ItemFields): StoredItem => ({
   ...item,
   name: fields.name,
   description: fields.description,
@@ -47,7 +50,7 @@ const withFields = (item: StoredItem, fields: ItemFields): StoredItem => ({
   firstReceivedOn: fields.firstReceivedOn,
   dimensions: fields.dimensions,
   vendors: fields.vendors
-})
+}))
 
 // -- The confirm, as one step -----------------------------------------------------------------------------------
 

@@ -31,10 +31,9 @@ describe("new facet groups and comparison text", () => {
     strictEqual(a.n, 0)
     strictEqual(CountStart.make({}).value, 0)
   })
-  it("keeps source spelling intact while reading Unicode whitespace and case", () => {
+  it("normalizes Unicode whitespace and case", () => {
     const source = "\uFEFF\u2002 Foot \t\n"
     strictEqual(ReviewText.comparison(source), "Foot")
-    strictEqual(source, "\uFEFF\u2002 Foot \t\n")
     strictEqual(ReviewText.comparison("  \t"), "")
     strictEqual(ReviewText.word("İTEM SKU"), "i\u0307tem sku")
     strictEqual(ReviewText.capital("Straße"), "STRASSE")

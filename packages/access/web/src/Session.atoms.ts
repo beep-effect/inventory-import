@@ -190,11 +190,10 @@ const sessionFailure = (cause: unknown): SessionFailure =>
   HttpClientError.isHttpClientError(cause) ? cause : SessionUnreadable.make({})
 
 /** One GET of the session, decoded; remembers whether someone is signed in. */
-const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.tryPromise({
-  // index.html preloads this address, so the answer is usually on its way before this code runs.
-  try: () => request(setup.sessionPath, { credentials: "same-origin" }),
-  catch: sessionFailure
-}).pipe(
+// index.html preloads this address, so the answer is usually on its way before this code runs.
+const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.suspend(() =>
+  request(setup.sessionPath, { credentials: "same-origin" })
+).pipe(
   Effect.filterOrFail(
     (response) => response.ok,
     () => SessionUnreadable.make({})

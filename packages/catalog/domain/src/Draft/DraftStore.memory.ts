@@ -34,6 +34,7 @@ import type { DecisionHistory } from "./values/DecisionHistory.value.ts"
 import type { DecisionRow } from "./values/DecisionRow.value.ts"
 import type { DecisionStep } from "./values/DecisionStep.value.ts"
 import { latestChange } from "./values/DecisionStep.value.ts"
+import type { DraftActivity } from "./values/DraftActivity.value.ts"
 import type { DraftFact } from "./values/DraftFact.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
 import { DraftRead } from "./values/DraftRead.value.ts"
@@ -45,7 +46,7 @@ import type { InputPlace } from "./values/InputPlace.value.ts"
 import type { UndoLevel } from "./values/UndoLevel.value.ts"
 
 /**
- * What each draft holds in memory: its start and upload Activity, facts, row decisions, acts in the order written,
+ * What each draft holds in memory: its start and Activity, facts, row decisions, acts in the order written,
  * parts a match took back, its place, what its review is compared against, and the marks of completed writes.
  *
  * @category models
@@ -53,7 +54,7 @@ import type { UndoLevel } from "./values/UndoLevel.value.ts"
  */
 export type DraftRowsState = {
   readonly starts: HashMap.HashMap<string, DraftStart>
-  readonly activity: HashMap.HashMap<string, ReadonlyArray<DraftUploadActivity>>
+  readonly activity: HashMap.HashMap<string, ReadonlyArray<DraftUploadActivity | DraftActivity>>
   readonly decisionHistory: HashMap.HashMap<string, ReadonlyArray<DecisionHistory>>
   readonly facts: HashMap.HashMap<string, ReadonlyArray<DraftFact>>
   readonly decisions: HashMap.HashMap<string, HashMap.HashMap<RowKey, DecisionRow>>
@@ -107,25 +108,47 @@ const byRow = Order.mapInput(Order.String, (row: DecisionRow): string => row.row
 const markOf = (place: InputPlace): string => `${place.stream}:${place.seq}`
 
 /** The same part named twice is one. */
-const samePart = (a: TakenBack, b: TakenBack): boolean =>
-  a.rowId === b.rowId &&
-  a.field === b.field &&
-  a.kind === b.kind &&
-  a.matching === b.matching &&
-  Eq.equals(a.group, b.group)
+const samePart: {
+  (b: TakenBack): (a: TakenBack) => boolean
+  (a: TakenBack, b: TakenBack): boolean
+} = dual(
+  2,
+  (a: TakenBack, b: TakenBack): boolean =>
+    a.rowId === b.rowId &&
+    a.field === b.field &&
+    a.kind === b.kind &&
+    a.matching === b.matching &&
+    Eq.equals(a.group, b.group)
+)
 
 /** The list kept under `key`, with `more` after it. */
-const appended = <A>(
-  map: HashMap.HashMap<string, ReadonlyArray<A>>,
-  key: string,
-  more: ReadonlyArray<A>
-): HashMap.HashMap<string, ReadonlyArray<A>> =>
-  HashMap.modifyAt(map, key, (was) =>
-    O.some(O.match(was, { onNone: () => more, onSome: (list) => A.appendAll(list, more) }))
-  )
+const appended: {
+  <A>(
+    key: string,
+    more: ReadonlyArray<A>
+  ): (map: HashMap.HashMap<string, ReadonlyArray<A>>) => HashMap.HashMap<string, ReadonlyArray<A>>
+  <A>(
+    map: HashMap.HashMap<string, ReadonlyArray<A>>,
+    key: string,
+    more: ReadonlyArray<A>
+  ): HashMap.HashMap<string, ReadonlyArray<A>>
+} = dual(
+  3,
+  <A>(
+    map: HashMap.HashMap<string, ReadonlyArray<A>>,
+    key: string,
+    more: ReadonlyArray<A>
+  ): HashMap.HashMap<string, ReadonlyArray<A>> =>
+    HashMap.modifyAt(map, key, (was) =>
+      O.some(O.match(was, { onNone: () => more, onSome: (list) => A.appendAll(list, more) }))
+    )
+)
 
 /** One write made on the state, as its statements are on D1. */
-const applied = (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
+const applied: {
+  (write: DraftWrite): (state: DraftRowsState) => DraftRowsState
+  (state: DraftRowsState, write: DraftWrite): DraftRowsState
+} = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
   const key = write.importId
   const rowsWas = O.match(HashMap.get(state.decisions, key), {
     onNone: HashMap.empty<RowKey, DecisionRow>,
@@ -140,16 +163,14 @@ const applied = (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
   const named = A.reduce(write.takenBack, namedWas, (list, part) =>
     A.some(list, (one) => samePart(one, part)) ? list : A.append(list, part)
   )
-  return {
+  const activity = A.getSomes([O.map(write.start, (start) => start.activity), write.activity])
+  const next: DraftRowsState = {
     ...state,
     starts: O.match(write.start, {
       onNone: () => state.starts,
       onSome: (start) => HashMap.set(state.starts, key, start)
     }),
-    activity: O.match(write.start, {
-      onNone: () => state.activity,
-      onSome: ({ activity }) => appended(state.activity, key, [activity])
-    }),
+    activity: A.isReadonlyArrayNonEmpty(activity) ? appended(state.activity, key, activity) : state.activity,
     decisionHistory: HashMap.set(state.decisionHistory, key, write.decisionHistory),
     facts: appended(state.facts, key, write.facts),
     decisions: HashMap.set(state.decisions, key, rows),
@@ -157,7 +178,19 @@ const applied = (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
     takenBack: HashMap.set(state.takenBack, key, named),
     places: HashMap.set(state.places, key, write.at)
   }
-}
+  if (!write.removes) return next
+  return {
+    ...next,
+    starts: HashMap.remove(next.starts, key),
+    decisionHistory: HashMap.remove(next.decisionHistory, key),
+    facts: HashMap.remove(next.facts, key),
+    decisions: HashMap.remove(next.decisions, key),
+    history: HashMap.remove(next.history, key),
+    takenBack: HashMap.remove(next.takenBack, key),
+    places: HashMap.remove(next.places, key),
+    compared: HashMap.remove(next.compared, key)
+  }
+})
 
 /**
  * One write, made once: a write whose place is marked leaves the state as it is, and any other is made and marked.
