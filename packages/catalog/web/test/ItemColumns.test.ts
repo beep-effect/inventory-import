@@ -54,8 +54,9 @@ const facets: {
 }))
 
 describe("the Items table's columns", () => {
-  it.live("keep every cell and heading when the filters' answer differs, and the filters offer the new values", () =>
-    Effect.gen(function* () {
+  it.live(
+    "keep every cell and heading when the filters' answer differs, and the filters offer the new values",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       let answer = facets([["components", 2]], [1.2, 9.6])
       const registry = registryWith({ items: { facets: () => Effect.sync(() => answer) } })
       registry.mount(itemFacets)
@@ -121,8 +122,9 @@ describe("the Items table's columns", () => {
     })
   )
 
-  it.live("a viewer's have no pencil", () =>
-    Effect.gen(function* () {
+  it.live(
+    "a viewer's have no pencil",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const registry = registryWith({ items: { facets: () => Effect.succeed(facets([], [0, 0])) } })
       registry.mount(itemFacets)
       registry.mount(itemColumns(false))

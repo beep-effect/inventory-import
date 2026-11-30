@@ -27,6 +27,8 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
+import type { RepoError } from "../src/Cli.errors.ts"
+import type { DumpStopped } from "../src/commands/Infra/DatabaseDump.task.ts"
 import {
   ListedTable,
   databaseDump,
@@ -140,15 +142,14 @@ const standIn: {
   )
   const hand: WorkstationShape["hand"] = dual(
     (args) => P.isString(args[0]),
-    (self: string, args: ReadonlyArray<string>) =>
-      Effect.gen(function* () {
-        said(w, `hand: ${line(self, args)}`)
-        const file = A.last(args)
-        assertSome(file, A.lastNonEmpty(["", ...args]))
-        yield* fs.writeFileString(file.value, dumpText).pipe(Effect.orDie)
-        yield* w.current.onExport
-        return yield* O.match(w.current.ends, { onNone: () => Effect.never, onSome: Effect.succeed })
-      })
+    Effect.fnUntraced(function* (self: string, args: ReadonlyArray<string>): Effect.fn.Return<number> {
+      said(w, `hand: ${line(self, args)}`)
+      const file = A.last(args)
+      assertSome(file, A.lastNonEmpty(["", ...args]))
+      yield* fs.writeFileString(file.value, dumpText).pipe(Effect.orDie)
+      yield* w.current.onExport
+      return yield* O.match(w.current.ends, { onNone: () => Effect.never, onSome: Effect.succeed })
+    })
   )
   const confirm: WorkstationShape["confirm"] = Effect.fnUntraced(function* (
     question: string
@@ -237,8 +238,9 @@ describe("the tables a dump names", () => {
 })
 
 layer(NodeServices.layer)("a dump of a stage's database", (it) => {
-  it.effect("a dry run says each step and starts nothing, asks nothing and makes no folder", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a dry run says each step and starts nothing, asks nothing and makes no folder",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const w = world()
       const result = yield* run(w, { dryRun: true })
       assertNone(result.stopped)
@@ -253,8 +255,9 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     })
   )
 
-  it.effect("production's database is read with production's profile", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "production's database is read with production's profile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const w = world()
       yield* run(w, { stage: "prod" })
       expect(A.head(started(w))).toEqual(
@@ -263,8 +266,13 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     })
   )
 
-  it.effect("asks first, then names the app's tables to wrangler and leaves a file only its owner reads", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "asks first, then names the app's tables to wrangler and leaves a file only its owner reads",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | PlatformError | DumpStopped,
+      FileSystem.FileSystem | Path.Path
+    > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const w = world()
@@ -305,8 +313,9 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     })
   )
 
-  it.effect("a no, which is also what no terminal answers, starts no tool and makes no folder", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a no, which is also what no terminal answers, starts no tool and makes no folder",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const w = world({ yes: false })
       const result = yield* run(w, {})
       assertSome(result.stopped, "No dump was taken: the question was answered no, or there was no terminal to ask at.")
@@ -315,8 +324,9 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     })
   )
 
-  it.effect("a name that is no stage's stops before the question", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a name that is no stage's stops before the question",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const w = world()
       const result = yield* run(w, { stage: "staging; rm -rf ~" })
       assertTrue(O.exists(result.stopped, Str.includes("is no stage's name")))
@@ -324,8 +334,9 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     })
   )
 
-  it.effect("a state record that names no database, or one that cannot be read, stops before wrangler", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a state record that names no database, or one that cannot be read, stops before wrangler",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const failed = world({ state: workstationAnswer({ stdout: "", stderr: "the profile was not found\n", code: 1 }) })
       const first = yield* run(failed, {})
       assertSome(
@@ -347,8 +358,9 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     })
   )
 
-  it.effect("a table list that cannot be read, or holds a name wrangler cannot be given, writes nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a table list that cannot be read, or holds a name wrangler cannot be given, writes nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const refused = world({ tables: workstationAnswer({ stdout: "", stderr: "Not logged in.\n", code: 1 }) })
       const first = yield* run(refused, {})
       assertTrue(O.exists(first.stopped, Str.includes("bunx wrangler whoami")))
@@ -366,8 +378,9 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     })
   )
 
-  it.effect("a successful Wrangler call with an unreadable table list starts no export", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a successful Wrangler call with an unreadable table list starts no export",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const w = world({
         tables: workstationAnswer({ stdout: json([{ results: "invalid" }]), stderr: "", code: 0 })
       })
@@ -378,8 +391,9 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     })
   )
 
-  it.effect("an export that fails leaves no file behind", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an export that fails leaves no file behind",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const w = world({ ends: O.some(1) })
       const result = yield* run(w, {})
       assertSome(result.stopped, "wrangler ended with 1 and the unfinished file was removed. No dump was taken.")
@@ -387,8 +401,9 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     })
   )
 
-  it.effect("an export that never ends is stopped after its minutes and leaves no file behind", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an export that never ends is stopped after its minutes and leaves no file behind",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const exporting = yield* Deferred.make<void>()
       const w = world({ ends: O.none(), onExport: Deferred.succeed(exporting, undefined) })
       const fiber = yield* Effect.forkChild(run(w, {}))

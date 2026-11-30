@@ -13,8 +13,9 @@ import { mayCreateAccount, signUpOfferOf } from "@inventory/access-domain/Sessio
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 
-it.effect("opens only an exact open setting and closes empty or mistyped settings", () =>
-  Effect.gen(function* () {
+it.effect(
+  "opens only an exact open setting and closes empty or mistyped settings",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const email = yield* S.decodeEffect(SignUpEmail)("ada@example.com")
     for (const setting of ["open", " OPEN ", "closed", "", "  ", "opne", "true", "no", "open,open"]) {
       const rule = yield* S.decodeEffect(SignUpSetting)(setting)
@@ -29,8 +30,9 @@ it.effect("opens only an exact open setting and closes empty or mistyped setting
   })
 )
 
-it.effect("admits only named emails after the boundary trims and folds case", () =>
-  Effect.gen(function* () {
+it.effect(
+  "admits only named emails after the boundary trims and folds case",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const rule = yield* S.decodeEffect(SignUpSetting)("Ada@Example.com,bo@example.com\n cy@example.com")
     expect(signUpOfferOf(rule)).toBe("invited")
     for (const text of ["ada@example.com", " ADA@EXAMPLE.COM ", "bo@example.com", "cy@example.com"]) {
@@ -44,8 +46,9 @@ it.effect("admits only named emails after the boundary trims and folds case", ()
   })
 )
 
-it.effect("normalizes repeated separators, Unicode whitespace and duplicate email case without widening signup", () =>
-  Effect.gen(function* () {
+it.effect(
+  "normalizes repeated separators, Unicode whitespace and duplicate email case without widening signup",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const rule = yield* S.decodeEffect(SignUpSetting)(
       "\u00a0Ada@Example.com,,\tADA@example.com \n Bo@Example.com\u3000"
     )

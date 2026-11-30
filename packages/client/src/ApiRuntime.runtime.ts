@@ -19,8 +19,11 @@ import { RequestId } from "@inventory/kernel/Ids"
 
 import { isTransient } from "./SayError.rules.ts"
 
-/** Runs one program against the API as a Promise, for what runs outside an atom; a typed API error rejects as itself. */
-export type Call<Client> = <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Promise<A>
+/**
+ * One program against the API as an Effect carrying the runtime's services, for what runs outside an atom: nothing is
+ * sent until it runs, and a typed API error fails as itself.
+ */
+export type Call<Client> = <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.Effect<A, E>
 
 /** Runs a longer program against the API in the background; interrupting the fiber aborts its requests. */
 export type Fork<Client> = <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Fiber.Fiber<A, E>
@@ -42,8 +45,10 @@ export const makeApi: {
   <Client, R>(runtime: ManagedRuntime.ManagedRuntime<R, never>, tag: Context.Key<R, Client>): Api<Client>
 } = dual(2, <Client, R>(runtime: ManagedRuntime.ManagedRuntime<R, never>, tag: Context.Key<R, Client>): Api<Client> => {
   const run = <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.flatMap(tag, use)
-  // A failure rejects the promise as the squashed cause (`runPromise`): a typed API error as itself.
-  const call: Call<Client> = (use) => runtime.runPromise(run(use))
+  // The runtime's own services, given as a Context, read when the Effect runs: a runtime disposed or rebuilt after the
+  // Effect was made is the one it meets.
+  const call: Call<Client> = (use) =>
+    Effect.suspend(() => Effect.flatMap(runtime.contextEffect, (context) => Effect.provideContext(run(use), context)))
   return {
     call,
     callWrite: (use) =>

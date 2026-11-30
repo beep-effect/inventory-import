@@ -6,6 +6,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { VendorFile, VendorPatch, VendorRecord, VendorSource } from "../src/commands/Vendor/Vendor.schema.ts"
@@ -66,8 +67,9 @@ describe("vendor check", () => {
     )
   )
 
-  it.effect("names a changed file by its new hash, a stray file, and exports that moved", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names a changed file by its new hash, a stray file, and exports that moved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         tree({
           "packages/kit/src/A.ts": `${first}export const a = 2\n`,
@@ -89,8 +91,9 @@ describe("vendor check", () => {
     })
   )
 
-  it.effect("names a missing file, and one whose first line is not its provenance line", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names a missing file, and one whose first line is not its provenance line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lost = yield* inTree(
         tree({ "packages/kit/vendor.json": record({ file: { path: "src/Gone.ts" } }) }),
         Effect.map(vendorCheck(O.none()), render(vendorCheckSentence))
@@ -141,8 +144,9 @@ describe("vendor check", () => {
     )
   })
 
-  it.effect("holds a listed patch to a reason, a difference and a first line that says so", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds a listed patch to a reason, a difference and a first line that says so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         tree({ "packages/kit/vendor.json": record({ file: { patches: [{ reason: "" }] } }) }),
         Effect.map(vendorCheck(O.none()), render(vendorCheckSentence))

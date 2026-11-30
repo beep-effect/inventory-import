@@ -98,54 +98,50 @@ describe("the sign-in settings as read", () => {
   it.effect.prop(
     "a stage's password is read only when the repository's password opens nothing with it, and blank is none",
     [Arbitrary.schema(Given), Arbitrary.schema(S.Boolean)],
-    ([given, production]) =>
-      Effect.gen(function* () {
-        const password = writtenPassword(given)
-        const settings = yield* read({ TEST_ACCOUNT_PASSWORD: password }, production)
-        expect(Result.isFailure(settings)).toBe(password === testAccountPassword)
-        if (password === testAccountPassword) {
-          return
-        }
-        const loaded = yield* Effect.fromResult(settings)
-        const stage = O.map(loaded.testAccountPassword, Redacted.value)
-        expect(O.isNone(stage)).toBe(S.is(Blank)(given))
-        const opened = passwordToVerify({ stage, repository: testAccountPassword, typed: testAccountPassword })
-        expect(opened).toEqual(S.is(Blank)(given) ? O.some(testAccountPassword) : O.none())
-      }),
+    Effect.fnUntraced(function* ([given, production]): Effect.fn.Return<void, Config.ConfigError> {
+      const password = writtenPassword(given)
+      const settings = yield* read({ TEST_ACCOUNT_PASSWORD: password }, production)
+      expect(Result.isFailure(settings)).toBe(password === testAccountPassword)
+      if (password === testAccountPassword) {
+        return
+      }
+      const loaded = yield* Effect.fromResult(settings)
+      const stage = O.map(loaded.testAccountPassword, Redacted.value)
+      expect(O.isNone(stage)).toBe(S.is(Blank)(given))
+      const opened = passwordToVerify({ stage, repository: testAccountPassword, typed: testAccountPassword })
+      expect(opened).toEqual(S.is(Blank)(given) ? O.some(testAccountPassword) : O.none())
+    }),
     runs
   )
 
   it.effect.prop(
     "an address with another scheme, a user, a path, a query or a fragment is refused; an origin is read",
     [Arbitrary.schema(AddressParts), Arbitrary.schema(S.Boolean)],
-    ([parts, production]) =>
-      Effect.gen(function* () {
-        const settings = yield* read({ BETTER_AUTH_URL: written(parts) }, production)
-        expect(Result.isSuccess(settings)).toBe(onlyAnOrigin(parts))
-      }),
+    Effect.fnUntraced(function* ([parts, production]): Effect.fn.Return<void> {
+      const settings = yield* read({ BETTER_AUTH_URL: written(parts) }, production)
+      expect(Result.isSuccess(settings)).toBe(onlyAnOrigin(parts))
+    }),
     runs
   )
 
   it.effect.prop(
     "a data: address, whose origin is null, is refused",
     [Arbitrary.schema(DataBody), Arbitrary.schema(S.Boolean)],
-    ([body, production]) =>
-      Effect.gen(function* () {
-        const settings = yield* read({ BETTER_AUTH_URL: `data:${body}` }, production)
-        expect(Result.isFailure(settings)).toBe(true)
-      }),
+    Effect.fnUntraced(function* ([body, production]): Effect.fn.Return<void> {
+      const settings = yield* read({ BETTER_AUTH_URL: `data:${body}` }, production)
+      expect(Result.isFailure(settings)).toBe(true)
+    }),
     runs
   )
 
   it.effect.prop(
     "a public address is read only when it is an http(s) origin and nothing more",
     [Arbitrary.schema(S.URL), Arbitrary.schema(S.Boolean)],
-    ([url, production]) =>
-      Effect.gen(function* () {
-        const settings = yield* read({ BETTER_AUTH_URL: url.href }, production)
-        const origin = /^https?:\/\/[^/?#@]+$/.test(url.origin) && url.href === `${url.origin}/`
-        expect(Result.isSuccess(settings)).toBe(origin)
-      }),
+    Effect.fnUntraced(function* ([url, production]): Effect.fn.Return<void> {
+      const settings = yield* read({ BETTER_AUTH_URL: url.href }, production)
+      const origin = /^https?:\/\/[^/?#@]+$/.test(url.origin) && url.href === `${url.origin}/`
+      expect(Result.isSuccess(settings)).toBe(origin)
+    }),
     runs
   )
 })

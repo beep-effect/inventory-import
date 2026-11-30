@@ -15,6 +15,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
+import type { StoryFailure } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -22,18 +23,19 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 
-import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c57")
 const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
 
-it.effect("Tutorial part 1: an aggregate with a story: an editor stages a file, and the import records it", () =>
-  Effect.gen(function* () {
+it.effect(
+  "Tutorial part 1: an aggregate with a story: an editor stages a file, and the import records it",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
     expect(A.isReadonlyArrayNonEmpty(Catalog.aggregates)).toBe(true)
     yield* Story.make(Catalog, { layer: CatalogHandlersAnyone })(
       Story.provide(CurrentActor, ana),
@@ -54,8 +56,9 @@ it.effect("Tutorial part 1: an aggregate with a story: an editor stages a file, 
   })
 )
 
-it.effect("Tutorial part 2: a view reads the import: nothing before a file is staged, then open with its rows", () =>
-  Effect.gen(function* () {
+it.effect(
+  "Tutorial part 2: a view reads the import: nothing before a file is staged, then open with its rows",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
     expect(A.map(Catalog.definitions.views, (view) => view.viewName)).toEqual(["ImportStatus"])
     const staged = ImportState.Open.make({ organizationId: "org_prairie", rows: 25, columns: columnsByHeading })
     yield* Story.make(Catalog, { layer: CatalogHandlersAnyone })(

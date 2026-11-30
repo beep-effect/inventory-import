@@ -106,58 +106,57 @@ describe("who is behind a suggestion", () => {
 describe("a second load after a confirm that took accepted proposals", () => {
   it.effect(
     "counts every stored item as Already there, and the views, the footer and the confirm step say the same numbers",
-    () =>
-      Effect.gen(function* () {
-        const table = yield* stage(sample("items_messy.csv"))
-        // The first import: six rows are ready only because their proposal was accepted.
-        const accepted = R.map(
-          {
-            "row-55": { accepted: ["unitCost"] },
-            "row-85": { accepted: ["quantityOnHand"] },
-            "row-135": { accepted: ["category"] },
-            "row-172": { accepted: ["category"] },
-            "row-186": { accepted: ["quantityOnHand"] },
-            "row-191": { accepted: ["unitCost"] }
-          },
-          decisionFromFlags
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const table = yield* stage(sample("items_messy.csv"))
+      // The first import: six rows are ready only because their proposal was accepted.
+      const accepted = R.map(
+        {
+          "row-55": { accepted: ["unitCost"] },
+          "row-85": { accepted: ["quantityOnHand"] },
+          "row-135": { accepted: ["category"] },
+          "row-172": { accepted: ["category"] },
+          "row-186": { accepted: ["quantityOnHand"] },
+          "row-191": { accepted: ["unitCost"] }
+        },
+        decisionFromFlags
+      )
+      const first = review({ ...noHistory, table, choices: [], decisions: accepted, storedItems: [] })
+      const stored = A.flatMap(first.rows, (each) => A.fromOption(each.item))
+      expect([first.counts.ready, stored.length]).toEqual([161, 161])
+      // The same file again, nothing decided: each of the six is offered its proposal no more, its item is stored.
+      const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: stored })
+      expect([current.counts.already, current.counts.decision, current.counts.cannot, current.counts.ready]).toEqual([
+        161, 18, 21, 0
+      ])
+      const statusOf = (rowNumber: number) =>
+        A.map(
+          A.filter(current.rows, (each) => each.rowNumber === rowNumber),
+          (each) => each.status
         )
-        const first = review({ ...noHistory, table, choices: [], decisions: accepted, storedItems: [] })
-        const stored = A.flatMap(first.rows, (each) => A.fromOption(each.item))
-        expect([first.counts.ready, stored.length]).toEqual([161, 161])
-        // The same file again, nothing decided: each of the six is offered its proposal no more, its item is stored.
-        const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: stored })
-        expect([current.counts.already, current.counts.decision, current.counts.cannot, current.counts.ready]).toEqual([
-          161, 18, 21, 0
-        ])
-        const statusOf = (rowNumber: number) =>
-          A.map(
-            A.filter(current.rows, (each) => each.rowNumber === rowNumber),
-            (each) => each.status
-          )
-        expect(A.flatMap([55, 85, 135, 172, 186, 191], statusOf)).toEqual(A.replicate("already", 6))
-        // A SKU that does not read yet as written keeps its row waiting, stored or not.
-        expect(A.flatMap([148, 195], statusOf)).toEqual(["needs", "needs"])
-        const counts = count(
-          viewRows({
-            columns,
-            recheck: O.none(),
-            fixable: fixableBy([]),
-            rejects: false,
-            rows: toRegionRows(current, {}),
-            state: emptyState
-          })
-        )
-        expect([counts.stored, counts.needs, counts.cannot, counts.ready, counts.out, counts.total]).toEqual([
-          161, 18, 21, 0, 0, 200
-        ])
-        const words = reviewWords({ stored: "Already there" })
-        expect(heldLine(counts, words)).toBe(
-          "200 won't be imported: Needs a decision 18, Cannot import 21, Already there 161"
-        )
-        expect(confirmLine({ counts, noun: ["item", "items"], words })).toBe(
-          "200 items won't be imported (Needs a decision 18, Cannot import 21, Already there 161). Your file is not changed."
-        )
-      })
+      expect(A.flatMap([55, 85, 135, 172, 186, 191], statusOf)).toEqual(A.replicate("already", 6))
+      // A SKU that does not read yet as written keeps its row waiting, stored or not.
+      expect(A.flatMap([148, 195], statusOf)).toEqual(["needs", "needs"])
+      const counts = count(
+        viewRows({
+          columns,
+          recheck: O.none(),
+          fixable: fixableBy([]),
+          rejects: false,
+          rows: toRegionRows(current, {}),
+          state: emptyState
+        })
+      )
+      expect([counts.stored, counts.needs, counts.cannot, counts.ready, counts.out, counts.total]).toEqual([
+        161, 18, 21, 0, 0, 200
+      ])
+      const words = reviewWords({ stored: "Already there" })
+      expect(heldLine(counts, words)).toBe(
+        "200 won't be imported: Needs a decision 18, Cannot import 21, Already there 161"
+      )
+      expect(confirmLine({ counts, noun: ["item", "items"], words })).toBe(
+        "200 items won't be imported (Needs a decision 18, Cannot import 21, Already there 161). Your file is not changed."
+      )
+    })
   )
 })
 
@@ -303,8 +302,9 @@ describe("a button that could do nothing is never offered", () => {
     )
   })
 
-  it.effect("ends a second load of the same file on 'Nothing new' once every row is already there", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "ends a second load of the same file on 'Nothing new' once every row is already there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       // Every item of the clean sample is stored, as after a first import of every row.
       const first = yield* sampleRows("items_clean.csv", [])
       const items = A.flatMap(first.current.rows, (each) => A.fromOption(each.item))

@@ -15,16 +15,18 @@ const cases = [
 ] as const
 
 for (const [name, text, submission] of cases) {
-  it.effect(`keeps and encodes the exact raw value for ${name}`, () =>
-    Effect.gen(function* () {
+  it.effect(
+    `keeps and encodes the exact raw value for ${name}`,
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       yield* codec.decoding().succeedEffect(text, editText.shape.make({ text, submission }))
       yield* codec.encoding().succeedEffect(editText.shape.make({ text, submission }), text)
     })
   )
 }
 
-it.effect("rejects a submission unrelated to the raw box", () =>
-  Effect.gen(function* () {
+it.effect(
+  "rejects a submission unrelated to the raw box",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, ReturnType<typeof editText.shape.make>> {
     const error = yield* Effect.flip(S.decodeEffect(editText.decoded)({ text: "", submission: O.some("pcs") }))
     expect(S.isSchemaError(error)).toBe(true)
   })

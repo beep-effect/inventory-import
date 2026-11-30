@@ -79,37 +79,35 @@ const run = (test: string) =>
 describe("the retries, said aloud", () => {
   it.effect(
     "a test that passed on a second try is named, without a cause it did not check, and the run passes",
-    () =>
-      Effect.gen(function* () {
-        const result = yield* run(flaky("fails", false))
-        expect(result).toEqual({
-          code: 0,
-          said: [
-            "RETRIED <where>  passed on try 2 of 2: the test  (first try: expected 1 to be 2 // Object.is equality)",
-            "Retried: 1 test(s) passed only on a later try (named above with RETRIED). Why is not known: each is a fault to find, and one that waits in real time belongs on TestClock."
-          ]
-        })
-      }),
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const result = yield* run(flaky("fails", false))
+      expect(result).toEqual({
+        code: 0,
+        said: [
+          "RETRIED <where>  passed on try 2 of 2: the test  (first try: expected 1 to be 2 // Object.is equality)",
+          "Retried: 1 test(s) passed only on a later try (named above with RETRIED). Why is not known: each is a fault to find, and one that waits in real time belongs on TestClock."
+        ]
+      })
+    }),
     slowLimits.testTimeout
   )
 
   it.effect(
     "a test that ran out of time fails at once; when a hook's failure hides that from vitest and a later try passes, the run fails all the same",
-    () =>
-      Effect.gen(function* () {
-        const plain = yield* run(flaky("hangs", false))
-        expect(plain).toEqual({ code: 1, said: ["Retried: no test needed a second try."] })
-        const hidden = yield* run(flaky("hangs", true))
-        expect(hidden).toEqual({
-          code: 1,
-          said: [
-            'RETRIED AGAINST THE RULE <where>  the test: tried again after "Test timed out in 200ms.", which ends a test at once. A later error of the same try hid it from vitest\'s retry condition. The run fails.',
-            "RETRIED <where>  passed on try 2 of 2: the test  (first try: Test timed out in 200ms.)",
-            "Retried: 1 test(s) passed only on a later try (named above with RETRIED). Why is not known: each is a fault to find, and one that waits in real time belongs on TestClock.",
-            "Retried against the rule: 1 test(s) were tried again after a hang or a falsified property (named above). The run fails."
-          ]
-        })
-      }),
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const plain = yield* run(flaky("hangs", false))
+      expect(plain).toEqual({ code: 1, said: ["Retried: no test needed a second try."] })
+      const hidden = yield* run(flaky("hangs", true))
+      expect(hidden).toEqual({
+        code: 1,
+        said: [
+          'RETRIED AGAINST THE RULE <where>  the test: tried again after "Test timed out in 200ms.", which ends a test at once. A later error of the same try hid it from vitest\'s retry condition. The run fails.',
+          "RETRIED <where>  passed on try 2 of 2: the test  (first try: Test timed out in 200ms.)",
+          "Retried: 1 test(s) passed only on a later try (named above with RETRIED). Why is not known: each is a fault to find, and one that waits in real time belongs on TestClock.",
+          "Retried against the rule: 1 test(s) were tried again after a hang or a falsified property (named above). The run fails."
+        ]
+      })
+    }),
     slowLimits.testTimeout
   )
 })

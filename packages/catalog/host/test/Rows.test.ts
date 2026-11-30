@@ -73,8 +73,9 @@ const rows = new TestSchema.Asserts(ItemRow)
 const sameRow = S.toEquivalence(ItemRow)
 
 describe("an item row", () => {
-  it.effect("reads into the item it stores, and a discontinued row into a discontinued item", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads into the item it stores, and a discontinued row into a discontinued item",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const row = yield* S.decodeEffect(ItemRow)(stored)
       const item = storedItem(row)
       expect([item.sku, item.name, costDigits(item.unitCost), item.tags, item.stocking, item.revision]).toEqual([

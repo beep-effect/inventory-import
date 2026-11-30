@@ -22,6 +22,7 @@ import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
@@ -30,13 +31,21 @@ import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import { Memory } from "@alchemy.run/better-auth/Memory"
 import * as Domain from "@alchemy.run/domain"
-import type { Internals } from "@alchemy.run/domain/Model"
 import type { HttpEffect } from "alchemy/Http"
 import type { MemoryDB } from "better-auth/adapters/memory"
 
 import type { MemoryMembership } from "@inventory/access-domain/Access.memory"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
+import { notMatched } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
+import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -50,10 +59,10 @@ import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { address } from "../src/Address.data.ts"
 import { HostedModel, memberPathOf, serverPathOf } from "../src/HostedModel.schema.ts"
-import { modelsWorker, workerOn } from "../src/Models.host.ts"
+import type { HostedModels } from "../src/Models.host.ts"
+import { modelsOn, modelsWorker, workerOn } from "../src/Models.host.ts"
 import { sessionsOver } from "../src/SignIn.layer.ts"
-import { UsageHosted } from "../src/Usage.host.ts"
-import { PeopleStillIn, SessionTest, ana, as, hal, saidPerCall, throughBinding } from "./support/binding.ts"
+import { CatalogTwins, PeopleStillIn, ana, as, hal, saidPerCall, throughBinding } from "./support/binding.ts"
 import { authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 
 /** What the usage model's member Api's read can fail with: its refusals, its session's, and the transport's. */
@@ -68,6 +77,19 @@ const at = (path: string) => `http://model${path}`
 /** The usage model's two addresses on the Worker. */
 const usageMember = memberPathOf("usage")
 const usageServer = serverPathOf("usage")
+
+/** The catalog's two addresses on the Worker. */
+const catalogMember = memberPathOf("catalog")
+const catalogServer = serverPathOf("catalog")
+
+/** What the catalog's member Api's read of an import's status can fail with. */
+type ImportStatusReadError = Domain.Api.ReadError<(typeof ImportStatus)["definition"]>
+
+/** An import of Ana's organization, staged through the server address. */
+const anasImport = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
+
+/** An import sent to the wrong address, so never staged. The tests share one model, so it has an id of its own. */
+const misroutedImport = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61")
 
 /**
  * Paths that name no hosted model's Api: none of the Worker's, usage's addresses before host-14, a name the Worker
@@ -85,7 +107,10 @@ const unanswered = [
   "/nobody/server",
   "/usage",
   "/usage/members",
-  "/usage/servers/x"
+  "/usage/servers/x",
+  "/catalog",
+  "/catalog/members",
+  "/catalog/servers/x"
 ] as const
 
 /** A Worker's `fetch`, and a client whose requests it answers, for the life of the test. */
@@ -156,6 +181,7 @@ const signedInWorker = ({
         directory: accessMemory({ memberships: [...memberships] }),
         secureCookies: false
       }),
+      catalogStores: CatalogTwins,
       telemetry: Layer.empty
     })
   )
@@ -168,7 +194,8 @@ type Serving = { readonly commands: ReadonlyArray<{ readonly tag: string }> }
  * fails the type-check here until its Apis are named.
  */
 const declared: { readonly [model in HostedModel]: { readonly member: Serving; readonly server: Serving } } = {
-  usage: { member: UsageMemberApi, server: UsageServerApi }
+  usage: { member: UsageMemberApi, server: UsageServerApi },
+  catalog: { member: CatalogMemberApi, server: CatalogServerApi }
 }
 
 describe("the Apis at each hosted model's two addresses", () => {
@@ -181,14 +208,23 @@ describe("the Apis at each hosted model's two addresses", () => {
     expect(shared).toEqual(A.map(HostedModel.literals, (model) => [model, []]))
     // Said by name for usage: the server's one command is not a member's.
     expect(tags(declared.usage.server)).toEqual(["TakeCall"])
+    // And for the catalog: what the server sends after reading what is stored, none of it a member's.
+    expect(tags(declared.catalog.server)).toEqual([
+      "StageImport",
+      "ConfirmImport",
+      "MarkItemsWritten",
+      "TakeBackImport",
+      "RemoveImport",
+      "RecordSuggestion"
+    ])
   })
 })
 
 describe("the model's Worker", () => {
   layer(
-    Layer.mergeAll(SessionTest, SessionSaidPerCall, UsageHosted).pipe(
-      Layer.provide(PeopleStillIn),
-      Layer.provide(Domain.InMemory)
+    Layer.merge(
+      SessionSaidPerCall,
+      modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
     )
   )("behind a session", (it) => {
     it.effect(
@@ -196,7 +232,7 @@ describe("the model's Worker", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         UsageCallError,
-        RpcMiddleware.ForClient<Session> | Internals | Scope.Scope | Session
+        RpcMiddleware.ForClient<Session> | HostedModels | Scope.Scope
       > {
         const client = yield* binding
         const server = yield* UsageServerApi.clientHttp(at(usageServer)).pipe(
@@ -216,7 +252,7 @@ describe("the model's Worker", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         Domain.ConsistencyTimeout | AllowanceReadError,
-        RpcMiddleware.ForClient<Session> | Internals | Scope.Scope | Session
+        RpcMiddleware.ForClient<Session> | HostedModels | Scope.Scope
       > {
         expect(UsageMemberApi.commands).toEqual([])
         const client = yield* binding
@@ -236,11 +272,66 @@ describe("the model's Worker", () => {
     )
 
     it.effect(
+      "stages an import at the catalog's server address, and a member reads its status at the catalog's member address",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Domain.ConsistencyTimeout | ImportStatusReadError | StageImport.AlreadyStaged | S.SchemaError,
+        RpcMiddleware.ForClient<Session> | HostedModels | Scope.Scope
+      > {
+        const client = yield* binding
+        const server = yield* CatalogServerApi.clientHttp(at(catalogServer)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const member = yield* CatalogMemberApi.clientHttp(at(catalogMember)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const columns = yield* S.encodeEffect(ColumnsText)(
+          fieldColumnsOf(A.map(fields, (field) => notMatched({ field })))
+        )
+        const staged = yield* server.StageImport(
+          { importId: anasImport, fileName: "items.csv", rows: 3, columns },
+          as(ana)
+        )
+        const read = yield* member.ImportStatus.get(anasImport, { ...as(ana), atLeast: [staged] })
+        expect(read).toMatchObject({ status: "Open", organizationId: ana.organizationId, rows: 3, changes: 0 })
+        // A member of another organization reads it as not there, as an import never staged reads.
+        const elsewhere = yield* member.ImportStatus.get(anasImport, { ...as(hal), atLeast: [staged] }).pipe(answerOf)
+        expect(elsewhere).toBeInstanceOf(ImportNotFound)
+      }, Effect.scoped)
+    )
+
+    it.effect(
+      "stages nothing when StageImport is sent to the catalog's member address, whose Api does not serve it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        S.SchemaError,
+        RpcMiddleware.ForClient<Session> | HostedModels | Scope.Scope
+      > {
+        const client = yield* binding
+        const misrouted = yield* CatalogServerApi.clientHttp(at(catalogMember)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const columns = yield* S.encodeEffect(ColumnsText)(
+          fieldColumnsOf(A.map(fields, (field) => notMatched({ field })))
+        )
+        const sent = yield* misrouted
+          .StageImport({ importId: misroutedImport, fileName: "items.csv", rows: 3, columns }, as(ana))
+          .pipe(Effect.exit)
+        assertTrue(sent.pipe(Exit.isFailure))
+        const member = yield* CatalogMemberApi.clientHttp(at(catalogMember)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const read = yield* member.ImportStatus.get(misroutedImport, { ...as(ana), atLeast: [] }).pipe(answerOf)
+        expect(read).toBeInstanceOf(ImportNotFound)
+      }, Effect.scoped)
+    )
+
+    it.effect(
       "answers a path that names no hosted model's Api with a 404 and no body: the old addresses, an unknown model",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         HttpClientError.HttpClientError,
-        Internals | Scope.Scope | Session
+        HostedModels | Scope.Scope
       > {
         const client = yield* binding
         const statuses = yield* Effect.forEach(
