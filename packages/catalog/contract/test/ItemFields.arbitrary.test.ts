@@ -124,7 +124,13 @@ describe("an item's values", () => {
       { year: 1900, month: 2, day: 29 },
       { year: 999, month: 1, day: 1 },
       { year: 2024, month: 13, day: 1 },
-      { year: 2024, month: 1, day: 32 }
+      { year: 2024, month: 1, day: 32 },
+      { year: 2024.5, month: 3, day: 4 },
+      { year: 2024, month: 3.5, day: 4 },
+      { year: 2024, month: 3, day: 1.5 },
+      { year: Infinity, month: 3, day: 4 },
+      { year: 2024, month: NaN, day: 4 },
+      { year: 2024, month: 3, day: -Infinity }
     ]) {
       assertNone(isoDate(invalid))
     }

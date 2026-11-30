@@ -10,6 +10,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as HttpApi from "effect/http-api/HttpApi"
@@ -59,12 +60,19 @@ const UploadApi = HttpApi.make("uploadTest")
   .annotate(HttpApi.PayloadParseOptions, { errors: "all" })
 
 const unexpected = () => Effect.die(Invariant.make({ message: "The upload test called an unrelated endpoint" }))
+const refusedFile = "long-headings.csv"
 const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
   handlers
     .handle("open", unexpected)
     .handle("past", unexpected)
     .handle("changes", unexpected)
-    .handle("beginUpload", () => Effect.succeed(Result.succeed({ id })))
+    .handle("beginUpload", ({ payload }) =>
+      Effect.succeed(
+        payload.head.fileName === refusedFile
+          ? Result.fail(fileProblem.tooLong({ fileName: refusedFile, part: "headings" }))
+          : Result.succeed({ id })
+      )
+    )
     .handle("putChunk", () => Effect.succeed(Result.fail(fileProblem.noRows({ fileName }))))
     .handle("finishUpload", () => Effect.succeed(Result.fail(fileProblem.noRows({ fileName }))))
     .handle("discardUpload", unexpected)
@@ -79,26 +87,53 @@ const ImportsLive = HttpApiBuilder.group(UploadApi, "imports", (handlers) =>
     .handle("remove", unexpected)
 )
 
-const send = (request: Request) =>
-  Effect.acquireUseRelease(
-    Effect.sync(() =>
-      UploadApi.pipe(
-        HttpApiBuilder.layer,
-        Layer.provide(ImportsLive),
-        Layer.provide(Layer.succeedContext(testIdentity)),
-        Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
-        Layer.provide(HttpServer.layerServices),
-        HttpRouter.toWebHandler
-      )
-    ),
-    ({ handler }) =>
-      Effect.gen(function* () {
-        const response = yield* Effect.promise(() => handler(request))
-        const json = yield* Effect.promise((): Promise<unknown> => response.json())
-        return { status: response.status, json }
-      }),
-    ({ dispose }) => Effect.promise(() => dispose())
+class UploadTestError extends S.TaggedError<UploadTestError, { readonly brand: unique symbol }>()(
+  "UploadTestError",
+  {
+    operation: S.Literals(["handle request", "read JSON body", "dispose handler"]),
+    cause: S.Defect({ includeStack: true })
+  },
+  { description: "A rejected promise while exercising the upload routes" }
+) {}
+
+const uploadFailure = (operation: UploadTestError["operation"]) => (cause: unknown) =>
+  UploadTestError.make({ operation, cause })
+
+const acquireHandler = Effect.sync(() =>
+  UploadApi.pipe(
+    HttpApiBuilder.layer,
+    Layer.provide(ImportsLive),
+    Layer.provide(Layer.succeedContext(testIdentity)),
+    Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
+    Layer.provide(HttpServer.layerServices),
+    HttpRouter.toWebHandler
   )
+).pipe(
+  Effect.map(({ handler, dispose }) => ({
+    handle: (request: Request) =>
+      Effect.tryPromise({ try: () => handler(request), catch: uploadFailure("handle request") }),
+    dispose: Effect.tryPromise({ try: dispose, catch: uploadFailure("dispose handler") })
+  }))
+)
+
+const sendWith = (acquire: typeof acquireHandler) =>
+  Effect.fn("uploadTest.send")((request: Request) =>
+    Effect.acquireUseRelease(
+      acquire,
+      ({ handle }) =>
+        Effect.gen(function* () {
+          const response = yield* handle(request)
+          const json = yield* Effect.tryPromise({
+            try: (): Promise<unknown> => response.json(),
+            catch: uploadFailure("read JSON body")
+          })
+          return { status: response.status, json }
+        }),
+      ({ dispose }) => dispose.pipe(Effect.catchTag("UploadTestError", (failure) => Effect.die(failure)))
+    )
+  )
+
+const send = sendWith(acquireHandler)
 
 const JsonText = S.fromJsonString(S.Unknown)
 const uploadUrl = "http://localhost/imports/uploads"
@@ -127,6 +162,17 @@ describe("the published upload routes", () => {
       expect(started.status).toBe(200)
       expect(started.json).toHaveProperty("_tag", "Success")
       expect(started.json).toHaveProperty("success", { id })
+
+      const refusalBody = yield* S.encodeEffect(JsonText)({
+        ...start,
+        head: { ...start.head, fileName: refusedFile }
+      })
+      const refused = yield* send(new Request(uploadUrl, { method: "POST", headers, body: refusalBody }))
+      expect(refused.status).toBe(200)
+      const expected = yield* S.decodeEffect(JsonText)(
+        String.raw`{"_tag":"Failure","failure":{"_tag":"FileProblem","kind":"tooLarge","fileName":"${refusedFile}","problem":"\"long-headings.csv\" has notes or headings too long to store.","todo":"Shorten the column names and choose it again."}}`
+      )
+      expect(refused.json).toEqual(expected)
 
       const chunk = yield* S.encodeEffect(UploadChunk)(
         UploadChunk.make({ seq: 0, rows: [StagedRow.make({ rowNumber: 2, cells: [] })] })
@@ -159,6 +205,26 @@ describe("the published upload routes", () => {
       })
     })
   )
+
+  it.effect(
+    "identifies a rejected JSON read and still disposes the handler",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const disposed = yield* Ref.make(false)
+      const response = new Response("not JSON")
+      const sendBroken = sendWith(
+        Effect.succeed({
+          handle: () => Effect.succeed(response),
+          dispose: Ref.set(disposed, true)
+        })
+      )
+      const result = yield* Effect.result(sendBroken(new Request(uploadUrl)))
+      expect(Result.isFailure(result)).toBe(true)
+      expect(result).toHaveProperty("failure.operation", "read JSON body")
+      expect(result).toHaveProperty("failure.cause", expect.any(SyntaxError))
+      const didDispose = yield* Ref.get(disposed)
+      expect(didDispose).toBe(true)
+    })
+  )
 })
 
 describe("a file problem", () => {
@@ -183,30 +249,45 @@ describe("a file problem", () => {
   })
 
   it("tells the person which content to shorten and how to retry an incomplete upload", () => {
-    for (const [problem, text, todo] of [
+    for (const [problem, kind, title, text, todo] of [
       [
         fileProblem.tooLong({ fileName, part: "cells" }),
+        "tooLarge",
+        "This file is too large",
         '"items.csv" has cells too long to store.',
         "Shorten the longest descriptions and choose it again."
       ],
       [
         fileProblem.tooLong({ fileName, part: "headings" }),
+        "tooLarge",
+        "This file is too large",
         '"items.csv" has notes or headings too long to store.',
         "Shorten the column names and choose it again."
       ],
       [
         fileProblem.incomplete({ fileName, how: "missing" }),
+        "incomplete",
+        "The file did not arrive whole",
         'Part of "items.csv" did not reach the server.',
         "Choose the file again."
       ],
       [
         fileProblem.incomplete({ fileName, how: "order" }),
+        "incomplete",
+        "The file did not arrive whole",
         'The rows of "items.csv" arrived out of order.',
         "Choose the file again."
       ],
-      [fileProblem.incomplete({ fileName, how: "unsent" }), '"items.csv" could not be sent.', "Choose the file again."]
+      [
+        fileProblem.incomplete({ fileName, how: "unsent" }),
+        "incomplete",
+        "The file did not arrive whole",
+        '"items.csv" could not be sent.',
+        "Choose the file again."
+      ]
     ] as const) {
-      expect(problem).toMatchObject({ fileName, problem: text, todo })
+      expect(problem).toMatchObject({ kind, fileName, problem: text, todo })
+      expect(fileProblemTitle(problem.kind, "items")).toBe(title)
     }
   })
 })

@@ -8,7 +8,6 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -16,7 +15,9 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ConfirmRequest, SaveRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
@@ -28,6 +29,7 @@ import {
   decisionToFlags,
   editsInFieldOrder
 } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -51,6 +53,26 @@ const junkField = Arbitrary.schema(
 )
 
 describe("a row's decision", () => {
+  it.effect(
+    "encodes the keep whether or not the row was left out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      for (const [out, kept, kind] of [
+        [false, false, "open"],
+        [false, true, "kept"],
+        [true, false, "leftOut"],
+        [true, true, "leftOut"]
+      ] as const) {
+        const decision = decisionFromFlags(RowDecisionFlags.make({ out, kept }))
+        expect(decision.place.kind).toBe(kind)
+        expect(hasKeep(decision)).toBe(kept)
+        const wire = { ...(out ? { out } : {}), ...(kept ? { kept } : {}) }
+        const asserts = new TestSchema.Asserts(RowDecision)
+        yield* asserts.decoding().succeedEffect(wire, decision)
+        yield* asserts.encoding().succeedEffect(decision, wire)
+      }
+    })
+  )
+
   it.prop(
     "names only fields of an item, each once, and none both accepted and undone",
     [Arbitrary.schema(RowDecision)],
@@ -218,8 +240,12 @@ describe("the decisions of a draft", () => {
     ["a change of decisions", DecisionDelta],
     ["a confirm", ConfirmRequest]
   ] as const) {
-    it.effect(`${name} refuses a row cleared twice or also set`, () =>
-      Effect.gen(function* () {
+    it.effect(
+      `${name} refuses a row cleared twice or also set`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        S.SchemaError | SchemaIssue.Issue | ConfirmRequest | DecisionDelta | SaveRequest
+      > {
         const wire = yield* S.encodeEffect(RowDecision)(decision)
         const baseline = {
           madeOn: { [setId]: 2 },
@@ -227,12 +253,17 @@ describe("the decisions of a draft", () => {
           set: { [setId]: wire },
           clear: [clearId]
         }
-        const decode = S.decodeUnknownOption(schema)
-        const valid = yield* S.decodeEffect(schema)(baseline)
+        const decoding = new TestSchema.Asserts(schema).decoding()
+        const valid = yield* decoding.decodeUnknownEffect(baseline)
         expect(valid.set).toEqual({ [setId]: decision })
         expect(valid.clear).toEqual([clearId])
-        assertNone(decode({ ...baseline, clear: [clearId, setId] }))
-        assertNone(decode({ ...baseline, clear: [clearId, clearId] }))
+        yield* decoding.failEffect(
+          { ...baseline, clear: [clearId, setId] },
+          "Expected no row both in `set` and in `clear`"
+        )
+        const duplicates = yield* Effect.flip(decoding.decodeUnknownEffect({ ...baseline, clear: [clearId, clearId] }))
+        const issues = SchemaIssue.makeFormatterStandardSchemaV1()(duplicates).issues
+        expect(A.map(issues, (issue) => issue.path)).toEqual([["clear"]])
       })
     )
   }

@@ -8,13 +8,14 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ConfirmRequest, SaveRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { RowDecision, decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -70,26 +71,33 @@ describe("the revisions a save's or a confirm's decisions were made on", () => {
 })
 
 describe("the alternatives a waiting save may name", () => {
-  it.effect("defaults omitted alternatives and accepts at most 50 per row, including null", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "defaults omitted alternatives and accepts at most 50 per row, including null",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SchemaIssue.Issue | SaveRequest> {
       const row = RowId.make("row-7")
       const decision = decisionOf({ accepted: ["uom"] })
       const wire = yield* S.encodeEffect(RowDecision)(decision)
       const baseline = { madeOn: { [row]: 2 }, set: { [row]: wire }, clear: [] }
 
-      const omitted = yield* S.decodeEffect(SaveRequest)(baseline)
+      const decoding = new TestSchema.Asserts(SaveRequest).decoding()
+      const omitted = yield* decoding.decodeUnknownEffect(baseline)
       expect(omitted.over).toEqual({})
       const encodedOmitted = yield* S.encodeEffect(SaveRequest)(omitted)
       expect(encodedOmitted).toEqual(baseline)
 
       const alternatives = [null, wire, ...A.replicate(null, 48)]
       const atLimit = { ...baseline, over: { [row]: alternatives } }
-      const decoded = yield* S.decodeEffect(SaveRequest)(atLimit)
+      const decoded = yield* decoding.decodeUnknownEffect(atLimit)
       expect(decoded.over).toEqual({ [row]: [O.none(), O.some(decision), ...A.replicate(O.none(), 48)] })
       const encoded = yield* S.encodeEffect(SaveRequest)(decoded)
       expect(encoded).toEqual(atLimit)
 
-      assertNone(save({ ...baseline, over: { [row]: [...alternatives, null] } }))
+      const issue = yield* Effect.flip(
+        decoding.decodeUnknownEffect({ ...baseline, over: { [row]: [...alternatives, null] } })
+      )
+      expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(issue).issues, (entry) => entry.path)).toEqual([
+        ["over", row]
+      ])
     })
   )
 })

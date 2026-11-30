@@ -198,10 +198,11 @@ const countsOf: {
   A.map(R.toEntries(A.groupBy(items, valueOf)), ([value, group]) => ({ value, count: group.length }))
 )
 
-const rangeOf = (ends: ReadonlyArray<number>): Range => {
-  const sorted = A.sort(ends, Order.Number)
-  return { min: A.head(sorted), max: A.last(sorted) }
-}
+const rangeOf = (ends: ReadonlyArray<number>): Range =>
+  A.match(ends, {
+    onEmpty: () => ({ min: O.none(), max: O.none() }),
+    onNonEmpty: (values) => ({ min: O.some(A.min(values, Order.Number)), max: O.some(A.max(values, Order.Number)) })
+  })
 
 const facetsOf = (items: ReadonlyArray<FacetItem>): ItemFacetsShape => ({
   total: items.length,

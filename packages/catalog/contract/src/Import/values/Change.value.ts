@@ -7,6 +7,7 @@
 
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -160,6 +161,8 @@ export type StoredChange = {
  */
 const unrecordedBasis = ""
 
+const changeHowFromWords = R.mapEntries(changeHowWords, (words, how) => [words, how])
+
 /** The change the stored columns say. */
 export const changeFromStored = (stored: StoredChange): Change => {
   const core = { field: stored.field, from: stored.from, to: stored.to }
@@ -167,11 +170,12 @@ export const changeFromStored = (stored: StoredChange): Change => {
     basis: O.match(stored.basis, { onNone: () => unrecordedBasis, onSome: identity }),
     confidence: stored.confidence
   }
-  return stored.how === "typed or chose a value"
-    ? TypedValue.make(core)
-    : stored.how === "applied by a rule"
-      ? AppliedByRule.make({ ...core, ...said })
-      : AcceptedProposal.make({ ...core, source: stored.source === "model" ? "model" : "rule", ...said })
+  return ChangeHow.match(changeHowFromWords[stored.how], {
+    typed: () => TypedValue.make(core),
+    appliedByRule: () => AppliedByRule.make({ ...core, ...said }),
+    acceptedProposal: () =>
+      AcceptedProposal.make({ ...core, source: stored.source === "model" ? "model" : "rule", ...said })
+  })
 }
 
 /** A change as `importChange`'s columns: the inverse of `changeFromStored`, with who put it in force. */

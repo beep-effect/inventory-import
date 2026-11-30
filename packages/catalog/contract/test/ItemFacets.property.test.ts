@@ -15,9 +15,11 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { maxCount } from "@inventory/catalog-contract/Item/values/Count.value"
@@ -32,6 +34,37 @@ type ListName = "category" | "uom" | "isActive" | "lotTracked"
 type RangeName = "quantityOnHand" | "unitCost"
 const listNames: ReadonlyArray<ListName> = ["category", "uom", "isActive", "lotTracked"]
 const rangeNames: ReadonlyArray<RangeName> = ["quantityOnHand", "unitCost"]
+
+describe("facet ranges on the wire", () => {
+  it.effect(
+    "round-trips null endpoints and distinct numeric endpoints, including zero",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const asserts = new TestSchema.Asserts(ItemFacets)
+      const blank = { total: 0, category: [], uom: [], isActive: [], lotTracked: [] }
+      const noEndpoints = { min: null, max: null }
+      const emptyWire = { ...blank, quantityOnHand: noEndpoints, unitCost: noEndpoints }
+      const empty = { ...blank, quantityOnHand: noRange, unitCost: noRange }
+      yield* asserts.decoding().succeedEffect(emptyWire, empty)
+      yield* asserts.encoding().succeedEffect(empty, emptyWire)
+
+      const lists = {
+        total: 2,
+        category: [{ value: "components", count: 2 }],
+        uom: [{ value: "BX", count: 2 }],
+        isActive: [{ value: "true", count: 2 }],
+        lotTracked: [{ value: "false", count: 2 }]
+      }
+      const wire = { ...lists, quantityOnHand: { min: 0, max: 17 }, unitCost: { min: 1.25, max: 12.3456 } }
+      const decoded = {
+        ...lists,
+        quantityOnHand: { min: O.some(0), max: O.some(17) },
+        unitCost: { min: O.some(1.25), max: O.some(12.3456) }
+      }
+      yield* asserts.decoding().succeedEffect(wire, decoded)
+      yield* asserts.encoding().succeedEffect(decoded, wire)
+    })
+  )
+})
 
 const accepted = S.is(ItemFacets)
 // A value that is no category, no unit and no switch: what a list must never offer.

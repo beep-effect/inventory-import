@@ -12,6 +12,9 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
+import * as SchemaIssue from "effect/SchemaIssue"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
@@ -24,8 +27,9 @@ const runs = { arbitrary: { runs: 200 } }
 const counts = ["created", "updated", "already", "notImported", "takenBack"] as const
 
 describe("an import's result", () => {
-  it.effect("counts five distinct frequencies and reads the same counts back from the wire", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "counts five distinct frequencies and reads the same counts back from the wire",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SchemaIssue.Issue | ImportResult> {
       const row = { rowNumber: 1, part: O.none<number>(), sku: "AB-3", name: "Bolts" }
       const rows = [
         RowOutcome.cases.created.make(row),
@@ -47,13 +51,21 @@ describe("an import's result", () => {
       const result = ImportResult.make({
         importedBy: "Stock editor",
         importedAt,
-        fixed: { rows: 0, cells: 0 },
+        fixed: { rows: 2, cells: 2 },
         rows,
         ...expected
       })
       const wire = yield* S.encodeEffect(ImportResult)(result)
-      const decoded = yield* S.decodeEffect(ImportResult)(wire)
-      expect(decoded).toMatchObject(expected)
+      const decoding = new TestSchema.Asserts(ImportResult).decoding()
+      const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...wire, fixed: { ...wire.fixed, cells: 1 } }))
+      expect(issue).toBeInstanceOf(SchemaIssue.InvalidType)
+      if (issue instanceof SchemaIssue.InvalidType) {
+        expect(SchemaAST.resolveAt("expected")(issue.ast)).toBe(
+          "a result whose counts are the rows of each outcome, and whose fixed cells are at least its fixed rows"
+        )
+      }
+      const decoded = yield* decoding.decodeUnknownEffect(wire)
+      expect(decoded).toMatchObject({ ...expected, fixed: { rows: 2, cells: 2 } })
       expect(decoded.created + decoded.updated + decoded.already + decoded.notImported + decoded.takenBack).toBe(15)
       expect(decoded.rows).toHaveLength(15)
     })

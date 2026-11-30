@@ -9,10 +9,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -20,9 +22,11 @@ import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import {
   RowDecision,
@@ -94,6 +98,10 @@ const schemas: Readonly<Record<string, S.Top>> = {
 }
 
 describe("every schema generates only valid values", () => {
+  it("ImportStatus", () => {
+    new TestSchema.Asserts(ImportStatus).arbitrary().verifyGeneration(runs.arbitrary)
+  })
+
   for (const [name, schema] of R.toEntries(schemas)) {
     it.prop(
       name,
@@ -271,6 +279,16 @@ describe("stored change provenance", () => {
     const applied = Change.cases.appliedByRule.make(fields)
     const rule = Change.cases.acceptedProposal.make({ ...fields, source: "rule" })
     const model = Change.cases.acceptedProposal.make({ ...fields, source: "model" })
+    const typed = Change.cases.typed.make({ field: fields.field, from: fields.from, to: fields.to })
+    const typedRow = changeToStored(typed)
+    expect(typedRow).toMatchObject({
+      how: "typed or chose a value",
+      source: "person",
+      decidedBy: "person",
+      basis: O.none(),
+      confidence: O.none()
+    })
+    expect(changeFromStored(typedRow)).toEqual(typed)
     const appliedRow = changeToStored(applied)
     const ruleRow = changeToStored(rule)
     const modelRow = changeToStored(model)
@@ -288,8 +306,9 @@ describe("stored change provenance", () => {
 })
 
 describe("a decision invalidated by a rematch", () => {
-  it.effect("defaults an older response to accept and preserves an explicit undo", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "defaults an older response to accept and preserves an explicit undo",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const decoding = new TestSchema.Asserts(StaleAccept).decoding()
       const legacy = { rowId: RowId.make("row-7"), field: Field.make("unitCost") }
       yield* decoding.succeedEffect(legacy, StaleAccept.make({ ...legacy, kind: "accept" }))
@@ -300,8 +319,9 @@ describe("a decision invalidated by a rematch", () => {
 })
 
 describe("the table assistant request", () => {
-  it.effect("drops surrounding spaces before applying both prompt bounds", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "drops surrounding spaces before applying both prompt bounds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ViewRequest> {
       const asserts = new TestSchema.Asserts(ViewRequest)
       const decoding = asserts.decoding()
       const input = {
@@ -322,14 +342,11 @@ describe("the table assistant request", () => {
       const prompt = Str.repeat(300)("x")
       const request = ViewRequest.make({ ...input, prompt })
       yield* decoding.succeedEffect({ ...input, prompt: `  ${prompt}  ` }, request)
-      yield* decoding.failEffect(
-        { ...input, prompt: "   " },
-        'Expected a value with a length of at least 1\n  at ["prompt"]'
-      )
-      yield* decoding.failEffect(
-        { ...input, prompt: `  ${prompt}x  ` },
-        'Expected a value with a length of at most 300\n  at ["prompt"]'
-      )
+      const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
+      for (const invalid of ["   ", `  ${prompt}x  `]) {
+        const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...input, prompt: invalid }))
+        expect(A.map(formatIssue(issue).issues, (entry) => entry.path)).toEqual([["prompt"]])
+      }
       yield* asserts.encoding().succeedEffect(request, { ...input, prompt })
     })
   )
@@ -340,9 +357,52 @@ describe("the table assistant request", () => {
   })
 })
 
+describe("the Items GET query", () => {
+  it.effect(
+    "decodes paging, preserves sort precedence, and points refusals to the query field",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ItemQueryParams> {
+      const decoding = new TestSchema.Asserts(ItemQueryParams).decoding()
+      const input = {
+        page: "2",
+        perPage: "20",
+        sort: '[{"id":"name","desc":false},{"id":"sku","desc":true}]',
+        filters: '[{"id":"name","value":"steel","variant":"text","operator":"iLike"}]',
+        joinOperator: "and"
+      }
+      yield* decoding.succeedEffect(
+        input,
+        ItemQueryParams.make({
+          page: 2,
+          perPage: 20,
+          sort: [
+            { id: "name", desc: false },
+            { id: "sku", desc: true }
+          ],
+          filters: [{ id: "name", value: "steel", variant: "text", operator: "iLike" }],
+          joinOperator: "and",
+          search: ""
+        })
+      )
+      const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
+      for (const [field, invalid, path] of [
+        ["page", "0", ["page"]],
+        ["page", "100001", ["page"]],
+        ["perPage", "0", ["perPage"]],
+        ["perPage", "51", ["perPage"]],
+        ["sort", "[", ["sort"]],
+        ["filters", '[{"id":"unknown","value":"steel","variant":"text","operator":"iLike"}]', ["filters", 0, "id"]]
+      ] as const) {
+        const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...input, [field]: invalid }))
+        expect(A.map(formatIssue(issue).issues, (entry) => entry.path)).toEqual([path])
+      }
+    })
+  )
+})
+
 describe("exact cost totals", () => {
-  it.effect("keeps four fractional digits through integer multiplication and formats whole dollars with cents", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps four fractional digits through integer multiplication and formats whole dollars with cents",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decode = S.decodeEffect(UnitCost)
       for (const [digits, units, text] of [
         ["0", 0n, "0.00"],

@@ -7,7 +7,6 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -15,6 +14,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -29,6 +29,27 @@ import { UploadHead, maxNotes } from "@inventory/catalog-contract/Staging/values
 const runs = { arbitrary: { runs: 200 } }
 
 describe("a staged row", () => {
+  it.effect(
+    "checks the number and cell bounds inside an upload chunk",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | UploadChunk> {
+      const cell = StagedCell.make({ text: "AB-3", shown: O.none() })
+      const row = StagedRow.make({ rowNumber: 9_999_999, cells: A.replicate(cell, 200) })
+      const wire = yield* S.encodeEffect(StagedRow)(row)
+      const wireCell = yield* S.encodeEffect(StagedCell)(cell)
+      const decoding = new TestSchema.Asserts(UploadChunk).decoding()
+      yield* decoding.succeedEffect({ seq: 0, rows: [wire] }, UploadChunk.make({ seq: 0, rows: [row] }))
+      const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
+      for (const [invalid, field] of [
+        [{ ...wire, cells: [...wire.cells, wireCell] }, "cells"],
+        [{ ...wire, rowNumber: 0 }, "rowNumber"],
+        [{ ...wire, rowNumber: 10_000_000 }, "rowNumber"]
+      ] as const) {
+        const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ seq: 0, rows: [invalid] }))
+        expect(A.map(formatIssue(issue).issues, (entry) => entry.path)).toEqual([["rows", 0, field]])
+      }
+    })
+  )
+
   it("uses a cell's display text when present, even when it is empty", () => {
     expect(shownText(StagedCell.make({ text: "45306", shown: O.none() }))).toBe("45306")
     expect(shownText(StagedCell.make({ text: "45306", shown: O.some("2024-01-15") }))).toBe("2024-01-15")
@@ -209,12 +230,14 @@ describe("the start of an upload", () => {
 })
 
 describe("an upload chunk payload", () => {
-  it.effect("accepts the adjacent valid sequence numbers and batch sizes at both bounds", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "accepts the adjacent valid sequence numbers and batch sizes at both bounds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SchemaIssue.Issue | UploadChunk> {
       const row = StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "AB-3", shown: O.none() })] })
       const wireRow = yield* S.encodeEffect(StagedRow)(row)
       const one = { seq: 0, rows: [wireRow] }
-      const decode = S.decodeEffect(UploadChunk)
+      const decoding = new TestSchema.Asserts(UploadChunk).decoding()
+      const decode = decoding.decodeUnknownEffect
       const first = yield* decode(one)
       expect(first).toEqual(UploadChunk.make({ seq: 0, rows: [row] }))
       const last = yield* decode({ ...one, seq: 49_999 })
@@ -222,11 +245,16 @@ describe("an upload chunk payload", () => {
       const full = yield* decode({ ...one, rows: A.replicate(wireRow, 500) })
       expect(full).toEqual(UploadChunk.make({ seq: 0, rows: A.replicate(row, 500) }))
 
-      const decodeOption = S.decodeUnknownOption(UploadChunk)
-      assertNone(decodeOption({ ...one, seq: -1 }))
-      assertNone(decodeOption({ ...one, seq: 50_000 }))
-      assertNone(decodeOption({ ...one, rows: [] }))
-      assertNone(decodeOption({ ...one, rows: A.replicate(wireRow, 501) }))
+      const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
+      for (const [invalid, field] of [
+        [{ ...one, seq: -1 }, "seq"],
+        [{ ...one, seq: 50_000 }, "seq"],
+        [{ ...one, rows: [] }, "rows"],
+        [{ ...one, rows: A.replicate(wireRow, 501) }, "rows"]
+      ] as const) {
+        const issue = yield* Effect.flip(decode(invalid))
+        expect(A.map(formatIssue(issue).issues, (entry) => entry.path)).toEqual([[field]])
+      }
     })
   )
 })

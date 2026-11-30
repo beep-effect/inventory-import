@@ -18,7 +18,7 @@ import * as Tuple from "effect/Tuple"
 import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
 
 import { fields } from "../../values/Field.value.ts"
-import { RowPlace, placeKept, placeLeftOut, placeOpen } from "./RowPlace.value.ts"
+import { RowPlace, hasKeep, placeKept, placeLeftOut, placeOpen } from "./RowPlace.value.ts"
 import { StoredChoice, StoredChoiceKind, storedKeep, storedReplace, storedUndecided } from "./StoredChoice.value.ts"
 
 const bounded = (max: number) => S.String.check(S.isMaxLength(max))
@@ -126,7 +126,7 @@ export const editsInFieldOrder = (edits: {
 const flagsOf = (parts: S.Struct.Encoded<typeof RowDecisionParts.fields>): RowDecisionFlags =>
   RowDecisionFlags.make({
     out: parts.place.kind === "leftOut",
-    kept: parts.place.kind === "kept" || (parts.place.kind === "leftOut" && parts.place.wasKept),
+    kept: hasKeep(parts),
     accepted: parts.accepted,
     reverted: parts.reverted,
     edits: R.fromEntries(editsInFieldOrder(parts.edits)),

@@ -15,7 +15,7 @@ import * as S from "effect/Schema"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { Stocking, discontinuedOn, isActive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 
 const sameBytes: {
@@ -36,13 +36,16 @@ describe("stored JSON", () => {
   it.effect("a decision, the column choices, a file's head and a staged row decode and encode to the same bytes", () =>
     Effect.gen(function* () {
       yield* sameBytes('{"accepted":["quantityOnHand"]}', S.fromJsonString(RowDecision))
+      yield* sameBytes("{}", S.fromJsonString(RowDecision))
       yield* sameBytes('{"out":true}', S.fromJsonString(RowDecision))
+      yield* sameBytes('{"kept":true}', S.fromJsonString(RowDecision))
+      yield* sameBytes('{"out":true,"kept":true}', S.fromJsonString(RowDecision))
       const Choices = MappingChoice.pipe(S.Array, S.fromJsonString)
       yield* sameBytes('[{"field":"reorderPoint","column":1,"by":"person","at":12}]', Choices)
       // A choice stored before a match named its revision is read as made before every decision.
       const older = yield* S.decodeEffect(Choices)('[{"field":"reorderPoint","column":1,"by":"person"}]')
       expect(older).toEqual([{ field: "reorderPoint", column: O.some(1), by: "person", at: 0 }])
-      yield* sameBytes(headJson, S.fromJsonString(StagedHead))
+      yield* sameBytes(headJson, StagedHeadJson)
       yield* sameBytes(rowJson, S.fromJsonString(StagedRow))
     })
   )
