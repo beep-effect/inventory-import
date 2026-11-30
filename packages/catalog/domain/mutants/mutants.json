@@ -3,7 +3,8 @@
     "test/Review.story.test.ts",
     "test/Group.story.test.ts",
     "test/Item.story.test.ts",
-    "test/CatalogApi.api.test.ts"
+    "test/CatalogApi.api.test.ts",
+    "test/CatalogApis.api.test.ts"
   ],
   "sample": [
     {
@@ -44,6 +45,128 @@
     }
   ],
   "mutants": [
+    {
+      "key": "takeback-items-written",
+      "target": "import",
+      "kind": "check",
+      "file": "src/Import/commands/TakeBackImport.command.ts",
+      "anchors": ["Effect.fn(\"Import.TakeBackImport\")"],
+      "old": "    if (s.writtenAt !== s.confirmedAt) return yield* ItemsStillBeingWritten.make({})\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["OnlyAConfirmWithItemsWrittenIsTakenBack"],
+      "trialStories": [
+        "CatalogMemberApi and CatalogServerApi, served in process through Session: take-back records nothing before items are written and accepts the same seen after",
+        "CatalogMemberApi and CatalogServerApi, served in process through Session: after a reopen only the new confirm's own plan can mark it written"
+      ]
+    },
+    {
+      "key": "markwritten-repeat",
+      "target": "import",
+      "kind": "nothing",
+      "file": "src/Import/commands/MarkItemsWritten.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsWritten\")"],
+      "old": "    if (s.writtenAt === s.confirmedAt) return []\n",
+      "new": "",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogMemberApi and CatalogServerApi, served in process through Session: a repeat for the same plan under a different send id records no second completion"
+      ]
+    },
+    {
+      "key": "markwritten-plan-match",
+      "target": "import",
+      "kind": "nothing",
+      "file": "src/Import/commands/MarkItemsWritten.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsWritten\")"],
+      "old": "s.confirmedPlan.value !== cmd.plan",
+      "new": "false",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogMemberApi and CatalogServerApi, served in process through Session: after a reopen only the new confirm's own plan can mark it written"
+      ]
+    },
+    {
+      "key": "markwritten-f-plan",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/commands/MarkItemsWritten.command.ts",
+      "anchors": ["Effect.fn(\"Import.MarkItemsWritten\")"],
+      "old": "{ plan: cmd.plan }",
+      "new": "{ plan: \"wrong-plan\" }",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogMemberApi and CatalogServerApi, served in process through Session: take-back records nothing before items are written and accepts the same seen after"
+      ]
+    },
+    {
+      "key": "confirm-f-plan",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/commands/ConfirmImport.command.ts",
+      "anchors": ["ImportConfirmed.Event.make({"],
+      "old": "plan: cmd.planId,",
+      "new": "plan: cmd.plan,",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogMemberApi and CatalogServerApi, served in process through Session: take-back records nothing before items are written and accepts the same seen after"
+      ]
+    },
+    {
+      "key": "confirm-state-plan",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/events/ImportConfirmed.event.ts",
+      "anchors": ["confirmedAt: e.change,"],
+      "old": "confirmedPlan: O.some(e.plan),",
+      "new": "confirmedPlan: O.none(),",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogMemberApi and CatalogServerApi, served in process through Session: take-back records nothing before items are written and accepts the same seen after"
+      ]
+    },
+    {
+      "key": "itemswritten-state-confirmed",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/events/ItemsWritten.event.ts",
+      "anchors": ["ImportState.guards.Imported(s)"],
+      "until": "\n",
+      "old": "writtenAt: s.confirmedAt",
+      "new": "writtenAt: s.writtenAt",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogMemberApi and CatalogServerApi, served in process through Session: take-back records nothing before items are written and accepts the same seen after",
+        "CatalogMemberApi and CatalogServerApi, served in process through Session: a repeat for the same plan under a different send id records no second completion"
+      ]
+    },
+    {
+      "key": "itemswritten-state-open",
+      "target": "import",
+      "kind": "field",
+      "file": "src/Import/events/ItemsWritten.event.ts",
+      "anchors": ["ImportState.guards.Open(s)"],
+      "until": "\n",
+      "old": "writtenAt: s.confirmedAt",
+      "new": "writtenAt: s.writtenAt",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": ["Review: an import opened again is taken back without confirming it again"]
+    },
     {
       "key": "stage-viewer",
       "target": "import",

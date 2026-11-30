@@ -135,6 +135,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
     shown: staged.shown,
     planAt: staged.planAt,
     plan: staged.digest,
+    planId: staged.commandId,
     created: A.filter(items, PlannedRow.guards.ready).length,
     updated: A.filter(items, PlannedRow.guards.update).length,
     already: A.filter(staged.plan.rows, PlannedRow.guards.already).length,

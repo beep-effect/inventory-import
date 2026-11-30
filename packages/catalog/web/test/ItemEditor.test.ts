@@ -128,7 +128,8 @@ const typed = itemEditForm.blank({
   discontinuedOn: ""
 })
 const edit = ItemEdit.make({ ...item, name: "Hex bolt M6 × 16", revision: 3 })
-const save = { base: item, edit, typed }
+const opened = { ...typed, name: item.name, unitCost: "0.19" }
+const save = { base: item, edit, opened, typed }
 
 /** What the server refuses a save with: a role taken away, or someone else's save in between. */
 type Refusal = Forbidden | ItemChanged | HttpApiError.BadRequestProblem
@@ -136,12 +137,14 @@ type Refusal = Forbidden | ItemChanged | HttpApiError.BadRequestProblem
 /** A server whose edit answers when the test says, with what the test says. */
 const world = () => {
   const answers: Array<Deferred.Deferred<StoredItem, Refusal>> = []
+  const requests: Array<ItemEdit> = []
   const server = { stored: item }
   const registry = registryFor({
     ...registryStart,
     endpoints: {
       items: {
-        edit: () => {
+        edit: ({ payload }) => {
+          requests.push(payload)
           const answer = Deferred.makeUnsafe<StoredItem, Refusal>()
           answers.push(answer)
           return Deferred.await(answer)
@@ -158,7 +161,28 @@ const world = () => {
     assertTrue(O.isSome(expectedSome1), "expected A.last(answers)")
     return expectedSome1.value
   }
-  return { registry, out, server }
+  return { registry, out, requests, server }
+}
+
+/** Opens the same form and connects the same submit and editor atoms as the dialog. */
+const openForm = (registry: AtomRegistry.AtomRegistry) => {
+  const editor = registry.get(itemEditor(itemId))
+  assertTrue(EditorState.guards.Open(editor))
+  const form = new FormApi({
+    ...itemEditForm.options(editor.initial),
+    ...itemEditForm.saving((submission) =>
+      registry.set(itemEditForm.submit, {
+        ...submission,
+        onDone: (read) => registry.set(saveEditor(itemId), read)
+      })
+    ),
+    listeners: itemEditForm.opening(editor.problems)
+  })
+  const name = new FieldApi({ form, name: "name" })
+  name.mount()
+  new FieldApi({ form, name: "unitCost" }).mount()
+  form.mount()
+  return { form, name }
 }
 
 /** Longer than the registry keeps an atom nobody reads (the app's 400 ms is 20 here). */
@@ -184,28 +208,8 @@ describe("Save, Edit again, then Save", () => {
       const answered = Effect.exit(AtomRegistry.getResult(registry, editItem(itemId), { suspendOnWaiting: true }))
 
       const shown = () => O.flatMap(AsyncResult.value(registry.get(itemsPage)), (page) => A.head(page.data))
-      const openForm = () => {
-        const editor = registry.get(itemEditor(itemId))
-        assertTrue(EditorState.guards.Open(editor))
-        const form = new FormApi({
-          ...itemEditForm.options(editor.initial),
-          ...itemEditForm.saving((submission) =>
-            registry.set(itemEditForm.submit, {
-              ...submission,
-              onDone: (read) => registry.set(saveEditor(itemId), read)
-            })
-          ),
-          listeners: itemEditForm.opening(editor.problems)
-        })
-        const name = new FieldApi({ form, name: "name" })
-        name.mount()
-        new FieldApi({ form, name: "unitCost" }).mount()
-        form.mount()
-        return { form, name }
-      }
-
       registry.set(openEditor(itemId), item)
-      const { form: first } = openForm()
+      const { form: first } = openForm(registry)
       first.setFieldValue("name", typed.name)
       first.setFieldValue("unitCost", " 0.21 ")
       registry.set(itemEditForm.press, first)
@@ -229,7 +233,7 @@ describe("Save, Edit again, then Save", () => {
       page.drawn = true
       said.value.again.value()
       page.drawn = false
-      const { form: reopened, name } = openForm()
+      const { form: reopened, name } = openForm(registry)
       name.handleBlur()
       expect(reopened.state.values).toMatchObject({ name: typed.name, unitCost: " 0.21 " })
       expect(reopened.getFieldMeta("unitCost")?.errorMap.onServer).toBe(
@@ -316,18 +320,36 @@ describe("a save of an item whose row has left the screen", () => {
   )
 
   it.live(
-    "opens in place, on the other person's revision, when someone else saved first and the row is drawn",
+    "retries on the new revision with both typed boxes and the other person's value for the untouched box",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const t = world()
-      t.registry.mount(editItem(itemId))
-      t.registry.set(editItem(itemId), save)
-      yield* Effect.sleep("10 millis")
-      const theirs = { ...item, name: "Hex bolt", revision: 4 }
+      const { registry, out, requests, server } = world()
+      registry.mount(itemsPage)
+      registry.mount(itemEditor(itemId))
+      registry.mount(itemEditForm.submit)
+      registry.mount(itemEditForm.press)
+      registry.mount(saveEditor(itemId))
+      registry.mount(saveOut(itemId))
+      registry.mount(editItem(itemId))
+      const pending = AtomRegistry.toStream(registry, saveOut(itemId)).pipe(
+        Stream.filter((saving) => saving),
+        Stream.runHead
+      )
+      const answered = Effect.exit(AtomRegistry.getResult(registry, editItem(itemId), { suspendOnWaiting: true }))
+
+      registry.set(openEditor(itemId), item)
+      const { form: first } = openForm(registry)
+      first.setFieldValue("name", typed.name)
+      first.setFieldValue("unitCost", " 0.21 ")
+      registry.set(itemEditForm.press, first)
+      yield* pending
+      expect(requests).toMatchObject([{ revision: 3, quantityOnHand: 500 }])
+      const theirs = StoredItem.make({ ...item, quantityOnHand: 501, revision: 4 })
+      server.stored = theirs
       yield* Deferred.fail(
-        t.out(),
+        out(),
         ItemChanged.make({ reason: "Someone changed this item since you opened it.", item: theirs })
       )
-      yield* Effect.sleep("40 millis")
+      yield* answered
       const said = page.toasts[page.toasts.length - 1]
       assertDefined(said)
       expect(said.title).toBe("Changed by someone else")
@@ -337,16 +359,28 @@ describe("a save of an item whose row has left the screen", () => {
       said.again.value()
       page.drawn = false
       expect(page.went).toEqual([])
-      const editor = t.registry.get(itemEditor(itemId))
+      const editor = registry.get(itemEditor(itemId))
       assertTrue(EditorState.guards.Open(editor))
-      // Their values are the base the next save is made on; the form is the person's own.
       expect(editor.base).toEqual(theirs)
-      expect(editor.initial).toEqual(typed)
-      expect(editor.notice).toEqual(O.some("Someone changed this item since you opened it."))
+      expect(editor.opened).toEqual({ ...opened, quantityOnHand: "501" })
+      expect(editor.notice).toEqual(
+        O.some(
+          "The boxes you changed still show what you entered. The other boxes show the latest saved values. Review them before saving."
+        )
+      )
       expect(editor.problems).toEqual(noProblems)
-      // Closed again, the editor holds nothing.
-      t.registry.set(itemEditor(itemId), EditorState.cases.Closed.make({}))
-      expect(t.registry.get(itemEditor(itemId))).toEqual(EditorState.cases.Closed.make({}))
+
+      const { form: reopened } = openForm(registry)
+      expect(reopened.state.values).toEqual({ ...typed, unitCost: " 0.21 ", quantityOnHand: "501" })
+      registry.set(itemEditForm.press, reopened)
+      yield* pending
+      expect(A.last(requests)).toMatchObject({
+        value: { revision: 4, name: typed.name, unitCost: BigDecimal.make(21n, 2), quantityOnHand: 501 }
+      })
+      server.stored = StoredItem.make({ ...theirs, name: typed.name, unitCost: BigDecimal.make(21n, 2), revision: 5 })
+      yield* Deferred.succeed(out(), server.stored)
+      yield* answered
+      expect(EditorState.guards.Closed(registry.get(itemEditor(itemId)))).toBe(true)
     })
   )
 })
@@ -412,7 +446,7 @@ describe("an item edited again after its save has answered, before the table is 
       yield* Effect.sleep("10 millis")
       const toastsBefore = page.toasts.length
 
-      registry.set(editItem(itemId), { base: rowShown(), edit, typed })
+      registry.set(editItem(itemId), { ...save, base: rowShown() })
       yield* Effect.sleep("20 millis")
       // The save has answered and is no longer out, so Edit is offered; the table has not been read again, and its
       // row shows the saved values on the revision before the save.
@@ -424,6 +458,7 @@ describe("an item edited again after its save has answered, before the table is 
         itemEditor(itemId),
         EditorState.cases.Open.make({
           base: rowShown(),
+          opened,
           initial: typed,
           problems: noProblems,
           notice: O.none()
@@ -434,7 +469,7 @@ describe("an item edited again after its save has answered, before the table is 
         Open: (editor) => Effect.succeed(editor.base)
       })
       const again = ItemEdit.make({ ...base, name: "Hex bolt M6 × 20", revision: base.revision })
-      registry.set(editItem(itemId), { base: StoredItem.make(base), edit: again, typed })
+      registry.set(editItem(itemId), { ...save, base: StoredItem.make(base), edit: again })
       yield* Effect.sleep("20 millis")
 
       // Nobody else touched the item: the second save is kept, on the revision the first one made.
@@ -479,8 +514,14 @@ describe("an open editor and the server's answers to the item saves", () => {
       registry.mount(itemEditor(itemId))
       registry.set(editItem(itemId), save)
       yield* Effect.sleep("20 millis")
-      const opened = EditorState.cases.Open.make({ base: item, initial: typed, problems: noProblems, notice: O.none() })
-      registry.set(itemEditor(itemId), opened)
+      const editor = EditorState.cases.Open.make({
+        base: item,
+        opened,
+        initial: typed,
+        problems: noProblems,
+        notice: O.none()
+      })
+      registry.set(itemEditor(itemId), editor)
       // Dana's save answered at revision 4: her editor opened on the row's revision 3 is on 4.
       expect(
         O.map(
@@ -497,7 +538,7 @@ describe("an open editor and the server's answers to the item saves", () => {
       registry.set(who, member("mem_dana_northline", "org_northline"))
       expect(registry.get(itemEditor(itemId))).toEqual(EditorState.cases.Closed.make({}))
       // Opened anew on the row's revision 3: the answer of the other organization's save is not taken for its base.
-      registry.set(itemEditor(itemId), opened)
+      registry.set(itemEditor(itemId), editor)
       expect(
         O.map(
           O.liftPredicate(EditorState.guards.Open)(registry.get(itemEditor(itemId))),
@@ -593,6 +634,7 @@ describe("the answer of an item's last save", () => {
         itemEditor(itemId),
         EditorState.cases.Open.make({
           base: item,
+          opened,
           initial: typed,
           problems: noProblems,
           notice: O.none()

@@ -1,7 +1,7 @@
 /**
  * The ways our code writes on a span: what is known before the work, what only the answer knows and how it ended
- * (each in the trailing-transform position of `Effect.fn`, keeping the effect's type), a note from inside a body, and
- * what every span beneath carries.
+ * (each in the trailing-transform position of `Effect.fn`, keeping the effect's type), a note from inside a body,
+ * what every span beneath carries, and the one log line an outcome is said in.
  * The one thing a reader must not break: `outcome` goes after `Effect.orDie` in a pipe, so it says what the caller gets.
  *
  * @packageDocumentation
@@ -11,7 +11,7 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -64,6 +64,27 @@ export const under =
   (attributes: SpanAttributes) =>
   <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     Effect.annotateSpans(self, attributes)
+
+/**
+ * One Info line for an outcome a person could ask about (a Confirm, a take-back, a sign-in, a model's answer): the
+ * words say what happened, and `attributes` say which and how many, by the registry's keys alone, so a name, an
+ * email or a value of the file cannot be on it. Written once, where the outcome is known; the line is an event on the
+ * current span too.
+ *
+ * **Example** (A Confirm that wrote nothing)
+ *
+ * ```ts
+ * yield* Span.line("Confirm wrote nothing", { "import.id": write.draft, "import.result": done.kind })
+ * ```
+ *
+ * @category rules
+ */
+export const line: {
+  (attributes: SpanAttributes): (message: string) => Effect.Effect<void>
+  (message: string, attributes: SpanAttributes): Effect.Effect<void>
+} = dual(2, (message: string, attributes: SpanAttributes): Effect.Effect<void> =>
+  Effect.logInfo(message).pipe(Effect.annotateLogs(attributes))
+)
 
 /**
  * Writes what only the answer knows (counts, a result's kind) after `self` succeeds. A failure writes nothing.

@@ -300,7 +300,13 @@ export const ModelAllowanceOverUsage = Layer.effect(
         const server = yield* models.usageServer
         return yield* server.TakeCall({ organizationId: actor.organizationId, purpose }, { headers }).pipe(
           Effect.as(taken),
-          Effect.catchTag("DayUsedUp", () => Effect.succeed(usedUp(usedUpSentence))),
+          // Said once, with what the call was for: the rules then answer in the model's place.
+          Effect.catchTag("DayUsedUp", () =>
+            Effect.as(
+              Span.line("The day's AI calls are used up", { "app.ai.purpose": purpose }),
+              usedUp(usedUpSentence)
+            )
+          ),
           Effect.orDie
         )
       },
