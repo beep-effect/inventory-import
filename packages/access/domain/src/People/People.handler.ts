@@ -21,15 +21,14 @@ import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
-import { alreadyMember, noAccount, sameAdd } from "./AddPerson.rules.ts"
+import { Said } from "../internal/peopleAudit.ts"
+import { alreadyMember, noAccount } from "./AddPerson.rules.ts"
 import { lastAdminSentence, personNotFoundSentence } from "./LastAdmin.rules.ts"
-import { PeopleStore } from "./PeopleStore.port.ts"
+import type { PeopleStoreShape } from "./PeopleStore.port.ts"
+import { AddPersonWrite, PeopleStore, RemovePersonWrite, SetRoleWrite } from "./PeopleStore.port.ts"
 import { AddWrite } from "./values/AddWrite.value.ts"
 import { RemoveWrite } from "./values/RemoveWrite.value.ts"
 import { RoleWrite } from "./values/RoleWrite.value.ts"
-
-/** What an audit line says was done: its action and its detail. */
-type Said = { readonly action: string; readonly detail: string }
 
 /** The audit line of something `actor` did to their organization's people, stamped now. */
 const auditLine: {
@@ -88,29 +87,43 @@ export const addPerson = Effect.fnUntraced(function* (
   if (O.isNone(account)) return Result.fail(noAccount(command.email)) satisfies AddPersonOutcome
   const random = yield* SecureRandom.SecureRandom
   const member = yield* random.uuidV4()
-  const audit = yield* auditLine(actor, {
-    action: "Added a person",
-    detail: `${account.value.name} as ${command.role}`
-  })
-  const write = yield* store.add({ member: MemberId.make(member), account: account.value, role: command.role, audit })
+  const audit = yield* auditLine(
+    actor,
+    Said.make({ action: "Added a person", detail: `${account.value.name} as ${command.role}` })
+  )
+  const write = yield* store.add(
+    AddPersonWrite.make({ member: MemberId.make(member), account: account.value, role: command.role, audit })
+  )
   return AddWrite.match(write, {
     added: ({ person }): AddPersonOutcome => Result.succeed(person),
     alreadyMember: ({ existing }): AddPersonOutcome =>
-      sameAdd({ existing, role: command.role }) && O.isSome(existing)
-        ? Result.succeed(existing.value)
-        : Result.fail(alreadyMember({ name: account.value.name, existing, organization: actor.organizationName }))
+      O.match(
+        O.filter(existing, (person) => person.role === command.role),
+        {
+          onSome: Result.succeed,
+          onNone: () =>
+            Result.fail(alreadyMember({ name: account.value.name, existing, organization: actor.organizationName }))
+        }
+      )
   })
 })
 
 /** The person the address names, or `PersonNotFound`. */
 const personNamed: {
-  (member: MemberId): (actor: Member) => Effect.Effect<Person, PersonNotFound, PeopleStore>
-  (actor: Member, member: MemberId): Effect.Effect<Person, PersonNotFound, PeopleStore>
+  (
+    scope: Parameters<PeopleStoreShape["find"]>[0]
+  ): (store: Pick<PeopleStoreShape, "find">) => Effect.Effect<Person, PersonNotFound>
+  (
+    store: Pick<PeopleStoreShape, "find">,
+    scope: Parameters<PeopleStoreShape["find"]>[0]
+  ): Effect.Effect<Person, PersonNotFound>
 } = dual(
   2,
-  Effect.fnUntraced(function* (actor: Member, member: MemberId): Effect.fn.Return<Person, PersonNotFound, PeopleStore> {
-    const store = yield* PeopleStore
-    const found = yield* store.find({ organization: actor.organizationId, member })
+  Effect.fnUntraced(function* (
+    store: Pick<PeopleStoreShape, "find">,
+    scope: Parameters<PeopleStoreShape["find"]>[0]
+  ): Effect.fn.Return<Person, PersonNotFound> {
+    const found = yield* store.find(scope)
     if (O.isNone(found)) return yield* PersonNotFound.make({ reason: personNotFoundSentence })
     return found.value
   })
@@ -132,17 +145,19 @@ export const changeRole = Effect.fnUntraced(function* (change: {
 > {
   const actor = yield* requireRole("admin")
   const store = yield* PeopleStore
-  const before = yield* personNamed(actor, change.member)
-  const audit = yield* auditLine(actor, {
-    action: "Changed a role",
-    detail: `${before.name}: ${before.role} to ${change.command.role}`
-  })
-  const write = yield* store.setRole({
-    member: change.member,
-    role: change.command.role,
-    before: before.role,
-    audit
-  })
+  const before = yield* personNamed(store, { organization: actor.organizationId, member: change.member })
+  const audit = yield* auditLine(
+    actor,
+    Said.make({ action: "Changed a role", detail: `${before.name}: ${before.role} to ${change.command.role}` })
+  )
+  const write = yield* store.setRole(
+    SetRoleWrite.make({
+      member: change.member,
+      role: change.command.role,
+      before: before.role,
+      audit
+    })
+  )
   return yield* RoleWrite.match(write, {
     changed: ({ person }): Effect.Effect<Person, PersonNotFound | LastAdmin> => Effect.succeed(person),
     lastAdmin: () =>
@@ -167,9 +182,12 @@ export const removePerson = Effect.fnUntraced(function* (
 > {
   const actor = yield* requireRole("admin")
   const store = yield* PeopleStore
-  const before = yield* personNamed(actor, member)
-  const audit = yield* auditLine(actor, { action: "Removed a person", detail: `${before.name} (${before.role})` })
-  const write = yield* store.remove({ member, audit })
+  const before = yield* personNamed(store, { organization: actor.organizationId, member })
+  const audit = yield* auditLine(
+    actor,
+    Said.make({ action: "Removed a person", detail: `${before.name} (${before.role})` })
+  )
+  const write = yield* store.remove(RemovePersonWrite.make({ member, audit }))
   return yield* RemoveWrite.match(write, {
     removed: (): Effect.Effect<void, PersonNotFound | LastAdmin> => Effect.void,
     lastAdmin: () =>

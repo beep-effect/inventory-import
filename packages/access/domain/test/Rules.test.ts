@@ -13,37 +13,41 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { expectTypeOf } from "vitest"
+
 import { handlersOf } from "@inventory/access-domain/Access.ports"
-import type { AdminCandidate } from "@inventory/access-domain/People/LastAdmin.rules"
-import { keepsAnAdmin } from "@inventory/access-domain/People/LastAdmin.rules"
+import { AdminCandidate, keepsAnAdmin } from "@inventory/access-domain/People/LastAdmin.rules"
 import { listPeople } from "@inventory/access-domain/People/People.handler"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
+import { $AccessDomainId } from "../src/internal/identity.ts"
+
+const $I = $AccessDomainId.create("test/Rules.test")
+
 const runs = { arbitrary: { runs: 100 } }
-const Candidates = S.Array(S.Struct({ role: Role, linked: S.Boolean })).check(S.isMinLength(1), S.isMaxLength(6))
-type Candidates = typeof Candidates.Type
+const Candidates = S.Array(AdminCandidate).check(S.isMaxLength(6))
 const NextRole = S.Option(Role)
-const named = (rows: Candidates): ReadonlyArray<AdminCandidate> =>
-  A.map(rows, (row, index) => ({ memberId: MemberId.make(`mem_${index}`), role: row.role, linked: row.linked }))
 const admins = (members: ReadonlyArray<AdminCandidate>) =>
-  A.filter(members, (member) => member.role === "admin" && member.linked).length
+  A.countBy(members, (member) => member.role === "admin" && member.linked)
 
 describe("keepsAnAdmin", () => {
   it.prop(
-    "a change it allows never takes the last admin who can sign in",
+    "a linked admin can change or leave exactly when a linked admin remains",
     [Arbitrary.schema(Candidates), Arbitrary.schema(NextRole)],
     ([rows, next]) => {
-      const members = named(rows)
-      const member = MemberId.make("mem_0")
-      const after = A.filter(
-        A.map(members, (each) =>
-          each.memberId === member ? O.map(next, (role) => ({ ...each, role })) : O.some(each)
-        ),
-        O.isSome
+      const member = MemberId.make("mem_target")
+      const target = AdminCandidate.make({ memberId: member, role: "admin", linked: true })
+      const others = A.map(rows, (row, index) =>
+        AdminCandidate.make({ ...row, memberId: MemberId.make(`mem_${index}`) })
       )
-      const allowed = keepsAnAdmin({ members, member, next })
-      if (allowed && admins(members) > 0) expect(admins(A.getSomes(after))).toBeGreaterThan(0)
+      const members = A.prepend(others, target)
+      const after = A.getSomes(
+        A.map(members, (each) =>
+          each.memberId === member ? O.map(next, (role) => AdminCandidate.make({ ...each, role })) : O.some(each)
+        )
+      )
+      expect(keepsAnAdmin({ members, member, next })).toBe(admins(after) > 0)
     },
     runs
   )
@@ -52,8 +56,8 @@ describe("keepsAnAdmin", () => {
     const dana = MemberId.make("mem_dana")
     const sam = MemberId.make("mem_sam")
     const one: ReadonlyArray<AdminCandidate> = [
-      { memberId: dana, role: "admin", linked: true },
-      { memberId: sam, role: "editor", linked: true }
+      AdminCandidate.make({ memberId: dana, role: "admin", linked: true }),
+      AdminCandidate.make({ memberId: sam, role: "editor", linked: true })
     ]
     expect(keepsAnAdmin({ members: one, member: sam, next: O.none() })).toBe(true)
     expect(keepsAnAdmin({ members: one, member: dana, next: O.some("editor") })).toBe(false)
@@ -62,9 +66,11 @@ describe("keepsAnAdmin", () => {
     // A second admin with no account cannot sign in, so does not count.
     const unlinked: ReadonlyArray<AdminCandidate> = [
       ...one,
-      { memberId: MemberId.make("mem_x"), role: "admin", linked: false }
+      AdminCandidate.make({ memberId: MemberId.make("mem_x"), role: "admin", linked: false })
     ]
     expect(keepsAnAdmin({ members: unlinked, member: dana, next: O.none() })).toBe(false)
+    const two = [...one, AdminCandidate.make({ memberId: MemberId.make("mem_other"), role: "admin", linked: true })]
+    expect(keepsAnAdmin({ members: two, member: dana, next: O.none() })).toBe(true)
   })
 })
 
@@ -74,9 +80,7 @@ describe("handlersOf", () => {
     /** A number it holds. */
     readonly n: number
   }
-  class Elsewhere extends Context.Service<Elsewhere, ElsewhereShape>()(
-    "@inventory/access-domain/test/Rules.test/Elsewhere"
-  ) {}
+  class Elsewhere extends Context.Service<Elsewhere, ElsewhereShape>()($I`Elsewhere`) {}
   const outside = Effect.fnUntraced(function* (): Effect.fn.Return<number, never, Elsewhere> {
     const elsewhere = yield* Elsewhere
     return elsewhere.n
@@ -85,10 +89,8 @@ describe("handlersOf", () => {
   type Fits<Handlers> = [Handlers] extends [Parameters<typeof handlersOf>[0]] ? "fits" : "refused"
 
   it("takes a handler that stays on the ports, and refuses one that reaches for another service", () => {
-    // Each line compiles only with the word the type gives: swap them and the check fails.
-    const onThePorts: Fits<{ readonly listPeople: typeof listPeople }> = "fits"
-    const reachesOut: Fits<{ readonly outside: typeof outside }> = "refused"
-    expect([onThePorts, reachesOut]).toEqual(["fits", "refused"])
+    expectTypeOf<Fits<{ readonly listPeople: typeof listPeople }>>().toEqualTypeOf<"fits">()
+    expectTypeOf<Fits<{ readonly outside: typeof outside }>>().toEqualTypeOf<"refused">()
     expect(R.keys(handlersOf({ listPeople }))).toEqual(["listPeople"])
   })
 })

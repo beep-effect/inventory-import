@@ -1,6 +1,6 @@
 /**
  * The Promise ban: each use is refused where it stands, a module's own `.then` or `.catch` passes, an entry point
- * may run an Effect as a Promise, and the lists only shrink.
+ * may run an Effect as a Promise.
  *
  * @packageDocumentation
  */
@@ -10,7 +10,6 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { vi } from "vitest"
@@ -18,12 +17,11 @@ import { vi } from "vitest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { promiseSentence, promises, promisesLedger, promisesProfile } from "../src/commands/Laws/Promises.check.ts"
+import { promiseSentence, promises, promisesProfile } from "../src/commands/Laws/Promises.check.ts"
 import type { PromiseAt } from "../src/commands/Laws/internal/promiseCode.ts"
 import { promiseReadIs, readPromises } from "../src/commands/Laws/internal/promiseCode.ts"
 import { promisesProfileSource } from "./support/rootSources.ts"
-import type { Tree } from "./support/tree.ts"
-import { inTree, json, onMain, printed } from "./support/tree.ts"
+import { inTree, json, printed } from "./support/tree.ts"
 
 /** This repository's root, from this file's folder: its typed profile and what it has installed are the law's. */
 const real: {
@@ -31,14 +29,14 @@ const real: {
   (repo: Repo["Service"], path: string): string
 } = dual(2, (repo: Repo["Service"], path: string): string => repo.resolve(import.meta.dirname, "../../../../..", path))
 
-// A repository the typed half can read: the real profile, the installed tools, and one project over every file;
-// its main holds what `inTree` wrote (an empty ledger unless the tree has one), and `after` is the branch's change.
-const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
-  after: Tree
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+/** A repository with the real profile and installed tools, and one project over every file. */
+const readRepository = Effect.fn("readRepository")(function* (): Effect.fn.Return<
+  ReadonlyArray<string>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
-  if (!(yield* repo.exists(here(promisesLedger)))) yield* repo.write(here(promisesLedger), json({}))
   const profile = yield* repo.text(real(repo, promisesProfileSource))
   yield* repo.write(here(promisesProfile), profile)
   yield* repo.write(
@@ -59,16 +57,12 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
   )
   yield* repo.write(here(".gitignore"), "node_modules\n")
   yield* repo.run("ln", ["-s", real(repo, "node_modules"), here("node_modules")])
-  yield* onMain()
-  yield* Effect.forEach(R.toEntries(after), ([file, text]) => repo.write(here(file), text), {
-    concurrency: 1,
-    discard: true
-  })
+  yield* repo.run("git", ["init", "-q"])
   const found = yield* promises()
   return printed(render(promiseSentence)(found))
 })
 
-const inRepository = inRepositoryAfter({})
+const checkedRepository = readRepository()
 
 const uses = `import * as Effect from "effect/Effect"
 import { Story } from "./story.ts"
@@ -162,11 +156,9 @@ export const d = go
   it.effect(
     "refuses each use in a file no list names, and says what to write instead",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const said = yield* inTree({ "packages/x/src/a.ts": uses }, inRepository)
+      const said = yield* inTree({ "packages/x/src/a.ts": uses }, checkedRepository)
       expect(said[0]).toContain("err: promises:check FAIL  a Promise is written")
-      expect(said).toContain(
-        "err: packages/x/src/a.ts:5  a new Promise: write Effect.async, Effect.callback or a Deferred"
-      )
+      expect(said).toContain("err: packages/x/src/a.ts:5  a new Promise: write Effect.callback or a Deferred")
       expect(said).toContain(
         "err: packages/x/src/a.ts:10  an Effect run as a Promise: run it at an entry point (promiseEntryPoints), or yield* it"
       )
@@ -181,17 +173,23 @@ export const d = go
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const entry = "apps/inventory/src/web/web.main.tsx"
       const ran = `import * as Effect from "effect/Effect"\nexport const p: Promise<number> = Effect.runPromise(Effect.succeed(1))\n`
-      const said1 = yield* inTree({ [entry]: ran }, inRepository)
+      const said1 = yield* inTree({ [entry]: ran }, checkedRepository)
 
       expect(said1).toEqual([expect.stringContaining("out: promises:check OK")])
-      const chained = yield* inTree({ [entry]: `${ran}export const q = p.then((n) => n)\n` }, inRepository)
+      const chained = yield* inTree(
+        { [entry]: `${ran}export const q = p.then((n) => n)\nexport const ask = () => fetch("/")\n` },
+        checkedRepository
+      )
       expect(chained).toContain(
         `err: ${entry}:3  a .then, .catch or .finally on a promise: write Effect.map, Effect.catch or Effect.ensuring`
+      )
+      expect(chained).toContain(
+        `err: ${entry}:4  a value typed as a Promise that no slot asks for (fetch("/")): write the Effect that does the work, with Effect.tryPromise where a platform hands the Promise`
       )
       // The typed half reads an entry point too: a Promise left floating there is refused, the run line is not.
       const floating = yield* inTree(
         { [entry]: `${ran}const g = globalThis\ng.Promise.resolve(1)\nEffect.runPromise(Effect.succeed(2))\n` },
-        inRepository
+        checkedRepository
       )
       expect(floating).toContain(
         `err: ${entry}:4  a value typed as a Promise: Promises must be awaited, add await operator. (typescript(no-floating-promises)). Write the Effect that does the work`
@@ -200,51 +198,14 @@ export const d = go
     })
   )
 
-  it.effect(
-    "a listed file is held at its number of uses: one more or one fewer is refused, and none takes it off",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const listed = "packages/x/src/listed.ts"
-      const asyncs = (count: number) =>
-        A.join(
-          A.makeBy(count, (i) => `export const a${i} = async () => ${i}\n`),
-          ""
-        )
-      const held = { [promisesLedger]: json({ [listed]: 2 }), [listed]: asyncs(2) }
-      const kept = yield* inTree(held, inRepository)
-      expect(kept).toEqual([expect.stringContaining("out: promises:check OK")])
-      const more = yield* inTree(held, inRepositoryAfter({ [listed]: asyncs(3) }))
-      expect(more).toContain(
-        `err: ${listed}  breaks the rule in 3 places, more than the 2 ${promisesLedger} holds it to: a listed file may only lose places. Fix the new ones`
-      )
-      const fewer = yield* inTree(held, inRepositoryAfter({ [listed]: asyncs(1) }))
-      expect(fewer).toContain(
-        `err: ${listed}  breaks the rule in 1 places, fewer than the 2 ${promisesLedger} holds it to: lower its number to 1`
-      )
-      // Content neither half reads as a Promise: no name of one, and nothing typed as one.
-      const none = yield* inTree(held, inRepositoryAfter({ [listed]: "export const n = 1\n" }))
-      expect(none).toContain(
-        `err: ${listed}  is listed in ${promisesLedger} but breaks the rule no more: take its line off`
-      )
-      // A number raised with the uses, in the same commit, against main's.
-      const raised = yield* inTree(
-        held,
-        inRepositoryAfter({ [promisesLedger]: json({ [listed]: 3 }), [listed]: asyncs(3) })
-      )
-      expect(raised).toContain(
-        `err: ${listed}  is held at 3 in ${promisesLedger}, above the 2 main holds it to: a number only falls`
-      )
-    })
-  )
-
-  // In a JetBrains terminal oxlint names each file by a `file://` address; the typed half's places are still from
-  // the root, so a listed file's typed uses are counted against its own line of the ledger.
+  // In a JetBrains terminal oxlint names each file by a `file://` address. Findings still use paths from the root.
   it.effect(
     "reads a typed report whose files are file:// addresses as paths from the root",
     Effect.fnUntraced(
       function* (): Effect.fn.Return<void, RepoError> {
         vi.stubEnv("TERMINAL_EMULATOR", "JetBrains-JediTerm")
         const routed = `const g = globalThis\ng.Promise.all([])\nexport const made = () => g.Promise.resolve(1)\n`
-        const said = yield* inTree({ "packages/x/src/routed.ts": routed }, inRepository)
+        const said = yield* inTree({ "packages/x/src/routed.ts": routed }, checkedRepository)
         expect(said).toContain(
           "err: packages/x/src/routed.ts:2  a value typed as a Promise: Promises must be awaited, add await operator. (typescript(no-floating-promises)). Write the Effect that does the work"
         )
@@ -262,7 +223,7 @@ export const d = go
 export const kept = fetch("/")
 export const hold = (): void => void fetch("/")
 `
-      const said = yield* inTree({ [file]: code }, inRepository)
+      const said = yield* inTree({ [file]: code }, checkedRepository)
       const instead = "write the Effect that does the work, with Effect.tryPromise where a platform hands the Promise"
       expect(said).toEqual([
         expect.stringContaining("err: promises:check FAIL  a Promise is written"),
@@ -276,38 +237,25 @@ export const got = Effect.tryPromise({ try: () => fetch("/"), catch: () => "unre
 export const read = Effect.promise((signal) => fetch("/", { signal }))
 export const fetcher: typeof globalThis.fetch = (input, init) => fetch(input, init)
 `
-      const fine = yield* inTree({ "packages/x/src/asked.ts": asked }, inRepository)
+      const fine = yield* inTree({ "packages/x/src/asked.ts": asked }, checkedRepository)
       expect(fine).toEqual([expect.stringContaining("out: promises:check OK")])
     })
   )
 
   it.effect(
-    "a listed file is held to the number it was measured at: the checker reads it once it is off the list",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const listed = "packages/x/src/listed.ts"
-      const held = { [promisesLedger]: json({ [listed]: 1 }), [listed]: "export const a = async () => 1\n" }
-      const kept = yield* inTree(
-        held,
-        inRepositoryAfter({ [listed]: 'export const a = async () => 1\nexport const k = fetch("/")\n' })
-      )
-      expect(kept).toEqual([expect.stringContaining("out: promises:check OK")])
-    })
-  )
-
-  it.effect(
-    "reads types too: a Promise reached by no name the parser knows is refused, and keeps a listed file on",
+    "reads types too: a Promise reached by no name the parser knows is refused",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const routed = `const g = globalThis\ng.Promise.all([])\nexport const made = () => g.Promise.resolve(1)\n`
-      const said = yield* inTree({ "packages/x/src/routed.ts": routed }, inRepository)
+      const said = yield* inTree({ "packages/x/src/routed.ts": routed }, checkedRepository)
       expect(said).toContain(
         "err: packages/x/src/routed.ts:2  a value typed as a Promise: Promises must be awaited, add await operator. (typescript(no-floating-promises)). Write the Effect that does the work"
       )
       // The edge the law prescribes, and a component's ReactNode, are not refused by type.
       const edge = `import * as Effect from "effect/Effect"\nexport const got = Effect.promise(() => fetch("/"))\n`
-      const fine = yield* inTree({ "packages/x/src/edge.ts": edge }, inRepository)
+      const fine = yield* inTree({ "packages/x/src/edge.ts": edge }, checkedRepository)
       expect(fine).toEqual([expect.stringContaining("out: promises:check OK")])
       const off = Str.trim(`oxlint-disable-next-line typescript/no-floating-promises`)
-      const silenced = yield* inTree({ "packages/x/src/s.ts": `// ${off}\nexport const n = 1\n` }, inRepository)
+      const silenced = yield* inTree({ "packages/x/src/s.ts": `// ${off}\nexport const n = 1\n` }, checkedRepository)
       expect(silenced).toContain(
         "err: packages/x/src/s.ts:1  a comment that turns a typed Promise rule off (oxlint-disable-next-line): no comment does. Remove it"
       )

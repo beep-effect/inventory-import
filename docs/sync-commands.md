@@ -92,6 +92,8 @@ where it is.
 | `alchemy`, `@alchemy.run/*`, `@distilled.cloud/*` | A beta pinned as one set to one commit of its library and kept as files (`vendor/alchemy`). `bun run alchemy:repin -- main` moves the pin (a commit in place of `main` for that commit), and `deps:update` prints that command beside them |
 | `@types/node` | Held at the Node that CI runs and `engines.node` names (22), so a type for an API the runner does not have fails the type-check. `version-sync` names an `@types/node` of another major, and the workflows |
 | `better-auth` | Its tables are a migration written by hand ([Sign-in](auth.md)), and a new version can want a table or a column they do not make. `bun run check` fails then (`apps/inventory/test/server/AuthSchema.slow.test.ts`); `bun run auth:schema` prints the migration to add |
+| `cloudflare` | The Cloudflare SDK that wrangler pins (5.2.0), named by `@inventory/patches` so its patch is tested on the build wrangler installs. It moves when wrangler asks for another version, with its patch re-made or dropped ([Patching a dependency](patches.md)) |
+| `pako`, `@types/pako` | The Alchemy re-pin deflates with pako 2.1.0 so its archives equal zlib 1.x's byte for byte and a re-pin to the same commit changes no hash. pako 3 writes other bytes (`AlchemyRules.test.ts` fails on it); a new version moves only if that test passes |
 | `xlsx` | SheetJS publishes at its own address, and the registry's `xlsx` stopped at 0.18.5. It is written as an address and moved by hand |
 
 To hold another dependency, add a group to `updateGroups` with its reason as the `label`, ending ` To move: ` and

@@ -8,57 +8,46 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { UserId } from "@inventory/kernel/Ids"
-import { DisplayName } from "@inventory/kernel/Text"
+import type { Activity } from "@inventory/kernel/Activity"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { AccessPorts } from "./Access.ports.ts"
 import { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
 import { PeopleStore } from "./People/PeopleStore.port.ts"
 import { MemberDirectory } from "./Session/MemberDirectory.port.ts"
-import { MemoryAccount } from "./internal/memory.ts"
-import { AccessMemoryRef, AccessMemoryState } from "./internal/memory.ts"
+import { $AccessDomainId } from "./internal/identity.ts"
+import type { MemoryMembership } from "./internal/memory.ts"
+import { AccessMemoryRef, AccessMemoryState, SeedAccount, emptyTable } from "./internal/memory.ts"
 
 export { AccessMemoryState, MemoryAccount, MemoryMembership } from "./internal/memory.ts"
 export { AccessMemoryRef } from "./internal/memory.ts"
 
-/**
- * What the twins start with: accounts, memberships (earliest first) and audit lines (oldest first), as the seed
- * boundary decodes them.
- */
-export type AccessSeed = Partial<Omit<AccessMemoryState.Encoded, "accounts">> & {
-  readonly accounts?: ReadonlyArray<Omit<MemoryAccount.Encoded, "emailKey">>
-}
+const $I = $AccessDomainId.create("Access.memory")
 
-// The same schema as `S.Struct({ userId, name, email }).pipe(S.decodeTo(MemoryAccount.pipe(S.toType), …))`, written
-// from the account's side, since `S.encodeTo(to, t)(from)` is `to.pipe(S.decodeTo(from, t))`.
-const SeedAccount = MemoryAccount.pipe(
-  S.toType,
-  S.encodeTo(
-    S.Struct({ userId: UserId, name: DisplayName, email: AccountEmail }),
-    SchemaTransformation.transformEffect({
-      decode: (account) =>
-        S.decodeEffect(EmailToFind)(account.email).pipe(
-          Effect.mapBoth({
-            onSuccess: (emailKey) => MemoryAccount.make({ ...account, emailKey }, { disableChecks: true }),
-            onFailure: (error) => error.issue
-          })
-        ),
-      encode: (account) => Effect.succeed({ userId: account.userId, name: account.name, email: account.email })
-    })
-  ),
-  S.annotate({ description: "A seeded account, preserving its email and deriving its normalized lookup key" })
-)
-
-class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand: unique symbol }>()(
+/** The accounts, memberships, and audit lines supplied to the access twin. */
+export class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand: unique symbol }>()(
   S.Struct({
     ...AccessMemoryState.fields,
-    accounts: S.Array(SeedAccount).pipe(S.withDecodingDefaultTypeKey(Effect.succeed([])))
-  }).annotate({ description: "The twin seed boundary, normalizing account keys and filling absent tables" })
+    accounts: emptyTable(SeedAccount)
+  }).pipe(
+    $I.annoteSchema("AccessSeedInput", {
+      description: "The twin seed boundary, normalizing account keys and filling absent tables"
+    })
+  )
 ) {}
+
+/** The seed tables as supplied, with each table optional and lookup keys derived from email. */
+export declare namespace AccessSeedInput {
+  export interface Encoded {
+    readonly accounts?: ReadonlyArray<SeedAccount.Encoded>
+    readonly memberships?: ReadonlyArray<MemoryMembership.Encoded>
+    readonly lines?: ReadonlyArray<Activity>
+  }
+}
+
+/** The input to the in-memory twins. */
+export type AccessSeed = AccessSeedInput.Encoded
 
 /**
  * The three ports in memory, starting from `seed`. Also provides the state itself, so a test can read what was
@@ -66,13 +55,13 @@ class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand: unique
  *
  * @category layers
  */
-export const accessMemory = (seed?: AccessSeed): Layer.Layer<AccessPorts | AccessMemoryRef> =>
+export const accessMemory = (seed?: AccessSeedInput.Encoded): Layer.Layer<AccessPorts | AccessMemoryRef> =>
   Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, AuditTrailStore.memory).pipe(
     Layer.provideMerge(
       Layer.unwrap(
         S.decodeEffect(AccessSeedInput)({ ...seed }).pipe(
-          Effect.map((state) => AccessMemoryRef.layer(AccessMemoryState.make(state))),
-          Effect.orDie
+          Effect.catchTag("SchemaError", () => Effect.die(Invariant.make({ message: "Invalid access memory seed" }))),
+          Effect.map((state) => AccessMemoryRef.layer(AccessMemoryState.make(state)))
         )
       )
     )

@@ -5,12 +5,17 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
+import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 
 import { $AccessDomainId } from "../../internal/identity.ts"
+import type { SignUpEmail } from "./SignUpEmail.value.ts"
 
 // The identifiers keep the subject they had in SignUp.rules.ts: the annotations read "Session/SignUp".
 const $I = $AccessDomainId.create("Session/SignUp")
@@ -50,7 +55,24 @@ export declare namespace SignUpInvited {
  */
 export const SignUpRule = LiteralKit(["open", "invited"])
   .mapMembers(() => Tuple.make(SignUpOpen, SignUpInvited))
-  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("SignUpRule", { description: "Who may make an account" }))
+  .pipe(
+    S.toTaggedUnion("kind"),
+    $I.annoteSchema("SignUpRule", { description: "Who may make an account" }),
+    withStatics((schema) => ({
+      allows: schema.match({
+        open: () => (_email: SignUpEmail) => true,
+        invited:
+          ({ emails }) =>
+          (email: SignUpEmail) =>
+            A.contains(emails, email)
+      }),
+      offer: schema.match({
+        open: (): SignUpOffer => SignUpOffer.Enum.open,
+        invited: ({ emails }): SignUpOffer =>
+          A.isReadonlyArrayEmpty(emails) ? SignUpOffer.Enum.closed : SignUpOffer.Enum.invited
+      })
+    }))
+  )
 
 /**
  * Runtime type of {@link SignUpRule}.

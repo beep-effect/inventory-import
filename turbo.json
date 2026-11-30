@@ -552,11 +552,11 @@
       "inputs": ["scratchpad/**", "!scratchpad/**/node_modules/**", "packages/tooling/tool/cli/src/**"],
       "outputs": []
     },
-    // No Promise is written (`beep laws promises`), but in the files its lists name: every code file git would commit
-    // is an input, as for the try law, with the law's own source, and what its typed half reads besides: its profile,
+    // No Promise is written (`beep laws promises`) but in an entry point it names: every code file git would commit
+    // is an input, as for the try law, with the law's own source, and what its typed halves read besides: its profile,
     // every tsconfig and every package.json, so a cached answer is never replayed over a changed one.
     "//#promises:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      // TypeScript's checker also reads the installed packages' types, which turbo does not hash: never replayed.
       "cache": false,
       "inputs": [
         ".oxlintrc.promises.jsonc",

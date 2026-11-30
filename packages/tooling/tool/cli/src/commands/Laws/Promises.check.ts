@@ -35,19 +35,15 @@
  * no name says and nothing leaves floating is refused too: one a function of ours returns, one bound to a name, passed
  * as an argument, put in an object, or returned by an arrow's `void` body (Benjamin, 2026-11-29, after a `void
  * requestAvailable(…).then(…)` arrow passed both other halves). It passes a Promise returned into a slot whose own
- * type asks for one (`Effect.tryPromise`'s `try`, `Effect.promise`, `React.lazy`, a library's callback), and does not
- * read an entry point, which hands the platform its Promise by name. A listed file is held to the number the other two
- * halves measured, and the checker reads it once it is off the list (`goals/promise-ledger` empties the list). What
- * stays open is said in that module: a slot a generic parameter types, and a Promise a library names otherwise. A
- * file no project holds, or one the checker fails on, is refused, never passed over. The profile is held as written:
- * any other rule, option or exception is refused.
+ * type asks for one (`Effect.tryPromise`'s `try`, `Effect.promise`, `React.lazy`, a library's callback). A use outside
+ * a slot that asks for one is refused wherever it occurs, except where an entry point runs an Effect as a Promise.
+ * What stays open is said in that module: a slot a generic parameter types, and a Promise a library names otherwise.
+ * A file needs a project and a successful checker read to pass. The law requires the profile as written.
  *
- * Two lists, each by name. `promiseEntryPoints`: where a platform calls in and takes a Promise, which may run an
- * Effect as one and name the type. `ledgers/promises.json`: the files that use Promises today, each with how many places,
- * which only falls (`internal/ledger.ts`): a listed file that gains a use is refused, one that loses one is refused
- * until its number is lowered, one with none comes off. The components and hooks under `packages/foundation/ui-system/ui/` came from
- * registries, but every one has been changed here since it was first committed and nothing holds it to its registry,
- * so they are read and listed like any other file.
+ * Two lists govern what the law reads and what it allows. `promisesLeftOut` names the folders it leaves out.
+ * `promiseEntryPoints` names where a platform calls in and takes a Promise. Only those files may run an Effect as a
+ * Promise and name its type. All three halves read every code file in scope, including the components and hooks
+ * under `packages/foundation/ui-system/ui/`.
  *
  * As for the `try` law, a file nested too deep, too large, or one the parser reads with errors is refused as a whole,
  * once, at the line being read; and "every file git would commit" is git's answer, so this asks git.
@@ -73,8 +69,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
-import { Standing, ledgerAgainst, ledgerShard, standingOf, standingWords } from "./internal/ledger.ts"
-import { ledgerLawCases, readLedgerScope, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import { codeFiles, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import type { PromiseUse } from "./internal/promiseCode.ts"
 import { promiseReadIs, readPromises } from "./internal/promiseCode.ts"
@@ -99,16 +94,17 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
   "apps/inventory/vite.config.ts": "Vite's plugin hooks, which it calls and awaits",
   "apps/inventory/src/server/worker.main.ts": "the Worker's exported fetch, which Cloudflare calls and awaits",
   "apps/inventory/src/web/web.main.tsx": "the browser's root, which starts the app",
+  "packages/catalog/web/test/support/webLocks.adapter.ts":
+    "the test's Web Locks stand-in, whose request and query the app's Web Locks edge calls and awaits",
   "packages/client/src/Locks.browser.ts":
     "Web Locks' granted callback, which the browser calls and holds the lock until the Promise it returns settles",
+  "packages/client/test/support/Fetch.fixture.ts":
+    "the test's fetch stand-in, which the browser HTTP client calls and awaits",
   "packages/drivers/better-auth/src/BetterAuth.hook.ts": "Better Auth's hooks, which it calls and awaits"
 }
 
 /** The uses an entry point may make: an Effect run as a Promise, and the Promise type it hands the platform. */
 const atAnEntry: ReadonlyArray<PromiseUse> = ["run", "type"]
-
-/** The ledger's file, from the root. */
-export const promisesLedger = ledgerShard("promises")
 
 /** The type-aware profile, from the root. */
 export const promisesProfile = ".oxlintrc.promises.jsonc"
@@ -145,27 +141,24 @@ const silencesTyped = (rules: ReadonlyArray<string>) =>
 const isLeftOut = (file: string): boolean => A.some(promisesLeftOut, (path) => Str.startsWith(path)(file))
 
 /** The paths not read, as the output names them each time. */
-const notRead = `${A.join(promisesLeftOut, ", ")} are not read; the files in ${promisesLedger} are listed`
+const notRead = `${A.join(promisesLeftOut, ", ")} are left out`
 
 /**
- * What `laws promises` finds: nothing, or a refusal and each use; a listed file with none left; and what keeps it
- * from being sure.
+ * What `laws promises` finds: nothing, or a refusal with each use and anything that keeps it from being sure.
  *
  * @category schemas
  */
 export const PromiseFinding = S.TaggedUnion({
   Clean: {},
-  ...ledgerLawCases,
+  Refused: {
+    broken: S.Boolean.pipe(S.annotateKey({ description: "Whether the law found a violation" }))
+  },
+  Unlisted: {
+    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
+  },
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     ...useField
-  },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of uses moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
-    ),
-    ...standingFindingFields()
   },
   Typed: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
@@ -234,15 +227,6 @@ export declare namespace PromiseFinding {
       readonly use: "async" | "await" | "new" | "static" | "type" | "chain" | "run" | "value"
     }
   }
-  export type Standing = Extract<PromiseFinding, { readonly _tag: "Standing" }>
-  export namespace Standing {
-    export interface Encoded {
-      readonly _tag: "Standing"
-      readonly file: string
-      readonly grew: boolean
-      readonly words: string
-    }
-  }
   export type Typed = Extract<PromiseFinding, { readonly _tag: "Typed" }>
   export namespace Typed {
     export interface Encoded {
@@ -290,13 +274,6 @@ export declare namespace PromiseFinding {
       readonly read: number
     }
   }
-  export type Ledger = Extract<PromiseFinding, { readonly _tag: "Ledger" }>
-  export namespace Ledger {
-    export interface Encoded {
-      readonly _tag: "Ledger"
-      readonly said: string
-    }
-  }
   export type Unread = Extract<PromiseFinding, { readonly _tag: "Unread" }>
   export namespace Unread {
     export interface Encoded {
@@ -310,14 +287,12 @@ export declare namespace PromiseFinding {
     | Refused.Encoded
     | Unlisted.Encoded
     | At.Encoded
-    | Standing.Encoded
     | Typed.Encoded
     | Checked.Encoded
     | Unchecked.Encoded
     | Silenced.Encoded
     | Loosened.Encoded
     | Skipped.Encoded
-    | Ledger.Encoded
     | Unread.Encoded
 }
 
@@ -328,7 +303,7 @@ const insteadOf = Match.type<PromiseUse>().pipe(
     () => "an async function: write an Effect.fn, with Effect.tryPromise at the edge where a platform hands a Promise"
   ),
   Match.when("await", () => "an await: yield* an Effect in an Effect.fn"),
-  Match.when("new", () => "a new Promise: write Effect.async, Effect.callback or a Deferred"),
+  Match.when("new", () => "a new Promise: write Effect.callback or a Deferred"),
   Match.when("static", () => "a call of Promise.*: write Effect.all, Effect.forEach, Effect.race or Effect.succeed"),
   Match.when(
     "type",
@@ -356,10 +331,9 @@ export const promiseSentence: (finding: PromiseFinding) => Line = PromiseFinding
   Refused: ({ broken }) =>
     broken
       ? err(`promises:check FAIL  a Promise is written. Write what each line says instead (${notRead}):`)
-      : err(`promises:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+      : err(`promises:check FAIL  the law could not finish its checks (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ place, use }) => err(`${place}  ${insteadOf(use)}`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
   Unread: ({ place, why }) => err(`${place}  ${why}`),
   Typed: ({ note, place }) => err(`${place}  a value typed as a Promise: ${note}. Write the Effect that does the work`),
   Checked: ({ code, place }) =>
@@ -372,8 +346,7 @@ export const promiseSentence: (finding: PromiseFinding) => Line = PromiseFinding
     err(`${place}  a comment that turns a typed Promise rule off (${directive}): no comment does. Remove it`),
   Loosened: ({ why }) => err(`  ${promisesProfile} is not the profile this law holds: ${why}`),
   Skipped: ({ handed, read }) =>
-    err(`  oxlint read ${read} of the ${handed} files it was handed for the typed rules: none may be passed over`),
-  Ledger: ({ said }) => err(said)
+    err(`  oxlint read ${read} of the ${handed} files it was handed for the typed rules: none may be passed over`)
 })
 
 /** What the typed rules say of one place: its file, its line, and their words. */
@@ -457,19 +430,19 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
   Repo
 > {
   const repo = yield* Repo
-  const scope = yield* readLedgerScope(promisesLedger, (file) => !isLeftOut(file))
-  if (Result.isFailure(scope)) {
-    return A.make(PromiseFinding.cases.Refused.make({ broken: false }), scope.failure)
+  const listed = yield* codeFiles((file) => !isLeftOut(file))
+  if (Result.isFailure(listed)) {
+    return A.make(
+      PromiseFinding.cases.Refused.make({ broken: false }),
+      PromiseFinding.cases.Unlisted.make({ why: listed.failure })
+    )
   }
-  const { ledger, files } = scope.success
-  // The typed half over every file: a listed file is read too, so it comes off the list only when neither half finds a
-  // use in it; an entry point too, where only the line that runs an Effect as a Promise is passed over.
+  const files = listed.success
   const typed = yield* typedUses(files)
   const typedIn = (file: string) => A.filter(typed.places, (place) => place.file === file)
-  // The checker's half over every file but an entry point, which hands the platform its Promise by name.
   const checked = yield* checkedPromises({
     root: repo.root,
-    files: A.filter(files, (file) => !R.has(promiseEntryPoints, file))
+    files
   }).pipe(
     Effect.catch((error) =>
       Effect.succeed<CheckedRead>({ places: [], unread: [{ file: promisesProfile, why: error.message }] })
@@ -502,26 +475,16 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
           typedIn(file),
           ({ line, note }) => !(A.contains(runLines, line) && Str.includes("no-floating-promises")(note))
         )
-        // The checker's places on a line neither other half has found: a line is one place, said once.
+        // The checker reports each line once. Keep the findings the other halves have not already reported.
         const seen = A.appendAll(
           A.map(uses, ({ line }) => line),
           A.map(typedHere, ({ line }) => line)
         )
-        // A listed file is held to the number it was measured at, by the other two halves: the checker's reads it once
-        // it comes off the list (goals/promise-ledger empties the list).
-        const checkedHere = R.has(ledger, file) ? [] : A.filter(checkedIn(file), ({ line }) => !A.contains(seen, line))
-        // A listed file is held at its number of uses, by name and by both typed halves together, which only falls.
-        const standing = standingOf(ledger, {
-          file,
-          now: A.length(uses) + A.length(typedHere) + A.length(checkedHere)
-        })
-        if (O.isSome(standing)) {
-          return O.match(standingWords(standing.value, promisesLedger), {
-            onNone: () => [],
-            onSome: (words) =>
-              A.of(PromiseFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing.value) }))
-          })
-        }
+        // The runner line in an entry point can hand its Promise to the platform.
+        const checkedHere = A.filter(
+          checkedIn(file),
+          ({ line }) => !A.contains(seen, line) && !A.contains(runLines, line)
+        )
         return A.appendAll(
           A.map(uses, ({ line, use }) => PromiseFinding.cases.At.make({ place: `${file}:${line}`, use })),
           A.appendAll(
@@ -534,12 +497,8 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
       }),
     { concurrency: 1 }
   )
-  const against = yield* ledgerAgainst({ path: promisesLedger, now: ledger, files })
   const unchecked = A.map(checked.unread, ({ file, why }) => PromiseFinding.cases.Unchecked.make({ file, why }))
-  const problems = A.appendAll(
-    A.map(against, (said) => PromiseFinding.cases.Ledger.make({ said })),
-    A.appendAll(A.appendAll(typed.problems, unchecked), A.flatten(found))
-  )
+  const problems = A.appendAll(A.appendAll(typed.problems, unchecked), A.flatten(found))
   return A.isArrayNonEmpty(problems)
     ? A.prepend<PromiseFinding, PromiseFinding>(
         problems,
@@ -550,8 +509,7 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
               PromiseFinding.guards.At(problem) ||
               PromiseFinding.guards.Typed(problem) ||
               PromiseFinding.guards.Checked(problem) ||
-              PromiseFinding.guards.Silenced(problem) ||
-              (PromiseFinding.guards.Standing(problem) && problem.grew)
+              PromiseFinding.guards.Silenced(problem)
           )
         })
       )

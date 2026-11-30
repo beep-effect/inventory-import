@@ -11,7 +11,7 @@ import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Digest } from "../../Import/values/Digest.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ConfirmPlan } from "../../values/ConfirmPlan.value.ts"
-import { ConfirmReplacement } from "./ConfirmReplacement.value.ts"
+import { StagedReplacement } from "./StagedReplacement.value.ts"
 
 /** The immutable first plan for a press. The import id is held in `plan.draft`. */
 export class StagedConfirmPlan extends S.Opaque<StagedConfirmPlan, { readonly brand: unique symbol }>()(
@@ -22,8 +22,10 @@ export class StagedConfirmPlan extends S.Opaque<StagedConfirmPlan, { readonly br
     planAt: Change,
     digest: Digest,
     plan: ConfirmPlan,
-    replacements: S.Array(ConfirmReplacement)
-  }).annotate({ description: "The press and its plan as first staged, with the stored revisions it would replace" })
+    replacements: S.Array(StagedReplacement)
+  }).annotate({
+    description: "The press and its plan as first staged, with the stored revisions and item versions it would replace"
+  })
 ) {}
 
 /** The staged plan in the batch store's wire format. */
@@ -35,6 +37,6 @@ export declare namespace StagedConfirmPlan {
     readonly planAt: Change.Encoded
     readonly digest: Digest.Encoded
     readonly plan: ConfirmPlan.Encoded
-    readonly replacements: ReadonlyArray<ConfirmReplacement.Encoded>
+    readonly replacements: ReadonlyArray<StagedReplacement.Encoded>
   }
 }

@@ -44,21 +44,18 @@ export class AuditTrailStore extends Context.Service<AuditTrailStore, AuditTrail
     AuditTrailStore,
     Effect.gen(function* () {
       const ref = yield* AccessMemoryRef
-      const of = Effect.fnUntraced(function* (organization: OrganizationId): Effect.fn.Return<ReadonlyArray<Activity>> {
-        const state = yield* Ref.get(ref)
-        return A.filter(state.lines, (line) => line.organizationId === organization)
-      })
+      const belongsTo = (organization: OrganizationId) => (line: Activity) => line.organizationId === organization
       const recent: AuditTrailStoreShape["recent"] = Effect.fn("Activities.recent")(function* (
         organization: OrganizationId
       ): Effect.fn.Return<ReadonlyArray<Activity>> {
-        const lines = yield* of(organization)
-        return A.take(A.reverse(lines), 500)
+        const state = yield* Ref.get(ref)
+        return A.reverse(A.takeRight(A.filter(state.lines, belongsTo(organization)), 500))
       })
       const count: AuditTrailStoreShape["count"] = Effect.fn("Activities.count")(function* (
         organization: OrganizationId
       ): Effect.fn.Return<number> {
-        const lines = yield* of(organization)
-        return lines.length
+        const state = yield* Ref.get(ref)
+        return A.countBy(state.lines, belongsTo(organization))
       })
       return AuditTrailStore.of({ recent, count })
     })
