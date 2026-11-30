@@ -28,6 +28,15 @@ describe("AllowanceAnswer", () => {
     codec.arbitrary().verifyGeneration()
   })
 
+  it("describes both union members with key annotations", () => {
+    expect(S.resolveAnnotationsKey(AllowanceAnswer.cases.taken)?.description).toBe(
+      "One call was taken from the day's allowance: make the call"
+    )
+    expect(S.resolveAnnotationsKey(AllowanceAnswer.cases.usedUp)?.description).toBe(
+      "The day's calls are used: the model must not be asked"
+    )
+  })
+
   it.effect(
     "decodes and encodes a taken call",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
@@ -80,8 +89,23 @@ it("UsedUp generates only valid values", () => {
   new TestSchema.Asserts(UsedUp).arbitrary().verifyGeneration()
 })
 
-it("ModelCallsUsedUp generates only valid values", () => {
-  new TestSchema.Asserts(ModelCallsUsedUp).arbitrary().verifyGeneration()
+describe("ModelCallsUsedUp", () => {
+  const decode = S.decodeUnknownEffect(ModelCallsUsedUp)
+  const encodeRefusal = S.encodeEffect(ModelCallsUsedUp)(ModelCallsUsedUp.make({ reason: usedUpSentence }))
+
+  it("generates only valid values", () => {
+    new TestSchema.Asserts(ModelCallsUsedUp).arbitrary().verifyGeneration()
+  })
+
+  it.effect.each([
+    { shape: "whitespace-only", reason: "   " },
+    { shape: "1,001-character", reason: Str.repeat(1_001)("x") }
+  ])("refuses a $shape reason", ({ reason }) =>
+    encodeRefusal.pipe(
+      Effect.flatMap((wire) => Effect.flip(decode({ ...wire, reason }))),
+      Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
+    )
+  )
 })
 
 it("keeps the exact sentence for a used-up allowance", () => {

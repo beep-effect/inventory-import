@@ -46,6 +46,7 @@ export declare namespace AllowanceAnswerKind {
 /** One call was taken. */
 export class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag(AllowanceAnswerKind.Enum.taken) }).pipe(
+    S.annotateKey({ description: "One call was taken from the day's allowance: make the call" }),
     $I.annoteSchema("Taken", { description: "One call was taken from the day's allowance: make the call" })
   )
 ) {}
@@ -64,7 +65,10 @@ export class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>(
     reason: Sentence.pipe(
       S.annotateKey({ description: "That the day's calls are used and when they come back, for the person" })
     )
-  }).pipe($I.annoteSchema("UsedUp", { description: "The day's calls are used: the model must not be asked" }))
+  }).pipe(
+    S.annotateKey({ description: "The day's calls are used: the model must not be asked" }),
+    $I.annoteSchema("UsedUp", { description: "The day's calls are used: the model must not be asked" })
+  )
 ) {}
 
 /** `UsedUp` on the wire. */
