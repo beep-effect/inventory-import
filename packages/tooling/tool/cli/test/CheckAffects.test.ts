@@ -159,14 +159,16 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
     return affectsVerdict(AffectsInput.make({ base: "1234567890abcdef", subjects: ciSubjects, packages, changedFiles }))
   })
 
-  it.effect("names ten subjects, each a workspace here", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names ten subjects, each a workspace here",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       expect(ciSubjects).toHaveLength(10)
       expect((yield* decide([])).unknownSubjects).toEqual([])
     })
   )
-  it.effect("selects a change to the review, to where a draft is kept and to sign-in", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "selects a change to the review, to where a draft is kept and to sign-in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       for (const file of [
         "packages/review/src/ReviewDraft.rules.ts",
         "packages/catalog/host/src/ImportStore.adapter.ts",
@@ -179,8 +181,9 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
       }
     })
   )
-  it.effect("selects a change to a package the subjects reach only through another", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "selects a change to a package the subjects reach only through another",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const answer = yield* decide(["packages/foundation/primitive/types/src/index.ts"])
       expect(answer.run).toBe(true)
       expect(matchesOf(answer)[0]?.why).toBe("@beep/types, which a subject depends on")
@@ -193,8 +196,9 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
       expect(A.contains(direct, "@beep/types")).toBe(false)
     })
   )
-  it.effect("skips a change to the ontology, the docs and a goal's plan", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "skips a change to the ontology, the docs and a goal's plan",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const answer = yield* decide([
         "packages/ontology/src/Vocabulary.ts",
         "docs/verify.md",

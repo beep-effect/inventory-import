@@ -1001,7 +1001,7 @@ describe("release verify, the production deploy's guard", () => {
 
   it.effect(
     "refuses a release commit made by hand that changes more inside a file a release may touch: a script beside the version, another line of the lockfile, a file renamed into the notes, a file made executable",
-    () => {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       /** release/0.7 cut by hand from main, with what `change` does in its one release commit, tagged v0.7.0. */
       const cutByHand = <E>(change: Effect.Effect<void, E, Repo>) =>
         inTree(
@@ -1033,52 +1033,44 @@ describe("release verify, the production deploy's guard", () => {
           yield* repo.write(repo.join(repo.root, file), text)
         })
       )
-      return Effect.gen(function* () {
-        const asReleaseWrites = yield* cutByHand(
-          Effect.andThen(
-            wrote("apps/inventory/package.json", appFile("0.7.0")),
-            wrote("bun.lock", lockAt("0.7.0", "1"))
-          )
+      const asReleaseWrites = yield* cutByHand(
+        Effect.andThen(wrote("apps/inventory/package.json", appFile("0.7.0")), wrote("bun.lock", lockAt("0.7.0", "1")))
+      )
+      const script = yield* cutByHand(
+        Effect.andThen(
+          wrote(
+            "apps/inventory/package.json",
+            json({ name: "@inventory/app", version: "0.7.0", private: true, scripts: { postinstall: "anything" } })
+          ),
+          wrote("bun.lock", lockAt("0.7.0", "1"))
         )
-        const script = yield* cutByHand(
-          Effect.andThen(
-            wrote(
-              "apps/inventory/package.json",
-              json({ name: "@inventory/app", version: "0.7.0", private: true, scripts: { postinstall: "anything" } })
-            ),
-            wrote("bun.lock", lockAt("0.7.0", "1"))
-          )
-        )
-        const resolution = yield* cutByHand(
-          Effect.andThen(
-            wrote("apps/inventory/package.json", appFile("0.7.0")),
-            wrote("bun.lock", lockAt("0.7.0", "2"))
-          )
-        )
-        const renamed = yield* cutByHand(
-          Effect.gen(function* () {
-            yield* wrote("apps/inventory/package.json", appFile("0.7.0"))
-            yield* wrote("bun.lock", lockAt("0.7.0", "1"))
-            yield* git("mv", "a.txt", "CHANGELOG.md")
-          })
-        )
-        const executable = yield* cutByHand(
-          Effect.gen(function* () {
-            yield* wrote("apps/inventory/package.json", appFile("0.7.0"))
-            yield* wrote("bun.lock", lockAt("0.7.0", "1"))
-            yield* git("config", "core.filemode", "false")
-            yield* git("update-index", "--chmod=+x", "bun.lock")
-          })
-        )
-        expect([asReleaseWrites, script, resolution, renamed, executable]).toEqual([
-          "",
-          "apps/inventory/package.json there differs from its parent's in more than the version",
-          "bun.lock there differs from its parent's in more than the app's version",
-          "its commit changes more than the version and the notes: a.txt",
-          "a release commit edits apps/inventory/package.json and bun.lock and edits or adds CHANGELOG.md, each a plain file, and this one does otherwise to bun.lock"
-        ])
-      })
-    }
+      )
+      const resolution = yield* cutByHand(
+        Effect.andThen(wrote("apps/inventory/package.json", appFile("0.7.0")), wrote("bun.lock", lockAt("0.7.0", "2")))
+      )
+      const renamed = yield* cutByHand(
+        Effect.gen(function* () {
+          yield* wrote("apps/inventory/package.json", appFile("0.7.0"))
+          yield* wrote("bun.lock", lockAt("0.7.0", "1"))
+          yield* git("mv", "a.txt", "CHANGELOG.md")
+        })
+      )
+      const executable = yield* cutByHand(
+        Effect.gen(function* () {
+          yield* wrote("apps/inventory/package.json", appFile("0.7.0"))
+          yield* wrote("bun.lock", lockAt("0.7.0", "1"))
+          yield* git("config", "core.filemode", "false")
+          yield* git("update-index", "--chmod=+x", "bun.lock")
+        })
+      )
+      expect([asReleaseWrites, script, resolution, renamed, executable]).toEqual([
+        "",
+        "apps/inventory/package.json there differs from its parent's in more than the version",
+        "bun.lock there differs from its parent's in more than the app's version",
+        "its commit changes more than the version and the notes: a.txt",
+        "a release commit edits apps/inventory/package.json and bun.lock and edits or adds CHANGELOG.md, each a plain file, and this one does otherwise to bun.lock"
+      ])
+    })
   )
 
   it.effect(
@@ -1106,77 +1098,76 @@ describe("release verify, the production deploy's guard", () => {
 
   it.effect(
     "refuses a tag on a merge, a patch tag on a line with no release before it, a patch that does not hold the release before it, and a patch over a pick whose line names a commit main does not have",
-    () =>
-      Effect.gen(function* () {
-        const why = (lines: ReadonlyArray<string>) => Str.replace(/[0-9a-f]{7} /, "<hash> ")(`${lines[0]}`)
-        const merge = yield* inTree(
-          files,
-          Effect.gen(function* () {
-            yield* released
-            yield* git("switch", "-q", "main")
-            yield* landed("g.txt", "feat: lands on main")
-            yield* git("switch", "-q", "release/0.7")
-            yield* git("merge", "-q", "--no-ff", "--no-commit", "main")
-            const repo = yield* Repo
-            yield* repo.write(repo.join(repo.root, "apps/inventory/package.json"), appFile("0.7.1"))
-            yield* git("add", "--all")
-            yield* git("commit", "-q", "-m", "chore: release v0.7.1")
-            yield* git("tag", "-a", "v0.7.1", "-m", "v0.7.1")
-            yield* published
-            const said = yield* verified("v0.7.1")
-            return why(said)
-          })
-        )
-        const noneBefore = yield* inTree(
-          files,
-          Effect.gen(function* () {
-            yield* started
-            yield* git("switch", "-q", "-c", "release/0.9")
-            yield* byHand("0.9.1", [])
-            const said = yield* verified("v0.9.1")
-            return why(said)
-          })
-        )
-        const notHeld = yield* inTree(
-          files,
-          Effect.gen(function* () {
-            yield* released
-            // v0.7.1 exists, on a commit this line's branch never held.
-            yield* git("switch", "-q", "-c", "side", "main")
-            yield* commit("s.txt", "fix: on a side branch")
-            yield* git("tag", "-a", "v0.7.1", "-m", "v0.7.1")
-            yield* git("switch", "-q", "release/0.7")
-            yield* byHand("0.7.2", [])
-            const said = yield* verified("v0.7.2")
-            return why(said)
-          })
-        )
-        const forged = yield* inTree(
-          files,
-          Effect.gen(function* () {
-            yield* released
-            const offMain = yield* git("rev-parse", "HEAD")
-            const repo = yield* Repo
-            yield* repo.write(repo.join(repo.root, "d.txt"), "only here\n")
-            yield* git("add", "d.txt")
-            yield* git(
-              "commit",
-              "-q",
-              "-m",
-              `fix: names a commit main does not hold\n\n(cherry picked from commit ${offMain})`
-            )
-            yield* byHand("0.7.1", [])
-            const said = yield* verified("v0.7.1")
-            return why(said)
-          })
-        )
-        expect([merge, noneBefore, notHeld, forged]).toEqual([
-          "err: release FAIL  v0.7.1 is not on a release commit as `bun run release` makes one: its commit is a merge or has no parent, and a release commit has exactly one",
-          "err: release FAIL  v0.9.1 is not on a release commit as `bun run release` makes one: there is no release of release/0.9 before it to patch",
-          "err: release FAIL  v0.7.2 is not on a release commit as `bun run release` makes one: it does not hold v0.7.1, the release before it",
-          "err: release FAIL  v0.7.1 carries what origin/main does not hold, and a release carries only what landed on main:\n  <hash> fix: names a commit main does not hold"
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const why = (lines: ReadonlyArray<string>) => Str.replace(/[0-9a-f]{7} /, "<hash> ")(`${lines[0]}`)
+      const merge = yield* inTree(
+        files,
+        Effect.gen(function* () {
+          yield* released
+          yield* git("switch", "-q", "main")
+          yield* landed("g.txt", "feat: lands on main")
+          yield* git("switch", "-q", "release/0.7")
+          yield* git("merge", "-q", "--no-ff", "--no-commit", "main")
+          const repo = yield* Repo
+          yield* repo.write(repo.join(repo.root, "apps/inventory/package.json"), appFile("0.7.1"))
+          yield* git("add", "--all")
+          yield* git("commit", "-q", "-m", "chore: release v0.7.1")
+          yield* git("tag", "-a", "v0.7.1", "-m", "v0.7.1")
+          yield* published
+          const said = yield* verified("v0.7.1")
+          return why(said)
+        })
+      )
+      const noneBefore = yield* inTree(
+        files,
+        Effect.gen(function* () {
+          yield* started
+          yield* git("switch", "-q", "-c", "release/0.9")
+          yield* byHand("0.9.1", [])
+          const said = yield* verified("v0.9.1")
+          return why(said)
+        })
+      )
+      const notHeld = yield* inTree(
+        files,
+        Effect.gen(function* () {
+          yield* released
+          // v0.7.1 exists, on a commit this line's branch never held.
+          yield* git("switch", "-q", "-c", "side", "main")
+          yield* commit("s.txt", "fix: on a side branch")
+          yield* git("tag", "-a", "v0.7.1", "-m", "v0.7.1")
+          yield* git("switch", "-q", "release/0.7")
+          yield* byHand("0.7.2", [])
+          const said = yield* verified("v0.7.2")
+          return why(said)
+        })
+      )
+      const forged = yield* inTree(
+        files,
+        Effect.gen(function* () {
+          yield* released
+          const offMain = yield* git("rev-parse", "HEAD")
+          const repo = yield* Repo
+          yield* repo.write(repo.join(repo.root, "d.txt"), "only here\n")
+          yield* git("add", "d.txt")
+          yield* git(
+            "commit",
+            "-q",
+            "-m",
+            `fix: names a commit main does not hold\n\n(cherry picked from commit ${offMain})`
+          )
+          yield* byHand("0.7.1", [])
+          const said = yield* verified("v0.7.1")
+          return why(said)
+        })
+      )
+      expect([merge, noneBefore, notHeld, forged]).toEqual([
+        "err: release FAIL  v0.7.1 is not on a release commit as `bun run release` makes one: its commit is a merge or has no parent, and a release commit has exactly one",
+        "err: release FAIL  v0.9.1 is not on a release commit as `bun run release` makes one: there is no release of release/0.9 before it to patch",
+        "err: release FAIL  v0.7.2 is not on a release commit as `bun run release` makes one: it does not hold v0.7.1, the release before it",
+        "err: release FAIL  v0.7.1 carries what origin/main does not hold, and a release carries only what landed on main:\n  <hash> fix: names a commit main does not hold"
+      ])
+    })
   )
 
   it.effect("refuses a first release cut by hand from commits the remote's main does not hold", () =>

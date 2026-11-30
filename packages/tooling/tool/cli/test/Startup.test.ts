@@ -80,13 +80,12 @@ layer(NodeServices.layer, { excludeTestServices: true })("the CLI's start-up", (
   // three times that, and still well inside the job's 15 minutes.
   it.effect(
     "a command that does nothing starts within the budget, in processor time",
-    () =>
-      Effect.gen(function* () {
-        const runs = yield* starts(5, [])
-        expect(A.map(runs, (run) => run.code)).toEqual(A.map(runs, () => 0))
-        const fastest = A.reduce(runs, Number.POSITIVE_INFINITY, (least, run) => Order.min(Num.Order)(least, run.cpuMs))
-        expect(fastest).toBeLessThan(budgetCpuMs)
-      }),
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ChildProcessSpawner.ChildProcessSpawner> {
+      const runs = yield* starts(5, [])
+      expect(A.map(runs, (run) => run.code)).toEqual(A.map(runs, () => 0))
+      const fastest = A.reduce(runs, Number.POSITIVE_INFINITY, (least, run) => Order.min(Num.Order)(least, run.cpuMs))
+      expect(fastest).toBeLessThan(budgetCpuMs)
+    }),
     300_000
   )
 })

@@ -6,6 +6,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { StrictCeiling } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
@@ -43,8 +44,9 @@ describe("quality strict", () => {
     ])
   })
 
-  it.effect("refuses a package whose plugin options drifted from the root's, before it counts anything", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a package whose plugin options drifted from the root's, before it counts anything",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "tsconfig.base.json": plugin({ strict: true }),
@@ -109,8 +111,9 @@ describe("quality strict", () => {
     )
   })
 
-  it.effect("says so when no tsconfig up the chain has the plugin", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says so when no tsconfig up the chain has the plugin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "tsconfig.base.json": json({ compilerOptions: {} }),
