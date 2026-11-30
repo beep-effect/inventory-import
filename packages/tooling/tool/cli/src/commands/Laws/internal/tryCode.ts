@@ -227,7 +227,10 @@ const fenceOpening = (text: string): O.Option<{ readonly mark: string; readonly 
   }))
 
 /** Whether `text` closes a block its `mark` opened: the same character, at least as many, and nothing after. */
-const closesFence = (text: string, mark: string): boolean =>
+const closesFence: {
+  (mark: string): (text: string) => boolean
+  (text: string, mark: string): boolean
+} = dual(2, (text: string, mark: string): boolean =>
   O.match(Str.match(/^\s*(`{3,}|~{3,})\s*$/)(text), {
     onNone: () => false,
     onSome: (found) => {
@@ -235,6 +238,7 @@ const closesFence = (text: string, mark: string): boolean =>
       return Str.startsWith(Str.slice(0, 1)(mark))(closing) && closing.length >= mark.length
     }
   })
+)
 
 /**
  * The code examples of one doc comment, whose text (what is between its opening and closing marks) starts on `line`:
@@ -242,7 +246,10 @@ const closesFence = (text: string, mark: string): boolean =>
  * such as `ts:line-numbers` or `ts title="x"` set aside), and what follows an `@example` tag up to the next block tag,
  * a fence between and the code after it included, each line with its leading `*` and one space taken off.
  */
-const examplesOf = (value: string, line: number): ReadonlyArray<Example> => {
+const examplesOf: {
+  (line: number): (value: string) => ReadonlyArray<Example>
+  (value: string, line: number): ReadonlyArray<Example>
+} = dual(2, (value: string, line: number): ReadonlyArray<Example> => {
   const examples: Array<Example> = []
   let lines: Array<string> = []
   let first = 0
@@ -290,7 +297,7 @@ const examplesOf = (value: string, line: number): ReadonlyArray<Example> => {
   })
   close()
   return examples
-}
+})
 
 const isWordChar = (char: string): boolean =>
   (char >= "0" && char <= "9") ||
@@ -358,24 +365,39 @@ interface ScanAt {
   readonly lastWord: string
 }
 
-const charAt = (code: string, offset: number): string => code[offset] ?? ""
+const charAt: {
+  (offset: number): (code: string) => string
+  (code: string, offset: number): string
+} = dual(2, (code: string, offset: number): string => code[offset] ?? "")
 
 /** The first offset from `at` where `stop` holds, or the code's end. */
-const forwardTo = (code: string, at: number, stop: (offset: number) => boolean): number => {
+const forwardTo: {
+  (at: number, stop: (offset: number) => boolean): (code: string) => number
+  (code: string, at: number, stop: (offset: number) => boolean): number
+} = dual(3, (code: string, at: number, stop: (offset: number) => boolean): number => {
   let offset = at
   while (offset < code.length && !stop(offset)) offset += 1
   return offset
-}
+})
 
 /** Past a block comment that opens at `at`, its closing star and slash included. */
-const pastBlock = (code: string, at: number): number =>
-  forwardTo(code, at + 2, (offset) => charAt(code, offset) === "*" && charAt(code, offset + 1) === "/") + 2
+const pastBlock: {
+  (at: number): (code: string) => number
+  (code: string, at: number): number
+} = dual(
+  2,
+  (code: string, at: number): number =>
+    forwardTo(code, at + 2, (offset) => charAt(code, offset) === "*" && charAt(code, offset + 1) === "/") + 2
+)
 
 /**
  * Past a regular expression that opens at `at`: to its closing `/` outside a class (`[/]`), never past its line, so a
  * quote or a `try` in it is neither a string nor a statement.
  */
-const pastRegex = (code: string, at: number): number => {
+const pastRegex: {
+  (at: number): (code: string) => number
+  (code: string, at: number): number
+} = dual(2, (code: string, at: number): number => {
   let offset = at + 1
   let inClass = false
   while (offset < code.length && charAt(code, offset) !== "\n" && (inClass || charAt(code, offset) !== "/")) {
@@ -384,24 +406,30 @@ const pastRegex = (code: string, at: number): number => {
     offset += char === "\\" ? 2 : 1
   }
   return offset + 1
-}
+})
 
 /** Past a string or template that opens at `at`: to its closing quote, a plain string never past its line. */
-const pastString = (code: string, at: number): number => {
+const pastString: {
+  (at: number): (code: string) => number
+  (code: string, at: number): number
+} = dual(2, (code: string, at: number): number => {
   const quote = charAt(code, at)
   let offset = at + 1
   while (offset < code.length && charAt(code, offset) !== quote && (quote === "`" || charAt(code, offset) !== "\n")) {
     offset += charAt(code, offset) === "\\" ? 2 : 1
   }
   return offset + 1
-}
+})
 
 /** Whether a `/` where the scan stands opens a regular expression, not a division. */
 const opensRegex = (state: ScanAt): boolean =>
   A.contains(marksBeforeRegex, state.before) || (state.before === "w" && A.contains(wordsBeforeRegex, state.lastWord))
 
 /** Where the scan stands past a comment, a regular expression, a string or a spread at its offset; none for other code. */
-const skipped = (code: string, state: ScanAt): O.Option<ScanAt> => {
+const skipped: {
+  (state: ScanAt): (code: string) => O.Option<ScanAt>
+  (code: string, state: ScanAt): O.Option<ScanAt>
+} = dual(2, (code: string, state: ScanAt): O.Option<ScanAt> => {
   const { at } = state
   const char = charAt(code, at)
   const opening = Str.slice(at, at + 2)(code)
@@ -412,10 +440,13 @@ const skipped = (code: string, state: ScanAt): O.Option<ScanAt> => {
   // A spread, or the `...` an example writes for what it leaves out, is no member's dot.
   if (Str.slice(at, at + 3)(code) === "...") return O.some({ ...state, at: at + 3, before: "…" })
   return O.none()
-}
+})
 
 /** One turn of the scan, which moves forward by a character at least: a word is handed to `visit`. */
-const step = (code: string, state: ScanAt, visit: (word: Word) => void): ScanAt => {
+const step: {
+  (state: ScanAt, visit: (word: Word) => void): (code: string) => ScanAt
+  (code: string, state: ScanAt, visit: (word: Word) => void): ScanAt
+} = dual(3, (code: string, state: ScanAt, visit: (word: Word) => void): ScanAt => {
   const { at, before } = state
   const char = charAt(code, at)
   if (!isWordChar(char)) return { ...state, at: at + 1, before: isSpace(char) ? before : char }
@@ -423,7 +454,7 @@ const step = (code: string, state: ScanAt, visit: (word: Word) => void): ScanAt 
   const word = Str.slice(at, after)(code)
   visit({ word, at, before, after })
   return { at: after, before: "w", lastWord: word }
-}
+})
 
 /**
  * Hands `visit` each word of example code that does not parse as a module, outside strings, templates, regular
@@ -446,7 +477,10 @@ interface Scanned {
 }
 
 /** Notes one scanned word: a `try` with a `{` next opens a statement, a `catch` or `finally` after it gives its form. */
-const noteTry = (code: string, found: Array<Scanned>, { after, at, before, word }: Word): void => {
+const noteTry: {
+  (found: Array<Scanned>, options: Word): (code: string) => void
+  (code: string, found: Array<Scanned>, options: Word): void
+} = dual(3, (code: string, found: Array<Scanned>, { after, at, before, word }: Word): void => {
   if (before === ".") return
   const last = found[found.length - 1]
   if (word === "try") {
@@ -461,7 +495,7 @@ const noteTry = (code: string, found: Array<Scanned>, { after, at, before, word 
   } else if (last !== undefined && (word === "catch" || word === "finally")) {
     found[found.length - 1] = { ...last, ...(word === "catch" ? { caught: true } : { final: true }) }
   }
-}
+})
 
 /**
  * Each `try` statement in example code that does not parse as a module: the word `try`, not a member's name

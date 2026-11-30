@@ -43,6 +43,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -345,7 +346,10 @@ const kindOf = (workspace: Workspace): Kind =>
  * `@alchemy.run/domain/skills/alchemy-domain/references/layout.md`), and the Layer that joins two models lives in the
  * model's Worker, an app, which may import both (host-09).
  */
-const contextMay = (a: Kind, b: Kind): boolean => {
+const contextMay: {
+  (b: Kind): (a: Kind) => boolean
+  (a: Kind, b: Kind): boolean
+} = dual(2, (a: Kind, b: Kind): boolean => {
   const own = a.context === b.context
   if (b.family === "kernel") return true
   if (a.layer === "contract") return false
@@ -363,7 +367,7 @@ const contextMay = (a: Kind, b: Kind): boolean => {
     )
   }
   return false
-}
+})
 
 /**
  * Whether a workspace of kind `a` may depend on one of kind `b`.

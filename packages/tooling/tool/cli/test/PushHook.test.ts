@@ -1,6 +1,6 @@
 /**
  * The push guard of the PreToolUse hook: which pushes it refuses and which run without asking, the folder it reads a
- * push in, the branch it asks git for, and the shell script refusing a bare `git push` from a real checkout of `main`.
+ * push in, the branch it asks git for, and `hook bash` refusing a bare `git push` from a real checkout of `main`.
  *
  * @packageDocumentation
  */
@@ -168,9 +168,9 @@ describe("the push guard program", () => {
   )
 })
 
-const SCRIPT = new URL("../../../../../.claude/hooks/bash-guard.sh", import.meta.url).pathname
+const BIN = new URL("../src/bin.main.ts", import.meta.url).pathname
 
-describe("the hook script, on a real checkout", () => {
+describe("hook bash, on a real checkout", () => {
   it.effect(
     "refuses a bare git push from a checkout of main and lets a branch's push through",
     () =>
@@ -179,10 +179,12 @@ describe("the hook script, on a real checkout", () => {
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* repo.run("git", ["init", "-q", "-b", "main", repo.root])
-          const bare = yield* repo.run("sh", [SCRIPT], { stdin: payload("git push", repo.root) })
-          const named = yield* repo.run("sh", [SCRIPT], { stdin: payload("git push -u origin feat/x", repo.root) })
+          const bare = yield* repo.run("bun", [BIN, "hook", "bash"], { stdin: payload("git push", repo.root) })
+          const named = yield* repo.run("bun", [BIN, "hook", "bash"], {
+            stdin: payload("git push -u origin feat/x", repo.root)
+          })
           yield* repo.run("git", ["-C", repo.root, "switch", "-q", "-c", "feat/x"])
-          const onBranch = yield* repo.run("sh", [SCRIPT], { stdin: payload("git push", repo.root) })
+          const onBranch = yield* repo.run("bun", [BIN, "hook", "bash"], { stdin: payload("git push", repo.root) })
           expect(bare.code).toBe(2)
           expect(Str.includes("Refused: a push to the checked-out branch, `main`.")(bare.stderr)).toBe(true)
           expect([named.code, named.stderr]).toEqual([0, ""])
