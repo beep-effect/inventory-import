@@ -25,10 +25,9 @@ const defectOf = <A, E>(exit: Exit.Exit<A, E>): O.Option<unknown> =>
   })
 
 describe("a catalog call before the app binds the screens", () => {
-  it.effect("rejects a call with CatalogUnbound", () =>
+  it.effect("ends a call with CatalogUnbound", () =>
     Effect.gen(function* () {
-      // A rejected promise is the defect `Effect.promise` dies with: the reason the call gave.
-      const called = yield* Effect.exit(Effect.promise(() => call(() => Effect.succeed(1))))
+      const called = yield* Effect.exit(call(() => Effect.succeed(1)))
       expect(O.exists(defectOf(called), isUnbound)).toBe(true)
     })
   )
