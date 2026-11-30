@@ -26,6 +26,7 @@ import type { XlsxParseError } from "@beep/xlsx/XlsxError"
 import { XlsxFirstSheet, XlsxLimits, XlsxNamedSheets, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
 import type { XlsxRead } from "@beep/xlsx/XlsxRead"
 import { MAX_SERIAL, XlsxCalendar } from "@beep/xlsx/XlsxSerial"
+import type { XlsxRow } from "@beep/xlsx/XlsxWorkbook"
 import { XlsxDroppedPart, XlsxWorkbook, XlsxWorksheet } from "@beep/xlsx/XlsxWorkbook"
 
 import { shifted } from "../src/internal/formula.ts"
@@ -83,8 +84,9 @@ const grid = (found: Pick<Sheet, "rows">) =>
 const findings = (found: XlsxRead) => A.map(found.warnings, (warning) => warning.finding.kind)
 
 describe("cells", () => {
-  it.effect("reads shared, inline and formula text, joins formatted runs and leaves phonetic ones out", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads shared, inline and formula text, joins formatted runs and leaves phonetic ones out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const found = yield* readOf(
         {
           sheets: [
@@ -120,8 +122,9 @@ describe("cells", () => {
     })
   )
 
-  it.effect("reads numbers, booleans, errors and dates by their format, in both date systems", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads numbers, booleans, errors and dates by their format, in both date systems",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const rows =
         '<row r="1"><c r="A1"><v>12.5</v></c><c r="B1" t="n"><v>-3e2</v></c><c r="C1" t="b"><v>1</v></c>' +
         '<c r="D1" t="e"><v>#N/A</v></c><c r="E1" s="1"><v>46085</v></c><c r="F1" s="2"><v>0.75</v></c>' +
@@ -156,8 +159,9 @@ describe("cells", () => {
     })
   )
 
-  it.effect("only enables the 1904 date system for its two exact XML tokens", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "only enables the 1904 date system for its two exact XML tokens",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const cases = [
         ["", "1900", "2026-03-04"],
         ["<workbookPr/>", "1900", "2026-03-04"],
@@ -185,8 +189,9 @@ describe("cells", () => {
     })
   )
 
-  it.effect("keeps the worksheet number and boolean text grammar", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps the worksheet number and boolean text grammar",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const rows =
         '<row r="1"><c r="A1"><v>  </v></c><c r="B1"><v> -0 </v></c><c r="C1"><v> +.5E+2 </v></c>' +
         '<c r="D1"><v>1e309</v></c><c r="E1"><v>0x10</v></c><c r="F1" t="b"><v> TrUe </v></c>' +
@@ -214,8 +219,9 @@ describe("cells", () => {
     })
   )
 
-  it.effect("uses the workbook's style zero when the cell omits its style", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "uses the workbook's style zero when the cell omits its style",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const found = yield* readOf(
         {
           styles: Str.replace('numFmtId="0"', 'numFmtId="14"')(styles([])),
@@ -232,8 +238,9 @@ describe("cells", () => {
     })
   )
 
-  it.effect("prefers explicit formats to built-ins and retains unresolved format IDs", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prefers explicit formats to built-ins and retains unresolved format IDs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const formats = pipe(
         styles(["00000", ""]),
         Str.replaceAll('numFmtId="164"', 'numFmtId="14"'),
@@ -268,8 +275,9 @@ describe("cells", () => {
     })
   )
 
-  it.effect("promotes only numbers within the serial range under a date format", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "promotes only numbers within the serial range under a date format",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const rows = `<row r="1"><c s="1"><v>0</v></c><c s="1"><v>${MAX_SERIAL}</v></c><c s="1"><v>-1</v></c><c s="1"><v>${MAX_SERIAL + 0.001}</v></c></row>`
       const found = yield* readOf(
         { styles: styles(["yyyy"]), sheets: [{ name: "S", xml: sheet(rows) }] },
@@ -280,8 +288,9 @@ describe("cells", () => {
     })
   )
 
-  it.effect("reports serial 60 of the 1900 system, the day that never was", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports serial 60 of the 1900 system, the day that never was",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const rows =
         '<row r="1"><c r="A1" s="1"><v>59</v></c><c r="B1" s="1"><v>60</v></c><c r="C1" s="1"><v>61</v></c></row>'
       const found = yield* readOf(
@@ -298,8 +307,9 @@ describe("cells", () => {
     })
   )
 
-  it.effect("gives each cell that shares a formula its own text", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "gives each cell that shares a formula its own text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const rows =
         '<row r="2"><c r="C2"><f t="shared" ref="C2:C4" si="0">A2*$B$1+B2</f><v>1</v></c></row>' +
         '<row r="3"><c r="C3"><f t="shared" si="0"/><v>2</v></c></row>' +
@@ -313,8 +323,9 @@ describe("cells", () => {
     })
   )
 
-  it.effect("moves in-range shared references past an unmoved edge reference", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "moves in-range shared references past an unmoved edge reference",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const xml = sheet(
         '<row r="1"><c r="B1"><f t="shared" ref="B1:C1" si="0">XFD1+A1</f><v>1</v></c>' +
           '<c r="C1"><f t="shared" si="0"/><v>2</v></c></row>'
@@ -331,8 +342,9 @@ describe("cells", () => {
     expect(shifted({ formula: "XFD1048575+XFC1048576", columns: 1, rows: 1 })).toBe("XFD1048575+XFC1048576")
   })
 
-  it.effect("keeps only formula text accepted by the cell schema", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps only formula text accepted by the cell schema",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead | XlsxParseError> {
       const exact = Str.repeat(8192)("X")
       const long = `${exact}X`
       const rows = `<row r="1"><c r="A1"><f>${exact}</f></c><c r="B1"><f>${long}</f></c><c r="C1"><f/></c></row>`
@@ -353,8 +365,9 @@ describe("cells", () => {
     })
   )
 
-  it.effect("keeps a formula with no saved result as blank and says so", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps a formula with no saved result as blank and says so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const found = yield* readOf(
         {
           sheets: [{ name: "S", xml: sheet('<row r="1"><c r="A1"><f>NOW()</f></c><c r="B1" s="0"/></row>') }]
@@ -366,8 +379,9 @@ describe("cells", () => {
     })
   )
 
-  it.effect("reads the rest of a sheet round a cell the file gets wrong, and names the cell", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads the rest of a sheet round a cell the file gets wrong, and names the cell",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const rows =
         '<row r="1"><c r="A1" t="s"><v>7</v></c><c r="B1"><v>twelve</v></c><c r="C1" t="b"><v>maybe</v></c>' +
         '<c r="D1" t="e"><v>#OOPS</v></c><c r="E1" t="d"><v>not a date</v></c><c r="F1" s="9"><v>1</v></c><c r="G1"><v>2</v></c>' +
@@ -401,8 +415,9 @@ describe("cells", () => {
     })
   )
 
-  it.effect("counts the cells whose format it does not render", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "counts the cells whose format it does not render",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const rows =
         '<row r="1"><c r="A1" s="1"><v>0.5</v></c><c r="B1" s="1"><v>0.25</v></c><c r="C1" s="2"><v>1.5</v></c><c r="D1" s="1" t="inlineStr"><is><t>x</t></is></c></row>'
       const found = yield* readOf(
@@ -418,8 +433,9 @@ describe("cells", () => {
 })
 
 describe("layout", () => {
-  it.effect("places rows and cells that say nothing of where they are after the one before", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "places rows and cells that say nothing of where they are after the one before",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const rows =
         '<row><c><v>1</v></c><c><v>2</v></c></row><row r="5"><c r="C5"><v>3</v></c><c><v>4</v></c></row><row><c><v>5</v></c></row>'
       const found = yield* readOf({ sheets: [{ name: "S", xml: sheet(rows) }] }, XlsxReadOptions.default)
@@ -431,8 +447,9 @@ describe("layout", () => {
     })
   )
 
-  it.effect("places invalid explicit references after the previous one and keeps the first repeated cell", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "places invalid explicit references after the previous one and keeps the first repeated cell",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const xml = sheet(
         '<row r="2"><c r="A2"><v>1</v></c></row>' +
           '<row r="bad-row"><c r="B3"><v>2</v></c><c r="bad-cell"><v>3</v></c><c r="C3"><v>9</v></c></row>'
@@ -450,8 +467,9 @@ describe("layout", () => {
     })
   )
 
-  it.effect("bounds written empty text, unreadable cells and formula-only blanks without counting them as data", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "bounds written empty text, unreadable cells and formula-only blanks without counting them as data",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const xml = sheet(
         '<row r="1"><c r="B1" t="inlineStr"><is><t></t></is></c></row>' +
           '<row r="2"><c r="A2"><v>unreadable</v></c><c r="C2"><v>7</v></c></row>' +
@@ -486,8 +504,9 @@ describe("layout", () => {
     })
   )
 
-  it.effect("puts rows and cells written out of order in their place, and says a row came late", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "puts rows and cells written out of order in their place, and says a row came late",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const rows =
         '<row r="3"><c r="B3"><v>2</v></c><c r="A3"><v>1</v></c></row><row r="1"><c r="A1"><v>0</v></c></row><row r="3"><c r="A3"><v>9</v></c></row>'
       const bytes = yield* workbook({ sheets: [{ name: "S", xml: sheet(rows) }] })
@@ -507,8 +526,9 @@ describe("layout", () => {
     })
   )
 
-  it.effect("reads merged ranges, hidden rows and columns, and the extent a sheet declares", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads merged ranges, hidden rows and columns, and the extent a sheet declares",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const xml = sheetWith({
         rows: '<row r="1" hidden="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="D2"><v>2</v></c></row>',
         before:
@@ -550,8 +570,9 @@ describe("layout", () => {
     })
   )
 
-  it.effect("does not trust a declared extent, and says when it misses the cells", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "does not trust a declared extent, and says when it misses the cells",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const xml = sheetWith({
         rows: '<row r="1"><c r="A1"><v>1</v></c></row><row r="40"><c r="H40"><v>2</v></c></row>',
         before: '<dimension ref="A1:B2"/>'
@@ -569,8 +590,9 @@ describe("layout", () => {
 })
 
 describe("the file's own form", () => {
-  it.effect("reads the same whether the shared text comes before the sheets or after them", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads the same whether the shared text comes before the sheets or after them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const recipe = {
         sheets: [
           { name: "S", xml: sheet('<row r="1"><c r="A1" t="s"><v>1</v></c><c r="B1" t="s"><v>0</v></c></row>') }
@@ -584,8 +606,9 @@ describe("the file's own form", () => {
     })
   )
 
-  it.effect("reads prefixed element names", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads prefixed element names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const xml =
         '<?xml version="1.0"?><x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
         '<x:sheetData><x:row r="1"><x:c r="A1" t="inlineStr"><x:is><x:t>prefixed</x:t></x:is></x:c><x:c r="B1"><x:v>2</x:v></x:c></x:row></x:sheetData></x:worksheet>'
@@ -594,8 +617,9 @@ describe("the file's own form", () => {
     })
   )
 
-  it.effect("follows absolute and relative targets outside the conventional worksheet folder", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "follows absolute and relative targets outside the conventional worksheet folder",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const parts = yield* partsOf({
         sheets: [{ name: "Items", xml: sheet('<row r="1"><c r="A1"><v>37</v></c></row>') }]
       })
@@ -618,8 +642,9 @@ describe("the file's own form", () => {
     })
   )
 
-  it.effect("opens the workbook linked from the archive root", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "opens the workbook linked from the archive root",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const parts = yield* partsOf({
         sheets: [{ name: "Conventional", xml: sheet('<row r="1"><c><v>11</v></c></row>') }]
       })
@@ -648,8 +673,9 @@ describe("the file's own form", () => {
     })
   )
 
-  it.effect("keeps the full validated sheet name on reader warnings", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps the full validated sheet name on reader warnings",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead | XlsxParseError> {
       const name = `${Str.repeat(253)("x")}😀`
       const xml = sheet('<row r="1"><c><v>unreadable</v></c></row>')
       const found = yield* readOf({ sheets: [{ name, xml }] }, XlsxReadOptions.default)
@@ -660,8 +686,9 @@ describe("the file's own form", () => {
     })
   )
 
-  it.effect("skips a chart sheet before the first worksheet", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "skips a chart sheet before the first worksheet",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const parts = yield* partsOf({
         sheets: [
           { name: "Chart", xml: "<chartsheet/>" },
@@ -689,8 +716,9 @@ describe("the file's own form", () => {
     })
   )
 
-  it.effect("prefers an exact relationship attribute and reports a missing relationship", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prefers an exact relationship attribute and reports a missing relationship",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead | XlsxParseError> {
       const parts = yield* partsOf({
         sheets: [{ name: "S", xml: sheet('<row r="1"><c r="A1"><v>37</v></c></row>') }],
         styles: "<styleSheet/>"
@@ -720,8 +748,9 @@ describe("the file's own form", () => {
     })
   )
 
-  it.effect("reads a Strict workbook, with its dates written out", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a Strict workbook, with its dates written out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const rows =
         '<row r="1"><c r="A1" t="d" s="1"><v>2026-03-04</v></c><c r="B1" t="d"><v>2026-03-04T14:30:00Z</v></c></row>'
       const found = yield* readOf(
@@ -748,8 +777,9 @@ describe("the file's own form", () => {
     })
   )
 
-  it.effect("rejects a well-shaped ISO date that rolls outside its month", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects a well-shaped ISO date that rolls outside its month",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const rows = '<row r="1"><c r="A1" t="d"><v>2026-02-30</v></c><c r="B1" t="d"><v>2026-02-28</v></c></row>'
       const found = yield* readOf({ sheets: [{ name: "S", xml: sheet(rows) }] }, XlsxReadOptions.default)
       const cells = first(found).rows[0]?.cells
@@ -765,8 +795,9 @@ describe("the file's own form", () => {
     })
   )
 
-  it.effect("reports extra style content while retaining number formats", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports extra style content while retaining number formats",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const recipe = {
         sheets: [{ name: "S", xml: sheet('<row r="1"><c s="1"><v>12.5</v></c></row>') }],
         styles: styles(["0.00"])
@@ -798,8 +829,9 @@ describe("the file's own form", () => {
     })
   )
 
-  it.effect("names the parts it read past, and the sheets it was not asked for stay named", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names the parts it read past, and the sheets it was not asked for stay named",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const cell = (n: number) => sheet(`<row r="1"><c r="A1"><v>${n}</v></c></row>`)
       const bytes = yield* workbook({
         sheets: [
@@ -847,8 +879,9 @@ describe("one sheet at a time", () => {
     ]
   }
 
-  it.effect("counts every sheet without keeping it", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "counts every sheet without keeping it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const bytes = yield* workbook({
         sheets: [
           { name: "Empty", xml: sheet("") },
@@ -878,8 +911,9 @@ describe("one sheet at a time", () => {
     })
   )
 
-  it.effect("streams one sheet's rows, the same rows a whole read gives", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "streams one sheet's rows, the same rows a whole read gives",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError | XlsxRow[]> {
       const bytes = yield* workbook(recipe)
       const spans: Array<Tracer.Span> = []
       const tracer = Tracer.make({
@@ -904,8 +938,9 @@ describe("one sheet at a time", () => {
       expect(missing.fatal.finding).toMatchObject({ kind: "MissingPart" })
     })
   )
-  it.effect("yields the first row before failing with the worksheet rows cap", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "yields the first row before failing with the worksheet rows cap",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void | S.SchemaError> {
       const bytes = yield* workbook({
         sheets: [{ name: "S", xml: sheet('<row r="1"><c><v>1</v></c></row><row r="2"><c><v>2</v></c></row>') }]
       })
@@ -962,8 +997,9 @@ describe("what a file is", () => {
     ])
   })
 
-  it.effect("stops at a file that is not a workbook, a workbook with no sheet, and a part that is not there", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stops at a file that is not a workbook, a workbook with no sheet, and a part that is not there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const kindOf = (bytes: Uint8Array) =>
         Effect.map(Effect.flip(Xlsx.parse(bytes, XlsxReadOptions.default)), (error) => error.fatal.finding)
       const builtKindOf = (recipe: RecipeInput) => Effect.flatMap(workbook(recipe), kindOf)
@@ -995,8 +1031,9 @@ it.prop("SheetWrapper generates only valid values", [Arbitrary.schema(SheetWrapp
   expect(S.is(SheetWrapper)(value)).toBe(true)
 })
 
-it.effect("fixture construction and decoding agree on omitted sheet state and optional XML parts", () =>
-  Effect.gen(function* () {
+it.effect(
+  "fixture construction and decoding agree on omitted sheet state and optional XML parts",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const sheets = [{ name: "S", xml: sheet("") }]
     const decoded = yield* S.decodeEffect(Recipe)({ sheets })
     expect(Recipe.makeOption({ sheets })).toEqual(O.some(decoded))
