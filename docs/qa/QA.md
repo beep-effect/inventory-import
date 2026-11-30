@@ -845,3 +845,37 @@ Dev server http://localhost:5174, own headless browser (playwright-qa), 1440-wid
 Not tested: step 6 measurements, dark theme, narrow window, keyboard, Confirm and the result, second organization.
 My MutationObserver's `QA-SEEN` console lines were forwarded into `.scratch-dev.log` by Vite; they are mine, not the
 app's. Screenshot: `.scratch/shots/failures-said-4-C-review.png` (Review at 1440).
+
+## 2026-11-29: failures-said step 5, the reference of a failure on our side (commit 24c7bd67 plus the reporter's annotation, branch failures-said/defect-reference)
+
+A second dev server on port 5174 from the step's worktree, a fresh local database, as Dana Whitfield (Admin) on
+People. Each defect was forced by one uncommitted line, `Effect.die(Invariant.make({ message: "forced…" }))`, removed
+after the look; no stored row was changed by hand.
+
+- **A handler that dies, in a toast**: the line stood in `changeRole` (`People.handler.ts`). Set "Role of Priya Raman"
+  to "Editor: can import". Toast: "Something went wrong on our side / Priya Raman's role was not changed. It may not
+  have gone through. Reload the page to see what is stored before trying again. / Reference
+  c43235b474315133f6452e75fc82db77", the reference on a line of its own. The role went back to Viewer. Server log: one
+  ERROR line "Invariant: forced for the look" with `reference: c43235b474315133f6452e75fc82db77`, `error.kind: defect`
+  and the actor and organization ids.
+- **A handler that dies, in an alert**: the same line stood in `addPerson`. "Add a person", typed
+  tom@sample-supply.test, pressed Add. Alert in the dialog: "Not added / It may not have gone through. Reload the page
+  to see what is stored before trying again. / Reference 3f24c38d1c8764e71689dd5acb529662". Server log: one line with
+  `reference: 3f24c38d1c8764e71689dd5acb529662`.
+- **A defect in the browser**: the line stood in `sendRoleChange` (`People.screen.tsx`), so no request was sent. Set
+  Priya Raman's role to Editor. Toast: the same sentence with "Reference dee7eb64bfae255e2ee2374ce1d3e139". Browser
+  console: one line, "ERROR … A defect in the browser … Invariant: forced in the browser for the look", with its stack
+  and `{error.kind: defect, error.type: Invariant, reference: dee7eb64bfae255e2ee2374ce1d3e139}`. The first look found
+  no id on that line in development (the readable logger prints no trace id); the reporter now annotates it, and the
+  second look read the same id in both places.
+
+| # | Finding | Steps | Expected | Happened |
+| --- | --- | --- | --- | --- |
+| 1 | A write that answers 500 is sent three times, each with its own trace id | the handler look above | One reference to quote | The toast shows the last send's reference; the two before it are in the log under their own ids. The retry is `writeRetry` (`Api.atoms.ts`), older than this step |
+| 2 | The dialog's alert keeps its own title, "Not added", so "Something went wrong on our side" is not read there | Add a person with the handler dying | The title a toast shows | "Not added", then the sentence and the reference |
+| 3 | Each defect is in the server log twice: the reporter's ERROR line with the reference, and an INFO line from the HTTP layer with the same stack and no reference | any dying handler | One record | Two |
+
+Not seen on screen: a deployed build's console (`quietConsole`, tests only), the lines and the span arriving at
+`/api/otlp` with telemetry on, the reference under a failure on Items, Activity, the Import page and the item editor
+(the component is the same; only People was forced), the dark theme, a narrow window. Screenshots:
+`.scratch/shots/step5-server-defect-toast.png`, `step5-server-defect-alert.png`, `step5-browser-defect-toast.png`.
