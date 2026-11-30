@@ -10,13 +10,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 
 import type { RepoError } from "../src/Cli.errors.ts"
-import type { RepoShape } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { sortImportsProfileSource } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
-
-/** This repository's root, from this file's folder: its profile and its oxlint are the check's. */
-const real = (repo: RepoShape, path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)
 
 /** What `sort-imports:check` answers for the tree: its exit code and what it printed. */
 const checked = Effect.fn("checked")(function* (): Effect.fn.Return<
@@ -25,11 +21,11 @@ const checked = Effect.fn("checked")(function* (): Effect.fn.Return<
   Repo
 > {
   const repo = yield* Repo
-  yield* repo.write(
-    repo.join(repo.root, sortImportsProfileSource),
-    yield* repo.text(real(repo, sortImportsProfileSource))
-  )
-  const answer = yield* repo.run(real(repo, "node_modules/.bin/oxlint"), [
+  // This repository's root, from this file's folder: its profile and its oxlint are the check's.
+  const real = (path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)
+  const profile = yield* repo.text(real(sortImportsProfileSource))
+  yield* repo.write(repo.join(repo.root, sortImportsProfileSource), profile)
+  const answer = yield* repo.run(real("node_modules/.bin/oxlint"), [
     "--disable-nested-config",
     "--deny-warnings",
     "-c",
