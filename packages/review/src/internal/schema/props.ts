@@ -20,6 +20,7 @@ import type {
   ReviewState
 } from "../../ReviewRegion.schema.ts"
 import type { Activity } from "./activity.ts"
+import type { RuleFixMode } from "./vocabulary.ts"
 import type { ReviewWords } from "./words.ts"
 
 /** A sum the caller worked out, with its unit or currency in the value ("Purchase", "$12,480.20"). */
@@ -103,7 +104,7 @@ export type ReviewRegionProps = {
    * proposals the person takes in one click, counted under Needs you until then. "apply" puts them in force on
    * arrival, shown with a tick and an Undo per group. An atom, as everything the region works from is.
    */
-  readonly ruleFixes?: Atom.Atom<"propose" | "apply">
+  readonly ruleFixes?: Atom.Atom<RuleFixMode>
   /** One sentence for the confirm step: what the import does to what is already there ("Each row becomes a new item."). */
   readonly importNote?: string
   /**
