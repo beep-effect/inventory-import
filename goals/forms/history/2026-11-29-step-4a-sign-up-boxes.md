@@ -31,4 +31,16 @@ The repo CLI's type-check and lint passed after the ledger change. Its suite pas
 
 ## Seen on screen
 
-Filled in by the orchestrating session.
+Headless browser, the dev server of this branch on port 5174, a fresh database, after the merge of main (step 4
+included), "Sign out" from Dana Whitfield's menu, "Create an account", 2026-11-29.
+
+- Rosa Lindqvist, `marcus@example-works.test`, `Shelf-lantern-98-quartz-river!`, Lindqvist Tools, Create account:
+  "User already exists. Use another email." under Email, Email marked, focus in Email; no line under the boxes.
+- Typed one letter with no click: it went into Email, and the sentence and mark went.
+- Email changed to `rosa-step4a@lindqvist-tools.test` and Password to `password1234`, Create account: the account
+  was made (the Import page as Rosa Lindqvist, Admin, Lindqvist Tools). The local dev server does not ask the breach
+  service, so the breached-password sentence on Password was **not seen on screen**; its tests hold it.
+- Signed out, Sign in with `dana@example-works.test` and `wrongpassword1`: the red line "Invalid email or password"
+  under the boxes, neither box marked. `local-test-password` and Enter: the Import page as Dana Whitfield.
+
+Not seen: the breached password on its box, the dark theme, a phone's width.
