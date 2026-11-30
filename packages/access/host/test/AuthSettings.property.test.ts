@@ -9,8 +9,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -19,6 +21,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
+import type { AuthSettings } from "@inventory/access-host/Config"
 import { authSettings } from "@inventory/access-host/Config"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
@@ -44,8 +47,22 @@ const writtenPassword = (given: Given): string =>
   })
 
 /** The settings read from `values`, or why they cannot be. */
-const read = (values: Readonly<Record<string, string>>, production: boolean) =>
-  authSettings({ production }).parse(ConfigProvider.fromUnknown(values)).pipe(Effect.result)
+const read: {
+  (
+    production: boolean
+  ): (values: Readonly<Record<string, string>>) => Effect.Effect<Result.Result<AuthSettings, Config.ConfigError>>
+  (
+    values: Readonly<Record<string, string>>,
+    production: boolean
+  ): Effect.Effect<Result.Result<AuthSettings, Config.ConfigError>>
+} = dual(
+  2,
+  (
+    values: Readonly<Record<string, string>>,
+    production: boolean
+  ): Effect.Effect<Result.Result<AuthSettings, Config.ConfigError>> =>
+    authSettings({ production }).parse(ConfigProvider.fromUnknown(values)).pipe(Effect.result)
+)
 
 /**
  * An address put together from its parts, each one a way an address can be more than an origin: a scheme that is not

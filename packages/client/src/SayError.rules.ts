@@ -219,9 +219,15 @@ const worded: {
   (error: unknown, options: { readonly fields: Readonly<Record<string, string>> }): O.Option<Said>
 } = dual(2, (error: unknown, options: { readonly fields: Readonly<Record<string, string>> }): O.Option<Said> => {
   const known = Match.value(error).pipe(
-    // Its reason names what was sent; the person needs only what to do.
-    Match.when(S.is(NotSignedIn), () =>
-      said("We could not tell who you are", "Reload the page. If it happens again, sign in again.")
+    // Its reason names what was sent; the person needs only what to do, by its cause (Benjamin, 2026-11-29,
+    // "NotSignedIn keeps its tag and gains a cause").
+    Match.when(S.is(NotSignedIn), (refused) =>
+      said(
+        "We could not tell who you are",
+        refused.cause === "another member"
+          ? "You are signed in as someone else in this browser. Reload to carry on as them."
+          : "Reload the page. If it happens again, sign in again."
+      )
     ),
     Match.when(S.is(Forbidden), () =>
       O.match(reasonOf(error), {

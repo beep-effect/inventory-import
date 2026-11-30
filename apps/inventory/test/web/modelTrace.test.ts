@@ -15,6 +15,7 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -67,27 +68,41 @@ interface Received {
 }
 
 /** A protocol that writes down every call it hands to the model before handing it over. */
-const receiving = <E, R>(protocol: Layer.Layer<RpcClient.Protocol, E, R>, received: Array<Received>) =>
-  Layer.effect(
-    RpcClient.Protocol,
-    Effect.map(RpcClient.Protocol, (inner) =>
-      RpcClient.Protocol.of({
-        ...inner,
-        send: Effect.fnUntraced(function* (clientId, message, transferables): Effect.fn.Return<
-          void,
-          RpcClientError.RpcClientError
-        > {
-          Match.value(message).pipe(
-            Match.tag("Request", (request) => {
-              received.push({ tag: request.tag, caller: O.fromUndefinedOr(request.spanId) })
-            }),
-            Match.orElse(() => undefined)
-          )
-          return yield* inner.send(clientId, message, transferables)
+const receiving: {
+  (
+    received: Array<Received>
+  ): <E, R>(protocol: Layer.Layer<RpcClient.Protocol, E, R>) => Layer.Layer<RpcClient.Protocol, E, R>
+  <E, R>(
+    protocol: Layer.Layer<RpcClient.Protocol, E, R>,
+    received: Array<Received>
+  ): Layer.Layer<RpcClient.Protocol, E, R>
+} = dual(
+  2,
+  <E, R>(
+    protocol: Layer.Layer<RpcClient.Protocol, E, R>,
+    received: Array<Received>
+  ): Layer.Layer<RpcClient.Protocol, E, R> =>
+    Layer.effect(
+      RpcClient.Protocol,
+      Effect.map(RpcClient.Protocol, (inner) =>
+        RpcClient.Protocol.of({
+          ...inner,
+          send: Effect.fnUntraced(function* (clientId, message, transferables): Effect.fn.Return<
+            void,
+            RpcClientError.RpcClientError
+          > {
+            Match.value(message).pipe(
+              Match.tag("Request", (request) => {
+                received.push({ tag: request.tag, caller: O.fromUndefinedOr(request.spanId) })
+              }),
+              Match.orElse(() => undefined)
+            )
+            return yield* inner.send(clientId, message, transferables)
+          })
         })
-      })
-    )
-  ).pipe(Layer.provide(protocol))
+      )
+    ).pipe(Layer.provide(protocol))
+)
 
 it.live("a model's call and live read carry the page's trace only once its exporters are plugged in", () =>
   Effect.gen(function* () {

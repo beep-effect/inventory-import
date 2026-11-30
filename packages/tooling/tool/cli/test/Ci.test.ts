@@ -34,13 +34,18 @@ import { inTree, json, repoRunLayer } from "./support/tree.ts"
 
 const ci = Command.runWith(Command.make("ci").pipe(Command.withSubcommands(ciSteps)), { version: "0.0.0" })
 
+/** The stand-in was asked what the test gave it no answer for: a defect with a tag. */
+class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symbol }>()("Unexpected", {
+  message: S.String
+}) {}
+
 /** A GitHub that answers only what it is given, and keeps each write it is asked for. */
 const standIn = (input: {
   readonly given: Partial<CiGitHubShape>
   readonly writes: Ref.Ref<ReadonlyArray<string>>
 }) => {
   const kept = (said: string) => Ref.update(input.writes, A.append(said))
-  const unexpected = (name: string) => () => Effect.die(`${name} was not expected`)
+  const unexpected = (name: string) => () => Effect.die(Unexpected.make({ message: `${name} was not expected` }))
   const passingPushHead: CiGitHubShape["passingPushHead"] = O.getOrElse(
     O.fromUndefinedOr(input.given.passingPushHead),
     () => unexpected("passingPushHead")

@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -18,12 +19,18 @@ import * as Str from "effect/String"
 const codes = (text: string): Array<number> =>
   A.flatMap(Str.split("")(text), (char) => O.toArray(Str.charCodeAt(char, 0)))
 
-const sameText = (a: string, b: string): boolean =>
-  A.reduce(
-    A.zipWith(codes(a), A.pad(codes(b), a.length, 0), (x, y) => x ^ y),
-    a.length ^ b.length,
-    (sum, difference) => sum | difference
-  ) === 0
+const sameText: {
+  (b: string): (a: string) => boolean
+  (a: string, b: string): boolean
+} = dual(
+  2,
+  (a: string, b: string): boolean =>
+    A.reduce(
+      A.zipWith(codes(a), A.pad(codes(b), a.length, 0), (x, y) => x ^ y),
+      a.length ^ b.length,
+      (sum, difference) => sum | difference
+    ) === 0
+)
 
 /**
  * What to hold against an account's stored hash for the password a person typed, or none when it is refused

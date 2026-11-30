@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { matchedByHeading } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
@@ -24,10 +25,13 @@ import { fiveLines, tableOf } from "./support.ts"
 const ready: ReadonlyArray<Line> = A.take(fiveLines, 3)
 
 /** The table with one heading renamed, so the field it filled has no column and the column no field. */
-const renamed = (table: StagedTable, from: string, to: string): StagedTable => ({
+const renamed: {
+  (from: string, to: string): (table: StagedTable) => StagedTable
+  (table: StagedTable, from: string, to: string): StagedTable
+} = dual(3, (table: StagedTable, from: string, to: string): StagedTable => ({
   ...table,
   columns: A.map(table.columns, (column) => (column.label === from ? { ...column, label: to } : column))
-})
+}))
 
 const offered = (table: StagedTable) => {
   const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })

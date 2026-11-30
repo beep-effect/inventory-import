@@ -9,38 +9,85 @@ import { describe, expect, layer } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
+import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import { addPerson, changeRole, listPeople, removePerson } from "@inventory/access-domain/People/People.handler"
+import type { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { actorOf } from "@inventory/access-domain/Session/Session.handler"
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import type { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 
 import { as, dana, elena, marcus, priya, seed } from "./support.ts"
 
 const App = Layer.mergeAll(accessMemory(seed), SecureRandom.layerWebCrypto)
-const add = (email: string, role: "viewer" | "editor" | "admin") =>
-  Effect.flatMap(S.decodeEffect(AddPerson)({ email, role }), addPerson)
+const add: {
+  (
+    role: "viewer" | "editor" | "admin"
+  ): (
+    email: string
+  ) => Effect.Effect<
+    Result.Result<Person, AddPersonProblem>,
+    Forbidden | S.SchemaError,
+    CurrentActor | PeopleStore | SecureRandom.SecureRandom
+  >
+  (
+    email: string,
+    role: "viewer" | "editor" | "admin"
+  ): Effect.Effect<
+    Result.Result<Person, AddPersonProblem>,
+    Forbidden | S.SchemaError,
+    CurrentActor | PeopleStore | SecureRandom.SecureRandom
+  >
+} = dual(
+  2,
+  (
+    email: string,
+    role: "viewer" | "editor" | "admin"
+  ): Effect.Effect<
+    Result.Result<Person, AddPersonProblem>,
+    Forbidden | S.SchemaError,
+    CurrentActor | PeopleStore | SecureRandom.SecureRandom
+  > => Effect.flatMap(S.decodeEffect(AddPerson)({ email, role }), addPerson)
+)
 /** Runs `effect`, which must be refused, and expects the refusal to be of `kind`. */
-const refusedAs = <A, E, R>(effect: Effect.Effect<A, E, R>, kind: abstract new (...args: never) => unknown) =>
-  Effect.map(Effect.flip(effect), (error) => {
-    expect(error).toBeInstanceOf(kind)
-  })
+const refusedAs: {
+  (
+    kind: abstract new (...args: never) => unknown
+  ): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<void, A, R>
+  <A, E, R>(effect: Effect.Effect<A, E, R>, kind: abstract new (...args: never) => unknown): Effect.Effect<void, A, R>
+} = dual(
+  2,
+  <A, E, R>(
+    effect: Effect.Effect<A, E, R>,
+    kind: abstract new (...args: never) => unknown
+  ): Effect.Effect<void, A, R> =>
+    Effect.map(Effect.flip(effect), (error) => {
+      expect(error).toBeInstanceOf(kind)
+    })
+)
 /** Runs `effect` and expects what it answers. */
-const reads = <A, E, R>(effect: Effect.Effect<A, E, R>, expected: unknown) =>
+const reads: {
+  (expected: unknown): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<void, E, R>
+  <A, E, R>(effect: Effect.Effect<A, E, R>, expected: unknown): Effect.Effect<void, E, R>
+} = dual(2, <A, E, R>(effect: Effect.Effect<A, E, R>, expected: unknown): Effect.Effect<void, E, R> =>
   Effect.map(effect, (answer) => {
     expect(answer).toEqual(expected)
   })
+)
 const lines = Effect.map(recentActivity(), (found) => A.map(found, (line) => `${line.action}: ${line.detail}`))
 
 describe("people", () => {

@@ -31,6 +31,7 @@ import {
 import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowDecisionFlags, decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
@@ -56,21 +57,29 @@ const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_ha
 type Line = Partial<Record<(typeof headings)[number], string>>
 const column = (heading: (typeof headings)[number]): number =>
   O.getOrThrow(A.findFirstIndex(headings, (candidate) => candidate === heading))
-const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable =>
-  stagedTableOf({ fileName, headings, lines })
+const tableOf: {
+  (fileName: string): (lines: ReadonlyArray<Line>) => StagedTable
+  (lines: ReadonlyArray<Line>, fileName: string): StagedTable
+} = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable => stagedTableOf({ fileName, headings, lines }))
 
 const item = { category: "packaging", uom: "EA", quantity_on_hand: "10" }
-const stocked = tableOf("stocked.csv", [
-  { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
-  { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
-])
+const stocked = tableOf(
+  [
+    { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
+    { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
+  ],
+  "stocked.csv"
+)
 /** Row 2 compares the same with its stored item under both cost columns; row 3 otherwise; rows 4 and 5 are new. */
-const reviewed = tableOf("reviewed.csv", [
-  { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "99.00", "Net cost": "99.00", "Alt code": "ZZZ-0001" },
-  { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "9.00", "Alt code": "ZZZ-0002" },
-  { ...item, sku: "BBB-0001", name: "Hemp Rope", unit_cost: "1", "Net cost": "1", "Alt code": "YYY-0001" },
-  { ...item, sku: "BBB-0002", name: "Nylon Rope", unit_cost: "2", "Net cost": "2", "Alt code": "YYY-0002" }
-])
+const reviewed = tableOf(
+  [
+    { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "99.00", "Net cost": "99.00", "Alt code": "ZZZ-0001" },
+    { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "9.00", "Alt code": "ZZZ-0002" },
+    { ...item, sku: "BBB-0001", name: "Hemp Rope", unit_cost: "1", "Net cost": "1", "Alt code": "YYY-0001" },
+    { ...item, sku: "BBB-0002", name: "Nylon Rope", unit_cost: "2", "Net cost": "2", "Alt code": "YYY-0002" }
+  ],
+  "reviewed.csv"
+)
 
 const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, decisionFromFlags)
 const some = (decision: RowDecisionFlags.Encoded) => O.some(decisionFromFlags(decision))
@@ -122,7 +131,25 @@ const request = (input: (typeof Save)["~type.make.in"]) => {
     { disableChecks: true }
   )
 }
-const people = (imports: Imports, id: ImportId) => {
+interface People {
+  readonly params: { readonly id: ImportId }
+  readonly marcusSaves: (
+    save: Omit<(typeof Save)["~type.make.in"], "on">
+  ) => Effect.Effect<SaveAnswer, Effect.Error<ReturnType<Imports["decide"]>>>
+  readonly danaSaves: (
+    save: (typeof Save)["~type.make.in"]
+  ) => Effect.Effect<SaveAnswer, Effect.Error<ReturnType<Imports["decide"]>>>
+  readonly matched: (
+    field: Field,
+    heading: (typeof headings)[number]
+  ) => Effect.Effect<Effect.Success<ReturnType<Imports["match"]>>, Effect.Error<ReturnType<Imports["match"]>>>
+  readonly stored: (rows: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<O.Option<RowDecision>>, ImportNotFound>
+}
+
+const people: {
+  (id: ImportId): (imports: Imports) => People
+  (imports: Imports, id: ImportId): People
+} = dual(2, (imports: Imports, id: ImportId): People => {
   const params = { id }
   return {
     params,
@@ -141,7 +168,7 @@ const people = (imports: Imports, id: ImportId) => {
     stored: (rows: ReadonlyArray<string>) =>
       Effect.map(imports.get({ params }).pipe(as(dana)), (now) => A.map(rows, (row) => R.get(now.decisions, row)))
   }
-}
+})
 
 const named = (since: ReadonlyArray<DecidedSince>) => A.map(since, ({ rowId, theirs }) => [rowId, theirs] as const)
 
@@ -418,15 +445,17 @@ describe("a row that waited across a match", () => {
 const sackLine = { ...item, sku: "CCC-0001", name: "Jute Sack", unit_cost: "5", "Net cost": "7" }
 /** One whose cost reads 3 under both: no match of the cost changes how it compares. */
 const canvasLine = { ...item, sku: "CCC-0002", name: "Canvas Sack", unit_cost: "3", "Net cost": "3" }
-const sacks = tableOf("sacks.csv", [
-  sackLine,
-  canvasLine,
-  { ...item, sku: "DDD-0001", name: "Burlap Sack", unit_cost: "2" }
-])
-const sackStock = tableOf("sack-stock.csv", [
-  { ...item, sku: "CCC-0001", name: "Jute Sack", unit_cost: "5" },
-  { ...item, sku: "CCC-0002", name: "Canvas Sack", unit_cost: "3" }
-])
+const sacks = tableOf(
+  [sackLine, canvasLine, { ...item, sku: "DDD-0001", name: "Burlap Sack", unit_cost: "2" }],
+  "sacks.csv"
+)
+const sackStock = tableOf(
+  [
+    { ...item, sku: "CCC-0001", name: "Jute Sack", unit_cost: "5" },
+    { ...item, sku: "CCC-0002", name: "Canvas Sack", unit_cost: "3" }
+  ],
+  "sack-stock.csv"
+)
 const mine = { stored: "replace", edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
 /** A Replace with an accept of the cost: a match of the cost takes the accept in any case, the Replace only on row 2. */
 const both = { stored: "replace", accepted: ["unitCost"] } satisfies RowDecisionFlags.Encoded
@@ -774,7 +803,7 @@ describe("a row that waited across a match, and the items since", () => {
       }))
       const lines = [...taken, { ...canvasLine, sku: "EEE-0001" }]
       const stockLines = A.map(lines, (line) => ({ ...line, "Net cost": "" }))
-      const stocked = yield* stage(tableOf("many-stock.csv", stockLines)).pipe(as(marcus))
+      const stocked = yield* stage(tableOf(stockLines, "many-stock.csv")).pipe(as(marcus))
       yield* imports
         .commit({
           params: { id: stocked.id },
@@ -784,7 +813,7 @@ describe("a row that waited across a match, and the items since", () => {
           )
         })
         .pipe(as(marcus))
-      const view = yield* stage(tableOf("many.csv", lines)).pipe(as(marcus))
+      const view = yield* stage(tableOf(lines, "many.csv")).pipe(as(marcus))
       const { danaSaves, marcusSaves, matched, stored } = people(imports, view.id)
       const standing = `row-${lines.length + 1}`
       const last = `row-${takenBackRowsNamed + 2}`
@@ -829,7 +858,7 @@ describe("a row of hers past those a match's entry names by row: the known limit
           ...sackLine,
           sku: `CCC-${Str.padStart(4, "0")(`${index + 1}`)}`
         }))
-        const view = yield* stage(tableOf("many.csv", lines)).pipe(as(marcus))
+        const view = yield* stage(tableOf(lines, "many.csv")).pipe(as(marcus))
         const { danaSaves, marcusSaves, matched, stored } = people(imports, view.id)
         const accept = { accepted: ["unitCost"], edits: { name: "Sack" } } satisfies RowDecisionFlags.Encoded
         const his = `row-${takenBackRowsNamed + 2}`
@@ -1123,8 +1152,8 @@ describe("what a save with rows that waited costs", () => {
         const lines = A.makeBy(rows, (index) => ({ ...sackLine, sku: `CCC-${Str.padStart(4, "0")(`${index + 1}`)}` }))
         const stocking = yield* stage(
           tableOf(
-            "stock.csv",
-            A.map(lines, (line) => ({ ...line, "Net cost": "" }))
+            A.map(lines, (line) => ({ ...line, "Net cost": "" })),
+            "stock.csv"
           )
         ).pipe(as(marcus))
         yield* plain
@@ -1136,7 +1165,7 @@ describe("what a save with rows that waited costs", () => {
             )
           })
           .pipe(as(marcus))
-        const view = yield* stage(tableOf("costed.csv", lines)).pipe(as(marcus))
+        const view = yield* stage(tableOf(lines, "costed.csv")).pipe(as(marcus))
         const ids = A.makeBy(rows, (index) => `row-${index + 2}`)
         const replaced = yield* people(plain, view.id).marcusSaves({
           set: R.fromEntries(A.map(ids, (id) => [id, { stored: "replace" }] as const))

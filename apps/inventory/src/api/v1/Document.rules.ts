@@ -7,7 +7,7 @@
  */
 
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -87,7 +87,10 @@ const operationsOf = (
 const refPrefix = "#/components/schemas/"
 
 /** Every `$ref` to a component schema, anywhere in the document, pointed at the component's new name. */
-const renameRefs = (node: unknown, renamed: Readonly<Record<string, string>>): void => {
+const renameRefs: {
+  (renamed: Readonly<Record<string, string>>): (node: unknown) => void
+  (node: unknown, renamed: Readonly<Record<string, string>>): void
+} = dual(2, (node: unknown, renamed: Readonly<Record<string, string>>): void => {
   if (A.isArray(node)) {
     for (const item of node) renameRefs(item, renamed)
     return
@@ -99,7 +102,7 @@ const renameRefs = (node: unknown, renamed: Readonly<Record<string, string>>): v
     if (R.has(renamed, name)) node["$ref"] = `${refPrefix}${renamed[name]}`
   }
   for (const value of R.values(node)) renameRefs(value, renamed)
-}
+})
 
 /**
  * Component names a reader and a generated client can use. Effect names the wire side of a `Schema.Class` or a
@@ -122,8 +125,12 @@ const DocumentPart = S.suspend((): S.Codec<S.Json> =>
 const sameShape = S.toEquivalence(DocumentPart)
 
 /** A regular expression's first capture, present only when the complete name matches. */
-const nameGroup = (pattern: RegExp, name: string) =>
+const nameGroup: {
+  (pattern: RegExp): (name: string) => O.Option<string>
+  (name: string, pattern: RegExp): O.Option<string>
+} = dual(2, (name: string, pattern: RegExp): O.Option<string> =>
   O.flatMap(O.fromNullOr(pattern.exec(name)), (match) => A.get(match, 1))
+)
 
 /** One pass of naming: true when a component was renamed or folded, so another pass may find more. */
 const nameOnce = (spec: Json): boolean => {
@@ -131,15 +138,15 @@ const nameOnce = (spec: Json): boolean => {
   const renamed: Record<string, string> = {}
   for (const name of R.keys(schemas)) {
     const original = O.filter(
-      nameGroup(/^(.+)_\d+$/, name),
+      nameGroup(name, /^(.+)_\d+$/),
       (original) => R.has(schemas, original) && sameShape(schemas[name], schemas[original])
     )
     if (O.isSome(original)) {
       renamed[name] = original.value
       continue
     }
-    const unsuffixed = O.match(nameGroup(/^(.+)Encoded$/, name), { onNone: () => name, onSome: identity })
-    const plain = O.match(nameGroup(/^_beep_(?:[A-Za-z0-9]+_)+([A-Za-z0-9]+)$/, unsuffixed), {
+    const unsuffixed = O.match(nameGroup(name, /^(.+)Encoded$/), { onNone: () => name, onSome: identity })
+    const plain = O.match(nameGroup(unsuffixed, /^_beep_(?:[A-Za-z0-9]+_)+([A-Za-z0-9]+)$/), {
       onNone: () => unsuffixed,
       onSome: identity
     })

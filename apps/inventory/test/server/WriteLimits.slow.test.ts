@@ -45,6 +45,7 @@ import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -63,7 +64,9 @@ const boundChecked = <A, E, R>(query: Pending<A, E, R>): Pending<A, E, R> =>
     const [text, values] = built.statement.compile()
     const longest = A.reduce(values, 0, (most, value) => Math.max(most, bytesOf(value)))
     return values.length > mostBound || longest > longestBound
-      ? Effect.die(`${values.length} values bound, the longest ${longest} bytes, by: ${text}`)
+      ? Effect.die(
+          Invariant.make({ message: `${values.length} values bound, the longest ${longest} bytes, by: ${text}` })
+        )
       : Effect.void
   })
 
@@ -136,7 +139,10 @@ const sku = (n: number): string => {
   assertTrue(O.isSome(prefix), "expected a prefix for the generated SKU")
   return `${prefix.value}-${Str.padStart(4, "0")(`${n % 10_000}`)}`
 }
-const counted = <A>(n: number, each: (index: number) => A): ReadonlyArray<A> => (n === 0 ? [] : A.makeBy(n, each))
+const counted: {
+  <A>(each: (index: number) => A): (n: number) => ReadonlyArray<A>
+  <A>(n: number, each: (index: number) => A): ReadonlyArray<A>
+} = dual(2, <A>(n: number, each: (index: number) => A): ReadonlyArray<A> => (n === 0 ? [] : A.makeBy(n, each)))
 
 /**
  * A file of 50,000 rows staged as `id` (row 2 is `AAA-0000`), its unit cost matched by hand to "List cost" at

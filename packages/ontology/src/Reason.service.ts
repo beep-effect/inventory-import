@@ -2,7 +2,7 @@
  * Gate 9, the reasoner (report 14 section 6.9; decisions 112, 113 and 121): the pin of the two tools it needs, the
  * runs, and what each run must come to: the thread's five, and one for each hand-written fixture of the party slice
  * with the refusal of decision 34 (PLAN step 13). The machine it runs on is a port, `Machine`, so the checks that come
- * before a run are tested with no Java and no jar: `scripts/reason.ts` gives the real one.
+ * before a run are tested with no Java and no jar: `ReasonMachine.service.ts` gives the real one.
  *
  * Do not break: the gate fails, never skips. No Java of the pinned major version, a jar that cannot be fetched and a
  * jar whose bytes do not hash to the pin each stop it before any run, and a run that does not come to what it must
@@ -156,6 +156,25 @@ export declare namespace JavaNotPinned {
     readonly _tag: "JavaNotPinned"
     readonly major: number
     readonly found: ReadonlyArray<string>
+  }
+}
+
+/**
+ * The gate failed, or stopped, and its lines are already printed: the `reason` command fails with it, and the CLI
+ * prints nothing more and exits with 1.
+ *
+ * @category errors
+ */
+export class GateFailed extends S.TaggedError<GateFailed, { readonly brand: unique symbol }>($I`GateFailed`)(
+  "GateFailed",
+  { gate: S.String.pipe(S.annotateKey({ description: "The gate that failed, as its command is named" })) },
+  $I.annoteError<GateFailed>("GateFailed", { description: "A gate failed and has said why." })
+) {}
+/** `GateFailed` on the wire. */
+export declare namespace GateFailed {
+  export interface Encoded {
+    readonly _tag: "GateFailed"
+    readonly gate: string
   }
 }
 

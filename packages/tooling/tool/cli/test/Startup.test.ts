@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -32,13 +33,19 @@ const script = 'LC_ALL=C; TIMEFORMAT="cpu %3U %3S"; time bun src/bin.main.ts --v
 
 const milliseconds = (seconds: string) => Math.round(Number(seconds) * 1000)
 
+/** What bash printed held no time or no end: the test cannot judge the start, a defect with a tag. */
+class StartUnread extends S.TaggedError<StartUnread, { readonly brand: unique symbol }>()("StartUnread", {
+  message: S.String
+}) {}
+
 const startOnce = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const said = yield* spawner.string(ChildProcess.make("bash", ["-c", script]), { includeStderr: true })
   const cpu = Str.match(/cpu (\d+\.\d+) (\d+\.\d+)/)(said)
   const exit = Str.match(/exit (\d+)/)(said)
   // A start whose time or end cannot be read is not a fast one: the test says what bash printed.
-  if (O.isNone(cpu) || O.isNone(exit)) return yield* Effect.die(`bash did not time the start: ${said}`)
+  if (O.isNone(cpu) || O.isNone(exit))
+    return yield* Effect.die(StartUnread.make({ message: `bash did not time the start: ${said}` }))
   return { code: Number(exit.value[1]), cpuMs: milliseconds(`${cpu.value[1]}`) + milliseconds(`${cpu.value[2]}`) }
 })
 
