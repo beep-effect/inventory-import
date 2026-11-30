@@ -1,0 +1,127 @@
+/**
+ * One real catalog on a manual memory host, with a separate in-process member client for each simulated tab.
+ * Tests choose when the model delivers its recorded events to the draft projection and stream.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import * as InMemory from "@alchemy.run/domain/InMemory"
+
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
+import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
+import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { provideApi } from "@inventory/client/Api"
+import { provideMember } from "@inventory/client/MemberAtoms"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { Member } from "@inventory/kernel/Member"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
+type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
+
+interface ModelWorld {
+  readonly memberAs: (who: Member) => Effect.Effect<MemberClient, never, Scope.Scope>
+  readonly registryAs: (who: Member) => Effect.Effect<AtomRegistry.AtomRegistry, never, Scope.Scope>
+  readonly drain: Effect.Effect<void>
+}
+
+const sessionBy = (who: Member): Context.Service.Shape<typeof Session> =>
+  Session.of((effect) =>
+    Effect.provideService(
+      effect,
+      CurrentActor,
+      Actor.make({ organizationId: who.organizationId, memberId: who.id, role: who.role, agent: O.none() })
+    ).pipe(Effect.annotateLogs("session", "session given by a test, with no sign-in"))
+  )
+
+/** Open one hosted import with the file's rows available to the real review query. */
+export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
+  readonly importId: ImportId
+  readonly table: StagedTable
+  readonly owner: Member
+  readonly members: ReadonlyArray<Member>
+}): Effect.fn.Return<ModelWorld, never, Scope.Scope> {
+  const memory = yield* Effect.clockWith((clock) =>
+    Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
+  )
+  const drafts = yield* Layer.build(draftRowsMemory)
+  yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) => ({
+    ...state,
+    compared: HashMap.set(state.compared, input.importId, {
+      table: input.table,
+      storedItems: [],
+      createdIds: [],
+      suggestions: []
+    })
+  }))
+  const directory = Layer.sync(SessionLookup, () => {
+    const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("ModelWorld.verdictOf")(function* (): Effect.fn.Return<
+      never,
+      NotSignedIn
+    > {
+      return yield* NotSignedIn.make({ reason: "The test client supplies its own session." })
+    })
+    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("ModelWorld.memberNow")(
+      function* (asked): Effect.fn.Return<O.Option<Member>> {
+        return A.findFirst(input.members, (who) => who.id === asked.id && who.organizationId === asked.organizationId)
+      }
+    )
+    return SessionLookup.of({ verdictOf, memberNow })
+  })
+  const model = yield* Layer.build(
+    Catalog.layer(CatalogHandlers).pipe(
+      Layer.provide(memory.layer),
+      Layer.provide(directory),
+      Layer.provide(itemRowsMemory),
+      Layer.provide(Layer.succeedContext(drafts))
+    )
+  )
+  const memberAs: ModelWorld["memberAs"] = (who) =>
+    CatalogMemberApi.clientInProcess.pipe(Effect.provideService(Session, sessionBy(who)), Effect.provideContext(model))
+  const server = yield* CatalogServerApi.clientInProcess.pipe(
+    Effect.provideService(Session, sessionBy(input.owner)),
+    Effect.provideContext(model)
+  )
+  const registryAs: ModelWorld["registryAs"] = Effect.fn("ModelWorld.registryAs")(function* (
+    who: Member
+  ): Effect.fn.Return<AtomRegistry.AtomRegistry, never, Scope.Scope> {
+    const client = yield* memberAs(who)
+    const api = Layer.succeedContext(Context.make(CatalogMemberApi.Client, client))
+    const registry = yield* Layer.build(
+      AtomRegistry.layerOptions({
+        initialValues: [provideApi(api), O.some(who).pipe(Atom.make, provideMember)]
+      })
+    )
+    return Context.get(registry, AtomRegistry.AtomRegistry)
+  })
+  const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf([])).pipe(Effect.orDie)
+  yield* server
+    .StageImport({
+      importId: input.importId,
+      fileName: input.table.fileName,
+      rows: input.table.rows.length,
+      columns
+    })
+    .pipe(Effect.orDie)
+  yield* memory.control.drain
+  return { memberAs, registryAs, drain: memory.control.drain }
+})

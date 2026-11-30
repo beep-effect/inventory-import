@@ -1,10 +1,12 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
@@ -12,6 +14,9 @@ import * as HttpBody from "effect/http/HttpBody"
 import type * as HttpClientError from "effect/http/HttpClientError"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as HttpRouter from "effect/http/HttpRouter"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import * as TestClock from "effect/testing/TestClock"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
@@ -113,7 +118,14 @@ const serving = (settings: Record<string, string>) =>
         settings
       })
       const served = toTracedServe({
-        app,
+        app: Layer.merge(
+          app,
+          HttpRouter.add(
+            "GET",
+            "/api/test/telemetry",
+            Effect.logWarning("The test route answered").pipe(Effect.as(HttpServerResponse.empty({ status: 200 })))
+          )
+        ),
         telemetry: RequestTelemetry.layer.pipe(
           Layer.provide(collector({ production: false })),
           Layer.provide(network),
@@ -172,6 +184,54 @@ it.live("on: every batch names this isolate as one instance, so its counters are
 /** The collector's header, as the site's settings hold it: the standard OTLP variable, its value URL-encoded. */
 const collectorHeader = { OTEL_EXPORTER_OTLP_HEADERS: "authorization=Bearer%20ingest-test" }
 
+it.effect("the Worker exports all three signals with the collector authorization header", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      collectorSeen.reset()
+      const served = yield* serving({ ...testSettings, ...collectorHeader, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+      expect((yield* served.serve(page("/api/test/telemetry", {}))).status).toBe(200)
+      yield* settled(served.pending)
+      expect(A.sort(collectorSeen.sent, Order.String)).toEqual(["/v1/logs", "/v1/metrics", "/v1/traces"])
+      expect(collectorSeen.authorizations).toEqual(A.replicate(O.some("Bearer ingest-test"), 3))
+    })
+  )
+)
+
+it.effect("rate zero suppresses trace export and keeps logs and metrics", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      collectorSeen.reset()
+      const served = yield* serving({
+        ...testSettings,
+        OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
+        TELEMETRY_TRACE_SAMPLING_RATE: "0"
+      })
+      expect((yield* served.serve(page("/api/test/telemetry", {}))).status).toBe(200)
+      yield* settled(served.pending)
+      expect(A.sort(collectorSeen.sent, Order.String)).toEqual(["/v1/logs", "/v1/metrics"])
+    })
+  )
+)
+
+it.effect("a stalled collector leaves the response available and the background flush finishes by its deadline", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      collectorSeen.reset()
+      collectorSeen.answer = () => Effect.never
+      const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+      const answer = yield* served.serve(page("/api/test/telemetry", {}))
+      expect(answer.status).toBe(200)
+      yield* TestClock.adjust("2 seconds")
+      expect(A.sort(collectorSeen.sent, Order.String)).toEqual(["/v1/logs", "/v1/metrics", "/v1/traces"])
+      expect(A.map(served.pending, (fiber) => fiber.pollUnsafe())).toEqual([undefined])
+      yield* TestClock.adjust("2 seconds")
+      expect(
+        A.map(served.pending, (fiber) => O.fromUndefinedOr(fiber.pollUnsafe()).pipe(O.exists(Exit.isSuccess)))
+      ).toEqual([true])
+    })
+  )
+)
+
 it.live(
   "on: the browser's batches are forwarded unchanged with the collector's header, from the app's own pages only, at most 1 MiB, and a stopped collector costs nothing",
   () =>
@@ -215,10 +275,13 @@ it.live(
 const ownBatch = (body: string | ReadableStream<Uint8Array>) =>
   page("/api/otlp/v1/traces", {
     method: "POST",
-    headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", origin: testOrigin },
+    headers: {
+      "content-type": "application/json",
+      "sec-fetch-site": "same-origin",
+      origin: testOrigin
+    },
     body,
-    // A streamed body is sent as it is read (Node's fetch asks for it by name).
-    ...{ duplex: "half" }
+    duplex: "half"
   })
 
 /** The collector's answer with this status, body and headers. */
