@@ -1,7 +1,16 @@
+import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
-import type { Column, ColumnDef, ColumnFilter, RowData, SortingState, Table } from "@tanstack/react-table"
+import type {
+  Column,
+  ColumnDef,
+  ColumnFilter,
+  ColumnPinningPosition,
+  RowData,
+  SortingState,
+  Table
+} from "@tanstack/react-table"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -179,19 +188,25 @@ export function getDefaultFilterOperator(filterVariant: FilterVariant) {
   return operators[0]?.value ?? (filterVariant === "text" ? "iLike" : "eq")
 }
 
-export function getPlainFilterOperator(variant: FilterVariant, isList: boolean): FilterOperator {
+export const getPlainFilterOperator: {
+  (isList: boolean): (variant: FilterVariant) => FilterOperator
+  (variant: FilterVariant, isList: boolean): FilterOperator
+} = dual(2, (variant: FilterVariant, isList: boolean): FilterOperator => {
   if (variant === "select") return "inArray"
   if (isList && (variant === "number" || variant === "date")) {
     return "isBetween"
   }
   return variant === "text" ? "iLike" : "eq"
-}
+})
 
 export function getIsValuelessOperator(operator: FilterOperator) {
   return operator === "isEmpty" || operator === "isNotEmpty"
 }
 
-export function coerceFilterValue(operator: FilterOperator, value: string | string[]) {
+export const coerceFilterValue: {
+  (operator: FilterOperator): (value: string | string[]) => string | string[]
+  (value: string | string[], operator: FilterOperator): string | string[]
+} = dual(2, (value: string | string[], operator: FilterOperator): string | string[] => {
   if (getIsValuelessOperator(operator)) return ""
 
   if (operator === "inArray" || operator === "notInArray") {
@@ -206,7 +221,7 @@ export function coerceFilterValue(operator: FilterOperator, value: string | stri
   if (Array.isArray(value)) return value.find(Str.isNonEmpty) ?? ""
 
   return value
-}
+})
 
 export function getSelectFilterValue(filter: ColumnFilterItem) {
   if (filter.operator === "inArray" || filter.operator === "notInArray") {
@@ -232,34 +247,46 @@ export function getIsPlainFilter(filter: ColumnFilterItem) {
   return filter.operator === getPlainFilterOperator(filter.variant, Array.isArray(filter.value))
 }
 
-export function createPlainFilter<TColumnId extends string>(
-  id: TColumnId,
-  variant: FilterVariant,
-  value: unknown
-): ColumnFilterItem<TColumnId> | null {
-  if (value === undefined || value === null || (P.isString(value) && Str.isEmpty(value))) return null
+export const createPlainFilter: {
+  (
+    variant: FilterVariant,
+    value: unknown
+  ): <TColumnId extends string>(id: TColumnId) => ColumnFilterItem<TColumnId> | null
+  <TColumnId extends string>(id: TColumnId, variant: FilterVariant, value: unknown): ColumnFilterItem<TColumnId> | null
+} = dual(
+  3,
+  <TColumnId extends string>(
+    id: TColumnId,
+    variant: FilterVariant,
+    value: unknown
+  ): ColumnFilterItem<TColumnId> | null => {
+    if (value === undefined || value === null || (P.isString(value) && Str.isEmpty(value))) return null
 
-  if (variant === "boolean" && Array.isArray(value)) {
-    if (value.length !== 1) return null
-    return createPlainFilter(id, variant, value[0])
+    if (variant === "boolean" && Array.isArray(value)) {
+      if (value.length !== 1) return null
+      return createPlainFilter(id, variant, value[0])
+    }
+
+    const operator = getPlainFilterOperator(variant, Array.isArray(value))
+    const filterId = getPlainFilterId(id)
+    const stringify = getFilterValueStringifier(variant)
+
+    if (operator === "inArray" || operator === "isBetween") {
+      const values = normalizeFilterValues((Array.isArray(value) ? value : [value]).map(stringify), variant, operator)
+      if (values.every(Str.isEmpty)) return null
+      return { id, variant, operator, value: values, filterId }
+    }
+
+    if (Array.isArray(value)) return null
+
+    return { id, variant, operator, value: stringify(value), filterId }
   }
+)
 
-  const operator = getPlainFilterOperator(variant, Array.isArray(value))
-  const filterId = getPlainFilterId(id)
-  const stringify = getFilterValueStringifier(variant)
-
-  if (operator === "inArray" || operator === "isBetween") {
-    const values = normalizeFilterValues(variant, operator, (Array.isArray(value) ? value : [value]).map(stringify))
-    if (values.every(Str.isEmpty)) return null
-    return { id, variant, operator, value: values, filterId }
-  }
-
-  if (Array.isArray(value)) return null
-
-  return { id, variant, operator, value: stringify(value), filterId }
-}
-
-export function normalizeColumnFilter(filter: ColumnFilter, variant: FilterVariant): ColumnFilterItem {
+export const normalizeColumnFilter: {
+  (variant: FilterVariant): (filter: ColumnFilter) => ColumnFilterItem
+  (filter: ColumnFilter, variant: FilterVariant): ColumnFilterItem
+} = dual(2, (filter: ColumnFilter, variant: FilterVariant): ColumnFilterItem => {
   const filterId = filter.filterId ?? getPlainFilterId(filter.id)
 
   if (filter.operator) {
@@ -271,7 +298,7 @@ export function normalizeColumnFilter(filter: ColumnFilter, variant: FilterVaria
       variant: filterVariant,
       operator: filter.operator,
       value: Array.isArray(filter.value)
-        ? normalizeFilterValues(filterVariant, filter.operator, filter.value.map(stringify))
+        ? normalizeFilterValues(filter.value.map(stringify), filterVariant, filter.operator)
         : stringify(filter.value),
       filterId
     }
@@ -287,7 +314,7 @@ export function normalizeColumnFilter(filter: ColumnFilter, variant: FilterVaria
     value: variant === "select" ? [] : "",
     filterId
   }
-}
+})
 
 export function getPlainFilterValue(filter: ColumnFilterItem): unknown {
   const { variant, value } = filter
@@ -401,55 +428,82 @@ export function getDateFilterLabel(filter: ColumnFilterItem) {
   return `${start} - ${formatDate(endDate, { month: "short" })}`
 }
 
-export function getRangeFilterBounds(
-  values: [string, string],
-  [min, max]: [number, number] = UNBOUNDED_RANGE
-): [number | undefined, number | undefined] {
-  const [start, end] = values.map((value) => {
-    const number = Number(value)
-    return Str.isEmpty(value.trim()) || Number.isNaN(number) ? undefined : Math.min(Math.max(number, min), max)
-  })
+type RangeFilterOptions = { readonly bounds?: readonly [number, number] | undefined }
 
-  return start !== undefined && end !== undefined && start > end ? [end, start] : [start, end]
-}
+export const getRangeFilterBounds: {
+  (options: RangeFilterOptions): (values: [string, string]) => [number | undefined, number | undefined]
+  (values: [string, string], options: RangeFilterOptions): [number | undefined, number | undefined]
+} = dual(
+  2,
+  (
+    values: [string, string],
+    { bounds: [min, max] = UNBOUNDED_RANGE }: RangeFilterOptions
+  ): [number | undefined, number | undefined] => {
+    const [start, end] = values.map((value) => {
+      const number = Number(value)
+      return Str.isEmpty(value.trim()) || Number.isNaN(number) ? undefined : Math.min(Math.max(number, min), max)
+    })
 
-export function getValidRangeFilterBounds(
-  values: [string, string],
-  [min, max]: [number, number] = UNBOUNDED_RANGE
-): [number | undefined, number | undefined] | null {
-  const [start, end] = values.map((value) => (Str.isEmpty(value.trim()) ? undefined : Number(value)))
-
-  for (const bound of [start, end]) {
-    if (bound === undefined) continue
-    if (Number.isNaN(bound) || bound < min || bound > max) return null
+    return start !== undefined && end !== undefined && start > end ? [end, start] : [start, end]
   }
-  if (start !== undefined && end !== undefined && start > end) return null
+)
 
-  return [start, end]
-}
+export const getValidRangeFilterBounds: {
+  (options: RangeFilterOptions): (values: [string, string]) => [number | undefined, number | undefined] | null
+  (values: [string, string], options: RangeFilterOptions): [number | undefined, number | undefined] | null
+} = dual(
+  2,
+  (
+    values: [string, string],
+    { bounds: [min, max] = UNBOUNDED_RANGE }: RangeFilterOptions
+  ): [number | undefined, number | undefined] | null => {
+    const [start, end] = values.map((value) => (Str.isEmpty(value.trim()) ? undefined : Number(value)))
 
-export function getAriaSort(sorting: SortingState, columnId: string): React.AriaAttributes["aria-sort"] {
+    for (const bound of [start, end]) {
+      if (bound === undefined) continue
+      if (Number.isNaN(bound) || bound < min || bound > max) return null
+    }
+    if (start !== undefined && end !== undefined && start > end) return null
+
+    return [start, end]
+  }
+)
+
+export const getAriaSort: {
+  (columnId: string): (sorting: SortingState) => React.AriaAttributes["aria-sort"]
+  (sorting: SortingState, columnId: string): React.AriaAttributes["aria-sort"]
+} = dual(2, (sorting: SortingState, columnId: string): React.AriaAttributes["aria-sort"] => {
   const sort = sorting[0]
   if (sort?.id !== columnId) return undefined
   return sort.desc ? "descending" : "ascending"
-}
+})
 
 export function getVisibleSelectedRows<TData extends RowData>(table: Table<DataTableFeatures, TData>) {
   return table.getRowModel().rows.filter((row) => row.getIsSelected())
 }
 
-export function getColumnPinningStyle<TData extends RowData>(
-  column: Column<DataTableFeatures, TData>,
-  isPinned = column.getIsPinned()
-): React.CSSProperties {
-  return {
-    insetInlineStart: isPinned === "start" ? `var(${getColumnVar(column.id, "offset")})` : undefined,
-    insetInlineEnd: isPinned === "end" ? `var(${getColumnVar(column.id, "offset")})` : undefined,
-    position: isPinned ? "sticky" : "relative",
-    width: `var(${getColumnVar(column.id, "size")})`,
-    zIndex: isPinned ? 20 : undefined
+type ColumnPinningOptions = { readonly isPinned?: ColumnPinningPosition | undefined }
+
+export const getColumnPinningStyle: {
+  (
+    options: ColumnPinningOptions
+  ): <TData extends RowData>(column: Column<DataTableFeatures, TData>) => React.CSSProperties
+  <TData extends RowData>(column: Column<DataTableFeatures, TData>, options: ColumnPinningOptions): React.CSSProperties
+} = dual(
+  2,
+  <TData extends RowData>(
+    column: Column<DataTableFeatures, TData>,
+    { isPinned = column.getIsPinned() }: ColumnPinningOptions
+  ): React.CSSProperties => {
+    return {
+      insetInlineStart: isPinned === "start" ? `var(${getColumnVar(column.id, "offset")})` : undefined,
+      insetInlineEnd: isPinned === "end" ? `var(${getColumnVar(column.id, "offset")})` : undefined,
+      position: isPinned ? "sticky" : "relative",
+      width: `var(${getColumnVar(column.id, "size")})`,
+      zIndex: isPinned ? 20 : undefined
+    }
   }
-}
+)
 
 export function getColumnSizingStyle<TData extends RowData>(
   table: Table<DataTableFeatures, TData>
@@ -484,7 +538,10 @@ export function getIsEditableTarget(target: EventTarget | null) {
   )
 }
 
-export function getIsTableShortcutTarget(element: Element | null, target: EventTarget | null) {
+export const getIsTableShortcutTarget: {
+  (target: EventTarget | null): (element: Element | null) => boolean
+  (element: Element | null, target: EventTarget | null): boolean
+} = dual(2, (element: Element | null, target: EventTarget | null): boolean => {
   const root = element?.closest(DATA_TABLE_SELECTOR)
   if (!root) return true
 
@@ -492,18 +549,24 @@ export function getIsTableShortcutTarget(element: Element | null, target: EventT
   if (targetRoot) return targetRoot === root
 
   return document.querySelector(DATA_TABLE_SELECTOR) === root
-}
+})
 
-function getColumnVar(columnId: string, property: "size" | "offset") {
+const getColumnVar: {
+  (property: "size" | "offset"): (columnId: string) => string
+  (columnId: string, property: "size" | "offset"): string
+} = dual(2, (columnId: string, property: "size" | "offset"): string => {
   const name = columnId.replace(/[^a-zA-Z0-9-]/g, (char) => `_${char.codePointAt(0)?.toString(16)}_`)
   return `--column-${name}-${property}`
-}
+})
 
 function getValidDate(date: Date) {
   return Number.isNaN(date.getTime()) ? undefined : date
 }
 
-function normalizeFilterValues(variant: FilterVariant, operator: FilterOperator, values: string[]) {
+const normalizeFilterValues: {
+  (variant: FilterVariant, operator: FilterOperator): (values: string[]) => string[]
+  (values: string[], variant: FilterVariant, operator: FilterOperator): string[]
+} = dual(3, (values: string[], variant: FilterVariant, operator: FilterOperator): string[] => {
   if (operator !== "isBetween") return values
 
   if (variant === "date") {
@@ -521,7 +584,7 @@ function normalizeFilterValues(variant: FilterVariant, operator: FilterOperator,
   })
 
   return Str.isNonEmpty(start) && Str.isNonEmpty(end) && Number(start) > Number(end) ? [end, start] : [start, end]
-}
+})
 
 function getFilterValueStringifier(variant: FilterVariant) {
   return variant === "date" ? stringifyFilterDate : stringifyFilterValue

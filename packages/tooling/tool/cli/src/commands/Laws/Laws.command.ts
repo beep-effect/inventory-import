@@ -62,6 +62,8 @@ import {
   dualGeneratorsSentence,
   dualPlain,
   dualPlainSentence,
+  fnGenSentence,
+  fnGens,
   fnReturnSentence,
   fnReturns,
   opaqueStructs,
@@ -400,10 +402,16 @@ export const serviceShapeCommand = Command.make("service-shape", {}, () =>
   Effect.flatMap(serviceShapes, emit(serviceShapeSentence))
 ).pipe(Command.withDescription("Every service's shape is a named XShape interface and its layers name each member"))
 
-/** `laws fn-return`: every Effect.fn generator states its return type (R2). */
+/** `laws fn-return`: every generator is an Effect.fn and states its return type (R2). */
 export const fnReturnCommand = Command.make("fn-return", {}, () =>
-  Effect.flatMap(fnReturns, emit(fnReturnSentence))
-).pipe(Command.withDescription("Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>"))
+  Effect.flatMap(Effect.all([fnReturns, fnGens], { concurrency: 1 }), ([typed, wrapped]) =>
+    emit((line: Line) => line)([...A.map(typed, fnReturnSentence), ...A.map(wrapped, fnGenSentence)])
+  )
+).pipe(
+  Command.withDescription(
+    "Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>, and no function returns Effect.gen"
+  )
+)
 
 /** `laws schema-types`: every exported schema exports its types under its own name (R4, R5). */
 export const schemaTypesCommand = Command.make("schema-types", {}, () =>
