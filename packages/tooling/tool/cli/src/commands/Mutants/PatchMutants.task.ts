@@ -142,7 +142,7 @@ const ran = Effect.fn("PatchMutants.ran")(function* (
       config: O.some(repo.join(repo.root, patchesPackage, "vitest.config.ts"))
     })
   )
-  return answer._tag === "Stopped" ? O.none() : O.flatMap(answer.report, resultOf)
+  return Vitest.Answer.guards.Stopped(answer) ? O.none() : O.flatMap(answer.report, resultOf)
 })
 
 /** Says one finding as it is known. */

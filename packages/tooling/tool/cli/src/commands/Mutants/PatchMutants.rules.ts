@@ -11,13 +11,9 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { VitestReport } from "./Mutants.schema.ts"
-import type { PatchMutantsFinding } from "./PatchMutants.schema.ts"
-import { PatchRunResult } from "./PatchMutants.schema.ts"
+import { PatchMutantsFinding, PatchRunResult } from "./PatchMutants.schema.ts"
 
-/** Where a patch's mutants file sits, from `packages/patches`: beside its test, two folders under `test`. */
-export const patchMutantsDepth = 2
-
-/** The name of a patch's mutants file. */
+/** The name of a patch's mutants file, beside its test, one folder under `test`. */
 export const patchMutantsName = "mutants.json"
 
 /** Where the copies go, from `packages/patches` (git ignores it). */
@@ -72,34 +68,24 @@ const pythonResult = (result: O.Option<PatchRunResult>): string =>
 /**
  * The line a finding prints, on standard output, as the script printed it.
  *
- * @example patchMutantsLine({ _tag: "Summary", held: 3, total: 3 }) // "mutants OK  3 of 3 held by the patch's test"
+ * @example patchMutantsLine(PatchMutantsFinding.cases.Summary.make({ held: 3, total: 3 })) // "mutants OK  3 of 3 held by the patch's test"
  */
-export const patchMutantsLine = (finding: PatchMutantsFinding): string => {
-  switch (finding._tag) {
-    case "Listed":
-      return `${Str.padEnd(28)(finding.key)} ${finding.folder}  ${finding.why}`
-    case "Unknown":
-      return `mutants: no mutant named ${A.join(finding.keys, ", ")}`
-    case "NoMutants":
-      return "mutants OK  no patch has mutants"
-    case "BaselineFailed":
-      return `mutants: ${finding.folder} does not pass in an unchanged copy (${pythonResult(finding.result)}): nothing can be said of its mutants`
-    case "BaselinePassed":
-      return `baseline  ${finding.folder}: ${finding.passed} tests pass in an unchanged copy`
-    case "NotApplied":
-      return `NOT APPLIED   ${finding.key}: its old text is in ${finding.file} ${finding.times} times, not once`
-    case "NotCode":
-      return `NOT CODE      ${finding.key}: ${finding.file} no longer parses`
-    case "NoResult":
-      return `NO RESULT     ${finding.key}`
-    case "LetThrough":
-      return `LET THROUGH   ${finding.key}: ${finding.why}`
-    case "Held":
-      return `held          ${finding.key}: ${finding.failed} of ${finding.total} tests fail`
-    case "Summary":
-      return `mutants ${finding.held === finding.total ? "OK " : "failed:"} ${finding.held} of ${finding.total} held by the patch's test`
-  }
-}
+export const patchMutantsLine: (finding: PatchMutantsFinding) => string = PatchMutantsFinding.match({
+  Listed: (finding) => `${Str.padEnd(28)(finding.key)} ${finding.folder}  ${finding.why}`,
+  Unknown: (finding) => `mutants: no mutant named ${A.join(finding.keys, ", ")}`,
+  NoMutants: () => "mutants OK  no patch has mutants",
+  BaselineFailed: (finding) =>
+    `mutants: ${finding.folder} does not pass in an unchanged copy (${pythonResult(finding.result)}): nothing can be said of its mutants`,
+  BaselinePassed: (finding) => `baseline  ${finding.folder}: ${finding.passed} tests pass in an unchanged copy`,
+  NotApplied: (finding) =>
+    `NOT APPLIED   ${finding.key}: its old text is in ${finding.file} ${finding.times} times, not once`,
+  NotCode: (finding) => `NOT CODE      ${finding.key}: ${finding.file} no longer parses`,
+  NoResult: (finding) => `NO RESULT     ${finding.key}`,
+  LetThrough: (finding) => `LET THROUGH   ${finding.key}: ${finding.why}`,
+  Held: (finding) => `held          ${finding.key}: ${finding.failed} of ${finding.total} tests fail`,
+  Summary: (finding) =>
+    `mutants ${finding.held === finding.total ? "OK " : "failed:"} ${finding.held} of ${finding.total} held by the patch's test`
+})
 
 /**
  * Whether the unchanged copy passes, so its mutants can be judged: nothing failed and something passed.

@@ -27,7 +27,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { mutantsCommand } from "../src/commands/Mutants/Mutants.command.ts"
 import { TestCase, TestFile, VitestReport } from "../src/commands/Mutants/Mutants.schema.ts"
 import { patchMutantsLine, resultOf, timesIn } from "../src/commands/Mutants/PatchMutants.rules.ts"
-import { PatchRunResult } from "../src/commands/Mutants/PatchMutants.schema.ts"
+import { PatchMutantsFinding, PatchRunResult } from "../src/commands/Mutants/PatchMutants.schema.ts"
 import type { VitestAnswer, VitestShape } from "../src/commands/Mutants/Vitest.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { inTree, json } from "./support/tree.ts"
@@ -170,15 +170,12 @@ describe("mutants patches, its rules", () => {
   })
 
   it("prints a missing result as Python printed None", () => {
-    expect(patchMutantsLine({ _tag: "BaselineFailed", folder: "f", result: O.none() })).toBe(
+    const failed = PatchMutantsFinding.cases.BaselineFailed
+    expect(patchMutantsLine(failed.make({ folder: "f", result: O.none() }))).toBe(
       "mutants: f does not pass in an unchanged copy (None): nothing can be said of its mutants"
     )
     expect(
-      patchMutantsLine({
-        _tag: "BaselineFailed",
-        folder: "f",
-        result: O.some(PatchRunResult.make({ failed: 0, passed: 0 }))
-      })
+      patchMutantsLine(failed.make({ folder: "f", result: O.some(PatchRunResult.make({ failed: 0, passed: 0 })) }))
     ).toBe("mutants: f does not pass in an unchanged copy ((0, 0)): nothing can be said of its mutants")
   })
 })
