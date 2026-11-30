@@ -248,21 +248,11 @@ const at: {
     line: number,
     rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7",
     what: string
-  ): (file: string) => typeof OntologyTermsFinding.cases.At.Type
-  (
-    file: string,
-    line: number,
-    rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7",
-    what: string
-  ): typeof OntologyTermsFinding.cases.At.Type
+  ): (file: string) => OntologyTermsFinding.At
+  (file: string, line: number, rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7", what: string): OntologyTermsFinding.At
 } = dual(
   4,
-  (
-    file: string,
-    line: number,
-    rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7",
-    what: string
-  ): typeof OntologyTermsFinding.cases.At.Type =>
+  (file: string, line: number, rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7", what: string): OntologyTermsFinding.At =>
     OntologyTermsFinding.cases.At.make({ place: `${file}:${line}`, rule, what })
 )
 
