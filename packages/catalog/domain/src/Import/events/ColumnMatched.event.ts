@@ -22,7 +22,13 @@ import { Columns } from "../values/Columns.value.ts"
  */
 export class Event extends Domain.Event(
   "ColumnMatched",
-  { change: Change, matching: S.Int, columns: Columns, by: S.String },
+  {
+    change: Change,
+    matching: S.Int,
+    columns: Columns,
+    by: S.String,
+    byName: S.optional(S.String).annotateKey({ description: "The matcher’s display name at the press" })
+  },
   { description: "A column was matched to a field: every field's column after it" }
 ) {}
 
