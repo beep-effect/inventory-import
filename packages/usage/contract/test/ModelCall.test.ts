@@ -6,23 +6,18 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 
 describe("ModelCallPurpose", () => {
-  it.prop(
-    "generates only valid values",
-    [Arbitrary.schema(ModelCallPurpose)],
-    ([value]) => {
-      expect(S.is(ModelCallPurpose)(value)).toBe(true)
-    },
-    { arbitrary: { runs: 50 } }
-  )
+  it("generates only valid values", () => {
+    new TestSchema.Asserts(ModelCallPurpose).arbitrary().verifyGeneration({ runs: 50 })
+  })
 
   it("is the three purposes, and nothing else", () => {
     expect(A.sort(ModelCallPurpose.literals, Order.String)).toEqual(["check", "suggest", "view"])

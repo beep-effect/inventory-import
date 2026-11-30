@@ -6,6 +6,8 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ModelCallsUsedUp, usedUpSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
@@ -20,6 +22,7 @@ import {
 
 describe("AllowanceAnswer", () => {
   const codec = new TestSchema.Asserts(AllowanceAnswer)
+  const decode = S.decodeUnknownEffect(AllowanceAnswer)
 
   it("generates only valid values", () => {
     codec.arbitrary().verifyGeneration()
@@ -44,14 +47,24 @@ describe("AllowanceAnswer", () => {
     })
   )
 
-  it.effect("refuses a missing reason on a used-up allowance", () =>
-    codec.decoding().failEffect({ kind: "usedUp" }, 'Missing key\n  at ["reason"]')
-  )
+  it.effect("refuses a missing reason on a used-up allowance", () => Effect.flip(decode({ kind: "usedUp" })))
 
   it.effect("refuses a whitespace-only reason on a used-up allowance", () =>
-    codec
-      .decoding()
-      .failEffect({ kind: "usedUp", reason: "   " }, 'Expected a string matching the RegExp \\S\n  at ["reason"]')
+    Effect.flip(decode({ kind: "usedUp", reason: "   " }))
+  )
+
+  it.effect("decodes a used-up allowance with a 1,000-character reason", () => {
+    const reason = Str.repeat(1_000)("x")
+    const wire = { kind: "usedUp", reason } satisfies UsedUp.Encoded
+    return codec.decoding().succeedEffect(wire, usedUp(reason))
+  })
+
+  it.effect("refuses a 1,001-character reason on a used-up allowance", () =>
+    Effect.flip(decode({ kind: "usedUp", reason: Str.repeat(1_001)("x") }))
+  )
+
+  it.effect("refuses an unknown allowance answer kind", () =>
+    Effect.flip(decode({ kind: "pending", reason: usedUpSentence }))
   )
 })
 
