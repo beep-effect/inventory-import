@@ -20,7 +20,12 @@ import { SavedDecisions } from "./SavedDecisions.value.ts"
 export const clearsNoRowItSets = S.makeFilter(
   (delta: { readonly set: SavedDecisions; readonly clear: ReadonlyArray<string> }) =>
     A.every(delta.clear, (row) => !R.has(delta.set, row)),
-  { expected: "no row both in `set` and in `clear`" }
+  {
+    identifier: "ClearsNoRowItSets",
+    title: "Disjoint set and clear rows",
+    description: "A row can be set or cleared, but cannot be in both sets.",
+    expected: "no row both in `set` and in `clear`"
+  }
 )
 
 /**

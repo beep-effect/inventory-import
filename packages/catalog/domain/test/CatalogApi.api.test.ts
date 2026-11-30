@@ -28,6 +28,8 @@ import type * as Api from "@alchemy.run/domain/Api"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
+import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import {
   ImportNotFound,
@@ -44,8 +46,6 @@ import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 
-import type { Session } from "../src/Actor/Session.middleware.ts"
-import { CatalogApi } from "../src/Catalog.api.ts"
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"

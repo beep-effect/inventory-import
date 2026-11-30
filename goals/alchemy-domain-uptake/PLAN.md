@@ -110,7 +110,8 @@ His answers of 2026-11-29 (the exploration's DECISIONS, "Move 3 opens"):
 
 - **Which goal goes first**: the uptake builds catalog-04, catalog-11 and web-16 now. catalog-02, catalog-14, web-17, web-22 and the `reply` on the four act commands wait for module-kinds' steps 13, 14, 16 and 7. Step 9 goes before the move touches the two apps (layer 2), and step 18 lands between layers.
 - **Confirm, Take back and Remove** stay three `/api/v1` endpoints whose handlers read D1 and send through the server Api.
-- **Decision 56**: a workflow on the Worker that has D1 sweeps unused plans. How long a plan is kept is asked at catalog-25.
+- **Decision 56 and catalog-25**: a workflow on the Worker that has D1 sweeps plans that no accepted confirm references once they are 24 hours old. A fresh press after the sweep plans from the saved review and current catalog. The sweep needs a durable check for acceptance before it can delete a plan. [Retention decision](../../explorations/alchemy-domain/decisions/2026-11-29-unused-confirm-plans-are-kept-for-24-hours.md)
+- **catalog-25, storage**: migration `0012_confirm_plans.sql` and `ConfirmPlanStoreD1` keep each organization's first plan for a command id, with its first staging time and ordered pieces bounded in bytes. The same cases run on memory and local D1 for an empty plan, a plan over 2 MB, concurrent attempts, and tenant isolation. The sweep and its Worker wiring wait for catalog-23's acceptance record.
 - **`bun run dev`** starts both Workers under `alchemy dev` from move 3, its state in a passphrase-encrypted local file (Benjamin, 2026-11-29, after the trial of 2026-11-26: in memory nothing survives a restart; in the encrypted file the items and sessions do, and the local sign-in secret stays in plain text in the git-ignored `.alchemy/` folder, as `.dev.vars` holds it today). The dev stack declares port 5173 and what `.dev.vars` gives today (the model key, `AI_ENABLED=false`, the telemetry address); `scripts/migrate-local.mjs` goes. Where the passphrase lives is proposed when this is built.
 
 | Layer | Items | Status |
@@ -120,7 +121,7 @@ His answers of 2026-11-29 (the exploration's DECISIONS, "Move 3 opens"):
 | 0, after module-kinds 13, 14 and 16 | catalog-02, catalog-14, catalog-06's `reply` | done [notes](history/2026-11-29-status-notes.md) |
 | 1: the read side and the reactions, in memory | catalog-07, 08, 09, 10, 12, 13, 15, 18, 22, 23, 28, 29, access-05, host-15, host-23, tests-17, tests-18, web-18 | doing [notes](history/2026-11-29-status-notes.md) |
 | 2: D1 behind the ports, and the handlers | host-16, catalog-05, 16, 17, 19, 20, 21, 24, 25, host-18, host-21, host-22, tests-19, 22, 23, 24, 25 | todo [notes](history/2026-11-29-status-notes.md) |
-| 3: hosted, under `alchemy dev` | host-14, host-17, host-20, tests-20 | todo |
+| 3: hosted, under `alchemy dev` | host-14, host-17, host-20, tests-20 | doing |
 | 4: the screens | web-09 to 15, web-19, 20, 21, 23 to 28, catalog-03, tests-26 | todo |
 | 5: what leaves once nothing calls it | catalog-06 (the endpoint), catalog-30, host-19, tests-15, tests-16 | todo |
 | 6: his stage | tests-21 | todo [notes](history/2026-11-29-status-notes.md) |
@@ -188,6 +189,14 @@ His answers of the third round, the same day: the refusals' words are today's wh
 - **host-14**, first part `done`: the address split. A model's address is `/api/model/<model>/member` (his answer of 2026-11-29, "All four as named"), and usage's moved under it: the site's Worker forwards `/api/model/usage/member` and a live read's `/api/model/usage/member/<member id>` (`apps/inventory/src/server/Model.route.ts`, the cross-site rule still judged first), the web's client sends there (`apps/inventory/src/web/lib/Models.runtime.ts`), and the model's Worker answers `/usage/member` and `/usage/server` (`apps/model/src/Model.route.ts`). The models hosted are one closed list, `HostedModel` (`apps/model/src/HostedModel.schema.ts`, today `usage`), and the Worker's table of Apis is typed by it (`modelsWorker`, `apps/model/src/Models.host.ts`), so the catalog joins as one entry. A name not on the list, and the old `/api/model/member`, are not found, as any unknown path is: no deploy was kept, so only a page not reloaded since knows the old address. Tests: `apps/model/test/ModelWorker.test.ts` (usage's two addresses; twelve paths that name no hosted Api, the old ones included, are a 404; each hosted model's member Api lists none of its server's commands) and `apps/inventory/test/server/ModelRoute.test.ts` (an unknown model and the old address are not found and reach nothing; another site is refused before the name is read). Left: Catalog hosted in the model's Worker once DraftStore's and ItemRowStore's D1 adapters are on main.
 
 Open questions of the move, each asked when its layer opens (research 09, section 3): Q11, Q12 and Q13 answered 2026-11-29 (the exploration's DECISIONS, "sixth round": Redo the same rule from the server, a seed that sends `CreateItem`, `accepted` and `reverted` left unsorted); open: what a browser kept before the move (Q14), `EffectUI` (Q15), a runner that reaches a preview (Q16), sealing a group's rows (Q17). Layer 1 needs his word on which goal goes first for each of its items that edits a file module-kinds moves (catalog-08, 09, 28 and access-05 meet steps 11 and 16).
+
+**host-14, Catalog hosting.** `apps/model/src/Catalog.host.ts` builds `Catalog.layer(CatalogHandlers)` on the shared
+platform, with `ImportStatus` folded by import on first read and D1 adapters for `DraftRows` and `ItemRows`.
+`Models.host.ts` builds Usage and Catalog in separate Effect contexts because each Api resolves the same
+`Model.Internals` key. The site forwards the Catalog member Api at `/api/model/catalog/member` after the
+cross-site check. The server Api remains on the model Worker's private binding. Tests cover the two addresses,
+the server-only command boundary, and a stage and read through the local Durable Objects stack. The upload
+handler and screens switch to Catalog in their own items. Preview timing still waits for a stage Benjamin deploys.
 
 ## What Benjamin does by hand
 

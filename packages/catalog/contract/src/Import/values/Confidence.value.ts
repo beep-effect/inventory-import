@@ -4,10 +4,10 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** How sure a proposal's source is, in a word. Code sets it from the file's own rows. */
-export const Confidence = S.Literals(["high", "medium", "low"]).annotate({
+export const Confidence = LiteralKit(["high", "medium", "low"]).annotate({
   description: "How sure a proposal's source is, in a word"
 })
 /** The decoded value of `Confidence`: how sure a proposal's source is, in a word. */

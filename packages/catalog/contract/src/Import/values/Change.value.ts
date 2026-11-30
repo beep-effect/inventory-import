@@ -7,10 +7,12 @@
 
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { Field } from "../../values/Field.value.ts"
 import { ChangeSource } from "./ChangeSource.value.ts"
@@ -56,7 +58,7 @@ class AcceptedProposal extends S.Opaque<AcceptedProposal, { readonly brand: uniq
   S.Struct({
     how: S.tag("acceptedProposal"),
     ...changed,
-    source: LiteralKit(["rule", "model"]).pipe(
+    source: ChangeSource.pick(["rule", "model"]).pipe(
       S.annotateKey({ description: "Who proposed it: a rule, or a model's suggestion" })
     ),
     basis: proposalBasis,
@@ -76,13 +78,30 @@ class TypedValue extends S.Opaque<TypedValue, { readonly brand: unique symbol }>
  * or the person typed it. Only a value that came from a proposal has a basis and a confidence; `changeSource` and
  * `changeDecidedBy` answer who was behind it in each case.
  */
-export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, AcceptedProposal, TypedValue)).pipe(
-  S.annotate({
+export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, AcceptedProposal, TypedValue))
+  .annotate({
     identifier: "Change",
     description: "One value that differs from the file, and how it came to stand"
-  }),
-  S.toTaggedUnion("how")
-)
+  })
+  .pipe(
+    S.toTaggedUnion("how"),
+    withStatics((Cases) => {
+      type Cases = typeof Cases.Type
+      return {
+        changeSource: (change: Cases): ChangeSource =>
+          Cases.match(change, {
+            appliedByRule: (): ChangeSource => "rule",
+            acceptedProposal: (accepted): ChangeSource => accepted.source,
+            typed: (): ChangeSource => "person"
+          }),
+        changeDecidedBy: (change: Cases): "rule" | "person" => (Cases.guards.appliedByRule(change) ? "rule" : "person"),
+        changeBasis: (change: Cases): O.Option<string> =>
+          Cases.guards.typed(change) ? O.none() : O.some(change.basis),
+        changeConfidence: (change: Cases): O.Option<Confidence> =>
+          Cases.guards.typed(change) ? O.none() : change.confidence
+      }
+    })
+  )
 /** The decoded value of `Change`: one value that differs from the file, and how it came to stand. */
 export type Change = typeof Change.Type
 /** `Change` on the wire. */
@@ -109,24 +128,16 @@ export declare namespace Change {
 }
 
 /** Where the new value came from: a rule, a model's suggestion, or the person. */
-export const changeSource = (change: Change): ChangeSource =>
-  Change.match(change, {
-    appliedByRule: (): ChangeSource => "rule",
-    acceptedProposal: (accepted): ChangeSource => accepted.source,
-    typed: (): ChangeSource => "person"
-  })
+export const changeSource = Change.changeSource
 
 /** Who put the value in force: the rule that applied it, or the person who accepted or typed it. */
-export const changeDecidedBy = (change: Change): "rule" | "person" =>
-  Change.guards.appliedByRule(change) ? "rule" : "person"
+export const changeDecidedBy = Change.changeDecidedBy
 
 /** What a proposal rested on; none for a value the person typed. */
-export const changeBasis = (change: Change): O.Option<string> =>
-  Change.guards.typed(change) ? O.none() : O.some(change.basis)
+export const changeBasis = Change.changeBasis
 
 /** How sure a proposal's source was; none for a value the person typed. */
-export const changeConfidence = (change: Change): O.Option<Confidence> =>
-  Change.guards.typed(change) ? O.none() : change.confidence
+export const changeConfidence = Change.changeConfidence
 
 /** The words `importChange.how` has always held for each case, and the activity view shows where there is no basis. */
 export const changeHowWords = {
@@ -152,6 +163,8 @@ export type StoredChange = {
  */
 const unrecordedBasis = ""
 
+const changeHowFromWords = R.mapEntries(changeHowWords, (words, how) => [words, how])
+
 /** The change the stored columns say. */
 export const changeFromStored = (stored: StoredChange): Change => {
   const core = { field: stored.field, from: stored.from, to: stored.to }
@@ -159,11 +172,12 @@ export const changeFromStored = (stored: StoredChange): Change => {
     basis: O.match(stored.basis, { onNone: () => unrecordedBasis, onSome: identity }),
     confidence: stored.confidence
   }
-  return stored.how === "typed or chose a value"
-    ? TypedValue.make(core)
-    : stored.how === "applied by a rule"
-      ? AppliedByRule.make({ ...core, ...said })
-      : AcceptedProposal.make({ ...core, source: stored.source === "model" ? "model" : "rule", ...said })
+  return ChangeHow.match(changeHowFromWords[stored.how], {
+    typed: () => TypedValue.make(core),
+    appliedByRule: () => AppliedByRule.make({ ...core, ...said }),
+    acceptedProposal: () =>
+      AcceptedProposal.make({ ...core, source: stored.source === "model" ? "model" : "rule", ...said })
+  })
 }
 
 /** A change as `importChange`'s columns: the inverse of `changeFromStored`, with who put it in force. */

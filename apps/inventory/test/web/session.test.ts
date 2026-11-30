@@ -928,25 +928,42 @@ interface BrowserWithModel {
 const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<BrowserWithModel, never, Scope.Scope> {
   const page = openPage({ ...pageStart() })
   vi.resetModules()
-  const [root, member, session, models, modelApp, lookups, errors, members, ids, memberApi, access, Domain, Headers] =
-    yield* Effect.all(
-      [
-        Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
-        Effect.promise(() => import("@inventory/client/MemberAtoms")),
-        Effect.promise(() => import("@inventory/access-web/Session")),
-        Effect.promise(() => import("../../src/web/lib/Models.runtime.ts")),
-        Effect.promise(() => import("@inventory/model-app/Models")),
-        Effect.promise(() => import("@inventory/kernel/SessionLookup")),
-        Effect.promise(() => import("@inventory/kernel/AccessError")),
-        Effect.promise(() => import("@inventory/kernel/Member")),
-        Effect.promise(() => import("@inventory/kernel/Ids")),
-        Effect.promise(() => import("@inventory/usage-domain/UsageMember.api")),
-        Effect.promise(() => import("@inventory/access-contract/Access.contract")),
-        Effect.promise(() => import("@alchemy.run/domain")),
-        Effect.promise(() => import("effect/http/Headers"))
-      ],
-      { concurrency: "unbounded" }
-    )
+  const [
+    root,
+    member,
+    session,
+    models,
+    modelApp,
+    lookups,
+    errors,
+    members,
+    ids,
+    memberApi,
+    access,
+    Domain,
+    Headers,
+    draftTwin,
+    itemTwin
+  ] = yield* Effect.all(
+    [
+      Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
+      Effect.promise(() => import("@inventory/client/MemberAtoms")),
+      Effect.promise(() => import("@inventory/access-web/Session")),
+      Effect.promise(() => import("../../src/web/lib/Models.runtime.ts")),
+      Effect.promise(() => import("@inventory/model-app/Models")),
+      Effect.promise(() => import("@inventory/kernel/SessionLookup")),
+      Effect.promise(() => import("@inventory/kernel/AccessError")),
+      Effect.promise(() => import("@inventory/kernel/Member")),
+      Effect.promise(() => import("@inventory/kernel/Ids")),
+      Effect.promise(() => import("@inventory/usage-domain/UsageMember.api")),
+      Effect.promise(() => import("@inventory/access-contract/Access.contract")),
+      Effect.promise(() => import("@alchemy.run/domain")),
+      Effect.promise(() => import("effect/http/Headers")),
+      Effect.promise(() => import("@inventory/catalog-domain/Draft/DraftStore.memory")),
+      Effect.promise(() => import("@inventory/catalog-domain/Item/ItemRowStore.memory"))
+    ],
+    { concurrency: "unbounded" }
+  )
   const server = { cookie: "mem_dana/org_prairie", named: A.empty<string>(), readAs: A.empty<string>() }
   /** Who signs in on this browser, each by the cookie that is theirs ("mem_dana/org_prairie"). */
   const personOf = (id: string) =>
@@ -982,12 +999,17 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
       return yield* Effect.succeed(memberOfCookie(`${asked.id}/${asked.organizationId}`))
     })
   })
-  const hosted = yield* Layer.build(
-    modelApp.modelsOn({ platform: Domain.InMemory, sessions: Layer.succeed(lookups.SessionLookup, lookup) })
+  const built = yield* Layer.build(
+    modelApp.modelsOn({
+      platform: Domain.InMemory,
+      sessions: Layer.succeed(lookups.SessionLookup, lookup),
+      catalogStores: Layer.merge(draftTwin.draftRowsMemory, itemTwin.itemRowsMemory)
+    })
   )
+  const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)
   const layer = models
     .usageClientOver(Domain.protocolInProcess(memberApi.UsageMemberApi))
-    .pipe(Layer.provide(Layer.succeedContext(hosted)))
+    .pipe(Layer.provide(Layer.succeedContext(hosted.usage)))
   const count = models.usageAtoms.query((usage) => usage.AllowanceToday.get("org_prairie"), {
     keep: "unwatched",
     reactivityKeys: O.none()
