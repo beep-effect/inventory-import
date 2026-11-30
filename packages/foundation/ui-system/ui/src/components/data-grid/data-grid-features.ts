@@ -4,14 +4,15 @@
  * is handed, are a `HashSet` and a `HashMap`. Each set of one cell's listeners is marked by reference
  * (`Eq.byReferenceUnsafe`) where it is made, as it is itself a member of the set of those to notify, and Effect's sets
  * compare an unmarked object by its fields. The cell values a search reads are remembered by identity, a primitive in a
- * `MutableHashMap` and an object in a `WeakMap`, as upstream's `Map` did. `settle` and `Result` stand for upstream's
+ * `MutableHashMap` and an object in a `WeakMap`, as upstream's `Map` did. Effects and `Result` stand for upstream's
  * `try` statements, as marked below.
  *
  * @packageDocumentation
  */
 
-// Local change: `Result`, for the same.
+// Local change: `Effect` and `Result` carry grid actions' outcomes.
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -103,13 +104,14 @@ import {
   parsePastedCellValue,
   parseTsv,
   serializeCellValue,
-  // Local change: `settle`, for the `try` statements upstream has here (none in this repository).
+  // Local change: adapt row callbacks to Effect at the grid boundary.
   settle,
   stringifyUnknown,
   swapItems
 } from "@inventory/ui/components/data-grid/data-grid-utils"
 
-export type GridActionResult = Promise<void>
+// Local change: compose table actions as Effects and run them at the event boundary.
+export type GridActionResult = Effect.Effect<void>
 
 type DataGridInstance = Table<DataGridFeatures, RowData>
 type DataGridColumnInstance = Column<DataGridFeatures, RowData>
@@ -179,13 +181,15 @@ interface TableOptions_DataGridData<TData extends RowData> {
   readOnly?: boolean
   onDataChange?: (data: TData[], details: DataChangeDetails<TData>) => void
   batchUpdateDelay?: number
-  createRow?: (details: CreateRowDetails) => TData | null | Promise<TData | null>
+  // Local change: row creation may finish inline or return an Effect.
+  createRow?: (details: CreateRowDetails) => TData | null | Effect.Effect<TData | null, string>
   enableRowDeletion?: boolean
   enableUndoRedo?: boolean
   maxHistory?: number
   onUndoRedoChange?: OnChangeFn<UndoRedoState>
-  uploadFiles?: (params: { files: File[]; rowId: string; columnId: string }) => Promise<FileCellData[]>
-  deleteFiles?: (params: { fileIds: string[]; rowId: string; columnId: string }) => void | Promise<void>
+  // Local change: file actions return Effects with failures the cell may display.
+  uploadFiles?: (params: { files: File[]; rowId: string; columnId: string }) => Effect.Effect<FileCellData[], string>
+  deleteFiles?: (params: { fileIds: string[]; rowId: string; columnId: string }) => void | Effect.Effect<void, string>
 }
 
 interface Table_DataGridData<TData extends RowData> {
@@ -1752,7 +1756,8 @@ const DEFAULT_PASTE_DIALOG: PasteDialogState = {
   rowsNeeded: 0,
   clipboardText: ""
 }
-const ROWS_ADD_POLL_INTERVAL_MS = 100
+// Local change: the row-count poll uses the Effect clock.
+const ROWS_ADD_POLL_INTERVAL = "100 millis"
 const ROWS_ADD_POLL_ATTEMPTS = 50
 
 const dataGridClipboardFeature: TableFeature = {
@@ -1809,20 +1814,24 @@ const dataGridClipboardFeature: TableFeature = {
   }
 }
 
+// Local change: write to the clipboard inside the event and keep the existing copy/cut notices.
 const writeSelectedCells: {
   (isCut: boolean): (table: DataGridInstance) => GridActionResult
   (table: DataGridInstance, isCut: boolean): GridActionResult
-} = dual(2, async (table: DataGridInstance, isCut: boolean): GridActionResult => {
-  const notify = table.options.onClipboardNotice
-  if (isCut && table.options.readOnly) return
+} = dual(
+  2,
+  Effect.fnUntraced(
+    function* (table: DataGridInstance, isCut: boolean): Effect.fn.Return<void, string> {
+      const notify = table.options.onClipboardNotice
+      if (isCut && table.options.readOnly) return
 
-  const serialized = serializeSelectedCells(table, isCut)
-  if (!serialized) return
+      const serialized = serializeSelectedCells(table, isCut)
+      if (!serialized) return
 
-  // Local change: `settle` where upstream has a `try` statement; a refused copy says why, as upstream's did.
-  const outcome = await settle(
-    async () => {
-      await navigator.clipboard.writeText(serialized.text)
+      yield* Effect.tryPromise({
+        try: () => navigator.clipboard.writeText(serialized.text),
+        catch: (error) => (P.isError(error) ? error.message : `Failed to ${isCut ? "cut" : "copy"} to clipboard`)
+      })
       if (isCut) table.setCutCellGrid(serialized.cellGrid)
       else if (A.isReadonlyArrayNonEmpty(table.atoms.cutCellGrid.get())) table.resetCutCellGrid(true)
       notify?.({
@@ -1830,10 +1839,17 @@ const writeSelectedCells: {
         message: `${pluralizeCells(serialized.cellCount)} ${isCut ? "cut" : "copied"}`
       })
     },
-    (error) => (error instanceof Error ? error.message : `Failed to ${isCut ? "cut" : "copy"} to clipboard`)
+    (effect, table) =>
+      effect.pipe(
+        Effect.catch((message) => {
+          const notify = table.options.onClipboardNotice
+          return notify
+            ? Effect.sync(() => notify({ variant: "error", message }))
+            : Effect.logWarning("Grid clipboard write failed")
+        })
+      )
   )
-  if (Result.isFailure(outcome)) notify?.({ variant: "error", message: outcome.failure })
-})
+)
 
 type SelectedCellsPayload<CellGrid = ReturnType<DataGridInstance["getCutCellGrid"]>> = {
   readonly text: string
@@ -1977,25 +1993,29 @@ function pluralizeCells(count: number) {
   return `${count} cell${count !== 1 ? "s" : ""}`
 }
 
+// Local change: read from the clipboard inside the event, then keep paste and row expansion in the same Effect.
 const pasteCells: {
   (options: PasteCellsOptions): (table: DataGridInstance) => GridActionResult
   (table: DataGridInstance, options: PasteCellsOptions): GridActionResult
-} = dual(2, async (table: DataGridInstance, { expandRows = false }: PasteCellsOptions): GridActionResult => {
-  const { readOnly, createRow } = table.options
-  const notify = table.options.onClipboardNotice
-  if (readOnly) return
+} = dual(
+  2,
+  Effect.fnUntraced(
+    function* (table: DataGridInstance, { expandRows = false }: PasteCellsOptions): Effect.fn.Return<void, string> {
+      const { readOnly, createRow, onClipboardNotice: notify } = table.options
+      const fallback = "Failed to paste. Please try again."
+      if (readOnly) return
 
-  const focusedCell = table.getFocusedCell()
-  if (!focusedCell) return
+      const focusedCell = table.getFocusedCell()
+      if (!focusedCell) return
 
-  const pasteDialog = table.atoms.pasteDialog.get()
-  const dataColumnIds = getDataColumnIds(table)
-
-  // Local change: `settle` where upstream has a `try` statement around the whole paste; a refused paste says why, as
-  // upstream's did.
-  const outcome = await settle(
-    async () => {
-      const clipboardText = pasteDialog.clipboardText || (await navigator.clipboard.readText())
+      const pasteDialog = table.atoms.pasteDialog.get()
+      const dataColumnIds = getDataColumnIds(table)
+      const clipboardText =
+        pasteDialog.clipboardText ||
+        (yield* Effect.tryPromise({
+          try: () => navigator.clipboard.readText(),
+          catch: (error) => (P.isError(error) ? error.message : fallback)
+        }))
       if (!clipboardText) return
 
       const target = getPasteTarget(
@@ -2017,11 +2037,11 @@ const pasteCells: {
         if (expandRows) {
           const newRows: RowData[] = []
           for (let i = 0; i < rowsNeeded; i++) {
-            const row = await createRow({ reason: "paste" })
+            const row = yield* settle(() => createRow({ reason: "paste" }), fallback)
             if (row) newRows.push(row)
           }
           runWithReason(table, "paste", () => table.addRows(newRows))
-          await waitForRowCount(table, rowCount + newRows.length)
+          yield* waitForRowCount(table, rowCount + newRows.length)
         }
       }
 
@@ -2101,10 +2121,17 @@ const pasteCells: {
 
       if (pasteDialog.open) table.resetPasteDialog(true)
     },
-    (error) => (error instanceof Error ? error.message : "Failed to paste. Please try again.")
+    (effect, table) =>
+      effect.pipe(
+        Effect.catch((message) => {
+          const notify = table.options.onClipboardNotice
+          return notify
+            ? Effect.sync(() => notify({ variant: "error", message }))
+            : Effect.logWarning("Grid paste failed")
+        })
+      )
   )
-  if (Result.isFailure(outcome)) notify?.({ variant: "error", message: outcome.failure })
-})
+)
 
 type PasteTarget = {
   readonly rowIndex: number
@@ -2173,11 +2200,14 @@ const getPasteTarget: {
 const waitForRowCount: {
   (rowCount: number): (table: DataGridInstance) => GridActionResult
   (table: DataGridInstance, rowCount: number): GridActionResult
-} = dual(2, async (table: DataGridInstance, rowCount: number): GridActionResult => {
-  for (let attempt = 0; attempt < ROWS_ADD_POLL_ATTEMPTS && table.getRowModel().rows.length < rowCount; attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, ROWS_ADD_POLL_INTERVAL_MS))
-  }
-})
+} = dual(
+  2,
+  Effect.fnUntraced(function* (table: DataGridInstance, rowCount: number): Effect.fn.Return<void> {
+    for (let attempt = 0; attempt < ROWS_ADD_POLL_ATTEMPTS && table.getRowModel().rows.length < rowCount; attempt++) {
+      yield* Effect.sleep(ROWS_ADD_POLL_INTERVAL)
+    }
+  })
+)
 
 type SearchRow = ReturnType<DataGridInstance["getRowModel"]>["rows"][number]
 
