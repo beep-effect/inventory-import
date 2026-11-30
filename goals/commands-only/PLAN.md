@@ -24,7 +24,7 @@ Step 1 merged as pull request 160. Each later step is its own branch from `main`
 | 5 | The ontology's `bin.main.ts` with `write` and `reason`; `packages/ontology/scripts/` deleted | agent | done |
 | 6 | The workflows' places over the limit as `beep ci <step>` | agent | done |
 | 7 | Python: the patches' mutants runner, then `repin.py` (a local registry, tarballs and hashes: the largest port, proved against the present pin with `--check` and with a repin to the same commit; [as built](#step-7-as-built); pull request 310) | agent | done |
-| 8 | Close: ledger empty and deleted, the documents name commands, `bun run check:full`, the closing note ([as built](#step-8-as-built)) | agent | doing |
+| 8 | Close: ledger empty and deleted, the documents name commands, `bun run check:full`, the closing note ([as built](#step-8-as-built)) | agent | done |
 
 Not steps, and Benjamin's throughout: an exception to the law; merging each pull request.
 
@@ -33,9 +33,8 @@ except 3 on 2 (the app's CLI must exist); Python is last because it is the large
 
 ## Current blocker
 
-Two acceptance lines are not met (see [the closing note](#closing-note)): the ported commands of steps 2 to 5 have
-no `Command.runWith` test read through `TestConsole`, which the decision of 2026-11-29 asks for; and CI did not pass
-on every wave's pull request. Step 8 stays `doing` until the first is built and this branch's pull request passes CI.
+None. The goal is closed: Benjamin settled its last two acceptance lines on 2026-11-30 (`explorations/ideal-architecture/decisions/2026-11-30-commands-only-closes-on-two-acceptance-lines.md`). It is
+done in `main` once pull requests 342 and 357 and step 8's are merged with CI passing on them.
 
 ## Choices made along the way
 
@@ -528,13 +527,42 @@ The acceptance, line by line:
 | `scripts:check` in the three check lines, refusing a planted `.mjs`, `node -e` line and 6-line `run:` | met | the root `package.json`; `test/Scripts.test.ts`; `bun run --cwd packages/tooling/tool/cli test` passed in this step's `check:changed` (1,538 tests) |
 | The edit hook refuses a new script file and names the command file: seen in a session, and in its test | met | `Scripts.test.ts` ("refuses a new .mjs file before it exists"); seen in this session (step 8's table) |
 | Each row ported, proof in the plan, script deleted, ledger line gone | met | steps 2 to 7, as built; the ledger deleted |
-| Each ported command has a `Command.runWith` test through `TestConsole` of each failure its proof compared | not met | only `ci` (`Ci.test.ts`), `mutants patches` (`PatchMutants.test.ts`) and `vendor alchemy` (`AlchemyCommand.test.ts`) have one. The app CLI's commands (`db`, `auth schema`, `dev https`, `telemetry`, `build`, `parity record`, `lighthouse`, `journey`) are tested through their services and rules, the ontology's `write` and `reason` through `Reason.service.ts`, and the `hook` group through its rules or by starting the binary; none through `Command.runWith` |
+| Each ported command has a `Command.runWith` test through `TestConsole` of each failure its proof compared | met, gap recorded (Benjamin, 2026-11-30) | `ci` (`Ci.test.ts`), `mutants patches` (`PatchMutants.test.ts`) and `vendor alchemy` (`AlchemyCommand.test.ts`) had one; pull request 357 adds the rest (below). The cases no test holds are listed below with what holds them instead |
 | The three folders gone; no `.mjs`, `.sh` or `.py` outside the exceptions | met | step 8's table |
 | The ledger empty and deleted; the law reads no ledger | met | step 8, `60806223` |
 | `dev`, `build`, `db:reset`, `grid:keys`, `two-reviewers` run as before | met | `grid:keys` and `two-reviewers`: step 3's table; `db reset`: step 2's and step 8's; `build` and `dev`: step 8's |
-| `bun run check:full` passes; CI passes on each wave's pull request | not met | `check:full` here: 159 of 161, the two failures above (timeouts that pass alone, and `main`'s already fixed verify count). Pull request 236 merged with "Check, test and build" failed; 310 merged while its checks were still queued; 160, 211, 246, 253 and 294 show no failed check |
+| `bun run check:full` passes; CI passes on each wave's pull request | closed, noted as it happened (Benjamin, 2026-11-30) | `check:full` here: 159 of 161, the two failures above (timeouts that pass alone, and the verify count `main` fixed). Two waves merged red, each fixed on `main` after (below); 160, 211, 246, 253 and 294 show no failed check. The goal is done once 342, 357 and step 8's pull request pass CI and are in `main` |
 | The documents name commands; the probe finds nothing | met | step 8's table |
 | This plan says what was done, checked and not | met | this note, and "What was not checked" |
 
+**The command tests (pull request 357).** A `Command.runWith` test, read through `TestConsole`, for every ported
+command that had none: `HookCommand.test.ts` (`hook bash`, `shapes`, `defaults`, `idioms`, `schema-idiom`), the
+ontology's `Commands.test.ts` (`write`, and `reason` stopped), and the app CLI's `db migrate`, `reset` and `accounts`,
+`auth schema`, `build identity` and `report`, `dev https`, `telemetry up` and `down`, `parity record csv` and `xlsx`,
+`lighthouse`, and `journey grid-keys` and `two-reviewers`. In no test, by Benjamin's choice (no stand-in browser, no
+slow tests):
+
+- `journey grid-keys`' 96 `ok` lines and its 4 planted wrong values, and `journey two-reviewers` passing and failing
+  with 6 differences: they need Chromium and a dev server. CI runs `grid:keys` in "Slow tests and the data grid" and
+  `two-reviewers -- --expect former` in "Two reviewers on one draft"; neither job plants a failure, which only step
+  3's runs did.
+- `reason` passing: it needs Java 17 and ROBOT. Its task in `bun run check:full` and CI's "The reasoner on the
+  vocabulary" run it.
+- `hook defaults` and `hook idioms` refusing a file of this checkout in-process: held by relaying another checkout's
+  program.
+- Lighthouse's real scores, `dev https` answering, and a telemetry stack that never answers.
+
+**The two waves that merged red.**
+
+- Pull request 236 (step 3) merged at 23:26Z on 2026-11-29 while its run went on; "Check, test and build" then failed
+  `dual:check` on `packages/review/test/HeldFile.test.ts:30`, a file the pull request did not touch. `8da48257`
+  ("give the held-file test's row helper one options value"), in pull request 243, put `main` back to green.
+- Pull request 310 (step 7) merged at 05:25Z on 2026-11-30 on Benjamin's admin bypass, before its checks ended. At
+  05:45Z they failed on `PatchMutants.test.ts`: CI's Node 22 passes `node --check` on a broken ES-module `.js` whose
+  package has no `package.json`, where a workstation's `PATH` puts bun's Node 26 first. Pull request 342 (`52ad276`)
+  gives the fixture a `package.json`. The same run's "The search of the model" failed from another pull request; `main`
+  fixed it in `2e7b4816`.
+
 Not checked at the close: CI on this branch (it is not pushed); `grid:keys` and `two-reviewers` again (step 3's runs
-stand); the hook's new words in a session (a session here runs `main`'s CLI until this merges).
+stand); the hook's new words in a session (a session here runs `main`'s CLI until this merges); pull request 357's
+tests, which were written in another lane and are not in this branch.
