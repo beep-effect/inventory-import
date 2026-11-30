@@ -28,6 +28,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { refCallbacks, refCallbacksSentence } from "../src/commands/Laws/RefCallbacks.check.ts"
@@ -479,8 +480,9 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
     ["the parser", broken, `${broken}${ref}`, "Unparsed"]
   ]
 
-  it.effect.each(causes)("the tags law: %s", ([, source, , cause]) =>
-    Effect.gen(function* () {
+  it.effect.each(causes)(
+    "the tags law: %s",
+    Effect.fnUntraced(function* ([, source, , cause]): Effect.fn.Return<void, RepoError> {
       const read = readTags({ file: "a.ts", source })
       expect(whyOf(read.unread)).toBe(cause)
       const report = yield* inTree(
@@ -501,8 +503,9 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
     })
   )
 
-  it.effect.each(causes)("the refs law: %s", ([, , source, cause]) =>
-    Effect.gen(function* () {
+  it.effect.each(causes)(
+    "the refs law: %s",
+    Effect.fnUntraced(function* ([, , source, cause]): Effect.fn.Return<void, RepoError> {
       const read = readScreen({ file: "a.tsx", source })
       expect(whyOf(read.unread)).toBe(cause)
       const report = yield* inTree(

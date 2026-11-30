@@ -4,8 +4,8 @@ title: Module taxonomy
 description: Whether the per-unit module shape tried on RPCs in beep-effect (one unit, role-named files, a contract door and a handler door) gives @alchemy.run/domain blocks, and the rest of this repository, one consistent structure. A reading from source and experiments run: the whole catalog model written to the shape verifies against the package's lock, with one trial block of each kind to come, and a registry of kinds refuses sixteen of the two contexts' 173 files.
 status: graduated
 stage: graduated
-next: the goal `module-kinds-everywhere` takes the structure to every package, its usage split and its census first; `module-kinds` is done
-goals: [module-kinds, module-kinds-everywhere]
+next: Benjamin reads the goal `ui-grammar` (the same grammar for the UI and client packages) before anything of it is built; `module-kinds` and `module-kinds-everywhere` are done
+goals: [module-kinds, module-kinds-everywhere, ui-grammar]
 ---
 
 # Module taxonomy
@@ -409,3 +409,14 @@ rest of 6, and 7, are open.
 - 2026-11-29: [research 04](research/04-the-values-read-a-second-time.md) re-ran research 01's list as a second
   reader on main: every row holds, and the method over the whole tree finds 48 schemas the list never named, 31
   parts of a contract's read or payload and 17 a port takes or answers with. Nothing moved; what counts is his.
+- 2026-11-29: Benjamin asked how the UI and client packages could reach the consistency of the domain and contract
+  packages, and named the compound component style of shadcn. A census of the 301 UI files, three independent
+  designs, and five rounds of answers by dialog, the recommended option in each: the twenty-two files of
+  `decisions/` here and in ideal-architecture's, dated 2026-11-29, that the goal links.
+- 2026-11-29: research [05](research/05-catalog-web-placed.md),
+  [06](research/06-the-client-access-web-form-and-the-app-placed.md),
+  [07](research/07-the-review-region-and-the-kit-placed.md) and
+  [08](research/08-the-twelve-decisions-against-the-laws.md) placed every house UI file under the first twelve
+  answers and read them against the laws, running nothing. Eight of the answers came from what they found.
+- 2026-11-29: graduated a third time, to the goal [ui-grammar](../../goals/ui-grammar/SPEC.md): a pilot, then the
+  laws, then each package in its turn. Nothing of it is built until he has read it.

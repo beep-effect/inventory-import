@@ -3,6 +3,8 @@
  * marked as waiting, and asks again for the new one. And a key said to have changed (`invalidate`) makes a read
  * registered under it ask again.
  *
+ * On the test's clock (`./TestWorld.fixture`): the server answers only when the test moves the clock.
+ *
  * @packageDocumentation
  */
 
@@ -13,14 +15,15 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
-import { invalidate, makeApiAtoms, provideApi } from "@inventory/client/Api"
+import { invalidate, makeApiAtoms } from "@inventory/client/Api"
 import { provideMember } from "@inventory/client/MemberAtoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { answersAfter, registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
 
 interface RowServerShape {
@@ -31,7 +34,8 @@ class RowServer extends Context.Service<RowServer, RowServerShape>()(
   "@inventory/client/test/Member.atoms.test/RowServer"
 ) {}
 
-const settle = Effect.sleep("10 millis")
+/** The server's moment passes on the test's clock, then what its answer woke runs. */
+const answered = Effect.andThen(TestClock.adjust("1 millis"), settle)
 
 const memberOf = (organization: string) =>
   O.some(
@@ -44,53 +48,57 @@ const memberOf = (organization: string) =>
     })
   )
 
-const world = () => {
+const world = Effect.gen(function* () {
   const signedIn = Atom.make(memberOf("org_prairie"))
   let reads = 0
   const layer = Layer.sync(RowServer, () => {
-    // Answers after a moment, as a server does, so what the screen shows meanwhile can be seen.
-    const rows: RowServerShape["rows"] = Effect.sleep("1 millis").pipe(
-      Effect.andThen(
-        Effect.sync(() => {
-          reads++
-          return `rows of read ${reads}`
-        })
-      )
+    // Answers after a moment of the test's clock, as a server does, so what the screen shows meanwhile can be seen.
+    const rows: RowServerShape["rows"] = answersAfter("1 millis")(
+      Effect.sync(() => {
+        reads++
+        return `rows of read ${reads}`
+      })
     )
     return RowServer.of({ rows })
   })
   const api = makeApiAtoms(RowServer)
   const rows = api.query((server) => server.rows, { keep: "unwatched", reactivityKeys: O.some(["rows"]) })
-  const registry = AtomRegistry.make({ initialValues: [provideApi(layer), provideMember(signedIn)] })
+  const registry = yield* registryOnTestClock({
+    api: layer,
+    initialValues: [provideMember(signedIn)],
+    idleTTL: O.none()
+  })
   registry.mount(rows)
   const seen = () => registry.get(rows).pipe(AsyncResult.value, assertedValue)
   return { registry, signedIn, rows, seen, reads: () => reads }
-}
+})
 
 describe("reads per member", () => {
-  it.live("starts from nothing for another organization", () =>
-    Effect.gen(function* () {
-      const t = world()
-      yield* settle
+  it.effect(
+    "starts from nothing for another organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world
+      yield* answered
       expect(t.seen()).toBe("rows of read 1")
       t.registry.set(t.signedIn, memberOf("org_northline"))
       // Not the previous organization's rows, waiting: nothing until the new answer.
       const switching = t.registry.get(t.rows)
       expect(O.isNone(AsyncResult.value(switching))).toBe(true)
-      yield* settle
+      yield* answered
       expect(t.seen()).toBe("rows of read 2")
     })
   )
 
-  it.live("asks again when a key it shows is said to have changed", () =>
-    Effect.gen(function* () {
-      const t = world()
-      yield* settle
+  it.effect(
+    "asks again when a key it shows is said to have changed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const t = yield* world
+      yield* answered
       invalidate(["unrelated"])
-      yield* settle
+      yield* answered
       expect(t.reads()).toBe(1)
       invalidate(["rows"])
-      yield* settle
+      yield* answered
       expect(t.seen()).toBe("rows of read 2")
     })
   )

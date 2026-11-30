@@ -51,7 +51,7 @@ const places = (report: Report) =>
   A.map(printed(report), (line) => O.getOrElse(A.head(Str.split("  ")(line)), () => line))
 
 const notRead =
-  "apps/ and packages/ are read but the kit's hashed files; no path is excepted; the files in packages/tooling/tool/cli/ledgers/waits.json are listed"
+  "apps/ and packages/ are read but the kit's hashed files; no path is excepted; the files in ledgers/waits.json are listed"
 
 const clean = `out: waits:check OK  no test waits in real time and no source reads the wall clock (${notRead})`
 
@@ -139,8 +139,9 @@ describe("laws waits", () => {
     ).toEqual(["1 timer", "2 timer", "3 timer", "4 timer", "5 timer", "6 timer"])
   })
 
-  it.effect("passes a tree on TestClock and vi's fake timers, with Effect.sleep in source", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes a tree on TestClock and vi's fake timers, with Effect.sleep in source",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/x/test/a.test.ts": allowedTest,
@@ -154,8 +155,9 @@ describe("laws waits", () => {
     })
   )
 
-  it.effect("refuses a real wait in a test, its support and its fixtures, and a wall-clock read in source", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a real wait in a test, its support and its fixtures, and a wall-clock read in source",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           "packages/x/test/a.test.ts": waitingTest,
@@ -184,8 +186,9 @@ describe("laws waits", () => {
     })
   )
 
-  it.effect("reads only apps/ and packages/, and leaves out the kit's hashed files", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads only apps/ and packages/, and leaves out the kit's hashed files",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           // Each of these three is refused where the law reads: only the folders keep them out.
@@ -202,8 +205,9 @@ describe("laws waits", () => {
     })
   )
 
-  it.effect("passes an exception's file or folder, and refuses one that names no file", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes an exception's file or folder, and refuses one that names no file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const exceptions: ReadonlyArray<WaitsException> = [
         { path: "packages/x/test/Swr.test.ts", why: "Atom.swr's freshness reads Date.now()" },
         { path: "packages/y/test/", why: "the registry's idle sweep runs on setTimeout" }
@@ -216,7 +220,7 @@ describe("laws waits", () => {
         inRepositoryWith({ after: {}, exceptions })
       )
       expect(printed(kept)).toEqual([
-        "out: waits:check OK  no test waits in real time and no source reads the wall clock (apps/ and packages/ are read but the kit's hashed files; packages/x/test/Swr.test.ts, packages/y/test/ are excepted; the files in packages/tooling/tool/cli/ledgers/waits.json are listed)"
+        "out: waits:check OK  no test waits in real time and no source reads the wall clock (apps/ and packages/ are read but the kit's hashed files; packages/x/test/Swr.test.ts, packages/y/test/ are excepted; the files in ledgers/waits.json are listed)"
       ])
       const stale = yield* inTree(
         { "packages/x/test/Swr.test.ts": 'Effect.sleep("1 second")\n' },
@@ -229,8 +233,9 @@ describe("laws waits", () => {
     })
   )
 
-  it.effect("refuses a file it cannot read at the place it stopped, and finds none of its places", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a file it cannot read at the place it stopped, and finds none of its places",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "packages/x/test/a.test.ts": "setTimeout(f, 1)\nconst = ;\n" }, inRepository)
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
@@ -251,8 +256,9 @@ describe("laws waits", () => {
       "packages/x/src/clock.ts": "export const n = DateTime.nowUnsafe()\n"
     }
 
-    it.effect("passes a listed file that holds its number, and says how many files the ledger still lists", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "passes a listed file that holds its number, and says how many files the ledger still lists",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(held, inRepository)
         expect(printed(report)).toEqual([
           `out: waits:check OK  no new real wait in a test and no new read of the wall clock in source: ${waitsLedger} still lists 2 files that hold one, each at its number (${notRead})`
@@ -260,8 +266,9 @@ describe("laws waits", () => {
       })
     )
 
-    it.effect("says only that a listed file could not be read, never to take its line off", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "says only that a listed file could not be read, never to take its line off",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(
           held,
           inRepositoryAfter({ "packages/x/test/a.test.ts": `${waitingTest}const = ;\n` })
@@ -274,8 +281,9 @@ describe("laws waits", () => {
       })
     )
 
-    it.effect("refuses a listed file that gains a place, and shows its places", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "refuses a listed file that gains a place, and shows its places",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(
           held,
           inRepositoryAfter({ "packages/x/test/a.test.ts": `${waitingTest}setTimeout(g, 1)\n` })
@@ -295,8 +303,9 @@ describe("laws waits", () => {
       })
     )
 
-    it.effect("asks for a number lowered when a listed file loses a place, and its line off when it has none", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "asks for a number lowered when a listed file loses a place, and its line off when it has none",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(
           held,
           inRepositoryAfter({
@@ -312,15 +321,17 @@ describe("laws waits", () => {
       })
     )
 
-    it.effect("refuses a new file, which the ledger does not list", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "refuses a new file, which the ledger does not list",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(held, inRepositoryAfter({ "packages/x/test/new.test.ts": "setTimeout(f, 1)\n" }))
         expect(places(report)).toEqual([refused, "err: packages/x/test/new.test.ts:1"])
       })
     )
 
-    it.effect("refuses a line added to the ledger, and a number raised above main's", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "refuses a line added to the ledger, and a number raised above main's",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(
           held,
           inRepositoryAfter({

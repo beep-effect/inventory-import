@@ -17,12 +17,13 @@ import * as Str from "effect/String"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import type { ClientOf } from "@alchemy.run/domain/Api"
-import * as InMemory from "@alchemy.run/domain/InMemory"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -30,10 +31,9 @@ import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/c
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
-import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
 import { columnsByHeading } from "./columnTexts.ts"
+import { memoryOnTestClock } from "./memory.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61")
@@ -87,9 +87,10 @@ const readyToRedo = (entries: ReadonlyArray<DecisionStep>): ReadonlyArray<number
   )
 
 const hosted = Effect.gen(function* () {
+  const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
-      Layer.provide(InMemory.make().layer),
+      Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
       Layer.provide(draftRowsMemory),
       Layer.provide(itemRowsMemory)

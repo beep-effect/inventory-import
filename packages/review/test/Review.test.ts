@@ -654,8 +654,9 @@ describe("a press as the act it hands on", () => {
     expect(acts(emptyState, Action.cases.putBack.make({ rowId: firstOf("copy").id }))).toEqual([])
   })
 
-  it.effect("a group's two texts read back as its patches and the rows that got each", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a group's two texts read back as its patches and the rows that got each",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const foundGroup = A.findFirst(
         waitingGroups({ views: views(emptyState), kind: O.none() }),
         (candidate) => candidate.id === "unit:each"
@@ -1396,8 +1397,9 @@ describe("the approved standards", () => {
     expect(A.filter(outcome.held, (row) => row.decidedBy === "nobody")).toHaveLength(39)
   })
 
-  it.effect("decisions survive a refresh: saved as plain data, through JSON, restored to the same screen state", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decisions survive a refresh: saved as plain data, through JSON, restored to the same screen state",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const copy = firstOf("copy")
       const state = A.reduce(
         [
@@ -1512,8 +1514,9 @@ describe("records with a parent: label, choices, rowAction, and undo across view
     ).toEqual(["1.5 accepted", "1.5 edited", "1.5 edited"])
   })
 
-  it.effect("hands on separate accept and edit patches for a mixed decimal-comma group", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "hands on separate accept and edit patches for a mixed decimal-comma group",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const action = Action.cases.chooseGroup.make({ groupId: "qty:comma", value: "1.5", except: [] })
       const outcome = lineRun(emptyState, action)
       const [picked, ...edited] = A.map(

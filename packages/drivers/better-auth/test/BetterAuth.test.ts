@@ -39,17 +39,17 @@ describe("driver options", () => {
     [{ basePath: "" }, ""]
   ] satisfies ReadonlyArray<readonly [AuthDriverOptions.Encoded, string]>)(
     "decodes %j to prefix %j and encodes it",
-    ([input, basePath]) =>
-      Effect.gen(function* () {
-        const options = yield* decode(input)
-        const encoded = yield* encode(options)
-        expect(options).toEqual({ basePath, skipTrailingSlashes: false })
-        expect(encoded).toEqual({ basePath })
-      })
+    Effect.fnUntraced(function* ([input, basePath]): Effect.fn.Return<void, S.SchemaError> {
+      const options = yield* decode(input)
+      const encoded = yield* encode(options)
+      expect(options).toEqual({ basePath, skipTrailingSlashes: false })
+      expect(encoded).toEqual({ basePath })
+    })
   )
 
-  it.effect("defaults at construction and refuses a non-string base path", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "defaults at construction and refuses a non-string base path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthDriverOptions> {
       expect(AuthDriverOptions.make({})).toEqual({ basePath: "/api/auth", skipTrailingSlashes: false })
       const refused = yield* Effect.flip(S.decodeUnknownEffect(AuthDriverOptions)({ basePath: 42 }))
       expect(refused.message).toContain('["basePath"]')
@@ -67,14 +67,13 @@ describe("driver options", () => {
     [{ advanced: { skipTrailingSlashes: true } }, true]
   ] satisfies ReadonlyArray<readonly [AuthDriverOptions.Encoded, boolean]>)(
     "decodes %j with skipTrailingSlashes set to %j",
-    ([input, skipTrailingSlashes]) =>
-      Effect.gen(function* () {
-        const options = yield* decode(input)
-        expect(options.skipTrailingSlashes).toBe(skipTrailingSlashes)
-        const encoded = yield* encode(options)
-        const decoded = yield* decode(encoded)
-        expect(decoded).toEqual(options)
-      })
+    Effect.fnUntraced(function* ([input, skipTrailingSlashes]): Effect.fn.Return<void, S.SchemaError> {
+      const options = yield* decode(input)
+      expect(options.skipTrailingSlashes).toBe(skipTrailingSlashes)
+      const encoded = yield* encode(options)
+      const decoded = yield* decode(encoded)
+      expect(decoded).toEqual(options)
+    })
   )
 })
 
@@ -121,16 +120,21 @@ describe("the session answer", () => {
       })
     }
   ]
-  it.effect.each(invalidAnswers)("refuses an invalid value at $path", ({ path, input }) =>
-    Effect.gen(function* () {
+  it.effect.each(invalidAnswers)(
+    "refuses an invalid value at $path",
+    Effect.fnUntraced(function* ({
+      path,
+      input
+    }): Effect.fn.Return<void, Effect.Success<ReturnType<typeof decode>> | S.SchemaError> {
       const baseline = yield* wire
       const refused = yield* Effect.flip(decode(input(baseline)))
       expect(formatIssue(refused.issue).issues).toMatchObject([{ path }])
     })
   )
 
-  it.effect("accepts a 254-character email unchanged", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "accepts a 254-character email unchanged",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       expect(emailAtLimit).toHaveLength(254)
       const baseline = yield* wire
       const decoded = yield* decode({ ...baseline, user: { email: emailAtLimit } })
@@ -138,8 +142,9 @@ describe("the session answer", () => {
     })
   )
 
-  it.effect("refuses a 255-character email at user.email", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a 255-character email at user.email",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Success<ReturnType<typeof decode>> | S.SchemaError> {
       const email = `x${emailAtLimit}`
       expect(email).toHaveLength(255)
       const baseline = yield* wire
@@ -148,16 +153,18 @@ describe("the session answer", () => {
     })
   )
 
-  it.effect("accepts an ID at the 64-character limit", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "accepts an ID at the 64-character limit",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const userId = Str.repeat(64)("x")
       const baseline = yield* wire
       const decoded = yield* decode({ ...baseline, session: { ...baseline.session, userId } })
       assertSome(decoded, { ...answer, session: { ...answer.session, userId: AuthUserId.make(userId) } })
     })
   )
-  it.effect("reads nobody, an account in no organization, and one with an organization", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads nobody, an account in no organization, and one with an organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const nobody = yield* decode(null)
       assertNone(nobody)
       const baseline = yield* wire
@@ -176,8 +183,9 @@ describe("the session answer", () => {
     })
   )
 
-  it.effect("hands its host the session with when it ends, and nobody as none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "hands its host the session with when it ends, and nobody as none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const baseline = yield* wire
       const activeOrganizationId = "org_prairie"
       const signedIn = yield* authSessionOf({ ...baseline, session: { ...baseline.session, activeOrganizationId } })
@@ -193,8 +201,9 @@ describe("the session answer", () => {
     })
   )
 
-  it.effect("refuses an invalid organization ID at the nested field", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an invalid organization ID at the nested field",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Success<ReturnType<typeof decode>> | S.SchemaError> {
       const baseline = yield* wire
       const refused = yield* Effect.flip(
         decode({ ...baseline, session: { ...baseline.session, activeOrganizationId: "" } })
@@ -203,8 +212,9 @@ describe("the session answer", () => {
     })
   )
 
-  it.effect("refuses an answer whose session has no end", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an answer whose session has no end",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, O.Option<AuthSession> | S.SchemaError> {
       const baseline = yield* wire
       const refused = yield* Effect.flip(
         authSessionOf({ ...baseline, session: Struct.omit(baseline.session, ["expiresAt"]) })

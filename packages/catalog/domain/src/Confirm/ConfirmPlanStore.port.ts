@@ -14,10 +14,16 @@ import type { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
 
 /** What the confirm planner and the batch need from a plan store. */
 export interface ConfirmPlanStoreShape {
-  /** Atomically keep and return the first plan for this command id, including when two attempts race. */
-  readonly stage: (plan: StagedConfirmPlan) => Effect.Effect<StagedConfirmPlan>
-  /** Read the first plan for the command id from the confirm's event envelope. */
-  readonly get: (commandId: ConfirmId) => Effect.Effect<O.Option<StagedConfirmPlan>>
+  /** Atomically keep and return the first plan for this organization and command id, including when attempts race. */
+  readonly stage: (input: {
+    readonly organizationId: string
+    readonly plan: StagedConfirmPlan
+  }) => Effect.Effect<StagedConfirmPlan>
+  /** Read the organization's first plan for the command id from the confirm's event envelope. */
+  readonly get: (key: {
+    readonly organizationId: string
+    readonly commandId: ConfirmId
+  }) => Effect.Effect<O.Option<StagedConfirmPlan>>
 }
 
 /** The confirm plans available to be written once an import has accepted the command. */

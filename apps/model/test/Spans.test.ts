@@ -42,7 +42,7 @@ import { memberPathOf, serverPathOf } from "../src/HostedModel.schema.ts"
 import { workerOn } from "../src/Models.host.ts"
 import { sessionsOver } from "../src/SignIn.layer.ts"
 import { usageLayerOptions } from "../src/Usage.host.ts"
-import { saidPerCall, throughBinding } from "./support/binding.ts"
+import { CatalogTwins, saidPerCall, throughBinding } from "./support/binding.ts"
 import { authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 
 /** A call taken: the receipt `TakeCall` answers with, which the viewer's refused check turns into a failure. */
@@ -154,6 +154,7 @@ const recorded = Effect.fnUntraced(
           }),
           secureCookies: false
         }),
+        catalogStores: CatalogTwins,
         telemetry: Layer.empty
       })
       const scope = yield* Effect.scope

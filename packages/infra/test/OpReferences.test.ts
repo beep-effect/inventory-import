@@ -117,8 +117,9 @@ layer(Path.layer)("the references a stack asks 1Password for, read from the file
     PREVIEW_TEST_ACCOUNT_PASSWORD: "op://vault/preview/password"
   }
 
-  it.effect("on a workstation the file's references are wanted; with nothing filled in, none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "on a workstation the file's references are wanted; with nothing filled in, none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const atDesk = yield* inProcess(wanted(text, ""), {})
       const unfilled = yield* inProcess(wanted("# nothing filled in yet\n", ""), {})
       expect(atDesk).toEqual(both)
@@ -128,37 +129,39 @@ layer(Path.layer)("the references a stack asks 1Password for, read from the file
 
   it.effect(
     "in a workflow, which sets CI in the process and nowhere else, none are wanted whatever the files hold",
-    () =>
-      Effect.gen(function* () {
-        const inWorkflow = yield* inProcess(wanted(text, "PREVIEW_CLOUDFLARE_API_TOKEN=op://v/i/f\n"), { CI: "true" })
-        const notOne = yield* inProcess(wanted(text, ""), { CI: "false" })
-        const zero = yield* inProcess(wanted(text, ""), { CI: "0" })
-        const empty = yield* inProcess(wanted(text, ""), { CI: "" })
-        const spaces = yield* inProcess(wanted(text, ""), { CI: " " })
-        expect(inWorkflow).toEqual({})
-        expect(notOne).toEqual(both)
-        expect(zero).toEqual(both)
-        expect(empty).toEqual(both)
-        expect(spaces).toEqual({})
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
+      const inWorkflow = yield* inProcess(wanted(text, "PREVIEW_CLOUDFLARE_API_TOKEN=op://v/i/f\n"), { CI: "true" })
+      const notOne = yield* inProcess(wanted(text, ""), { CI: "false" })
+      const zero = yield* inProcess(wanted(text, ""), { CI: "0" })
+      const empty = yield* inProcess(wanted(text, ""), { CI: "" })
+      const spaces = yield* inProcess(wanted(text, ""), { CI: " " })
+      expect(inWorkflow).toEqual({})
+      expect(notOne).toEqual(both)
+      expect(zero).toEqual(both)
+      expect(empty).toEqual(both)
+      expect(spaces).toEqual({})
+    })
   )
 
-  it.effect("a variable the process already holds is not asked of 1Password", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a variable the process already holds is not asked of 1Password",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const exported = yield* inProcess(wanted(text, ""), { PREVIEW_TEST_ACCOUNT_PASSWORD: "given in the shell" })
       expect(exported).toEqual({ OPENROUTER_API_KEY: "op://vault/model/credential" })
     })
   )
 
-  it.effect("a variable exported empty is held too: Alchemy would rank the empty one over 1Password's answer", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a variable exported empty is held too: Alchemy would rank the empty one over 1Password's answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const empty = yield* inProcess(wanted(text, ""), { OPENROUTER_API_KEY: "" })
       expect(empty).toEqual({ PREVIEW_TEST_ACCOUNT_PASSWORD: "op://vault/preview/password" })
     })
   )
 
-  it.effect("his own file is read too, after the committed one: a name in both takes his", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "his own file is read too, after the committed one: a name in both takes his",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const withOwn = yield* inProcess(
         wanted(
           text,

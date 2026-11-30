@@ -1,8 +1,7 @@
 /**
- * The catalog screens' way to the API: the client for the imports, items and assistant groups, as a tag the app's
- * runtime provides, and the calls bound to it. A screen here can reach these three groups and nothing else. The app
- * binds them once, at start (`configureCatalog`), because an upload and a prefetch run outside any component. Until it
- * does, every call dies with `CatalogUnbound`, each through its own channel (a rejected promise, a fiber that dies, a
+ * The Catalog member Api and the HTTP client for imports, items and assistant. The app provides both clients
+ * to the atom runtime and binds the HTTP helpers and the live-read client at start (`configureCatalog`). Until it
+ * does, every call dies with `CatalogUnbound`, each through its own channel (a call's Effect, a fiber that dies, a
  * runtime whose every run dies): a mistake in the app's start, said where the call is made, never a thrown `Error`.
  *
  * @packageDocumentation
@@ -10,7 +9,6 @@
 
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import type * as Exit from "effect/Exit"
 import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
@@ -20,9 +18,12 @@ import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
 import type { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { makeApiAtoms } from "@inventory/client/Api"
 import type { Api, Call, Fork } from "@inventory/client/ApiRuntime"
 import { makeApi } from "@inventory/client/ApiRuntime"
+import type { LiveReads } from "@inventory/client/Model"
+import { makeModelAtoms } from "@inventory/client/Model"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 
 /**
@@ -60,6 +61,8 @@ export type CatalogBinding = Api<CatalogApiClient> & {
   readonly runtime: ManagedRuntime.ManagedRuntime<never, never>
   /** The path every endpoint is under ("/api/v1"), for the one request sent as the page closes. */
   readonly apiPrefix: string
+  /** Opens Catalog watches on the member's address. HTTP-only test runtimes give none. */
+  readonly model: O.Option<LiveReads<Context.Service.Identifier<typeof CatalogMemberApi.Client>, never>>
 }
 
 /** A catalog call ran before the app bound the screens to its runtime (`configureCatalog`): the app's start is wrong. */
@@ -101,17 +104,17 @@ const binding = (): Api<CatalogApiClient> & { readonly runtime: ManagedRuntime.M
   O.match(bound, { onNone: () => unbound, onSome: identity })
 
 /**
- * Runs one write as a Promise, for a write that is not an atom's (the review's draft sends its saves itself). A
- * failure that may pass is sent again, twice at most; a refusal is not. A write names what it acts on, so a retry
- * after a lost answer adds nothing.
+ * One write as an Effect, for a write that is not an atom's (the review's draft sends its saves itself). A failure
+ * that may pass is sent again, twice at most; a refusal is not. A write names what it acts on, so a retry after a lost
+ * answer adds nothing. The binding is read when it runs.
  */
-export const callWrite: Call<CatalogApiClient> = (use) => binding().callWrite(use)
+export const callWrite: Call<CatalogApiClient> = (use) => Effect.suspend(() => binding().callWrite(use))
 
 /**
- * Runs one request as a Promise, sent once whatever its answer: the confirm of an import, whose outcome only the
- * server knows, so a lost answer is asked about and never sent again.
+ * One request as an Effect, sent once whatever its answer: the confirm of an import, whose outcome only the server
+ * knows, so a lost answer is asked about and never sent again. The binding is read when it runs.
  */
-export const call: Call<CatalogApiClient> = (use) => binding().call(use)
+export const call: Call<CatalogApiClient> = (use) => Effect.suspend(() => binding().call(use))
 
 /** Runs a longer program against the API in the background; interrupting its fiber aborts its requests. */
 export const fork: Fork<CatalogApiClient> = (use) => binding().fork(use)
@@ -119,9 +122,25 @@ export const fork: Fork<CatalogApiClient> = (use) => binding().fork(use)
 /** Reads, writes and the write retries against the catalog groups, as atoms on the app's one runtime. */
 export const catalogApi = makeApiAtoms(CatalogClient)
 
-/** Runs an Effect on the app's runtime, as a Promise of its exit. */
-export const runExit = <A, E>(effect: Effect.Effect<A, E>): Promise<Exit.Exit<A, E>> =>
-  binding().runtime.runPromiseExit(effect)
+/** Catalog commands, model reads and watches. Commands and reads use the member client in the app's atom runtime. */
+export const catalogModel = makeModelAtoms(CatalogMemberApi.Client, {
+  liveClient: (member) =>
+    Layer.unwrap(
+      Effect.sync(() =>
+        O.match(
+          O.flatMap(bound, (binding) => binding.model),
+          {
+            onNone: () =>
+              Layer.effect(
+                CatalogMemberApi.Client,
+                Effect.die(CatalogUnbound.make({ message: "configureCatalog received no Catalog live-read client" }))
+              ),
+            onSome: ({ liveClient }) => liveClient(member)
+          }
+        )
+      )
+    )
+})
 
 /** The app's runtime, for work that is not an API call: reading a chosen file, restoring saved progress. */
 export const catalogRuntime = (): ManagedRuntime.ManagedRuntime<never, never> => binding().runtime

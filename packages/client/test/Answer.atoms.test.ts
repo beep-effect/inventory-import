@@ -17,7 +17,9 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { answerOf, makeApiAtoms, provideApi } from "@inventory/client/Api"
+import { answerOf, makeApiAtoms } from "@inventory/client/Api"
+
+import { registryOnTestClock, settle } from "./TestWorld.fixture"
 
 type Facets = { readonly categories: ReadonlyArray<string> }
 
@@ -26,8 +28,6 @@ interface ServerShape {
   readonly facets: Effect.Effect<Facets>
 }
 class Server extends Context.Service<Server, ServerShape>()("@inventory/client/test/Answer.atoms.test/Server") {}
-
-const settle = Effect.sleep("15 millis")
 
 describe("what is built from a read's answer", () => {
   it("distinguishes loading and error from a successful empty answer", () => {
@@ -44,8 +44,9 @@ describe("what is built from a read's answer", () => {
     registry.dispose()
   })
 
-  it.live("is built once per answer, however often the read is asked again", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is built once per answer, however often the read is asked again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       let asked = 0
       let categories: ReadonlyArray<string> = ["packaging", "supplies"]
       const layer = Layer.sync(Server, () => {
@@ -70,7 +71,7 @@ describe("what is built from a read's answer", () => {
         fromRead++
         return { of: get(read) }
       })
-      const registry = AtomRegistry.make({ initialValues: [provideApi(layer)] })
+      const registry = yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.none() })
       registry.mount(read)
       registry.mount(columns)
       registry.mount(columnsOnRead)

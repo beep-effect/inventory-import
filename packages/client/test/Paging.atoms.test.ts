@@ -14,10 +14,10 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { makeApiAtoms, provideApi } from "@inventory/client/Api"
+import { makeApiAtoms } from "@inventory/client/Api"
 
+import { registryOnTestClock, settle } from "./TestWorld.fixture"
 import { assertedValue } from "./support"
 
 interface PageServerShape {
@@ -28,12 +28,10 @@ class PageServer extends Context.Service<PageServer, PageServerShape>()(
   "@inventory/client/test/Paging.atoms.test/PageServer"
 ) {}
 
-/** Long enough for the registry to run what a write started. */
-const settle = Effect.sleep("10 millis")
-
 describe("paging", () => {
-  it.live("keeps the previous page's rows, waiting, until the next page has come", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps the previous page's rows, waiting, until the next page has come",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const answers: Array<Deferred.Deferred<void>> = []
       const layer = Layer.sync(PageServer, () => {
         const page: PageServerShape["page"] = Effect.fnUntraced(function* (
@@ -49,7 +47,7 @@ describe("paging", () => {
       const api = makeApiAtoms(PageServer)
       const page = Atom.make(0)
       const rows = api.query((server, get) => server.page(get(page)), { keep: "unwatched", reactivityKeys: O.none() })
-      const registry = AtomRegistry.make({ initialValues: [provideApi(layer)] })
+      const registry = yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.none() })
       registry.mount(rows)
       yield* settle
       const first = answers[0]
