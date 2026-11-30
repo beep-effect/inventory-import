@@ -43,6 +43,7 @@ import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
+import { pressed } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
 const columns = A.map(
@@ -118,7 +119,7 @@ layer(TypedApp)("a row whose cell is thousands of characters long", (it) => {
         .commit({
           params: { id: staged.id },
           payload: ConfirmRequest.make(
-            { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -170,7 +171,7 @@ layer(TypedApp)("a row whose cell is thousands of characters long", (it) => {
         .commit({
           params: { id: staged.id },
           payload: ConfirmRequest.make(
-            { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })
@@ -237,7 +238,7 @@ layer(TypedApp)("a row whose cell is thousands of characters long", (it) => {
         .commit({
           params: { id: staged.id },
           payload: ConfirmRequest.make(
-            { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] },
             { disableChecks: true }
           )
         })

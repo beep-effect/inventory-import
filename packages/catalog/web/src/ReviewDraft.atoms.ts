@@ -17,6 +17,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -31,10 +32,12 @@ import {
   DraftMoved,
   ImportNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { review } from "@inventory/catalog-domain/Review/Review.rules"
@@ -434,14 +437,18 @@ const perform = (input: {
           })
           return happened(DraftEvent.ConfirmFailed({ id: sent }))
         }
+        // The press's own id, made once here and sent again with any retry of this request, and what the view the
+        // screen holds names of the import (its last change, and what a confirm would do): the server sends both to
+        // the catalog's model, which refuses a confirm of anything else than the screen was shown.
+        const commandId = ConfirmId.make(SecureRandom.uuidV4Unsafe())
+        const named = pressOf(O.flatMap(importView(id).peek(registry), (view) => view.press))
+        // Its bounds are checked as the confirm is encoded, as before.
+        const payload = ConfirmRequest.make(
+          { commandId, seen: named.seen, shown: named.shown, revision, madeOn, ...delta },
+          { disableChecks: true }
+        )
         catalogRuntime().runFork(
-          call((api) =>
-            api.imports.commit({
-              params: { id },
-              // Its bounds are checked as the confirm is encoded, as before.
-              payload: ConfirmRequest.make({ revision, madeOn, ...delta }, { disableChecks: true })
-            })
-          ).pipe(
+          call((api) => api.imports.commit({ params: { id }, payload })).pipe(
             onceEnded((exit) =>
               Exit.match(exit, {
                 onSuccess: (view) => {

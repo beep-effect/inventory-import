@@ -1,6 +1,7 @@
 /**
  * Taking a confirm back, the import's history and what a take-back would do now: a part of
- * `ImportStore.adapter.ts`. The one thing not to break: a take-back is the only statement that deletes from `item`
+ * `ImportStore.adapter.ts`, whose reads of what a take-back would do `TakeBackPreviewStore.adapter.ts` runs too, all in
+ * one batch (`preview`). The one thing not to break: a take-back is the only statement that deletes from `item`
  * or puts a replaced item back, one atomic batch that acts only on the confirms it marked.
  *
  * @packageDocumentation
@@ -25,7 +26,9 @@ import { TakeBackState, changedItemsShown } from "@inventory/catalog-contract/Im
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { takeBackCounts as sumTakeBackHistory } from "@inventory/catalog-domain/Import/TakeBackHistory.rules"
+import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
+import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import type { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import { TookBack, nothingInForce, tookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
@@ -307,6 +310,45 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         (SELECT COUNT(*) ${changedReplaced(r, false)}) AS keptReplaced`
   })
 
+  /** An item someone changed, as `changedItems` reads it: the fields `ChangedItem` is made of. */
+  type ChangedRow = Pick<ChangedItem, "sku" | "name" | "changedBy" | "changedAt">
+  /** The five reads `takeBackState` is made of, as one batch hands them back. */
+  type StateRows = {
+    readonly confirms: ReadonlyArray<{ readonly id: ConfirmId }>
+    readonly removable: ReadonlyArray<{ readonly n: number }>
+    readonly restorable: ReadonlyArray<{ readonly n: number }>
+    readonly changed: ReadonlyArray<ChangedRow>
+    readonly kept: ReadonlyArray<ChangedRow>
+  }
+  // What a take-back would do now, from the five reads of one batch: the confirms in force, the two counts, and the
+  // changed and kept items, 20 of each by name.
+  const stateOf = Effect.fnUntraced(function* (rows: StateRows): Effect.fn.Return<TakeBackState> {
+    const named = (found: ReadonlyArray<ChangedRow>) =>
+      A.map(A.take(found, changedItemsShown), (row) =>
+        ChangedItem.make({
+          sku: row.sku,
+          name: row.name,
+          changedBy: row.changedBy,
+          changedAt: row.changedAt
+        })
+      )
+    return TakeBackState.make({
+      confirms: A.map(rows.confirms, (row) => row.id),
+      removable: yield* O.match(A.head(rows.removable), {
+        onNone: () => Effect.die(Invariant.make({ message: "removable count returned no row" })),
+        onSome: (row) => Effect.succeed(row.n)
+      }),
+      restorable: yield* O.match(A.head(rows.restorable), {
+        onNone: () => Effect.die(Invariant.make({ message: "restorable count returned no row" })),
+        onSome: (row) => Effect.succeed(row.n)
+      }),
+      changed: named(rows.changed),
+      changedCount: rows.changed.length,
+      kept: named(rows.kept),
+      keptCount: rows.kept.length
+    })
+  })
+
   const takeBackState: ImportStoreShape["takeBackState"] = dual(
     2,
     Effect.fn("Imports.takeBackState")(function* (
@@ -321,30 +363,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         changedItems(false)(scope),
         changedItems(true)(scope)
       ])
-      const named = (rows: typeof changed) =>
-        A.map(A.take(rows, changedItemsShown), (row) =>
-          ChangedItem.make({
-            sku: row.sku,
-            name: row.name,
-            changedBy: row.changedBy,
-            changedAt: row.changedAt
-          })
-        )
-      return TakeBackState.make({
-        confirms: A.map(confirms, (row) => row.id),
-        removable: yield* O.match(A.head(removable), {
-          onNone: () => Effect.die(Invariant.make({ message: "removable count returned no row" })),
-          onSome: (row) => Effect.succeed(row.n)
-        }),
-        restorable: yield* O.match(A.head(restorable), {
-          onNone: () => Effect.die(Invariant.make({ message: "restorable count returned no row" })),
-          onSome: (row) => Effect.succeed(row.n)
-        }),
-        changed: named(changed),
-        changedCount: changed.length,
-        kept: named(kept),
-        keptCount: kept.length
-      })
+      return yield* stateOf({ confirms, removable, restorable, changed, kept })
     }, Effect.orDie)
   )
 
@@ -363,5 +382,40 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
     }, Effect.orDie)
   )
 
-  return { takeBack, history, takeBackState, takeBackCounts }
+  // What `TakeBackPreview` reads: the state's five reads and the two counts, in one batch, so every number describes
+  // the same moment. Each statement is the one `takeBackState` and `takeBackCounts` run.
+  const preview: TakeBackPreviewStoreShape["preview"] = dual(
+    2,
+    Effect.fn("Imports.takeBackPreview")(function* (
+      self: string,
+      organizationId: OrganizationId
+    ): Effect.fn.Return<TakeBackPreviewRead, D1Error> {
+      const scope = Scope.make({ org: organizationId, id: self }, { disableChecks: true })
+      const [confirms, removable, restorable, changed, kept, counts] = yield* batch([
+        confirmsInForce(scope),
+        removableCount(scope),
+        restorableCount(scope),
+        changedItems(false)(scope),
+        changedItems(true)(scope),
+        changedCounts(scope)
+      ])
+      const state = yield* stateOf({ confirms, removable, restorable, changed, kept })
+      const split = yield* O.match(A.head(counts), {
+        onNone: () => Effect.die(Invariant.make({ message: "take-back counts returned no row" })),
+        onSome: Effect.succeed
+      })
+      return TakeBackPreviewRead.make({
+        removable: state.removable,
+        restorable: state.restorable,
+        changed: state.changed,
+        changedCount: state.changedCount,
+        kept: state.kept,
+        keptCount: state.keptCount,
+        changedCreatedCount: split.kept,
+        changedReplacedCount: split.keptReplaced
+      })
+    }, Effect.orDie)
+  )
+
+  return { takeBack, history, takeBackState, takeBackCounts, preview }
 }

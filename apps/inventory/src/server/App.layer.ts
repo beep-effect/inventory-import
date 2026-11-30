@@ -26,9 +26,11 @@ import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
 import { AccessLive } from "@inventory/access-host/Host"
 import { SignInRoute } from "@inventory/access-host/SignIn"
+import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import { CatalogLive } from "@inventory/catalog-host/Host"
 import type { Identity } from "@inventory/kernel/Identity"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
 import { Api, docsPath, openApiPath } from "../api/v1/Api.contract.ts"
 import { sessionCookieScheme } from "../api/v1/Document.rules.ts"
@@ -38,7 +40,7 @@ import { Handlers } from "./App.handlers.ts"
 import { ModelLive } from "./Model.layer.ts"
 import { ModelRoute } from "./Model.route.ts"
 import type { Models } from "./Models.service.ts"
-import { ModelAllowanceOverUsage, StageUploadOverCatalog } from "./Models.service.ts"
+import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, StageUploadOverCatalog } from "./Models.service.ts"
 import * as Observability from "./Observability.layer.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { SameOriginLive } from "./SameOrigin.layer.ts"
@@ -129,13 +131,12 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   const reach = options.models.pipe(Layer.provideMerge(options.sessions), Layer.provide(base))
   const gateway = ModelAllowanceOverUsage.pipe(Layer.provide(reach))
   // The catalog: its two stores on D1, and suggestions and the table assistant, which use the model and the allowance.
-  return Layer.mergeAll(
-    base,
-    reach,
-    gateway,
-    StageUploadOverCatalog.pipe(Layer.provide(reach)),
-    CatalogLive.pipe(Layer.provide(Layer.merge(base, gateway)))
+  const catalog = CatalogLive.pipe(Layer.provide(Layer.merge(base, gateway)))
+  // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1.
+  const commands = ImportCommandsOverCatalog.pipe(
+    Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1, ConfirmPlanStoreD1))
   )
+  return Layer.mergeAll(base, reach, gateway, StageUploadOverCatalog.pipe(Layer.provide(reach)), catalog, commands)
 }
 
 /**
