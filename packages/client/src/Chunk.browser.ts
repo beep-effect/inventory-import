@@ -1,0 +1,52 @@
+/**
+ * A piece of the page's code fetched when it is first needed (a dynamic `import()`), as an Effect that fails with
+ * `ChunkNotLoaded` instead of dying. The one thing a reader must not break: a chunk that does not load after a deploy is
+ * the page being older than the server (its chunks were replaced), not a bug, and it is said in its own words with a
+ * Reload button (`newerVersion` in `SayError.rules.ts`); the page never reloads by itself, so nothing unsaved is lost
+ * without the person pressing (Benjamin, 2026-11-29).
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+/**
+ * A piece of the page's code could not be loaded: after a deploy, the page asks for a chunk that is no longer served.
+ * `cause` is what the browser rejected with, kept whole with its stack for the log; it stays in the page.
+ */
+export class ChunkNotLoaded extends S.TaggedError<ChunkNotLoaded, { readonly brand: unique symbol }>()(
+  "ChunkNotLoaded",
+  {
+    cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser rejected the import with" })
+  }
+) {}
+/** `ChunkNotLoaded` as it is encoded. */
+export declare namespace ChunkNotLoaded {
+  export interface Encoded {
+    readonly _tag: "ChunkNotLoaded"
+    readonly cause: S.Json
+  }
+}
+
+/** What fetches a chunk: the platform's `() => import("…")`, in the form `Effect.tryPromise` takes. */
+export type ChunkLoad<A> = Parameters<typeof Effect.tryPromise<A>>[0]
+
+/**
+ * Loads a chunk of the page's code: the module, or `ChunkNotLoaded` when the browser could not fetch or run it.
+ *
+ * @example loadChunk(() => import("./csv.ts")) // Effect<typeof import("./csv.ts"), ChunkNotLoaded>
+ */
+export const loadChunk = <A>(load: ChunkLoad<A>): Effect.Effect<A, ChunkNotLoaded> =>
+  Effect.tryPromise({ try: load, catch: (cause) => ChunkNotLoaded.make({ cause }) })
+
+/**
+ * Fetches a chunk ahead of its use, so it is here when asked for. A chunk that does not load is logged at Debug and
+ * dropped: nothing is lost, the place that uses it says so when it asks (`lazyScreen`, `loadChunk`), and no rejection
+ * goes unhandled.
+ *
+ * @example prefetchChunk(() => import("./ReviewStep.screen.tsx"))
+ */
+export const prefetchChunk = <A>(load: ChunkLoad<A>): void => {
+  Effect.runFork(loadChunk(load).pipe(Effect.ignore({ log: "Debug", message: "A chunk fetched ahead did not load" })))
+}
