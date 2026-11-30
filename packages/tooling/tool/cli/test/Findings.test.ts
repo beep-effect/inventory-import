@@ -16,6 +16,7 @@ import { expectTypeOf } from "vitest"
 
 import type { Line } from "../src/Report.schema.ts"
 import { OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
+import { AtomNamesFinding, atomNamesSentence } from "../src/commands/Laws/AtomNames.check.ts"
 import { BoundariesFinding, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
 import { DeprecatedApisFinding, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import {
@@ -78,6 +79,59 @@ const members: {
       }
     })
 )
+
+/** The atom-names law's words: every name of a misnamed export, the name to write, and what the law does not read. */
+const atomNamesRead =
+  "the exported names of every .atoms.ts file of the UI packages are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ledgers/atom-names.json are listed"
+
+members<AtomNamesFinding>("laws atom-names", AtomNamesFinding, atomNamesSentence, {
+  Clean: [
+    AtomNamesFinding.cases.Clean.make({ listed: 7 }),
+    `out: atom-names:check OK  no new misnamed export in an atoms file: ledgers/atom-names.json still lists 7 files that hold one, each at its number (${atomNamesRead})`
+  ],
+  Refused: [
+    AtomNamesFinding.cases.Refused.make({ broken: true }),
+    `err: atom-names:check FAIL  an atoms file exports a misnamed atom. Name each as its line says (${atomNamesRead}):`
+  ],
+  Unlisted: [
+    AtomNamesFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  Ledger: [
+    AtomNamesFinding.cases.Ledger.make({ said: "a.atoms.ts  is in ledgers/atom-names.json but not on main" }),
+    "err: a.atoms.ts  is in ledgers/atom-names.json but not on main"
+  ],
+  At: [
+    AtomNamesFinding.cases.At.make({
+      place: "packages/review/src/ReviewRegion.atoms.ts:637",
+      name: "regionAtom",
+      fault: "suffix",
+      instead: "region"
+    }),
+    'err: packages/review/src/ReviewRegion.atoms.ts:637  `regionAtom` ends in Atom, which the file\'s ending already says: name it `region`, a noun for what it reads or a verb for what it writes; see docs/ui.md, "State is atoms"'
+  ],
+  Standing: [
+    AtomNamesFinding.cases.Standing.make({ file: "a.atoms.ts", grew: false, words: "lower its number to 1" }),
+    "err: a.atoms.ts  lower its number to 1"
+  ],
+  Unread: [
+    AtomNamesFinding.cases.Unread.make({ place: "a.atoms.ts:1", why: "the file could not be parsed" }),
+    "err: a.atoms.ts:1  the file could not be parsed"
+  ]
+})
+
+describe("laws atom-names, each fault in words", () => {
+  it("says what is wrong with a keyed and a scoped name, and the name to write", () => {
+    const said = (at: { readonly fault: "keyed" | "scoped"; readonly name: string; readonly instead: string }) =>
+      atomNamesSentence(AtomNamesFinding.cases.At.make({ place: "a.atoms.ts:3", ...at })).text
+    expect(said({ fault: "keyed", name: "importView", instead: "importViewOf" })).toBe(
+      'a.atoms.ts:3  `importView` is a keyed atom (made by perKey or Atom.family) and does not end in Of: name it `importViewOf`, so a reader sees it takes a key; see docs/ui.md, "State is atoms"'
+    )
+    expect(said({ fault: "scoped", name: "Region", instead: "RegionScope" })).toBe(
+      'a.atoms.ts:3  `Region` is a scoped atom (made by ScopedAtom.make) and does not end in Scope: name it `RegionScope`; see docs/ui.md, "State is atoms"'
+    )
+  })
+})
 
 members<DeprecatedApisFinding>("laws deprecated-apis", DeprecatedApisFinding, deprecatedApisSentence, {
   Clean: [

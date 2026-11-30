@@ -55,6 +55,21 @@
       ],
       "outputs": []
     },
+    // No exported name of a UI package's `.atoms.ts` ends in Atom, a keyed atom's ends in Of and a scoped one's in Scope
+    // (`beep laws atom-names`). Which packages are UI is read from their package.json, so those are inputs too.
+    "//#atom-names:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.atoms.{ts,tsx}",
+        "{apps,packages}/**/package.json",
+        "!**/node_modules/**",
+        "**/ledgers/atom-names.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every block of a model is in the file its ending names, a file with a block's ending holds only that block, and
     // `.command.ts` and `.external.ts` are kept for their block (`beep laws block-files`).
     "//#block-files:check": {
