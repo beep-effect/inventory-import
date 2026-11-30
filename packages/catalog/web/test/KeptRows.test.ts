@@ -39,7 +39,8 @@ import { leavingApp } from "@inventory/ui/Route"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { DraftEvent } from "../src/Draft.state.ts"
-import { dismissNotice, notices } from "../src/Notices.atoms.ts"
+import { dismissNotice, notices } from "../src/Notices/Notices.atoms.ts"
+import { noticeWords } from "../src/Notices/Notices.rules.ts"
 import {
   dismissTakeBack,
   draftEvents,
@@ -52,7 +53,6 @@ import {
   shownDecisions,
   takeBacksNamed
 } from "../src/ReviewDraft.atoms.ts"
-import { noticeWords } from "../src/internal/notices.ts"
 import type { SaveAnswer } from "./support/catalog.ts"
 import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
 import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
