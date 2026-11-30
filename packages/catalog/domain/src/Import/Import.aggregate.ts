@@ -48,12 +48,14 @@ import {
   EveryEventSaysWhose,
   NothingIsWrittenBeforeConfirm,
   OnlyAnImportWithAConfirmStandingIsTakenBack,
+  OnlyAConfirmWithItemsWrittenIsTakenBack,
   OnlyAnImportWithNothingInForceIsRemoved,
   OnlyItsOwnOrganizationChangesAnImport,
   TheMatchingMovesOnlyOnAnOpenImport,
   TheRestNameEveryChangeToo
 } from "./Import.transition.ts"
 import * as ConfirmImport from "./commands/ConfirmImport.command.ts"
+import * as MarkItemsWritten from "./commands/MarkItemsWritten.command.ts"
 import * as MatchColumn from "./commands/MatchColumn.command.ts"
 import * as RecordSuggestion from "./commands/RecordSuggestion.command.ts"
 import * as RemoveImport from "./commands/RemoveImport.command.ts"
@@ -68,6 +70,7 @@ import * as ImportRemoved from "./events/ImportRemoved.event.ts"
 import * as ImportReopened from "./events/ImportReopened.event.ts"
 import * as ImportStaged from "./events/ImportStaged.event.ts"
 import * as ImportTakenBack from "./events/ImportTakenBack.event.ts"
+import * as ItemsWritten from "./events/ItemsWritten.event.ts"
 import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
 
 /**
@@ -102,6 +105,7 @@ export class Import extends Domain.Aggregate(
       TheRestNameEveryChangeToo,
       EveryChangeHasItsOwnNumber,
       OnlyAnImportWithAConfirmStandingIsTakenBack,
+      OnlyAConfirmWithItemsWrittenIsTakenBack,
       ATakeBackIsOfEverythingInForce,
       AndOfEverythingReplaced,
       EveryEventSaysWhose,
@@ -125,6 +129,7 @@ export class Import extends Domain.Aggregate(
       MatchColumn.Command,
       RecordSuggestion.Command,
       ConfirmImport.Command,
+      MarkItemsWritten.Command,
       TakeBackImport.Command,
       ReopenImport.Command,
       RemoveImport.Command
@@ -136,6 +141,7 @@ export class Import extends Domain.Aggregate(
       MatchColumn: MatchColumn.decide,
       RecordSuggestion: RecordSuggestion.decide,
       ConfirmImport: ConfirmImport.decide,
+      MarkItemsWritten: MarkItemsWritten.decide,
       TakeBackImport: TakeBackImport.decide,
       ReopenImport: ReopenImport.decide,
       RemoveImport: RemoveImport.decide
@@ -147,6 +153,7 @@ export class Import extends Domain.Aggregate(
       GroupCounted: GroupCounted.evolve,
       SuggestionRecorded: SuggestionRecorded.evolve,
       ImportConfirmed: ImportConfirmed.evolve,
+      ItemsWritten: ItemsWritten.evolve,
       ImportTakenBack: ImportTakenBack.evolve,
       ImportReopened: ImportReopened.evolve,
       ImportRemoved: ImportRemoved.evolve

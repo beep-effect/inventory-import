@@ -91,6 +91,7 @@ const plan = {
   planAt: 0,
   shown: "plan",
   plan: "plan",
+  planId: "confirm-1",
   created: 1,
   updated: 0,
   already: 0,
@@ -139,6 +140,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
     Effect.gen(function* () {
       const { member, server, applied, activity } = yield* staged
       yield* server.ConfirmImport(plan).pipe(Effect.flatMap(applied))
+      yield* server.MarkItemsWritten({ importId, plan: plan.planId })
       yield* server.TakeBackImport({ importId, seen: 1, kept: 0, keptReplaced: 0 }).pipe(Effect.flatMap(applied))
       yield* member.ReopenImport({ importId, seen: 2 }).pipe(Effect.flatMap(applied))
       const reopened = yield* activity

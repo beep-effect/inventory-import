@@ -304,6 +304,7 @@ describe("MySteps on the memory host", () => {
             planAt: 4,
             shown: "plan",
             plan: "plan",
+            planId: "confirm-1",
             created: 0,
             updated: 0,
             already: 0,

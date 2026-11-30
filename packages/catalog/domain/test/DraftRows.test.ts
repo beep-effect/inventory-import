@@ -309,7 +309,15 @@ describe("DraftRows, through the handler its Layer builds", () => {
     Effect.gen(function* () {
       const start = ofImport(ImportStaged.Event.make({ ...staged, rows: oneRow.rows.length }), 1)
       const confirmed = ofImport(
-        ImportConfirmed.Event.make({ change: 1, created: 1, updated: 0, already: 0, notImported: 0, by: "ana" }),
+        ImportConfirmed.Event.make({
+          change: 1,
+          plan: "confirm-1",
+          created: 1,
+          updated: 0,
+          already: 0,
+          notImported: 0,
+          by: "ana"
+        }),
         2
       )
       const reopen = ofImport(ImportReopened.Event.make({ change: 2, by: "ben" }), 3)

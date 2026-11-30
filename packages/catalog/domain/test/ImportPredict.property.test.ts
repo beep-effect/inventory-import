@@ -31,6 +31,7 @@ import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as MarkItemsWritten from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
@@ -86,6 +87,7 @@ const Step = S.TaggedUnion({
     already: Small,
     addsUp: S.Boolean
   },
+  MarkWritten: { who: Sender, plan: S.String },
   TakeBack: { who: Sender, seen: Off, kept: Small, keptReplaced: Small },
   Reopen: { who: Sender, seen: Off },
   Remove: { who: Sender, seen: Off }
@@ -106,6 +108,7 @@ type Refused =
   | Effect.Error<ReturnType<Clients["member"]["MatchColumn"]>>
   | Effect.Error<ReturnType<Clients["server"]["RecordSuggestion"]>>
   | Effect.Error<ReturnType<Clients["server"]["ConfirmImport"]>>
+  | Effect.Error<ReturnType<Clients["server"]["MarkItemsWritten"]>>
   | Effect.Error<ReturnType<Clients["server"]["TakeBackImport"]>>
   | Effect.Error<ReturnType<Clients["member"]["ReopenImport"]>>
   | Effect.Error<ReturnType<Clients["server"]["RemoveImport"]>>
@@ -183,12 +186,17 @@ const actOf: {
         planAt: last(planAt),
         shown: "plan-1",
         plan: asShown ? "plan-1" : "plan-2",
+        planId: `confirm-${last(seen) + 1}`,
         created,
         updated,
         already,
         notImported: addsUp && rest >= 0 ? rest : 1
       }
       return { command: ConfirmImport.Command.make(input), send: (c, o) => c.server.ConfirmImport(input, o) }
+    },
+    MarkWritten: ({ plan }): Act => {
+      const input = { importId, plan }
+      return { command: MarkItemsWritten.Command.make(input), send: (c, o) => c.server.MarkItemsWritten(input, o) }
     },
     TakeBack: ({ kept, keptReplaced, seen }): Act => {
       const input = { importId, seen: last(seen), kept, keptReplaced }
@@ -287,8 +295,9 @@ const sameAsTheHost = Effect.fnUntraced(function* (
 })
 
 describe("Import.predict, against the memory host", () => {
-  it.effect("an import staged, matched, confirmed, taken back, opened again and removed: each as predicted", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "an import staged, matched, confirmed, taken back, opened again and removed: each as predicted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadFailed, Scope.Scope> {
       const accepted = yield* sameAsTheHost([
         Step.cases.Stage.make({ who: 0, rows: 3 }),
         Step.cases.Match.make({ who: 0, inB: false, saw: 2, opening: 2 }),
@@ -304,24 +313,24 @@ describe("Import.predict, against the memory host", () => {
           already: 0,
           addsUp: true
         }),
+        Step.cases.MarkWritten.make({ who: 0, plan: "confirm-2" }),
         // Nothing kept, so nothing stays in force and the import can be removed.
         Step.cases.TakeBack.make({ who: 0, seen: 2, kept: 0, keptReplaced: 0 }),
         Step.cases.Reopen.make({ who: 0, seen: 2 }),
         Step.cases.Remove.make({ who: 0, seen: 2 })
       ])
-      expect(accepted).toBe(7)
-    }).pipe(Effect.scoped)
+      expect(accepted).toBe(8)
+    }, Effect.scoped)
   )
 
   it.effect.prop(
     "an act predicted from what the screen holds is what the host does with the same send",
     { rows: Small, rest: Rest },
-    ({ rest, rows }) =>
-      Effect.gen(function* () {
-        const accepted = yield* sameAsTheHost([Step.cases.Stage.make({ who: 0, rows }), ...rest])
-        // Ana's staging is always taken, so every run compares at least one accepted act.
-        expect(accepted).toBeGreaterThan(0)
-      }).pipe(Effect.scoped),
+    Effect.fnUntraced(function* ({ rest, rows }): Effect.fn.Return<void, ReadFailed, Scope.Scope> {
+      const accepted = yield* sameAsTheHost([Step.cases.Stage.make({ who: 0, rows }), ...rest])
+      // Ana's staging is always taken, so every run compares at least one accepted act.
+      expect(accepted).toBeGreaterThan(0)
+    }, Effect.scoped),
     { arbitrary: { runs: 60 } }
   )
 })

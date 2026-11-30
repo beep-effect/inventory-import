@@ -317,6 +317,7 @@ describe("ImportStatus, read in process through Session", () => {
         planAt: 1,
         shown: "plan",
         plan: "plan",
+        planId: "confirm-1",
         created: 2,
         updated: 0,
         already: 0,
@@ -378,6 +379,7 @@ describe("ImportStatus, read in process through Session", () => {
             planAt: 3,
             shown: "plan",
             plan: "plan",
+            planId: "confirm-1",
             created: 2,
             updated: 0,
             already: 0,
@@ -387,6 +389,7 @@ describe("ImportStatus, read in process through Session", () => {
         )
         const confirmed = yield* read
         expect(confirmed).toEqual(O.some({ confirmStands: true, hasGroupInForce: false }))
+        yield* asAna.server.MarkItemsWritten({ importId, plan: "confirm-1" }, { consistency: "strong" })
         yield* asAna.server.TakeBackImport({ importId, seen: 4, kept: 0, keptReplaced: 0 }, { consistency: "strong" })
         const takenBack = yield* read
         expect(takenBack).toEqual(O.some({ confirmStands: false, hasGroupInForce: false }))

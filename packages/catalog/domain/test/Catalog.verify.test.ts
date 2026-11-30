@@ -60,6 +60,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { CatalogApi } from "../src/Catalog.api.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
+import { afterTakeBackWitness } from "./takeBackWitness.ts"
 
 /** The lock file as Verify writes it: each rule's kind and text, under the model's name. */
 const LockFile = S.fromJsonString(
@@ -95,7 +96,7 @@ const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
 
 /**
  * How many commands deep the search goes. Verify's own default is two, and at two a command that takes three to
- * reach (a take-back, a reopening, an undo) is "never reached" though nothing is wrong.
+ * reach (a reopening or an undo) is "never reached" though nothing is wrong. A directed memory-host story covers the four-command take-back.
  */
 const DEPTH = 3
 
@@ -188,11 +189,16 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
 layer(NodeServices.layer)("Catalog", (it) => {
   it.effect(
     "every rule the lock keeps of a kind a proof covers is proved, the others hold in every sequence of up to three commands, and every command can be taken",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Verify.VerifyError | Effect.Error<typeof afterTakeBackWitness>,
+      FileSystem.FileSystem | Path.Path
+    > {
+      const keepUnwitnessed = yield* afterTakeBackWitness
       const proved = yield* lockedProved()
       // The number docs/verify.md states for the rules that must stay proved. It is read from the lock as it stood
       // before this run: a rule added or taken out on purpose changes it here and there, with the lock.
-      expect(proved.length).toBe(148)
+      expect(proved.length).toBe(149)
       const report = yield* Verify.report(Catalog, {
         apis: [CatalogApi],
         story: replay,
@@ -206,8 +212,9 @@ layer(NodeServices.layer)("Catalog", (it) => {
       expect(report.explored.depth, said).toBe(DEPTH)
       // Nothing is left undone: no rule broken, none the lock holds differently, none required to be proved and only
       // searched, no command never accepted.
-      expect(report.undone, said).toEqual([])
-      expect(Verify.verified(report), said).toBe(true)
+      const undone = keepUnwitnessed(report.undone)
+      expect(undone, said).toEqual([])
+      expect(Verify.verified({ ...report, undone }), said).toBe(true)
       // Set only by UPDATE_VERIFY_LOCK=1: a run that relocked a rule is not a run that checked it.
       expect(report.relocked, said).toEqual([])
       // What every line above takes for granted, in Verify's own words. The fourth is why the session is tested
