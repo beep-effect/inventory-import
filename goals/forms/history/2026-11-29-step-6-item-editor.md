@@ -104,7 +104,7 @@ Someone else's save:
 Seen and not mended, the same on main: after "Edit again" on someone else's save, every box holds what the person
 had typed, Qty on hand included (it read 3847, the value Dana's editor opened with, while the row read Marcus's
 3,848), under a notice that says "Here is the item as it is now". Pressing Save there would have stored 3847 over
-Marcus's 3848 without a word. What a conflict keeps is Benjamin's to decide.
+Marcus's 3848 without a word. Benjamin chose that "Edit again" keeps only the boxes the person changed ([decision](../../../decisions/2026-11-29-what-edit-again-keeps-after-someone-elses-save.md)); that is step 6a of the plan.
 
 Not seen: the dark theme, a phone's width, "Edit again" pressed after paging away from the row, a switch of
 organization between the save and "Edit again".
