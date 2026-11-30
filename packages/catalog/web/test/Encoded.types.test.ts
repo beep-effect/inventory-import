@@ -8,16 +8,17 @@
 import { describe, expectTypeOf, it } from "vitest"
 
 import type * as M0 from "@inventory/catalog-web/Catalog"
-import type * as M5 from "@inventory/catalog-web/CellDrafts"
+import type * as M6 from "@inventory/catalog-web/CellDrafts"
 import type * as M1 from "@inventory/catalog-web/Conversation"
-import type * as M9 from "@inventory/catalog-web/TableViewState"
+import type * as M10 from "@inventory/catalog-web/TableViewState"
 import type * as M4 from "@inventory/catalog-web/UploadMachine"
 
 import type * as M2 from "../src/Draft.state.ts"
 import type * as M3 from "../src/ItemEditor.state.ts"
-import type * as M6 from "../src/internal/notices.ts"
-import type * as M7 from "../src/internal/protocol.ts"
-import type * as M8 from "../src/internal/storedWaiting.ts"
+import type * as M5 from "../src/Vendors.form.ts"
+import type * as M7 from "../src/internal/notices.ts"
+import type * as M8 from "../src/internal/protocol.ts"
+import type * as M9 from "../src/internal/storedWaiting.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
@@ -35,23 +36,24 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M4.RowsCounted.Encoded>().toEqualTypeOf<typeof M4.RowsCounted.Encoded>()
     expectTypeOf<M4.RowsUnknown.Encoded>().toEqualTypeOf<typeof M4.RowsUnknown.Encoded>()
     expectTypeOf<M4.UploadState.Encoded>().toEqualTypeOf<typeof M4.UploadState.Encoded>()
-    expectTypeOf<M5.DimensionsDraft.Encoded>().toEqualTypeOf<typeof M5.DimensionsDraft.Encoded>()
-    expectTypeOf<M5.VendorDraft.Encoded>().toEqualTypeOf<typeof M5.VendorDraft.Encoded>()
-    expectTypeOf<M6.Notice.Encoded>().toEqualTypeOf<typeof M6.Notice.Encoded>()
-    expectTypeOf<M6.NoticesKept.Encoded>().toEqualTypeOf<typeof M6.NoticesKept.Encoded>()
-    expectTypeOf<M7.ReadRequest.Encoded>().toEqualTypeOf<typeof M7.ReadRequest.Encoded>()
-    expectTypeOf<M7.ReaderCause.Encoded>().toEqualTypeOf<typeof M7.ReaderCause.Encoded>()
-    expectTypeOf<M7.ReaderProgress.Encoded>().toEqualTypeOf<typeof M7.ReaderProgress.Encoded>()
-    expectTypeOf<M7.ReaderWorkbook.Encoded>().toEqualTypeOf<typeof M7.ReaderWorkbook.Encoded>()
-    expectTypeOf<M7.WorkbookDetails.Encoded>().toEqualTypeOf<typeof M7.WorkbookDetails.Encoded>()
-    expectTypeOf<M8.OlderClosed.Encoded>().toEqualTypeOf<typeof M8.OlderClosed.Encoded>()
-    expectTypeOf<M8.OlderHeld.Encoded>().toEqualTypeOf<typeof M8.OlderHeld.Encoded>()
-    expectTypeOf<M8.StoredLine.Encoded>().toEqualTypeOf<typeof M8.StoredLine.Encoded>()
-    expectTypeOf<M8.StoredSide.Encoded>().toEqualTypeOf<typeof M8.StoredSide.Encoded>()
-    expectTypeOf<M8.StoredWaiting.Encoded>().toEqualTypeOf<typeof M8.StoredWaiting.Encoded>()
-    expectTypeOf<M8.WaitingEntry.Encoded>().toEqualTypeOf<typeof M8.WaitingEntry.Encoded>()
-    expectTypeOf<M9.Patch.Encoded>().toEqualTypeOf<typeof M9.Patch.Encoded>()
-    expectTypeOf<M9.Sort.Encoded>().toEqualTypeOf<typeof M9.Sort.Encoded>()
-    expectTypeOf<M9.ViewFilter.Encoded>().toEqualTypeOf<typeof M9.ViewFilter.Encoded>()
+    expectTypeOf<M5.VendorsForm.Encoded>().toEqualTypeOf<typeof M5.VendorsForm.Encoded>()
+    expectTypeOf<M6.DimensionsDraft.Encoded>().toEqualTypeOf<typeof M6.DimensionsDraft.Encoded>()
+    expectTypeOf<M6.VendorDraft.Encoded>().toEqualTypeOf<typeof M6.VendorDraft.Encoded>()
+    expectTypeOf<M7.Notice.Encoded>().toEqualTypeOf<typeof M7.Notice.Encoded>()
+    expectTypeOf<M7.NoticesKept.Encoded>().toEqualTypeOf<typeof M7.NoticesKept.Encoded>()
+    expectTypeOf<M8.ReadRequest.Encoded>().toEqualTypeOf<typeof M8.ReadRequest.Encoded>()
+    expectTypeOf<M8.ReaderCause.Encoded>().toEqualTypeOf<typeof M8.ReaderCause.Encoded>()
+    expectTypeOf<M8.ReaderProgress.Encoded>().toEqualTypeOf<typeof M8.ReaderProgress.Encoded>()
+    expectTypeOf<M8.ReaderWorkbook.Encoded>().toEqualTypeOf<typeof M8.ReaderWorkbook.Encoded>()
+    expectTypeOf<M8.WorkbookDetails.Encoded>().toEqualTypeOf<typeof M8.WorkbookDetails.Encoded>()
+    expectTypeOf<M9.OlderClosed.Encoded>().toEqualTypeOf<typeof M9.OlderClosed.Encoded>()
+    expectTypeOf<M9.OlderHeld.Encoded>().toEqualTypeOf<typeof M9.OlderHeld.Encoded>()
+    expectTypeOf<M9.StoredLine.Encoded>().toEqualTypeOf<typeof M9.StoredLine.Encoded>()
+    expectTypeOf<M9.StoredSide.Encoded>().toEqualTypeOf<typeof M9.StoredSide.Encoded>()
+    expectTypeOf<M9.StoredWaiting.Encoded>().toEqualTypeOf<typeof M9.StoredWaiting.Encoded>()
+    expectTypeOf<M9.WaitingEntry.Encoded>().toEqualTypeOf<typeof M9.WaitingEntry.Encoded>()
+    expectTypeOf<M10.Patch.Encoded>().toEqualTypeOf<typeof M10.Patch.Encoded>()
+    expectTypeOf<M10.Sort.Encoded>().toEqualTypeOf<typeof M10.Sort.Encoded>()
+    expectTypeOf<M10.ViewFilter.Encoded>().toEqualTypeOf<typeof M10.ViewFilter.Encoded>()
   })
 })

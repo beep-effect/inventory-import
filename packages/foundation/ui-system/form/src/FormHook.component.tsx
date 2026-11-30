@@ -51,11 +51,18 @@ const invalid = (problem: O.Option<string>) => (O.isSome(problem) ? { "aria-inva
 const Said = (props: { readonly problem: O.Option<string> }) =>
   O.match(props.problem, { onNone: () => null, onSome: (said) => <FieldError>{said}</FieldError> })
 
-/** A box of text: a name, digits, a date. */
+/**
+ * A box of text: a name, digits, a date. `autoFocus` puts the caret in it as the form opens, `autoComplete="off"`
+ * keeps the browser's suggestions away from a box they do not fit, and `touch` makes it a tap target of 44 px on a
+ * phone, as a panel opened from a row needs (docs/standards/phone.md).
+ */
 const TextField = (props: {
   readonly label: string
   readonly hint?: string
   readonly inputMode?: "decimal" | "numeric"
+  readonly autoFocus?: boolean
+  readonly autoComplete?: "off"
+  readonly touch?: boolean
 }) => {
   const field = useFieldContext<string>()
   const problem = useProblem()
@@ -68,6 +75,9 @@ const TextField = (props: {
         name={field.name}
         value={field.state.value}
         inputMode={props.inputMode}
+        autoFocus={props.autoFocus}
+        autoComplete={props.autoComplete}
+        className={props.touch === true ? "max-md:h-11" : undefined}
         onChange={(event) => field.handleChange(event.target.value)}
         onBlur={field.handleBlur}
         {...invalid(problem)}
@@ -99,10 +109,14 @@ const LongTextField = (props: { readonly label: string }) => {
   )
 }
 
-/** One of a listed set. The list is the schema's literals, so a choice outside it cannot be made. */
+/**
+ * One of a listed set. The list is the schema's literals, so a choice outside it cannot be made. `touch`, as on
+ * `TextField`.
+ */
 const ChoiceField = <Choice extends string>(props: {
   readonly label: string
   readonly choices: ReadonlyArray<Choice>
+  readonly touch?: boolean
 }) => {
   const field = useFieldContext<Choice>()
   const id = React.useId()
@@ -113,6 +127,7 @@ const ChoiceField = <Choice extends string>(props: {
         id={id}
         name={field.name}
         value={field.state.value}
+        className={props.touch === true ? "max-md:h-11" : undefined}
         onChange={(event) =>
           O.map(
             A.findFirst(props.choices, (choice) => choice === event.target.value),
@@ -189,24 +204,45 @@ export const makeForms = (words: Form.Words) => ({
     /**
      * Opens the form on a screen: `initial` is what differs from its blanks, `problems` what it opens marked with.
      * The submit runs through the definition's atom, so its `waiting` and its failure are read from atoms; a form
-     * opened on a refusal shows each reason on its field from the first draw.
+     * opened on a refusal shows each reason on its field from the first draw. `onDone` is handed what the submit
+     * returned once it succeeded: a panel's `save`, for a form whose save is a callback it was given.
      */
     const useForm = ({
       initial,
-      problems = Form.noProblems
+      problems = Form.noProblems,
+      onDone
     }: {
       readonly initial: Form.Opening<Schema>
       readonly problems?: Form.Problems
+      readonly onDone?: (result: A) => void
     }) => {
       const send = useAtomSet(definition.submit)
       return useAppForm({
         ...definition.options(initial),
-        onSubmit: definition.onSubmit(send),
+        onSubmit: definition.onSubmit((submission) =>
+          send(
+            O.match(O.fromUndefinedOr(onDone), {
+              onNone: () => submission,
+              onSome: (done) => ({ ...submission, onDone: done })
+            })
+          )
+        ),
         listeners: {
           onMount: ({ formApi }) => definition.put(formApi, "onServer", problems)
         }
       })
     }
-    return { ...definition, useForm }
+    /**
+     * The `onSubmit` of the form element a form is drawn in: the browser's own submit stopped, and Save pressed
+     * through the definition's atom (`press`), so Enter in a box and the Save button do the one same thing.
+     */
+    const useSave = (form: Form.Pressable): React.SubmitEventHandler<HTMLFormElement> => {
+      const press = useAtomSet(definition.press)
+      return (event) => {
+        event.preventDefault()
+        press(form)
+      }
+    }
+    return { ...definition, useForm, useSave }
   }
 })
