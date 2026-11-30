@@ -20,7 +20,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { saidParts } from "../Review/CellReading.rules.ts"
 import type { Review } from "../Review/Review.rules.ts"
-import { unreadReason } from "../Review/Review.rules.ts"
+import { ReviewedRow, unreadReason } from "../Review/Review.rules.ts"
 import { plural } from "../Words.rules.ts"
 import { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import {
@@ -32,7 +32,6 @@ import {
   PlannedUpdate,
   oneItemPart
 } from "../values/PlannedRow.value.ts"
-import { RowStatus } from "../values/RowStatus.value.ts"
 import { Sentence } from "./values/Sentence.value.ts"
 
 // Whether a reason's sentence holds something to say (`Sentence`).
@@ -112,7 +111,7 @@ export const confirmPlan = (input: {
     }
     // Every problem of the row, so the not-imported rows and their download name each one.
     const why = fitted(row.reasons)
-    if (RowStatus.is.ready(row.status) && O.isSome(row.item)) {
+    if (ReviewedRow.guards.ready(row)) {
       const made = {
         ...at,
         item: row.item.value,
@@ -125,12 +124,12 @@ export const confirmPlan = (input: {
       }
       return row.update ? PlannedUpdate.make(made) : PlannedReady.make(made)
     }
-    if (RowStatus.is.already(row.status)) return PlannedAlready.make({ ...at, reason: why })
+    if (ReviewedRow.guards.already(row)) return PlannedAlready.make({ ...at, reason: why })
     return PlannedNotImported.make({
       ...at,
       reason: why,
       // A row left out because another was kept holds no decision: whoever decided the kept row left it out.
-      decidedBy: RowStatus.is.out(row.status) ? decidedByPerson(who(leftOutBy(row))) : decidedByNobody
+      decidedBy: ReviewedRow.guards.out(row) ? decidedByPerson(who(leftOutBy(row))) : decidedByNobody
     })
   })
   return ConfirmPlan.make({ draft: input.draft, rows })

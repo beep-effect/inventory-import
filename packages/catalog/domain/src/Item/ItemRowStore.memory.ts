@@ -19,12 +19,13 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import type { ItemRowStoreShape } from "./ItemRowStore.port.ts"
 import { ItemRowStore } from "./ItemRowStore.port.ts"
 import type { Version } from "./ItemText.schema.ts"
-import type { ItemInstance } from "./values/ItemInstance.value.ts"
+import { ItemInstance } from "./values/ItemInstance.value.ts"
 import { ItemRow } from "./values/ItemRow.value.ts"
 import { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
 import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
@@ -37,13 +38,23 @@ import type { WritePlace } from "./values/WritePlace.value.ts"
  * @category models
  * @since 0.0.0
  */
-export type ItemRowsState = {
-  readonly rows: HashMap.HashMap<ItemInstance, ItemRow>
-  readonly copies: ReadonlyArray<ReplacedCopy>
-  readonly marks: HashSet.HashSet<string>
+export class ItemRowsState extends S.Opaque<ItemRowsState, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rows: S.HashMap(ItemInstance, ItemRow).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
+    copies: S.Array(ReplacedCopy).pipe(S.withConstructorDefault(Effect.sync(A.empty<ReplacedCopy>))),
+    marks: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
+  }).annotate({ identifier: "ItemRowsState", description: "The item projection's in-memory records and write marks." })
+) {}
+/** The item projection state on the wire. */
+export declare namespace ItemRowsState {
+  export interface Encoded {
+    readonly rows: HashMap.HashMap<ItemInstance.Encoded, ItemRow.Encoded>
+    readonly copies: ReadonlyArray<ReplacedCopy.Encoded>
+    readonly marks: HashSet.HashSet<string>
+  }
 }
 
-const empty: ItemRowsState = { rows: HashMap.empty(), copies: [], marks: HashSet.empty() }
+const empty = ItemRowsState.make({})
 
 /** The mark a write leaves: its event's stream and number, as the D1 marker row is keyed. */
 const markOf = (place: WritePlace): string => `${place.stream}:${place.seq}`

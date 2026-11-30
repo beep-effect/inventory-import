@@ -10,6 +10,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
@@ -51,7 +52,19 @@ import type { Upload } from "./values/Upload.value.ts"
  * write lands only while both are still so: a save between that changed nothing moved no revision, and may still be
  * somebody's decision of a row that waited.
  */
-export type ComparedAt = { readonly revision: number; readonly saves: number }
+export class ComparedAt extends S.Opaque<ComparedAt, { readonly brand: unique symbol }>()(
+  S.Struct({ revision: S.Natural, saves: S.Natural }).annotate({
+    identifier: "ComparedAt",
+    description: "The draft revision and save count a waited save was compared at."
+  })
+) {}
+/** The comparison on the wire. */
+export declare namespace ComparedAt {
+  export interface Encoded {
+    readonly revision: number
+    readonly saves: number
+  }
+}
 
 /**
  * How many times a request worked out against a draft as read is tried before it gives up with nothing written: a

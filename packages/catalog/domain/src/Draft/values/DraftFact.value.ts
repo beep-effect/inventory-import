@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { Columns } from "../../Import/values/Columns.value.ts"
@@ -72,7 +73,11 @@ export const DraftFact = S.TaggedUnion({
   Counted: {
     change: Change.pipe(S.annotateKey({ description: "A change the import counted" })),
     group: S.Boolean.pipe(S.annotateKey({ description: "Whether it counted an act on a group, not its undo" })),
-    redoes: Change.pipe(S.annotateKey({ description: "The undone change this group redoes" }), S.OptionFromOptionalKey)
+    redoes: Change.pipe(
+      S.annotateKey({ description: "The undone change this group redoes" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   },
   Stood: {
     change: Change.pipe(S.annotateKey({ description: "The change from which the import stood so" })),
@@ -158,3 +163,6 @@ export declare namespace DraftFact {
   }
   export type Encoded = Matched.Encoded | Own.Encoded | Group.Encoded | Undone.Encoded | Counted.Encoded | Stood.Encoded
 }
+
+/** The import change that recorded this fact. */
+export const changeOf = (fact: DraftFact): number => (DraftFact.guards.Own(fact) ? fact.act : fact.change)

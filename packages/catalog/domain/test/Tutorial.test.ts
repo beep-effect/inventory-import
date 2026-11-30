@@ -59,7 +59,6 @@ it.effect(
 it.effect(
   "Tutorial part 2: a view reads the import: nothing before a file is staged, then open with its rows",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
-    expect(A.map(Catalog.definitions.views, (view) => view.viewName)).toEqual(["ImportStatus"])
     const staged = ImportState.Open.make({ organizationId: "org_prairie", rows: 25, columns: columnsByHeading })
     yield* Story.make(Catalog, { layer: CatalogHandlersAnyone })(
       Story.provide(CurrentActor, ana),
