@@ -94,6 +94,7 @@ import {
   sameDecision,
   withoutStaleDecisions
 } from "./Rematch.rules.ts"
+import { StageUpload } from "./StageUpload.port.ts"
 import type { Over } from "./Waited.rules.ts"
 import { decidedSince, overOfSave } from "./Waited.rules.ts"
 import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
@@ -291,6 +292,7 @@ export const importsEndpoints = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom
   // How a row becomes items: the screen's own `itemsOfRow`, so both review the same items.
   const itemsOf = yield* ItemsOfRow
+  const stageUpload = yield* Effect.serviceOption(StageUpload)
 
   // The audit line of something the actor did to an import, stamped now. Its detail is the store's to fill in, from
   // what the write counted.
@@ -1024,7 +1026,13 @@ export const importsEndpoints = Effect.gen(function* () {
     // Finished already (a retry whose first answer was lost): the import has the upload's id.
     const finished = yield* imports.find(params.id, actor.organizationId)
     if (O.isSome(finished)) return yield* Effect.map(viewOf(actor, finished.value), Result.succeed)
-    const upload = yield* findUpload(actor, params.id)
+    const pending = yield* imports.findUpload(params.id, actor)
+    if (O.isNone(pending)) {
+      const draft = yield* imports.find(params.id, actor.organizationId)
+      if (O.isSome(draft)) return yield* Effect.map(viewOf(actor, draft.value), Result.succeed)
+      return yield* gone()
+    }
+    const upload = pending.value
     const head = yield* S.decodeEffect(StagedHeadJson)(upload.headJson).pipe(Effect.orDie)
     const chunks = yield* imports.uploadChunks(upload, actor)
     // Put together before `chunkProblem` reads it, so its bounds are that check's to refuse, in words.
@@ -1041,13 +1049,21 @@ export const importsEndpoints = Effect.gen(function* () {
       }),
       () => stagingProblem({ fileName: head.fileName, rowCount: table.rows.length, columnCount: head.columns.length })
     )
-    if (O.isSome(problem)) return Result.fail(problem.value)
-    yield* imports.finishUpload(upload, actor, needsAtStart({ table, itemsOf }))
-    // Another request finished it in between (a double send): either way the import now exists, or the upload
-    // was cancelled meanwhile and there is nothing.
+    if (O.isSome(problem)) {
+      // A concurrent finish can move the chunks between our two reads.
+      const draft = yield* imports.find(upload.id, actor.organizationId)
+      if (O.isSome(draft)) return yield* Effect.map(viewOf(actor, draft.value), Result.succeed)
+      return Result.fail(problem.value)
+    }
+    if (O.isSome(stageUpload)) {
+      yield* stageUpload.value.stage({ upload, table, actor })
+    } else {
+      // The standalone endpoint tests also exercise today's import store twin without a model host.
+      yield* imports.finishUpload(upload, actor, needsAtStart({ table, itemsOf }))
+    }
     const draft = yield* imports.find(upload.id, actor.organizationId)
     if (O.isNone(draft)) return yield* gone()
-    return yield* Effect.map(viewWith(actor, draft.value, table), Result.succeed)
+    return yield* Effect.map(viewOf(actor, draft.value), Result.succeed)
   })
 
   const discardUpload = Effect.fn("imports.discardUpload")(function* ({

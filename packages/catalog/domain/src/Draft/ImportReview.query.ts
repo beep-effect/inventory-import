@@ -220,21 +220,25 @@ export const ImportReviewLive = ImportReview.toLayer(
       if (!(yield* mayRead({ organization: organizationOf(life), actor, sessions }))) return yield* notThere
       const written = yield* store.read(importId)
       const facts = yield* store.facts(importId)
-      const compared = yield* store.compared(importId)
-      const { table } = compared
-      // A read without a receipt can come before DraftRows has written the start: it is read from the committed
-      // staging, with the same initial review.
-      const start = yield* O.match(written.start, {
-        onSome: (recorded) => Effect.succeed({ fileName: recorded.fileName, needsAtStart: recorded.needsAtStart }),
-        onNone: Effect.fnUntraced(function* (): Effect.fn.Return<
-          { readonly fileName: string; readonly needsAtStart: number },
-          ImportNotFound
-        > {
+      // Before DraftRows writes the draft, read the upload named by the committed event.
+      const staged = yield* O.match(written.start, {
+        onSome: () => Effect.succeedNone,
+        onNone: Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<ImportStaged.Event>, ImportNotFound> {
           const page = yield* status.list(Import.ref(importId), { take: 1 })
           const first = A.head(page.entries)
           if (O.isNone(first) || !S.is(ImportStaged.Event)(first.value.event)) return yield* notThere
-          return { fileName: first.value.event.fileName, needsAtStart: needsAtStart({ table, itemsOf: itemsOfRow }) }
+          return O.some(first.value.event)
         })
+      })
+      const compared = yield* store.compared({ importId, staging: staged })
+      const { table } = compared
+      const fileName = O.match(written.start, {
+        onSome: (start) => start.fileName,
+        onNone: () => O.match(staged, { onSome: (event) => event.fileName, onNone: () => table.fileName })
+      })
+      const neededAtStart = O.match(written.start, {
+        onSome: (start) => start.needsAtStart,
+        onNone: () => needsAtStart({ table, itemsOf: itemsOfRow })
       })
       const { current, columnsAt, choices } = reviewDraft({ written, facts, compared })
       return ImportReviewRead.make({
@@ -242,12 +246,12 @@ export const ImportReviewLive = ImportReview.toLayer(
         decisions: written.decisions,
         takenBack: written.takenBack,
         columnsAt,
-        fileName: start.fileName,
+        fileName,
         choices,
         mapping: current.mapping,
         unusedColumns: current.unusedColumns,
         progress: ReviewProgress.make({
-          needsAtStart: start.needsAtStart,
+          needsAtStart: neededAtStart,
           needs: current.counts.needs,
           decision: current.counts.decision,
           cannot: current.counts.cannot,

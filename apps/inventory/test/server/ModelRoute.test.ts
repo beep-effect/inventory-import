@@ -69,7 +69,13 @@ const RecordingModels = Layer.sync(Models, () => {
     MutableRef.update(forwarded, (all) => [...all, { model, path, pageMember }])
     return yield* Effect.succeed(HttpServerResponse.empty({ status: 204 }))
   })
-  return Models.of({ usageServer, member })
+  const catalogServer: ModelsShape["catalogServer"] = Effect.die(
+    Invariant.make({ message: "The route never reaches the catalog server Api." })
+  )
+  const catalogMember: ModelsShape["catalogMember"] = Effect.die(
+    Invariant.make({ message: "The route never builds a catalog client." })
+  )
+  return Models.of({ usageServer, catalogServer, catalogMember, member })
 })
 
 const CountingSessions = Layer.sync(SessionLookup, () => {
