@@ -14,7 +14,7 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 | --- | --- | --- | --- |
 | 1 | `packages/foundation/observability`: the key registry, the metric label subset, `Span.before`, `Span.after`, `Span.outcome`, and the logging and reporter layer both Workers install (trace and span ids on every line, `tracerLogger` kept) | the goal `failures-said` | done |
 | 2 | The fifteen spans of research 05 carry ids, counts by the five outcome words, sizes and `app.outcome`; outlier and duplicated names fixed; search and filter parameters redacted; a law holds keys to the registry | 1 | done |
-| 3 | Confirm, take-back, sign-in and model calls each log their outcome once, by ids; `ai.detail` in development only | 1 | todo |
+| 3 | Confirm, take-back, sign-in and model calls each log their outcome once, by ids; `ai.detail` in development only | 1 | done |
 | 4 | The `.metrics.ts` kind; instruments for model use, row outcomes, uploads and refusals | 1 | todo |
 | 5 | The site Worker exports under the model Worker's rule, with the authorization header, flushed under `waitUntil` with a timeout; one rate setting per stage, shared with Cloudflare's sampling | 1; turning it on is Benjamin's (a collector URL) | todo |
 | 6 | The per-request scope guarded on every exit, with a law for scopes opened by hand; reads stop when the client leaves and writes finish; one browser runtime under hot reload | a measurement of what a Worker is told when a connection drops | todo |
@@ -80,3 +80,13 @@ All in [the packet's decisions](../../explorations/observability/decisions/), on
   `auth.signed_in`: the registry's keys are snake case.
 - **Step 2: a search's log lines are read as the events on its spans**, at the default level (Info); the one line
   the search plan writes is at Debug and says a count. No test reads the console of a search.
+- **Step 3: the line is written by `Span.line`**, a fourth helper of the package, so a log line's keys are the
+  registry's by type as a span's are. The lines written before this step keep `Effect.annotateLogs`.
+- **Step 3: the Confirm's and the take-back's lines are the store's** (`Imports.commit`, `Imports.takeBack`), where
+  the answer that wrote nothing is known; who acted is on every line of a request already.
+- **Step 3: sign-in is said for a write only.** `BetterAuth.handle` logs every request that is not a GET (a
+  sign-in, a sign-up, a sign-out), by the endpoint's template and the status; the session a page reads logs nothing.
+- **Step 3: "development" is "not a production build"**: `providerText` is `!production` in `Model.layer.ts`, the
+  flag `App.layer.ts` already holds. A preview is a production build, so it logs no provider text either.
+- **Step 3: the failed attempt's Warn line stays**, one per attempt, now with `gen_ai.request.model` and
+  `error.type` in place of `ai.model`; the one Info line is the call's end.

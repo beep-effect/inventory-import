@@ -21,6 +21,7 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as Tracer from "effect/Tracer"
 import * as Headers from "effect/http/Headers"
 import * as HttpEffect from "effect/http/HttpEffect"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -182,15 +183,26 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
       const seen = MutableRef.make<ReadonlyArray<Seen>>([])
       const binding = yield* bindingTo(seen)
       const gateway = yield* gatewayOver(binding)
+      const ended: Array<Tracer.NativeSpan> = []
+      const recording = Tracer.make({
+        span: (options) => {
+          const span = new Tracer.NativeSpan(options)
+          ended.push(span)
+          return span
+        }
+      })
       const answers = yield* Effect.forEach(
         A.makeBy(41, () => take),
         (one) => one.pipe(answering({}), Effect.provideContext(gateway)),
         { concurrency: 1 }
-      )
+      ).pipe(Effect.withTracer(recording))
       expect([A.filter(answers, (one) => one === taken).length, A.last(answers)]).toEqual([
         40,
         O.some(usedUp(usedUpSentence))
       ])
+      // Said once, on the take that was refused, with what the call was for.
+      const lines = A.flatMap(ended, (span) => A.map(span.events, ([words, , annotations]) => [words, annotations]))
+      expect(lines).toMatchObject([["The day's AI calls are used up", { "app.ai.purpose": "view" }]])
     }, Effect.scoped)
   )
 
