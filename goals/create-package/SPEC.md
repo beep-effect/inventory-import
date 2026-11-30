@@ -2,7 +2,7 @@
 type: Goal
 title: "create-package"
 description: A repository command, bun run beep create-package, that makes one workspace package of a chosen family in this repository's shell and registers it in every list a check reads, as beep-effect's create-package does there.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
