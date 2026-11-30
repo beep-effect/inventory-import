@@ -38,6 +38,7 @@ const services = Layer.mergeAll(Workstation.layer, Vitest.layer, GitHubLive, Ses
 const mounted = [
   "check",
   "config-sync",
+  "create-package",
   "decisions",
   "deps",
   "docs",
