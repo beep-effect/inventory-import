@@ -45,6 +45,7 @@ export { ModelWorkerEnv, modelWorkerEnv } from "./Bindings.rules.ts"
 
 /** The collector the stack gives this Worker (`Telemetry.layer.ts`), and its schema, from the same one entry. */
 export { Collector, ModelWorkerCollector } from "./Telemetry.layer.ts"
+export { traceSamplingRate } from "./TraceSampling.config.ts"
 
 /**
  * The platform of every model of the Worker: Cloudflare's Durable Objects, one set of options (receipts kept for

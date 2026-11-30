@@ -57,6 +57,13 @@ const lastOf = (name: string): Record<string, unknown> => {
   return last.value
 }
 
+/** The lines logged inside the last span named `name`: each line's words and what it was annotated with. */
+const linesOf = (name: string): ReadonlyArray<readonly [string, Record<string, unknown>]> =>
+  O.match(
+    A.findLast(ended, (span) => span.name === name),
+    { onNone: () => [], onSome: (span) => A.map(span.events, ([words, , attributes]) => [words, attributes]) }
+  )
+
 /** A count as an attribute holds it, and 0 for one that is missing: a sum then shows the gap. */
 const count = (value: unknown): number => (P.isNumber(value) ? value : 0)
 
@@ -126,6 +133,19 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
           "import.result": "confirmed",
           "app.outcome": "ok"
         })
+        // The same outcome is one log line, by ids and counts: what a person asking "did my import go in?" is found by.
+        expect(linesOf("Imports.commit")).toMatchObject([
+          [
+            "Confirm wrote the import",
+            {
+              "import.id": staged.id,
+              "import.rows": 200,
+              "import.rows.created": 155,
+              "import.rows.not_imported": 45,
+              "import.result": "confirmed"
+            }
+          ]
+        ])
         // The driver's batch says how many statements it sent, in OpenTelemetry's name.
         expect(A.some(attributesOf("D1.batch"), (batch) => count(batch["db.operation.batch.size"]) > 1)).toBe(true)
 
@@ -145,6 +165,15 @@ layer(TypedApp.pipe(Layer.provideMerge(Recording), Layer.provideMerge(RedactedPa
           "import.result": "tookBack",
           "app.outcome": "ok"
         })
+        expect(linesOf("Imports.takeBack")).toMatchObject([
+          [
+            "Took back the import",
+            { "import.id": staged.id, "import.take_back.confirms": 1, "import.result": "tookBack" }
+          ]
+        ])
+        // No line of either holds the file's name.
+        const lines = Formatter.format([...linesOf("Imports.commit"), ...linesOf("Imports.takeBack")])
+        expect(Str.includes("items_messy")(lines)).toBe(false)
       })
     )
 

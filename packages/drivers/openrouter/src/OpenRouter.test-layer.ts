@@ -134,7 +134,7 @@ export class OpenRouterTest {
               prompt: self,
               schema,
               withConfig: identity,
-              sanitizeDetail: identity
+              providerText: O.some(identity)
             })
           })
         )

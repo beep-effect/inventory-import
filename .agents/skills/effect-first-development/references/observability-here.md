@@ -322,6 +322,18 @@ app.pipe(Layer.provideMerge(Logging.layer({ production: true }))) // json unless
 - A level is a setting, never a logger: `References.MinimumLogLevel`. `Effect.logDebug` writes nothing at the
   default, `Info`.
 
+## Exporting from the site Worker
+
+The deployment stack uses `telemetryFor` for the site Worker, the model Worker and Cloudflare's destinations.
+Staging and production export when their environment names a collector. The site Worker's own exporters and its
+browser relay send the optional authorization header, held in a secret binding. The stage's
+`TELEMETRY_TRACE_SAMPLING_RATE` sets both the site Worker's OTLP trace rate and Cloudflare's head sampling.
+
+Build exporters per request. Once the router has answered, schedule the scope's closure under `waitUntil`. Wait
+for open spans for up to two seconds, close exporters in parallel with their three-second shutdown timeout and
+wait for scope closure for at most four seconds. `Scope.close` is uninterruptible, so the outer deadline times
+the join of the closing fiber. Use `TestClock` against a stalled collector when changing these deadlines.
+
 ## Attributes on a span
 
 A key comes from the registry and is written through a span helper, three of them in the trailing-transform position
@@ -369,3 +381,36 @@ export const commit = Effect.fn("Imports.commit")(
   redacts on the request's span. Our own spans say how many words or filters, never which.
 - A span's name has one dot: `Service.method`, `group.endpoint` or `Aggregate.Block`. Two different things never
   share one.
+
+## An outcome on one log line
+
+An outcome a person could ask about (a Confirm, a take-back, a write to sign-in, a model's answer, the day's
+allowance used up) is logged once, where it is known, by `Span.line`: the words say what happened and the attributes
+say which and how many, with the registry's keys alone.
+
+```ts
+import * as Effect from "effect/Effect"
+
+import * as Span from "@beep/observability/Span"
+
+// bad: a confirm that wrote nothing answers quietly, and the only trace is the HTTP status
+return confirmClosed
+// good: in the function's trailing transform, beside the span's own attributes
+effect.pipe(
+  Effect.tap((done) =>
+    Span.line(done.kind === "confirmed" ? "Confirm wrote the import" : "Confirm wrote nothing", {
+      "import.id": write.draft,
+      "import.result": done.kind
+    })
+  )
+)
+```
+
+- One line an outcome, at Info. A failed attempt on the way (a model that timed out before a fallback answered) is a
+  Warn line of its own, and the end is still one line.
+- Never a file's name, an email, a search or a value of the file: the keys are `SpanAttributes`, so a new one is added
+  to the registry first.
+- Text from outside (a provider's error) is logged in development only, behind a setting the app turns off for a
+  production build (`providerText` in `packages/drivers/openrouter/src/OpenRouter.config.ts`).
+- The line is an event on its span, so a test reads it from a recording tracer's `span.events`
+  (`apps/inventory/test/server/RichSpans.slow.test.ts`).

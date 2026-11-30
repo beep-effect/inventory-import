@@ -212,6 +212,7 @@ describe("the Apis at each hosted model's two addresses", () => {
     expect(tags(declared.catalog.server)).toEqual([
       "StageImport",
       "ConfirmImport",
+      "MarkItemsWritten",
       "TakeBackImport",
       "RemoveImport",
       "RecordSuggestion"
