@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/identity/test/TemplateGuards.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/identity/test/TemplateGuards.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { IdentityInterpolationError, IdentitySegmentCountError, make } from "@beep/identity";
 import { it } from "@effect/vitest";
 import { describe, expect } from "@effect/vitest";
@@ -9,6 +9,7 @@ const templateStrings = (...parts: ReadonlyArray<string>) => Object.assign([...p
 
 describe("identity template guards", () => {
   it("rejects a template with interpolations", () => {
+    // @ts-expect-error -- the tag's type takes no interpolation; a caller the type does not see is refused at load.
     expect(() => $I(templateStrings("Widget", "Error"), "x")).toThrow(IdentityInterpolationError);
   });
 
