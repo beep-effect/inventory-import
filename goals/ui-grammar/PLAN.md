@@ -50,10 +50,10 @@ is the design's; a law's own first run corrects it here.
 | `props-types` | An exported component takes `<Component>Props`, declared in its file | 58 in 35 files | `ui-groundwork` | todo |
 | `component-names` | A screen declares one component, named for its stem; a component file's exports start with its stem | 53 | `ui-groundwork`; his word on a lazy screen | todo |
 | `pattern-keys` | One pattern key for each kind a UI package opens; the key's maker gives `.tsx` for a screen and a component | 82 exact keys | `ui-groundwork` | todo |
-| `words` | `...Words` is a table in a `.data.ts`; a sentence builder is `...Sentence` in a `.rules.ts` | about 50 | `ui-groundwork`; his word on types | todo |
-| `module-folders` | A package lists its module folders; every file sits in one, every test in `test/<Module>/` | about 70 files, 88 tests | `ui-groundwork`; his word on root files and tests | todo |
+| `words` | `...Words` is a table in a `.data.ts`; a sentence builder is `...Sentence` in a `.rules.ts` | about 50 | `ui-groundwork` | todo |
+| `module-folders` | A package lists its module folders; every file sits in one, every test in `test/<Module>/` | about 70 files, 88 tests | `ui-groundwork` | todo |
 | `block-files-state` | A web `.state.ts` exports the five names and is read whole | 15 names, 75 picks | `block-files-internal`; his word on when | todo |
-| `atom-builds` | No atom built outside an atoms or a runtime file; `Atom.family` only where `perKey` lives | about 158 places in 35 files | `ui-groundwork`; his word on tests | todo |
+| `atom-builds` | No atom built outside an atoms or a runtime file; `Atom.family` only where `perKey` lives | about 158 places in 35 files | `ui-groundwork` | todo |
 | `block-files-holds` | Each UI file's exports are what its kind's row says | not counted | `block-files-state`; his word on tagged errors and on cells that draw JSX | todo |
 
 Three share `BlockFiles.check.ts` and one ledger a package, so they are built one after another. The rest are built
@@ -61,7 +61,7 @@ side by side: each adds its script, its turbo task and its command where its nam
 
 ## Current blocker
 
-None for the first seven pull requests of step 6. Five wait for a ruling of Benjamin's, named in the table above
+None for ten of step 6's pull requests. Three wait for a ruling of Benjamin's, named in the table above
 and asked by dialog; each ruling under "Open, Benjamin's" in the SPEC is asked at the step that meets it.
 
 ## How the steps merge

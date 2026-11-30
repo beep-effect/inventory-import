@@ -153,10 +153,9 @@ pilot tells more than a guess would.
   carries the header's slots. Asked with step 6's law of a component's names.
 - Whether a module-level `const X = lazyScreen(...)` in a screen is a second component (research 05, ruling R1):
   five in two screens today.
-- Whether the law of where an atom is built reads tests, whether the words law reads types and schema classes, and
-  where a test of a root file or of several modules sits.
-- Which files may sit at the root of a package that has module folders: only those whose stem is the context's
-  name, as in the domain, or others too.
+- Whether a capitalised function that is drawn as JSX, but whose own body draws none, counts as a component for the
+  laws of names and props: six today (`ThemeProvider`, and five small ones inside screens).
+- Whether the web state file's shape is held by a law in step 6, or from step 12 when its three files are reshaped.
 - A table of columns whose cells draw JSX (the Items, Result, People and Activity tables): the cells as named
   components that a `.data.ts` names, or a `.tsx` form of `data` and `atoms`.
 - Where a tagged error of a UI package lives when what fails with it is no rule.
@@ -193,6 +192,10 @@ In `explorations/module-taxonomy/decisions/`:
   with [a module's runtime file holds free-named registry functions](../../explorations/module-taxonomy/decisions/2026-11-30-a-modules-runtime-file-holds-free-named-registry-functions.md),
   [the page header keeps its content part](../../explorations/module-taxonomy/decisions/2026-11-30-the-page-header-keeps-its-content-part.md)
   and [noticeWords is renamed with catalog-web](../../explorations/module-taxonomy/decisions/2026-11-30-noticewords-is-renamed-with-catalog-web.md)
+- for step 6's laws: [only the context's own files sit at a module package's root](../../explorations/module-taxonomy/decisions/2026-11-30-only-the-contexts-own-files-sit-at-a-module-packages-root.md),
+  [every test sits in a module's folder](../../explorations/module-taxonomy/decisions/2026-11-30-every-test-of-a-module-package-sits-in-a-modules-folder.md),
+  [the atoms law reads source, not tests](../../explorations/module-taxonomy/decisions/2026-11-30-the-atoms-law-reads-source-not-tests.md)
+  and [the words law reads values only](../../explorations/module-taxonomy/decisions/2026-11-30-the-words-law-reads-values-only.md)
 
 In `explorations/ideal-architecture/decisions/`, since each changes a rule of the whole repository:
 
