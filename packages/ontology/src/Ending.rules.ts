@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import { flow } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -22,6 +23,9 @@ const alreadySaid = (error: unknown): boolean =>
   S.is(CliError.ShowHelp)(error) ||
   (P.isObject(error) && P.isNotUndefined(CliError.getUserMessage(error)))
 
+/** A reason of a cause with nothing left to say: no failure, or one already said. */
+const said = (reason: Cause.Reason<unknown>): boolean => !Cause.isFailReason(reason) || alreadySaid(reason.error)
+
 /**
  * The text a failed run ends with, or none when there is nothing left to say: an interrupt, or failures whose words
  * are already printed. Anything else is the whole cause, with every reason and its stack.
@@ -30,12 +34,10 @@ const alreadySaid = (error: unknown): boolean =>
  *
  * @category rules
  */
-export const endingText = (cause: Cause.Cause<unknown>): O.Option<string> => {
-  if (Cause.hasInterruptsOnly(cause)) return O.none()
-  if (Cause.hasDies(cause)) return cause.pipe(Cause.pretty, O.some)
-  const failures = A.flatMap(cause.reasons, (reason) => (Cause.isFailReason(reason) ? [reason.error] : []))
-  return A.every(failures, alreadySaid) ? O.none() : cause.pipe(Cause.pretty, O.some)
-}
+export const endingText = (cause: Cause.Cause<unknown>): O.Option<string> =>
+  Cause.hasInterruptsOnly(cause) || (!Cause.hasDies(cause) && A.every(cause.reasons, said))
+    ? O.none()
+    : cause.pipe(Cause.pretty, O.some)
 
 /**
  * Prints how a failed run ended, on standard error, once: `endingText`'s text, or nothing.
@@ -44,5 +46,7 @@ export const endingText = (cause: Cause.Cause<unknown>): O.Option<string> => {
  *
  * @category rules
  */
-export const sayEnding = (cause: Cause.Cause<unknown>): Effect.Effect<void> =>
-  O.match(endingText(cause), { onNone: () => Effect.void, onSome: (text) => Console.error(text) })
+export const sayEnding: (cause: Cause.Cause<unknown>) => Effect.Effect<void> = flow(
+  endingText,
+  O.match({ onNone: () => Effect.void, onSome: Console.error })
+)
