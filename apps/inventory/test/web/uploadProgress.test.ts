@@ -51,7 +51,9 @@ const uploadStep = Effect.fnUntraced(function* (kept: Record<string, string>): E
       Effect.promise(() => import("@effect/atom-react")),
       Effect.promise(() => import("@inventory/catalog-web/UploadStep")),
       Effect.promise(() => import("@inventory/ui/components/file-upload")),
-      Effect.promise(() => import("@inventory/client/MemberAtoms"))
+      Effect.promise(() => import("@inventory/client/MemberAtoms")),
+      // The app's start binds the catalog's screens to its runtime: the step reads the time it saves at there.
+      Effect.promise(() => import("../../src/web/lib/Api.runtime.ts"))
     ],
     { concurrency: "unbounded" }
   )
@@ -88,7 +90,7 @@ describe("the Upload step's saved progress", () => {
     "is kept under progress:v1, Dana's organization and member, and upload, when she chooses a file",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const t = yield* uploadStep({})
-      // Only Date is faked: the save reads the wall clock (DateTime.nowUnsafe), and every other timer stays real.
+      // Only Date is faked: the save reads the clock of the runtime the catalog is bound to, the wall clock here.
       vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 10, 29, 12) })
       t.choose(new File(["sku,qty\n"], "items.csv", { lastModified: 0 }))
       vi.useRealTimers()
