@@ -85,7 +85,7 @@ export const quietConsole = Logger.make<unknown, void>((options) => {
 
 /**
  * Reports a defect, and nothing else: one Error line with the whole cause, on the reporting fiber's own services, so
- * it carries that fiber's trace id and goes to whatever the runtime logs to. A typed failure is a refusal the person
+ * it carries that fiber's trace id (as `reference`, the server's name for it) and goes to whatever the runtime logs to. A typed failure is a refusal the person
  * reads, and an interrupt is not a failure: neither is reported.
  */
 export const browserReporter: ErrorReporter.ErrorReporter = (() => {
@@ -97,7 +97,10 @@ export const browserReporter: ErrorReporter.ErrorReporter = (() => {
     written.add(cause)
     Effect.runSyncExitWith(fiber.context)(
       Effect.logError("A defect in the browser", cause).pipe(
-        Effect.annotateLogs({ "error.kind": "defect", ...R.getSomes({ [errorType]: tagOfCause(cause) }) })
+        Effect.annotateLogs({
+          "error.kind": "defect",
+          ...R.getSomes({ [errorType]: tagOfCause(cause), reference: referenceOf(fiber) })
+        })
       )
     )
   })

@@ -24,7 +24,7 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
 
 - [x] Cancel on an upload and leaving a page mid-request show no error words and write no error log line (seen on
       screen and in the dev server's log).
-- [ ] A defect forced in a handler and one forced in the browser both read the "on our side" sentence with a
+- [x] A defect forced in a handler and one forced in the browser both read the "on our side" sentence with a
       reference, and that reference finds the log line (seen on screen).
 - [x] `rg 'Cause\.squash' apps packages --glob '!**/test/**'` prints no call (the law has no ledger; one comment names it), and
       `bun run check` fails on a new one with the line to write.
