@@ -227,7 +227,8 @@ layer(here)("the deploy workflow", (it) => {
           "secrets.SIGN_UP",
           "secrets.TELEMETRY_COLLECTOR_AUTHORIZATION",
           "vars.CLOUDFLARE_ACCOUNT_ID",
-          "vars.TELEMETRY_COLLECTOR_URL"
+          "vars.TELEMETRY_COLLECTOR_URL",
+          "vars.TELEMETRY_TRACE_SAMPLING_RATE"
         ],
         "release-tag": [],
         production: [
@@ -237,7 +238,8 @@ layer(here)("the deploy workflow", (it) => {
           "secrets.TELEMETRY_COLLECTOR_AUTHORIZATION",
           "vars.CLOUDFLARE_ACCOUNT_ID",
           "vars.DEPLOY_WITHOUT_MODEL_KEY",
-          "vars.TELEMETRY_COLLECTOR_URL"
+          "vars.TELEMETRY_COLLECTOR_URL",
+          "vars.TELEMETRY_TRACE_SAMPLING_RATE"
         ]
       })
       // No secret is read anywhere else in the file: not in a command, not in a step's `with`.
@@ -495,6 +497,7 @@ layer(here)("the deploy workflow", (it) => {
       const password = { PREVIEW_TEST_ACCOUNT_PASSWORD: "${{ secrets.PREVIEW_TEST_ACCOUNT_PASSWORD }}" }
       const stage = { STAGE: "pr-${{ github.event.pull_request.number }}" }
       const telemetry = {
+        TELEMETRY_TRACE_SAMPLING_RATE: "${{ vars.TELEMETRY_TRACE_SAMPLING_RATE }}",
         TELEMETRY_COLLECTOR_URL: "${{ vars.TELEMETRY_COLLECTOR_URL }}",
         TELEMETRY_COLLECTOR_AUTHORIZATION: "${{ secrets.TELEMETRY_COLLECTOR_AUTHORIZATION }}"
       }

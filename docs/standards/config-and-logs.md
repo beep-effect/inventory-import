@@ -123,3 +123,23 @@ status: draft
   Worker (a client built once for the isolate goes silent after the first request; both measured, and the code says
   so beside the layer). Off by default, and never in a production build. Check: a production build holds no
   DevTools address.
+
+## Metrics
+
+- **Every instrument is declared once, in a `.metrics.ts` file**, and nothing else is in that file: a counter or a
+  histogram with its name, its description and, for a histogram, its boundaries. The files today:
+  `apps/inventory/src/server/Telemetry.metrics.ts` (requests and their time), `apps/inventory/src/web/lib/Otlp.metrics.ts`
+  (pages opened), `packages/drivers/openrouter/src/OpenRouter.metrics.ts` (model calls, tokens, cost),
+  `packages/catalog/domain/src/Import/Import.metrics.ts` (rows by outcome),
+  `packages/catalog/host/src/Upload.metrics.ts` (a piece's size and time) and
+  `packages/foundation/primitive/observability/src/Refusals.metrics.ts` (refusals by name). Check:
+  `bun run metrics:check` refuses `Metric.counter`, `Metric.histogram` and Effect's other makers anywhere else.
+- **A metric is written through `Meter.put`** of `@beep/observability/Meter`, whose labels are the allowed subset
+  (`MetricLabel`): a bounded set of words, never an organization, an import or a member. `Meter.read` reads one.
+  Check: `bun run metrics:check` refuses `Metric.withAttributes` outside that module, and a label outside the
+  subset is a type error (a `@ts-expect-error` in `test/Meter.test.ts` of the package holds it).
+- **Four groups of numbers are metrics** (Benjamin, 2026-11-29): a model call's end, tokens and cost by the model
+  asked and whether a fallback answered; a confirmed import's rows by the five outcome words; each piece of an
+  upload by size and time; refusals by the failure's name. A Confirm that wrote nothing counts no row. Check:
+  `packages/drivers/openrouter/test/OpenRouter.test.ts`, `apps/inventory/test/server/RichSpans.slow.test.ts` (on the
+  messy sample, the five counts add up to 200) and `apps/inventory/test/server/RefusalLines.test.ts`.

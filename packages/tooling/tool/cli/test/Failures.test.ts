@@ -39,6 +39,7 @@ import {
   levelFor,
   replacedLoggers,
   squashes,
+  strayMetrics,
   stringDies,
   swallows,
   undeclaredRefusals
@@ -344,5 +345,30 @@ export const g = Effect.void.pipe(Effect.annotateLogs({ anything: 1 }))
   it("passes the helpers' own package, where those calls live, and a test", () => {
     expect(byHand({ file: "packages/foundation/primitive/observability/src/Span.rules.ts", source })).toEqual([])
     expect(byHand({ file: "packages/catalog/host/test/a.test.ts", source })).toEqual([])
+  })
+})
+
+/** The lines the metrics law refuses in one file. */
+const stray = (input: { readonly file: string; readonly source: string }) => readListed(input, strayMetrics).found
+
+describe("laws metrics", () => {
+  const source = `${header}import * as Metric from "effect/Metric"
+import * as Meter from "@beep/observability/Meter"
+export const a = Metric.counter("a", { incremental: true })
+export const b = Metric.histogram("b", { boundaries: [1, 2] })
+export const c = Metric.update(Metric.withAttributes(a, { "organization.id": "org_1" }), 1)
+export const d = Meter.put(a, { "app.outcome": "ok" }, 1)
+export const e = Metric.value(a)
+`
+
+  it("refuses an instrument made outside a .metrics.ts file, and a label written past the helpers", () => {
+    expect(stray({ file: "packages/catalog/host/src/a.ts", source })).toEqual([8, 9, 10])
+    expect(stray({ file: "apps/inventory/src/web/lib/a.ts", source })).toEqual([8, 9, 10])
+  })
+
+  it("passes the makers in a .metrics.ts file, the label in the helpers' own module, and a test", () => {
+    expect(stray({ file: "packages/catalog/host/src/Upload.metrics.ts", source })).toEqual([10])
+    expect(stray({ file: "packages/foundation/primitive/observability/src/Meter.rules.ts", source })).toEqual([8, 9])
+    expect(stray({ file: "packages/catalog/host/test/a.test.ts", source })).toEqual([])
   })
 })

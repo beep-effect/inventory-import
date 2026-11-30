@@ -212,6 +212,45 @@ export const handWrittenAttributes: {
   })
 })
 
+/** Effect's calls that make a metric instrument. */
+const metricMakers: ReadonlyArray<string> = [
+  "counter",
+  "gauge",
+  "frequency",
+  "histogram",
+  "summary",
+  "summaryWithTimestamp",
+  "timer"
+]
+
+/** A file of the kind that declares instruments. */
+const metricsFile = /\.metrics\.ts$/
+
+/** The one module that labels a metric, under the allowed subset's type. */
+const meterHelpers = /^packages\/foundation\/primitive\/observability\/src\/Meter\.rules\.ts$/
+
+/**
+ * The offset of each metric made or labelled out of place, outside a test: a `Metric.counter`, `Metric.histogram`
+ * or another of Effect's makers in a file that is not a `.metrics.ts`, and a `Metric.withAttributes` outside
+ * `@beep/observability/Meter`, whose `put` and `read` take the allowed labels alone.
+ *
+ * @example strayMetrics(program, { file: "packages/x/src/a.ts", source, comments }) // [offset of `Metric.counter`]
+ */
+export const strayMetrics: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file)) return []
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
+    if (node.type !== "CallExpression") return []
+    const callee = bare(node["callee"])
+    if (!isNode(callee) || callee.type !== "MemberExpression" || !isNamed(bare(callee["object"]), ["Metric"])) return []
+    const made = isMemberNamed(callee, metricMakers) && !metricsFile.test(read.file)
+    const labelled = isMemberNamed(callee, ["withAttributes"]) && !meterHelpers.test(read.file)
+    return made || labelled ? [node.start] : []
+  })
+})
+
 /**
  * The offset of each cause made text by `String(…)` or in a template, in a file that is not a test.
  *
