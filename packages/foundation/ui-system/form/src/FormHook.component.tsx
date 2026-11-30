@@ -1,8 +1,25 @@
 /**
  * The layer's React half: TanStack's form hook bound to the design system's fields, and `useForm`, which opens a defined
  * form on a screen. TanStack owns the form's state; the submit goes through the definition's atom.
+ *
+ * The integration module of the decision "who owns a form's state" (React owns, atoms bridge;
+ * explorations/ideal-architecture, "forms: TanStack Form replaces react-hook-form"): the one module that reads
+ * TanStack's store by its hook, as `.oxlintrc.atoms.jsonc` names it.
+ *
+ * @packageDocumentation
  */
+
 import { useAtomSet } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import type * as S from "effect/Schema"
+
+// The one exception the atoms lint names (`.oxlintrc.atoms.jsonc`): the fields and the form read TanStack's store here.
+// oxlint-disable-next-line no-restricted-imports
+import { createFormHook, createFormHookContexts, useSelector } from "@tanstack/react-form"
+import * as React from "react"
+
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@inventory/ui/components/field"
@@ -10,15 +27,8 @@ import { Input } from "@inventory/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 import { Switch } from "@inventory/ui/components/switch"
 import { Textarea } from "@inventory/ui/components/textarea"
-import { createFormHook, createFormHookContexts, useSelector } from "@tanstack/react-form"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import type * as S from "effect/Schema"
-import { useId } from "react"
+
 import * as Form from "./Form.ts"
-import { noProblems } from "./Form.ts"
-import type { FormSpec, Opening, Problems, Words } from "./Form.ts"
 
 export const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts()
 
@@ -42,10 +52,14 @@ const Said = (props: { readonly problem: O.Option<string> }) =>
   O.match(props.problem, { onNone: () => null, onSome: (said) => <FieldError>{said}</FieldError> })
 
 /** A box of text: a name, digits, a date. */
-const TextField = (props: { readonly label: string; readonly hint?: string; readonly inputMode?: "decimal" | "numeric" }) => {
+const TextField = (props: {
+  readonly label: string
+  readonly hint?: string
+  readonly inputMode?: "decimal" | "numeric"
+}) => {
   const field = useFieldContext<string>()
   const problem = useProblem()
-  const id = useId()
+  const id = React.useId()
   return (
     <Field>
       <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
@@ -68,7 +82,7 @@ const TextField = (props: { readonly label: string; readonly hint?: string; read
 const LongTextField = (props: { readonly label: string }) => {
   const field = useFieldContext<string>()
   const problem = useProblem()
-  const id = useId()
+  const id = React.useId()
   return (
     <Field>
       <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
@@ -86,9 +100,12 @@ const LongTextField = (props: { readonly label: string }) => {
 }
 
 /** One of a listed set. The list is the schema's literals, so a choice outside it cannot be made. */
-const ChoiceField = <Choice extends string>(props: { readonly label: string; readonly choices: ReadonlyArray<Choice> }) => {
+const ChoiceField = <Choice extends string>(props: {
+  readonly label: string
+  readonly choices: ReadonlyArray<Choice>
+}) => {
   const field = useFieldContext<Choice>()
-  const id = useId()
+  const id = React.useId()
   return (
     <Field>
       <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
@@ -117,7 +134,7 @@ const ChoiceField = <Choice extends string>(props: { readonly label: string; rea
 const SwitchField = (props: { readonly label: string }) => {
   const field = useFieldContext<boolean>()
   const problem = useProblem()
-  const id = useId()
+  const id = React.useId()
   return (
     <Field>
       <div className="flex items-center gap-2">
@@ -144,13 +161,16 @@ const FormProblem = (props: { readonly title: string }) => {
   })
 }
 
-/** The form's one filled button. It says what it does, and waits while the submit runs. */
-const SubmitButton = (props: { readonly children: string }) => {
+/**
+ * The form's one filled button. It says what it does, and waits while the form checks what was typed and, given
+ * `waiting` (the definition's submit atom's own, `useAtomValue(form.submit).waiting`), while the submit runs.
+ */
+const SubmitButton = ({ children, waiting = false }: { readonly children: string; readonly waiting?: boolean }) => {
   const form = useFormContext()
   const submitting = useSelector(form.store, (state) => state.isSubmitting)
   return (
-    <Button type="submit" disabled={submitting}>
-      {props.children}
+    <Button type="submit" disabled={submitting || waiting}>
+      {children}
     </Button>
   )
 }
@@ -163,24 +183,27 @@ export const { useAppForm, withForm } = createFormHook({
 })
 
 /** Builds the `make` of every form of one app, from the app's words. A made form opens with `useForm`. */
-export const makeForms = (words: Words) => ({
-  make: <Schema extends S.ConstraintDecoder<unknown>, A, E>(spec: FormSpec<Schema, A, E>) => {
+export const makeForms = (words: Form.Words) => ({
+  make: <Schema extends S.ConstraintDecoder<unknown>, A, E>(spec: Form.FormSpec<Schema, A, E>) => {
     const definition = Form.makeForms(words).make(spec)
     /**
      * Opens the form on a screen: `initial` is what differs from its blanks, `problems` what it opens marked with.
      * The submit runs through the definition's atom, so its `waiting` and its failure are read from atoms; a form
      * opened on a refusal shows each reason on its field from the first draw.
      */
-    const useForm = (opening: {
-      readonly initial: Opening<Schema>
-      readonly problems?: Problems
+    const useForm = ({
+      initial,
+      problems = Form.noProblems
+    }: {
+      readonly initial: Form.Opening<Schema>
+      readonly problems?: Form.Problems
     }) => {
-      const send = useAtomSet(definition.submit, { mode: "promiseExit" })
+      const send = useAtomSet(definition.submit)
       return useAppForm({
-        ...definition.options(opening.initial),
+        ...definition.options(initial),
         onSubmit: definition.onSubmit(send),
         listeners: {
-          onMount: ({ formApi }) => definition.put(formApi, "onServer", opening.problems ?? noProblems)
+          onMount: ({ formApi }) => definition.put(formApi, "onServer", problems)
         }
       })
     }

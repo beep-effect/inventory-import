@@ -73,6 +73,15 @@ describe("the registry of kinds", () => {
     expect(O.exists(importedBy("screen"), (who) => A.contains(who, "host"))).toBe(false)
   })
 
+  // Decision 37: one file is one form, held by a context's web package and imported by a screen.
+  it("holds a form in a context's web package, for a screen to import", () => {
+    expect(place({ file: "src/Item/ItemEdit.form.ts", layer: "web" })).toEqual(Placement.cases.Held.make({}))
+    expect(place({ file: "src/Item/ItemEdit.form.ts", layer: "domain" })).toEqual(
+      Placement.cases.WrongLayer.make({ ending: "form", heldBy: ["web"] })
+    )
+    expect(importedBy("form")).toEqual(O.some(["web", "app"]))
+  })
+
   it("gives every kind a layer that holds it and someone who may import it", () => {
     expect(A.filter(R.toEntries(kinds), ([, kind]) => A.isReadonlyArrayEmpty(kind.heldBy))).toEqual([])
     expect(A.filter(R.toEntries(kinds), ([, kind]) => A.isReadonlyArrayEmpty(kind.importedBy))).toEqual([])
