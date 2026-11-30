@@ -71,8 +71,9 @@ A test imports what its package exports by the package's name, so it proves the 
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 ```
 
-A file the package does not export (`src/**/internal/`) is imported by its relative path, and so is an app's
-`src`, which exports nothing. Checked by `laws imports` (`bun run imports:check`); `bun run imports:fix` writes the
+A file the package does not export (`src/**/internal/`, and in a UI package any file its `exports` leaves out: there
+`src/internal/` holds `identity.ts` and nothing else, and `laws block-files` refuses any other file there) is imported by its relative path,
+and so is an app's `src`, which exports nothing. Checked by `laws imports` (`bun run imports:check`); `bun run imports:fix` writes the
 name.
 
 ## IM-5. Inside a package, a relative path

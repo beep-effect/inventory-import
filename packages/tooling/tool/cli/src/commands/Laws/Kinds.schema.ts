@@ -11,7 +11,9 @@
  * four of a context, and one each for the kernel, a driver, the client, the review kit, the infrastructure, the
  * ontology, a tool, an app and a library. A library's file may be named for its module, with no ending (decision 15),
  * and one vendored from beep-effect is not asked (decision 29). The registry names no file by its path
- * (goals/module-kinds-everywhere, step 15).
+ * (goals/module-kinds-everywhere, step 15), but one: in a UI package `src/internal/` holds `identity.ts` and nothing
+ * else (explorations/ideal-architecture, decisions of 2026-11-29: internal/ is no exemption in a UI package, and
+ * identity.ts is the one file it holds), so `place` is told whether a file is UI.
  *
  * @packageDocumentation
  */
@@ -682,7 +684,8 @@ export const Placement = S.TaggedUnion({
   WrongLayer: {
     ending: S.String.pipe(S.annotateKey({ description: "The file's ending, a kind its layer does not hold" })),
     heldBy: S.Array(Layer).pipe(S.annotateKey({ description: "The layers that hold the kind" }))
-  }
+  },
+  Internal: {}
 }).pipe($I.annoteSchema("Placement", { description: "Whether a layer holds a file, by the kind its ending names" }))
 
 /**
@@ -729,7 +732,19 @@ export declare namespace Placement {
       readonly heldBy: ReadonlyArray<Layer.Encoded>
     }
   }
-  export type Encoded = Held.Encoded | NoEnding.Encoded | Unknown.Encoded | Renamed.Encoded | WrongLayer.Encoded
+  export type Internal = Extract<Placement, { readonly _tag: "Internal" }>
+  export namespace Internal {
+    export interface Encoded {
+      readonly _tag: "Internal"
+    }
+  }
+  export type Encoded =
+    | Held.Encoded
+    | NoEnding.Encoded
+    | Unknown.Encoded
+    | Renamed.Encoded
+    | WrongLayer.Encoded
+    | Internal.Encoded
 }
 
 /**
@@ -741,14 +756,39 @@ export const endingOf = (file: string): O.Option<string> =>
   O.flatMap(Str.match(/\.([a-z-]+)\.(m|c)?tsx?$/)(A.lastNonEmpty(Str.split("/")(file))), (found) => A.get(found, 1))
 
 /**
- * What the registry says of a file a layer holds. A file under `internal/` is its package's own and is not asked. A
- * library's file with no ending is named for its module and is held.
+ * The one file `internal/` holds in a UI package: the package's identity strings, which `beep create-package` writes
+ * at `src/internal/identity.ts` (explorations/ideal-architecture/decisions/
+ * 2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package.md).
  *
+ * @example isUiIdentity("packages/review/src/internal/identity.ts") // true
+ * @example isUiIdentity("packages/review/src/Notices/internal/identity.ts") // false
  * @category rules
  */
-export const place = ({ file, layer }: { readonly file: string; readonly layer: Layer }): Placement =>
+export const isUiIdentity = (file: string): boolean => /(^|\/)src\/internal\/identity\.ts$/.test(file)
+
+/**
+ * What the registry says of a file a layer holds. `ui` says the file is UI (`isUiFile`, `internal/uiPackages.ts`): a
+ * slice's web package, the client, the review kit, the kit and the form package, an app's `src/web/`. Outside UI a file
+ * under `internal/` is its package's own and is not asked. In UI `internal/` is no exemption: `src/internal/identity.ts`
+ * is held, and every other file under an `internal/` folder, a nested one included, is `Internal`. A library's file
+ * with no ending is named for its module and is held.
+ *
+ * @example place({ file: "packages/review/src/internal/parts.tsx", layer: "review", ui: true }) // Placement.cases.Internal
+ * @category rules
+ */
+export const place = ({
+  file,
+  layer,
+  ui
+}: {
+  readonly file: string
+  readonly layer: Layer
+  readonly ui: boolean
+}): Placement =>
   Str.includes("/internal/")(file)
-    ? Placement.cases.Held.make({})
+    ? ui && !isUiIdentity(file)
+      ? Placement.cases.Internal.make({})
+      : Placement.cases.Held.make({})
     : O.match(endingOf(file), {
         onNone: () => (layer === "library" ? Placement.cases.Held.make({}) : Placement.cases.NoEnding.make({})),
         onSome: (ending) =>

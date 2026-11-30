@@ -208,8 +208,16 @@ profile, its copied tests included, with no override.
 
 - **`laws block-files`** reads every package's `src`, and a domain's `test`. It refuses a file whose ending names no
   kind, a kind its layer does not hold, or one another kind says (`.store.ts` is `.port.ts`), and a file with no
-  ending outside a library. A file under `internal/`, a library's file named for its module and one vendored from
-  beep-effect are not asked; the registry names no file by its path, so nothing else is let off. In a domain and a
+  ending outside a library. A library's file named for its module and one vendored from beep-effect are not asked. A
+  file under `internal/` is not asked outside a UI package; in a UI package (`internal/uiPackages.ts`: a slice's web
+  package, the client, the review kit, the kit, the form package and an app's `src/web/`) `internal/` is no exemption:
+  `src/internal/` holds `identity.ts` and nothing else, and every other file under an `internal/` folder there, a
+  nested `identity.ts` included, is refused and told to move to its module's folder, keeping its name where its ending is a kind its layer holds and
+  taking the ending of its kind where it is not
+  (explorations/ideal-architecture, decisions of 2026-11-29). The registry names no other file by its path, so nothing
+  else is let off. The files that break the law today are listed in `ledgers/block-files.json`, one part a package,
+  each with the number of the law's lines that name it, whatever rule said them; the number only falls, against the
+  files there are and against main. In a domain and a
   contract it holds each block of `@alchemy.run/domain` to the file its ending names: a command and an event each in
   a file of its own, never in an aggregate's or a decision's file, in the module's `commands/` and `events/` whatever
   their count; a value or an id in `values/`, the file exporting the name it is named for and an id's file one id. An
