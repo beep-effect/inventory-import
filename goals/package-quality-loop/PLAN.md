@@ -44,15 +44,15 @@ depends on. Packages in one wave run at once, at most four at a time. The vendor
 | C | `@inventory/access-contract` | #287 | 4 | done |
 | C | `@inventory/catalog-contract` | #311 | 4 | done |
 | C | `@inventory/usage-contract` | #305 | 4 | done |
-| C | `@inventory/client` | #374 | 4 | doing |
+| C | `@inventory/client` | #374 | 4 | done |
 | D | `@inventory/access-domain` | #349 | 4 | done |
-| D | `@inventory/catalog-domain` | | | doing |
-| D | `@inventory/usage-domain` | #352 | 4 | done |
-| D | `@inventory/form` (`packages/foundation/ui-system/form`), not in the table until now | #379 | 4 | doing |
-| D | `@inventory/access-web` | | | todo |
-| D | `@inventory/ontology` | #371 | 4 | done |
-| E | `@inventory/access-host` | #380 | 4 | doing |
-| E | `@inventory/catalog-host` | | | todo |
+| D | `@inventory/catalog-domain` (session A) | #384 | 4 | done |
+| D | `@inventory/usage-domain` (session A) | #352 | 4 | done |
+| D | `@inventory/form` (`packages/foundation/ui-system/form`), not in the table until now | #379 | 4 | done |
+| D | `@inventory/access-web` | | | doing |
+| D | `@inventory/ontology` (session B) | #371 | 4 | done |
+| E | `@inventory/access-host` (session C) | #380 | 4 | done |
+| E | `@inventory/catalog-host` (session A) | #388 | 4 | done |
 | E | `@inventory/catalog-web` | | | todo |
 | F | `@inventory/model-app` (`apps/model`) | | | todo |
 | G | `@beep/infra` | | | todo |
@@ -107,10 +107,11 @@ vocabulary 10, openrouter 8, better-auth 5, d1 2. Each would change what a perso
 verifier's call, not checked one by one); none was changed. Ten of csv's closed on 2026-11-29, when the code they
 were in (the streaming channels and `Csv.decodeSchema`) was deleted, so 76 remain, csv 12. Two more went on the refresh after #222: the machine's state now keeps each cell's text and quotation flag together, and the streaming reader with its cumulative positions is gone; the header-row codec's half of a third stays, its streaming writer's half went. So 74 remain, csv 10, each cited at today's lines.
 
-Wave A's repo-cli (#242) held 25 and wave B 26 (kernel 2, review 24), in the same file. Waves C and D so far held 58 (access-contract 6, catalog-contract 28, access-domain 9, ontology 15; usage-contract and usage-domain none), each re-cited against `main` after its pull request merged, and each still standing.
+Wave A's repo-cli (#242) held 25 and wave B 26 (kernel 2, review 24), in the same file. Waves C and D so far held 58 (access-contract 6, catalog-contract 28, access-domain 9, ontology 15; usage-contract and usage-domain none), each re-cited against `main` after its pull request merged, and each still standing. The rest of waves C to E so far held 39 more (client 15, form 11, access-host 5, catalog-domain 6, catalog-host 2), re-cited against `main` on 2026-11-30 and each still standing; 30 had moved to other lines, none was fixed or gone. client's two Fallow warnings on #374 are written beside its findings.
 
 ### Decided
 
+- **A table-assistant prompt too long for the model is refused up front, at no cost** (2026-11-30, [decision](../../decisions/2026-11-30-a-table-too-large-for-the-model-is-answered-by-the-rules-for-free.md)): CodeRabbit's open thread on #388 (catalog-host) found that a full column catalog can make the prompt longer than the 100,000 characters the model service takes. The request then took a call from the day's allowance and died in `Answerer.adapter.ts` through `Effect.orDie`. Benjamin chose to refuse it before the allowance is touched, with the rules answering and saying why. Answered; the fix is in #396 (auto-merge queued, not yet merged).
 - **A row unticked in a fix group stays unticked after a reload** (2026-11-29, [decision](../../decisions/2026-11-29-whether-a-row-unticked-in-a-fix-group-stays-unticked-after-a-reload.md)): review's walk found that a reload ticks it again, because saved progress has never stored ticks. Benjamin chose to save them; it is built in its own pull request, after #258.
 
 ### Rule bodies the lock holds
