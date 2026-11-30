@@ -12,6 +12,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import type * as Path from "effect/Path"
 
 import * as Prove from "@alchemy.run/domain/Prove"
@@ -30,13 +31,22 @@ const kept = (rule: string): RegExp =>
     `✓ ${rule}\\n\\s+✓ holds on the initial state\\n\\s+✓ proved for AskName, AskWhole, AskPair, AskWrittenPair, AskVoid\\n`
   )
 
-const unread = (command: string, why: string): RegExp => new RegExp(`✗ ${command}: not supported\\n.*\\n\\s+${why}\\n`)
+const unread: {
+  (why: string): (command: string) => RegExp
+  (command: string, why: string): RegExp
+} = dual(2, (command: string, why: string): RegExp => new RegExp(`✗ ${command}: not supported\\n.*\\n\\s+${why}\\n`))
 
-const broken = (rule: string, others: string, by: string, command: string, after: string): RegExp =>
-  new RegExp(
-    `✗ ${rule}\\n\\s+✓ holds on the initial state\\n\\s+✓ proved for ${others}\\n\\s+✗ ${by}: violated\\n[\\s\\S]*?` +
-      `command\\s+${command}\\n[\\s\\S]*?after\\s+${after}\\n`
-  )
+const broken: {
+  (others: string, by: string, command: string, after: string): (rule: string) => RegExp
+  (rule: string, others: string, by: string, command: string, after: string): RegExp
+} = dual(
+  5,
+  (rule: string, others: string, by: string, command: string, after: string): RegExp =>
+    new RegExp(
+      `✗ ${rule}\\n\\s+✓ holds on the initial state\\n\\s+✓ proved for ${others}\\n\\s+✗ ${by}: violated\\n[\\s\\S]*?` +
+        `command\\s+${command}\\n[\\s\\S]*?after\\s+${after}\\n`
+    )
+)
 
 layer(NodeServices.layer)("a schema's own guards", (it) => {
   it.effect(

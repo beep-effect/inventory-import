@@ -16,35 +16,11 @@ import { RepoError } from "../../Cli.errors.ts"
 import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { literally } from "../../Sync.rules.ts"
-import type { PatchHeader, PatchRead } from "./Patches.schema.ts"
+import type { PatchFile, PatchHeader, PatchSet, Patches, Refused } from "./Patches.schema.ts"
+import { patchHeader, patchInventory } from "./Patches.schema.ts"
 import { patchesFolder, readPatch } from "./Patches.schema.ts"
 
-/** One patch file: one defect. */
-export interface PatchFile {
-  /** Its file name, which orders it among its package's patches (`01-computed-instance-id.patch`). */
-  readonly name: string
-  /** Its path from the root. */
-  readonly file: string
-  readonly absolute: string
-  readonly text: string
-  readonly read: PatchRead
-}
-
-/** The patches of one package: a folder of them, and the file bun reads beside it. */
-export interface PatchSet {
-  /** The folder's name (`alchemy-domain`). */
-  readonly name: string
-  /** The file bun reads, from the root (`packages/patches/alchemy-domain.patch`). */
-  readonly built: string
-  readonly patches: ReadonlyArray<PatchFile>
-}
-
-/** Everything under the patches workspace: each package's patches, and every file bun could be given. */
-export interface Patches {
-  readonly sets: ReadonlyArray<PatchSet>
-  /** The `.patch` files beside the folders, from the root. */
-  readonly builtFiles: ReadonlyArray<string>
-}
+export type { PatchFile, PatchSet, Refused } from "./Patches.schema.ts"
 
 const isPatch = Str.endsWith(".patch")
 const byName = Order.mapInput(Order.String, (entry: { readonly name: string }) => entry.name)
@@ -79,21 +55,21 @@ export const readPatches = Effect.fn("Patches.readPatches")(function* (): Effect
         files,
         Effect.fnUntraced(function* (entry): Effect.fn.Return<PatchFile, RepoError> {
           const text = yield* repo.text(entry.path)
-          return {
+          return patchInventory.file({
             name: entry.name,
             file: `${patchesFolder}/${folder.name}/${entry.name}`,
             absolute: entry.path,
             text,
             read: readPatch(text)
-          } satisfies PatchFile
+          })
         }),
         { concurrency: 1 }
       )
-      return { name: folder.name, built: `${patchesFolder}/${folder.name}.patch`, patches } satisfies PatchSet
+      return patchInventory.set({ name: folder.name, built: `${patchesFolder}/${folder.name}.patch`, patches })
     }),
     { concurrency: 1 }
   )
-  return {
+  return patchInventory.read({
     sets: A.filter(sets, (set) => A.isReadonlyArrayNonEmpty(set.patches)),
     builtFiles: A.map(
       A.sort(
@@ -102,7 +78,7 @@ export const readPatches = Effect.fn("Patches.readPatches")(function* (): Effect
       ),
       (entry) => `${patchesFolder}/${entry.name}`
     )
-  } satisfies Patches
+  })
 })
 
 /**
@@ -123,7 +99,7 @@ export const builtText = (set: PatchSet): string =>
  * @category rules
  */
 export const headerOf = (set: PatchSet): O.Option<PatchHeader> => {
-  const headers = A.getSomes(A.map(set.patches, (patch) => patch.read.header))
+  const headers = A.getSomes(A.map(set.patches, (patch) => patchHeader(patch.read)))
   const first = A.head(headers)
   return O.filter(
     first,
@@ -171,22 +147,21 @@ const failed = (path: string, what: string) => (said: string) =>
  *
  * @category rules
  */
-export const inTempFolder = <Value, E, R>(
+export const inTempFolder = Effect.fn("Patches.inTempFolder")(function* <Value, E, R>(
   use: (dir: string) => Effect.Effect<Value, E, R>
-): Effect.Effect<Value, E | RepoError, R | Repo> =>
-  Effect.gen(function* () {
-    const repo = yield* Repo
-    return yield* Effect.acquireUseRelease(
-      Effect.gen(function* () {
-        const made = yield* repo.run("mktemp", ["-d"])
-        const dir = Str.trim(made.stdout)
-        if (made.code !== 0 || Str.isEmpty(dir)) return yield* failed("mktemp", "no temporary folder")(made.stderr)
-        return dir
-      }),
-      use,
-      (dir) => Effect.ignore(repo.remove(dir), { log: "Debug", message: "A temporary folder could not be removed" })
-    )
-  })
+): Effect.fn.Return<Value, E | RepoError, R | Repo> {
+  const repo = yield* Repo
+  return yield* Effect.acquireUseRelease(
+    Effect.gen(function* () {
+      const made = yield* repo.run("mktemp", ["-d"])
+      const dir = Str.trim(made.stdout)
+      if (made.code !== 0 || Str.isEmpty(dir)) return yield* failed("mktemp", "no temporary folder")(made.stderr)
+      return dir
+    }),
+    use,
+    (dir) => Effect.ignore(repo.remove(dir), { log: "Debug", message: "A temporary folder could not be removed" })
+  )
+})
 
 /**
  * Unpacks a kept file (an npm tarball, whose files are under `package/`) into a folder, as the package's root.
@@ -231,12 +206,6 @@ export const gitApply: {
   })
 )
 
-/** The first patch of a package that does not apply in a folder, with what git said; none when every one does. */
-export interface Refused {
-  readonly patch: PatchFile
-  readonly said: string
-}
-
 /**
  * Applies a package's patches in a folder, one after another, as bun does. It stops at the first that does not
  * apply and names it.
@@ -260,7 +229,9 @@ export const applyEach: {
           ? Effect.succeed(refused)
           : gitApply(dir, [], patch.absolute).pipe(
               Effect.map((answer) =>
-                answer.code === 0 ? O.none<Refused>() : O.some<Refused>({ patch, said: firstLine(answer.stderr) })
+                answer.code === 0
+                  ? O.none<Refused>()
+                  : patchInventory.refused({ patch, said: firstLine(answer.stderr) })
               )
             )
     )

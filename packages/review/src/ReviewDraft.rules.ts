@@ -63,6 +63,7 @@ import { $ReviewId } from "./internal/identity.ts"
 export const rowName = ReviewRow.nameOf
 
 export { TotalCells, totalCells } from "./internal/schema/totalCells.ts"
+export { heldCsv } from "./internal/draft/heldCsv.ts"
 export { emptyState, fromDraft, proposing, restored, saved, toDraft } from "./internal/draft/state.ts"
 export { fixableBy, leftOutByPerson, leftOutForKept, viewRows } from "./internal/draft/standing.ts"
 export { kindCount, spellingOf, variantsText, visible, waitingGroups } from "./internal/draft/groups.ts"
@@ -74,7 +75,6 @@ export {
   choiceText,
   columnFor,
   groupUse,
-  heldCsv,
   importSummary,
   inSentence,
   kindsOf,

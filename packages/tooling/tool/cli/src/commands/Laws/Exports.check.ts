@@ -3,13 +3,14 @@
  * package's folder. Every file under `src/components` and `src/hooks` has exactly one export entry, and every entry
  * names a file that exists, so a component the shadcn CLI adds cannot be forgotten and no entry points at nothing.
  * A design-system package's exports are exact: no wildcard. A domain and a contract export the other way, one pattern
- * key for each kind they open (`laws boundaries`, decision 25b); this law is run for `packages/ui` only.
+ * key for each kind they open (`laws boundaries`, decision 25b); this law is run for `packages/foundation/ui-system/ui` only.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -117,7 +118,7 @@ export const exactExports = Effect.fn("Exports.exactExports")(function* (): Effe
   const repo = yield* Repo
   const root = repo.cwd
   const manifest = yield* repo.json(Manifest)(repo.join(root, "package.json"))
-  const entries = R.toEntries(manifest.exports ?? {})
+  const entries = R.toEntries(manifest.exports)
   const wrong = yield* Effect.forEach(
     entries,
     Effect.fnUntraced(function* ([key, target]): Effect.fn.Return<ReadonlyArray<ExportsFinding>, never> {
@@ -147,7 +148,7 @@ export const exactExports = Effect.fn("Exports.exactExports")(function* (): Effe
     { concurrency: 1 }
   )
   const problems = A.appendAll(A.flatten(wrong), A.flatten(unlisted))
-  const name = String(manifest.name)
+  const name = O.getOrElse(manifest.name, () => "undefined")
   return A.isArrayNonEmpty(problems)
     ? A.prepend<ExportsFinding, ExportsFinding>(problems, ExportsFinding.cases.Refused.make({ name }))
     : A.of<ExportsFinding>(ExportsFinding.cases.Exact.make({ name, entries: entries.length }))

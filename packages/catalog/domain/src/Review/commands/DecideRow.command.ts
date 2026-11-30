@@ -5,9 +5,9 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -20,11 +20,10 @@ import {
   ConfirmedSince,
   ImportNotFound,
   MatchedSince,
-  NoImportThere,
   NotOpen,
-  NotPermitted
+  NotPermitted,
+  requireOpenImport
 } from "../../Import/Import.rejection.ts"
-import * as ImportState from "../../Import/Import.state.ts"
 import * as ActCounted from "../../Import/events/ActCounted.event.ts"
 import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
@@ -36,7 +35,9 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Label } from "../../values/Label.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 import { Step } from "../../values/Step.value.ts"
-import { GroupedSince, UndoneSince, whose } from "../Review.rejection.ts"
+import type { RowReviewRefusal } from "../Review.rejection.ts"
+import { GroupedSince, UndoneSince, requireRowOfImport, whose } from "../Review.rejection.ts"
+import { replyToRow } from "../ReviewReply.rules.ts"
 
 /**
  * **Details**
@@ -107,7 +108,8 @@ export class Command extends Domain.Command(
       sawUndone: Change,
       flags: Flags.pipe(commandText(FlagsText)),
       madeOn: S.Int,
-      label: Label
+      label: Label,
+      redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" })
     },
     events: [RowDecided.Event, ActCounted.Event],
     rejects: [
@@ -130,6 +132,26 @@ export class Command extends Domain.Command(
   },
   { description: "Decide one row of an import's review, naming the decision the sender saw there" }
 ) {}
+
+/** The encoded DecideRow command, including the optional Redo marker. */
+export declare namespace Command {
+  export interface Encoded {
+    readonly _tag: "DecideRow"
+    readonly importId: string
+    readonly row: string
+    readonly step: string
+    readonly sawGroup: number
+    readonly covered: boolean
+    readonly asItReads: boolean
+    readonly opening: number
+    readonly saw: number
+    readonly sawUndone: number
+    readonly flags: string
+    readonly madeOn: number
+    readonly label: string
+    readonly redoes?: number | undefined
+  }
+}
 
 /**
  * The act would leave the row reading as it reads: on a row a group in force covers since its own decision, as its
@@ -189,6 +211,14 @@ type Reads = {
   readonly row: Domain.Decision.Read<typeof Row>
 }
 
+/** Decisions recorded by `DecideRow`. */
+export type Decided = ReadonlyArray<
+  Domain.Decision.Recorded<RowDecided.Event> | Domain.Decision.Recorded<ActCounted.Event>
+>
+
+/** Refusals returned by `DecideRow`. */
+export type Refusal = RowReviewRefusal | DecidedSince | NoLongerThere | PutBackSince
+
 /**
  * What `Deciding` decides of `DecideRow`: the events to record on the import and on the row, or a refusal.
  *
@@ -202,73 +232,17 @@ type Reads = {
  * @since 0.0.0
  */
 export const decide: {
-  (
-    cmd: Command
-  ): (
-    self: Reads
-  ) => Effect.Effect<
-    ReadonlyArray<Domain.Decision.Recorded<RowDecided.Event> | Domain.Decision.Recorded<ActCounted.Event>>,
-    | ConfirmedSince
-    | DecidedSince
-    | GroupedSince
-    | ImportNotFound
-    | MatchedSince
-    | NoLongerThere
-    | NotOpen
-    | NotPermitted
-    | PutBackSince
-    | UndoneSince,
-    CurrentActor
-  >
-  (
-    self: Reads,
-    cmd: Command
-  ): Effect.Effect<
-    ReadonlyArray<Domain.Decision.Recorded<RowDecided.Event> | Domain.Decision.Recorded<ActCounted.Event>>,
-    | ConfirmedSince
-    | DecidedSince
-    | GroupedSince
-    | ImportNotFound
-    | MatchedSince
-    | NoLongerThere
-    | NotOpen
-    | NotPermitted
-    | PutBackSince
-    | UndoneSince,
-    CurrentActor
-  >
+  (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
+  (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
   Effect.fn("Deciding.decide")(function* (
-    { life, row }: Reads,
+    { life: read, row }: Reads,
     cmd: Command
-  ): Effect.fn.Return<
-    ReadonlyArray<Domain.Decision.Recorded<RowDecided.Event> | Domain.Decision.Recorded<ActCounted.Event>>,
-    | ConfirmedSince
-    | DecidedSince
-    | GroupedSince
-    | ImportNotFound
-    | MatchedSince
-    | NoLongerThere
-    | NotOpen
-    | NotPermitted
-    | PutBackSince
-    | UndoneSince,
-    CurrentActor
-  > {
+  ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {
-      return yield* ImportNotFound.make({ reason: NoImportThere })
-    }
-    if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})
-    // A row instance belongs to one import of one organization, for good.
-    if (
-      !RowState.guards.Untouched(row.state) &&
-      (row.state.importId !== cmd.importId || row.state.organizationId !== life.state.organizationId)
-    ) {
-      return yield* ImportNotFound.make({ reason: NoImportThere })
-    }
+    const life = { state: yield* requireOpenImport({ state: read.state, actor }), record: read.record }
+    yield* requireRowOfImport({ row: row.state, importId: cmd.importId, organizationId: life.state.organizationId })
     // The same press sent again: the row holds this very act already, and it is written once. Its sender is answered
     // as the first time, with nothing new, whatever landed on the import between the two sendings: a confirm and a
     // reopening, or an act on a group, which the copy cannot have seen (2026-11-22, by the rule on a press from a
@@ -376,6 +350,7 @@ export const decide: {
       return yield* UndoneSince.make({ by: row.state.undone.by, change: row.state.undone.change })
     }
     const change = life.state.changes + 1
+    const redoes = O.fromUndefinedOr(cmd.redoes)
     return [
       row.record(
         RowDecided.Event.make({
@@ -398,6 +373,7 @@ export const decide: {
           holds: change,
           by: actor.memberId,
           actor: actor.memberId,
+          ...(O.isSome(redoes) ? { redoes: redoes.value } : {}),
           flags: cmd.flags,
           madeOn: cmd.madeOn
         })
@@ -418,21 +394,4 @@ export const decide: {
  * @category behavior
  * @since 0.0.0
  */
-export const reply: {
-  (
-    events: ReadonlyArray<RowDecided.Event | ActCounted.Event>
-  ): (states: { readonly life: ImportState.State; readonly row: RowState.State }) => { readonly change: Change }
-  (
-    states: { readonly life: ImportState.State; readonly row: RowState.State },
-    events: ReadonlyArray<RowDecided.Event | ActCounted.Event>
-  ): { readonly change: Change }
-} = dual(
-  2,
-  (
-    _: { readonly life: ImportState.State; readonly row: RowState.State },
-    events: ReadonlyArray<RowDecided.Event | ActCounted.Event>
-  ): { readonly change: Change } => ({
-    // 0 names no change, as everywhere in this model; the import's event names the change it counted.
-    change: A.reduce(events, 0, (change, event) => (S.is(ActCounted.Event)(event) ? event.change : change))
-  })
-)
+export const reply = replyToRow

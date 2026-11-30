@@ -96,12 +96,15 @@ jobs:
       - run: bun install --frozen-lockfile
       # What the change is, for this job (goals/change-classification): `documents=true` when a pull request changes
       # documents only, on the last line but one. A push is never asked, so main and a release branch run everything;
-      # so does a change that cannot be read. If the command itself fails, the job fails.
+      # so does a change that cannot be read. If the command itself fails, the job fails. The base is `HEAD^1`, in
+      # every job and workflow that asks: a pull request's run checks out GitHub's merge of the branch into main, and
+      # that merge's first parent is the main it was made on. The event's `base.sha` can be a main one or two merges
+      # older (#220: 263 of main's files counted as a documents-only pull request's own, so everything ran).
       - name: What the change is
         id: profile
         if: github.event_name == 'pull_request'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: HEAD^1
         run: |
           bun run --silent beep check profile rest "$BASE" > "$RUNNER_TEMP/profile.txt"
           cat "$RUNNER_TEMP/profile.txt"
@@ -151,12 +154,12 @@ jobs:
       - name: The root laws, for a change to documents only
         if: ${{ steps.profile.outputs.documents == 'true' }}
         run: bun run beep check laws
-      # The eight laws with a ledger, again, against the base the step above named: in the check above they compared
+      # The nine laws with a ledger, again, against the base the step above named: in the check above they compared
       # with their own default (where this commit left main; on main, the commit before), which misses a number raised
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
       - name: The bans' ledgers against the last passing push
         if: ${{ !cancelled() && steps.base.outputs.ledger_base != '' }}
-        run: bunx turbo run //#promises:check //#diagnostics:check //#assertions:check //#dual:check //#readonly:check //#fast-refresh:check //#defaults:check //#scripts:check --continue --concurrency=2
+        run: bunx turbo run //#promises:check //#diagnostics:check //#assertions:check //#dual:check //#readonly:check //#fast-refresh:check //#defaults:check //#scripts:check //#waits:check --continue --concurrency=2
         env:
           LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # Turbo's own time for each task of this job (`--summarize` writes it), kept with the run: what a change to
@@ -199,7 +202,7 @@ jobs:
         id: profile
         if: github.event_name == 'pull_request'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: HEAD^1
         run: |
           bun run --silent beep check profile web "$BASE" > "$RUNNER_TEMP/profile.txt"
           cat "$RUNNER_TEMP/profile.txt"
@@ -273,7 +276,7 @@ jobs:
         id: profile
         if: github.event_name == 'pull_request'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: HEAD^1
         run: |
           bun run --silent beep check profile slow "$BASE" > "$RUNNER_TEMP/profile.txt"
           cat "$RUNNER_TEMP/profile.txt"
@@ -324,7 +327,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
-  # Two reviewers on one draft, in a real browser (apps/inventory/scripts/two-reviewers.mjs; goals/repository-acceptance,
+  # Two reviewers on one draft, in a real browser (the app CLI's `journey two-reviewers`; goals/repository-acceptance,
   # step 4): Dana accepts a group, Marcus changes one of its rows, Dana undoes the group, and both screens are read after
   # a reload. It runs when the change reaches what that journey goes through, the review, where a draft is kept and
   # sign-in, or anything they depend on (Benjamin, 2026-11-29: "On relevant pull requests"); `check profile` says which,
@@ -351,7 +354,7 @@ jobs:
         id: profile
         if: github.event_name == 'pull_request'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: HEAD^1
         run: |
           bun run --silent beep check profile two-reviewers "$BASE" > "$RUNNER_TEMP/profile.txt"
           cat "$RUNNER_TEMP/profile.txt"
@@ -431,7 +434,7 @@ jobs:
         id: profile
         if: github.event_name == 'pull_request'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: HEAD^1
         run: |
           bun run --silent beep check profile ${{ matrix.part }} "$BASE" > "$RUNNER_TEMP/profile.txt"
           cat "$RUNNER_TEMP/profile.txt"
@@ -511,7 +514,7 @@ jobs:
         id: profile
         if: github.event_name == 'pull_request'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: HEAD^1
         run: |
           bun run --silent beep check profile reason "$BASE" > "$RUNNER_TEMP/profile.txt"
           cat "$RUNNER_TEMP/profile.txt"

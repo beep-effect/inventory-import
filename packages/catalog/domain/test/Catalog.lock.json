@@ -480,7 +480,7 @@
       },
       "Catalog.NoRowAndGroupHoldTheSameChange": {
         "kind": "model invariant",
-        "source": "(all) =>\n        A.every(all.Row, (row) =>\n          everyDecidedGroup(\n            all.Group,\n            (group) =>\n              !RowState.guards.Decided(row.state) ||\n              row.state.importId !== group.importId ||\n              (row.state.change !== group.change && row.state.change !== group.undoneAt)\n          )\n        )"
+        "source": "(all) =>\n        everyHeld(all.Row, RowState.guards.Decided, (row) =>\n          everyHeld(\n            all.Group,\n            GroupState.guards.Decided,\n            (group) => row.importId !== group.importId || (row.change !== group.change && row.change !== group.undoneAt)\n          )\n        )"
       },
       "Catalog.NoTwoGroupsHoldTheSameChange": {
         "kind": "model invariant",
@@ -492,11 +492,11 @@
       },
       "Catalog.AGroupsUndoComesAfterIt": {
         "kind": "model invariant",
-        "source": "(all) =>\n        everyDecidedGroup(all.Group, (group) => inForce(group) || group.undoneAt > group.change)"
+        "source": "(all) =>\n        everyHeld(\n          all.Group,\n          GroupState.guards.Decided,\n          (group) => GroupState.inForce(group) || group.undoneAt > group.change\n        )"
       },
       "Catalog.TheLastGroupInForceIsInForce": {
         "kind": "model invariant",
-        "source": "(all) =>\n        everyGroupOfItsImport(all, (group, life) => group.change !== life.topGroup || inForce(group))"
+        "source": "(all) =>\n        everyGroupOfItsImport(all, (group, life) => group.change !== life.topGroup || GroupState.inForce(group))"
       },
       "Catalog.NoGroupActIsLaterThanTheImportsLast": {
         "kind": "model invariant",
@@ -504,51 +504,51 @@
       },
       "Catalog.AnImportCanBeStaged": {
         "kind": "sometimes",
-        "source": "(all) => A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.ImportStaged))"
+        "source": "(all) => recorded(all.Import, ImportEvent.guards.ImportStaged)"
       },
       "Catalog.AColumnCanBeMatched": {
         "kind": "sometimes",
-        "source": "(all) => A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.ColumnMatched))"
+        "source": "(all) => recorded(all.Import, ImportEvent.guards.ColumnMatched)"
       },
       "Catalog.ASuggestionCanBeRecorded": {
         "kind": "sometimes",
-        "source": "(all) =>\n        A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.SuggestionRecorded))"
+        "source": "(all) => recorded(all.Import, ImportEvent.guards.SuggestionRecorded)"
       },
       "Catalog.AnImportCanBeConfirmed": {
         "kind": "sometimes",
-        "source": "(all) =>\n        A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.ImportConfirmed))"
+        "source": "(all) => recorded(all.Import, ImportEvent.guards.ImportConfirmed)"
       },
       "Catalog.AnImportCanBeTakenBack": {
         "kind": "sometimes",
-        "source": "(all) =>\n        A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.ImportTakenBack))"
+        "source": "(all) => recorded(all.Import, ImportEvent.guards.ImportTakenBack)"
       },
       "Catalog.AnImportCanBeReopened": {
         "kind": "sometimes",
-        "source": "(all) =>\n        A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.ImportReopened))"
+        "source": "(all) => recorded(all.Import, ImportEvent.guards.ImportReopened)"
       },
       "Catalog.AnImportCanBeRemoved": {
         "kind": "sometimes",
-        "source": "(all) =>\n        A.some(all.Import, (life) => A.some(life.events, ImportEvent.guards.ImportRemoved))"
+        "source": "(all) => recorded(all.Import, ImportEvent.guards.ImportRemoved)"
       },
       "Catalog.ARowCanBeDecided": {
         "kind": "sometimes",
-        "source": "(all) => A.some(all.Row, (row) => A.some(row.events, RowEvent.guards.RowDecided))"
+        "source": "(all) => recorded(all.Row, RowEvent.guards.RowDecided)"
       },
       "Catalog.ARowsDecisionCanBeUndone": {
         "kind": "sometimes",
-        "source": "(all) => A.some(all.Row, (row) => A.some(row.events, RowEvent.guards.StepUndone))"
+        "source": "(all) => recorded(all.Row, RowEvent.guards.StepUndone)"
       },
       "Catalog.AGroupCanBeDecided": {
         "kind": "sometimes",
-        "source": "(all) => A.some(all.Group, (group) => A.some(group.events, GroupEvent.guards.GroupDecided))"
+        "source": "(all) => recorded(all.Group, GroupEvent.guards.GroupDecided)"
       },
       "Catalog.AGroupCanBeUndone": {
         "kind": "sometimes",
-        "source": "(all) => A.some(all.Group, (group) => A.some(group.events, GroupEvent.guards.GroupUndone))"
+        "source": "(all) => recorded(all.Group, GroupEvent.guards.GroupUndone)"
       },
       "Catalog.ARowBelongsToItsImportsOrganization": {
         "kind": "relation",
-        "source": "({ life, row }) =>\n          RowState.guards.Untouched(row.state) ||\n          row.state.importId !== life.id ||\n          (!ImportState.guards.Unstaged(life.state) && row.state.organizationId === life.state.organizationId)"
+        "source": "({ life, row }) => {\n          if (RowState.guards.Untouched(row.state)) return true\n          const organization = ImportState.guards.Unstaged(life.state) ? undefined : life.state.organizationId\n          // In one predicate, ask whether the row names this import and its organization differs.\n          return !Eq.equals([row.state.importId === life.id, row.state.organizationId !== organization], [true, true])\n        }"
       },
       "Catalog.AGroupBelongsToItsImportsOrganization": {
         "kind": "relation",
@@ -604,7 +604,7 @@
       },
       "Catalog.NoGroupInForceIsLaterThanTheLastInForce": {
         "kind": "model invariant",
-        "source": "(all) =>\n        everyGroupOfItsImport(all, (group, life) => !inForce(group) || group.change <= life.topGroup)"
+        "source": "(all) =>\n        everyGroupOfItsImport(all, (group, life) => !GroupState.inForce(group) || group.change <= life.topGroup)"
       },
       "UndoRowStep.AnUndoIsMadeOnAScreenThatHasTheRowsLastUndo": {
         "kind": "transition",
@@ -664,19 +664,19 @@
       },
       "Catalog.AnItemCanBeCreated": {
         "kind": "sometimes",
-        "source": "(all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemCreated))"
+        "source": "(all) => recorded(all.Item, ItemEvent.guards.ItemCreated)"
       },
       "Catalog.AnItemCanBeReplaced": {
         "kind": "sometimes",
-        "source": "(all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemReplaced))"
+        "source": "(all) => recorded(all.Item, ItemEvent.guards.ItemReplaced)"
       },
       "Catalog.AnItemCanBeRestored": {
         "kind": "sometimes",
-        "source": "(all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemRestored))"
+        "source": "(all) => recorded(all.Item, ItemEvent.guards.ItemRestored)"
       },
       "Catalog.AnItemCanBeRemoved": {
         "kind": "sometimes",
-        "source": "(all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemRemoved))"
+        "source": "(all) => recorded(all.Item, ItemEvent.guards.ItemRemoved)"
       },
       "Item.OnlyACreateRecordsOnAnItemNotStored": {
         "kind": "transition",

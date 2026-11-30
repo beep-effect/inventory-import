@@ -28,6 +28,7 @@ import { createColumnHelper } from "@tanstack/react-table"
 import { toast } from "sonner"
 
 import { contentWidth } from "@inventory/ui/ContentWidth"
+import { saveCsv } from "@inventory/ui/SaveFile"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 import { Density, density } from "./Density.atoms.ts"
@@ -38,7 +39,6 @@ import {
   count,
   decisionsLeft,
   fixableBy,
-  heldCsv,
   kindCount,
   viewRows,
   visible,
@@ -234,8 +234,11 @@ export interface Region {
   readonly attach: (node: HTMLElement | null) => undefined | (() => void)
   /** Changes what the region owns: a patch worked out from what it owns now. */
   readonly change: (update: (before: RegionUi) => Partial<RegionUi>) => void
-  /** The rows that will not be imported, as a CSV with a reason on each line: built when it is asked for. */
-  readonly notImported: () => string
+  /**
+   * Saves the rows that will not be imported as a CSV with a reason on each line, under the name given: the rows as
+   * they stand at the press. The writer is fetched then, so the page never carries it; a toast says when it fails.
+   */
+  readonly saveNotImported: (fileName: string) => void
 }
 
 const facetsOf = (
@@ -515,13 +518,27 @@ const makeRegion: {
         const same = A.every(R.toEntries<string, unknown>(patch), ([key, value]) => Object.is(fields[key], value))
         return same ? before : { ...now, ...patch }
       }),
-    notImported: () =>
-      heldCsv({
+    saveNotImported: (fileName) => {
+      const held = {
         views: registry.get(views),
         columns: registry.get(input.columns),
         problemKinds: registry.get(problemKinds),
         words: registry.get(words)
-      })
+      }
+      // The writer brings the CSV reader with it: its own chunk, fetched at the press, as the reader is at the upload.
+      Effect.runFork(
+        Effect.promise(() => import("./internal/draft/heldCsv.ts")).pipe(
+          Effect.flatMap((writer) => Effect.sync(() => saveCsv(fileName, writer.heldCsv(held)))),
+          Effect.catchCause(() =>
+            Effect.sync(() => {
+              toast.error("The file was not saved", {
+                description: "Try again. If it fails again, reload the page."
+              })
+            })
+          )
+        )
+      )
+    }
   }
 })
 

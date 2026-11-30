@@ -40,6 +40,7 @@ export declare namespace TakeBackWrite {
       readonly action: string
       readonly detail: string
       readonly agent: string | null
+      readonly reference: string | null
       readonly createdAt: string
     }
   }

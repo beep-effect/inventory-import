@@ -466,6 +466,7 @@ const danaSavesDuringTheConfirm = Layer.effect(
     const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
     const fixed: ImportStoreShape["fixed"] = inner.fixed
     const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
+    const failed: ImportStoreShape["failed"] = inner.failed
     const history: ImportStoreShape["history"] = inner.history
     const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
     const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
@@ -513,6 +514,7 @@ const danaSavesDuringTheConfirm = Layer.effect(
       storedAmong,
       fixed,
       takeBack,
+      failed,
       history,
       takeBackState,
       outcomes,

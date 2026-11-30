@@ -5,7 +5,8 @@
  *
  * @packageDocumentation
  */
-import { ItemEdit, maxDescriptionLength, maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
+import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { readCount, readDate, readDecimal } from "@inventory/catalog-domain/Review/CellReading.rules"

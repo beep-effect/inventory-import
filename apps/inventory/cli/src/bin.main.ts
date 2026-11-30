@@ -25,11 +25,14 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import { App } from "./App.service.ts"
 import { passedThrough } from "./Cli.rules.ts"
 import { rootCommand } from "./Root.command.ts"
+import { Journey } from "./commands/Journey/Journey.service.ts"
 
-/** What every command runs with: the app, Bun's services, secure randomness and an HTTP client. */
-const services = Layer.mergeAll(App.layer, SecureRandom.layerWebCrypto, FetchHttpClient.layer).pipe(
-  Layer.provideMerge(BunServices.layer)
-)
+/** What every command runs with: the app, a journey's ground, Bun's services, secure randomness and an HTTP client. */
+const services = Layer.mergeAll(
+  Journey.layer.pipe(Layer.provideMerge(App.layer)),
+  SecureRandom.layerWebCrypto,
+  FetchHttpClient.layer
+).pipe(Layer.provideMerge(BunServices.layer))
 
 /** The part of the app's `package.json` the CLI reads: the version `--version` prints. */
 const Manifest = S.fromJsonString(

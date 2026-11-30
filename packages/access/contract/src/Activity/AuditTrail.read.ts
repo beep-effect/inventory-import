@@ -7,7 +7,7 @@
 import * as S from "effect/Schema"
 
 import { Activity } from "@inventory/kernel/Activity"
-import type { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import type { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 import type { DisplayName } from "@inventory/kernel/Text"
 
 import { $AccessContractId } from "../internal/identity.ts"
@@ -39,6 +39,7 @@ export declare namespace AuditTrail {
     readonly action: string
     readonly detail: string
     readonly agent?: DisplayName.Encoded | null
+    readonly reference?: TraceId.Encoded | null
     readonly createdAt: string
   }>
 }

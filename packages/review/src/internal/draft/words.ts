@@ -1,6 +1,6 @@
 /**
- * The words the review says about a row, a fix and a choice: the reason a row is where it is, the rows left out as
- * CSV, what a button says for a value, and the column a pick writes.
+ * The words the review says about a row, a fix and a choice: the reason a row is where it is, the lines of the file
+ * of rows left out, what a button says for a value, and the column a pick writes.
  * The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
  *
  * @packageDocumentation
@@ -12,6 +12,8 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
+import type { CsvRecord } from "@beep/csv/CsvTable"
 
 import type { Choice, FixGroup, ProblemKind, ReviewColumn, ReviewWords, RowView } from "../../ReviewRegion.schema.ts"
 import { ReviewRow, Why } from "../../ReviewRegion.schema.ts"
@@ -78,17 +80,18 @@ export const reasonOf = (input: {
   })
 }
 
-const csvField = (text: string): string => (/[",\n]/.test(text) ? `"${Str.replace(/"/g, '""')(text)}"` : text)
-
-/** The rows that will not be imported, as CSV with the reason for each, for the person to fix elsewhere. */
-export function heldCsv(input: {
+/**
+ * The lines of the file of rows that will not be imported: a header, then each such row with its reason and the
+ * file's values. `heldCsv` (`./heldCsv.ts`) writes them out.
+ */
+export function heldLines(input: {
   readonly views: ReadonlyArray<RowView>
   readonly columns: ReadonlyArray<ReviewColumn>
   readonly problemKinds: ReadonlyArray<ProblemKind>
   readonly words: ReviewWords
-}): string {
+}): ReadonlyArray<CsvRecord> {
   const kinds = kindsOf(input.problemKinds)
-  const lines = [["Row", "Reason", ...A.map(input.columns, (column) => column.label)]]
+  const lines: Array<CsvRecord> = [["Row", "Reason", ...A.map(input.columns, (column) => column.label)]]
   for (const view of input.views) {
     if (view.status === "ready") continue
     const reason = reasonOf({ view, kinds, words: input.words })
@@ -98,10 +101,7 @@ export function heldCsv(input: {
       ...A.map(input.columns, (column) => TotalCells.textOrEmpty(view.original, column.id))
     ])
   }
-  return A.join(
-    A.map(lines, (line) => A.join(A.map(line, csvField), ",")),
-    "\n"
-  )
+  return lines
 }
 
 /**

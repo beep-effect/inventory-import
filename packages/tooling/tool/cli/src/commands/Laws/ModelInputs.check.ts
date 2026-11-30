@@ -443,7 +443,9 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
 > {
   const repo = yield* Repo
   const all = yield* repo.workspaces
-  const models = A.filter(all, (workspace) => workspace.manifest.beep?.layer === "domain")
+  const models = A.filter(all, (workspace) =>
+    O.exists(workspace.manifest.beep, (block) => O.contains(block.layer, "domain"))
+  )
 
   // Whether a path is a file: it is there, and its folder lists it as no folder.
   const isFile = Effect.fnUntraced(function* (path: string): Effect.fn.Return<boolean, RepoError> {

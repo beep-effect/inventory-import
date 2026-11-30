@@ -209,8 +209,8 @@
       "inputs": [
         "**/*.tsx",
         "!**/node_modules/**",
-        "!packages/ui/src/components/**",
-        "!packages/ui/src/hooks/**",
+        "!packages/foundation/ui-system/ui/src/components/**",
+        "!packages/foundation/ui-system/ui/src/hooks/**",
         "!.agents/**",
         "!scratchpad/**",
         "apps/**/package.json",
@@ -232,7 +232,7 @@
         "packages/**/test/**/*.{ts,tsx}",
         "packages/client/**/*.{ts,tsx}",
         "packages/review/**/*.{ts,tsx}",
-        "packages/ui/**/*.{ts,tsx}",
+        "packages/foundation/ui-system/ui/**/*.{ts,tsx}",
         "packages/**/vendor.json",
         "defaults-baseline.json",
         "packages/tooling/tool/cli/src/**"
@@ -249,7 +249,7 @@
         "packages/**/test/**/*.{ts,tsx}",
         "packages/client/**/*.{ts,tsx}",
         "packages/review/**/*.{ts,tsx}",
-        "packages/ui/**/*.{ts,tsx}",
+        "packages/foundation/ui-system/ui/**/*.{ts,tsx}",
         "packages/**/vendor.json",
         "packages/tooling/tool/cli/src/**"
       ],
@@ -414,7 +414,7 @@
         "!packages/**/{dist,.turbo}/**",
         "!.claude/worktrees/**",
         "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "!packages/ui/src/{components,hooks}/**",
+        "!packages/foundation/ui-system/ui/src/{components,hooks}/**",
         "!packages/foundation/primitive/types/**",
         "!packages/foundation/modeling/{identity,schema,utils}/**",
         "!packages/foundation/testing/test-throw/src/throwInTest.ts",
@@ -797,16 +797,21 @@
       ],
       "outputs": []
     },
-    // bun.lock says what every package.json asks for, so CI's `bun install --frozen-lockfile` accepts it. Resolved
-    // from bun's cache, never the network, and nothing is written or installed: a package.json that asks for a
-    // version bun.lock does not hold fails here, before a push.
+    // bun.lock says what every package.json asks for, so a fresh `bun install` changes nothing (`beep deps
+    // lockfile`). A copy of the manifests, and the patches and `file:` packages they name, is resolved again from
+    // bun's cache, never the network, and compared with bun.lock byte for byte; the working tree is never written.
+    // bun's own `--frozen-lockfile` misses a workspace's `workspace:*` dependency that bun.lock lacks.
     "//#lockfile:check": {
+      "dependsOn": ["@beep/repo-cli#transit"],
       "inputs": [
         "package.json",
         "apps/**/package.json",
         "packages/**/package.json",
+        "packages/patches/**",
+        "vendor/alchemy/*.tgz",
         "bun.lock",
         "bunfig.toml",
+        "packages/tooling/tool/cli/src/**",
         "!**/node_modules/**"
       ],
       "outputs": []
@@ -855,6 +860,23 @@
     // package.json and every workflow, so, as for the key scan, every file is an input. Its ledger is compared with
     // main's, and main is no file turbo can hash: never replayed from the cache.
     "//#scripts:check": { "cache": false, "outputs": [] },
+    // No test waits in real time and no source reads the wall clock (`beep laws waits`), but in the files its ledger
+    // names: every code file under apps/ and packages/ is an input, with its ledger and the law's own source.
+    "//#waits:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "packages/foundation/**/vendor.json",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "packages/tooling/tool/cli/ledgers/waits.json",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     "//#docs:check": {
       "dependsOn": ["@beep/repo-cli#transit"],
       "inputs": [

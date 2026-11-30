@@ -121,6 +121,9 @@ readers. Before changing one of those files, read [docs/verify.md](verify.md).
 - **Test the rules where a wrong result hurts the person**: a count, a total,
   a match, a unit, a permission that guards a write. None for plumbing or screens. Many inputs: one `it.prop` from
   the Schema; anything timed: the `TestClock`; HTTP: the Worker's own `fetch` (`send`, `test/server/support/app.ts`).
+  What a command or a log prints: `TestConsole`, which `it.effect` already provides (`docs/standards/engineering.md`,
+  "Tests"). A new codec test: `effect/testing/TestSchema`, its Effect forms and `verifyGeneration` only
+  (`docs/standards/schema-first.md`, SF-7).
 - **A test narrows with an assert, never a check.** `assertSome`, `assertNone`, `assertDefined`, `assertSuccess`,
   `assertFailure`, `assertExitSuccess` and `assertExitFailure` from `@effect/vitest/utils` narrow the type and fail
   with the value. No `if (x === undefined)`, no `??`, no `if (O.isSome(x))` around an expectation: `defaults:check`
@@ -137,7 +140,7 @@ readers. Before changing one of those files, read [docs/verify.md](verify.md).
   is caught by TypeScript's checker, unless it is returned into a slot whose own type asks for one). Provide layers with `layer(...)` from `@effect/vitest`, not `Effect.provide` inside the test.
 
 In `src/web` the same compiler flags apply, but the type-check's rules that forbid native array methods, truthiness
-checks, `async` and browser globals are off there; `async` is refused everywhere all the same, by `promises:check`. The vendored components in `packages/ui/src/components` (`@inventory/ui`) are not checked by the Effect
+checks, `async` and browser globals are off there; `async` is refused everywhere all the same, by `promises:check`. The vendored components in `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`) are not checked by the Effect
 diagnostics at all.
 
 ## Platform: Cloudflare Workers and D1

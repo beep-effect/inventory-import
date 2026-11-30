@@ -39,8 +39,8 @@ const made = Effect.fn("dev.https.made")(function* (
 ): Effect.fn.Return<void, CommandFailed | ToolExited | ToolUnstarted, App | FileSystem.FileSystem> {
   const app = yield* App
   const fs = yield* FileSystem.FileSystem
-  const exists = (path: string) => fs.exists(path).pipe(Effect.orElseSucceed(() => false))
-  if ((yield* exists(pair.cert)) && (yield* exists(pair.key))) return
+  const there = yield* Effect.forEach([pair.cert, pair.key], app.exists, { concurrency: 1 })
+  if (A.every(there, (is) => is)) return
   const version = yield* app
     .capture({ command: "mkcert", args: ["-version"], env: {} })
     .pipe(Effect.orElseSucceed(() => ({ stdout: "", stderr: "", code: 1 })))

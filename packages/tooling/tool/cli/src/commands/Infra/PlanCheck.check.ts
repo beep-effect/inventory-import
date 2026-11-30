@@ -18,6 +18,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as Regex from "effect/RegExp"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -147,7 +148,7 @@ export declare namespace PlanFinding {
 const colourCodes = /\u001b\[[0-9;]*m/g
 
 /** One resource's line: `[<resource>] <action>`, after the time and level a log line starts with. */
-const resourceLine = /\[([^\]\s]+)\] (create|update|adopted|replace|delete|orphaned|noop)\b/
+const resourceLine = new RegExp(String.raw`\[([^\]\s]+)\] (${A.join(A.map(PlanAction.literals, Regex.escape), "|")})\b`)
 
 const decodeAction = S.decodeUnknownOption(PlanAction)
 

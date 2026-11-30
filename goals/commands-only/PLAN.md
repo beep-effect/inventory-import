@@ -20,7 +20,7 @@ Step 1 is on branch `goal/commands-only`, cut from `main` at `3ce824d9`. Each la
 | 0 | Decisions, two rounds (2026-11-29), in the decision log | Benjamin | done |
 | 1 | This packet, the standard, and the law: `beep laws scripts` with today's ledger, its tests, `//#scripts:check` in the three check lines, and the `Write` hook that refuses a new script | agent | doing |
 | 2 | The app's CLI (`apps/inventory/cli`, `bin.main.ts`, its `package.json` lines) and the eleven small ports of wave 2; the two imported modules become `.ts` | agent | done |
-| 3 | The two browser journeys (`grid:keys`, `two-reviewers`); CI's job calls the command; `apps/inventory/scripts/` deleted | agent | todo |
+| 3 | The two browser journeys (`grid:keys`, `two-reviewers`); CI's job calls the command; `apps/inventory/scripts/` deleted | agent | done |
 | 4 | The five hooks as `beep hook <name>`; `.claude/settings.json` calls them; `.claude/hooks/` deleted; each hook seen refusing in a session | agent | todo |
 | 5 | The ontology's `bin.main.ts` with `write` and `reason`; `packages/ontology/scripts/` deleted | agent | todo |
 | 6 | The workflows' places over the limit as `beep ci <step>` | agent | todo |
@@ -80,7 +80,7 @@ from 64 places in 35 files to 37 in 21 (the app's `package.json` from 15 to 2: `
 `telemetry.mjs` gone).
 
 Exports added: catalog-web's `./SpreadsheetXlsx` (`src/internal/spreadsheet/xlsx.ts`), `./CsvCorpus`
-(`test/csvCorpus.ts`) and `./XlsxParityCases` (`test/xlsxParityCases.ts`), as `packages/ui` exports a test file
+(`test/csvCorpus.ts`) and `./XlsxParityCases` (`test/xlsxParityCases.ts`), as `packages/foundation/ui-system/ui` exports a test file
 (`./StorageTwin`). access-host already exported `./AuthOptions` and `./TestAccounts`. `boundaries:check` passes with no
 new exception row.
 
@@ -139,7 +139,7 @@ of main:
 | --- | --- | --- |
 | The real entry, `web.main.tsx` with the four screen packages and the grid's page left out | 228 files (231 after #202) | the same files, in the same order |
 | The gallery's `JobsReview.screen.tsx`, `@inventory/review`'s `"./fixtures/*"` | 108 files (109 after #202) | the same |
-| `@inventory/review` pointed at `packages/ui` | `"@inventory/review/ReviewRegion" is not an export of @inventory/review` | the same words |
+| `@inventory/review` pointed at `packages/foundation/ui-system/ui` | `"@inventory/review/ReviewRegion" is not an export of @inventory/review` | the same words |
 | A local file that is not there | `a.tsx imports "./missing", which was not found` | the same words |
 | A package specifier its package does not export | `"@inventory/ui/NotAnExport" is not an export of @inventory/ui` | the same words |
 
@@ -152,14 +152,67 @@ was not found`; the plant was removed.
 Step 2's commits carry Opus's co-author line (`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`); the merges
 of main are git's own.
 
+## Step 3, as built
+
+The app's CLI has a `journey` group: `journey grid-keys` and `journey two-reviewers [--expect chosen|former]`
+(`cli/src/commands/Journey/`). Pure parts are rules files (`GridKeys.rules.ts`: the cases, the pauses, every line it
+prints; `TwoReviewers.rules.ts`: the five-row draft, `judge`, what each expectation wants, every line;
+`Journey.rules.ts`: where a browser is looked for, Vite's words without colour). What both stand on is one service,
+`Journey` (`Journey.service.ts`): the browser (CHROME_PATH or the usual places), a free port (Effect's socket server
+on port 0, no `node:net`), this checkout's dev server, ready once it says it serves the port, and Chromium launched
+through playwright-core. Their failures are tagged errors (`Journey.errors.ts`), and each journey words them as its
+script did. The App service gained `running` (a tool left running, its words as a stream, started in a process
+group of its own, so Vite and its workerd stop together when the scope closes) and `exists`. The `package.json` lines
+keep their names (`grid:keys`, `two-reviewers`; `pregrid:keys` stays), so CI's two jobs are unchanged but for the
+comment that named the file. `apps/inventory/scripts/` is deleted whole with its `tsconfig.json`, and its references:
+the app's solution file, fallow's `supportEntry` and `typeAware` project, the two code comments, `docs/architecture.md`,
+`docs/commands.md` (a row for `two-reviewers`), `docs/sync-commands.md`. `beep check profile` names packages, not
+paths, so nothing there named the folder.
+
+**playwright-core runs under bun.** Version 1.65.1, under bun 1.4.4, launched Chrome 158 headless, typed into pages
+and uploaded a file; both journeys ran whole under bun. Vite itself is still started by its `node_modules/.bin`
+entry, as in step 2.
+
+The ledger falls from 37 places in 21 files to 31 in 16 (the four files of the folder, and the app's `package.json`
+from 2 to none). The Promise ledger falls from 204 places in 50 files to 181 in 49 (`grid-keys.mjs`'s 23); the dual
+ledger loses the lines of the scripts that are gone, two of them deleted in step 2 and left behind.
+
+Old against new, on the same tree, with `CHROME_PATH=/usr/bin/google-chrome-stable` (Chrome 158.0.8127.88); the
+script under node, the command under bun; standard output, standard error and the exit code compared, the port masked:
+
+| Run | Result |
+| --- | --- |
+| `grid:keys` | equal: 96 `ok` lines and `grid:keys OK  every editor stored what was typed (96 cases)`, exit 0 (the old run also printed `pregrid:keys`'s migration lines) |
+| `grid:keys` with one wanted value planted wrong (r1's text, `"57"`, in both) | equal: the 4 `FAIL` lines, the 4 reasons on standard error, `grid:keys FAIL  4 wrong`, exit 1; the plants removed |
+| `grid:keys`, `CHROME_PATH=/nope` | equal: `no browser at /nope: set CHROME_PATH to Chromium or Chrome. Nothing was typed.`, exit 1 |
+| `two-reviewers -- --expect former` | equal, byte for byte, exit 0 |
+| `two-reviewers` (`--expect chosen`, the failing control) | standard error equal (the 6 differences and `two-reviewers FAIL  6 differ from the chosen behaviour`), exit 1 both; standard output differs only by the old run's last two lines, Effect's own error report with a stack, which the CLI does not print |
+| `two-reviewers`, `CHROME_PATH=/nope` | standard error equal (`two-reviewers FAIL  no browser at /nope: set CHROME_PATH. Nothing was run.`), exit 1 both; the old run's error report is gone, as above |
+| `two-reviewers --expect bogus` | differ: the script said `--expect is chosen or former, not bogus`; the command's typed flag prints its help and `Invalid value for flag --expect: "bogus". Expected: "chosen" \| "former"`. Exit 1 both |
+
+Choices the laws made:
+
+- **No helper around `Effect.tryPromise`.** A helper would have to name the Promise's type, which the promises law
+  refuses; each call to the browser is its own `Effect.tryPromise` with the journey's `catch`.
+- **What a page throws is kept in a `MutableRef`.** Playwright's events call back outside any Effect, in the order
+  they happen, and the typing's own failures go in the same list, so the order on standard error is the script's.
+- **Each journey keeps its own words for a failure.** `grid:keys` says an error's message, `two-reviewers` the error
+  as `Formatter.format` writes it (`Error: ...`), as the scripts did; a step's failure carries what was thrown whole
+  (`StepThrew`) to the journey that words it.
+- **Fallow's six warnings on step 2 are fixed**: the App service's three spawns share one helper; `build identity`
+  and `dev https` ask `App.exists`; `dev https`'s `made` reads both files of the pair in one pass; Lighthouse's
+  `onSome` became two small functions; the tests' `built` reads as a pipe.
+
 ## What was not checked
 
 - The hook refusing inside a live Claude Code session: it was fed payloads by hand. Until this is on `main`, a
   session in the primary clone runs `main`'s CLI, which has no such command; that exits 1 and the write goes ahead.
 
-- playwright-core under bun for the two browser journeys: they run under `node` today. Step 3 finds out.
 - Whether `beep hook` starts fast enough to sit on every edit: the five hooks already start bun once each.
 - Step 2: the walk under `bun run dev`: the plugin is `apply: "build"`, so development never runs it.
 - Step 2: `telemetry up` when the stack never answers (the two-minute limit) was not provoked; `lighthouse` whose
   preview cannot start was not run (by their code, the script and the command both wait for ever for its page); `db migrate`
-  under `pregrid:keys` and `two-reviewers.mjs`'s changed line were not run, since step 3 owns those journeys.
+  under `pregrid:keys` and `two-reviewers.mjs`'s changed line were not run, since step 3 owns those journeys (step 3
+  ran both: see its table).
+- Step 3: the journeys on CI's runner (Ubuntu, `/usr/bin/google-chrome`); only on this workstation. A dev server that
+  stops before it serves, or never says its port, was not provoked, nor a page that throws or logs an error.

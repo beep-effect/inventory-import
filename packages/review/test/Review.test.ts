@@ -6,8 +6,12 @@ import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { Csv } from "@beep/csv/Csv"
+import { CsvReadOptions } from "@beep/csv/CsvOptions"
 
 import { ReviewDecision, kept as keptPlace } from "@inventory/review/ReviewDecision"
 import { totalCells } from "@inventory/review/ReviewDraft"
@@ -965,11 +969,29 @@ describe("the first screen and the confirm step", () => {
       Action.cases.acceptGroup.make({ groupId: "unit:each", except: [] }),
       Action.cases.leaveOut.make({ rowIds: [firstOf("cost").id] })
     )
-    const csv = Str.split(heldCsv({ words: defaultReviewWords, views: views(state), columns, problemKinds }), "\n")
-    expect(csv).toHaveLength(1 + 33)
-    expect(csv[0]).toBe("Row,Reason,Item,SKU,Category,Unit,On hand,Reorder at,Cost,Supplier,Bin,Lead time")
-    for (const line of A.drop(csv, 1)) {
-      const reason = Str.split(line, ",")[1]
+    const read = Csv.parseResult(
+      heldCsv({ words: defaultReviewWords, views: views(state), columns, problemKinds }),
+      CsvReadOptions.default
+    )
+    assertTrue(Result.isSuccess(read))
+    const records = read.success.table.records
+    expect(records).toHaveLength(1 + 33)
+    expect(records[0]).toEqual([
+      "Row",
+      "Reason",
+      "Item",
+      "SKU",
+      "Category",
+      "Unit",
+      "On hand",
+      "Reorder at",
+      "Cost",
+      "Supplier",
+      "Bin",
+      "Lead time"
+    ])
+    for (const record of A.drop(records, 1)) {
+      const reason = record[1]
       assertDefined(reason)
       expect(reason).not.toBe("")
     }
@@ -1041,7 +1063,7 @@ it("quotes the held reason in one CSV field and uses the original cell", () => {
       problemKinds: [],
       words: defaultReviewWords
     })
-  ).toBe('Row,Reason,Name\n2,"Read, ""this""\nagain",Original')
+  ).toBe('\ufeffRow,Reason,Name\r\n2,"Read, ""this""\nagain",Original\r\n')
 })
 
 it("undoes an applied rule fix, rejects a proposal in apply mode, and protects a typed value", () => {

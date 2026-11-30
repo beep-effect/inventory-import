@@ -13,8 +13,9 @@ import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import { ImportNotFound, NoImportThere, NotOpen, NotPermitted, ReviewMovedOn } from "../Import.rejection.ts"
-import * as ImportState from "../Import.state.ts"
+import type { OpenImportRefusal } from "../Import.rejection.ts"
+import { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, requireOpenImport } from "../Import.rejection.ts"
+import type * as ImportState from "../Import.state.ts"
 import * as ImportRemoved from "../events/ImportRemoved.event.ts"
 
 /**
@@ -55,6 +56,12 @@ export class Command extends Domain.Command(
   { description: "Remove an open import with nothing in force, naming its last change" }
 ) {}
 
+/** Events returned by `RemoveImport`. */
+export type Decided = ReadonlyArray<ImportRemoved.Event>
+
+/** Refusals returned by `RemoveImport`. */
+export type Refusal = OpenImportRefusal | HasItemsInForce | ReviewMovedOn
+
 /**
  * Removes an open import with nothing in force, recording one `ImportRemoved` at the next change number.
  *
@@ -69,39 +76,16 @@ export class Command extends Domain.Command(
  * @since 0.0.0
  */
 export const decide: {
-  (
-    cmd: Command
-  ): (
-    self: ImportState.State
-  ) => Effect.Effect<
-    ReadonlyArray<ImportRemoved.Event>,
-    HasItemsInForce | ImportNotFound | NotOpen | NotPermitted | ReviewMovedOn,
-    CurrentActor
-  >
-  (
-    self: ImportState.State,
-    cmd: Command
-  ): Effect.Effect<
-    ReadonlyArray<ImportRemoved.Event>,
-    HasItemsInForce | ImportNotFound | NotOpen | NotPermitted | ReviewMovedOn,
-    CurrentActor
-  >
+  (cmd: Command): (self: ImportState.State) => Effect.Effect<Decided, Refusal, CurrentActor>
+  (self: ImportState.State, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
   Effect.fn("Import.RemoveImport")(function* (
-    s: ImportState.State,
+    before: ImportState.State,
     cmd: Command
-  ): Effect.fn.Return<
-    ReadonlyArray<ImportRemoved.Event>,
-    HasItemsInForce | ImportNotFound | NotOpen | NotPermitted | ReviewMovedOn,
-    CurrentActor
-  > {
+  ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
-      return yield* ImportNotFound.make({ reason: NoImportThere })
-    }
-    if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})
+    const s = yield* requireOpenImport({ state: before, actor })
     if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
     if (s.inForce !== 0 || s.standing !== 0) return yield* HasItemsInForce.make({})
     return [ImportRemoved.Event.make({ change: s.changes + 1, by: actor.memberId })]

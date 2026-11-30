@@ -14,7 +14,7 @@ specification. The schema rules are [docs/standards/schema-first.md](../../docs/
 
 ## Objective
 
-`@inventory/ui` (`packages/ui`) holds the vendored components and hooks, the theme, the route, content-width,
+`@inventory/ui` (`packages/foundation/ui-system/ui`) holds the vendored components and hooks, the theme, the route, content-width,
 text-width and JSON helpers and the shared screen pieces; `@inventory/review` (`packages/review`) holds the review
 region and its saved progress, with `RowPlace` replacing the `out`/`kept` flags and the stored draft keeping its
 bytes. Nothing in `apps/inventory/src/web/components/ui`, `components/review`, `hooks` or `lib/saved-progress` is left.
@@ -33,9 +33,9 @@ From the brief's No-gos: no context packages, no `@inventory/client`; no change 
 
 ## Acceptance
 
-- [x] The four ui → app imports turned around (move 1, `2d4ff1b`): both folders are gone; `rg '@/lib' packages/ui/src` finds none.
+- [x] The four ui → app imports turned around (move 1, `2d4ff1b`): both folders are gone; `rg '@/lib' packages/foundation/ui-system/ui/src` finds none.
 - [x] `@inventory/ui` exists with exact exports, checked by `check-exports.mjs` in its `check` (133 entries, `18ef69e`).
-- [x] The design lint runs and passes in the app, `packages/ui` and `packages/review` (each `lint`); a planted `text-red-500` is refused in the app and in the ui package, a raw `<button>` in a screen.
+- [x] The design lint runs and passes in the app, `packages/foundation/ui-system/ui` and `packages/review` (each `lint`); a planted `text-red-500` is refused in the app and in the ui package, a raw `<button>` in a screen.
 - [x] The production CSS holds `data-sticky` (`table.tsx`) and not `.pe-6` (only `tour.tsx`); 124,359 bytes before and after move 2.
 - [x] `@inventory/review` exists (`ddfb75b`); `ReviewDecision.property.test.ts` covers the decision and saved-progress schemas (one file, not two); `DraftFormat.test.ts` decodes the captured draft and encodes it back to the same bytes.
 - [x] `RowCards.tsx` is deleted.

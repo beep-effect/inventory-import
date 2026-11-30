@@ -10,24 +10,48 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Xlsx } from "@beep/xlsx/Xlsx"
+import type { XlsxFatalFinding } from "@beep/xlsx/XlsxDiagnostic"
 import { XlsxLimits, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
+import type { XlsxRead } from "@beep/xlsx/XlsxRead"
 
 import type { RecipeInput } from "./support/workbooks.ts"
 import { archive, partsOf, sheet, storedArchive, strings, workbook } from "./support/workbooks.ts"
 
 const big = { maxInputBytes: ByteSize.mebibytes(64) }
-const findingOf = (bytes: Uint8Array, limits: Parameters<typeof XlsxLimits.make>[0]) =>
-  Xlsx.parse(bytes, XlsxReadOptions.make({ limits: XlsxLimits.make(limits) })).pipe(
-    Effect.flip,
-    Effect.map((error) => error.fatal.finding)
-  )
-const builtFindingOf = (recipe: RecipeInput, limits: Parameters<typeof XlsxLimits.make>[0]) =>
-  Effect.flatMap(workbook(recipe), (bytes) => findingOf(bytes, limits))
+const findingOf: {
+  (limits: Parameters<typeof XlsxLimits.make>[0]): (bytes: Uint8Array) => Effect.Effect<XlsxFatalFinding, XlsxRead>
+  (bytes: Uint8Array, limits: Parameters<typeof XlsxLimits.make>[0]): Effect.Effect<XlsxFatalFinding, XlsxRead>
+} = dual(
+  2,
+  (bytes: Uint8Array, limits: Parameters<typeof XlsxLimits.make>[0]): Effect.Effect<XlsxFatalFinding, XlsxRead> =>
+    Xlsx.parse(bytes, XlsxReadOptions.make({ limits: XlsxLimits.make(limits) })).pipe(
+      Effect.flip,
+      Effect.map((error) => error.fatal.finding)
+    )
+)
+const builtFindingOf: {
+  (
+    limits: Parameters<typeof XlsxLimits.make>[0]
+  ): (recipe: RecipeInput) => Effect.Effect<XlsxFatalFinding, S.SchemaError | XlsxRead>
+  (
+    recipe: RecipeInput,
+    limits: Parameters<typeof XlsxLimits.make>[0]
+  ): Effect.Effect<XlsxFatalFinding, S.SchemaError | XlsxRead>
+} = dual(
+  2,
+  (
+    recipe: RecipeInput,
+    limits: Parameters<typeof XlsxLimits.make>[0]
+  ): Effect.Effect<XlsxFatalFinding, S.SchemaError | XlsxRead> =>
+    Effect.flatMap(workbook(recipe), (bytes) => findingOf(bytes, limits))
+)
 const one = (xml: string): RecipeInput => ({ sheets: [{ name: "S", xml }] })
 const cell = "<c><v>1</v></c>"
 
