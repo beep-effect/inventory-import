@@ -54,16 +54,18 @@ import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handl
 import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { decisionsMoved } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { ItemsOfRow } from "@inventory/catalog-domain/Review/ItemsOfRow.reference"
 import type { ItemsOfRow as ItemsOfRowShape } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 
+import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
 import { as, dana, elena, marcus, priya, stage, stagedTableOf } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
+const WithDoubles = Layer.provideMerge(instrumentedImports, App)
+type InstrumentedNeeds = Effect.Services<typeof importsEndpoints> | InstrumentedImports
 
 const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "Alt code", "Net cost"] as const
 type Line = Partial<Record<(typeof headings)[number], string>>
@@ -1294,19 +1296,14 @@ describe("what lands between a save's comparison and its write", () => {
   type Windowed = { readonly imports: Imports; readonly tries: MutableRef.MutableRef<number> }
   /** The endpoints on a store whose first saves find `between` landed just before them; `tries` counts them. */
   const windowed: {
-    (
-      times: number
-    ): (between: Effect.Effect<unknown>) => Effect.Effect<Windowed, never, Effect.Services<typeof importsEndpoints>>
-    (
-      between: Effect.Effect<unknown>,
-      times: number
-    ): Effect.Effect<Windowed, never, Effect.Services<typeof importsEndpoints>>
+    (times: number): (between: Effect.Effect<unknown>) => Effect.Effect<Windowed, never, InstrumentedNeeds>
+    (between: Effect.Effect<unknown>, times: number): Effect.Effect<Windowed, never, InstrumentedNeeds>
   } = dual(
     2,
     Effect.fn("windowed")(function* (
       between: Effect.Effect<unknown>,
       times: number
-    ): Effect.fn.Return<Windowed, never, Effect.Services<typeof importsEndpoints>> {
+    ): Effect.fn.Return<Windowed, never, InstrumentedNeeds> {
       const inner = yield* ImportStore
       const tries = MutableRef.make(0)
       const store = ImportStore.of({
@@ -1330,7 +1327,8 @@ describe("what lands between a save's comparison and its write", () => {
           }
         )
       })
-      const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, store))
+      const fixture = yield* InstrumentedImports
+      const imports = fixture.withImportStore(store)
       return { imports, tries }
     })
   )
@@ -1340,7 +1338,7 @@ describe("what lands between a save's comparison and its write", () => {
     over: { "row-4": [O.none()] }
   })
 
-  layer(App)("is never written over, and never confirmed under it", (it) => {
+  layer(WithDoubles, { buildPerTest: true })("is never written over, and never confirmed under it", (it) => {
     it.effect(
       "a colleague's decision of the row: compared again, and named with theirs",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -1355,7 +1353,7 @@ describe("what lands between a save's comparison and its write", () => {
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { view, params, marcusSaves, stored } = yield* seeded
         const { imports, tries } = yield* windowed(Effect.orDie(marcusSaves({ set: { "row-4": { out: true } } })), 1)
@@ -1380,7 +1378,7 @@ describe("what lands between a save's comparison and its write", () => {
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { view, params, marcusSaves, stored } = yield* seeded
         const { imports, tries } = yield* windowed(Effect.orDie(marcusSaves({ set: { "row-5": { out: true } } })), 1)
@@ -1405,7 +1403,7 @@ describe("what lands between a save's comparison and its write", () => {
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { view, params, marcusSaves, stored } = yield* seeded
         yield* marcusSaves({ set: { "row-4": { out: true } } })
@@ -1432,7 +1430,7 @@ describe("what lands between a save's comparison and its write", () => {
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { params, marcusSaves, matched, stored } = yield* seeded
         const replaced = yield* marcusSaves({ set: { "row-2": { stored: "replace" } } })
@@ -1472,7 +1470,7 @@ describe("what lands between a save's comparison and its write", () => {
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { imports: plain, view, params } = yield* seeded
         const confirmed = plain
@@ -1510,7 +1508,7 @@ describe("what lands between a save's comparison and its write", () => {
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { imports: plain, view, params, stored } = yield* seeded
         const flip = Effect.gen(function* () {
@@ -1550,7 +1548,7 @@ describe("what lands between a save's comparison and its write", () => {
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { imports: plain, view, params } = yield* seeded
         // Dana's other tab puts row 5 out and back, as herself, before each try of this one.
@@ -1588,7 +1586,7 @@ describe("what lands between a save's comparison and its write", () => {
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         const { view, marcusSaves, stored } = yield* seeded
         const store = yield* ImportStore
@@ -1618,7 +1616,7 @@ describe("what lands between a save's comparison and its write", () => {
     )
   })
 
-  layer(App)("a take-back of the import itself", (it) => {
+  layer(WithDoubles, { buildPerTest: true })("a take-back of the import itself", (it) => {
     it.effect(
       "between the comparison and the write: compared again, and judged by what the match took back, not by the items it changed",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -1634,7 +1632,7 @@ describe("what lands between a save's comparison and its write", () => {
         | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
       > {
         yield* stockSack
         const { imports: plain, params, danaSaves, matched, stored } = yield* seededSacks
@@ -1675,88 +1673,92 @@ describe("what lands between a save's comparison and its write", () => {
 })
 
 describe("what a save with rows that waited costs", () => {
-  layer(App)("the file's review is asked the same however many decisions a row names", (it) => {
-    it.effect(
-      "one named decision a row or eight, across a match of the cost: the same reviews, a few per save",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | AlreadyImported
-        | ColumnNotFound
-        | DraftBusy
-        | ImportNotFound
-        | RevisionAhead
-        | AcceptsTakenBack
-        | DraftMoved
-        | Cause.NoSuchElementError,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
-      > {
-        const plain = yield* importsEndpoints
-        const rows = 30
-        const lines = A.makeBy(rows, (index) => ({ ...sackLine, sku: `CCC-${Str.padStart(4, "0")(`${index + 1}`)}` }))
-        const stocking = yield* stage(
-          tableOf(
-            A.map(lines, (line) => ({ ...line, "Net cost": "" })),
-            "stock.csv"
-          )
-        ).pipe(as(marcus))
-        yield* plain
-          .commit({
-            params: { id: stocking.id },
-            payload: ConfirmRequest.make(
-              { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
-              { disableChecks: true }
+  layer(WithDoubles, { buildPerTest: true })(
+    "the file's review is asked the same however many decisions a row names",
+    (it) => {
+      it.effect(
+        "one named decision a row or eight, across a match of the cost: the same reviews, a few per save",
+        Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          | FileProblem
+          | Forbidden
+          | UploadNotFound
+          | AlreadyImported
+          | ColumnNotFound
+          | DraftBusy
+          | ImportNotFound
+          | RevisionAhead
+          | AcceptsTakenBack
+          | DraftMoved
+          | Cause.NoSuchElementError,
+          SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | InstrumentedImports
+        > {
+          const plain = yield* importsEndpoints
+          const rows = 30
+          const lines = A.makeBy(rows, (index) => ({ ...sackLine, sku: `CCC-${Str.padStart(4, "0")(`${index + 1}`)}` }))
+          const stocking = yield* stage(
+            tableOf(
+              A.map(lines, (line) => ({ ...line, "Net cost": "" })),
+              "stock.csv"
             )
+          ).pipe(as(marcus))
+          yield* plain
+            .commit({
+              params: { id: stocking.id },
+              payload: ConfirmRequest.make(
+                { revision: stocking.revision, madeOn: {}, set: {}, clear: [] },
+                { disableChecks: true }
+              )
+            })
+            .pipe(as(marcus))
+          const view = yield* stage(tableOf(lines, "costed.csv")).pipe(as(marcus))
+          const ids = A.makeBy(rows, (index) => `row-${index + 2}`)
+          const replaced = yield* people(plain, view.id).marcusSaves({
+            set: R.fromEntries(A.map(ids, (id) => [id, { stored: "replace" }] as const))
           })
-          .pipe(as(marcus))
-        const view = yield* stage(tableOf(lines, "costed.csv")).pipe(as(marcus))
-        const ids = A.makeBy(rows, (index) => `row-${index + 2}`)
-        const replaced = yield* people(plain, view.id).marcusSaves({
-          set: R.fromEntries(A.map(ids, (id) => [id, { stored: "replace" }] as const))
-        })
-        yield* people(plain, view.id).matched("unitCost", "Net cost")
-        // What every decision named below is as the match left it: each row's name, and nothing of the cost.
-        yield* people(plain, view.id).marcusSaves({
-          set: R.fromEntries(A.map(ids, (id) => [id, { edits: { name: "Sack" } }] as const))
-        })
-        // Each row of the file the review reads is one call: the reviews a save runs, counted in rows.
-        const read = MutableRef.make(0)
-        const counting: ItemsOfRowShape = (input) => {
-          MutableRef.update(read, (n) => n + 1)
-          return itemsOfRow(input)
-        }
-        const imports = yield* importsEndpoints.pipe(Effect.provideService(ItemsOfRow, counting))
-        // Eight decisions a row may name, each one the match leaves as the row's name alone.
-        const variants = A.flatMap(["replace", "keep"] as const, (stored) =>
-          A.flatMap([[], ["unitCost"]], (accepted) =>
-            A.map([[], ["unitCost"]], (reverted): RowDecisionFlags.Encoded => ({
-              stored,
-              accepted,
-              reverted,
-              edits: { name: "Sack" }
-            }))
+          yield* people(plain, view.id).matched("unitCost", "Net cost")
+          // What every decision named below is as the match left it: each row's name, and nothing of the cost.
+          yield* people(plain, view.id).marcusSaves({
+            set: R.fromEntries(A.map(ids, (id) => [id, { edits: { name: "Sack" } }] as const))
+          })
+          // Each row of the file the review reads is one call: the reviews a save runs, counted in rows.
+          const read = MutableRef.make(0)
+          const counting: ItemsOfRowShape = (input) => {
+            MutableRef.update(read, (n) => n + 1)
+            return itemsOfRow(input)
+          }
+          const fixture = yield* InstrumentedImports
+          const imports = fixture.withItemsOfRow(counting)
+          // Eight decisions a row may name, each one the match leaves as the row's name alone.
+          const variants = A.flatMap(["replace", "keep"] as const, (stored) =>
+            A.flatMap([[], ["unitCost"]], (accepted) =>
+              A.map([[], ["unitCost"]], (reverted): RowDecisionFlags.Encoded => ({
+                stored,
+                accepted,
+                reverted,
+                edits: { name: "Sack" }
+              }))
+            )
           )
-        )
-        // The save's own Replaces, made before the match, ask the review; what the rows that waited name does not.
-        const reviewsOf = Effect.fnUntraced(function* (
-          named: number
-        ): Effect.fn.Return<number, AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead> {
-          MutableRef.set(read, 0)
-          yield* people(imports, view.id).danaSaves({
-            on: replaced.revision,
-            set: R.fromEntries(A.map(ids, (id) => [id, { stored: "replace", edits: { name: "Sack" } }] as const)),
-            over: R.fromEntries(A.map(ids, (id) => [id, A.map(A.take(variants, named), O.some)] as const))
+          // The save's own Replaces, made before the match, ask the review; what the rows that waited name does not.
+          const reviewsOf = Effect.fnUntraced(function* (
+            named: number
+          ): Effect.fn.Return<number, AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead> {
+            MutableRef.set(read, 0)
+            yield* people(imports, view.id).danaSaves({
+              on: replaced.revision,
+              set: R.fromEntries(A.map(ids, (id) => [id, { stored: "replace", edits: { name: "Sack" } }] as const)),
+              over: R.fromEntries(A.map(ids, (id) => [id, A.map(A.take(variants, named), O.some)] as const))
+            })
+            return MutableRef.get(read) / rows
           })
-          return MutableRef.get(read) / rows
+          const one = yield* reviewsOf(1)
+          const all = yield* reviewsOf(variants.length)
+          expect([all, one <= 6, one > 0]).toEqual([one, true, true])
         })
-        const one = yield* reviewsOf(1)
-        const all = yield* reviewsOf(variants.length)
-        expect([all, one <= 6, one > 0]).toEqual([one, true, true])
-      })
-    )
-  })
+      )
+    }
+  )
 })
 
 describe("who may send a save with rows that waited", () => {

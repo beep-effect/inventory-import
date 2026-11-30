@@ -8,7 +8,7 @@
  */
 
 import * as A from "effect/Array"
-import * as Data from "effect/Data"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { closeFrom, indexedFrom, maxSearchWords } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
@@ -92,16 +92,22 @@ export const closeMatches = (word: string): ReadonlyArray<string> => {
  * for the index, compared as text. `Close`: not in the organization's items as typed, so compared with one letter
  * different.
  */
-export type WordMatch = Data.TaggedEnum<{
-  readonly Indexed: { readonly word: string; readonly phrase: string }
-  readonly Contains: { readonly word: string; readonly patterns: ReadonlyArray<string> }
-  readonly Close: { readonly word: string; readonly patterns: ReadonlyArray<string> }
-}>
+export const WordMatch = S.TaggedUnion({
+  Indexed: { word: S.String, phrase: S.String },
+  Contains: { word: S.String, patterns: S.Array(S.String) },
+  Close: { word: S.String, patterns: S.Array(S.String) }
+}).pipe(S.annotate({ identifier: "WordMatch", description: "How a search compares one word with stored items." }))
+/** The comparison for one word. */
+export type WordMatch = typeof WordMatch.Type
+/** The comparison on the wire. */
+export declare namespace WordMatch {
+  export type Encoded =
+    | { readonly _tag: "Indexed"; readonly word: string; readonly phrase: string }
+    | { readonly _tag: "Contains"; readonly word: string; readonly patterns: ReadonlyArray<string> }
+    | { readonly _tag: "Close"; readonly word: string; readonly patterns: ReadonlyArray<string> }
+}
 
-/** The constructors, guards and matcher of `WordMatch`. */
-export const WordMatch = Data.taggedEnum<WordMatch>()
-// Taken out of the enum once, so a search builds each word with a plain function.
-const { Close, Contains, Indexed } = WordMatch
+const { Close, Contains, Indexed } = WordMatch.cases
 
 /**
  * The words that need asking first whether the organization's items contain them as typed: those long enough to be
@@ -116,7 +122,7 @@ export const wordsToCheck = (words: ReadonlyArray<string>): ReadonlyArray<string
  *
  * @example
  * plan({ words: ["m8", "washr"], found: [] })
- * // [WordMatch.Contains({ word: "m8", patterns: ["%m8%"] }), WordMatch.Close({ word: "washr", patterns: [...] })]
+ * // [WordMatch.Contains.make({ word: "m8", patterns: ["%m8%"] }), WordMatch.Close.make({ word: "washr", patterns: [...] })]
  */
 export const plan = (input: {
   readonly words: ReadonlyArray<string>
@@ -124,7 +130,7 @@ export const plan = (input: {
 }): ReadonlyArray<WordMatch> =>
   A.map(input.words, (word): WordMatch => {
     const n = characters(word)
-    if (n < indexedFrom) return Contains({ word, patterns: [contains(word)] })
-    if (n < closeFrom || A.contains(input.found, word)) return Indexed({ word, phrase: phrase(word) })
-    return Close({ word, patterns: closeMatches(word) })
+    if (n < indexedFrom) return Contains.make({ word, patterns: [contains(word)] })
+    if (n < closeFrom || A.contains(input.found, word)) return Indexed.make({ word, phrase: phrase(word) })
+    return Close.make({ word, patterns: closeMatches(word) })
   })

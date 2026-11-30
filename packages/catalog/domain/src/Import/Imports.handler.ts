@@ -90,7 +90,8 @@ import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
 import { ImportStore, draftTries } from "./ImportStore.port.ts"
-import type { CompareAtMatch, Compared, ComparisonQuestion, HeldTries } from "./Rematch.rules.ts"
+import type { CompareAtMatch, ComparisonQuestion, HeldTries } from "./Rematch.rules.ts"
+import { Compared } from "./Rematch.rules.ts"
 import {
   comparisonQuestions,
   comparisonsChanged,
@@ -495,7 +496,7 @@ export const importsEndpoints = Effect.gen(function* () {
         created: A.map(created, (row) => ({ rowNumber: row.rowNumber, part: row.part })),
         suggestions: A.map(suggestions, (suggestion) => suggestion.id)
       })
-      return { changed, read }
+      return Compared.make({ changed, read })
     })
   )
 
@@ -532,7 +533,7 @@ export const importsEndpoints = Effect.gen(function* () {
           changed: answer.changed
         })
         yield* Ref.set(earlier, O.some(kept.held))
-        return { changed: kept.changed, read: answer.read }
+        return Compared.make({ changed: kept.changed, read: answer.read })
       })
       return held
     })

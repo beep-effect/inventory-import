@@ -13,9 +13,8 @@
 
 import { describe, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
-import type * as Cause from "effect/Cause"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
@@ -23,11 +22,21 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportNotFound, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type {
+  AcceptsTakenBack,
+  ColumnNotFound,
+  DraftBusy,
+  DraftMoved,
+  ImportNotFound,
+  RevisionAhead,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
+import { AlreadyImported } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowDecision, decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -35,8 +44,12 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { decisionsClosed } from "@inventory/catalog-domain/Import/values/Decided.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 
 import { as, dana, marcus, runsOf, stage, stagedTableOf } from "./support.ts"
@@ -123,7 +136,17 @@ const played = Effect.fnUntraced(function* (
   steps: ReadonlyArray<Step>
 ): Effect.fn.Return<
   void,
-  FileProblem | Forbidden | ImportNotFound | Cause.NoSuchElementError | UploadNotFound,
+  | AcceptsTakenBack
+  | AlreadyImported
+  | ColumnNotFound
+  | DraftBusy
+  | DraftMoved
+  | FileProblem
+  | Forbidden
+  | ImportNotFound
+  | Cause.NoSuchElementError
+  | RevisionAhead
+  | UploadNotFound,
   Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
 > {
   const imports = yield* importsEndpoints
@@ -184,10 +207,10 @@ const played = Effect.fnUntraced(function* (
     )
   )
   const match = (field: Field, heading: (typeof headings)[number]) =>
-    Effect.ignore(imports.match({ params, payload: { field, column: O.some(column(heading)) } }).pipe(as(marcus)))
+    imports.match({ params, payload: { field, column: O.some(column(heading)) } }).pipe(as(marcus))
   const stock = Effect.gen(function* () {
     const staged = yield* stage(stockTable).pipe(as(marcus))
-    const done = yield* Effect.exit(
+    const done = yield* Effect.result(
       imports
         .commit({
           params: { id: staged.id },
@@ -198,41 +221,39 @@ const played = Effect.fnUntraced(function* (
         })
         .pipe(as(marcus))
     )
-    yield* Exit.match(done, { onFailure: () => Effect.void, onSuccess: () => Ref.update(stocks, A.append(staged.id)) })
+    yield* Result.match(done, { onFailure: Effect.fail, onSuccess: () => Ref.update(stocks, A.append(staged.id)) })
   })
   const unstock = Effect.gen(function* () {
     const kept = yield* Ref.get(stocks)
     yield* O.match(A.last(kept), {
       onNone: () => Effect.void,
-      onSome: Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<void, ImportNotFound> {
+      onSome: Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<void, ImportNotFound | Forbidden> {
         yield* Ref.set(stocks, A.dropRight(kept, 1))
         const done = yield* imports.get({ params: { id } }).pipe(as(marcus))
-        yield* Effect.ignore(
-          imports.takeBack({ params: { id }, payload: { confirms: done.takeBack.confirms } }).pipe(as(marcus))
-        )
+        yield* imports.takeBack({ params: { id }, payload: { confirms: done.takeBack.confirms } }).pipe(as(marcus))
       })
     })
   })
   const confirm = Effect.gen(function* () {
     const now = yield* imports.get({ params }).pipe(as(marcus))
-    yield* Effect.ignore(
-      imports
-        .commit({
-          params,
-          payload: ConfirmRequest.make(
-            { revision: now.revision, madeOn: {}, set: {}, clear: [] },
-            { disableChecks: true }
-          )
-        })
-        .pipe(as(marcus))
-    )
-    yield* Effect.ignore(imports.reopen({ params }).pipe(as(marcus)))
+    yield* imports
+      .commit({
+        params,
+        payload: ConfirmRequest.make(
+          { revision: now.revision, madeOn: {}, set: {}, clear: [] },
+          { disableChecks: true }
+        )
+      })
+      .pipe(as(marcus), Effect.catchTags({ AlreadyImported: () => Effect.void, AcceptsTakenBack: () => Effect.void }))
+    yield* imports.reopen({ params }).pipe(as(marcus))
   })
   // A live press: the last one stands, nothing named over. The screen reads the import again after it.
-  const live = Effect.fnUntraced(function* (step: Step): Effect.fn.Return<void, ImportNotFound> {
+  const live = Effect.fnUntraced(function* (
+    step: Step
+  ): Effect.fn.Return<void, ImportNotFound | DraftBusy | Forbidden | RevisionAhead> {
     const who = members[step.who]
     const now = yield* imports.get({ params }).pipe(as(who))
-    const done = yield* Effect.exit(
+    const done = yield* Effect.result(
       imports
         .decide({
           params,
@@ -248,11 +269,16 @@ const played = Effect.fnUntraced(function* (
         })
         .pipe(as(who))
     )
-    yield* Exit.match(done, { onFailure: () => Effect.void, onSuccess: () => press(who, step.row) })
+    yield* Result.match(done, {
+      onFailure: (error) => (S.is(AlreadyImported)(error) ? Effect.void : Effect.fail(error)),
+      onSuccess: () => press(who, step.row)
+    })
     const screen = yield* readScreen(who)
     yield* Ref.update(screens, (all) => ({ ...all, [step.who]: screen }))
   })
-  const save = Effect.fnUntraced(function* (step: Step): Effect.fn.Return<void, ImportNotFound> {
+  const save = Effect.fnUntraced(function* (
+    step: Step
+  ): Effect.fn.Return<void, ImportNotFound | DraftBusy | Forbidden | RevisionAhead> {
     const who = members[step.who]
     const screen = (yield* Ref.get(screens))[step.who]
     const decision = decisionFromFlags(picks[step.pick])
@@ -264,7 +290,7 @@ const played = Effect.fnUntraced(function* (
     const before = yield* held
     const presses = yield* Ref.get(pressed)
     const last = R.get(presses, step.row)
-    const saved = yield* Effect.exit(
+    const saved = yield* Effect.result(
       imports
         .decide({
           params,
@@ -283,9 +309,9 @@ const played = Effect.fnUntraced(function* (
     const after = yield* held
     const was = R.get(before, step.row)
     const now = R.get(after, step.row)
-    const decided = Exit.match(saved, {
-      onFailure: () => O.none<ReadonlyArray<string>>(),
-      onSuccess: (answer) => O.some(A.map(answer.decidedSince, (row) => row.rowId))
+    const decided = yield* Result.match(saved, {
+      onFailure: (error) => (S.is(AlreadyImported)(error) ? Effect.succeedNone : Effect.fail(error)),
+      onSuccess: (answer) => Effect.succeedSome(A.map(answer.decidedSince, (row) => row.rowId))
     })
     const left = !O.exists(decided, (named) => !A.contains(named, step.row))
     if (left) {
@@ -362,4 +388,37 @@ describe("a row that waited, over any order of saves, lost answers, matches, ite
       { timeout: 180_000, arbitrary: { runs: runsOf({ full: 2000, short: 500 }) } }
     )
   })
+})
+
+const example = [Step.make({ kind: "save", who: "dana", row: "row-2", pick: "sack", lost: false })]
+const beforeWrite = Invariant.make({ message: "Injected defect before the decision write" })
+const withDecide = (
+  replacement: Effect.Effect<Decided>
+): Layer.Layer<Effect.Services<typeof importsEndpoints> | CatalogMemoryRef> =>
+  Layer.effect(
+    ImportStore,
+    Effect.map(ImportStore, (store) =>
+      ImportStore.of({
+        ...store,
+        decide: dual<
+          ImportStore["Service"]["decide"],
+          (...args: Parameters<ImportStore["Service"]["decide"]>) => Effect.Effect<Decided>
+        >(5, () => replacement)
+      })
+    )
+  ).pipe(Layer.provideMerge(App))
+
+layer(withDecide(Effect.die(beforeWrite)))("a defective save", (it) => {
+  it.effect(
+    "fails the scenario with the defect even if the row stays unchanged",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, Effect.Services<ReturnType<typeof played>>> {
+      const cause = yield* played(example).pipe(Effect.sandbox, Effect.flip)
+      expect(Cause.hasDies(cause)).toBe(true)
+      expect(Cause.findDefect(cause)).toEqual(Result.succeed(beforeWrite))
+    })
+  )
+})
+
+layer(withDecide(Effect.succeed(decisionsClosed)))("a refused save", (it) => {
+  it.effect("accepts the typed refusal and checks that the row stays unchanged", () => played(example))
 })

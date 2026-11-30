@@ -37,6 +37,7 @@ import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { CompareAtMatch } from "@inventory/catalog-domain/Import/Rematch.rules"
 import {
+  Compared,
   columnsAtOf,
   comparisonsChanged,
   outOfForce,
@@ -893,17 +894,19 @@ describe("what a match took back, read from the columns at each matching", () =>
         const { rows: _rows, ...fromTable } = reviewed
         const head = StagedHead.make(fromTable)
         const compare: CompareAtMatch = (asked) =>
-          Effect.succeed({
-            changed: comparisonsChanged({
-              table: reviewed,
-              ...asked,
-              storedItems,
-              createdIds: [],
-              suggestions: [],
-              itemsOf: itemsOfRow
-            }),
-            read: noItemsRead
-          })
+          Effect.succeed(
+            Compared.make({
+              changed: comparisonsChanged({
+                table: reviewed,
+                ...asked,
+                storedItems,
+                createdIds: [],
+                suggestions: [],
+                itemsOf: itemsOfRow
+              }),
+              read: noItemsRead
+            })
+          )
         const property = Effect.fn("property")(function* (steps: ReadonlyArray<Step>): Effect.fn.Return<boolean> {
           const startChoices: ReadonlyArray<MappingChoice> = []
           const startMoves: ReadonlyArray<ColumnMove> = []

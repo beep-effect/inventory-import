@@ -54,7 +54,7 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { AnswerSchema, AnswererShape, ModelAnswered } from "@inventory/catalog-domain/Answer/Answerer.port"
-import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
@@ -73,6 +73,7 @@ import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import type { CurrentActor } from "@inventory/kernel/Actor"
 
 import { as, dana, elena, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
 
@@ -578,7 +579,8 @@ const request = (prompt: string) => ({
 })
 
 // A model that counts how often it is asked, and answers one sort.
-const sortByName: unknown = { changes: [{ kind: "sort", column: "name", direction: "desc" }], cannot: "" }
+const sortChanges = [{ kind: "sort", column: "name", direction: "desc" }]
+const sortByName: unknown = { changes: sortChanges, cannot: "" }
 const asked = Ref.makeUnsafe(0)
 const Counting = Layer.sync(Answerer, () => {
   const status: AnswererShape["status"] = "on"
@@ -601,7 +603,87 @@ const Counting = Layer.sync(Answerer, () => {
   return Answerer.of({ status, ask })
 })
 
+layer(App)("stock-only edits", (it) => {
+  it.effect(
+    "persists cost-only and quantity-only edits once each",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof stage>>
+      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
+      | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>,
+      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+    > {
+      const imports = yield* importsEndpoints
+      const ready = yield* stage(tableOf({ fileName: "edits.csv", lines: A.take(fiveLines, 1) })).pipe(as(marcus))
+      yield* imports
+        .commit({
+          params: { id: ready.id },
+          payload: ConfirmRequest.make({ ...none, revision: ready.revision, madeOn: {} }, { disableChecks: true })
+        })
+        .pipe(as(marcus))
+      const items = yield* itemsEndpoints
+      const stored = items.list().pipe(as(marcus))
+      const before = yield* stored
+      const crate = O.getOrThrow(A.findFirst(before, (item) => item.sku === "AAA-0001"))
+      const read = Effect.map(stored, (all) => O.getOrThrow(A.findFirst(all, (item) => item.id === crate.id)))
+      const params = { id: crate.id }
+      const unitCost = BigDecimal.fromStringUnsafe("12.75")
+      yield* items.edit({ params, payload: ItemEdit.make({ ...crate, unitCost }) }).pipe(as(dana))
+      const cost = yield* read
+      expect([BigDecimal.format(cost.unitCost), cost.revision]).toEqual(["12.75", crate.revision + 1])
+      const payload = ItemEdit.make({ ...cost, quantityOnHand: cost.quantityOnHand + 1 })
+      yield* items.edit({ params, payload }).pipe(as(dana))
+      const quantity = yield* read
+      expect([quantity.quantityOnHand, quantity.revision]).toEqual([cost.quantityOnHand + 1, cost.revision + 1])
+      yield* items.edit({ params, payload }).pipe(as(dana))
+      expect((yield* read).revision).toBe(quantity.revision)
+    })
+  )
+})
+
 describe("the table assistant, over the twins", () => {
+  layer(
+    withCrypto(
+      catalogMemoryWith({
+        answerer: Answerer.scripted({
+          model: "twin/model",
+          answers: [ScriptedAnswer.cases.trouble.make({ trouble: "busy", retryable: true })]
+        }),
+        calls: 1
+      })
+    )
+  )("one call that fails", (it) => {
+    it.effect(
+      "spends its call on a typed refusal and records no assistant Activity for the rules",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        never,
+        Effect.Services<typeof assistantEndpoints> | CatalogMemoryRef
+      > {
+        const assistant = yield* assistantEndpoints
+        const ask = assistant.view(request("sort by name descending")).pipe(as(priya))
+        const first = yield* ask
+        assertTrue(Result.isSuccess(first))
+        expect(first.success.changes).toEqual(sortChanges)
+        expect(first.success.answeredBy).toEqual(
+          AnsweredBy.cases.Rules.make({
+            reason: "The model is busy right now. Try again in a minute. The rules answered instead."
+          })
+        )
+        const second = yield* ask
+        assertTrue(Result.isSuccess(second))
+        expect(second.success.changes).toEqual(sortChanges)
+        expect(second.success.answeredBy).toEqual(
+          AnsweredBy.cases.Rules.make({
+            reason: usedUpSentence(memoryUsedUpWords)
+          })
+        )
+        const activity = yield* said("Asked for a view")
+        expect(activity).toEqual([])
+      })
+    )
+  })
+
   layer(withCrypto(catalogMemoryWith({ answerer: Counting, calls: 1 })))("one call left", (it) => {
     it.effect(
       "the model answers once and leaves one line; with the allowance used the rules answer and no model is asked",
@@ -615,13 +697,14 @@ describe("the table assistant, over the twins", () => {
         assertTrue(Result.isSuccess(first), "expected the tested value to be present")
         assertTrue(AnsweredBy.guards.Model(first.success.answeredBy))
         expect(first.success.answeredBy.model).toBe("twin/model")
+        expect(first.success.changes).toEqual(sortChanges)
         const second = yield* assistant.view(request("sort by name descending")).pipe(as(priya))
         assertTrue(Result.isSuccess(second), "expected the tested value to be present")
         expect(second.success.answeredBy).toEqual(
           AnsweredBy.cases.Rules.make({ reason: usedUpSentence(memoryUsedUpWords) })
         )
         // The rules still do the work: the same sort, read from the words.
-        expect(A.map(second.success.changes, (change) => change.kind)).toEqual(["sort"])
+        expect(second.success.changes).toEqual(sortChanges)
         const got10 = yield* Ref.get(asked)
         expect(got10).toBe(1)
         const got11 = yield* lines

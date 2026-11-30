@@ -17,31 +17,19 @@ import { Csv } from "@beep/csv/Csv"
 import type { CsvParseError } from "@beep/csv/CsvError"
 import { CsvReadOptions } from "@beep/csv/CsvOptions"
 
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { notImportedCsv } from "@inventory/catalog-domain/Review/NotImported.rules"
 
-const labels = ["sku", "name", "cost"]
-const lines = [
-  ["=SUM(A1)", "Bracket, 40 mm", "+1"],
-  ["@cmd", 'Bolt "M6"', "-5"],
-  ["NUT-7", "Two lines\nhere", "Old Mac\rline"],
-  ["WSH-1", "Washer", "0.10"]
-]
-const table = StagedTable.make({
+import { stagedTableOf } from "./support.ts"
+
+const table = stagedTableOf({
   fileName: "items.csv",
-  kind: "csv",
-  sheet: O.none(),
-  headerRowNumber: 1,
-  columns: A.map(labels, (label, index) =>
-    StagedColumn.make({ index, letter: String.fromCharCode(65 + index), label })
-  ),
-  notes: [],
-  rows: A.map(lines, (line, index) => ({
-    rowNumber: index + 2,
-    cells: A.map(line, (text) => StagedCell.make({ text, shown: O.none() }))
-  }))
+  headings: ["sku", "name", "cost"],
+  lines: [
+    { sku: "=SUM(A1)", name: "Bracket, 40 mm", cost: "+1" },
+    { sku: "@cmd", name: 'Bolt "M6"', cost: "-5" },
+    { sku: "NUT-7", name: "Two lines\nhere", cost: "Old Mac\rline" },
+    { sku: "WSH-1", name: "Washer", cost: "0.10" }
+  ]
 })
 const file = notImportedCsv({
   table,

@@ -18,6 +18,7 @@ import { maxNotes } from "@inventory/catalog-contract/Staging/values/UploadHead.
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 import { shownOf } from "../Reading/Spreadsheet.rules.ts"
+import { NoteKind } from "../Reading/values/NoteKind.value.ts"
 /**
  * Trims the reader's table to what the server stages. Nothing is coerced: each cell keeps its stored text, and
  * what Excel displays when that differs.
@@ -123,7 +124,7 @@ const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
 const isWarning = (note: { readonly level: "info" | "warning" }): boolean => note.level === "warning"
 
 // The reader writes one of these for each number format Excel shows another way: the notes a file can have most of.
-const isFormatNote = (note: { readonly kind: string }): boolean => note.kind === "formatNotShown"
+const isFormatNote = (note: { readonly kind: string }): boolean => NoteKind.is.formatNotShown(note.kind)
 
 /**
  * Why a file cannot be staged, as a `FileProblem` for the person, or none when it can. It takes counts, not rows, so

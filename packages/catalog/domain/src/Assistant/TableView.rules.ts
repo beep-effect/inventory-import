@@ -10,8 +10,10 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
@@ -39,6 +41,8 @@ const findColumn: {
 
 const isNumber = (text: string) => O.isSome(Str.match(/^-?\d+(\.\d+)?$/)(Str.trim(text)))
 
+const isSearchText = S.is(SearchChange.fields.text)
+
 /**
  * Checks a command against the catalog the request carried and returns the changes to apply, with each list value
  * spelled as the table spells it. One unknown column, operator or value refuses the whole command with a sentence:
@@ -53,21 +57,18 @@ export const checkCommand = (input: {
   readonly columns: ColumnCatalog
   readonly searchable: boolean
 }): Result.Result<ReadonlyArray<ViewChange>, string> => {
-  const checked: Array<ViewChange> = []
-  for (const change of input.changes) {
+  const check = (change: ViewChange): Result.Result<ViewChange, string> => {
     if (ViewChange.guards.clear(change)) {
-      checked.push(change)
-      continue
+      return Result.succeed(change)
     }
     if (ViewChange.guards.search(change)) {
       if (!input.searchable)
         return Result.fail(`This table has no search box; ask for a filter on a column instead, ${nothing}`)
       const text = Str.trim(change.text)
-      if (text.length > maxSearchText) {
+      if (!isSearchText(text)) {
         return Result.fail(`A search can be at most ${maxSearchText} characters, ${nothing}`)
       }
-      checked.push(SearchChange.make({ text }))
-      continue
+      return Result.succeed(SearchChange.make({ text }))
     }
     const found = findColumn(input.columns, change.column)
     if (O.isNone(found)) {
@@ -76,15 +77,13 @@ export const checkCommand = (input: {
     const column = found.value
     if (ViewChange.guards.sort(change)) {
       if (!column.sortable) return Result.fail(`The table cannot be ordered by ${column.label}, ${nothing}`)
-      checked.push(change)
-      continue
+      return Result.succeed(change)
     }
     if (!ViewChange.guards.filter(change)) {
       if (ViewChange.guards.hide(change) && !column.hideable) {
         return Result.fail(`${column.label} is always shown, ${nothing}`)
       }
-      checked.push(change)
-      continue
+      return Result.succeed(change)
     }
     const allowed =
       A.contains(column.operators, change.operator) && A.contains(operatorsFor[column.type], change.operator)
@@ -93,22 +92,20 @@ export const checkCommand = (input: {
     }
     const needsNone = change.operator === "isEmpty" || change.operator === "isNotEmpty"
     if (needsNone) {
-      checked.push({ ...change, values: [] })
-      continue
+      return Result.succeed({ ...change, values: [] })
     }
     const head = A.head(change.values)
     if (O.isNone(head)) return Result.fail(`The filter on ${column.label} had nothing to compare with, ${nothing}`)
     if (column.type === "select") {
-      const spelled: Array<string> = []
-      for (const value of change.values) {
-        const match = A.findFirst(column.values, (known) => Str.toLowerCase(known) === Str.toLowerCase(Str.trim(value)))
-        if (O.isNone(match)) {
-          return Result.fail(`${quoted(value)} is not one of the values of ${column.label}, ${nothing}`)
-        }
-        spelled.push(match.value)
-      }
-      checked.push({ ...change, values: A.dedupe(spelled) })
-      continue
+      const spelled = Result.all(
+        Iterable.map(change.values, (value) =>
+          Result.fromOption(
+            A.findFirst(column.values, (known) => Str.toLowerCase(known) === Str.toLowerCase(Str.trim(value))),
+            () => `${quoted(value)} is not one of the values of ${column.label}, ${nothing}`
+          )
+        )
+      )
+      return Result.map(spelled, (values) => ({ ...change, values: A.dedupe(values) }))
     }
     const first = Str.trim(head.value)
     if (column.type === "boolean" && first !== "true" && first !== "false") {
@@ -117,9 +114,9 @@ export const checkCommand = (input: {
     if (column.type === "number" && !isNumber(first)) {
       return Result.fail(`${column.label} is a number, and the answer said ${quoted(first)}, ${nothing}`)
     }
-    checked.push({ ...change, values: [first] })
+    return Result.succeed({ ...change, values: [first] })
   }
-  return Result.succeed(checked)
+  return Result.all(Iterable.map(input.changes, check))
 }
 
 // THE FIXED RULES. They read the plain cases with no model: "find the steel brackets", "sort by name descending",
@@ -312,11 +309,9 @@ export const readByRules = (input: {
     Str.isNonEmpty
   )
   if (A.isReadonlyArrayEmpty(clauses)) return Result.fail(`Type what you want to see. ${rulesRead}`)
-  const changes = A.empty<ViewChange>()
-  for (const clause of clauses) {
-    const read = readClause(clause, input.columns)
-    if (O.isNone(read)) return Result.fail(`The rules could not read ${quoted(clause)}.`)
-    changes.push(read.value)
-  }
-  return Result.succeed(changes)
+  return Result.all(
+    Iterable.map(clauses, (clause) =>
+      Result.fromOption(readClause(clause, input.columns), () => `The rules could not read ${quoted(clause)}.`)
+    )
+  )
 }

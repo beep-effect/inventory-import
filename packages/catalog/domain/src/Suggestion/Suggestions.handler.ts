@@ -14,9 +14,9 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type { NewSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { Suggestion, storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
@@ -29,7 +29,7 @@ import { asAgent } from "@inventory/kernel/Agent"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId } from "@inventory/kernel/Ids"
 
-import type { Actor } from "../Actor/Actor.context.ts"
+import { Actor } from "../Actor/Actor.context.ts"
 import { Answerer, answeredByRules } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { AllowanceAnswer, taken } from "../Answer/values/AllowanceAnswer.value.ts"
@@ -47,7 +47,7 @@ export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor"
  * code that sends the command provides it where today's code runs the model call inside `asAgent(suggester)`, so the
  * import's `decide` holds the agent to its cap and its event names it.
  */
-export const asSuggester = (actor: Actor): Actor => ({ ...actor, agent: O.some(suggester) })
+export const asSuggester = (actor: Actor): Actor => Actor.make({ ...actor, agent: O.some(suggester) })
 
 /** Why the rules answered when the organization has used the day's model calls, from the allowance's own words. */
 export const usedUpSentence = (words: string): string => `${words}, so the rules answered.`
@@ -69,11 +69,31 @@ const system = A.join(
   "\n"
 )
 
+const proposedSuggestion = S.Union([
+  S.Struct(Struct.omit(Suggestion.cases.name.fields, ["id"])),
+  S.Struct(Struct.omit(Suggestion.cases.category.fields, ["id"])),
+  S.Struct(Struct.omit(Suggestion.cases.column.fields, ["id"]))
+])
+
 /** What was worked out for one request, before anything is stored. */
-export type Proposed = {
-  readonly suggestions: ReadonlyArray<NewSuggestion>
-  readonly answeredBy: AnsweredBy
-  readonly lines: ReadonlyArray<string>
+export class Proposed extends S.Opaque<Proposed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    suggestions: S.Array(proposedSuggestion),
+    answeredBy: AnsweredBy,
+    lines: S.Array(S.String)
+  }).annotate({ identifier: "Proposed", description: "Suggestions worked out before storage." })
+) {}
+/** Proposed suggestions on the wire. */
+export declare namespace Proposed {
+  export interface Encoded {
+    readonly suggestions: ReadonlyArray<
+      | Omit<Suggestion.Name.Encoded, "id">
+      | Omit<Suggestion.Category.Encoded, "id">
+      | Omit<Suggestion.Column.Encoded, "id">
+    >
+    readonly answeredBy: AnsweredBy.Encoded
+    readonly lines: ReadonlyArray<string>
+  }
 }
 
 /**
@@ -90,22 +110,21 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
   const answerer = yield* Answerer
   const asked = digest(input.source)
   if (questions(asked) === 0) {
-    const none: Proposed = {
+    return Proposed.make({
       suggestions: [],
       answeredBy: AnsweredBy.cases.Rules.make({ reason: nothingToAsk }),
       lines: ["Suggested nothing: every row the rules cannot fix has a suggestion already, or has nothing to go on"]
-    }
-    return none
+    })
   }
   // One call from the day's allowance, taken before the call is made, and only when there is a model to ask.
   const call = ModelAvailability.is.on(answerer.status) ? yield* input.take : taken
   const byRules = (reason: string): Proposed => {
     const checked = guard({ source: input.source, answer: answerByRules(asked), by: suggestedByRule })
-    return {
+    return Proposed.make({
       suggestions: checked.suggestions,
       answeredBy: AnsweredBy.cases.Rules.make({ reason }),
       lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "rule" })
-    }
+    })
   }
   if (AllowanceAnswer.guards.usedUp(call)) return byRules(usedUpSentence(call.reason))
   const sent = yield* toJson(asked).pipe(Effect.orDie)
@@ -135,19 +154,27 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
     return byRules(`${why} The rules answered instead.`)
   }
   const checked = guard({ source: input.source, answer: answer.value.value, by: suggestedByModel(model.value.model) })
-  const proposed: Proposed = {
+  return Proposed.make({
     suggestions: checked.suggestions,
     answeredBy: answer.answeredBy,
     lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "model" })
-  }
-  return proposed
+  })
 })
 
 /** What a request for suggestions stored, who answered, and what happened, in lines. */
-type Suggested = {
-  readonly made: ReadonlyArray<Suggestion>
-  readonly answeredBy: AnsweredBy
-  readonly lines: ReadonlyArray<string>
+class Suggested extends S.Opaque<Suggested, { readonly brand: unique symbol }>()(
+  S.Struct({
+    made: S.Array(Suggestion),
+    answeredBy: AnsweredBy,
+    lines: S.Array(S.String)
+  }).annotate({ identifier: "Suggested", description: "Suggestions stored after answering a request." })
+) {}
+declare namespace Suggested {
+  export interface Encoded {
+    readonly made: ReadonlyArray<Suggestion.Encoded>
+    readonly answeredBy: AnsweredBy.Encoded
+    readonly lines: ReadonlyArray<string>
+  }
 }
 
 /**
@@ -171,7 +198,7 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
   const proposed = yield* propose({ source: input.source, fileName: input.fileName, take: allowance.take("suggest") })
   if (A.isReadonlyArrayEmpty(proposed.suggestions)) {
     const none: ReadonlyArray<Suggestion> = []
-    return { made: none, answeredBy: proposed.answeredBy, lines: proposed.lines }
+    return Suggested.make({ made: none, answeredBy: proposed.answeredBy, lines: proposed.lines })
   }
   const suggestions = yield* Effect.forEach(
     proposed.suggestions,
@@ -201,5 +228,5 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
       })
     })
   )
-  return { made, answeredBy: proposed.answeredBy, lines: proposed.lines }
+  return Suggested.make({ made, answeredBy: proposed.answeredBy, lines: proposed.lines })
 })

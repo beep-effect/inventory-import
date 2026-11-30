@@ -45,18 +45,20 @@ import {
   ruleFor
 } from "../CellRules.rules.ts"
 import { keepSome } from "../Mapping.rules.ts"
-import type { ProblemKindId, Proposal } from "../Review.rules.ts"
+import type { ProblemKindId } from "../Review.rules.ts"
+import { Proposal } from "../Review.rules.ts"
 import type { Context, FileRow } from "./context.ts"
 import { preferredOf } from "./context.ts"
 
 const quoted = (text: string): string => (Str.isEmpty(text) ? "An empty cell" : said(text))
 
 /** A fixed rule's proposal: no stored suggestion behind it. */
-const proposal = (parts: Omit<Proposal, "by" | "suggestionId">): Proposal => ({
-  ...parts,
-  by: "rule",
-  suggestionId: O.none()
-})
+const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by" | "suggestionId">): Proposal =>
+  Proposal.make({
+    ...parts,
+    by: "rule",
+    suggestionId: O.none()
+  })
 
 /**
  * The picks of a proposal with one value to take: no other value to pick, no words for it (it speaks for itself),
@@ -117,20 +119,21 @@ const proposeStored: {
         s.from === row.file[field] &&
         suggestionFits({ kind: s.kind, to: s.to, file: row.file })
     ),
-    (s): Proposal => ({
-      field,
-      kind: Suggestion.guards.name(s) ? "missing" : "category",
-      to: s.to,
-      by: s.by.kind,
-      suggestionId: O.some(s.id),
-      lossless: false,
-      confidence: s.confidence,
-      basis: s.basis,
-      alternatives: [],
-      labels: [],
-      targets: [],
-      group: `${field}:suggested:${row.id}`
-    })
+    (s): Proposal =>
+      Proposal.make({
+        field,
+        kind: Suggestion.guards.name(s) ? "missing" : "category",
+        to: s.to,
+        by: s.by.kind,
+        suggestionId: O.some(s.id),
+        lossless: false,
+        confidence: s.confidence,
+        basis: s.basis,
+        alternatives: [],
+        labels: [],
+        targets: [],
+        group: `${field}:suggested:${row.id}`
+      })
   )
 )
 

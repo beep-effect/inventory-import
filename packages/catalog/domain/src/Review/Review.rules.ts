@@ -17,7 +17,9 @@ import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -43,7 +45,7 @@ import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import type { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -71,6 +73,11 @@ import { makeContext, ofEachField, preferredOf } from "./internal/context.ts"
 import { fault } from "./internal/faults.ts"
 import { proposeFor } from "./internal/proposals.ts"
 import { DateField } from "./values/DateField.value.ts"
+import { RowItem } from "./values/RowItem.value.ts"
+import { RowPart } from "./values/RowPart.value.ts"
+
+export { RowItem } from "./values/RowItem.value.ts"
+export { RowPart } from "./values/RowPart.value.ts"
 
 /**
  * Whether the rules' form-only fixes (spaces round a SKU or a name, "bx" for BX, a "$" before a cost, yes for true,
@@ -98,23 +105,6 @@ const placeOf = (row: { readonly rowNumber: number; readonly part: O.Option<RowP
   rowPlace({ rowNumber: row.rowNumber, label: O.map(row.part, (part) => part.label) })
 
 /**
- * Which of its row's items one item is, when the row holds several: its number (1, 2, ...) in the row's own order,
- * and the value that tells the row's items apart, in the file's words ("Feb", a lot number).
- */
-export type RowPart = { readonly number: number; readonly label: string }
-
-/**
- * One item a row of the file holds: which of the row's items it is, with the file's own word for it, and its values
- * by field. A row that is one item has no part.
- */
-export type RowItem = {
-  /** Which of the row's several items it is; none when the row is one item. */
-  readonly part: O.Option<RowPart>
-  /** The item's values by field, read from the row. */
-  readonly file: Readonly<Record<Field, string>>
-}
-
-/**
  * How one row of the file becomes items: given the row as staged and its values by field as the columns read
  * them, the items it holds. A file with a quantity column per month, or a row that lists two lots, returns one
  * item per month or lot (parts 1, 2, ...). A row that holds none returns nothing and is still one entry, part 0,
@@ -126,7 +116,7 @@ export type ItemsOfRow = (input: {
 }) => ReadonlyArray<RowItem>
 
 /** The example's file: each row is one item. */
-export const oneItemPerRow: ItemsOfRow = ({ file }) => [{ part: O.none(), file }]
+export const oneItemPerRow: ItemsOfRow = ({ file }) => [RowItem.make({ part: O.none(), file }, { disableChecks: true })]
 
 /**
  * How this project's files turn rows into items. One line to change, like `ruleFixes`: the review screen and the
@@ -173,63 +163,99 @@ export const problemKinds = [
 ] as const
 /** The id of one kind of problem (`problemKinds`): what a row's problem is filed under on the screen and in the API. */
 export type ProblemKindId = (typeof problemKinds)[number]["id"]
+const problemKindId = S.Literals(A.map(problemKinds, (kind) => kind.id))
 
 /** A change to one cell that a rule proposes, with who proposes it, how sure it is and the evidence. */
-export type Proposal = {
-  readonly field: Field
-  /** The kind of problem this change settles. */
-  readonly kind: ProblemKindId
-  readonly to: string
-  /** Who proposes it: a fixed rule, or a language model whose suggestion the guard checked and stored. */
-  readonly by: SuggestionByKind
-  /**
-   * The id of the stored suggestion behind it (`Suggestion.id`), when it came from one. Such a proposal is a guess
-   * at a value the file does not hold: it never changes the row's outcome until the person accepts it.
-   */
-  readonly suggestionId: O.Option<string>
-  /**
-   * True when the change is one of form only and has one reading: another way of writing the same value. Only these
-   * are in force without the person (with `ruleFixes` "apply"), and only these are "safe" to take all at once.
-   */
-  readonly lossless: boolean
-  /** high: form only, one reading. medium: a likely reading to accept or reject. low: a question, nothing preselected. */
-  readonly confidence: Confidence
-  /** One sentence of evidence, with counts from the file's rows. */
-  readonly basis: string
-  /** The other values the person may pick when the proposal is a question (`confidence` low). */
-  readonly alternatives: ReadonlyArray<string>
-  /**
-   * Words for `to` and then each of `alternatives`, in that order, when the values do not speak for themselves
-   * ("2024-04-06 (month first)", "Acme Industrial preferred"); empty when they do.
-   */
-  readonly labels: ReadonlyArray<string>
-  /**
-   * The field each pick writes, for `to` and then each of `alternatives`, in that order, when a question's readings
-   * are not all values of `field`: a row discontinued yet active is settled by Active false or by an empty
-   * Discontinued on. Empty when every pick is a value of `field`.
-   */
-  readonly targets: ReadonlyArray<Field>
-  /** Changes of one kind share a group, so one accept can settle them all. */
-  readonly group: string
+export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol }>()(
+  S.Struct({
+    field: Field,
+    kind: problemKindId,
+    to: S.String,
+    by: SuggestionByKind,
+    suggestionId: S.Option(S.String),
+    lossless: S.Boolean,
+    confidence: Confidence,
+    basis: S.String,
+    alternatives: S.Array(S.String),
+    labels: S.Array(S.String),
+    targets: S.Array(Field),
+    group: S.String
+  }).annotate({ identifier: "Proposal", description: "The review's Proposal record." })
+) {}
+/** The Proposal record on the wire. */
+export declare namespace Proposal {
+  export interface Encoded {
+    readonly field: Field.Encoded
+    /** The kind of problem this change settles. */
+    readonly kind: ProblemKindId
+    readonly to: string
+    /** Who proposes it: a fixed rule, or a language model whose suggestion the guard checked and stored. */
+    readonly by: SuggestionByKind.Encoded
+    /**
+     * The id of the stored suggestion behind it (`Suggestion.id`), when it came from one. Such a proposal is a guess
+     * at a value the file does not hold: it never changes the row's outcome until the person accepts it.
+     */
+    readonly suggestionId: O.Option<string>
+    /**
+     * True when the change is one of form only and has one reading: another way of writing the same value. Only these
+     * are in force without the person (with `ruleFixes` "apply"), and only these are "safe" to take all at once.
+     */
+    readonly lossless: boolean
+    /** high: form only, one reading. medium: a likely reading to accept or reject. low: a question, nothing preselected. */
+    readonly confidence: Confidence.Encoded
+    /** One sentence of evidence, with counts from the file's rows. */
+    readonly basis: string
+    /** The other values the person may pick when the proposal is a question (`confidence` low). */
+    readonly alternatives: ReadonlyArray<string>
+    /**
+     * Words for `to` and then each of `alternatives`, in that order, when the values do not speak for themselves
+     * ("2024-04-06 (month first)", "Acme Industrial preferred"); empty when they do.
+     */
+    readonly labels: ReadonlyArray<string>
+    /**
+     * The field each pick writes, for `to` and then each of `alternatives`, in that order, when a question's readings
+     * are not all values of `field`: a row discontinued yet active is settled by Active false or by an empty
+     * Discontinued on. Empty when every pick is a value of `field`.
+     */
+    readonly targets: ReadonlyArray<Field.Encoded>
+    /** Changes of one kind share a group, so one accept can settle them all. */
+    readonly group: string
+  }
 }
 
 /** Why a row is not ready, in words for the person. */
-export type Problem = {
-  readonly kind: ProblemKindId
-  /** blocker: only a typed or chosen value settles it (Cannot import). decision: there is a proposal or a choice to take. */
-  readonly tone: "blocker" | "decision"
-  readonly field: O.Option<Field>
-  /** A full sentence naming the column and the value: the reason in the not-imported file. */
-  readonly message: string
-  /** What the edit button says when typing is the only honest option. */
-  readonly ask: O.Option<string>
-  /** The values the field may take, when it is one of a list (a category, a unit, true or false); empty otherwise. */
-  readonly choices: ReadonlyArray<string>
-  /** A few words beside the tag ("also row 31"). */
-  readonly note: O.Option<string>
-  readonly proposal: O.Option<Proposal>
-  /** The ids (`rowId`) of the other rows that share this row's SKU. */
-  readonly rivals: ReadonlyArray<string>
+export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: problemKindId,
+    tone: S.Literals(["blocker", "decision"]),
+    field: S.Option(Field),
+    message: S.String,
+    ask: S.Option(S.String),
+    choices: S.Array(S.String),
+    note: S.Option(S.String),
+    proposal: S.Option(Proposal),
+    rivals: S.Array(S.String)
+  }).annotate({ identifier: "Problem", description: "The review's Problem record." })
+) {}
+/** The Problem record on the wire. */
+export declare namespace Problem {
+  export interface Encoded {
+    readonly kind: ProblemKindId
+    /** blocker: only a typed or chosen value settles it (Cannot import). decision: there is a proposal or a choice to take. */
+    readonly tone: "blocker" | "decision"
+    readonly field: O.Option<Field.Encoded>
+    /** A full sentence naming the column and the value: the reason in the not-imported file. */
+    readonly message: string
+    /** What the edit button says when typing is the only honest option. */
+    readonly ask: O.Option<string>
+    /** The values the field may take, when it is one of a list (a category, a unit, true or false); empty otherwise. */
+    readonly choices: ReadonlyArray<string>
+    /** A few words beside the tag ("also row 31"). */
+    readonly note: O.Option<string>
+    readonly proposal: O.Option<Proposal.Encoded>
+    /** The ids (`rowId`) of the other rows that share this row's SKU. */
+    readonly rivals: ReadonlyArray<string>
+  }
 }
 
 /**
@@ -237,96 +263,258 @@ export type Problem = {
  * (a value must be typed first), left out by the person, or already there. A row with both kinds of problem cannot
  * be imported: offering a fix beside a blocker does not change that.
  */
-export type RowOutcome = "ready" | "decision" | "cannot" | "out" | "already"
+export const RowOutcome = LiteralKit(["ready", "decision", "cannot", "out", "already"]).annotate({
+  identifier: "RowOutcome",
+  description: "The five outcomes a reviewed row can have."
+})
+/** The decoded outcome of a reviewed row. */
+export type RowOutcome = typeof RowOutcome.Type
+/** A row outcome on the wire. */
+export declare namespace RowOutcome {
+  export type Encoded = "ready" | "decision" | "cannot" | "out" | "already"
+}
 
 /** One field where the stored item and the file's row say different things, each as the text a cell would hold. */
-export type StoredDifference = { readonly field: Field; readonly stored: string; readonly file: string }
+export class StoredDifference extends S.Opaque<StoredDifference, { readonly brand: unique symbol }>()(
+  S.Struct({
+    field: Field,
+    stored: S.String,
+    file: S.String
+  }).annotate({ identifier: "StoredDifference", description: "The review's StoredDifference record." })
+) {}
+/** The StoredDifference record on the wire. */
+export declare namespace StoredDifference {
+  export interface Encoded {
+    readonly field: Field.Encoded
+    readonly stored: string
+    readonly file: string
+  }
+}
 
 /** One item of the file as the review reads it: a row of the file, or one of the items a row holds. */
-export type ReviewedRow = {
-  /** Excel's number of the row it came from, never offset: two items of one row share it. */
-  readonly rowNumber: number
-  /** Which of its row's items it is, with the file's word for it, when the row holds several; none for one item. */
-  readonly part: O.Option<RowPart>
-  /** `rowId` of its row and part: what decisions, rivals and outcomes are keyed on. */
-  readonly id: RowId
-  /** The file's text by field. */
-  readonly file: Readonly<Record<Field, string>>
-  /** The values after the rules' fixes and the person's decisions: what would be imported. */
-  readonly values: Readonly<Record<Field, string>>
-  /** Every proposal for this row, whether or not it is in force. */
-  readonly proposals: ReadonlyArray<Proposal>
-  /** What is still open, values that need a real decision first, then the form-only fixes. */
-  readonly problems: ReadonlyArray<Problem>
-  readonly status: RowStatus
-  /** `status` with `needs` told apart: a decision to take, or a value to type. */
-  readonly outcome: RowOutcome
-  readonly kept: boolean
-  /**
-   * The kept row whose keep leaves this one out, by `amongRivals`: nothing is written on this row, and it reads from
-   * its own decision again once that keep is gone. None for a row the person left out themselves, and for every other.
-   */
-  readonly leftOutFor: O.Option<RowId>
-  /** Every value that differs from the file: applied by a rule, accepted or typed by the person. */
-  readonly changes: ReadonlyArray<Change>
-  /** The item this row becomes; none unless it is ready. */
-  readonly item: O.Option<ItemFields>
-  /** True when the row is ready and replaces a stored item with the same SKU, as the person chose. */
-  readonly update: boolean
-  /** Where the stored item with this SKU differs from the row; empty unless it is stored with other values. */
-  readonly stored: ReadonlyArray<StoredDifference>
-  /** The normalized SKU of the stored item used for the row's same-SKU comparison, when there was one. */
-  readonly comparedSku: O.Option<string>
-  /** Why it would not be imported, as its first problem says it; none when ready. */
-  readonly reason: O.Option<string>
-  /**
-   * Every reason it would not be imported, one sentence per problem, the first being `reason`; empty when ready. A
-   * row with two problems (two preferred vendors, and a SKU another row has) names both: the not-imported rows
-   * store these joined, and the screen shows them all or says how many more there are.
-   */
-  readonly reasons: ReadonlyArray<string>
+const reviewedFields = {
+  rowNumber: S.Finite,
+  part: S.Option(RowPart),
+  id: RowId,
+  file: S.Record(Field, S.String),
+  values: S.Record(Field, S.String),
+  proposals: S.Array(Proposal),
+  problems: S.Array(Problem),
+  kept: S.Boolean,
+  leftOutFor: S.Option(RowId),
+  changes: S.Array(Change),
+  stored: S.Array(StoredDifference),
+  comparedSku: S.Option(S.String),
+  reason: S.Option(S.String),
+  reasons: S.Array(S.String)
+}
+
+const itemPresent = S.Option(ItemFields).pipe(S.refine(O.isSome<ItemFields>))
+const itemAbsent = S.Option(ItemFields).pipe(S.refine(O.isNone<ItemFields>))
+
+class ReviewedReady extends S.Opaque<ReviewedReady, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...reviewedFields,
+    status: S.tag("ready"),
+    outcome: S.tag("ready"),
+    item: itemPresent,
+    update: S.Boolean
+  }).annotate({ identifier: "ReviewedReady", description: "A review row with the ready outcome." })
+) {}
+
+class ReviewedDecision extends S.Opaque<ReviewedDecision, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...reviewedFields,
+    status: S.tag("needs"),
+    outcome: S.tag("decision"),
+    item: itemAbsent,
+    update: S.tag(false)
+  }).annotate({ identifier: "ReviewedDecision", description: "A review row with the decision outcome." })
+) {}
+
+class ReviewedCannot extends S.Opaque<ReviewedCannot, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...reviewedFields,
+    status: S.tag("needs"),
+    outcome: S.tag("cannot"),
+    item: itemAbsent,
+    update: S.tag(false)
+  }).annotate({ identifier: "ReviewedCannot", description: "A review row with the cannot outcome." })
+) {}
+
+class ReviewedOut extends S.Opaque<ReviewedOut, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...reviewedFields,
+    status: S.tag("out"),
+    outcome: S.tag("out"),
+    item: itemAbsent,
+    update: S.tag(false)
+  }).annotate({ identifier: "ReviewedOut", description: "A review row with the out outcome." })
+) {}
+
+class ReviewedAlready extends S.Opaque<ReviewedAlready, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...reviewedFields,
+    status: S.tag("already"),
+    outcome: S.tag("already"),
+    item: itemAbsent,
+    update: S.tag(false)
+  }).annotate({ identifier: "ReviewedAlready", description: "A review row with the already outcome." })
+) {}
+
+/** One item of the file, with the fields allowed by its review outcome. */
+export const ReviewedRow = RowOutcome.mapMembers(() =>
+  Tuple.make(ReviewedReady, ReviewedDecision, ReviewedCannot, ReviewedOut, ReviewedAlready)
+).pipe(
+  S.annotate({ identifier: "ReviewedRow", description: "One item of the file as the review reads it." }),
+  S.toTaggedUnion("outcome")
+)
+/** The decoded row, by outcome. */
+export type ReviewedRow = typeof ReviewedRow.Type
+/** The row on the wire. */
+export declare namespace ReviewedRow {
+  interface Common {
+    /** Excel's number of the row it came from, never offset: two items of one row share it. */
+    readonly rowNumber: number
+    /** Which of its row's items it is, with the file's word for it, when the row holds several; none for one item. */
+    readonly part: O.Option<RowPart.Encoded>
+    /** `rowId` of its row and part: what decisions, rivals and outcomes are keyed on. */
+    readonly id: RowId.Encoded
+    /** The file's text by field. */
+    readonly file: Readonly<Record<Field.Encoded, string>>
+    /** The values after the rules' fixes and the person's decisions: what would be imported. */
+    readonly values: Readonly<Record<Field.Encoded, string>>
+    /** Every proposal for this row, whether or not it is in force. */
+    readonly proposals: ReadonlyArray<Proposal.Encoded>
+    /** What is still open, values that need a real decision first, then the form-only fixes. */
+    readonly problems: ReadonlyArray<Problem.Encoded>
+    readonly kept: boolean
+    /**
+     * The kept row whose keep leaves this one out, by `amongRivals`: nothing is written on this row, and it reads from
+     * its own decision again once that keep is gone. None for a row the person left out themselves, and for every other.
+     */
+    readonly leftOutFor: O.Option<RowId.Encoded>
+    /** Every value that differs from the file: applied by a rule, accepted or typed by the person. */
+    readonly changes: ReadonlyArray<Change.Encoded>
+    /** The item this row becomes; none unless it is ready. */
+    readonly item: O.Option<ItemFields.Encoded>
+    /** Where the stored item with this SKU differs from the row; empty unless it is stored with other values. */
+    readonly stored: ReadonlyArray<StoredDifference.Encoded>
+    /** The normalized SKU of the stored item used for the row's same-SKU comparison, when there was one. */
+    readonly comparedSku: O.Option<string>
+    /** Why it would not be imported, as its first problem says it; none when ready. */
+    readonly reason: O.Option<string>
+    /**
+     * Every reason it would not be imported, one sentence per problem, the first being `reason`; empty when ready. A
+     * row with two problems (two preferred vendors, and a SKU another row has) names both: the not-imported rows
+     * store these joined, and the screen shows them all or says how many more there are.
+     */
+    readonly reasons: ReadonlyArray<string>
+  }
+  interface Ready extends Common {
+    readonly outcome: "ready"
+    readonly status: "ready"
+    readonly update: boolean
+  }
+  interface Decision extends Common {
+    readonly outcome: "decision"
+    readonly status: "needs"
+    readonly update: false
+  }
+  interface Cannot extends Common {
+    readonly outcome: "cannot"
+    readonly status: "needs"
+    readonly update: false
+  }
+  interface Out extends Common {
+    readonly outcome: "out"
+    readonly status: "out"
+    readonly update: false
+  }
+  interface Already extends Common {
+    readonly outcome: "already"
+    readonly status: "already"
+    readonly update: false
+  }
+  export type Encoded = Ready | Decision | Cannot | Out | Already
 }
 
 /** A quantity added up in one unit of measure: totals never add different units. */
-export type UnitTotal = { readonly unit: string; readonly quantity: number }
+export class UnitTotal extends S.Opaque<UnitTotal, { readonly brand: unique symbol }>()(
+  S.Struct({
+    unit: S.String,
+    quantity: S.Finite
+  }).annotate({ identifier: "UnitTotal", description: "The review's UnitTotal record." })
+) {}
+/** The UnitTotal record on the wire. */
+export declare namespace UnitTotal {
+  export interface Encoded {
+    readonly unit: string
+    readonly quantity: number
+  }
+}
 
 /** The whole review of one file. */
-export type Review = {
-  readonly mapping: ReadonlyArray<ColumnMatch>
-  /** The file's columns no field reads ("Internal Notes"), each with how many rows hold a value. Never stored. */
-  readonly unusedColumns: ReadonlyArray<UnusedColumn>
-  readonly rows: ReadonlyArray<ReviewedRow>
-  /** Rows the file uses to add itself up. A check, never an item. */
-  readonly totalRows: ReadonlyArray<number>
-  readonly counts: {
-    /** Items reviewed: one per row of the file. ready + needs + out + already add up to it. */
-    readonly rows: number
-    /** Rows of the file behind them, total rows not counted. */
-    readonly fileRows: number
-    readonly ready: number
-    /** decision + cannot. */
-    readonly needs: number
-    /** Rows that wait for a proposal or a choice to be taken: Needs a decision. */
-    readonly decision: number
-    /** Rows that wait for a typed value: Cannot import. */
-    readonly cannot: number
-    readonly out: number
-    readonly already: number
-    /** Ready rows that replace a stored item, as the person chose; counted in `ready` too. */
-    readonly updates: number
-  }
-  /**
-   * What the form-only rules changed without the person ("fixed for you"): how many rows, and how many cells, among
-   * the rows not left out and not already there. Each is listed in its row's `changes` with `how` "applied by a rule".
-   */
-  readonly fixed: { readonly rows: number; readonly cells: number }
-  readonly sums: {
-    /** Unit cost times quantity on hand over every row whose two values read, in US dollars as a decimal string. */
-    readonly fileStockValue: string
-    /** The same over the rows that would be imported. */
-    readonly readyStockValue: string
-    /** The quantities on hand of the rows that would be imported, one total per unit of measure. */
-    readonly readyQuantities: ReadonlyArray<UnitTotal>
+export class Review extends S.Opaque<Review, { readonly brand: unique symbol }>()(
+  S.Struct({
+    mapping: S.Array(ColumnMatch),
+    unusedColumns: S.Array(UnusedColumn),
+    rows: S.Array(ReviewedRow),
+    totalRows: S.Array(S.Finite),
+    counts: S.Struct({
+      rows: S.Finite,
+      fileRows: S.Finite,
+      ready: S.Finite,
+      needs: S.Finite,
+      decision: S.Finite,
+      cannot: S.Finite,
+      out: S.Finite,
+      already: S.Finite,
+      updates: S.Finite
+    }),
+    fixed: S.Struct({ rows: S.Finite, cells: S.Finite }),
+    sums: S.Struct({ fileStockValue: S.String, readyStockValue: S.String, readyQuantities: S.Array(UnitTotal) })
+  }).annotate({ identifier: "Review", description: "The review's Review record." })
+) {}
+/** The Review record on the wire. */
+export declare namespace Review {
+  export interface Encoded {
+    readonly mapping: ReadonlyArray<ColumnMatch.Encoded>
+    /** The file's columns no field reads ("Internal Notes"), each with how many rows hold a value. Never stored. */
+    readonly unusedColumns: ReadonlyArray<UnusedColumn.Encoded>
+    readonly rows: ReadonlyArray<ReviewedRow.Encoded>
+    /** Rows the file uses to add itself up. A check, never an item. */
+    readonly totalRows: ReadonlyArray<number>
+    readonly counts: {
+      /** Items reviewed: one per row of the file. ready + needs + out + already add up to it. */
+      readonly rows: number
+      /** Rows of the file behind them, total rows not counted. */
+      readonly fileRows: number
+      readonly ready: number
+      /** decision + cannot. */
+      readonly needs: number
+      /** Rows that wait for a proposal or a choice to be taken: Needs a decision. */
+      readonly decision: number
+      /** Rows that wait for a typed value: Cannot import. */
+      readonly cannot: number
+      readonly out: number
+      readonly already: number
+      /** Ready rows that replace a stored item, as the person chose; counted in `ready` too. */
+      readonly updates: number
+    }
+    /**
+     * What the form-only rules changed without the person ("fixed for you"): how many rows, and how many cells, among
+     * the rows not left out and not already there. Each is listed in its row's `changes` with `how` "applied by a rule".
+     */
+    readonly fixed: { readonly rows: number; readonly cells: number }
+    readonly sums: {
+      /** Unit cost times quantity on hand over every row whose two values read, in US dollars as a decimal string. */
+      readonly fileStockValue: string
+      /** The same over the rows that would be imported. */
+      readonly readyStockValue: string
+      /** The quantities on hand of the rows that would be imported, one total per unit of measure. */
+      readonly readyQuantities: ReadonlyArray<UnitTotal.Encoded>
+    }
   }
 }
 
@@ -469,7 +657,7 @@ const problemsOf: {
           values[field] === row.file[field]
             ? O.filter(proposeFor(ctx, row, field), (p) => p.kind === wrong.kind)
             : O.none<Proposal>()
-        return {
+        return Problem.make({
           kind: wrong.kind,
           tone: toneOf(wrong.kind, proposed),
           field: O.some(field),
@@ -479,14 +667,14 @@ const problemsOf: {
           note: O.none(),
           proposal: proposed,
           rivals: []
-        }
+        })
       })
     )
     const key = skuKey({ sku: values.sku })
     const taken: ReadonlyArray<Problem> =
       Str.isNonEmpty(key) && O.isSome(ctx.storedOf(key)) && skuKey({ sku: row.file.sku }) !== key
         ? [
-            {
+            Problem.make({
               kind: "stored",
               tone: "blocker",
               field: O.some("sku"),
@@ -496,7 +684,7 @@ const problemsOf: {
               note: O.none(),
               proposal: O.none(),
               rivals: []
-            }
+            })
           ]
         : []
     const ids = A.map(rivals, (rival) => rival.id)
@@ -512,7 +700,7 @@ const problemsOf: {
     const twice: ReadonlyArray<Problem> = A.isReadonlyArrayEmpty(rivals)
       ? []
       : [
-          {
+          Problem.make({
             kind: copies ? "duplicate" : "clash",
             tone: "decision",
             field: O.some("sku"),
@@ -524,7 +712,7 @@ const problemsOf: {
             note: O.some(`${copies ? "copy of" : "also"} row ${where}`),
             proposal: O.none(),
             rivals: ids
-          }
+          })
         ]
     const safe = (problem: Problem): boolean => O.exists(problem.proposal, (p) => p.lossless)
     return [...A.filter(found, (p) => !safe(p)), ...taken, ...A.fromOption(changed), ...twice, ...A.filter(found, safe)]
@@ -621,7 +809,7 @@ const differences: {
   const was = itemText(stored)
   const now = itemText(item)
   return keepSome(fields, (field) =>
-    was[field] === now[field] ? O.none() : O.some({ field, stored: was[field], file: now[field] })
+    was[field] === now[field] ? O.none() : StoredDifference.makeOption({ field, stored: was[field], file: now[field] })
   )
 })
 
@@ -691,28 +879,26 @@ export const review = (input: {
   const first = A.map(ctx.rows, (row) => {
     const decision = decisionOf(row)
     const proposals = keepSome(fields, (field) => proposeFor(ctx, row, field))
-    const changes: Array<Change> = []
-    const values = ofEachField((field) => {
+    const resolved = ofEachField((field): { readonly value: string; readonly change: O.Option<Change> } => {
       const typed = typedValue(decision, field)
       const proposed = A.findFirst(proposals, (p) => p.field === field)
       const text = row.file[field]
       if (O.isSome(typed)) {
         const to = canonical(field, typed.value)
-        if (to !== text) {
-          changes.push(typedChange({ field, from: text, to }))
-        }
-        return to
+        return { value: to, change: to === text ? O.none() : O.some(typedChange({ field, from: text, to })) }
       }
       if (O.isSome(proposed) && inForce(proposed.value, decision)) {
         const p = proposed.value
         const accepted = A.contains(decision.accepted, field)
         const proposal = { field, from: text, to: p.to, basis: p.basis, confidence: O.some(p.confidence) }
         // In force without an accept only when it is a form-only rule's fix: `inForce` says so.
-        changes.push(accepted ? acceptedProposal({ ...proposal, source: p.by }) : appliedByRule(proposal))
-        return p.to
+        const change = accepted ? acceptedProposal({ ...proposal, source: p.by }) : appliedByRule(proposal)
+        return { value: p.to, change: O.some(change) }
       }
-      return text
+      return { value: text, change: O.none() }
     })
+    const values = ofEachField((field) => resolved[field].value)
+    const changes = A.getSomes(A.map(fields, (field) => resolved[field].change))
     const key = skuKey({ sku: values.sku })
     const mine = HashSet.has(created, row.id)
     // The file's own SKU is stored. Compared by key, so a SKU whose spaces were trimmed is still the file's SKU.
@@ -778,7 +964,7 @@ export const review = (input: {
     const sku = cellValue(entry.values.sku)
     const changed: O.Option<Problem> =
       entry.differs && StoredChoice.guards.undecided(entry.decision.stored)
-        ? O.some({
+        ? Problem.makeOption({
             kind: "changed",
             tone: "decision",
             field: O.some("sku"),
@@ -843,7 +1029,7 @@ export const review = (input: {
           )
         : waiting()
     const shown = RowStatus.is.needs(status) ? problems : []
-    return {
+    const fields = {
       rowNumber: entry.row.rowNumber,
       part: entry.row.part,
       id: entry.row.id,
@@ -851,17 +1037,9 @@ export const review = (input: {
       values: entry.values,
       proposals: entry.proposals,
       problems: shown,
-      status,
-      outcome: !RowStatus.is.needs(status)
-        ? status
-        : A.isReadonlyArrayEmpty(shown) || A.some(shown, (problem) => problem.tone === "blocker")
-          ? "cannot"
-          : "decision",
       kept: hasKeep(entry.decision),
       leftOutFor: O.map(keeper, (kept) => kept.row.id),
       changes: entry.changes,
-      item,
-      update: RowStatus.is.ready(status) && entry.replace,
       stored: entry.stored,
       comparedSku: entry.comparedSku,
       reason,
@@ -871,6 +1049,15 @@ export const review = (input: {
           ? A.dedupe(A.map(problems, (problem) => problem.message))
           : A.fromOption(reason)
     }
+    if (O.isSome(item)) {
+      return ReviewedReady.make({ ...fields, item, update: entry.replace }, { disableChecks: true })
+    }
+    const blocked = { ...fields, item }
+    if (RowStatus.is.out(status)) return ReviewedOut.make(blocked, { disableChecks: true })
+    if (RowStatus.is.already(status)) return ReviewedAlready.make(blocked, { disableChecks: true })
+    return A.isReadonlyArrayEmpty(shown) || A.some(shown, (problem) => problem.tone === "blocker")
+      ? ReviewedCannot.make(blocked, { disableChecks: true })
+      : ReviewedDecision.make(blocked, { disableChecks: true })
   })
 
   const count = (status: RowStatus): number => A.filter(rows, (row) => row.status === status).length
@@ -881,39 +1068,47 @@ export const review = (input: {
     const inUnit = A.filter(readyItems, (item) => item.uom === unit)
     return A.isReadonlyArrayEmpty(inUnit)
       ? O.none()
-      : O.some({ unit, quantity: A.reduce(inUnit, 0, (total, item) => total + item.quantityOnHand) })
+      : O.some(
+          UnitTotal.make(
+            { unit, quantity: A.reduce(inUnit, 0, (total, item) => total + item.quantityOnHand) },
+            { disableChecks: true }
+          )
+        )
   })
   const byRule = A.map(
     A.filter(rows, (row) => RowStatus.is.ready(row.status) || RowStatus.is.needs(row.status)),
     (row) => A.filter(row.changes, Change.guards.appliedByRule).length
   )
 
-  return {
-    mapping: ctx.mapping,
-    unusedColumns: ctx.unusedColumns,
-    rows,
-    totalRows: A.map(ctx.totals, (row) => row.rowNumber),
-    counts: {
-      rows: rows.length,
-      fileRows: ctx.fileRows,
-      ready: count("ready"),
-      needs: count("needs"),
-      decision: outcome("decision"),
-      cannot: outcome("cannot"),
-      out: count("out"),
-      already: count("already"),
-      updates: A.filter(rows, (row) => row.update).length
+  return Review.make(
+    {
+      mapping: ctx.mapping,
+      unusedColumns: ctx.unusedColumns,
+      rows,
+      totalRows: A.map(ctx.totals, (row) => row.rowNumber),
+      counts: {
+        rows: rows.length,
+        fileRows: ctx.fileRows,
+        ready: count("ready"),
+        needs: count("needs"),
+        decision: outcome("decision"),
+        cannot: outcome("cannot"),
+        out: count("out"),
+        already: count("already"),
+        updates: A.filter(rows, (row) => row.update).length
+      },
+      fixed: {
+        rows: A.filter(byRule, (cells) => cells > 0).length,
+        cells: A.reduce(byRule, 0, (total, cells) => total + cells)
+      },
+      sums: {
+        fileStockValue: stockValue(rows),
+        readyStockValue: stockValue(ready),
+        readyQuantities
+      }
     },
-    fixed: {
-      rows: A.filter(byRule, (cells) => cells > 0).length,
-      cells: A.reduce(byRule, 0, (total, cells) => total + cells)
-    },
-    sums: {
-      fileStockValue: stockValue(rows),
-      readyStockValue: stockValue(ready),
-      readyQuantities
-    }
-  }
+    { disableChecks: true }
+  )
 }
 
 /**

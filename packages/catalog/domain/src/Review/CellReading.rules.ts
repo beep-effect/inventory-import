@@ -76,6 +76,8 @@ export const readDecimal = (text: string): O.Option<string> =>
  */
 export const readUnitCost = (text: string): O.Option<UnitCost> => O.map(readDecimal(text), BigDecimal.fromStringUnsafe)
 
+const isCountText = S.is(S.String.check(S.isPattern(/^\d{1,12}$/)))
+
 /**
  * A whole number written as plain digits ("120"), or none. A comma or a point is never read here: "1,200" and
  * "12.5" are the review's to ask about.
@@ -85,7 +87,7 @@ export const readUnitCost = (text: string): O.Option<UnitCost> => O.map(readDeci
  */
 export const readCount = (text: string): O.Option<number> => {
   const trimmed = Str.trim(text)
-  return /^\d{1,12}$/.test(trimmed) ? O.some(Number(trimmed)) : O.none()
+  return isCountText(trimmed) ? O.some(Number(trimmed)) : O.none()
 }
 
 /**

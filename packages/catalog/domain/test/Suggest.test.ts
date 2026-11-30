@@ -9,15 +9,20 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { matchedByHeading } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
-import { digest, offersSuggestions, questions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
+import { digest, guard, offersSuggestions, questions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
+import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 
 import type { Line } from "./support.ts"
 import { fiveLines, tableOf } from "./support.ts"
@@ -28,10 +33,14 @@ const ready: ReadonlyArray<Line> = A.take(fiveLines, 3)
 const renamed: {
   (from: string, to: string): (table: StagedTable) => StagedTable
   (table: StagedTable, from: string, to: string): StagedTable
-} = dual(3, (table: StagedTable, from: string, to: string): StagedTable => ({
-  ...table,
-  columns: A.map(table.columns, (column) => (column.label === from ? { ...column, label: to } : column))
-}))
+} = dual(3, (table: StagedTable, from: string, to: string): StagedTable =>
+  StagedTable.make({
+    ...table,
+    columns: A.map(table.columns, (column) =>
+      column.label === from ? StagedColumn.make({ ...column, label: to }) : column
+    )
+  })
+)
 
 const offered = (table: StagedTable) => {
   const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
@@ -86,4 +95,31 @@ describe("Suggest fixes is offered", () => {
     )
     expect(offersSuggestions({ cannot: 0, mapping: everyField, unusedColumns: current.unusedColumns })).toBe(false)
   })
+})
+
+it("keeps a valid name beside an empty trimmed name and an overlong name", () => {
+  const table = tableOf({
+    fileName: "names.csv",
+    lines: A.map(ready, (row) => ({ ...row, name: "", description: "Oak crate" }))
+  })
+  const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
+  const answer = S.decodeOption(SuggestAnswer)({
+    names: [
+      { rowNumber: 2, name: "Oak crate" },
+      { rowNumber: 3, name: "   " },
+      { rowNumber: 4, name: Str.repeat(maxNameLength + 1)("x") }
+    ],
+    categories: [],
+    columns: []
+  })
+  const checked = guard({
+    source: { table, review: current, suggestions: [] },
+    answer: O.getOrThrow(answer),
+    by: suggestedByRule
+  })
+  expect(checked.suggestions).toMatchObject([{ kind: "name", rowNumber: 2, to: "Oak crate" }])
+  expect(A.map(checked.refused, (entry) => entry.why)).toEqual([
+    "It is empty.",
+    `It is ${maxNameLength + 1} characters long. A name has at most ${maxNameLength}.`
+  ])
 })

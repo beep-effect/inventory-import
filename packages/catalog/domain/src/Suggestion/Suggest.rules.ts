@@ -12,6 +12,8 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
@@ -141,7 +143,21 @@ export const answerByRules = (input: SuggestDigest): SuggestAnswer =>
   )
 
 /** One answer the guard turned down, and why, in a sentence. */
-export type Refused = { readonly what: string; readonly why: string }
+export class Refused extends S.Opaque<Refused, { readonly brand: unique symbol }>()(
+  S.Struct({ what: S.String, why: S.String }).annotate({
+    identifier: "Refused",
+    description: "A model suggestion the guard turned down, and why."
+  })
+) {}
+/** A refusal on the wire. */
+export declare namespace Refused {
+  export interface Encoded {
+    readonly what: string
+    readonly why: string
+  }
+}
+
+const readSuggestedName = S.decodeResult(S.String.check(S.isMinLength(1), S.isMaxLength(maxNameLength)))
 
 /**
  * Checks every answer before it is stored, and keeps only what the file supports: a name for a row that was asked
@@ -162,23 +178,28 @@ export const guard = (input: {
   const asked = digest(source)
   const rows = source.review.rows
   const rowOf = (rowNumber: number): O.Option<ReviewedRow> => A.findFirst(rows, (row) => row.rowNumber === rowNumber)
-  type Judged = { readonly kept: O.Option<NewSuggestion>; readonly refused: O.Option<Refused> }
-  const no = (what: string, why: string): Judged => ({ kept: O.none(), refused: O.some({ what, why }) })
-  const yes = (kept: NewSuggestion): Judged => ({ kept: O.some(kept), refused: O.none() })
+  type Judged = Result.Result<NewSuggestion, Refused>
+  const no = (what: string, why: string): Judged => Result.fail(Refused.make({ what, why }))
+  const yes = Result.succeed<NewSuggestion>
 
   const names = A.map(
     A.dedupeWith(input.answer.names, (a, b) => a.rowNumber === b.rowNumber),
     (entry): Judged => {
-      const to = entry.name
-      const what = `Name "${Str.slice(0, 60)(to)}" for row ${entry.rowNumber}`
+      const what = `Name "${Str.slice(0, 60)(entry.name)}" for row ${entry.rowNumber}`
       const row = O.filter(rowOf(entry.rowNumber), (found) =>
         A.some(asked.rowsWithoutName, (shown) => shown.rowNumber === found.rowNumber)
       )
       if (O.isNone(row)) return no(what, "It is not a row with an empty name and a description.")
-      if (Str.isEmpty(to)) return no(what, "It is empty.")
-      if (to.length > maxNameLength) {
-        return no(what, `It is ${to.length} characters long. A name has at most ${maxNameLength}.`)
+      const name = readSuggestedName(entry.name)
+      if (Result.isFailure(name)) {
+        return no(
+          what,
+          Str.isEmpty(entry.name)
+            ? "It is empty."
+            : `It is ${entry.name.length} characters long. A name has at most ${maxNameLength}.`
+        )
       }
+      const to = name.success
       if (!suggestionFits({ kind: "name", to, file: row.value.file })) return no(what, "The row has a name.")
       const description = cellValue(row.value.file.description)
       const told = wordsIn(description)
@@ -270,8 +291,8 @@ export const guard = (input: {
 
   const judged = [...names, ...cats, ...columns]
   return {
-    suggestions: A.getSomes(A.map(judged, (entry) => entry.kept)),
-    refused: A.getSomes(A.map(judged, (entry) => entry.refused))
+    suggestions: A.filterMap(judged, (entry) => entry),
+    refused: A.filterMap(judged, Result.flip)
   }
 }
 

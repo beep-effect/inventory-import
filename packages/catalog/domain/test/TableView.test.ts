@@ -164,7 +164,18 @@ describe("the fixed rules", () => {
     expect(Result.isFailure(checkCommand({ changes: searched, columns: items, searchable: false }))).toBe(true)
     // Past the bound on purpose: `checkCommand` is what refuses it.
     const tooLong = [SearchChange.make({ text: Str.repeat(201)("x") }, { disableChecks: true })]
-    expect(Result.isFailure(checkCommand({ changes: tooLong, columns: items, searchable: true }))).toBe(true)
+    const unknownColumn = Result.fail(
+      "The answer named a column this table does not have (“undefined”), so nothing was changed."
+    )
+    expect(checkCommand({ changes: tooLong, columns: items, searchable: true })).toEqual(unknownColumn)
+    expect(checkCommand({ changes: tooLong, columns: items, searchable: false })).toEqual(unknownColumn)
+    const limit = Str.repeat(200)("x")
+    const maximum = [SearchChange.make({ text: limit })]
+    expect(checkCommand({ changes: maximum, columns: items, searchable: true })).toEqual(Result.succeed(maximum))
+    expect(checkCommand({ changes: maximum, columns: items, searchable: false })).toEqual(
+      Result.fail("This table has no search box; ask for a filter on a column instead, so nothing was changed.")
+    )
+    expect(read("nonsense xyz then nonsense abc")).toEqual(Result.fail("The rules could not read “nonsense xyz”."))
   })
 
   it("read 'only' and a yes-or-no column by its heading, its first words, or after 'not'", () => {

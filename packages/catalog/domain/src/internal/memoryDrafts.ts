@@ -8,7 +8,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -262,14 +262,8 @@ export const memoryDrafts = ({
       })
       // As the D1 store: a try overtaken by any change (a save, a match, an item) is worked out again, at most
       // `draftTries` times, then answered as busy with nothing written.
-      const settle = (triesLeft: number): Effect.Effect<ChoicesSaved, S.SchemaError> =>
-        Effect.flatMap(attempt, (done) =>
-          O.match(done, {
-            onNone: () => (triesLeft <= 1 ? Effect.succeed<ChoicesSaved>("busy") : settle(triesLeft - 1)),
-            onSome: Effect.succeed
-          })
-        )
-      return yield* settle(draftTries)
+      const done = yield* Effect.repeat(attempt, { until: O.isSome, times: draftTries - 1 })
+      return O.match(done, { onNone: (): ChoicesSaved => "busy", onSome: identity })
     }, Effect.orDie)
   )
 

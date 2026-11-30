@@ -17,7 +17,7 @@ import * as S from "effect/Schema"
 
 import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
-import type { AiTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"
+import { AiTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
@@ -33,9 +33,21 @@ export interface ModelAnswered<A> {
 }
 
 /** What a twin answers one question with: a value (decoded through the question's schema), or a trouble. */
-export type ScriptedAnswer =
-  | { readonly kind: "answer"; readonly value: unknown }
-  | { readonly kind: "trouble"; readonly trouble: AiTrouble; readonly retryable: boolean }
+export const ScriptedAnswer = S.Union([
+  S.Struct({ kind: S.tag("answer"), value: S.Unknown }),
+  S.Struct({ kind: S.tag("trouble"), trouble: AiTrouble, retryable: S.Boolean })
+]).pipe(
+  S.annotate({ identifier: "ScriptedAnswer", description: "An answer or a model trouble supplied to the model twin." }),
+  S.toTaggedUnion("kind")
+)
+/** The decoded scripted answer. */
+export type ScriptedAnswer = typeof ScriptedAnswer.Type
+/** The scripted answer on the wire. */
+export declare namespace ScriptedAnswer {
+  export type Encoded =
+    | { readonly kind: "answer"; readonly value: unknown }
+    | { readonly kind: "trouble"; readonly trouble: AiTrouble.Encoded; readonly retryable: boolean }
+}
 
 /** What the catalog's model service does: whether a model can be asked, and one structured answer. */
 export interface AnswererShape {
@@ -92,7 +104,7 @@ export class Answerer extends Context.Service<Answerer, AnswererShape>()(
             const script = yield* Ref.getAndUpdate(left, (answers) => A.drop(answers, 1))
             const next = O.fromUndefinedOr(script[0])
             if (O.isNone(next)) return yield* aiUnavailable({ kind: "down", retryable: true })
-            if (next.value.kind === "trouble") {
+            if (ScriptedAnswer.guards.trouble(next.value)) {
               return yield* aiUnavailable({ kind: next.value.trouble, retryable: next.value.retryable })
             }
             const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(next.value.value).pipe(

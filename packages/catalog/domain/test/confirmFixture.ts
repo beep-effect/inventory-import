@@ -10,34 +10,20 @@ import * as O from "effect/Option"
 
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 
-const fileName = "confirm.csv"
-export const confirmTable = StagedTable.make({
-  fileName,
-  kind: "csv",
-  sheet: O.none(),
-  headerRowNumber: 1,
-  columns: A.map(["SKU", "Name", "Category", "Unit", "Cost"], (label, index) =>
-    StagedColumn.make({ index, letter: String.fromCharCode(65 + index), label })
-  ),
-  rows: A.map(
-    [
-      ["AAA-0001", "Crate", "packaging", "EA", "2"],
-      ["AAA-0002", "Bolt", "components", "EA", "1"],
-      ["AAA-0003", "Nut", "components", "EA", "1"],
-      ["AAA-0004", "", "components", "EA", "1"]
-    ],
-    (line, index) => ({
-      rowNumber: index + 2,
-      cells: A.map(line, (text) => StagedCell.make({ text, shown: O.none() }))
-    })
-  ),
-  notes: []
+import { stagedTableOf } from "./support.ts"
+
+export const confirmTable = stagedTableOf({
+  fileName: "confirm.csv",
+  headings: ["SKU", "Name", "Category", "Unit", "Cost"],
+  lines: [
+    { SKU: "AAA-0001", Name: "Crate", Category: "packaging", Unit: "EA", Cost: "2" },
+    { SKU: "AAA-0002", Name: "Bolt", Category: "components", Unit: "EA", Cost: "1" },
+    { SKU: "AAA-0003", Name: "Nut", Category: "components", Unit: "EA", Cost: "1" },
+    { SKU: "AAA-0004", Name: "", Category: "components", Unit: "EA", Cost: "1" }
+  ]
 })
 
 const noHistory = { table: confirmTable, itemsOf: itemsOfRow, choices: [], createdIds: [], suggestions: [] }

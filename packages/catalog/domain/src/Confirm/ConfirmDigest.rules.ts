@@ -20,7 +20,8 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { Digest } from "../Import/values/Digest.value.ts"
-import type { ReviewedRow, RowOutcome } from "../Review/Review.rules.ts"
+import type { ReviewedRow } from "../Review/Review.rules.ts"
+import { RowOutcome } from "../Review/Review.rules.ts"
 import { RowStatus } from "../values/RowStatus.value.ts"
 import { ConfirmReplacement } from "./values/ConfirmReplacement.value.ts"
 
@@ -28,7 +29,7 @@ import { ConfirmReplacement } from "./values/ConfirmReplacement.value.ts"
 export class ConfirmPictureRow extends S.Opaque<ConfirmPictureRow, { readonly brand: unique symbol }>()(
   S.Struct({
     row: RowId,
-    outcome: S.Literals(["ready", "decision", "cannot", "out", "already"]),
+    outcome: RowOutcome,
     sku: S.String,
     name: S.String,
     update: S.Boolean,
@@ -43,7 +44,7 @@ export class ConfirmPictureRow extends S.Opaque<ConfirmPictureRow, { readonly br
 export declare namespace ConfirmPictureRow {
   export interface Encoded {
     readonly row: RowId.Encoded
-    readonly outcome: RowOutcome
+    readonly outcome: RowOutcome.Encoded
     readonly sku: string
     readonly name: string
     readonly update: boolean
