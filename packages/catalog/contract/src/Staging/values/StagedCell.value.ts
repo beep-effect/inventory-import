@@ -25,7 +25,11 @@ export class StagedCell extends S.Opaque<StagedCell, { readonly brand: unique sy
     description:
       "One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently"
   })
-) {}
+) {
+  /** Excel's display text when present, otherwise the underlying cell text. */
+  static readonly shownText = (cell: StagedCell): string =>
+    O.match(cell.shown, { onNone: () => cell.text, onSome: identity })
+}
 
 /** The encoded value of `StagedCell`, written out. */
 export declare namespace StagedCell {
@@ -41,5 +45,4 @@ export declare namespace StagedCell {
  *
  * @example shownText(StagedCell.make({ text: "45306", shown: O.some("2024-01-15") })) // "2024-01-15"
  */
-export const shownText = (cell: StagedCell): string =>
-  O.match(cell.shown, { onNone: () => cell.text, onSome: identity })
+export const shownText = StagedCell.shownText

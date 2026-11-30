@@ -159,10 +159,11 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
       ) : status === "signed-out" ||
         // In development the first test account is about to sign in: the placeholder, not a form that vanishes.
         (status === "loading" && probablySignedOut && !(import.meta.env.DEV && !signedOutHere())) ? (
-        // Until the answer comes, `features` is none: the test accounts appear with it.
+        // Until the answer comes, `features` is none: the test accounts appear with it. A good sign-in asks who is
+        // signed in again itself (`refreshSession`, set by the sign-in forms), which this component keeps mounted.
         <>
           {sessionEnded() ? <Ended /> : null}
-          <SignIn features={features} onSignedIn={() => refresh()} />
+          <SignIn features={features} />
         </>
       ) : status === "no-organization" ? (
         <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />
