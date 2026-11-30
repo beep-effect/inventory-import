@@ -22,7 +22,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 
-import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
@@ -44,6 +43,7 @@ import { CatalogApi } from "../src/Catalog.api.ts"
 import type { ItemRowsInput } from "../src/Item/ItemRows.projection.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
+import { memoryOnTestClock } from "./memory.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 
 const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
@@ -196,9 +196,10 @@ describe("ItemRows, each event handed twice to its handler", () => {
  */
 const hosted = Effect.gen(function* () {
   const rows = yield* Layer.build(itemRowsMemory)
+  const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
-      Layer.provide(InMemory.make().layer),
+      Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.succeedContext(rows)),
       Layer.provide(draftRowsMemory)
