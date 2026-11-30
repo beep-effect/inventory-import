@@ -171,35 +171,47 @@ function fileListOf(files: ReadonlyArray<FileState>) {
 }
 
 /** The state of one file, found by reference, or undefined when it is not held. */
-function stateOf(files: ReadonlyArray<FileState>, file: File) {
+const stateOf: {
+  (file: File): (files: ReadonlyArray<FileState>) => FileState | undefined
+  (files: ReadonlyArray<FileState>, file: File): FileState | undefined
+} = dual(2, (files: ReadonlyArray<FileState>, file: File): FileState | undefined => {
   return files.find((fileState) => fileState.file === file)
-}
+})
 
 /** `files` with one file's state put in, at its place or at the end. */
-function withFileState(files: ReadonlyArray<FileState>, next: FileState): ReadonlyArray<FileState> {
+const withFileState: {
+  (next: FileState): (files: ReadonlyArray<FileState>) => ReadonlyArray<FileState>
+  (files: ReadonlyArray<FileState>, next: FileState): ReadonlyArray<FileState>
+} = dual(2, (files: ReadonlyArray<FileState>, next: FileState): ReadonlyArray<FileState> => {
   return files.some((fileState) => fileState.file === next.file)
     ? files.map((fileState) => (fileState.file === next.file ? next : fileState))
     : [...files, next]
-}
+})
 
 /**
  * `files` made to hold exactly `list`, as upstream's `SET_FILES` did: a file kept keeps its state and its place, a
  * file not held yet comes after them, ready to upload.
  */
-function withFilesSetTo(files: ReadonlyArray<FileState>, list: ReadonlyArray<File>): ReadonlyArray<FileState> {
+const withFilesSetTo: {
+  (list: ReadonlyArray<File>): (files: ReadonlyArray<FileState>) => ReadonlyArray<FileState>
+  (files: ReadonlyArray<FileState>, list: ReadonlyArray<File>): ReadonlyArray<FileState>
+} = dual(2, (files: ReadonlyArray<FileState>, list: ReadonlyArray<File>): ReadonlyArray<FileState> => {
   const next = files.filter((fileState) => list.includes(fileState.file))
   for (const file of list) {
     if (stateOf(next, file) === undefined) next.push({ file, progress: 0, status: "idle" })
   }
   return next
-}
+})
 
 /**
  * The store as upstream's would be once this draw had been committed: a new `value` (or `defaultValue`, into an
  * empty store) set as its files, as its effect did after each commit that changed them, and a new `invalid` taken
  * with the drag-over cleared, as its store made anew did. The same store and props give back the same store.
  */
-function settle(stored: Stored, drawn: Drawn): Stored {
+const settle: {
+  (drawn: Drawn): (stored: Stored) => Stored
+  (stored: Stored, drawn: Drawn): Stored
+} = dual(2, (stored: Stored, drawn: Drawn): Stored => {
   const before = O.getOrUndefined(stored.synced)
   const invalidChanged = before === undefined || before.invalid !== drawn.invalid
   const filesChanged = invalidChanged || before.value !== drawn.value || before.defaultValue !== drawn.defaultValue
@@ -217,7 +229,7 @@ function settle(stored: Stored, drawn: Drawn): Stored {
     invalid: invalidChanged ? drawn.invalid : stored.invalid,
     synced: O.some({ value: drawn.value, defaultValue: drawn.defaultValue, invalid: drawn.invalid })
   }
-}
+})
 
 interface FileUploadProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
   value?: File[]
@@ -305,7 +317,10 @@ interface Instance {
   readonly release: () => void
 }
 
-function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance {
+const makeInstance: {
+  (registry: AtomRegistry.AtomRegistry): (id: string) => Instance
+  (id: string, registry: AtomRegistry.AtomRegistry): Instance
+} = dual(2, (id: string, registry: AtomRegistry.AtomRegistry): Instance => {
   const state = Atom.make<Stored>(nothingStored)
   const inputRef: React.RefObject<HTMLInputElement | null> = { current: null }
   const drawn: React.RefObject<Drawn> = { current: notDrawnYet }
@@ -663,7 +678,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
     previewUrlOf,
     release
   }
-}
+})
 
 /**
  * One `FileUpload` on screen, made for its `useId` (a new one for each mount), with its store held mounted while it
@@ -707,14 +722,17 @@ function useFileUploadContext(consumerName: string) {
   return context
 }
 
-function itemOf(context: Drawing, consumerName: string) {
+const itemOf: {
+  (consumerName: string): (context: Drawing) => ItemDrawing
+  (context: Drawing, consumerName: string): ItemDrawing
+} = dual(2, (context: Drawing, consumerName: string): ItemDrawing => {
   return O.match(context.item, {
     onNone: () => {
       throw new Error(`\`${consumerName}\` must be used within \`${ITEM_NAME}\``)
     },
     onSome: (item) => item
   })
-}
+})
 
 /** A value of the store, as this draw's props have it, read again when the store changes. */
 function useSelected<T>(context: Drawing, selector: (state: StoreState) => T): T {

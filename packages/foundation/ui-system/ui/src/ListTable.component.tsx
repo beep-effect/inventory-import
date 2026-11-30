@@ -9,6 +9,7 @@
 import { useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -80,7 +81,10 @@ const leastFlexible = 160
  * that are searched, ignoring case. "rule cost" finds a cost decided by a rule.
  */
 /** Every value a column has in these rows, with how many rows have it, for its quick filter. */
-const optionsOf = <Row,>(rows: ReadonlyArray<Row>, value: (row: Row) => string | number): ColumnSelectOption[] => {
+const optionsOf: {
+  <Row>(value: (row: Row) => string | number): (rows: ReadonlyArray<Row>) => ColumnSelectOption[]
+  <Row>(rows: ReadonlyArray<Row>, value: (row: Row) => string | number): ColumnSelectOption[]
+} = dual(2, <Row,>(rows: ReadonlyArray<Row>, value: (row: Row) => string | number): ColumnSelectOption[] => {
   const counts: Record<string, number> = {}
   for (const row of rows) {
     const text = String(value(row))
@@ -95,7 +99,7 @@ const optionsOf = <Row,>(rows: ReadonlyArray<Row>, value: (row: Row) => string |
     value: text,
     count
   }))
-}
+})
 
 type ListInput<Row extends RowData> = {
   readonly columns: Atom.Atom<ReadonlyArray<ListColumn<Row>>>

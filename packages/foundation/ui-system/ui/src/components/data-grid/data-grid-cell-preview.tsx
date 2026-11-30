@@ -293,7 +293,7 @@ function getPreviewContent<TData extends RowData>({
       return {
         content: (
           <div dir="auto" className={cn(lineClampClassName, "tabular-nums")}>
-            {number === null ? "" : formatNumberForDisplay(number, meta.format)}
+            {number === null ? "" : formatNumberForDisplay(number, { format: meta.format })}
           </div>
         )
       }
