@@ -1,6 +1,6 @@
 /**
- * The pull requests of the repository on GitHub, through `gh`: the one open for a branch, one by number, opening one
- * and writing a body. Every call `pr` makes to GitHub goes through this one service, so a test stands in for it.
+ * The pull requests of the repository on GitHub, through `gh`: the one open for a branch, one by number, the sweeps
+ * open, opening one and writing a body. Every call `pr` makes to GitHub goes through this one service, so a test stands in for it.
  *
  * A body goes to `gh` on standard input, never in an argument: a body of any size fits, and nothing in it is read as
  * a flag. A body is written with `gh api -X PATCH …/pulls/<n> --input -` from a JSON document, so no field of the
@@ -34,7 +34,8 @@ class NewPullRequest extends S.Opaque<NewPullRequest, { readonly brand: unique s
     body: S.String.pipe(S.annotateKey({ description: "Body sent to GitHub" })),
     base: S.String.pipe(S.annotateKey({ description: "Branch to merge into" })),
     head: S.String.pipe(S.annotateKey({ description: "Branch to merge from" })),
-    draft: S.Boolean.pipe(S.annotateKey({ description: "Whether the pull request starts as a draft" }))
+    draft: S.Boolean.pipe(S.annotateKey({ description: "Whether the pull request starts as a draft" })),
+    labels: S.Array(S.String).pipe(S.annotateKey({ description: "Labels the pull request opens with" }))
   }).pipe($I.annoteSchema("NewPullRequest", { description: "A pull request creation request" }))
 ) {}
 
@@ -64,6 +65,8 @@ export const bodyUpdate = (input: (typeof BodyUpdate)["~type.make.in"]) => BodyU
 export interface GitHubShape {
   /** The pull request open for `branch`, if there is one. */
   readonly openFor: (branch: string) => Effect.Effect<O.Option<PullRequest>, RepoError>
+  /** The open pull requests labelled `sweep` (docs/standards/sweeps.md). */
+  readonly openSweeps: Effect.Effect<ReadonlyArray<PullRequest>, RepoError>
   /** One pull request by its number. */
   readonly view: (number: PrNumber) => Effect.Effect<PullRequest, RepoError>
   /** Opens a pull request; its number. */
@@ -80,6 +83,9 @@ export interface GitHubShape {
 export class GitHub extends Context.Service<GitHub, GitHubShape>()($I`GitHub`) {}
 
 const FIELDS = "number,url,body,baseRefName,headRefName"
+
+/** The label that marks a sweep's pull request, of which one at a time is open. */
+export const SWEEP_LABEL = "sweep"
 
 /** The document `gh api --input -` sends to change a body. */
 class BodyPatch extends S.Opaque<BodyPatch, { readonly brand: unique symbol }>()(
@@ -115,6 +121,18 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
       return A.head(found)
     })
 
+    const openSweeps: GitHubShape["openSweeps"] = Effect.gen(function* () {
+      const step = "Reading the sweeps open"
+      const said = yield* gh({
+        step,
+        args: ["pr", "list", "--label", SWEEP_LABEL, "--state", "open", "--json", FIELDS],
+        stdin: ""
+      })
+      return yield* S.decodeEffect(PullRequest.pipe(S.Array, S.fromJsonString))(said).pipe(
+        Effect.mapError(ghUndecoded(step))
+      )
+    })
+
     const view: GitHubShape["view"] = Effect.fn("GitHub.view")(function* (
       number: PrNumber
     ): Effect.fn.Return<PullRequest, RepoError> {
@@ -140,7 +158,8 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
           request.base,
           "--head",
           request.head,
-          ...(request.draft ? ["--draft"] : [])
+          ...(request.draft ? ["--draft"] : []),
+          ...A.flatMap(request.labels, (label) => ["--label", label])
         ],
         stdin: request.body
       })
@@ -167,6 +186,6 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
       })
     })
 
-    return GitHub.of({ openFor, view, create, setBody })
+    return GitHub.of({ openFor, openSweeps, view, create, setBody })
   })
 )

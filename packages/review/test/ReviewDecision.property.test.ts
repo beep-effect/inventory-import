@@ -1,16 +1,20 @@
 /**
- * Every schema the package exports generates only values it accepts (SF-7), and every stored form round-trips.
+ * Public review data schemas generate valid values. Stored decision flags and saved progress round-trip.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import {
   CellText,
@@ -19,31 +23,65 @@ import {
   ReviewDecision,
   ReviewDecisionFromFlags,
   RowKey,
-  RowPlace
+  RowPlace,
+  RowPlaceKind,
+  toFlags
 } from "@inventory/review/ReviewDecision"
+import { Action, ActionType, RevertHow, TotalCells } from "@inventory/review/ReviewDraft"
 import {
+  Act,
+  ActPart,
+  ActType,
   Activity,
+  ActivitySource,
   ActivityStep,
   CellMark,
+  CellMarkState,
+  ChangeDecider,
+  ChangeHow,
+  ChangeSource,
   Choice,
+  ColumnCandidate,
   ColumnMatch,
+  ColumnMatchSource,
+  ColumnMatchState,
+  ColumnSize,
+  Confidence,
   Counts,
+  Decided,
   DraftStep,
   Entry,
+  EntryType,
+  Fact,
+  FilterId,
   Fix,
   FixGroup,
+  FixSource,
+  GroupPatches,
+  GroupRows,
+  HeldBy,
+  HeldRow,
   ImportChange,
   ImportResult,
+  MarkAuthor,
+  MarkSource,
+  Patch,
+  PatchKind,
   Problem,
   ProblemKind,
+  ProblemTone,
   QueueEntry,
+  ReadyRow,
   ReviewDraft,
   ReviewRow,
   ReviewState,
   ReviewWords,
+  RowStatus,
   RowView,
   SavedDecisions,
+  Step,
   UndoStep,
+  Variant,
   Why
 } from "@inventory/review/ReviewTypes"
 import { ProgressStep, SavedProgress, StoredFile, StoredReview, StoredStep } from "@inventory/review/SavedProgress"
@@ -54,40 +92,76 @@ const schemas: Record<string, S.Top> = {
   ColumnKey,
   CellText,
   RowPlace,
+  RowPlaceKind,
   ReviewDecision,
+  ReviewDecisionFromFlags,
   DecisionFlags,
   ProgressStep,
   StoredStep,
   StoredReview,
   StoredFile,
   SavedProgress,
-  // The region's own shapes. `ReviewColumn` is not here: its `display` is a function, which nothing generates.
   ProblemKind,
+  ColumnCandidate,
   ColumnMatch,
   Why,
   Fix,
   Choice,
+  Patch,
   Problem,
   ReviewRow,
   UndoStep,
+  Variant,
   ReviewState,
   CellMark,
   RowView,
   FixGroup,
   Entry,
   QueueEntry,
-  Counts,
+  ReadyRow,
+  Action,
+  ActionType,
+  RevertHow,
+  TotalCells,
+  Act,
+  ActPart,
+  ActType,
+  ActivitySource,
+  CellMarkState,
+  ChangeDecider,
+  ChangeHow,
+  ChangeSource,
+  ColumnMatchSource,
+  ColumnMatchState,
+  ColumnSize,
+  Confidence,
+  Decided,
+  EntryType,
+  FilterId,
+  FixSource,
+  HeldBy,
+  MarkAuthor,
+  MarkSource,
+  PatchKind,
+  ProblemTone,
+  RowStatus,
+  Fact,
+  GroupPatches,
+  GroupRows,
+  HeldRow,
   ActivityStep,
   Activity,
   ImportChange,
   ImportResult,
   SavedDecisions,
+  Step,
   DraftStep,
   ReviewDraft,
   ReviewWords
 }
 
-describe("every exported schema generates only valid values", () => {
+describe("public review schemas generate valid values (Counts and group acts checked separately)", () => {
+  // ReviewColumn carries a display function. FileNotKept is a tag-only storage error covered in SavedProgress.test.ts.
   for (const [name, schema] of R.toEntries(schemas)) {
     it.prop(
       name,
@@ -100,6 +174,121 @@ describe("every exported schema generates only valid values", () => {
   }
 })
 
+it.prop(
+  "group acts tally the rows in their parts",
+  [Arbitrary.schema(Act.cases.group)],
+  ([group]) => {
+    expect(group.count).toBeGreaterThan(0)
+    expect(group.parts.length).toBeGreaterThan(0)
+    expect(A.every(group.parts, (part) => A.isReadonlyArrayNonEmpty(part.rows))).toBe(true)
+    expect(group.count).toBe(A.flatMap(group.parts, (part) => part.rows).length)
+  },
+  runs
+)
+
+const groupActInput: Act.Encoded = {
+  type: "group",
+  step: "step-1",
+  parts: [{ patch: { kind: "leaveOut" }, rows: ["a", "b"] }],
+  label: "2 rows left out",
+  count: 2
+}
+
+it.effect("decodes a group act whose count agrees with its rows", () =>
+  new TestSchema.Asserts(Act).decoding().succeedEffect(groupActInput)
+)
+
+it.effect("refuses a group act with the wrong row count", () =>
+  S.decodeEffect(Act)({ ...groupActInput, count: 1 }).pipe(Effect.flip)
+)
+
+it.effect("refuses a group act with no parts", () =>
+  S.decodeEffect(Act)({ ...groupActInput, parts: [], count: 0 }).pipe(Effect.flip)
+)
+
+it.effect("refuses a group act with a part naming no rows", () =>
+  S.decodeEffect(Act)({
+    ...groupActInput,
+    parts: [{ patch: { kind: "leaveOut" }, rows: [] }],
+    count: 0
+  }).pipe(Effect.flip)
+)
+
+it("documents optional review fields on the encoded keys", () => {
+  const fields = [
+    {
+      schema: Problem,
+      name: "Problem",
+      key: "fix",
+      description: "What would settle it. Without one the person edits the value or leaves the row out."
+    },
+    {
+      schema: ReviewRow,
+      name: "ReviewRow",
+      key: "problem",
+      description: "Why this row needs the person. A row without one is ready."
+    },
+    {
+      schema: FixGroup,
+      name: "FixGroup",
+      key: "label",
+      description: "The fix's `label`, when its rows end in different values."
+    }
+  ]
+  for (const { schema, name, key, description } of fields) {
+    const document = S.toJsonSchemaDocument(schema)
+    expect(document.definitions[`@beep/inventory/review/ReviewRegion/${name}`]).toMatchObject({
+      properties: { [key]: { allOf: expect.arrayContaining([{ description }]) } }
+    })
+  }
+})
+
+describe("review counts", () => {
+  for (const seed of [0, 1, 62123]) {
+    it.effect(`completes 50 Counts cases with seed ${seed}`, () =>
+      Effect.gen(function* () {
+        let nonzero = false
+        const checked = yield* Arbitrary.checkEffect(
+          Arbitrary.schema(Counts),
+          (counts) => {
+            nonzero ||= counts.total > 0
+            return S.is(Counts)(counts)
+          },
+          { runs: 50, seed }
+        )
+        expect(checked).toMatchObject({ runs: 50 })
+        expect(Arbitrary.formatCheckFailure(checked)).toBeUndefined()
+        expect(nonzero).toBe(true)
+      })
+    )
+  }
+  const n = S.Natural.check(S.isLessThanOrEqualTo(1000))
+  it.prop(
+    "accepts coherent counts and refuses each contradictory tally",
+    { ready: n, out: n, stored: n, blocked: n, hard: n, first: n, second: n, applied: n },
+    ({ ready, out, stored, blocked, hard, first, second, applied }) => {
+      const kinds = HashMap.make(["first", first], ["second", second])
+      const needs = first + second
+      const cannot = blocked + hard
+      const counts = {
+        kinds,
+        needs,
+        cannot,
+        blocked,
+        ready,
+        out,
+        stored,
+        applied,
+        total: needs + cannot + ready + out + stored
+      }
+      expect(S.is(Counts)(counts)).toBe(true)
+      expect(S.is(Counts)({ ...counts, total: counts.total + 1 })).toBe(false)
+      expect(S.is(Counts)({ ...counts, blocked: cannot + 1 })).toBe(false)
+      expect(S.is(Counts)({ ...counts, kinds: HashMap.set(kinds, "first", first + 1) })).toBe(false)
+    }
+  )
+})
+
 describe("stored forms round-trip", () => {
   it.effect.prop(
     "a decision through its flags",
@@ -108,11 +297,32 @@ describe("stored forms round-trip", () => {
       Effect.gen(function* () {
         const flags = yield* S.encodeEffect(ReviewDecisionFromFlags)(decision)
         expect(S.is(S.toEncoded(DecisionFlags))(flags)).toBe(true)
+        expect(toFlags(decision)).toEqual(flags)
         const back = yield* S.decodeEffect(ReviewDecisionFromFlags)(flags)
+        expect(back).toEqual(decision)
         const again = yield* S.encodeEffect(ReviewDecisionFromFlags)(back)
         expect(again).toEqual(flags)
       }),
     runs
+  )
+
+  it.effect("preserves a reverted column in saved review JSON", () =>
+    Effect.gen(function* () {
+      const progress = SavedProgress.make({
+        savedAt: DateTime.makeUnsafe("2026-11-29T00:00:00Z"),
+        review: StoredReview.makeOption({
+          decisions: { row: ReviewDecision.make({ reverted: ["unit"] }) },
+          undo: []
+        })
+      })
+      const codec = S.fromJsonString(SavedProgress)
+      const text = yield* S.encodeEffect(codec)(progress)
+      const back = yield* S.decodeEffect(codec)(text)
+      expect(back).toEqual(progress)
+      expect(O.flatMap(back.review, (review) => O.fromUndefinedOr(review.decisions.row?.reverted))).toEqual(
+        O.some(["unit"])
+      )
+    })
   )
 
   // A file's size as the browser gives it is a safe integer; the decoded ByteSize admits more, which the stored
@@ -131,6 +341,7 @@ describe("stored forms round-trip", () => {
         const codec = S.fromJsonString(SavedProgress)
         const text = yield* S.encodeEffect(codec)(progress)
         const back = yield* S.decodeEffect(codec)(text)
+        expect(back).toEqual(progress)
         const again = yield* S.encodeEffect(codec)(back)
         expect(again).toBe(text)
       }),

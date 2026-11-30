@@ -38,6 +38,7 @@ import type { ListColumn } from "@inventory/ui/ListTable"
 import { ListTable } from "@inventory/ui/ListTable"
 import { NotSet } from "@inventory/ui/NotSet"
 import { PageHeader } from "@inventory/ui/PageHeader"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
@@ -246,7 +247,10 @@ function AddPerson() {
               onSome: (failed) => (
                 <Alert variant="destructive">
                   <AlertTitle>Not added</AlertTitle>
-                  <AlertDescription>{sayError(failed, { fields: {} }).sentence}</AlertDescription>
+                  <AlertDescription>
+                    {sayError(failed, { fields: {} }).sentence}
+                    <ReferenceLine reference={sayError(failed, { fields: {} }).reference} />
+                  </AlertDescription>
                 </Alert>
               )
             })}
@@ -430,6 +434,7 @@ export function PeoplePage() {
               <AlertTitle>The people could not be loaded</AlertTitle>
               <AlertDescription>
                 {sayError(error, { fields: {} }).sentence}
+                <ReferenceLine reference={sayError(error, { fields: {} }).reference} />
                 <Button variant="outline" size="sm" onClick={askAgain}>
                   Try again
                 </Button>

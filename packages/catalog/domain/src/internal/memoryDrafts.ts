@@ -27,6 +27,7 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
 import type { CatalogState } from "../Catalog.memory.ts"
+import { removedLine, reopenedLine } from "../Draft/ImportActivity.rules.ts"
 import type { ComparedAt, ImportStoreShape } from "../Import/ImportStore.port.ts"
 import { draftTries } from "../Import/ImportStore.port.ts"
 import type { CompareAtMatch } from "../Import/Rematch.rules.ts"
@@ -52,7 +53,6 @@ import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
 import type { ItemsAsRead } from "../Import/values/ItemsAsRead.value.ts"
 import { StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
-import { plural } from "../Words.rules.ts"
 import type { MemDecision, MemDraft } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
 import {
@@ -298,10 +298,7 @@ export const memoryDrafts = ({
               organizationId: org,
               actorId: actor.id,
               actorName: actor.name,
-              action: "Reopened an import",
-              detail: DraftStatus.is.takenBack(draft.status)
-                ? `${draft.fileName}: to review again after it was taken back`
-                : `${draft.fileName}: to fix the rows that were not imported`,
+              ...reopenedLine({ fileName: draft.fileName, takenBack: DraftStatus.is.takenBack(draft.status) }),
               at
             })
           )
@@ -348,8 +345,11 @@ export const memoryDrafts = ({
                 organizationId: org,
                 actorId: actor.id,
                 actorName: actor.name,
-                action: "Removed an import",
-                detail: `${draft.fileName}: ${plural(draft.rowCount, "row", "rows")}, ${O.isNone(draft.importedAt) ? "nothing had been imported" : "every item it created had been taken back"}`,
+                ...removedLine({
+                  fileName: draft.fileName,
+                  rowCount: draft.rowCount,
+                  imported: O.isSome(draft.importedAt)
+                }),
                 at
               })
             )
