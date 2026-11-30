@@ -23,10 +23,11 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
+import { ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import type { ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
-import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemChanged, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import type { DraftBusy, ImportKept, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -71,6 +72,7 @@ import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/Sugge
 import { Forbidden } from "@inventory/kernel/AccessError"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 
+import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
 import { as, dana, elena, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
 
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
@@ -568,7 +570,7 @@ describe("suggestions, over the twins", () => {
         | Cause.NoSuchElementError,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
       > {
-        const imports = yield* importsEndpoints
+        const imports = yield* importsEndpoints.pipe(as(elena))
         const view = yield* stage(tableOf({ fileName: "model.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
         const ask = imports.suggest({ params }).pipe(as(marcus))
@@ -592,7 +594,9 @@ describe("suggestions, over the twins", () => {
         expect(after.suggestions).toEqual(first.made)
         expect(after.progress.ready).toBe(view.progress.ready)
         const activity = yield* said("Asked for suggestions")
-        expect(activity).toHaveLength(1)
+        expect(activity).toEqual([
+          "Marcus Oyelaran: Asked for suggestions: model.csv: 1 suggestion for the review, answered by twin/model; nothing was changed"
+        ])
       })
     )
   })
@@ -704,6 +708,9 @@ layer(App)("stock-only edits", (it) => {
       const crate = O.getOrThrow(A.findFirst(before, (item) => item.sku === "AAA-0001"))
       const read = Effect.map(stored, (all) => O.getOrThrow(A.findFirst(all, (item) => item.id === crate.id)))
       const params = { id: crate.id }
+      const sameCost = BigDecimal.fromStringUnsafe("12.5000")
+      yield* items.edit({ params, payload: ItemEdit.make({ ...crate, unitCost: sameCost }) }).pipe(as(dana))
+      expect((yield* read).revision).toBe(crate.revision)
       const unitCost = BigDecimal.fromStringUnsafe("12.75")
       yield* items.edit({ params, payload: ItemEdit.make({ ...crate, unitCost }) }).pipe(as(dana))
       const cost = yield* read
@@ -714,6 +721,51 @@ layer(App)("stock-only edits", (it) => {
       expect([quantity.quantityOnHand, quantity.revision]).toEqual([cost.quantityOnHand + 1, cost.revision + 1])
       yield* items.edit({ params, payload }).pipe(as(dana))
       expect((yield* read).revision).toBe(quantity.revision)
+    })
+  )
+})
+
+layer(withCrypto(catalogMemory))("items pages", (it) => {
+  it.effect(
+    "filters and sorts before paging and counts only the actor's organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof stage>>
+      | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
+      | S.SchemaError,
+      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | Effect.Services<typeof itemsEndpoints>
+    > {
+      const imports = yield* importsEndpoints
+      const items = yield* itemsEndpoints
+      const local = A.take(fiveLines, 3)
+      for (const actor of [marcus, elena]) {
+        const rows =
+          actor.id === marcus.id
+            ? local
+            : A.map(A.take(local, 1), (row) => ({ ...row, sku: "ZZZ-0001", name: "Zinc Crate" }))
+        const view = yield* stage(tableOf({ fileName: "items.csv", lines: rows })).pipe(as(actor))
+        yield* imports
+          .commit({
+            params: { id: view.id },
+            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+          })
+          .pipe(as(actor))
+      }
+      for (const [page, sku] of [
+        ["1", "AAA-0002"],
+        ["2", "AAA-0001"]
+      ] as const) {
+        const query = yield* S.decodeEffect(ItemQueryParams)({
+          page,
+          perPage: "1",
+          sort: '[{"id":"name","desc":true}]',
+          filters: '[{"id":"name","value":"t","variant":"text","operator":"iLike"}]',
+          joinOperator: "and"
+        })
+        const result = yield* items.page({ query }).pipe(as(marcus))
+        expect(A.map(result.data, (item) => item.sku)).toEqual([sku])
+        expect([result.total, result.pageCount]).toEqual([2, 2])
+      }
     })
   )
 })
@@ -761,6 +813,36 @@ describe("the table assistant, over the twins", () => {
     )
   })
 
+  layer(
+    withCrypto(
+      catalogMemoryWith({
+        answerer: Answerer.scripted({
+          model: "twin/model",
+          answers: [
+            ScriptedAnswer.cases.answer.make({ value: { changes: [], cannot: "That view has no stock column." } }),
+            ScriptedAnswer.cases.answer.make({ value: { changes: [], cannot: "" } })
+          ]
+        }),
+        calls: 2
+      })
+    )
+  )("model refusals", (it) => {
+    it.effect(
+      "uses the model's refusal sentence or the default and preserves who answered",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Effect.Services<typeof assistantEndpoints>> {
+        const assistant = yield* assistantEndpoints
+        const answeredBy = AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+        for (const reason of [
+          "That view has no stock column.",
+          "The model found nothing in that request to change in the view."
+        ]) {
+          const result = yield* assistant.view(request("hide stock")).pipe(as(priya))
+          expect(result).toEqual(Result.fail(ViewRefusal.make({ reason, answeredBy, note: O.none() })))
+        }
+      })
+    )
+  })
+
   layer(withCrypto(catalogMemoryWith({ answerer: Counting, calls: 1 })))("one call left", (it) => {
     it.effect(
       "the model answers once and leaves one line; with the allowance used the rules answer and no model is asked",
@@ -769,7 +851,7 @@ describe("the table assistant, over the twins", () => {
         never,
         SecureRandom.SecureRandom | AssistantLog | ModelAllowance | Answerer | CatalogMemoryRef
       > {
-        const assistant = yield* assistantEndpoints
+        const assistant = yield* assistantEndpoints.pipe(as(elena))
         const first = yield* assistant.view(request("sort by name descending")).pipe(as(priya))
         assertTrue(Result.isSuccess(first), "expected the tested value to be present")
         assertTrue(AnsweredBy.guards.Model(first.success.answeredBy))
@@ -794,96 +876,8 @@ describe("the table assistant, over the twins", () => {
 // The handler checks the confirm's revision before it plans the write; another person's save can still land between
 // that check and the store's write. The store checks the revision again, in the same step as the write: this store
 // makes Dana's save at that moment, once, and then hands Marcus's confirm to the twin.
-const danaSavesDuringTheConfirm = Layer.effect(
-  ImportStore,
-  Effect.gen(function* () {
-    const inner = yield* ImportStore
-    const raced = yield* Ref.make(false)
-    const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
-    const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
-    const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
-    const uploadChunks: ImportStoreShape["uploadChunks"] = inner.uploadChunks
-    const finishUpload: ImportStoreShape["finishUpload"] = inner.finishUpload
-    const discardUpload: ImportStoreShape["discardUpload"] = inner.discardUpload
-    const find: ImportStoreShape["find"] = inner.find
-    const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
-    const listPast: ImportStoreShape["listPast"] = inner.listPast
-    const remove: ImportStoreShape["remove"] = inner.remove
-    const decisions: ImportStoreShape["decisions"] = inner.decisions
-    const decide: ImportStoreShape["decide"] = inner.decide
-    const choices: ImportStoreShape["choices"] = inner.choices
-    const moves: ImportStoreShape["moves"] = inner.moves
-    const takenBack: ImportStoreShape["takenBack"] = inner.takenBack
-    const matchColumn: ImportStoreShape["matchColumn"] = inner.matchColumn
-    const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
-    const reopen: ImportStoreShape["reopen"] = inner.reopen
-    const changes: ImportStoreShape["changes"] = inner.changes
-    const table: ImportStoreShape["table"] = inner.table
-    const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
-    const fixed: ImportStoreShape["fixed"] = inner.fixed
-    const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
-    const failed: ImportStoreShape["failed"] = inner.failed
-    const history: ImportStoreShape["history"] = inner.history
-    const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
-    const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
-    const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
-    const items: ImportStoreShape["items"] = inner.items
-    const commit: ImportStoreShape["commit"] = Effect.fnUntraced(function* (
-      write: ConfirmWrite
-    ): Effect.fn.Return<Confirmed> {
-      const first = !(yield* Ref.getAndSet(raced, true))
-      if (first) {
-        const found = yield* inner.find(write.draft, write.audit.organizationId)
-        yield* inner.decide(
-          O.getOrThrow(found),
-          dana,
-          DecisionDelta.make(
-            { set: { "row-2": decisionFromFlags({ out: true }) }, clear: [] },
-            { disableChecks: true }
-          ),
-          noItemsRead,
-          O.none()
-        )
-      }
-      return yield* inner.commit(write)
-    })
-    return ImportStore.of({
-      beginUpload,
-      findUpload,
-      putChunk,
-      uploadChunks,
-      finishUpload,
-      discardUpload,
-      find,
-      listOpen,
-      listPast,
-      remove,
-      decisions,
-      decide,
-      choices,
-      moves,
-      takenBack,
-      matchColumn,
-      createdRows,
-      reopen,
-      changes,
-      table,
-      storedAmong,
-      fixed,
-      takeBack,
-      failed,
-      history,
-      takeBackState,
-      takeBackCounts,
-      outcomes,
-      items,
-      commit
-    })
-  })
-)
-
 describe("a confirm another save overtakes after the handler checked its revision", () => {
-  layer(withCrypto(Layer.provideMerge(danaSavesDuringTheConfirm, catalogMemory)))("the store's own check", (it) => {
+  layer(Layer.provideMerge(instrumentedImports, App))("the store's own check", (it) => {
     it.effect(
       "is DraftMoved at the revision the save left, and writes nothing",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -896,8 +890,30 @@ describe("a confirm another save overtakes after the handler checked its revisio
         | ModelAllowance
         | Answerer
         | CatalogMemoryRef
+        | InstrumentedImports
       > {
-        const imports = yield* importsEndpoints
+        const inner = yield* ImportStore
+        const fixture = yield* InstrumentedImports
+        const raced = yield* Ref.make(false)
+        const commit: ImportStoreShape["commit"] = Effect.fnUntraced(function* (
+          write: ConfirmWrite
+        ): Effect.fn.Return<Confirmed> {
+          if (!(yield* Ref.getAndSet(raced, true))) {
+            const found = yield* inner.find(write.draft, write.audit.organizationId)
+            yield* inner.decide(
+              O.getOrThrow(found),
+              dana,
+              DecisionDelta.make(
+                { set: { "row-2": decisionFromFlags({ out: true }) }, clear: [] },
+                { disableChecks: true }
+              ),
+              noItemsRead,
+              O.none()
+            )
+          }
+          return yield* inner.commit(write)
+        })
+        const imports = fixture.withImportStore(ImportStore.of({ ...inner, commit }))
         const items = yield* itemsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }

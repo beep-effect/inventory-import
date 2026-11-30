@@ -17,7 +17,6 @@ import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { Activity } from "@inventory/kernel/Activity"
@@ -35,7 +34,6 @@ export type TwinParts = {
   readonly random: SecureRandom.SecureRandom["Service"]
 }
 
-export const DecisionJson = S.fromJsonString(RowDecision)
 export const ChoicesJson = MappingChoice.pipe(S.Array, S.fromJsonString).annotate({
   identifier: "ChoicesJson",
   description: "Saved mapping choices, stored as JSON text."

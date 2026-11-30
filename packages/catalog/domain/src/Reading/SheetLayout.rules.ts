@@ -29,7 +29,6 @@ import { Column } from "./values/Column.value.ts"
 import { CsvFormat } from "./values/CsvFormat.value.ts"
 import { ExtraCell } from "./values/ExtraCell.value.ts"
 import { Note } from "./values/Note.value.ts"
-import type { NoteKind } from "./values/NoteKind.value.ts"
 import { Row } from "./values/Row.value.ts"
 import { SheetChoiceReason } from "./values/SheetChoiceReason.value.ts"
 import { SheetSummary } from "./values/SheetSummary.value.ts"
@@ -160,15 +159,7 @@ const shownInList = 3
 /** `listUpTo` with the usual three named. */
 const listOf = (items: ReadonlyArray<string>): string => listUpTo(items, shownInList)
 
-/** The rows a note about a column, a sheet or the whole file names: none. */
-const noRows: ReadonlyArray<number> = []
-
-const note: {
-  (level: Note["level"], message: string, rows: ReadonlyArray<number>): (kind: NoteKind) => Note
-  (kind: NoteKind, level: Note["level"], message: string, rows: ReadonlyArray<number>): Note
-} = dual(4, (kind: NoteKind, level: Note["level"], message: string, rows: ReadonlyArray<number>): Note =>
-  Note.make({ kind, level, message, rows }, { disableChecks: true })
-)
+const note = (input: Parameters<typeof Note.make>[0]): Note => Note.make(input, { disableChecks: true })
 
 /** How much of a cell a message quotes before it cuts the text. */
 const quotedLength = 60
@@ -258,32 +249,32 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   })
   if (A.isReadonlyArrayNonEmpty(duplicates)) {
     notes.push(
-      note(
-        "duplicateHeader",
-        "warning",
-        `More than one column has the same name: ${listOf(duplicates)}. They are kept apart by column letter.`,
-        [headerRow.rowNumber]
-      )
+      note({
+        kind: "duplicateHeader",
+        level: "warning",
+        message: `More than one column has the same name: ${listOf(duplicates)}. They are kept apart by column letter.`,
+        rows: [headerRow.rowNumber]
+      })
     )
   }
   if (A.isReadonlyArrayNonEmpty(unnamed)) {
     notes.push(
-      note(
-        "emptyHeader",
-        "warning",
-        `${unnamed.length === 1 ? "Column" : "Columns"} ${listOf(unnamed)} ${unnamed.length === 1 ? "has" : "have"} no name in row ${headerRow.rowNumber}; ${unnamed.length === 1 ? "its cells are" : "their cells are"} kept under "Column ${unnamed[0]}".`,
-        [headerRow.rowNumber]
-      )
+      note({
+        kind: "emptyHeader",
+        level: "warning",
+        message: `${unnamed.length === 1 ? "Column" : "Columns"} ${listOf(unnamed)} ${unnamed.length === 1 ? "has" : "have"} no name in row ${headerRow.rowNumber}; ${unnamed.length === 1 ? "its cells are" : "their cells are"} kept under "Column ${unnamed[0]}".`,
+        rows: [headerRow.rowNumber]
+      })
     )
   }
   if (A.isReadonlyArrayNonEmpty(spaced)) {
     notes.push(
-      note(
-        "headerSpaces",
-        "info",
-        `${plural(spaced.length, "column name has", "column names have")} spaces at the start or end (${listOf(spaced)}); kept as found.`,
-        [headerRow.rowNumber]
-      )
+      note({
+        kind: "headerSpaces",
+        level: "info",
+        message: `${plural(spaced.length, "column name has", "column names have")} spaces at the start or end (${listOf(spaced)}); kept as found.`,
+        rows: [headerRow.rowNumber]
+      })
     )
   }
 
@@ -302,12 +293,12 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       )
     )
     notes.push(
-      note(
-        "rowsAboveHeader",
-        "info",
-        `${Rows(A.map(above, (row) => row.rowNumber))}, above the column names, ${above.length === 1 ? "was" : "were"} not read as data: ${listOf(texts)}.`,
-        A.map(above, (row) => row.rowNumber)
-      )
+      note({
+        kind: "rowsAboveHeader",
+        level: "info",
+        message: `${Rows(A.map(above, (row) => row.rowNumber))}, above the column names, ${above.length === 1 ? "was" : "were"} not read as data: ${listOf(texts)}.`,
+        rows: A.map(above, (row) => row.rowNumber)
+      })
     )
   }
 
@@ -431,12 +422,12 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
 
   if (A.isReadonlyArrayNonEmpty(blankInside)) {
     notes.push(
-      note(
-        "blankRows",
-        "info",
-        `Skipped ${plural(blankInside.length, "blank row", "blank rows")}: ${describeRows(blankInside)}.`,
-        blankInside
-      )
+      note({
+        kind: "blankRows",
+        level: "info",
+        message: `Skipped ${plural(blankInside.length, "blank row", "blank rows")}: ${describeRows(blankInside)}.`,
+        rows: blankInside
+      })
     )
   }
   if (O.isSome(secondTable)) {
@@ -446,133 +437,129 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       (row) => row.rowNumber
     )
     notes.push(
-      note(
-        "secondTable",
-        "warning",
-        `A second table starts at row ${t.first} (${t.names}). Rows ${t.first} to ${t.last} were not read; put that table on its own sheet to import it.`,
-        range
-      )
+      note({
+        kind: "secondTable",
+        level: "warning",
+        message: `A second table starts at row ${t.first} (${t.names}). Rows ${t.first} to ${t.last} were not read; put that table on its own sheet to import it.`,
+        rows: range
+      })
     )
   }
   if (A.isReadonlyArrayNonEmpty(totals)) {
     notes.push(
-      note(
-        "totalRow",
-        "warning",
-        `${Rows(totals)} ${totals.length === 1 ? "looks" : "look"} like a total. ${totals.length === 1 ? "It is" : "They are"} kept as ${totals.length === 1 ? "a row" : "rows"}: use ${totals.length === 1 ? "it" : "them"} to check the sums, not as items.`,
-        totals
-      )
+      note({
+        kind: "totalRow",
+        level: "warning",
+        message: `${Rows(totals)} ${totals.length === 1 ? "looks" : "look"} like a total. ${totals.length === 1 ? "It is" : "They are"} kept as ${totals.length === 1 ? "a row" : "rows"}: use ${totals.length === 1 ? "it" : "them"} to check the sums, not as items.`,
+        rows: totals
+      })
     )
   }
   if (A.isReadonlyArrayNonEmpty(short)) {
     notes.push(
-      note(
-        "shortRows",
-        "warning",
-        `${Rows(short)} ${short.length === 1 ? "has" : "have"} fewer cells than there are column names (${width}); the missing cells are read as empty.`,
-        short
-      )
+      note({
+        kind: "shortRows",
+        level: "warning",
+        message: `${Rows(short)} ${short.length === 1 ? "has" : "have"} fewer cells than there are column names (${width}); the missing cells are read as empty.`,
+        rows: short
+      })
     )
   }
   if (A.isReadonlyArrayNonEmpty(withExtra)) {
     notes.push(
-      note(
-        "extraCells",
-        "warning",
-        `${Rows(withExtra)} ${withExtra.length === 1 ? "has values" : "have values"} beyond the named columns; they are kept apart, not under any column.`,
-        withExtra
-      )
+      note({
+        kind: "extraCells",
+        level: "warning",
+        message: `${Rows(withExtra)} ${withExtra.length === 1 ? "has values" : "have values"} beyond the named columns; they are kept apart, not under any column.`,
+        rows: withExtra
+      })
     )
   }
   if (A.isReadonlyArrayNonEmpty(spacedCells)) {
     notes.push(
-      note(
-        "cellSpaces",
-        "info",
-        `${Rows(spacedCells)} ${spacedCells.length === 1 ? "has" : "have"} values with spaces at the start or end; kept as found.`,
-        spacedCells
-      )
+      note({
+        kind: "cellSpaces",
+        level: "info",
+        message: `${Rows(spacedCells)} ${spacedCells.length === 1 ? "has" : "have"} values with spaces at the start or end; kept as found.`,
+        rows: spacedCells
+      })
     )
   }
   if (formulaCount > 0) {
     notes.push(
-      note(
-        "formulas",
-        "info",
-        `${plural(formulaCount, "cell holds a formula", "cells hold formulas")} (${formulaColumns.length === 1 ? "column" : "columns"} ${listOf(A.sort(formulaColumns, Order.String))}); the result saved in the file was read.`,
-        noRows
-      )
+      note({
+        kind: "formulas",
+        level: "info",
+        message: `${plural(formulaCount, "cell holds a formula", "cells hold formulas")} (${formulaColumns.length === 1 ? "column" : "columns"} ${listOf(A.sort(formulaColumns, Order.String))}); the result saved in the file was read.`
+      })
     )
   }
   if (A.isReadonlyArrayNonEmpty(noResult)) {
     notes.push(
-      note(
-        "formulaWithoutResult",
-        "warning",
-        `${plural(noResult.length, "formula has", "formulas have")} no saved result (${listOf(noResult)}), so ${noResult.length === 1 ? "it reads" : "they read"} as empty. Open the file in Excel, save it, and choose it again.`,
-        noRows
-      )
+      note({
+        kind: "formulaWithoutResult",
+        level: "warning",
+        message: `${plural(noResult.length, "formula has", "formulas have")} no saved result (${listOf(noResult)}), so ${noResult.length === 1 ? "it reads" : "they read"} as empty. Open the file in Excel, save it, and choose it again.`
+      })
     )
   }
   if (A.isReadonlyArrayNonEmpty(errors)) {
     notes.push(
-      note(
-        "errorCells",
-        "warning",
-        `${plural(errors.length, "cell holds", "cells hold")} a spreadsheet error: ${listOf(errors)}.`,
-        errorRows
-      )
+      note({
+        kind: "errorCells",
+        level: "warning",
+        message: `${plural(errors.length, "cell holds", "cells hold")} a spreadsheet error: ${listOf(errors)}.`,
+        rows: errorRows
+      })
     )
   }
   if (A.isReadonlyArrayNonEmpty(dateColumns)) {
     notes.push(
-      note(
-        "dates",
-        "info",
-        `Dates in ${dateColumns.length === 1 ? "column" : "columns"} ${listOf(dateColumns)} were read from the date stored in the file, not from how it is displayed${Str.isEmpty(dateExample) ? "" : ` (${dateExample})`}, so day and month are not guessed.`,
-        noRows
-      )
+      note({
+        kind: "dates",
+        level: "info",
+        message: `Dates in ${dateColumns.length === 1 ? "column" : "columns"} ${listOf(dateColumns)} were read from the date stored in the file, not from how it is displayed${Str.isEmpty(dateExample) ? "" : ` (${dateExample})`}, so day and month are not guessed.`
+      })
     )
   }
   if (A.isReadonlyArrayNonEmpty(zeroCells)) {
     notes.push(
-      note(
-        "leadingZeros",
-        "warning",
-        `${plural(zeroCells.length, "number is", "numbers are")} displayed with leading zeros: ${listOf(zeroCells)}. For codes such as SKUs, use the displayed text.`,
-        zeroRows
-      )
+      note({
+        kind: "leadingZeros",
+        level: "warning",
+        message: `${plural(zeroCells.length, "number is", "numbers are")} displayed with leading zeros: ${listOf(zeroCells)}. For codes such as SKUs, use the displayed text.`,
+        rows: zeroRows
+      })
     )
   }
   if (A.isReadonlyArrayNonEmpty(longCells)) {
     notes.push(
-      note(
-        "longNumbers",
-        "warning",
-        `${plural(longCells.length, "number has", "numbers have")} more than 15 digits: ${listOf(longCells)}. Excel keeps only 15, so the last digits were lost before the file was saved. If ${longCells.length === 1 ? "it is a code" : "they are codes"}, format the column as Text in Excel and type ${longCells.length === 1 ? "it" : "them"} again.`,
-        longRows
-      )
+      note({
+        kind: "longNumbers",
+        level: "warning",
+        message: `${plural(longCells.length, "number has", "numbers have")} more than 15 digits: ${listOf(longCells)}. Excel keeps only 15, so the last digits were lost before the file was saved. If ${longCells.length === 1 ? "it is a code" : "they are codes"}, format the column as Text in Excel and type ${longCells.length === 1 ? "it" : "them"} again.`,
+        rows: longRows
+      })
     )
   }
   if (A.isReadonlyArrayNonEmpty(hiddenRows)) {
     notes.push(
-      note(
-        "hiddenRows",
-        "warning",
-        `${Rows(hiddenRows)} ${hiddenRows.length === 1 ? "is" : "are"} hidden in Excel and ${hiddenRows.length === 1 ? "was" : "were"} read like any other row. Check ${hiddenRows.length === 1 ? "it belongs" : "they belong"} in the import.`,
-        hiddenRows
-      )
+      note({
+        kind: "hiddenRows",
+        level: "warning",
+        message: `${Rows(hiddenRows)} ${hiddenRows.length === 1 ? "is" : "are"} hidden in Excel and ${hiddenRows.length === 1 ? "was" : "were"} read like any other row. Check ${hiddenRows.length === 1 ? "it belongs" : "they belong"} in the import.`,
+        rows: hiddenRows
+      })
     )
   }
   const hiddenColumns = A.filter(grid.hiddenColumns, (c) => c >= firstColumn && c <= lastColumn)
   if (A.isReadonlyArrayNonEmpty(hiddenColumns)) {
     notes.push(
-      note(
-        "hiddenColumns",
-        "warning",
-        `${hiddenColumns.length === 1 ? "Column" : "Columns"} ${listOf(A.map(hiddenColumns, columnLetter))} ${hiddenColumns.length === 1 ? "is" : "are"} hidden in Excel and ${hiddenColumns.length === 1 ? "was" : "were"} read like any other column.`,
-        noRows
-      )
+      note({
+        kind: "hiddenColumns",
+        level: "warning",
+        message: `${hiddenColumns.length === 1 ? "Column" : "Columns"} ${listOf(A.map(hiddenColumns, columnLetter))} ${hiddenColumns.length === 1 ? "is" : "are"} hidden in Excel and ${hiddenColumns.length === 1 ? "was" : "were"} read like any other column.`
+      })
     )
   }
   if (A.isReadonlyArrayNonEmpty(grid.merges)) {
@@ -585,12 +572,12 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     })
     const inData = A.some(grid.merges, (m) => m.lastRow > headerRow.rowNumber)
     notes.push(
-      note(
-        "mergedCells",
-        inData ? "warning" : "info",
-        `Merged cells: ${listOf(ranges)}. Nothing was filled in.`,
-        A.dedupe(A.flatMap(grid.merges, (m) => A.range(m.firstRow, m.lastRow)))
-      )
+      note({
+        kind: "mergedCells",
+        level: inData ? "warning" : "info",
+        message: `Merged cells: ${listOf(ranges)}. Nothing was filled in.`,
+        rows: A.dedupe(A.flatMap(grid.merges, (m) => A.range(m.firstRow, m.lastRow)))
+      })
     )
   }
   return { headerRowNumber: headerRow.rowNumber, columns, rows, notes } satisfies Layout
@@ -707,12 +694,11 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
       return `"${s.name}" (${how}, ${plural(s.rowCount, "row", "rows")})`
     })
     notes.push(
-      note(
-        "hiddenSheets",
-        "warning",
-        `${hidden.length === 1 ? "A hidden sheet holds" : "Hidden sheets hold"} data that was not read: ${listOf(names)}. Choose ${hidden.length === 1 ? "it" : "one"} if it holds what you meant to import.`,
-        noRows
-      )
+      note({
+        kind: "hiddenSheets",
+        level: "warning",
+        message: `${hidden.length === 1 ? "A hidden sheet holds" : "Hidden sheets hold"} data that was not read: ${listOf(names)}. Choose ${hidden.length === 1 ? "it" : "one"} if it holds what you meant to import.`
+      })
     )
   }
   return SpreadsheetTable.make(

@@ -290,7 +290,7 @@ const facetsOf = (items: ReadonlyArray<StoredItem>): ItemFacets => {
   const range = (read: (item: StoredItem) => number) => {
     const values = A.map(items, read)
     return A.isReadonlyArrayNonEmpty(values)
-      ? { min: O.some(Math.min(...values)), max: O.some(Math.max(...values)) }
+      ? { min: O.some(A.min(values, Order.Number)), max: O.some(A.max(values, Order.Number)) }
       : { min: O.none<number>(), max: O.none<number>() }
   }
   return {

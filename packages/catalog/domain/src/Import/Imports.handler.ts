@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -327,7 +328,9 @@ export const importsEndpoints = Effect.gen(function* () {
   const imports = yield* ImportStore
   const suggestionStore = yield* SuggestionStore
   // What asking for suggestions needs beyond the stores: resolved once, here, like the stores.
-  const asking = yield* Effect.context<SuggestionStore | Answerer | ModelAllowance | SecureRandom.SecureRandom>()
+  const asking = yield* Effect.context<SuggestionStore | Answerer | ModelAllowance | SecureRandom.SecureRandom>().pipe(
+    Effect.map(Context.pick(SuggestionStore, Answerer, ModelAllowance, SecureRandom.SecureRandom))
+  )
   const random = yield* SecureRandom.SecureRandom
   // How a row becomes items: the screen's own `itemsOfRow`, so both review the same items.
   const itemsOf = yield* ItemsOfRow

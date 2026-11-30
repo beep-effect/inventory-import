@@ -151,7 +151,16 @@ it.effect(
       basis: "Earlier suggestion"
     })
     const current = review({ ...noHistory, table, choices: [], decisions: {}, storedItems: [] })
-    const source = { table, review: current, suggestions: [earlier] }
+    const pendingColumn = Suggestion.cases.column.make({
+      id: SuggestionId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56"),
+      field: "reorderPoint",
+      column: 6,
+      heading: "Stock now",
+      by: suggestedByRule,
+      confidence: "low",
+      basis: "Earlier column suggestion"
+    })
+    const source = { table, review: current, suggestions: [earlier, pendingColumn] }
     const answer = yield* S.decodeEffect(SuggestAnswer)({
       names: [],
       categories: [
@@ -180,10 +189,18 @@ it.effect(
       ],
       rowsWithoutCategory: [{ rowNumber: 6, written: "Misc", name: "Brass Hook", description: "" }],
       categories: ["raw-materials", "components", "finished-goods", "packaging", "supplies"],
-      fieldsWithoutColumn: asked.fieldsWithoutColumn,
+      fieldsWithoutColumn: [
+        { field: "quantityOnHand", label: "Quantity on hand" },
+        { field: "isActive", label: "Active" },
+        { field: "lotTracked", label: "Lot tracked" },
+        { field: "tags", label: "Tags" },
+        { field: "firstReceivedOn", label: "First received" },
+        { field: "discontinuedOn", label: "Discontinued on" },
+        { field: "dimensions", label: "Dimensions" },
+        { field: "vendors", label: "Vendors" }
+      ],
       unusedHeadings: [{ heading: "Stock now", filled: 5, examples: ["10", "200", "40"] }]
     }
-    expect(wire.fieldsWithoutColumn).toContainEqual({ field: "quantityOnHand", label: "Quantity on hand" })
     const expected = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(wire)
     yield* new TestSchema.Asserts(S.fromJsonString(SuggestDigest)).encoding().succeedEffect(asked, expected)
   })

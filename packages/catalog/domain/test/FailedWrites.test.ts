@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
@@ -372,20 +373,23 @@ describe("a confirm or take-back that dies on our side", () => {
         const view = yield* stage(tableOf({ fileName: "twice.csv", lines: fiveLines })).pipe(as(marcus))
         const before = yield* failedLines
         yield* breaking({ commit: "before", line: true })
-        const exit = yield* imports
-          .commit({
-            params: { id: view.id },
-            payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
-          })
-          .pipe(as(marcus), Effect.exit)
+        const logged = MutableRef.make<ReadonlyArray<Logger.Options<unknown>>>([])
+        const logger = Logger.make((entry) => MutableRef.update(logged, (entries) => A.append(entries, entry)))
+        const exit = yield* Effect.gen(function* () {
+          const logging = yield* Layer.build(Logger.layer([logger]))
+          return yield* imports
+            .commit({
+              params: { id: view.id },
+              payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+            })
+            .pipe(as(marcus), Effect.provideContext(logging), Effect.exit)
+        }).pipe(Effect.scoped)
         expect(brokenOf(exit)).toEqual(O.some("the confirm's write failed"))
         expect((yield* failedLines).length).toBe(before.length)
-        // Not in silence: the line that could not be written is logged (at Warn, `Effect.ignoreCause`'s `log`), once.
-        const logged = yield* Effect.map(Effect.zip(TestConsole.logLines, TestConsole.errorLines), ([out, err]) =>
-          A.map(A.appendAll(out, err), (line) => Formatter.format(line))
+        const warnings = A.filter(MutableRef.get(logged), ({ message }) =>
+          Str.includes("The audit line of a failed write could not be written")(Formatter.format(message))
         )
-        const warned = A.filter(logged, Str.includes("The audit line of a failed write could not be written"))
-        expect(warned.length).toBe(1)
+        expect(A.map(warnings, ({ logLevel }) => logLevel)).toEqual(["Warn"])
       })
     )
   })

@@ -10,7 +10,9 @@ import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Data from "effect/Data"
 import { dual, identity } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -288,25 +290,25 @@ export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
   const cell = decodeVendors(text)
   if (O.isNone(cell)) return bad("Vendors cannot be read: the cell is cut off or is not a list of vendors.")
   if (cell.value.length > 3) return bad(`Vendors lists ${cell.value.length} vendors. An item has at most 3.`)
-  const read = A.map(cell.value, (vendor, index): Read<Vendor> => {
+  const read = Iterable.map(cell.value, (vendor, index): Result.Result<Vendor, string> => {
     const place = `Vendor ${index + 1}`
     const given = O.filter(O.map(vendor.vendor_name, Str.trim), Str.isNonEmpty)
-    if (O.isNone(given)) return bad(`${place} has no name.`)
+    if (O.isNone(given)) return Result.fail(`${place} has no name.`)
     const name = given.value
     const written = vendor.unit_cost
-    if (O.isNone(written)) return bad(`${place} (${named(name)}) has no unit cost.`)
+    if (O.isNone(written)) return Result.fail(`${place} (${named(name)}) has no unit cost.`)
     const cost = readUnitCost(`${written.value}`)
     if (O.isNone(cost)) {
-      return bad(
+      return Result.fail(
         `${place} (${named(name)}) has the unit cost ${named(`${written.value}`)}, not 0 or more with up to 4 decimals.`
       )
     }
     const lead = O.flatMap(vendor.lead_time_days, O.fromNullOr)
     const wrongLead = O.filter(lead, (days) => !Number.isInteger(days) || days < 0)
     if (O.isSome(wrongLead)) {
-      return bad(`${place} (${named(name)}) has the lead time ${wrongLead.value}, not a whole number of days.`)
+      return Result.fail(`${place} (${named(name)}) has the lead time ${wrongLead.value}, not a whole number of days.`)
     }
-    return ok(
+    return Result.succeed(
       Vendor.make(
         {
           vendorName: name,
@@ -319,9 +321,7 @@ export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
       )
     )
   })
-  const wrong = A.findFirst(read, Read.$match({ ok: () => O.none<string>(), bad: ({ message }) => O.some(message) }))
-  if (O.isSome(wrong)) return bad(wrong.value)
-  return ok(A.flatMap(read, Read.$match({ ok: ({ value }) => [value], bad: () => [] })))
+  return Result.match(Result.all(read), { onFailure: (message) => bad<ReadonlyArray<Vendor>>(message), onSuccess: ok })
 }
 
 /** The vendors cell again with only the vendor at `keep` preferred: one reading of a cell that marks several. */

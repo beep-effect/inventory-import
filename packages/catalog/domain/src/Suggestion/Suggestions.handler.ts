@@ -13,8 +13,8 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { Suggestion, storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
@@ -30,13 +30,21 @@ import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId } from "@inventory/kernel/Ids"
 
 import { Actor } from "../Actor/Actor.context.ts"
-import { Answerer, answeredByRules } from "../Answer/Answerer.port.ts"
+import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { AllowanceAnswer, taken } from "../Answer/values/AllowanceAnswer.value.ts"
 import { ModelQuestion } from "../Answer/values/ModelQuestion.value.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import type { SuggestSource } from "./Suggest.rules.ts"
-import { SuggestDigest, answerByRules, digest, guard, questions, suggestLines } from "./Suggest.rules.ts"
+import {
+  ProposedSuggestion,
+  SuggestDigest,
+  answerByRules,
+  digest,
+  guard,
+  questions,
+  suggestLines
+} from "./Suggest.rules.ts"
 import { SuggestionStore } from "./SuggestionStore.port.ts"
 import { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
@@ -69,16 +77,10 @@ const system = A.join(
   "\n"
 )
 
-const proposedSuggestion = S.Union([
-  S.Struct(Struct.omit(Suggestion.cases.name.fields, ["id"])),
-  S.Struct(Struct.omit(Suggestion.cases.category.fields, ["id"])),
-  S.Struct(Struct.omit(Suggestion.cases.column.fields, ["id"]))
-])
-
 /** What was worked out for one request, before anything is stored. */
 export class Proposed extends S.Opaque<Proposed, { readonly brand: unique symbol }>()(
   S.Struct({
-    suggestions: S.Array(proposedSuggestion),
+    suggestions: S.Array(ProposedSuggestion),
     answeredBy: AnsweredBy,
     lines: S.Array(S.String)
   }).annotate({ identifier: "Proposed", description: "Suggestions worked out before storage." })
@@ -86,11 +88,7 @@ export class Proposed extends S.Opaque<Proposed, { readonly brand: unique symbol
 /** Proposed suggestions on the wire. */
 export declare namespace Proposed {
   export interface Encoded {
-    readonly suggestions: ReadonlyArray<
-      | Omit<Suggestion.Name.Encoded, "id">
-      | Omit<Suggestion.Category.Encoded, "id">
-      | Omit<Suggestion.Column.Encoded, "id">
-    >
+    readonly suggestions: ReadonlyArray<ProposedSuggestion.Encoded>
     readonly answeredBy: AnsweredBy.Encoded
     readonly lines: ReadonlyArray<string>
   }
@@ -138,25 +136,13 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
       }),
       SuggestAnswer
     )
-    .pipe(
-      asAgent(suggester),
-      // The model's answer as an Option, so a rules' answer is none of it: the same answer, told by its case.
-      Effect.map((answered) => ({ value: O.some(answered.value), answeredBy: answered.answeredBy })),
-      answeredByRules(() => O.none<SuggestAnswer>())
-    )
-  // No model could answer (no key, busy, down, an answer that did not fit): the rules do, and the reason is said.
-  const model = O.liftPredicate(answer.answeredBy, AnsweredBy.guards.Model)
-  if (O.isNone(answer.value) || O.isNone(model)) {
-    const why = AnsweredBy.match(answer.answeredBy, {
-      Rules: (rules) => rules.reason,
-      Model: () => "No model answered."
-    })
-    return byRules(`${why} The rules answered instead.`)
-  }
-  const checked = guard({ source: input.source, answer: answer.value.value, by: suggestedByModel(model.value.model) })
+    .pipe(asAgent(suggester), Effect.result)
+  if (Result.isFailure(answer)) return byRules(`${answer.failure.reason} The rules answered instead.`)
+  const { value, answeredBy } = answer.success
+  const checked = guard({ source: input.source, answer: value, by: suggestedByModel(answeredBy.model) })
   return Proposed.make({
     suggestions: checked.suggestions,
-    answeredBy: answer.answeredBy,
+    answeredBy,
     lines: suggestLines({ made: checked.suggestions, refused: checked.refused.length, asked, by: "model" })
   })
 })

@@ -38,6 +38,7 @@ import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
+import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
 import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { ActivityId } from "@inventory/kernel/Ids"
@@ -53,79 +54,108 @@ class CreateItemsModel extends Domain.Model("CreateItemsModel", {
   sagas: [CreateItems]
 }) {}
 
-it.effect(
-  "writes each ready item once and marks the accepted import complete when the same run is requested twice",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const memory = InMemory.make({ manual: true })
-    const planStore = Layer.provideMerge(
-      CreateItemsModel.layer(Layer.merge(CreateItemsLive, ItemRowsLive)).pipe(Layer.provide(memory.layer)),
-      Layer.merge(ConfirmPlanStoreMemory, itemRowsMemory)
-    )
-    const model = yield* Layer.build(planStore).pipe(Effect.orDie)
-    const imports = Context.get(model, Import)
-    const items = Context.get(model, Item)
-    const sagas = Context.get(model, CreateItems)
-    const plans = Context.get(model, ConfirmPlanStore)
-    const importId = ImportId.make("00000000-0000-4000-8000-000000000018")
-    const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000019")
-    const organizationId = "org_prairie"
-    const by = "ana"
-    const key = `${organizationId}/${confirmId}`
-    const ref = Import.ref(importId)
-    const plan = confirmPlan({
-      draft: importId,
-      review: unstocked,
-      authors: {}
-    })
-    yield* plans.stage({
-      organizationId,
-      plan: StagedConfirmPlan.make({
-        commandId: confirmId,
-        seen: 0,
-        planAt: 0,
-        shown: "the plan",
-        digest: "the plan",
-        plan,
-        replacements: []
-      })
-    })
-    yield* imports
-      .import(
-        ref,
-        [
-          ImportStaged.Event.make({ organizationId, fileName: "confirm.csv", rows: 4, columns: "by heading", by }),
-          ImportConfirmed.Event.make({
-            change: 1,
-            plan: confirmId,
-            by,
-            created: 3,
-            updated: 0,
-            already: 0,
-            notImported: 1
-          })
-        ],
-        { commandId: "prepare-test" }
+for (const competing of [false, true]) {
+  it.effect(
+    competing
+      ? "counts a SKU another import stocked as already there and preserves that record on replay"
+      : "writes each ready item once and marks the accepted import complete when the same run is requested twice",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const memory = InMemory.make({ manual: true })
+      const planStore = Layer.provideMerge(
+        CreateItemsModel.layer(Layer.merge(CreateItemsLive, ItemRowsLive)).pipe(Layer.provide(memory.layer)),
+        Layer.merge(ConfirmPlanStoreMemory, itemRowsMemory)
       )
-      .pipe(Effect.orDie)
-    const input = { importId, organizationId, confirmId, by }
-    const first = yield* sagas.start(key, input)
-    const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
-    yield* Effect.repeat(tick, { times: 5 })
-    const result = yield* first.status
-    const replay = yield* sagas.start(key, input)
-    yield* memory.control.drain
-    const replayed = yield* replay.status
-    const finished = yield* imports.get(ref)
-    const crate = yield* items.get(Item.ref(`${organizationId}/AAA-0001`))
-    expect(replayed).toEqual(result)
-    expect(result).toMatchObject({ result: { created: 3, updated: 0, already: 0, notImported: 1 } })
-    expect(finished).toMatchObject({ confirmedAt: 1, writtenAt: 1 })
-    expect(crate).toMatchObject({ status: "Stored", organizationId })
-    const stored = yield* Ref.get(Context.get(model, ItemRowsMemory).ref)
-    expect(HashMap.size(stored.rows)).toBe(3)
-    expect(A.map(memory.control.commits, ({ aggregate }) => aggregate)).toEqual(["Item", "Item", "Item", "Import"])
-  }, Effect.scoped)
-)
+      const model = yield* Layer.build(planStore).pipe(Effect.orDie)
+      const imports = Context.get(model, Import)
+      const items = Context.get(model, Item)
+      const sagas = Context.get(model, CreateItems)
+      const plans = Context.get(model, ConfirmPlanStore)
+      const importId = ImportId.make("00000000-0000-4000-8000-000000000018")
+      const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000019")
+      const organizationId = "org_prairie"
+      const by = "ana"
+      const key = `${organizationId}/${confirmId}`
+      const ref = Import.ref(importId)
+      const plan = confirmPlan({
+        draft: importId,
+        review: unstocked,
+        authors: {}
+      })
+      yield* plans.stage({
+        organizationId,
+        plan: StagedConfirmPlan.make({
+          commandId: confirmId,
+          seen: 0,
+          planAt: 0,
+          shown: "the plan",
+          digest: "the plan",
+          plan,
+          replacements: []
+        })
+      })
+      yield* imports
+        .import(
+          ref,
+          [
+            ImportStaged.Event.make({ organizationId, fileName: "confirm.csv", rows: 4, columns: "by heading", by }),
+            ImportConfirmed.Event.make({
+              change: 1,
+              plan: confirmId,
+              by,
+              created: 3,
+              updated: 0,
+              already: 0,
+              notImported: 1
+            })
+          ],
+          { commandId: "prepare-test" }
+        )
+        .pipe(Effect.orDie)
+      const crateRef = Item.ref(`${organizationId}/AAA-0001`)
+      const stock = {
+        organizationId,
+        createdBy: "another editor",
+        importId: ImportId.make("00000000-0000-4000-8000-000000000020"),
+        confirm: "competing-confirm",
+        row: 2,
+        part: 0,
+        fields: '{"sku":"AAA-0001","name":"Original Crate"}',
+        version: "competing-version"
+      }
+      if (competing) {
+        yield* items
+          .import(crateRef, [ItemCreated.Event.make(stock)], { commandId: "stock-competing-crate" })
+          .pipe(Effect.orDie)
+      }
+      const before = yield* items.get(crateRef)
+      const input = { importId, organizationId, confirmId, by }
+      const first = yield* sagas.start(key, input)
+      const tick = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
+      yield* Effect.repeat(tick, { times: 5 })
+      const result = yield* first.status
+      const replay = yield* sagas.start(key, input)
+      yield* memory.control.drain
+      const replayed = yield* replay.status
+      const finished = yield* imports.get(ref)
+      const crate = yield* items.get(crateRef)
+      expect(replayed).toEqual(result)
+      expect(result).toMatchObject({
+        result: { created: competing ? 2 : 3, updated: 0, already: competing ? 1 : 0, notImported: 1 }
+      })
+      expect(finished).toMatchObject({ confirmedAt: 1, writtenAt: 1 })
+      expect(crate).toMatchObject({ status: "Stored", organizationId })
+      if (competing) {
+        expect(crate).toEqual(before)
+        expect(crate).toMatchObject({ fields: stock.fields, version: stock.version, createdBy: stock.createdBy })
+      }
+      const stored = yield* Ref.get(Context.get(model, ItemRowsMemory).ref)
+      expect(HashMap.size(stored.rows)).toBe(3)
+      expect(A.map(memory.control.commits, ({ aggregate }) => aggregate)).toEqual(
+        competing ? ["Item", "Item", "Import"] : ["Item", "Item", "Item", "Import"]
+      )
+    }, Effect.scoped)
+  )
+}
 
 layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confirm write", (it) => {
   it.effect(

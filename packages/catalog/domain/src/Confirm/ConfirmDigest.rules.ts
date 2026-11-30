@@ -23,34 +23,80 @@ import { Digest } from "../Import/values/Digest.value.ts"
 import { ReviewedRow, RowOutcome } from "../Review/Review.rules.ts"
 import { ConfirmReplacement } from "./values/ConfirmReplacement.value.ts"
 
-/** One reviewed row and its stored comparison, as captured for the digest. */
-export class ConfirmPictureRow extends S.Opaque<ConfirmPictureRow, { readonly brand: unique symbol }>()(
+const pictureStart = { row: RowId }
+const pictureIdentity = { sku: S.String, name: S.String }
+const pictureEnd = {
+  compared: S.OptionFromNullOr(S.Tuple([ConfirmReplacement, ItemFields])),
+  reasons: S.Array(S.String),
+  leftOutFor: S.OptionFromNullOr(RowId)
+}
+
+class ReadyPictureRow extends S.Opaque<ReadyPictureRow, { readonly brand: unique symbol }>()(
   S.Struct({
-    row: RowId,
-    outcome: RowOutcome,
-    sku: S.String,
-    name: S.String,
+    ...pictureStart,
+    outcome: S.tag("ready"),
+    ...pictureIdentity,
     update: S.Boolean,
-    item: S.OptionFromNullOr(ItemFields),
-    compared: S.OptionFromNullOr(S.Tuple([ConfirmReplacement, ItemFields])),
-    reasons: S.Array(S.String),
-    leftOutFor: S.OptionFromNullOr(RowId)
-  }).annotate({ identifier: "ConfirmPictureRow", description: "One reviewed row captured for the confirm digest" })
+    item: S.OptionFromNullOr(ItemFields).pipe(S.refine(O.isSome<ItemFields>)),
+    ...pictureEnd
+  }).annotate({ description: "A ready row and the item to write in the confirm digest." })
 ) {}
+
+const withoutItem = <Outcome extends Exclude<RowOutcome, "ready">>(outcome: Outcome) =>
+  S.Struct({
+    ...pictureStart,
+    outcome: S.tag(outcome),
+    ...pictureIdentity,
+    update: S.tag(false),
+    item: S.OptionFromNullOr(ItemFields).pipe(S.refine(O.isNone<ItemFields>)),
+    ...pictureEnd
+  })
+
+class DecisionPictureRow extends S.Opaque<DecisionPictureRow, { readonly brand: unique symbol }>()(
+  withoutItem("decision").annotate({ description: "A reviewed row with the decision outcome in the confirm digest." })
+) {}
+
+class CannotPictureRow extends S.Opaque<CannotPictureRow, { readonly brand: unique symbol }>()(
+  withoutItem("cannot").annotate({ description: "A reviewed row with the cannot outcome in the confirm digest." })
+) {}
+
+class OutPictureRow extends S.Opaque<OutPictureRow, { readonly brand: unique symbol }>()(
+  withoutItem("out").annotate({ description: "A reviewed row with the out outcome in the confirm digest." })
+) {}
+
+class AlreadyPictureRow extends S.Opaque<AlreadyPictureRow, { readonly brand: unique symbol }>()(
+  withoutItem("already").annotate({ description: "A reviewed row with the already outcome in the confirm digest." })
+) {}
+
+/** One reviewed row and its stored comparison, as captured for the digest. */
+export const ConfirmPictureRow = RowOutcome.mapMembers(() =>
+  Tuple.make(ReadyPictureRow, DecisionPictureRow, CannotPictureRow, OutPictureRow, AlreadyPictureRow)
+).pipe(
+  S.annotate({ identifier: "ConfirmPictureRow", description: "One reviewed row captured for the confirm digest." }),
+  S.toTaggedUnion("outcome")
+)
+/** A captured review row, by outcome. */
+export type ConfirmPictureRow = typeof ConfirmPictureRow.Type
 
 /** The reviewed row as encoded in the confirm digest's JSON. */
 export declare namespace ConfirmPictureRow {
-  export interface Encoded {
+  interface Row<Outcome extends RowOutcome.Encoded, Update extends boolean> {
     readonly row: RowId.Encoded
-    readonly outcome: RowOutcome.Encoded
+    readonly outcome: Outcome
     readonly sku: string
     readonly name: string
-    readonly update: boolean
+    readonly update: Update
     readonly item: ItemFields.Encoded | null
     readonly compared: readonly [ConfirmReplacement.Encoded, ItemFields.Encoded] | null
     readonly reasons: ReadonlyArray<string>
     readonly leftOutFor: RowId.Encoded | null
   }
+  export type Encoded =
+    | Row<"ready", boolean>
+    | Row<"decision", false>
+    | Row<"cannot", false>
+    | Row<"out", false>
+    | Row<"already", false>
 }
 
 type ConfirmPicture = ReadonlyArray<ConfirmPictureRow>
@@ -64,32 +110,34 @@ export const confirmPicture = (input: {
   readonly storedItems: ReadonlyArray<StoredItem>
 }): ConfirmPicture => {
   const stored = HashMap.fromIterable(A.map(input.storedItems, (item) => Tuple.make(skuKey(item), item)))
-  return A.map(input.rows, (row) =>
-    ConfirmPictureRow.make(
-      {
-        row: row.id,
-        outcome: row.outcome,
-        sku: row.values.sku,
-        name: row.values.name,
-        update: row.update,
-        item: row.item,
-        compared:
-          row.update || ReviewedRow.guards.already(row)
-            ? O.map(
-                O.flatMap(row.comparedSku, (key) => HashMap.get(stored, key)),
-                (item) =>
-                  Tuple.make(
-                    ConfirmReplacement.make({ row: row.id, itemId: item.id, revision: item.revision }),
-                    fieldsOf(item)
-                  )
-              )
-            : O.none(),
-        reasons: row.reasons,
-        leftOutFor: row.leftOutFor
-      },
-      { disableChecks: true }
-    )
-  )
+  return A.map(input.rows, (row): ConfirmPictureRow => {
+    const fields = {
+      row: row.id,
+      sku: row.values.sku,
+      name: row.values.name,
+      compared:
+        row.update || ReviewedRow.guards.already(row)
+          ? O.map(
+              O.flatMap(row.comparedSku, (key) => HashMap.get(stored, key)),
+              (item) =>
+                Tuple.make(
+                  ConfirmReplacement.make({ row: row.id, itemId: item.id, revision: item.revision }),
+                  fieldsOf(item)
+                )
+            )
+          : O.none(),
+      reasons: row.reasons,
+      leftOutFor: row.leftOutFor
+    }
+    const unchecked = { disableChecks: true }
+    return ReviewedRow.match(row, {
+      ready: ({ item, update }) => ReadyPictureRow.make({ ...fields, item, update }, unchecked),
+      decision: ({ item }) => DecisionPictureRow.make({ ...fields, item }, unchecked),
+      cannot: ({ item }) => CannotPictureRow.make({ ...fields, item }, unchecked),
+      out: ({ item }) => OutPictureRow.make({ ...fields, item }, unchecked),
+      already: ({ item }) => AlreadyPictureRow.make({ ...fields, item }, unchecked)
+    })
+  })
 }
 
 /**

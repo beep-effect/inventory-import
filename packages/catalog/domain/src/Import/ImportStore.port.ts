@@ -53,7 +53,7 @@ import type { Upload } from "./values/Upload.value.ts"
  * somebody's decision of a row that waited.
  */
 export class ComparedAt extends S.Opaque<ComparedAt, { readonly brand: unique symbol }>()(
-  S.Struct({ revision: S.Finite, saves: S.Finite }).annotate({
+  S.Struct({ revision: S.Natural, saves: S.Natural }).annotate({
     identifier: "ComparedAt",
     description: "The draft revision and save count a waited save was compared at."
   })

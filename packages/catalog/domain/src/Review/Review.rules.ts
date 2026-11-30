@@ -163,15 +163,42 @@ export const problemKinds = [
   { id: "duplicate", label: "Copy", tone: "decision" }
 ] as const
 /** The id of one kind of problem (`problemKinds`): what a row's problem is filed under on the screen and in the API. */
-export type ProblemKindId = (typeof problemKinds)[number]["id"]
+export const ProblemKindId = LiteralKit(A.map(problemKinds, (kind) => kind.id)).annotate({
+  identifier: "ProblemKindId",
+  description: "The kind under which a row problem or proposal is filed."
+})
+/** The decoded kind of a row problem or proposal. */
+export type ProblemKindId = typeof ProblemKindId.Type
+/** A problem kind on the wire. */
+export declare namespace ProblemKindId {
+  export type Encoded =
+    | "missing"
+    | "column"
+    | "stored"
+    | "sku"
+    | "name"
+    | "category"
+    | "uom"
+    | "cost"
+    | "number"
+    | "dimensions"
+    | "vendors"
+    | "boolean"
+    | "date"
+    | "discontinued"
+    | "tags"
+    | "spaces"
+    | "changed"
+    | "clash"
+    | "duplicate"
+}
 const isItemName = S.is(ItemFields.fields.name)
-const problemKindId = S.Literals(A.map(problemKinds, (kind) => kind.id))
 
 /** A change to one cell that a rule proposes, with who proposes it, how sure it is and the evidence. */
 export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol }>()(
   S.Struct({
     field: Field,
-    kind: problemKindId,
+    kind: ProblemKindId,
     to: S.String,
     by: SuggestionByKind,
     suggestionId: S.Option(S.String),
@@ -189,7 +216,7 @@ export declare namespace Proposal {
   export interface Encoded {
     readonly field: Field.Encoded
     /** The kind of problem this change settles. */
-    readonly kind: ProblemKindId
+    readonly kind: ProblemKindId.Encoded
     readonly to: string
     /** Who proposes it: a fixed rule, or a language model whose suggestion the guard checked and stored. */
     readonly by: SuggestionByKind.Encoded
@@ -228,7 +255,7 @@ export declare namespace Proposal {
 /** Why a row is not ready, in words for the person. */
 export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: problemKindId,
+    kind: ProblemKindId,
     tone: S.Literals(["blocker", "decision"]),
     field: S.Option(Field),
     message: S.String,
@@ -242,7 +269,7 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
 /** The Problem record on the wire. */
 export declare namespace Problem {
   export interface Encoded {
-    readonly kind: ProblemKindId
+    readonly kind: ProblemKindId.Encoded
     /** blocker: only a typed or chosen value settles it (Cannot import). decision: there is a proposal or a choice to take. */
     readonly tone: "blocker" | "decision"
     readonly field: O.Option<Field.Encoded>

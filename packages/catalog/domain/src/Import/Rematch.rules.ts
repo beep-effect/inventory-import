@@ -642,7 +642,7 @@ const readThrough: {
   A.reduce(laid, own, (decision, part) => O.some(applyPatch(decision, part.patch)))
 )
 
-const fieldNamed = (name: string): O.Option<Field> => A.findFirst(fields, (field) => field === name)
+const fieldNamed = O.liftPredicate(S.is(Field))
 
 // What a match takes from one group part by its columns alone: an accept or an undone fix of a field it moved, and a
 // Replace, a Keep-stored or a keep that rests on the SKU when it moved the SKU.

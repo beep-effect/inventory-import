@@ -53,11 +53,11 @@ import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
 import type { ItemsAsRead } from "../Import/values/ItemsAsRead.value.ts"
 import { StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
+import { FlagsText } from "../values/FlagsText.value.ts"
 import type { MemDecision, MemDraft } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
 import {
   ChoicesJson,
-  DecisionJson,
   MovesJson,
   TakenBackJson,
   inForce,
@@ -111,8 +111,7 @@ export const memoryDrafts = ({
     ): Effect.fn.Return<Decided, S.SchemaError> {
       const sets = yield* Effect.forEach(
         R.toEntries(delta.set),
-        ([rowId, decision]) =>
-          Effect.map(S.encodeEffect(DecisionJson)(decision), (json) => ({ rowId, json, decision })),
+        ([rowId, decision]) => Effect.map(S.encodeEffect(FlagsText)(decision), (json) => ({ rowId, json, decision })),
         { concurrency: 1 }
       )
       return yield* Ref.modify(ref, (state): readonly [Decided, CatalogState] => {
@@ -232,7 +231,7 @@ export const memoryDrafts = ({
             O.match(R.get(plan.rewrites, old.rowId), {
               onNone: () => Effect.succeed(old),
               onSome: (decision) =>
-                Effect.map(S.encodeEffect(DecisionJson)(decision), (encoded) => ({ ...old, json: encoded, decision }))
+                Effect.map(S.encodeEffect(FlagsText)(decision), (encoded) => ({ ...old, json: encoded, decision }))
             }),
           { concurrency: 1 }
         )

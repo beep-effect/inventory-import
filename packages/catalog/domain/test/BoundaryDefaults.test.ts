@@ -5,7 +5,9 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
@@ -207,13 +209,19 @@ it.effect(
     const arrays = { alternatives: [], labels: [], targets: [] }
     expect(Proposal.make(proposal)).toEqual({ ...proposal, ...arrays })
     expect(Problem.make(problem)).toEqual({ ...problem, ...options })
-    const proposalError = yield* S.decodeUnknownEffect(Proposal)(proposal).pipe(Effect.flip, Effect.orDie)
-    const problemError = yield* S.decodeUnknownEffect(Problem)(problem).pipe(Effect.flip, Effect.orDie)
-    expect(proposalError).toBeInstanceOf(S.SchemaError)
-    expect(problemError).toBeInstanceOf(S.SchemaError)
-    yield* new TestSchema.Asserts(Proposal)
-      .decoding()
-      .succeedEffect({ ...proposal, ...arrays }, Proposal.make(proposal))
-    yield* new TestSchema.Asserts(Problem).decoding().succeedEffect({ ...problem, ...options }, Problem.make(problem))
+    const proposalWire = { ...proposal, ...arrays }
+    const problemWire = { ...problem, ...options }
+    const proposals = new TestSchema.Asserts(Proposal).decoding()
+    const problems = new TestSchema.Asserts(Problem).decoding()
+    yield* proposals.succeedEffect(proposalWire, Proposal.make(proposal))
+    yield* problems.succeedEffect(problemWire, Problem.make(problem))
+    for (const key of ["alternatives", "labels", "targets"] as const) {
+      const read = yield* proposals.decodeUnknownEffect(Struct.omit(proposalWire, [key])).pipe(Effect.result)
+      expect(Result.isFailure(read), `Proposal requires ${key} on the wire`).toBe(true)
+    }
+    for (const key of ["choices", "note", "proposal", "rivals"] as const) {
+      const read = yield* problems.decodeUnknownEffect(Struct.omit(problemWire, [key])).pipe(Effect.result)
+      expect(Result.isFailure(read), `Problem requires ${key} on the wire`).toBe(true)
+    }
   })
 )

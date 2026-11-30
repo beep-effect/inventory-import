@@ -200,7 +200,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
   )
 
   it.effect(
-    "only the uploader can change or discard the pending upload",
+    "only the uploader can change, discard or finish the pending upload",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | FileProblem
@@ -208,7 +208,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
       | UploadNotFound
       | ImportNotFound
       | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem>,
-      Effect.Services<typeof importsEndpoints>
+      Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
     > {
       const imports = yield* importsEndpoints
       const start = yield* imports
@@ -240,6 +240,15 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
       yield* imports
         .putChunk({ ...request, payload: originalPiece })
         .pipe(as(marcus), Effect.flatMap(Effect.fromResult))
+      const ref = yield* CatalogMemoryRef
+      const before = yield* Ref.get(ref)
+      for (const member of [dana, elena]) {
+        const refused = yield* imports.finishUpload(request).pipe(as(member), Effect.result)
+        expect(Result.isFailure(refused) && S.is(UploadNotFound)(refused.failure)).toBe(true)
+        const state = yield* Ref.get(ref)
+        expect(state.drafts).toEqual(before.drafts)
+        expect(state.activity).toEqual(before.activity)
+      }
       yield* imports.finishUpload(request).pipe(as(marcus), Effect.flatMap(Effect.fromResult))
       expect((yield* imports.table(request).pipe(as(marcus))).rows).toEqual(originalRows)
     })

@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
@@ -165,7 +166,9 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
 
 /** What the assistant group's one endpoint does. Any member may ask, because it changes only their own view. */
 export const assistantEndpoints = Effect.gen(function* () {
-  const ports = yield* Effect.context<Answerer | ModelAllowance | AssistantLog | SecureRandom.SecureRandom>()
+  const ports = yield* Effect.context<Answerer | ModelAllowance | AssistantLog | SecureRandom.SecureRandom>().pipe(
+    Effect.map(Context.pick(Answerer, ModelAllowance, AssistantLog, SecureRandom.SecureRandom))
+  )
   const view = Effect.fn("assistant.view")(function* ({
     payload
   }: {
