@@ -32,6 +32,27 @@ export declare namespace CheckFailed {
 }
 
 /**
+ * A rule stopped before it could judge anything, and said why: its sentence is already printed; this only makes the
+ * process exit with 2 (`mutants patches` when an unchanged copy does not pass, as the script it replaces did).
+ *
+ * @category errors
+ */
+export class CheckStopped extends S.TaggedError<CheckStopped, { readonly brand: unique symbol }>($I`CheckStopped`)(
+  "CheckStopped",
+  {},
+  $I.annote("CheckStopped", { description: "A rule could not judge and printed why: exit with 2" })
+) {
+  override readonly [Runtime.errorExitCode] = 2
+}
+
+/** The encoded value of `CheckStopped`, written out. */
+export declare namespace CheckStopped {
+  export interface Encoded {
+    readonly _tag: "CheckStopped"
+  }
+}
+
+/**
  * The command could not do its work: a file it needs cannot be read or does not decode, or a tool it runs is not
  * installed. `message` is the whole sentence for the person, naming the path.
  *

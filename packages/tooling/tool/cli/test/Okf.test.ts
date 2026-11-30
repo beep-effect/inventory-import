@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { okf, okfSentence } from "../src/commands/Docs/Okf.check.ts"
 import { inTree, printed } from "./support/tree.ts"
@@ -26,8 +27,9 @@ const bundle: {
 const good = "W1: a warning\nFiles scanned: 1\nBundle is OKF v0.2 conformant\n"
 
 describe("docs check", () => {
-  it.effect("prints each bundle's warnings and its one line when all three conform", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "prints each bundle's warnings and its one line when all three conform",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           [validatorPath]: validator,
@@ -49,8 +51,9 @@ describe("docs check", () => {
     })
   )
 
-  it.effect("stops at the first bundle the validator refuses, with its report", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stops at the first bundle the validator refuses, with its report",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           [validatorPath]: validator,
@@ -68,8 +71,9 @@ describe("docs check", () => {
     })
   )
 
-  it.effect("refuses a validator that says conformant after scanning nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a validator that says conformant after scanning nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { [validatorPath]: validator, ...bundle("docs", "Files scanned: 0\nBundle is OKF v0.2 conformant\n", {}) },
         Effect.map(okf(false), render(okfSentence))
@@ -80,8 +84,9 @@ describe("docs check", () => {
     })
   )
 
-  it.effect("refuses a bundle with no markdown, and a repository without the validator", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a bundle with no markdown, and a repository without the validator",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const empty = yield* inTree(
         { [validatorPath]: validator, "docs/a.txt": "" },
         Effect.map(okf(false), render(okfSentence))
@@ -98,54 +103,53 @@ describe("docs check", () => {
   // folder's own, named in its README: one named there is not warned about, one not named there is refused.
   it.effect(
     "takes a goal's and an exploration's status from the folder's README, and refuses one it does not name",
-    () =>
-      Effect.gen(function* () {
-        const warned = (file: string, status: string) =>
-          `\u001b[0;33mW: ${file} — unknown status value '${status}' (expected: draft|stable|deprecated)\u001b[0m\n`
-        const scanned = (files: number) => `Files scanned: ${files}\nBundle is OKF v0.2 conformant\n`
-        const goals = (answer: string) => ({
-          [validatorPath]: validator,
-          ...bundle("docs", `${warned("a.md", "done")}${scanned(1)}`, {}),
-          ...bundle("explorations", scanned(1), {}),
-          ...bundle("goals", `${answer}${scanned(2)}`, {}),
-          "goals/README.md":
-            "- `SPEC.md`: frontmatter `type: Goal`, `status` (`active`, `done` or\n  `dropped`) and `from`.\n"
-        })
-        const own = yield* inTree(
-          goals(`${warned("x/SPEC.md", "done")}W7: x/SPEC.md — content is STALE\n${warned("y/SPEC.md", "active")}`),
-          Effect.map(okf(false), render(okfSentence))
-        )
-        expect(own.failed).toBe(false)
-        // docs/ has no statuses of its own: the validator's warning stays there.
-        expect(printed(own)).toEqual([
-          expect.stringContaining("W: a.md — unknown status value 'done'"),
-          "out: docs:check OK  all 1 markdown files in docs/ conform to OKF v0.2 (--verbose for the full report)",
-          "out: docs:check OK  all 1 markdown files in explorations/ conform to OKF v0.2 (--verbose for the full report)",
-          "out: W7: x/SPEC.md — content is STALE",
-          "out: docs:check OK  all 2 markdown files in goals/ conform to OKF v0.2 (--verbose for the full report)"
-        ])
-        const other = yield* inTree(
-          goals(`${warned("x/SPEC.md", "done")}${warned("y/SPEC.md", "finished")}`),
-          Effect.map(okf(false), render(okfSentence))
-        )
-        expect(other.failed).toBe(true)
-        expect(A.last(printed(other))).toEqual(
-          O.some(
-            "err: docs:check FAIL  goals/y/SPEC.md has the status 'finished', which goals/README.md does not name: it is one of active, done, dropped."
-          )
-        )
-        // A README that names no status leaves nothing to hold a status to.
-        const unnamed = yield* inTree(
-          { ...goals(warned("x/SPEC.md", "done")), "goals/README.md": "# Goals\n" },
-          Effect.map(okf(false), render(okfSentence))
-        )
-        expect(A.last(printed(unnamed))).toEqual(
-          O.some(
-            expect.stringMatching(
-              /^err: docs:check FAIL {2}goals\/README\.md does not say which statuses a file here may have/
-            )
-          )
-        )
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const warned = (file: string, status: string) =>
+        `\u001b[0;33mW: ${file} — unknown status value '${status}' (expected: draft|stable|deprecated)\u001b[0m\n`
+      const scanned = (files: number) => `Files scanned: ${files}\nBundle is OKF v0.2 conformant\n`
+      const goals = (answer: string) => ({
+        [validatorPath]: validator,
+        ...bundle("docs", `${warned("a.md", "done")}${scanned(1)}`, {}),
+        ...bundle("explorations", scanned(1), {}),
+        ...bundle("goals", `${answer}${scanned(2)}`, {}),
+        "goals/README.md":
+          "- `SPEC.md`: frontmatter `type: Goal`, `status` (`active`, `done` or\n  `dropped`) and `from`.\n"
       })
+      const own = yield* inTree(
+        goals(`${warned("x/SPEC.md", "done")}W7: x/SPEC.md — content is STALE\n${warned("y/SPEC.md", "active")}`),
+        Effect.map(okf(false), render(okfSentence))
+      )
+      expect(own.failed).toBe(false)
+      // docs/ has no statuses of its own: the validator's warning stays there.
+      expect(printed(own)).toEqual([
+        expect.stringContaining("W: a.md — unknown status value 'done'"),
+        "out: docs:check OK  all 1 markdown files in docs/ conform to OKF v0.2 (--verbose for the full report)",
+        "out: docs:check OK  all 1 markdown files in explorations/ conform to OKF v0.2 (--verbose for the full report)",
+        "out: W7: x/SPEC.md — content is STALE",
+        "out: docs:check OK  all 2 markdown files in goals/ conform to OKF v0.2 (--verbose for the full report)"
+      ])
+      const other = yield* inTree(
+        goals(`${warned("x/SPEC.md", "done")}${warned("y/SPEC.md", "finished")}`),
+        Effect.map(okf(false), render(okfSentence))
+      )
+      expect(other.failed).toBe(true)
+      expect(A.last(printed(other))).toEqual(
+        O.some(
+          "err: docs:check FAIL  goals/y/SPEC.md has the status 'finished', which goals/README.md does not name: it is one of active, done, dropped."
+        )
+      )
+      // A README that names no status leaves nothing to hold a status to.
+      const unnamed = yield* inTree(
+        { ...goals(warned("x/SPEC.md", "done")), "goals/README.md": "# Goals\n" },
+        Effect.map(okf(false), render(okfSentence))
+      )
+      expect(A.last(printed(unnamed))).toEqual(
+        O.some(
+          expect.stringMatching(
+            /^err: docs:check FAIL {2}goals\/README\.md does not say which statuses a file here may have/
+          )
+        )
+      )
+    })
   )
 })

@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { ontologyTerms, ontologyTermsSentence } from "../src/commands/Laws/OntologyTerms.check.ts"
@@ -103,15 +104,17 @@ const thread: Tree = {
 }
 
 describe("laws ontology-terms", () => {
-  it.effect("passes the thread as it stands", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes the thread as it stands",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree(thread, inRepository)
       expect(lines).toStrictEqual([clean])
     })
   )
 
-  it.effect("says that git could not list the files, and checks none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says that git could not list the files, and checks none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* inTree(thread, ontologyTerms())
       const lines = printed(render(ontologyTermsSentence)(found))
       expect(lines).toHaveLength(2)
@@ -119,16 +122,18 @@ describe("laws ontology-terms", () => {
     })
   )
 
-  it.effect("stops at an enrolment list it cannot read: with no list, rule 1 would pass every record", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stops at an enrolment list it cannot read: with no list, rule 1 would pass every record",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree({ ...thread, "packages/ontology/enrolment.json": '[{ "file": 1 }]' }, inRepository)
       expect(lines).toHaveLength(2)
       expect(lines[1]).toContain("packages/ontology/enrolment.json:1  the enrolment list could not be read")
     })
   )
 
-  it.effect("refuses a file the parser reads with errors, once, where it stopped", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a file the parser reads with errors, once, where it stopped",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree({ ...thread, "packages/kernel/src/Broken.ts": "export const x = (\n" }, inRepository)
       expect(A.filter(lines, Str.includes("packages/kernel/src/Broken.ts:"))).toHaveLength(1)
       expect(A.some(lines, Str.includes("could not be parsed"))).toBe(true)
@@ -137,8 +142,9 @@ describe("laws ontology-terms", () => {
 })
 
 describe("rule 1, an enrolled export carries a mark", () => {
-  it.effect("refuses an enrolled record with no helper call, and one whose file is gone", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an enrolled record with no helper call, and one whose file is gone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const bare = `import * as S from "effect/Schema"\n\nexport const Role = S.Literals(["viewer"])\n`
       const found = yield* refusals({
         ...thread,
@@ -156,8 +162,9 @@ describe("rule 1, an enrolled export carries a mark", () => {
     })
   )
 
-  it.effect("refuses an enrolled name the file does not declare, though the file has marks", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an enrolled name the file does not declare, though the file has marks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* refusals({
         ...thread,
         "packages/ontology/enrolment.json": enrolment([
@@ -168,8 +175,9 @@ describe("rule 1, an enrolled export carries a mark", () => {
     })
   )
 
-  it.effect("exempts a collection, and takes a class and a scheme with the helper in their annotations", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "exempts a collection, and takes a class and a scheme with the helper in their annotations",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const forms = `${helpers}import * as S from "effect/Schema"
 import * as Model from "effect/unstable/schema/Model"
 const idMark = aboutClass("inv:AuditEntry")
@@ -197,8 +205,9 @@ export const AuditTrail = S.Array(Activity)
     })
   )
 
-  it.effect("takes a schema enrolled as standing for no term with noTerm in its annotations, and refuses it bare", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "takes a schema enrolled as standing for no term with noTerm in its annotations, and refuses it bare",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const words = (annotations: string) => `${helpers}import * as S from "effect/Schema"
 export const Words = S.Struct({ organizationName: S.String, role: S.String })${annotations}
 `
@@ -226,8 +235,9 @@ export const Words = S.Struct({ organizationName: S.String, role: S.String })${a
     })
   )
 
-  it.effect("takes no function of a helper's name from another module for the helper", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "takes no function of a helper's name from another module for the helper",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* refusals({
         ...thread,
         "packages/access/domain/src/log.ts": "export const noTerm = (reason: string) => reason\n",
@@ -252,23 +262,23 @@ export const Draft = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv:
 `
   it.effect(
     "refuses a helper call in a source record that is not enrolled, and in a constant no enrolled record reads",
-    () =>
-      Effect.gen(function* () {
-        const found = yield* refusals({
-          ...thread,
-          "packages/kernel/src/Draft.schema.ts": unenrolled,
-          "packages/kernel/src/Member.schema.ts": `${member}const unread = aboutProperty("inv:membershipIn")\nexport const other = unread\n`
-        })
-        expect(found).toStrictEqual([
-          "packages/kernel/src/Draft.schema.ts:3 rule 1b",
-          "packages/kernel/src/Draft.schema.ts:4 rule 1b",
-          "packages/kernel/src/Member.schema.ts:18 rule 1b"
-        ])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const found = yield* refusals({
+        ...thread,
+        "packages/kernel/src/Draft.schema.ts": unenrolled,
+        "packages/kernel/src/Member.schema.ts": `${member}const unread = aboutProperty("inv:membershipIn")\nexport const other = unread\n`
       })
+      expect(found).toStrictEqual([
+        "packages/kernel/src/Draft.schema.ts:3 rule 1b",
+        "packages/kernel/src/Draft.schema.ts:4 rule 1b",
+        "packages/kernel/src/Member.schema.ts:18 rule 1b"
+      ])
+    })
   )
 
-  it.effect("does not read a test: a mark built there reaches no generated file", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "does not read a test: a mark built there reaches no generated file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree({ ...thread, "packages/kernel/test/Draft.test.ts": unenrolled }, inRepository)
       expect(lines).toStrictEqual([clean])
     })
@@ -299,21 +309,21 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(${call})) }).pi
   ]
   it.effect(
     "refuses a name, a template, a sum, a spread, a computed key, a second argument and a helper handed on",
-    () =>
-      Effect.gen(function* () {
-        const found = yield* Effect.forEach(
-          refused,
-          (call) => refusals({ ...thread, "packages/kernel/src/Member.schema.ts": marked(call) }),
-          { concurrency: 4 }
-        )
-        expect(A.map(found, (lines) => A.filter(lines, Str.endsWith("rule 3")))).toStrictEqual(
-          A.map(refused, () => ["packages/kernel/src/Member.schema.ts:4 rule 3"])
-        )
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const found = yield* Effect.forEach(
+        refused,
+        (call) => refusals({ ...thread, "packages/kernel/src/Member.schema.ts": marked(call) }),
+        { concurrency: 4 }
+      )
+      expect(A.map(found, (lines) => A.filter(lines, Str.endsWith("rule 3")))).toStrictEqual(
+        A.map(refused, () => ["packages/kernel/src/Member.schema.ts:4 rule 3"])
+      )
+    })
   )
 
-  it.effect("refuses a helper called under another name or through a namespace", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a helper called under another name or through a namespace",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const renamed = `import { aboutClass as mark } from "@inventory/kernel/TermsPointer"
 import * as T from "@inventory/kernel/TermsPointer"
 import * as S from "effect/Schema"
@@ -328,8 +338,9 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(mark(key))) }).
     })
   )
 
-  it.effect("refuses a helper taken out of its namespace, read by a quoted name, or handed on under another", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a helper taken out of its namespace, read by a quoted name, or handed on under another",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const taken = (line: string) => `import * as T from "@inventory/kernel/TermsPointer"
 import { aboutClass } from "@inventory/kernel/TermsPointer"
 import * as S from "effect/Schema"
@@ -355,8 +366,9 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
     })
   )
 
-  it.effect("refuses a second maker of helpers, and lets the kernel's own module make the five", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a second maker of helpers, and lets the kernel's own module make the five",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const maker =
         'import { pointerFor } from "@beep/vocabulary/Pointer"\nexport const aboutClass = pointerFor<never>()\n'
       const found = yield* refusals({
@@ -368,8 +380,9 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
     })
   )
 
-  it.effect("passes a hoisted mark given its type by the helper's own", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes a hoisted mark given its type by the helper's own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const typed = `${helpers}import * as S from "effect/Schema"
 const idMark: ReturnType<typeof aboutClass> = aboutClass("inv:Member")
 export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(idMark)) }).pipe(S.annotate(aboutClass("inv:Member")))
@@ -379,8 +392,9 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(idMark)) }).pip
     })
   )
 
-  it.effect("passes the thread's own forms, and a test's computed mark", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes the thread's own forms, and a test's computed mark",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree(
         { ...thread, "packages/kernel/test/Copy.test.ts": marked("aboutClass(key)") },
         inRepository
@@ -391,8 +405,9 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(idMark)) }).pip
 })
 
 describe("rule 4, a construct the vocabulary never states", () => {
-  it.effect("refuses its name as a CURIE and as a full IRI, in a comment, a string and an .mjs file", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses its name as a CURIE and as a full IRI, in a comment, a string and an .mjs file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* refusals({
         ...thread,
         "packages/kernel/src/A.ts":
@@ -412,8 +427,9 @@ describe("rule 4, a construct the vocabulary never states", () => {
     })
   )
 
-  it.effect("reads code only, and lets a longer name and the law's own files through", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads code only, and lets a longer name and the law's own files through",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree(
         {
           ...thread,
@@ -430,8 +446,9 @@ describe("rule 4, a construct the vocabulary never states", () => {
 })
 
 describe("rule 5, the base IRI is written once", () => {
-  it.effect("refuses the literal in any code file but the vocabulary module", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses the literal in any code file but the vocabulary module",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* refusals({
         ...thread,
         "packages/ontology/test/Questions.test.ts":
@@ -442,8 +459,9 @@ describe("rule 5, the base IRI is written once", () => {
     })
   )
 
-  it.effect("refuses a vocabulary module whose base is not the one this rule searches for", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a vocabulary module whose base is not the one this rule searches for",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* refusals({
         ...thread,
         "packages/kernel/src/Terms.vocab.ts":
@@ -464,8 +482,9 @@ describe("rule 6, a mark's key written by hand", () => {
   const byHand = (annotation: string) => `import * as S from "effect/Schema"
 ${annotation}
 `
-  it.effect("planted: an enrolled record pointed at its class by hand, the name spelt right", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "planted: an enrolled record pointed at its class by hand, the name spelt right",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* refusals({
         ...thread,
         "packages/kernel/src/Member.schema.ts": `${helpers}import * as S from "effect/Schema"
@@ -480,32 +499,32 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
 
   it.effect(
     "refuses each key in an annotation, in a class's annotations, and a hoisted object with a mark's shape",
-    () =>
-      Effect.gen(function* () {
-        const cases = [
-          "export const a = S.String.annotate({ term: name })",
-          'export const a = S.String.pipe(S.annotateKey({ description: "x", noTerm: reason }))',
-          "export const a = S.String.pipe(S.annotateKey({ path: steps }))",
-          'export const a = $I.annoteSchema("A", { "term": "inv:Member" })',
-          'export class A extends S.Class<A>("A")({ id: S.String }, { term: "inv:Member" }) {}',
-          'const hoisted = { term: "inv:Member" }',
-          'const hoisted = { noTerm: { reason: "screen" } }',
-          'const hoisted = { path: [{ property: "inv:grantsRole" }] }',
-          'export const a = S.String.annotate({ ["term"]: "inv:Member" })',
-          "export const a = S.String.annotate({ [`noTerm`]: reason })",
-          'export const a = S.String.annotate({ description: "x", ...{ term: name } })'
-        ]
-        const found = yield* Effect.forEach(
-          cases,
-          (text) => refusals({ ...thread, "packages/access/test/Hand.test.ts": byHand(text) }),
-          { concurrency: 4 }
-        )
-        expect(found).toStrictEqual(A.map(cases, () => ["packages/access/test/Hand.test.ts:2 rule 6"]))
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const cases = [
+        "export const a = S.String.annotate({ term: name })",
+        'export const a = S.String.pipe(S.annotateKey({ description: "x", noTerm: reason }))',
+        "export const a = S.String.pipe(S.annotateKey({ path: steps }))",
+        'export const a = $I.annoteSchema("A", { "term": "inv:Member" })',
+        'export class A extends S.Class<A>("A")({ id: S.String }, { term: "inv:Member" }) {}',
+        'const hoisted = { term: "inv:Member" }',
+        'const hoisted = { noTerm: { reason: "screen" } }',
+        'const hoisted = { path: [{ property: "inv:grantsRole" }] }',
+        'export const a = S.String.annotate({ ["term"]: "inv:Member" })',
+        "export const a = S.String.annotate({ [`noTerm`]: reason })",
+        'export const a = S.String.annotate({ description: "x", ...{ term: name } })'
+      ]
+      const found = yield* Effect.forEach(
+        cases,
+        (text) => refusals({ ...thread, "packages/access/test/Hand.test.ts": byHand(text) }),
+        { concurrency: 4 }
+      )
+      expect(found).toStrictEqual(A.map(cases, () => ["packages/access/test/Hand.test.ts:2 rule 6"]))
+    })
   )
 
-  it.effect("refuses a mark built in a constant and named or spread in an annotation, whatever its value", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a mark built in a constant and named or spread in an annotation, whatever its value",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const cases = [
         'const hand = { term: name }\nexport const a = S.String.annotate({ description: "x", ...hand })',
         "const hand = { noTerm: why }\nexport const a = S.String.pipe(S.annotateKey(hand))",
@@ -523,8 +542,9 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
     })
   )
 
-  it.effect("refuses the object in brackets, under satisfies, in a function, and a key read from a constant", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses the object in brackets, under satisfies, in a function, and a key read from a constant",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const cases = [
         "export const a = S.String.annotate(({ term: name }))",
         "const hand = { term: name } satisfies { readonly term: unknown }\nexport const a = S.String.annotate(hand)",
@@ -543,8 +563,9 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
     })
   )
 
-  it.effect("exempts a vendored package only: a vendor.json above the packages exempts none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "exempts a vendored package only: a vendor.json above the packages exempts none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* refusals({
         ...thread,
         "packages/vendor.json": "{}",
@@ -554,8 +575,9 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
     })
   )
 
-  it.effect("passes data handed to a curried function under the three names", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes data handed to a curried function under the three names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree(
         {
           ...thread,
@@ -568,8 +590,9 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
     })
   )
 
-  it.effect("holds the helpers' package to it outside the module that returns a mark and its tests", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds the helpers' package to it outside the module that returns a mark and its tests",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const hand = byHand('export const a = S.String.annotate({ term: "inv:Member" })')
       const found = yield* refusals({
         ...thread,
@@ -582,27 +605,26 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
 
   it.effect(
     "passes a table keyed by the three names, a field named path, the helpers' package and the vendored kit",
-    () =>
-      Effect.gen(function* () {
-        const lines = yield* inTree(
-          {
-            ...thread,
-            "packages/ontology/src/Rules.ts": byHand(
-              'export const rule = { term: "P5", path: "P7", noTerm: "P9" }\nexport class E extends S.TaggedError<E>("E")("E", { path: S.String, term: S.String }) {}'
-            ),
-            "packages/foundation/modeling/vocabulary/test/Pointer.test.ts": byHand(
-              'export const a = S.String.annotate({ noTerm: { reason: "screen", slice: "party" } })'
-            ),
-            "packages/foundation/modeling/identity/package.json": json({ name: "@beep/identity" }),
-            "packages/foundation/modeling/identity/vendor.json": "{}",
-            "packages/foundation/modeling/identity/test/Key.test.ts": byHand(
-              'export const a = $I.annoteSchema("A", { term: "skos:altLabel" })'
-            )
-          },
-          inRepository
-        )
-        expect(lines).toStrictEqual([clean])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const lines = yield* inTree(
+        {
+          ...thread,
+          "packages/ontology/src/Rules.ts": byHand(
+            'export const rule = { term: "P5", path: "P7", noTerm: "P9" }\nexport class E extends S.TaggedError<E>("E")("E", { path: S.String, term: S.String }) {}'
+          ),
+          "packages/foundation/modeling/vocabulary/test/Pointer.test.ts": byHand(
+            'export const a = S.String.annotate({ noTerm: { reason: "screen", slice: "party" } })'
+          ),
+          "packages/foundation/modeling/identity/package.json": json({ name: "@beep/identity" }),
+          "packages/foundation/modeling/identity/vendor.json": "{}",
+          "packages/foundation/modeling/identity/test/Key.test.ts": byHand(
+            'export const a = $I.annoteSchema("A", { term: "skos:altLabel" })'
+          )
+        },
+        inRepository
+      )
+      expect(lines).toStrictEqual([clean])
+    })
   )
 })
 
@@ -611,15 +633,17 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
   const leak = (line: string, more: Tree = {}) => refusals({ ...thread, [web]: `${line}\n`, ...more })
   const relative = "../../../../packages/kernel/src/Terms.vocab.ts"
 
-  it.effect("a second negative: a web source that imports the value by a relative path", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a second negative: a web source that imports the value by a relative path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* leak(`import { vocabulary } from "${relative}"`)
       expect(found).toStrictEqual([`${web}:1 rule 7`])
     })
   )
 
-  it.effect("passes the same line as a type import, and a type re-export", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes the same line as a type import, and a type re-export",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const typed = yield* leak(`import type { vocabulary } from "${relative}"`)
       const reexported = yield* leak(
         `export type { Inv } from "${relative}"\nexport type * from "@inventory/kernel/Terms"`
@@ -628,8 +652,9 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
     })
   )
 
-  it.effect("refuses every other way to the file: an entry, an alias of each kind, a re-export, a dynamic import", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses every other way to the file: an entry, an alias of each kind, a re-export, a dynamic import",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const ways: ReadonlyArray<readonly [string, Tree]> = [
         ['import { vocabulary } from "@inventory/kernel/Terms"', {}],
         ['import "@inventory/kernel/Terms"', {}],
@@ -691,23 +716,23 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
 
   it.effect(
     "refuses a dynamic import whose module is a constant, a sum or a filled template that reads as the entry",
-    () =>
-      Effect.gen(function* () {
-        const ways = [
-          'export const load = () => import(`@inventory/kernel/${"Terms"}`)',
-          'const spec = "@inventory/kernel/Terms"\nexport const load = () => import(spec)',
-          'export const load = () => import("@inventory/kernel/" + "Terms")',
-          'const vocab = "@inventory/kernel/Terms"\nconst other = "./Other.ts"\nexport const load = (flag: boolean) => import(flag ? vocab : other)'
-        ]
-        const found = yield* Effect.forEach(ways, (line) => leak(line), { concurrency: 4 })
-        expect(A.map(found, (each) => A.map(each, Str.replace(/:\d+ /, " ")))).toStrictEqual(
-          A.map(ways, () => [`${web} rule 7`])
-        )
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const ways = [
+        'export const load = () => import(`@inventory/kernel/${"Terms"}`)',
+        'const spec = "@inventory/kernel/Terms"\nexport const load = () => import(spec)',
+        'export const load = () => import("@inventory/kernel/" + "Terms")',
+        'const vocab = "@inventory/kernel/Terms"\nconst other = "./Other.ts"\nexport const load = (flag: boolean) => import(flag ? vocab : other)'
+      ]
+      const found = yield* Effect.forEach(ways, (line) => leak(line), { concurrency: 4 })
+      expect(A.map(found, (each) => A.map(each, Str.replace(/:\d+ /, " ")))).toStrictEqual(
+        A.map(ways, () => [`${web} rule 7`])
+      )
+    })
   )
 
-  it.effect("follows extends to a configuration of any name", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "follows extends to a configuration of any name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* leak('import { vocabulary } from "@shared"', {
         "apps/inventory/vocab.paths.json": json({
           compilerOptions: { paths: { "@shared": ["../../packages/kernel/src/Terms.vocab.ts"] } }
@@ -718,8 +743,9 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
     })
   )
 
-  it.effect("inherits omitted paths and honors an explicitly empty paths map", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "inherits omitted paths and honors an explicitly empty paths map",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const source = 'import { vocabulary } from "@shared"'
       const parent = json({ compilerOptions: { paths: { "@shared": ["../packages/kernel/src/Terms.vocab.ts"] } } })
       const inherited = yield* leak(source, {
@@ -740,32 +766,32 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
 
   it.effect(
     "reads scalar exports and runtime conditional arrays, with empty maps for omitted or unsupported targets",
-    () =>
-      Effect.gen(function* () {
-        const source = 'import { vocabulary } from "@inventory/kernel"'
-        const manifests = [
-          { name: "@inventory/kernel", exports: "./src/Terms.vocab.ts" },
-          { name: "@inventory/kernel", exports: { ".": { default: ["./src/Other.ts", "./src/Terms.vocab.ts"] } } },
-          { name: "@inventory/kernel" },
-          { name: "@inventory/kernel", exports: false, imports: null }
-        ]
-        const findings = yield* Effect.forEach(
-          manifests,
-          (manifest) => leak(source, { "packages/kernel/package.json": json(manifest) }),
-          { concurrency: 1 }
-        )
-        const unexportedMark = "packages/kernel/src/Member.schema.ts:4 rule 1"
-        expect(findings).toStrictEqual([
-          [`${web}:1 rule 7`, unexportedMark],
-          [`${web}:1 rule 7`, unexportedMark],
-          [unexportedMark],
-          [unexportedMark]
-        ])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const source = 'import { vocabulary } from "@inventory/kernel"'
+      const manifests = [
+        { name: "@inventory/kernel", exports: "./src/Terms.vocab.ts" },
+        { name: "@inventory/kernel", exports: { ".": { default: ["./src/Other.ts", "./src/Terms.vocab.ts"] } } },
+        { name: "@inventory/kernel" },
+        { name: "@inventory/kernel", exports: false, imports: null }
+      ]
+      const findings = yield* Effect.forEach(
+        manifests,
+        (manifest) => leak(source, { "packages/kernel/package.json": json(manifest) }),
+        { concurrency: 1 }
+      )
+      const unexportedMark = "packages/kernel/src/Member.schema.ts:4 rule 1"
+      expect(findings).toStrictEqual([
+        [`${web}:1 rule 7`, unexportedMark],
+        [`${web}:1 rule 7`, unexportedMark],
+        [unexportedMark],
+        [unexportedMark]
+      ])
+    })
   )
 
-  it.effect("passes an entry whose types alone are the vocabulary's: the file loaded is another", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes an entry whose types alone are the vocabulary's: the file loaded is another",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* leak('import { other } from "@inventory/kernel/Terms"', {
         "packages/kernel/package.json": json({
           name: "@inventory/kernel",
@@ -780,8 +806,9 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
     })
   )
 
-  it.effect("holds the kernel's own files to it too, and lets another module of the kernel through", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "holds the kernel's own files to it too, and lets another module of the kernel through",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* refusals({
         ...thread,
         "packages/kernel/src/index.ts": 'export * from "./Terms.vocab.ts"\nexport * from "./Member.schema.ts"\n',

@@ -3,11 +3,13 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import type { PlatformError } from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { vi } from "vitest"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
 import {
@@ -18,6 +20,7 @@ import {
   changedCheckArguments,
   changedCheckPlan
 } from "../src/commands/Check/CheckChanged.schema.ts"
+import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 const leaf = CheckPackage.make({ name: "@x/leaf", scripts: ["check", "lint", "test"], dependencies: [] })
@@ -108,8 +111,12 @@ const dispatchedFor = ({
   )
 
 describe("changed check planner", () => {
-  it.effect("dispatches every package's own tests and proofs when a shared root file is untracked", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "dispatches every package's own tests and proofs when a shared root file is untracked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | Config.ConfigError | CheckRunFailed | PlatformError
+    > {
       const { run: args } = yield* dispatchedFor({ file: "tsconfig.base.json", selected: [] })
       expect(A.take(args, 9)).toEqual([
         "run",
@@ -125,8 +132,12 @@ describe("changed check planner", () => {
     })
   )
 
-  it.effect("dispatches tests and proofs only for the workspace selected by Turbo", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "dispatches tests and proofs only for the workspace selected by Turbo",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError | Config.ConfigError | CheckRunFailed | PlatformError
+    > {
       const {
         base,
         ls,

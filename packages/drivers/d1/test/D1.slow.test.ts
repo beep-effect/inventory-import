@@ -86,15 +86,21 @@ const all = Effect.map(sql, (client) =>
 )
 
 layer(Database, { buildPerTest: true })("D1 migrations and seeds", (it) => {
-  it.effect("applies migrations in file-name order, then the seeds", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "applies migrations in file-name order, then the seeds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
       const rows = yield* (yield* all)(undefined)
       expect(rows).toEqual([{ id: "seeded", body: "Updated by the second seed", tag: "seed" }])
     })
   )
 
-  it.effect("rolls back a standalone seed file whose second statement fails", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rolls back a standalone seed file whose second statement fails",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | S.SchemaError | Context.Context<never>,
+      SqlClient.SqlClient | D1Binding
+    > {
       const db = yield* D1Binding
       const seed = D1Test.seed(new URL("failures/rollback.sql", fixtures)).pipe(
         Layer.provide(Layer.succeedContext(Context.make(D1Binding, db)))
@@ -114,8 +120,13 @@ layer(Database, { buildPerTest: true })("D1 migrations and seeds", (it) => {
 })
 
 layer(Database)("D1 run and batch", (it) => {
-  it.effect("writes one note and answers with no rows", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes one note and answers with no rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      D1Error | SqlError.SqlError | S.SchemaError,
+      D1 | SqlClient.SqlClient
+    > {
       const d1 = yield* D1
       const make = yield* insert
       const answer = yield* d1.run(make({ id: NoteId.make("one"), body: "First" }))
@@ -125,8 +136,13 @@ layer(Database)("D1 run and batch", (it) => {
     })
   )
 
-  it.effect("stores the encoded UTC text and decodes a returned instant", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stores the encoded UTC text and decodes a returned instant",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      D1Error | SqlError.SqlError | S.SchemaError,
+      D1 | SqlClient.SqlClient
+    > {
       const d1 = yield* D1
       const client = yield* sql
       const momentField = D1Instant.pipe(S.annotateKey({ description: "The note timestamp as a UTC instant" }))
@@ -153,8 +169,13 @@ layer(Database)("D1 run and batch", (it) => {
     })
   )
 
-  it.effect("refuses an invalid standalone request before writing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an invalid standalone request before writing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      readonly [] | SqlError.SqlError | S.SchemaError,
+      D1 | SqlClient.SqlClient
+    > {
       const d1 = yield* D1
       const make = yield* insert
       const error = yield* Effect.flip(d1.run(make({ id: NoteId.make("over-limit"), body: Str.repeat(201)("x") })))
@@ -165,8 +186,13 @@ layer(Database)("D1 run and batch", (it) => {
     })
   )
 
-  it.effect("returns a typed execution failure when a standalone write violates the table check", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "returns a typed execution failure when a standalone write violates the table check",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      readonly [] | SqlError.SqlError | S.SchemaError,
+      D1 | SqlClient.SqlClient
+    > {
       const d1 = yield* D1
       const make = yield* insert
       const error = yield* Effect.flip(d1.run(make({ id: NoteId.make("empty-body"), body: "" })))
@@ -177,8 +203,9 @@ layer(Database)("D1 run and batch", (it) => {
     })
   )
 
-  it.effect("decodes a text result into a number at its batch position", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes a text result into a number at its batch position",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error, D1 | SqlClient.SqlClient> {
       const d1 = yield* D1
       const client = yield* sql
       const make = yield* insert
@@ -202,8 +229,13 @@ layer(Database)("D1 run and batch", (it) => {
     })
   )
 
-  it.effect("stores the note rows encoded as JSON by a batch request", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stores the note rows encoded as JSON by a batch request",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      D1Error | SqlError.SqlError | S.SchemaError,
+      D1 | SqlClient.SqlClient
+    > {
       const d1 = yield* D1
       const client = yield* sql
       const write = D1.statement({
@@ -231,8 +263,13 @@ layer(Database)("D1 run and batch", (it) => {
     })
   )
 
-  it.effect("names the second result when it fails to decode", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names the second result when it fails to decode",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | S.SchemaError | readonly [readonly [], readonly []],
+      D1 | SqlClient.SqlClient
+    > {
       const d1 = yield* D1
       const make = yield* insert
       const returning = yield* insertReturning
@@ -250,8 +287,13 @@ layer(Database)("D1 run and batch", (it) => {
     })
   )
 
-  it.effect("fails a write that answers rows when it was declared to answer none", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails a write that answers rows when it was declared to answer none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      readonly [] | SqlError.SqlError | S.SchemaError,
+      D1 | SqlClient.SqlClient
+    > {
       const d1 = yield* D1
       const make = yield* insertReturning
       const error = yield* Effect.flip(d1.run(make({ id: NoteId.make("two"), body: "Second" })))
@@ -262,8 +304,13 @@ layer(Database)("D1 run and batch", (it) => {
     })
   )
 
-  it.effect("rolls back the batch and returns a typed execution failure", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rolls back the batch and returns a typed execution failure",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | S.SchemaError | readonly [readonly [], readonly []],
+      D1 | SqlClient.SqlClient
+    > {
       const d1 = yield* D1
       const make = yield* insert
       const read = yield* all
@@ -356,8 +403,13 @@ layer(Database)("D1 run and batch", (it) => {
     { arbitrary: { runs: 30 } }
   )
 
-  it.effect("refuses a request its Schema refuses before any SQL runs, naming its place in the batch", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a request its Schema refuses before any SQL runs, naming its place in the batch",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | S.SchemaError | readonly [readonly [], readonly []],
+      D1 | SqlClient.SqlClient
+    > {
       const d1 = yield* D1
       const make = yield* insert
       const error = yield* Effect.flip(

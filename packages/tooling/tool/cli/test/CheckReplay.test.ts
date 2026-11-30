@@ -16,6 +16,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { ProfileJob } from "../src/commands/Check/CheckProfile.schema.ts"
 import {
@@ -42,8 +43,9 @@ const row: {
 )
 
 describe("a job's check on a commit", () => {
-  it.effect("is decoded from a page of GitHub's answer, a check still running among them", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "is decoded from a page of GitHub's answer, a check still running among them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const page = yield* S.decodeEffect(S.fromJsonString(CheckRunsPage))(
         '{"total_count":2,"check_runs":[{"name":"Preview","conclusion":"failure","completed_at":"2026-11-29T10:00:00Z","id":1},{"name":"Fallow audit","conclusion":null,"completed_at":null}]}'
       )
@@ -100,8 +102,9 @@ describe("the replay's lines", () => {
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
 layer(here)("on this repository", (it) => {
-  it.effect("each job's check name is a job's name in a workflow, so a renamed job is not read as never run", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "each job's check name is a job's name in a workflow, so a renamed job is not read as never run",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const texts = yield* Effect.forEach(
         ["ci.yml", "deploy.yml", "fallow.yml"],

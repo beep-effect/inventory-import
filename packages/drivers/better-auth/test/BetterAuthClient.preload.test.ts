@@ -16,8 +16,9 @@ vi.mock("better-auth/client", () => {
   return { createAuthClient: () => ({}) }
 })
 
-it.effect("loads the production browser SDK on preload", () =>
-  Effect.gen(function* () {
+it.effect(
+  "loads the production browser SDK on preload",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const { betterAuthClient } = yield* Effect.promise(() => import("@beep/better-auth/Client"))
     expect(sdkLoaded).not.toHaveBeenCalled()
     yield* betterAuthClient.preload

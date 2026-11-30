@@ -384,8 +384,9 @@ const freshServer = (): void => {
 }
 
 describe("two tabs of one person", () => {
-  it.live("each keeps its own entry: a decision in one never writes over or erases the other's", () =>
-    Effect.gen(function* () {
+  it.live(
+    "each keeps its own entry: a decision in one never writes over or erases the other's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a1")
       const first = yield* tab({}, dana)
@@ -415,8 +416,9 @@ describe("two tabs of one person", () => {
     })
   )
 
-  it.live("a tab opened later takes up nothing from a tab still open, and takes up the rows of one that is gone", () =>
-    Effect.gen(function* () {
+  it.live(
+    "a tab opened later takes up nothing from a tab still open, and takes up the rows of one that is gone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a2")
       const first = yield* tab({}, dana)
@@ -449,33 +451,33 @@ describe("two tabs of one person", () => {
 
   it.live(
     "rows taken up from a tab that is gone, that the picture shows somebody decided since, are on a line with theirs and not sent while it asks",
-    () =>
-      Effect.gen(function* () {
-        freshServer()
-        const id = ImportId.make("00000000-0000-4000-8000-0000000000a4")
-        const gone = yield* tab({}, dana)
-        yield* settle
-        gone.open(id)
-        yield* settle
-        gone.decide(id, "row-5", out)
-        yield* settle
-        gone.close()
-        // Marcus keeps row 5: the server is at revision 5.
-        browser.server.current = { ...browser.server.current, revision: 5 }
-        browser.server.current = { ...browser.server.current, decisions: { "row-5": kept } }
-        const later = yield* tab({}, dana)
-        yield* settle
-        later.open(id)
-        yield* settle
-        expect(later.saves).toEqual([])
-        expect(later.lines(id)).toEqual({
-          "row-5": { sides: [[O.some(out), false]], going: O.none(), theirs: O.some(O.some(kept)) }
-        })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      freshServer()
+      const id = ImportId.make("00000000-0000-4000-8000-0000000000a4")
+      const gone = yield* tab({}, dana)
+      yield* settle
+      gone.open(id)
+      yield* settle
+      gone.decide(id, "row-5", out)
+      yield* settle
+      gone.close()
+      // Marcus keeps row 5: the server is at revision 5.
+      browser.server.current = { ...browser.server.current, revision: 5 }
+      browser.server.current = { ...browser.server.current, decisions: { "row-5": kept } }
+      const later = yield* tab({}, dana)
+      yield* settle
+      later.open(id)
+      yield* settle
+      expect(later.saves).toEqual([])
+      expect(later.lines(id)).toEqual({
+        "row-5": { sides: [[O.some(out), false]], going: O.none(), theirs: O.some(O.some(kept)) }
       })
+    })
   )
 
-  it.live("two tabs that open the import together never both take up a gone tab's entry", () =>
-    Effect.gen(function* () {
+  it.live(
+    "two tabs that open the import together never both take up a gone tab's entry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a5")
       const gone = yield* tab({}, dana)
@@ -500,40 +502,40 @@ describe("two tabs of one person", () => {
 
   it.live(
     "a row this tab decided otherwise than a tab that is gone is one line with both sides; it is never dropped unnamed",
-    () =>
-      Effect.gen(function* () {
-        freshServer()
-        const id = ImportId.make("00000000-0000-4000-8000-0000000000a6")
-        const first = yield* tab({}, dana)
-        yield* settle
-        first.open(id)
-        yield* settle
-        first.decide(id, "row-12", out)
-        yield* settle
-        const second = yield* tab({}, dana)
-        yield* settle
-        const leave = second.open(id)
-        yield* settle
-        second.decide(id, "row-12", kept)
-        yield* settle
-        first.close()
-        // The second tab draws the step again: it takes up the first tab's entry.
-        leave()
-        yield* settle
-        second.open(id)
-        yield* settle
-        // This tab's decision is on its way (the server has not answered): the line has the closed tab's beside it.
-        expect(second.lines(id)).toEqual({
-          "row-12": { sides: [[O.some(out), false]], going: O.some(O.some(kept)), theirs: O.none() }
-        })
-        // Kept in this tab's entry as that line, until the person picks.
-        const own = A.filter(R.toEntries(entriesOf(id)), ([key]) => Str.endsWith(second.id)(key))
-        expect(A.map(own, ([, text]) => Str.includes('"lines":{"row-12":{"sides"')(text))).toEqual([true])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      freshServer()
+      const id = ImportId.make("00000000-0000-4000-8000-0000000000a6")
+      const first = yield* tab({}, dana)
+      yield* settle
+      first.open(id)
+      yield* settle
+      first.decide(id, "row-12", out)
+      yield* settle
+      const second = yield* tab({}, dana)
+      yield* settle
+      const leave = second.open(id)
+      yield* settle
+      second.decide(id, "row-12", kept)
+      yield* settle
+      first.close()
+      // The second tab draws the step again: it takes up the first tab's entry.
+      leave()
+      yield* settle
+      second.open(id)
+      yield* settle
+      // This tab's decision is on its way (the server has not answered): the line has the closed tab's beside it.
+      expect(second.lines(id)).toEqual({
+        "row-12": { sides: [[O.some(out), false]], going: O.some(O.some(kept)), theirs: O.none() }
       })
+      // Kept in this tab's entry as that line, until the person picks.
+      const own = A.filter(R.toEntries(entriesOf(id)), ([key]) => Str.endsWith(second.id)(key))
+      expect(A.map(own, ([, text]) => Str.includes('"lines":{"row-12":{"sides"')(text))).toEqual([true])
+    })
   )
 
-  it.live("a gone tab's rows for an import confirmed since are named on the result, never erased unnamed", () =>
-    Effect.gen(function* () {
+  it.live(
+    "a gone tab's rows for an import confirmed since are named on the result, never erased unnamed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a7")
       const gone = yield* tab({}, dana)
@@ -556,8 +558,9 @@ describe("two tabs of one person", () => {
     })
   )
 
-  it.live("a copy of an open tab (its storage copied, the id with it) takes an id of its own", () =>
-    Effect.gen(function* () {
+  it.live(
+    "a copy of an open tab (its storage copied, the id with it) takes an id of its own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const first = yield* tab({}, dana)
       yield* settle
       const copy = yield* tab({ ...first.session }, dana)
@@ -566,8 +569,9 @@ describe("two tabs of one person", () => {
     })
   )
 
-  it.live("a copy of an open tab asks nothing before leaving for the rows the original keeps", () =>
-    Effect.gen(function* () {
+  it.live(
+    "a copy of an open tab asks nothing before leaving for the rows the original keeps",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a8")
       const first = yield* tab({}, dana)
@@ -585,8 +589,9 @@ describe("two tabs of one person", () => {
     })
   )
 
-  it.live("a tab on the sign-in page still holds its lock: nobody takes up its rows", () =>
-    Effect.gen(function* () {
+  it.live(
+    "a tab on the sign-in page still holds its lock: nobody takes up its rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a9")
       const first = yield* tab({}, dana)
@@ -611,41 +616,40 @@ describe("two tabs of one person", () => {
 describe("a tab taken up from that comes back", () => {
   it.live(
     "and is gone again is taken up again, by the page that took it up before: the claim is let go once the take-up is done",
-    () =>
-      Effect.gen(function* () {
-        freshServer()
-        const id = ImportId.make("00000000-0000-4000-8000-0000000000c1")
-        const gone = yield* tab({}, dana)
-        yield* settle
-        gone.open(id)
-        yield* settle
-        gone.decide(id, "row-2", out)
-        yield* settle
-        const goneSession = { ...gone.session }
-        gone.close()
-        const later = yield* tab({}, dana)
-        yield* settle
-        const leave = later.open(id)
-        yield* settle
-        expect(A.map(later.saves, (save) => R.keys(save.set))).toEqual([["row-2"]])
-        // The gone tab is loaded again (the same tab), decides row 3, and is closed again.
-        const back = yield* tab(goneSession, dana)
-        // Loaded while the take-up's claim lasts: it has its id, and reads what it kept, once that is let go.
-        yield* Effect.sleep("600 millis")
-        back.open(id)
-        yield* settle
-        back.decide(id, "row-3", out)
-        yield* settle
-        back.close()
-        yield* Effect.sleep("700 millis")
-        // The page that took it up before draws the step again: it takes row 3 up, kept under its own key.
-        leave()
-        yield* settle
-        later.open(id)
-        yield* settle
-        const own = A.filter(R.toEntries(entriesOf(id)), ([key]) => Str.endsWith(later.id)(key))
-        expect(A.map(own, ([, text]) => Str.includes('"row-3"')(text))).toEqual([true])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      freshServer()
+      const id = ImportId.make("00000000-0000-4000-8000-0000000000c1")
+      const gone = yield* tab({}, dana)
+      yield* settle
+      gone.open(id)
+      yield* settle
+      gone.decide(id, "row-2", out)
+      yield* settle
+      const goneSession = { ...gone.session }
+      gone.close()
+      const later = yield* tab({}, dana)
+      yield* settle
+      const leave = later.open(id)
+      yield* settle
+      expect(A.map(later.saves, (save) => R.keys(save.set))).toEqual([["row-2"]])
+      // The gone tab is loaded again (the same tab), decides row 3, and is closed again.
+      const back = yield* tab(goneSession, dana)
+      // Loaded while the take-up's claim lasts: it has its id, and reads what it kept, once that is let go.
+      yield* Effect.sleep("600 millis")
+      back.open(id)
+      yield* settle
+      back.decide(id, "row-3", out)
+      yield* settle
+      back.close()
+      yield* Effect.sleep("700 millis")
+      // The page that took it up before draws the step again: it takes row 3 up, kept under its own key.
+      leave()
+      yield* settle
+      later.open(id)
+      yield* settle
+      const own = A.filter(R.toEntries(entriesOf(id)), ([key]) => Str.endsWith(later.id)(key))
+      expect(A.map(own, ([, text]) => Str.includes('"row-3"')(text))).toEqual([true])
+    })
   )
 })
 
@@ -669,135 +673,133 @@ const taken12And31 =
 describe("a tab the browser discarded (or had not loaded yet), taken up from, that loads again", () => {
   it.live(
     "says so, naming the import and the rows, until dismissed; restores and sends none of them; and nobody else is told",
-    () =>
-      Effect.gen(function* () {
-        freshServer()
-        const id = ImportId.make("00000000-0000-4000-8000-0000000000d1")
-        const discarded = yield* tab({}, dana)
-        yield* settle
-        discarded.open(id)
-        yield* settle
-        discarded.decide(id, "row-31", out)
-        discarded.decide(id, "row-12", out)
-        yield* settle
-        const session = discarded.session
-        discarded.close()
-        const taker = yield* tab({}, dana)
-        yield* settle
-        taker.open(id)
-        yield* settle
-        // The tab that took them up sends them, and says nothing of it.
-        expect([
-          A.sort(
-            A.flatMap(taker.saves, (save) => R.keys(save.set)),
-            Order.String
-          ),
-          taker.says()
-        ]).toEqual([["row-12", "row-31"], []])
-        yield* Effect.sleep("600 millis")
-        // Marcus signs in on the discarded tab first: Dana's rows are not his to be told of.
-        const asMarcus = yield* tab(session, marcus)
-        yield* settle
-        expect([asMarcus.id, asMarcus.says()]).toEqual([discarded.id, []])
-        asMarcus.close()
-        // Dana loads it: it says so, and it has nothing of them, on the screen, in the browser or on their way.
-        const back = yield* tab(session, dana)
-        yield* settle
-        expect([back.id, back.says()]).toEqual([discarded.id, [taken12And31]])
-        back.open(id)
-        yield* settle
-        const own = A.filter(R.keys(entriesOf(id)), (key) => Str.endsWith(back.id)(key))
-        expect([back.saves, back.lines(id), back.registry.get(back.review.rowsNotSaved(id)), own]).toEqual([
-          [],
-          {},
-          0,
-          []
-        ])
-        // Not dismissed: said again when it loads again. Dismissed: never again.
-        back.close()
-        const again = yield* tab(session, dana)
-        yield* settle
-        expect(again.says()).toEqual([taken12And31])
-        again.dismiss()
-        yield* settle
-        expect(again.says()).toEqual([])
-        again.close()
-        const last = yield* tab(session, dana)
-        yield* settle
-        expect([last.says(), A.filter(R.keys(browser.kept), Str.endsWith(`notices%3A${last.id}`))]).toEqual([[], []])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      freshServer()
+      const id = ImportId.make("00000000-0000-4000-8000-0000000000d1")
+      const discarded = yield* tab({}, dana)
+      yield* settle
+      discarded.open(id)
+      yield* settle
+      discarded.decide(id, "row-31", out)
+      discarded.decide(id, "row-12", out)
+      yield* settle
+      const session = discarded.session
+      discarded.close()
+      const taker = yield* tab({}, dana)
+      yield* settle
+      taker.open(id)
+      yield* settle
+      // The tab that took them up sends them, and says nothing of it.
+      expect([
+        A.sort(
+          A.flatMap(taker.saves, (save) => R.keys(save.set)),
+          Order.String
+        ),
+        taker.says()
+      ]).toEqual([["row-12", "row-31"], []])
+      yield* Effect.sleep("600 millis")
+      // Marcus signs in on the discarded tab first: Dana's rows are not his to be told of.
+      const asMarcus = yield* tab(session, marcus)
+      yield* settle
+      expect([asMarcus.id, asMarcus.says()]).toEqual([discarded.id, []])
+      asMarcus.close()
+      // Dana loads it: it says so, and it has nothing of them, on the screen, in the browser or on their way.
+      const back = yield* tab(session, dana)
+      yield* settle
+      expect([back.id, back.says()]).toEqual([discarded.id, [taken12And31]])
+      back.open(id)
+      yield* settle
+      const own = A.filter(R.keys(entriesOf(id)), (key) => Str.endsWith(back.id)(key))
+      expect([back.saves, back.lines(id), back.registry.get(back.review.rowsNotSaved(id)), own]).toEqual([
+        [],
+        {},
+        0,
+        []
+      ])
+      // Not dismissed: said again when it loads again. Dismissed: never again.
+      back.close()
+      const again = yield* tab(session, dana)
+      yield* settle
+      expect(again.says()).toEqual([taken12And31])
+      again.dismiss()
+      yield* settle
+      expect(again.says()).toEqual([])
+      again.close()
+      const last = yield* tab(session, dana)
+      yield* settle
+      expect([last.says(), A.filter(R.keys(browser.kept), Str.endsWith(`notices%3A${last.id}`))]).toEqual([[], []])
+    })
   )
 
   it.live(
     "loading while the other tab is in the middle of taking its rows up: one of the two sends them, never both",
-    () =>
-      Effect.gen(function* () {
-        freshServer()
-        const id = ImportId.make("00000000-0000-4000-8000-0000000000d2")
-        const discarded = yield* tab({}, dana)
-        yield* settle
-        discarded.open(id)
-        yield* settle
-        discarded.decide(id, "row-2", out)
-        yield* settle
-        const session = discarded.session
-        discarded.close()
-        const taker = yield* tab({}, dana)
-        yield* settle
-        // The taker has asked the browser which locks are held (the discarded tab's is not), and has not read yet.
-        const answer = Deferred.makeUnsafe<void>()
-        const wait = held(answer)
-        browser.gate.answer = (locks) => wait.then(() => ({ held: locks }))
-        taker.open(id)
-        yield* settle
-        // The discarded tab loads at that moment, and its step is drawn.
-        const back = yield* tab(session, dana)
-        back.open(id)
-        yield* settle
-        browser.gate.answer = browser.queryNow
-        yield* Deferred.succeed(answer, undefined)
-        yield* Effect.sleep("700 millis")
-        const all = [...taker.saves, ...back.saves]
-        expect(A.map(all, (save) => R.keys(save.set))).toEqual([["row-2"]])
-        // The taker's, here: the tab that loaded keeps its id, has nothing of the row, and says so.
-        expect([taker.saves.length, back.id, back.registry.get(back.review.rowsNotSaved(id)), back.says()]).toEqual([
-          1,
-          discarded.id,
-          0,
-          ["Row 2 of items_messy.csv: another tab of yours has your decision now, and this tab no longer does."]
-        ])
-        const holding = A.filter(R.values(entriesOf(id)), (text) => Str.includes('"row-2"')(text))
-        expect(A.length(holding)).toBe(1)
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      freshServer()
+      const id = ImportId.make("00000000-0000-4000-8000-0000000000d2")
+      const discarded = yield* tab({}, dana)
+      yield* settle
+      discarded.open(id)
+      yield* settle
+      discarded.decide(id, "row-2", out)
+      yield* settle
+      const session = discarded.session
+      discarded.close()
+      const taker = yield* tab({}, dana)
+      yield* settle
+      // The taker has asked the browser which locks are held (the discarded tab's is not), and has not read yet.
+      const answer = Deferred.makeUnsafe<void>()
+      const wait = held(answer)
+      browser.gate.answer = (locks) => wait.then(() => ({ held: locks }))
+      taker.open(id)
+      yield* settle
+      // The discarded tab loads at that moment, and its step is drawn.
+      const back = yield* tab(session, dana)
+      back.open(id)
+      yield* settle
+      browser.gate.answer = browser.queryNow
+      yield* Deferred.succeed(answer, undefined)
+      yield* Effect.sleep("700 millis")
+      const all = [...taker.saves, ...back.saves]
+      expect(A.map(all, (save) => R.keys(save.set))).toEqual([["row-2"]])
+      // The taker's, here: the tab that loaded keeps its id, has nothing of the row, and says so.
+      expect([taker.saves.length, back.id, back.registry.get(back.review.rowsNotSaved(id)), back.says()]).toEqual([
+        1,
+        discarded.id,
+        0,
+        ["Row 2 of items_messy.csv: another tab of yours has your decision now, and this tab no longer does."]
+      ])
+      const holding = A.filter(R.values(entriesOf(id)), (text) => Str.includes('"row-2"')(text))
+      expect(A.length(holding)).toBe(1)
+    })
   )
 
   it.live(
     "loaded before the other tab looked: it is open, nothing is taken from it, and it sends its rows itself",
-    () =>
-      Effect.gen(function* () {
-        freshServer()
-        const id = ImportId.make("00000000-0000-4000-8000-0000000000d3")
-        const discarded = yield* tab({}, dana)
-        yield* settle
-        discarded.open(id)
-        yield* settle
-        discarded.decide(id, "row-2", out)
-        yield* settle
-        const session = discarded.session
-        discarded.close()
-        const taker = yield* tab({}, dana)
-        yield* settle
-        const back = yield* tab(session, dana)
-        yield* settle
-        taker.open(id)
-        back.open(id)
-        yield* settle
-        expect([taker.saves, A.map(back.saves, (save) => R.keys(save.set)), back.says()]).toEqual([[], [["row-2"]], []])
-      })
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      freshServer()
+      const id = ImportId.make("00000000-0000-4000-8000-0000000000d3")
+      const discarded = yield* tab({}, dana)
+      yield* settle
+      discarded.open(id)
+      yield* settle
+      discarded.decide(id, "row-2", out)
+      yield* settle
+      const session = discarded.session
+      discarded.close()
+      const taker = yield* tab({}, dana)
+      yield* settle
+      const back = yield* tab(session, dana)
+      yield* settle
+      taker.open(id)
+      back.open(id)
+      yield* settle
+      expect([taker.saves, A.map(back.saves, (save) => R.keys(save.set)), back.says()]).toEqual([[], [["row-2"]], []])
+    })
   )
 
-  it.live("never coming back: the records left for such tabs are bounded, by how many and by age", () =>
-    Effect.gen(function* () {
+  it.live(
+    "never coming back: the records left for such tabs are bounded, by how many and by age",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       for (const key of R.keys(browser.kept)) delete browser.kept[key]
       const record = (n: string) => `progress:v1:org_prairie:mem_dana:notices%3A${n}`
@@ -847,8 +849,9 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
 })
 
 describe("a step drawn before this tab's id is its own", () => {
-  it.live("reads the rows the tab kept before a reload once its id is, and writes nothing over them before", () =>
-    Effect.gen(function* () {
+  it.live(
+    "reads the rows the tab kept before a reload once its id is, and writes nothing over them before",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000c2")
       const before = yield* tab({}, dana)
@@ -869,8 +872,9 @@ describe("a step drawn before this tab's id is its own", () => {
     })
   )
 
-  it.live("keeps a row decided meanwhile as soon as its id is", () =>
-    Effect.gen(function* () {
+  it.live(
+    "keeps a row decided meanwhile as soon as its id is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000c3")
       // Another tab is in the middle of taking up what this one kept for some import: its id waits for that.
@@ -899,8 +903,9 @@ describe("a step drawn before this tab's id is its own", () => {
 })
 
 describe("an import removed", () => {
-  it.live("takes with it the rows a tab that is gone kept for it, and leaves a tab still open its own", () =>
-    Effect.gen(function* () {
+  it.live(
+    "takes with it the rows a tab that is gone kept for it, and leaves a tab still open its own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000b1")
       const gone = yield* tab({}, dana)
@@ -929,8 +934,9 @@ describe("an import removed", () => {
     })
   )
 
-  it.live("found gone by a tab still open: its rows and those of her closed tabs are named there, and let go", () =>
-    Effect.gen(function* () {
+  it.live(
+    "found gone by a tab still open: its rows and those of her closed tabs are named there, and let go",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000b2")
       const open = yield* tab({}, dana)
@@ -963,8 +969,9 @@ describe("an import removed", () => {
 })
 
 describe("an import opened by its address and found removed", () => {
-  it.live("names what the person's closed tabs kept for it, and lets it go", () =>
-    Effect.gen(function* () {
+  it.live(
+    "names what the person's closed tabs kept for it, and lets it go",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000b3")
       const closed = yield* tab({}, dana)
@@ -988,8 +995,9 @@ describe("an import opened by its address and found removed", () => {
 })
 
 describe("one tab", () => {
-  it.live("keeps one id for its life: the leave question drawn afresh asks for no lock again", () =>
-    Effect.gen(function* () {
+  it.live(
+    "keeps one id for its life: the leave question drawn afresh asks for no lock again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const one = yield* tab({}, dana)
       yield* settle
       const before = one.id
@@ -1005,8 +1013,9 @@ describe("one tab", () => {
 })
 
 describe("after a reload", () => {
-  it.live("the question before leaving is asked while this tab's rows wait, before their import is opened again", () =>
-    Effect.gen(function* () {
+  it.live(
+    "the question before leaving is asked while this tab's rows wait, before their import is opened again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       freshServer()
       const id = ImportId.make("00000000-0000-4000-8000-0000000000a3")
       const before = yield* tab({}, dana)

@@ -34,8 +34,8 @@
   },
   "tasks": {
     // The Alchemy packages kept as files are the ones `vendor/alchemy/sources.json` names, hash for hash, and the
-    // overrides, the README's table and the lockfile agree with it (`vendor/alchemy/repin.py --check`; needs
-    // python3). A third of a second, so it runs every time and names no inputs.
+    // overrides, the README's table and the lockfile agree with it (`beep vendor alchemy check`). About a second, so
+    // it runs every time and names no inputs.
     "//#alchemy:check": { "cache": false },
     // No type assertion is written (oxlint, `.oxlintrc.assertions.jsonc`, from the root), and its lists only shrink
     // (`beep laws assertions`).

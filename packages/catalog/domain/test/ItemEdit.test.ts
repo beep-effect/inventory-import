@@ -54,8 +54,9 @@ describe("the edit form", () => {
     )
   })
 
-  it.effect("reads nothing the edit's own schema then refuses", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads nothing the edit's own schema then refuses",
+    Effect.fnUntraced(function* (): Effect.fn.Return<undefined, S.SchemaError> {
       const read = readItemForm({ form: { ...form, description: Str.repeat(maxDescriptionLength)("x") }, revision: 1 })
       if (!ItemFormReading.$is("Edit")(read))
         return yield* Effect.die(Invariant.make({ message: "the form at its limits should read" }))
