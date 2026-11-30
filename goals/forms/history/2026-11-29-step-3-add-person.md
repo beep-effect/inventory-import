@@ -149,3 +149,20 @@ Seen and not explained: in the first minutes after the dev server started, the o
 between two steps of the browser's script. A dialog watched for 20 seconds stayed open, and the whole run above
 then passed in one go. The guess is the dev server reloading the page as it prepared its dependencies; that was not
 checked.
+
+## Seen on screen, second look
+
+Headless browser, port 5174, a fresh database, after the merge of main and the focus work, 2026-11-29.
+
+- Focus put in Role, Add pressed with Email blank: "Give the email the person signed up with.", and focus was in
+  Email. Typed `nobody@example.test` on the keyboard with no click: it landed in Email.
+- Tab twice to Add, Enter: "Nobody has signed up with nobody@example.test yet. Ask them to create an account, then
+  add them here.", and focus was back in Email.
+- The add's request answered 500 with a reference by the browser's own route (no server code fails on purpose):
+  the alert "Not added" read "It may not have gone through. Reload the page to see what is stored before trying
+  again." and, under it, "Reference 7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c". Email was not marked; the dialog stayed open.
+- Close, then "Add a person": Email blank.
+
+Seen and not mended: after that 500, pressed with the mouse, focus was on the page's body, not on Add: the button
+is disabled while the add waits and the browser drops focus from it. Six presses of Tab ended on Add, inside the
+dialog. The old dialog disabled its button the same way.
