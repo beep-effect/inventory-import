@@ -1,8 +1,7 @@
 /**
  * The sign-in page's two forms on Node: their blanks, their parity with the browser's own check of each box (the rule
  * the page ran before, `required`, `type="email"` and a new password's `minLength`, which the forms' codecs replace),
- * each of Better Auth's refusals said of the form in `authSentence`'s words, and a sign-in and a sign-up through a
- * stand-in for Better Auth's client.
+ * and Better Auth's refusals through a stand-in client, including the box marked and focused for a sign-up refusal.
  *
  * @packageDocumentation
  */
@@ -238,9 +237,8 @@ interface Answers {
   readonly createOrganization: Effect.Effect<void, BetterAuthRefused>
 }
 
-/** A refusal as Better Auth's client gives one: its status, and its sentence when it has one. */
-const refusal = (refused: { readonly status: O.Option<number>; readonly sentence: O.Option<string> }) =>
-  Effect.fail(BetterAuthRefused.make(refused))
+/** A refusal as Better Auth's client gives one, with a code when it has one. */
+const refusal = (refused: Parameters<typeof BetterAuthRefused.make>[0]) => Effect.fail(BetterAuthRefused.make(refused))
 
 /**
  * The two forms on a stand-in for Better Auth's client, in a registry with their submits mounted, as the page mounts
@@ -397,7 +395,13 @@ describe("signing in, through a stand-in for Better Auth", () => {
     "says a wrong email or password of the form in Better Auth's sentence, on neither box",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       quiet()
-      const wrong = page({ signIn: refusal({ status: O.some(401), sentence: O.some("Invalid email or password") }) })
+      const wrong = page({
+        signIn: refusal({
+          status: O.some(401),
+          code: O.some("INVALID_EMAIL_OR_PASSWORD"),
+          sentence: O.some("Invalid email or password")
+        })
+      })
       const { signIn, signedIn } = yield* signedInWith({ opened: wrong, typed: signInTyped({}) })
       expect(signIn.state.errorMap.onSubmit).toEqual(saidOn("Invalid email or password"))
       expect(signIn.getFieldMeta("email")?.errorMap.onSubmit).toBeUndefined()
@@ -492,23 +496,79 @@ describe("signing up, through a stand-in for Better Auth", () => {
     })
   )
 
+  const fieldRefusals = [
+    {
+      field: "email" as const,
+      otherField: "password" as const,
+      status: 422,
+      code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
+      sentence: "User already exists. Use another email."
+    },
+    {
+      field: "email" as const,
+      otherField: "password" as const,
+      status: 422,
+      code: "USER_ALREADY_EXISTS",
+      sentence: "User already exists."
+    },
+    {
+      field: "password" as const,
+      otherField: "email" as const,
+      status: 400,
+      code: "PASSWORD_COMPROMISED",
+      sentence: "This password appears in known data breaches, so it is easy to guess. Choose a different one."
+    }
+  ]
+
+  it.effect.each(fieldRefusals)(
+    "marks and focuses $field on $code, in Better Auth's own sentence",
+    Effect.fnUntraced(function* ({
+      field,
+      otherField,
+      status,
+      code,
+      sentence
+    }: (typeof fieldRefusals)[number]): Effect.fn.Return<void> {
+      quiet()
+      const { signUp, asked, signedIn, focused } = yield* signedUpWith({
+        opened: page({ signUp: refusal({ status: O.some(status), code: O.some(code), sentence: O.some(sentence) }) }),
+        typed: signUpTyped({})
+      })
+      expect(signUp.state.errorMap.onSubmit).toBeUndefined()
+      expect(signUp.getFieldMeta(field)?.errorMap.onSubmit).toBe(sentence)
+      expect(signUp.getFieldMeta(otherField)?.errors).toEqual([])
+      expect(focused).toEqual([field])
+      expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp"])
+      expect(signedIn.times).toBe(0)
+    })
+  )
+
   it.effect(
-    "says each of Better Auth's refusals of a sign-up of the form, in its own sentence",
+    "says sign-up refusals with other codes or no code of the form, on neither box",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       quiet()
-      const sentences = [
-        "User already exists. Use another email.",
-        "New accounts are not open here. Ask the person who runs this app to add your email, then try again.",
-        "This password appears in known data breaches, so it is easy to guess. Choose a different one."
+      const refusals = [
+        { code: O.none(), sentence: "User already exists. Use another email." },
+        { code: O.some("INVALID_EMAIL_OR_PASSWORD"), sentence: "Invalid email or password" },
+        {
+          code: O.some("FUTURE_REFUSAL"),
+          sentence: "This password appears in known data breaches, so it is easy to guess. Choose a different one."
+        },
+        {
+          code: O.none(),
+          sentence:
+            "New accounts are not open here. Ask the person who runs this app to add your email, then try again."
+        }
       ]
-      for (const sentence of sentences) {
-        const { signUp, asked, signedIn } = yield* signedUpWith({
-          opened: page({ signUp: refusal({ status: O.some(422), sentence: O.some(sentence) }) }),
+      for (const { code, sentence } of refusals) {
+        const { signUp, asked, signedIn, focused } = yield* signedUpWith({
+          opened: page({ signUp: refusal({ status: O.some(422), code, sentence: O.some(sentence) }) }),
           typed: signUpTyped({})
         })
         expect(signUp.state.errorMap.onSubmit).toEqual(saidOn(sentence))
         expect(signUp.getFieldMeta("email")?.errorMap.onSubmit).toBeUndefined()
         expect(signUp.getFieldMeta("password")?.errorMap.onSubmit).toBeUndefined()
+        expect(focused).toEqual([])
         expect(A.map(asked, (entry) => entry.call)).toEqual(["signUp"])
         expect(signedIn.times).toBe(0)
       }
