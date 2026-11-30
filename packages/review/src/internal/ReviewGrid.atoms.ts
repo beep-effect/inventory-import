@@ -109,7 +109,17 @@ class Sign extends S.Opaque<Sign, { readonly brand: unique symbol }>()(
       .create("ReviewGrid")
       .annoteSchema("Sign", { description: "The grid's line identity and measurement revision" })
   )
-) {}
+) {
+  /** Keeps an unchanged signature and advances the revisions for changed lines. */
+  static observe(before: O.Option<Sign>, next: Pick<Sign, "hash" | "firstKey" | "length">): Sign {
+    if (O.isNone(before)) return Sign.make(next)
+    const previous = before.value
+    if (previous.hash === next.hash && previous.firstKey === next.firstKey && previous.length === next.length)
+      return previous
+    const resetsTop = previous.firstKey !== next.firstKey && Math.abs(previous.length - next.length) > 1
+    return Sign.make({ ...next, measure: previous.measure + 1, top: previous.top + (resetsTop ? 1 : 0) })
+  }
+}
 
 /**
  * The virtual list of one grid: TanStack's, which keeps the scroll position and the lines' measured sizes. The grid
@@ -375,42 +385,22 @@ const makeGrid: {
   // Group headings change the sizes, and a new filter starts at its first line.
   const sign = Atom.readable((get): Sign => {
     const now = get(entries)
-    let hash = 0
-    for (const entry of now) {
-      // A row, a row's detail, or a heading: each of another height.
+    const hash = A.reduce(now, 0, (hash, entry) => {
       const shape = lineMatch(entry, { Row: () => 1, Detail: () => 2, Group: () => 3, Kind: () => 3, Rest: () => 3 })
-      hash = (Math.imul(hash, 31) + shape) | 0
-    }
-    const stamp = Sign.make({
-      hash,
-      length: now.length,
-      ...R.getSomes({
-        firstKey: O.map(A.head(now), (head) =>
-          lineMatch(head, {
-            Row: (line) => line.view.row.id,
-            Detail: () => "detail",
-            Group: () => "group",
-            Kind: () => "kind",
-            Rest: () => "rest"
-          })
-        )
-      })
+      return (Math.imul(hash, 31) + shape) | 0
     })
-    const firstKey = stamp.firstKey
-    return O.match(get.self<Sign>(), {
-      onNone: () => stamp,
-      onSome: (before) =>
-        before.hash === hash && before.firstKey === firstKey && before.length === now.length
-          ? before
-          : Sign.make({
-              hash,
-              firstKey,
-              length: now.length,
-              measure: before.measure + 1,
-              top:
-                before.firstKey !== firstKey && Math.abs(before.length - now.length) > 1 ? before.top + 1 : before.top
-            })
+    const firstKey = O.match(A.head(now), {
+      onNone: () => "",
+      onSome: (head) =>
+        lineMatch(head, {
+          Row: (line) => line.view.row.id,
+          Detail: () => "detail",
+          Group: () => "group",
+          Kind: () => "kind",
+          Rest: () => "rest"
+        })
     })
+    return Sign.observe(get.self<Sign>(), { hash, firstKey, length: now.length })
   })
   // A value under the name takes a second line: such rows are 44 px whatever the density, so the virtual list's
   // estimate matches what is drawn.

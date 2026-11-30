@@ -34,6 +34,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { CellText, ColumnKey, ReviewDecision, RowKey } from "./ReviewDecision.schema.ts"
 import { $ReviewId } from "./internal/identity.ts"
 import { TotalCells } from "./internal/schema/totalCells.ts"
@@ -473,7 +475,13 @@ export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>(
       S.withConstructorDefault(Effect.succeed(false))
     )
   }).pipe($I.annoteSchema("Choice", { description: "One value the person may pick on a row with no default" }))
-) {}
+) {
+  /** The label, optional note and suggestion marker as displayed on the button. */
+  static buttonText(choice: Choice): string {
+    const label = O.match(choice.note, { onNone: () => choice.label, onSome: (note) => `${choice.label}, ${note}` })
+    return choice.suggested ? `${label} (suggested)` : label
+  }
+}
 /** `Choice` as it is encoded. */
 export declare namespace Choice {
   export interface Encoded {
@@ -548,7 +556,20 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annoteSchema("Problem", { description: "Why a row needs the person, and what would settle it" }))
-) {}
+) {
+  /** The direct choice when the caller supplied exactly one. */
+  static singleChoice(problem: Problem): O.Option<Choice> {
+    return O.flatMap(
+      O.filter(problem.choices, (picks) => picks.length === 1),
+      A.head
+    )
+  }
+
+  /** The label for opening the choice picker. */
+  static pickPrompt(problem: Problem): string {
+    return O.match(problem.ask, { onNone: () => "Choose", onSome: (ask) => ask })
+  }
+}
 /** `Problem` as it is encoded. */
 export declare namespace Problem {
   export interface Encoded {
@@ -813,9 +834,9 @@ export declare namespace Patch {
 export class ActPart extends S.Opaque<ActPart, { readonly brand: unique symbol }>()(
   S.Struct({
     patch: Patch.pipe(S.annotateKey({ description: "What the press did to each of these rows" })),
-    rows: S.Array(RowKey).pipe(
-      S.annotateKey({ description: "The rows that got it, in the order the press wrote them" })
-    )
+    rows: S.Array(RowKey)
+      .check(S.isMinLength(1))
+      .pipe(S.annotateKey({ description: "The rows that got it, in the order the press wrote them" }))
   }).pipe($I.annoteSchema("ActPart", { description: "The rows of one press that got the same patch" }))
 ) {}
 /** `ActPart` as it is encoded. */
@@ -831,7 +852,9 @@ const actLabel = S.String.pipe(S.annotateKey({ description: "What the press did,
 
 const groupActFields = {
   step: actStep,
-  parts: S.Array(ActPart).pipe(S.annotateKey({ description: "The rows split by the exact patch each got" })),
+  parts: S.Array(ActPart)
+    .check(S.isMinLength(1))
+    .pipe(S.annotateKey({ description: "The rows split by the exact patch each got" })),
   label: actLabel
 }
 const groupRowCount = (parts: ReadonlyArray<ActPart>): number =>
@@ -852,6 +875,7 @@ const ActShape = ActType.toTaggedUnion("type")({
 const GroupActData = ActShape.cases.group.check(
   S.makeFilter(({ count, parts }) => count === groupRowCount(parts), {
     identifier: "GroupActCount",
+    title: "Group act row count",
     description: "The count equals the number of rows in the patches"
   })
 )
@@ -879,7 +903,12 @@ const GroupAct = GroupActData.pipe(
  */
 export const Act = S.Union([ActShape.cases.row, GroupAct]).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("Act", { description: "One press on the review, as it is handed to the caller" })
+  $I.annoteSchema("Act", { description: "One press on the review, as it is handed to the caller" }),
+  withStatics((schema) => ({
+    /** Builds one group act with the count derived from its ordered parts. */
+    group: (input: Pick<GroupActData, "step" | "label" | "parts">): GroupActData =>
+      schema.cases.group.make({ type: ActType.Enum.group, ...input, count: groupRowCount(input.parts) })
+  }))
 )
 
 /** The decoded value of `Act`. */

@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -43,3 +44,38 @@ describe("a browser that refuses its storage", () => {
     )
   )
 })
+
+it.effect("warns without storage details when a kept atom's read is refused", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const log = vi.spyOn(console, "log").mockImplementation(() => undefined)
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          log.mockRestore()
+          vi.unstubAllGlobals()
+        })
+      )
+      let refused = false
+      vi.stubGlobal("window", {
+        localStorage: {
+          getItem: () => (refused ? throwInTest(new DOMException("private storage message", "SecurityError")) : null),
+          setItem: () => undefined
+        }
+      })
+      const registry = yield* Effect.acquireRelease(
+        Effect.sync(() => AtomRegistry.make()),
+        (registry) => Effect.sync(() => registry.dispose())
+      )
+      const missing = kept({ key: "missing-review-key", schema: S.String, defaultValue: () => "comfortable" })
+      registry.mount(missing)
+      expect(registry.get(missing)).toBe("comfortable")
+      expect(log.mock.calls).toEqual([])
+
+      refused = true
+      const failed = kept({ key: "private-review-key", schema: S.String, defaultValue: () => "comfortable" })
+      registry.mount(failed)
+      expect(registry.get(failed)).toBe("comfortable")
+      expect(A.map(log.mock.calls, (call) => A.drop(call, 1))).toEqual([["The browser would not read review progress"]])
+    })
+  )
+)

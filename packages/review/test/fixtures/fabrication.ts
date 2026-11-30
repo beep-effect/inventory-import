@@ -25,6 +25,7 @@ import {
 } from "@inventory/review/ReviewTypes"
 
 import { ReviewText } from "../../src/internal/ReviewText.rules.ts"
+import { $ReviewId } from "../../src/internal/identity.ts"
 import { cycle } from "./cycle.ts"
 
 export const problemKinds: ReadonlyArray<ProblemKind> = [
@@ -470,7 +471,10 @@ const block = 178
 const rankOf = (position: number): number => (position * 7) % block
 
 /** What a row of the block is: clean, or the one kind of mess it carries. */
-const Role = LiteralKit(["each", "length", "cost", "copyA", "copyB", "below", "name", "kg", "pcs", "clean"])
+const $I = $ReviewId.create("fabricationFixture")
+const Role = LiteralKit(["each", "length", "cost", "copyA", "copyB", "below", "name", "kg", "pcs", "clean"]).pipe(
+  $I.annoteSchema("Role", { description: "The row roles used to assign examples of clean stock, fixes, and problems" })
+)
 type Role = typeof Role.Type
 
 const roleOf = (rank: number): Role => {

@@ -6,21 +6,22 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as HashMap from "effect/HashMap"
-import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Tracer from "effect/Tracer"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
@@ -455,6 +456,7 @@ const indexedFiles = (refused: boolean) => {
   const records: Record<string, unknown> = {}
   const opening: Array<() => void> = []
   const transactions: Array<{ readonly commit: () => void; readonly abort: () => void }> = []
+  const modes: Array<IDBTransactionMode> = []
   let storeExists = false
   const db = {
     createObjectStore: (name: string) => {
@@ -462,7 +464,8 @@ const indexedFiles = (refused: boolean) => {
       storeExists = true
     },
     close: () => undefined,
-    transaction: (name: string) => {
+    transaction: (name: string, mode: IDBTransactionMode) => {
+      modes.push(mode)
       expect(name).toBe("files")
       expect(storeExists).toBe(true)
       let write = () => {}
@@ -472,12 +475,14 @@ const indexedFiles = (refused: boolean) => {
         objectStore: () => ({
           get: (key: string) => ({ result: records[key] }),
           put: (value: unknown, key: string) => {
+            if (mode !== "readwrite") return throwInTest(new DOMException("Read-only transaction", "ReadOnlyError"))
             write = () => {
               records[key] = value
             }
             return { result: key }
           },
           delete: (key: string) => {
+            if (mode !== "readwrite") return throwInTest(new DOMException("Read-only transaction", "ReadOnlyError"))
             write = () => {
               delete records[key]
             }
@@ -529,7 +534,7 @@ const indexedFiles = (refused: boolean) => {
     transaction[input.end]()
     return yield* Fiber.join(fiber)
   })
-  return { factory, records, transact, opening, transactions }
+  return { factory, records, transact, opening, transactions, modes }
 }
 
 describe("the spreadsheet kept in IndexedDB", () => {
@@ -552,13 +557,10 @@ describe("the spreadsheet kept in IndexedDB", () => {
       yield* db.transact({ work: saveFile(scope, updated), end: "commit" })
       const replaced = yield* db.transact({ work: loadFile(scope), end: "commit" })
       expect(replaced).toEqual(O.some(updated))
-      db.records[progressKey(scope)] = { name: "not a file" }
-      const nonFile = yield* db.transact({ work: loadFile(scope), end: "commit" })
-      expect(nonFile).toEqual(O.none())
-      yield* db.transact({ work: saveFile(scope, updated), end: "commit" })
       yield* db.transact({ work: dropFile(scope), end: "commit" })
       const dropped = yield* db.transact({ work: loadFile(scope), end: "commit" })
       expect(dropped).toEqual(O.none())
+      expect(db.modes).toEqual(["readwrite", "readonly", "readonly", "readwrite", "readonly", "readwrite", "readonly"])
     }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
   )
 
@@ -576,24 +578,46 @@ describe("the spreadsheet kept in IndexedDB", () => {
     }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
   )
 
-  it.effect("warns when a saved file read is refused and keeps a missing file quiet", () => {
-    const warnings: Array<unknown> = []
-    const logger = Logger.make(({ logLevel, message }) => {
-      if (logLevel === "Warn") warnings.push(message)
+  const warnings: Array<unknown> = []
+  const logger = Logger.make(({ fiber, logLevel, message }) => {
+    if (logLevel !== "Warn") return
+    const span = Context.getOption(fiber.context, Tracer.ParentSpan)
+    warnings.push({
+      message,
+      span: O.map(
+        O.filter(span, (span) => span instanceof Tracer.NativeSpan),
+        (span) => span.name
+      )
     })
-    return Effect.scoped(
+  })
+
+  layer(Logger.layer([logger]))("the saved file warnings", (it) => {
+    it.effect("warns for invalid or refused files and keeps absent and valid files quiet", () =>
       Effect.gen(function* () {
-        const loggers = yield* Layer.build(Logger.layer([logger]))
-        yield* Effect.gen(function* () {
-          const db = indexedFiles(false)
-          vi.stubGlobal("indexedDB", db.factory)
-          const missing = yield* db.transact({ work: loadFileForResume(scope), end: "commit" })
-          expect(missing).toEqual(O.none())
-          expect(warnings).toEqual([])
-          const refused = yield* db.transact({ work: loadFileForResume(scope), end: "abort" })
-          expect(refused).toEqual(O.none())
-          expect(warnings).toEqual([["The browser would not read the kept file"]])
-        }).pipe(Effect.provideContext(loggers))
+        const db = indexedFiles(false)
+        vi.stubGlobal("indexedDB", db.factory)
+        const missing = yield* db.transact({ work: loadFileForResume(scope), end: "commit" })
+        expect(missing).toEqual(O.none())
+
+        const file = new File(["inventory"], "items.csv")
+        db.records[progressKey(scope)] = file
+        const valid = yield* db.transact({ work: loadFileForResume(scope), end: "commit" })
+        expect(valid).toEqual(O.some(file))
+        expect(warnings).toEqual([])
+
+        db.records[progressKey(scope)] = { name: "private value" }
+        const invalid = yield* db.transact({ work: loadFileForResume(scope), end: "commit" })
+        expect(invalid).toEqual(O.none())
+        expect(warnings).toEqual([
+          { message: ["The browser kept an invalid file"], span: O.some("savedProgress.loadFile") }
+        ])
+
+        const refused = yield* db.transact({ work: loadFileForResume(scope), end: "abort" })
+        expect(refused).toEqual(O.none())
+        expect(warnings).toEqual([
+          { message: ["The browser kept an invalid file"], span: O.some("savedProgress.loadFile") },
+          { message: ["The browser would not read the kept file"], span: O.some("savedProgress.loadFileForResume") }
+        ])
       }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
     )
   })

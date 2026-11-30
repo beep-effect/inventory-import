@@ -136,24 +136,26 @@ class RegionUi extends S.Opaque<RegionUi, { readonly brand: unique symbol }>()(
   )
 ) {}
 
+/** A single choice in a facet, with the original spellings it matches. */
+class FacetOption extends S.Opaque<FacetOption, { readonly brand: unique symbol }>()(
+  S.Struct({ key: S.String, label: S.String, values: S.Array(S.String), n: S.Natural }).pipe(
+    $I.annoteSchema("FacetOption", { description: "One facet key with its display spelling and matching row count" })
+  )
+) {}
+
 /** One facet column's choices: spellings that read the same are one choice, with the rows it has in the view on screen. */
 export interface Facet {
   readonly column: ReviewColumn
-  readonly options: ReadonlyArray<{
-    readonly key: string
-    readonly label: string
-    readonly values: ReadonlyArray<string>
-    readonly n: number
-  }>
+  readonly options: ReadonlyArray<FacetOption>
   readonly picked: ReadonlyArray<string>
 }
 
 /** What the region opened on: the first view with something in it, and how much there was to decide. */
-export interface Opened {
-  readonly filter: FilterId
-  readonly needs: number
-  readonly decisions: number
-}
+class Opened extends S.Opaque<Opened, { readonly brand: unique symbol }>()(
+  S.Struct({ filter: FilterId, needs: S.Natural, decisions: S.Natural }).pipe(
+    $I.annoteSchema("Opened", { description: "The initial tab and its decision counts when the first rows arrived" })
+  )
+) {}
 
 /** Where focus is going: the move wanted once the list has changed, and the row "Next problem" last went to. */
 export interface Nav {
@@ -287,19 +289,21 @@ const facetsOf = (
     }
     const options = pipe(
       A.fromIterable(found),
-      A.map(([key, entry]) => ({
-        key,
-        label: A.reduce(
-          A.sort(
-            R.toEntries(entry.spellings),
-            Order.mapInput(Order.flip(Order.Number), ([, count]) => count)
-          ),
+      A.map(([key, entry]) =>
+        FacetOption.make({
           key,
-          (label, [spelling], at) => (at === 0 ? spelling : label)
-        ),
-        values: [...entry.values],
-        n: entry.n
-      })),
+          label: A.reduce(
+            A.sort(
+              R.toEntries(entry.spellings),
+              Order.mapInput(Order.flip(Order.Number), ([, count]) => count)
+            ),
+            key,
+            (label, [spelling], at) => (at === 0 ? spelling : label)
+          ),
+          values: [...entry.values],
+          n: entry.n
+        })
+      ),
       A.sort(
         Order.mapInput(
           (a: string, b: string) => Str.localeCompare(b, [], { sensitivity: "base" })(a),
@@ -353,7 +357,7 @@ const makeRegion: {
     if (O.isSome(before)) return before
     if (A.isReadonlyArrayEmpty(get(input.rows))) return O.none()
     const now = get(counts)
-    return O.some({
+    return Opened.makeOption({
       filter: now.needs > 0 ? "needs" : now.blocked > 0 ? "cannot" : "all",
       needs: now.needs,
       decisions: get(left)

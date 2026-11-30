@@ -1027,6 +1027,31 @@ it("names a row by its supplied label or its decimal line number", () => {
   expect(rowName({ line: 8, label: O.none() })).toBe("8")
 })
 
+it("exports each held row with its own reason and leaves ready rows out", () => {
+  const ready = ReviewRow.make({ id: "ready", line: 2, cells: { name: "Ready" } })
+  const held = ReviewRow.make({
+    id: "held",
+    line: 3,
+    label: O.some("3, February"),
+    cells: { name: 'Hex, "large"' },
+    problem: Problem.makeOption({ kind: "input", reason: O.some("Type a name") })
+  })
+  const other = ReviewRow.make({
+    id: "other",
+    line: 4,
+    cells: { name: "Other" },
+    problem: Problem.makeOption({ kind: "input", reason: O.some("Check the name") })
+  })
+  const columns = [ReviewColumn.make({ id: "name", label: "Name", display: identity })]
+  const makeViews = (rows: ReadonlyArray<ReviewRow>) =>
+    viewRows({ columns, rows, fixable: fixableBy([]), rejects: false, recheck: O.none(), state: emptyState })
+  const options = { columns, problemKinds: [], words: defaultReviewWords }
+  expect(heldCsv({ ...options, views: makeViews([ready]) })).toBe("\ufeffRow,Reason,Name\r\n")
+  expect(heldCsv({ ...options, views: makeViews([held, ready, other]) })).toBe(
+    '\ufeffRow,Reason,Name\r\n"3, February",Type a name,"Hex, ""large"""\r\n4,Check the name,Other\r\n'
+  )
+})
+
 it("uses the first choice position and falls back when its label or target is absent", () => {
   const fix = {
     column: "unit",
@@ -1397,6 +1422,9 @@ describe("records with a parent: label, choices, rowAction, and undo across view
       const group = acts[0]
       assertTrue(Act.guards.group(group), "Expected one group act")
       expect(group.count).toBe(3)
+      const encoded = yield* S.encodeEffect(Act)(group)
+      const decoded = yield* S.decodeEffect(Act)(encoded)
+      expect(decoded).toEqual(group)
       const patchText = yield* S.encodeEffect(GroupPatches)(A.map(group.parts, (part) => part.patch))
       const rowText = yield* S.encodeEffect(GroupRows)(A.map(group.parts, (part) => part.rows))
       const patches = yield* S.decodeEffect(GroupPatches)(patchText)
@@ -1448,6 +1476,24 @@ describe("records with a parent: label, choices, rowAction, and undo across view
     // A typed value that is not one of the choices is an edit, not a pick.
     const typed = lineRun(emptyState, Action.cases.edit.make({ rowId: unit.id, column: "unit", value: "kg" }))
     expect(pickedChoice(lineView(typed.state, unit.id))).toEqual(O.none())
+  })
+
+  it("uses one direct choice and preserves the pick prompt for every choice count", () => {
+    const first = Choice.make({ value: "1", label: "One" })
+    const second = Choice.make({ value: "2", label: "Two" })
+    for (const choices of [O.none(), O.some([]), O.some([first]), O.some([first, second])]) {
+      for (const [ask, prompt] of [
+        [O.none(), "Choose"],
+        [O.some("Pick a number"), "Pick a number"],
+        [O.some(""), ""]
+      ] as const) {
+        const problem = Problem.make({ kind: "test", choices, ask })
+        expect(Problem.singleChoice(problem)).toEqual(
+          O.exists(choices, (all) => all.length === 1) ? O.some(first) : O.none()
+        )
+        expect(Problem.pickPrompt(problem)).toBe(prompt)
+      }
+    }
   })
 
   it("a suggested choice says so in words, with its reason, and is the only thing that marks it", () => {

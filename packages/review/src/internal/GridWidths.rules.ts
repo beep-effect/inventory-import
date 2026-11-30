@@ -14,10 +14,10 @@ import * as Str from "effect/String"
 import { textWidth } from "@inventory/ui/TextWidth"
 
 import { TotalCells } from "../ReviewDraft.rules.ts"
-import { askFor, choiceText, choicesOf, rowName, shownWith, spellingOf, valueWords } from "../ReviewDraft.rules.ts"
+import { askFor, choicesOf, rowName, shownWith, spellingOf, valueWords } from "../ReviewDraft.rules.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
 import type { ProblemKind, ReviewWords, RowView } from "../ReviewRegion.schema.ts"
-import { CellMark, Entry, proposedMark } from "../ReviewRegion.schema.ts"
+import { CellMark, Choice, Entry, Problem, proposedMark } from "../ReviewRegion.schema.ts"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
 import { longValue } from "./parts.tsx"
@@ -236,16 +236,12 @@ export const actionsFit = (input: {
           }
         )
     })
-    const only = O.flatMap(
-      O.filter(problem.choices, (picks) => picks.length === 1),
-      A.head
-    )
     const own =
       O.isSome(problem.choices) && O.isSome(subject)
         ? xsButton(
-            O.match(only, {
-              onNone: () => O.match(problem.ask, { onNone: () => "Choose", onSome: (ask) => ask }),
-              onSome: (present) => choiceText(present)
+            O.match(Problem.singleChoice(problem), {
+              onNone: () => Problem.pickPrompt(problem),
+              onSome: Choice.buttonText
             }),
             true
           )

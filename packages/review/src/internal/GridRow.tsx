@@ -25,7 +25,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/component
 import { OtherAnswer } from "../ReviewDraft.rules.ts"
 import {
   askFor,
-  choiceText,
   choicesOf,
   columnFor,
   leftOutByPerson,
@@ -37,16 +36,8 @@ import {
   weakGuess
 } from "../ReviewDraft.rules.ts"
 import type { GroupActions, RowActionFor, RowActions } from "../ReviewRegion.atoms.ts"
-import type {
-  Fix,
-  FixGroup,
-  Problem,
-  ProblemKind,
-  ReviewRegionProps,
-  ReviewWords,
-  RowView
-} from "../ReviewRegion.schema.ts"
-import { CellMark, proposedMark } from "../ReviewRegion.schema.ts"
+import type { Fix, FixGroup, ProblemKind, ReviewRegionProps, ReviewWords, RowView } from "../ReviewRegion.schema.ts"
+import { CellMark, Choice, Problem, proposedMark } from "../ReviewRegion.schema.ts"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { DefaultValue } from "./GridBands.tsx"
 import { cellText } from "./GridWidths.rules.ts"
@@ -467,7 +458,7 @@ export const Row = React.memo(function Row(props: {
     if (O.isSome(picks) && O.isSome(subject)) {
       // A pick with no default: every choice is the same outline button, in the caller's order; a suggestion says so
       // in words and is not chosen for the person.
-      const only = O.filter(A.head(picks.value), () => picks.value.length === 1)
+      const only = Problem.singleChoice(problem.value)
       main = O.some(
         O.match(only, {
           onSome: (only) => (
@@ -480,24 +471,22 @@ export const Row = React.memo(function Row(props: {
                   {...firstAction}
                   onClick={() => actions.edit(view.row.id, subject.value, only.value)}
                 >
-                  <span className="truncate">{choiceText(only)}</span>
+                  <span className="truncate">{Choice.buttonText(only)}</span>
                   <span className="sr-only"> for {name}</span>
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{choiceText(only)}</TooltipContent>
+              <TooltipContent>{Choice.buttonText(only)}</TooltipContent>
             </Tooltip>
           ),
           onNone: () => (
             <Overlay
-              title={O.match(problem.value.ask, { onNone: () => "Choose", onSome: (ask) => ask })}
+              title={Problem.pickPrompt(problem.value)}
               about={`The choices for ${name}; none is chosen for you`}
               align="end"
               className="w-80"
               trigger={
                 <Button variant="outline" size="xs" className="min-w-32 shrink" {...firstAction}>
-                  <span className="truncate">
-                    {O.match(problem.value.ask, { onNone: () => "Choose", onSome: (ask) => ask })}
-                  </span>
+                  <span className="truncate">{Problem.pickPrompt(problem.value)}</span>
                   <span className="sr-only"> for {name}</span>
                 </Button>
               }
@@ -519,7 +508,7 @@ export const Row = React.memo(function Row(props: {
                         }}
                       >
                         {/* A suggestion's reason can be long: it wraps inside its button, never past the panel. */}
-                        <span className="py-1.5 whitespace-normal">{choiceText(pick)}</span>
+                        <span className="py-1.5 whitespace-normal">{Choice.buttonText(pick)}</span>
                       </Button>
                     ))}
                   </span>

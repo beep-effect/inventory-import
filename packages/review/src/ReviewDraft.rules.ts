@@ -761,17 +761,7 @@ export const actsOf = (input: {
 }): ReadonlyArray<Act> => {
   const { written, label } = input.outcome
   if (isGroupAct(input.action, written.length))
-    return A.isReadonlyArrayNonEmpty(written)
-      ? [
-          Act.cases.group.make({
-            type: "group",
-            step: input.step,
-            parts: partsOf(written),
-            count: written.length,
-            label
-          })
-        ]
-      : []
+    return A.isReadonlyArrayNonEmpty(written) ? [Act.group({ step: input.step, parts: partsOf(written), label })] : []
   return A.map(written, (one) =>
     Act.cases.row.make({ type: "row", step: input.step, row: one.row, decision: one.decision, label })
   )

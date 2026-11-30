@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -77,16 +78,23 @@ export const loadFile = Effect.fn("savedProgress.loadFile")(function* (
   scope: ProgressScope
 ): Effect.fn.Return<O.Option<File>, FileNotKept> {
   const found = yield* inFiles<unknown>("readonly", (store) => store.get(progressKey(scope)))
-  return S.decodeUnknownOption(S.File)(found)
+  if (P.isUndefined(found)) return O.none()
+  return yield* S.decodeUnknownEffect(S.File)(found).pipe(
+    Effect.asSome,
+    Effect.catchTag("SchemaError", () =>
+      Effect.as(Effect.logWarning("The browser kept an invalid file"), O.none<File>())
+    )
+  )
 })
 
 /** Reads a saved upload for reselection, warning only when storage refused the read. */
-export const loadFileForResume = (scope: ProgressScope): Effect.Effect<O.Option<File>> =>
+export const loadFileForResume = Effect.fn("savedProgress.loadFileForResume")((scope: ProgressScope) =>
   loadFile(scope).pipe(
     Effect.catchTag("FileNotKept", () =>
       Effect.as(Effect.logWarning("The browser would not read the kept file"), O.none<File>())
     )
   )
+)
 
 /** Forgets the file kept for one scope. */
 export const dropFile = Effect.fn("savedProgress.dropFile")(function* (

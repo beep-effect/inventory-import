@@ -26,13 +26,13 @@ import { constructTable, functionalUpdate } from "@tanstack/react-table"
 import { batch, createAtom, shallow } from "@tanstack/store"
 import { createRenderPhaseSource, renderPhaseReactivity } from "@tanstack/table-core/reactivity"
 import { table_publishExternalState, table_setOptions } from "@tanstack/table-core/static-functions"
-import { vi } from "vitest"
+import { afterEach, beforeEach, onTestFinished, vi } from "vitest"
 
 import { unsafeAssert } from "@beep/unsafe-assert"
 
 import { Action, choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
 import type { ReviewState, RowView } from "@inventory/review/ReviewTypes"
-import { Act, ActPart, Entry, Problem, ProblemKind, ReviewRow, Step } from "@inventory/review/ReviewTypes"
+import { Act, ActPart, Entry, Fix, Problem, ProblemKind, ReviewRow, Step, Why } from "@inventory/review/ReviewTypes"
 import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
@@ -57,7 +57,7 @@ type Key = {
 // kept, so the test can press the Undo a bulk step offers.
 const page = vi.hoisted(() => {
   const keys: Array<(event: Key) => void> = []
-  const frames: Array<() => void> = []
+  let frames: Array<() => void> = []
   Object.assign(globalThis, {
     document: {
       cookie: "",
@@ -80,7 +80,12 @@ const page = vi.hoisted(() => {
   const dismissed: Array<unknown> = []
   return {
     keys,
-    frames,
+    get frames() {
+      return frames
+    },
+    resetFrames: () => {
+      frames = []
+    },
     toasts,
     dismissed
   }
@@ -95,6 +100,9 @@ vi.mock("sonner", () => ({
     { dismiss: (id: unknown) => page.dismissed.push(id) }
   )
 }))
+
+beforeEach(page.resetFrames)
+afterEach(page.resetFrames)
 
 /** Lets every frame asked for so far pass, and the ones those ask for. */
 const passFrames = () => {
@@ -136,7 +144,7 @@ const node = new HTMLElement()
 const SearchName = S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase()))
 
 const startWorld = { kinds: problemKinds, rows: makeRows({ size: 178 }) }
-const world = (given: {
+const makeWorld = (given: {
   readonly kinds: ReadonlyArray<ProblemKind>
   readonly rows: ReadonlyArray<ReviewRow>
   /** False for a caller that takes the acts and keeps no state of its own: what it is handed changes nothing here. */
@@ -250,6 +258,7 @@ const world = (given: {
     registry.mount(region.ui),
     registry.subscribe(regionTable.moves, regionTable.settleSoon)
   ]
+  const attachments: Array<() => void> = []
   const needs = () => registry.get(region.counts).needs
   const ordered = () => A.map(registry.get(regionTable.ordered), (view) => view.row.id)
   /** The person searches or sorts: the table's own setter, then the screen drawn again. */
@@ -274,6 +283,12 @@ const world = (given: {
     needs,
     ordered,
     release,
+    attachments,
+    dispose: () =>
+      Effect.sync(() => {
+        for (const stop of attachments.splice(0)) stop()
+        for (const stop of A.reverse(release.splice(0))) stop()
+      }).pipe(Effect.ensuring(Effect.sync(() => registry.dispose()))),
     readOnly,
     rowSource,
     rows,
@@ -283,12 +298,24 @@ const world = (given: {
   }
 }
 
-/** A world whose region's section is on the page, as it is once the region is drawn. */
-const onPage = (given: Parameters<typeof world>[0]) => {
-  const at = world(given)
-  const leave = at.region.attach(node)
+/** Mounts a region until the current test finishes. */
+const world = (given: Parameters<typeof makeWorld>[0]) => {
+  const at = makeWorld(given)
+  onTestFinished(() => Effect.runSync(at.dispose()))
+  return at
+}
+
+const attach = (at: ReturnType<typeof makeWorld>) => {
+  const detach = at.region.attach(node)
+  const leave = () => {
+    for (const stop of at.attachments.splice(0)) stop()
+  }
+  if (P.isNotUndefined(detach)) at.attachments.push(detach)
   return { ...at, leave }
 }
+
+/** A world whose region's section is on the page, as it is once the region is drawn. */
+const onPage = (given: Parameters<typeof world>[0]) => attach(world(given))
 
 /** The first group of identical fixes waiting under "Needs you". */
 const firstGroup = (at: ReturnType<typeof world>) => {
@@ -298,6 +325,27 @@ const firstGroup = (at: ReturnType<typeof world>) => {
 }
 
 describe("the review region's atoms", () => {
+  it.effect("leaves frames and the key listener to the case that mounted them", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const at = yield* Effect.acquireRelease(
+          Effect.sync(() => attach(makeWorld(startWorld))),
+          (at) => at.dispose()
+        )
+        at.release.push(at.registry.mount(at.regionTable.keys))
+        requestAnimationFrame(() => expect.unreachable("a finished case's frame ran"))
+        expect(page.frames.length).toBeGreaterThan(0)
+        expect(page.keys).toHaveLength(1)
+      })
+    )
+  )
+
+  it("starts the next case with no queued frames or inherited key listener", () => {
+    expect(page.frames).toEqual([])
+    expect(page.keys).toEqual([])
+    passFrames()
+  })
+
   it("undoes and brings back a decision on the caller's atom, telling the caller once per change", () => {
     const at = onPage(startWorld)
     const before = at.needs()
@@ -398,7 +446,6 @@ describe("the review region's atoms", () => {
     expect(at.told).toHaveLength(2)
     expect(statuses()).toEqual(A.replicate("needs", group.rowIds.length))
     passFrames()
-    at.registry.dispose()
   })
 
   it("ignores an older bulk toast while a newer decision is in force", () => {
@@ -423,7 +470,6 @@ describe("the review region's atoms", () => {
     expect(at.told).toHaveLength(2)
     expect(at.registry.get(at.held)).toBe(before)
     passFrames()
-    at.registry.dispose()
   })
 
   it("steps to the next problem and back, and enters a folded kind at its last row when stepping backward", () => {
@@ -450,7 +496,6 @@ describe("the review region's atoms", () => {
     expect(revealed()).toEqual(O.some("last"))
     expect(HashSet.has(at.registry.get(at.region.ui).folded, kind.id)).toBe(false)
     passFrames()
-    at.registry.dispose()
   })
 
   it("opens on the first fixable blocker, retains the tab after fixing it, and opens ready files on All", () => {
@@ -465,15 +510,17 @@ describe("the review region's atoms", () => {
     })
     at.registry.set(at.rowSource, [blocker])
     expect(at.registry.get(at.region.filter)).toBe("cannot")
+    const opening = at.registry.get(at.region.opened)
+    expect(opening).toEqual(O.some({ filter: "cannot", needs: 0, decisions: 0 }))
     expect(A.map(at.registry.get(at.region.list), (view) => view.row.id)).toEqual(["blocker"])
     at.regionTable.run(Action.cases.edit.make({ rowId: blocker.id, column: "name", value: "After" }), O.none())
     expect(at.registry.get(at.region.counts)).toMatchObject({ blocked: 0, ready: 1 })
     expect(at.registry.get(at.region.filter)).toBe("cannot")
+    expect(at.registry.get(at.region.opened)).toBe(opening)
     const ready = onPage({ kinds: [], rows: [ReviewRow.make({ id: "ready", line: 2, cells: {} })] })
     expect(ready.registry.get(ready.region.filter)).toBe("all")
-    ready.registry.dispose()
+    expect(ready.registry.get(ready.region.opened)).toEqual(O.some({ filter: "all", needs: 0, decisions: 0 }))
     passFrames()
-    at.registry.dispose()
   })
 
   it.effect("selects the three layouts at the existing breakpoints", () =>
@@ -598,6 +645,31 @@ describe("the review region's atoms", () => {
     expect(at.registry.get(at.region.shown)).toBe(at.registry.get(at.region.list))
   })
 
+  it("unions selected spellings within a column and intersects the selected facet columns", () => {
+    const at = onPage({
+      kinds: [],
+      rows: A.map(
+        [
+          { id: "bar-north", category: "Bar", supplier: "North" },
+          { id: "fastener-north", category: "Fasteners", supplier: "North" },
+          { id: "bar-south", category: " bar ", supplier: "South" },
+          { id: "weld-north", category: "Welding", supplier: "North" },
+          { id: "bar-west", category: "Bar", supplier: "West" }
+        ],
+        ({ id, category, supplier }, index) => ReviewRow.make({ id, line: index + 2, cells: { category, supplier } })
+      )
+    })
+    const categories = A.findFirst(at.registry.get(at.region.facets), (facet) => facet.column.id === "category")
+    assertTrue(O.isSome(categories))
+    expect(categories.value.options).toEqual([
+      { key: "bar", label: "Bar", values: ["Bar", " bar "], n: 3 },
+      { key: "fasteners", label: "Fasteners", values: ["Fasteners"], n: 1 },
+      { key: "welding", label: "Welding", values: ["Welding"], n: 1 }
+    ])
+    at.region.change(() => ({ facetPicked: { category: ["bar", "fasteners"], supplier: ["north"] } }))
+    expect(at.ordered()).toEqual(["bar-north", "fastener-north"])
+  })
+
   it("gives the table the rows in the change that works them out, so no read of the order writes its options", () => {
     const at = onPage(startWorld)
     // Only the region's table stays: nothing reads the order until the reads below, the first since the change.
@@ -617,7 +689,7 @@ describe("the review region's atoms", () => {
     )
   })
 
-  it("shows the rows of each search and sort in turn: the second search is not the first one's rows", () => {
+  it("shows the rows of each search in turn and restores the list when cleared", () => {
     const at = onPage(startWorld)
     at.region.change(() => ({ picked: O.some("all") }))
     const all = at.ordered()
@@ -659,21 +731,22 @@ describe("the review region's atoms", () => {
 
     at.search("")
     expect(at.ordered()).toEqual(all)
+  })
 
+  it("sorts numeric names in both directions and restores file order", () => {
+    const at = onPage({
+      kinds: [],
+      rows: A.map([10, 1, 2], (n, index) =>
+        ReviewRow.make({ id: `item-${n}`, line: index + 2, cells: { name: `Item ${n}` } })
+      )
+    })
+    expect(at.ordered()).toEqual(["item-10", "item-1", "item-2"])
     at.setSort([{ id: "name", desc: false }])
-    const sorted = at.ordered()
-    expect(sorted).not.toEqual(all)
-    expect(A.sort(sorted, Str.Order)).toEqual(A.sort(all, Str.Order))
+    expect(at.ordered()).toEqual(["item-1", "item-2", "item-10"])
     at.setSort([{ id: "name", desc: true }])
-    const backwards = at.ordered()
-    expect(backwards).not.toEqual(sorted)
-    const firstBackwards = backwards[0]
-    const lastSorted = sorted[sorted.length - 1]
-    assertDefined(firstBackwards)
-    assertDefined(lastSorted)
-    expect(nameOf(firstBackwards)).toBe(nameOf(lastSorted))
+    expect(at.ordered()).toEqual(["item-10", "item-2", "item-1"])
     at.setSort([])
-    expect(at.ordered()).toEqual(all)
+    expect(at.ordered()).toEqual(["item-10", "item-1", "item-2"])
   })
 
   it("goes to the next kind on the work list when the kind the table chose by itself is finished", () => {
@@ -736,6 +809,50 @@ describe("a press handed on as one act", () => {
     expect(at.registry.get(at.held)).toBe(start)
     expect(at.registry.get(at.region.input.decisions)).toBe(start)
     expect(at.told).toHaveLength(1)
+  })
+
+  it("hands on one group act for the safe rows of a kind and leaves its guess undecided", () => {
+    const kind = ProblemKind.make({ id: "unit", label: "Unit", tone: "decision", fixable: true })
+    const proposal = (id: string, line: number, column: string, confidence: "high" | "low") => {
+      const fix = Fix.make({
+        kind: kind.id,
+        column,
+        to: "after",
+        by: O.some(confidence === "high" ? "rule" : "model"),
+        confidence: O.some(confidence),
+        why: Why.make({ basis: "The fixture offers an answer." })
+      })
+      return ReviewRow.make({
+        id,
+        line,
+        cells: { name: id, unit: "before", cost: "before" },
+        applied: confidence === "high" ? [fix] : [],
+        problem: Problem.makeOption({ kind: kind.id, column: O.some(column), fix: O.some(fix) })
+      })
+    }
+    const at = onPage({
+      kinds: [kind],
+      rows: [
+        proposal("safe-unit", 2, "unit", "high"),
+        proposal("guess", 3, "unit", "low"),
+        proposal("safe-cost", 4, "cost", "high")
+      ]
+    })
+    const heading = A.findFirst(at.registry.get(at.grid.entries), Entry.guards.kind)
+    assertTrue(O.isSome(heading))
+    expect(heading.value.rowIds).toEqual(["safe-unit", "guess", "safe-cost"])
+    expect(heading.value.safe).toEqual(["safe-unit", "safe-cost"])
+    at.regionTable.groupActions.acceptRows(heading.value.safe)
+    expect(at.acts).toHaveLength(1)
+    expect(at.acts[0]).toMatchObject({
+      type: "group",
+      count: 2,
+      parts: [
+        { patch: { kind: "accept", column: "unit", lift: true }, rows: ["safe-unit"] },
+        { patch: { kind: "accept", column: "cost", lift: true }, rows: ["safe-cost"] }
+      ]
+    })
+    expect(HashMap.has(at.registry.get(at.held).decisions, "guess")).toBe(false)
   })
 
   it("hands an edit on once, as one row act with the row's whole decision", () => {
@@ -950,6 +1067,30 @@ describe("the review grid's atoms", () => {
     expect(at.registry.get(at.grid.actionsWidth)).toBeGreaterThan(quiet)
   })
 
+  it("remeasures changed line signatures and resets scroll only for a changed first key and a larger length change", () => {
+    const row = (id: string, line: number, name: string) => ReviewRow.make({ id, line, cells: { name } })
+    const first = row("first", 2, "first")
+    const second = row("second", 3, "second")
+    const third = row("third", 4, "third")
+    const fourth = row("fourth", 5, "fourth")
+    const at = onPage({ kinds: [], rows: [first, second] })
+    at.release.push(at.registry.mount(at.grid.measured), at.registry.mount(at.grid.top))
+    const revisions = () => [at.registry.get(at.grid.measured), at.registry.get(at.grid.top)]
+    expect(revisions()).toEqual([0, 0])
+
+    at.registry.set(at.rowSource, [row("first", 2, "Edited"), second])
+    expect(revisions()).toEqual([0, 0])
+
+    at.registry.set(at.rowSource, [first, second, third, fourth])
+    expect(revisions()).toEqual([1, 0])
+
+    at.registry.set(at.rowSource, [second, third, fourth])
+    expect(revisions()).toEqual([2, 0])
+
+    at.registry.set(at.rowSource, [fourth])
+    expect(revisions()).toEqual([3, 1])
+  })
+
   it("scrolls the list to the row the region asks to see, with one function for the grid's life", () => {
     const at = onPage(startWorld)
     const { virtual } = listed(at)
@@ -958,17 +1099,23 @@ describe("the review grid's atoms", () => {
       asked.push(index)
     }
     at.release.push(at.registry.subscribe(at.region.reveal, at.grid.bring))
-    const row = A.findLast(at.registry.get(at.region.list), (view) => view.status === "needs")
-    assertTrue(O.isSome(row), "expected a present test value")
-    const rowId = row.value.row.id
+    const entries = at.registry.get(at.grid.entries)
+    const group = firstGroup(at)
+    const rowId = group.rowIds[0]
+    assertDefined(rowId)
+    const heading = A.findFirstIndex(entries, (entry) => Entry.guards.group(entry) && entry.group.id === group.id)
+    assertTrue(O.isSome(heading))
+    const index = heading.value + 1
+    const next = entries[index]
+    assertDefined(next)
+    assertTrue(Entry.guards.row(next))
+    expect(next.view.row.id).toBe(rowId)
     at.registry.set(at.region.reveal, O.some({ rowId, n: 1 }))
-    const { indexOf: locateRow } = at.grid
-    expect(asked).toEqual(O.toArray(locateRow(rowId)))
-    // The same row asked for again is a new ask.
+    expect(asked).toEqual([index])
     at.registry.set(at.region.reveal, O.some({ rowId, n: 2 }))
-    expect(asked).toHaveLength(2)
+    expect(asked).toEqual([index, index])
     // A row that is not among the lines is not scrolled to.
     at.registry.set(at.region.reveal, O.some({ rowId: "no-such-row", n: 3 }))
-    expect(asked).toHaveLength(2)
+    expect(asked).toEqual([index, index])
   })
 })

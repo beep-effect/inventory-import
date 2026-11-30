@@ -15,8 +15,8 @@ import * as Str from "effect/String"
 
 import type { CsvRecord } from "@beep/csv/CsvTable"
 
-import type { Choice, FixGroup, ProblemKind, ReviewColumn, ReviewWords, RowView } from "../../ReviewRegion.schema.ts"
-import { ReviewRow, Why } from "../../ReviewRegion.schema.ts"
+import type { FixGroup, ProblemKind, ReviewColumn, ReviewWords, RowView } from "../../ReviewRegion.schema.ts"
+import { Choice, ReviewRow, Why } from "../../ReviewRegion.schema.ts"
 import { ReviewText } from "../ReviewText.rules.ts"
 import { TotalCells } from "../schema/totalCells.ts"
 
@@ -91,17 +91,21 @@ export function heldLines(input: {
   readonly words: ReviewWords
 }): ReadonlyArray<CsvRecord> {
   const kinds = kindsOf(input.problemKinds)
-  const lines: Array<CsvRecord> = [["Row", "Reason", ...A.map(input.columns, (column) => column.label)]]
-  for (const view of input.views) {
-    if (view.status === "ready") continue
-    const reason = reasonOf({ view, kinds, words: input.words })
-    lines.push([
-      ReviewRow.nameOf(view.row),
-      reason,
-      ...A.map(input.columns, (column) => TotalCells.textOrEmpty(view.original, column.id))
-    ])
-  }
-  return lines
+  const header: CsvRecord = ["Row", "Reason", ...A.map(input.columns, (column) => column.label)]
+  return A.prepend(
+    A.flatMap(input.views, (view): ReadonlyArray<CsvRecord> =>
+      view.status === "ready"
+        ? []
+        : [
+            [
+              ReviewRow.nameOf(view.row),
+              reasonOf({ view, kinds, words: input.words }),
+              ...A.map(input.columns, (column) => TotalCells.textOrEmpty(view.original, column.id))
+            ]
+          ]
+    ),
+    header
+  )
 }
 
 /**
@@ -223,11 +227,7 @@ export const whyWords = (why: { readonly basis: Why["basis"]; readonly detail: W
 export const rowsWord = (n: number): string => `${n} ${n === 1 ? "row" : "rows"}`
 
 /** A choice's words on its button: the label, its note after a comma, and "(suggested)" when the caller suggests it. */
-export const choiceText = (choice: Choice): string =>
-  O.match(choice.note, {
-    onNone: () => `${choice.label}${choice.suggested ? " (suggested)" : ""}`,
-    onSome: (note) => `${choice.label}, ${note}${choice.suggested ? " (suggested)" : ""}`
-  })
+export const choiceText = Choice.buttonText
 
 /** The choice the person picked on a row with `problem.choices`, while the row's value is one of them. */
 export const pickedChoice = (view: RowView): O.Option<Choice> => {

@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -176,6 +177,9 @@ it.prop(
   "group acts tally the rows in their parts",
   [Arbitrary.schema(Act.cases.group)],
   ([group]) => {
+    expect(group.count).toBeGreaterThan(0)
+    expect(group.parts.length).toBeGreaterThan(0)
+    expect(A.every(group.parts, (part) => A.isReadonlyArrayNonEmpty(part.rows))).toBe(true)
     expect(group.count).toBe(A.flatMap(group.parts, (part) => part.rows).length)
   },
   runs
@@ -190,6 +194,12 @@ it.effect("decodes a group act only when the count agrees with the row lists", (
       label: "2 rows left out"
     }
     const rejected = yield* S.decodeUnknownEffect(Act)({ ...input, count: 1 }).pipe(Effect.flip)
+    yield* S.decodeUnknownEffect(Act)({ ...input, parts: [], count: 0 }).pipe(Effect.flip)
+    yield* S.decodeUnknownEffect(Act)({
+      ...input,
+      parts: [{ patch: { kind: "leaveOut" }, rows: [] }],
+      count: 0
+    }).pipe(Effect.flip)
     const decoded = yield* S.decodeUnknownEffect(Act)({ ...input, count: 2 })
     expect(rejected).toBeDefined()
     expect(decoded).toEqual({ ...input, count: 2 })
@@ -281,10 +291,30 @@ describe("stored forms round-trip", () => {
         expect(S.is(S.toEncoded(DecisionFlags))(flags)).toBe(true)
         expect(toFlags(decision)).toEqual(flags)
         const back = yield* S.decodeEffect(ReviewDecisionFromFlags)(flags)
+        expect(back).toEqual(decision)
         const again = yield* S.encodeEffect(ReviewDecisionFromFlags)(back)
         expect(again).toEqual(flags)
       }),
     runs
+  )
+
+  it.effect("preserves a reverted column in saved review JSON", () =>
+    Effect.gen(function* () {
+      const progress = SavedProgress.make({
+        savedAt: DateTime.makeUnsafe("2026-11-29T00:00:00Z"),
+        review: StoredReview.makeOption({
+          decisions: { row: ReviewDecision.make({ reverted: ["unit"] }) },
+          undo: []
+        })
+      })
+      const codec = S.fromJsonString(SavedProgress)
+      const text = yield* S.encodeEffect(codec)(progress)
+      const back = yield* S.decodeEffect(codec)(text)
+      expect(back).toEqual(progress)
+      expect(O.flatMap(back.review, (review) => O.fromUndefinedOr(review.decisions.row?.reverted))).toEqual(
+        O.some(["unit"])
+      )
+    })
   )
 
   // A file's size as the browser gives it is a safe integer; the decoded ByteSize admits more, which the stored
@@ -303,6 +333,7 @@ describe("stored forms round-trip", () => {
         const codec = S.fromJsonString(SavedProgress)
         const text = yield* S.encodeEffect(codec)(progress)
         const back = yield* S.decodeEffect(codec)(text)
+        expect(back).toEqual(progress)
         const again = yield* S.encodeEffect(codec)(back)
         expect(again).toBe(text)
       }),

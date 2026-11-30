@@ -14,6 +14,8 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { ReviewDecision, isKept, isLeftOut, leftOut, remembersKeep } from "../../ReviewDecision.schema.ts"
 import type {
   CellMark,
@@ -26,6 +28,7 @@ import type {
   RowView
 } from "../../ReviewRegion.schema.ts"
 import { Problem, ReviewRow } from "../../ReviewRegion.schema.ts"
+import { $ReviewId } from "../identity.ts"
 import { originText, totalCells } from "../schema/totalCells.ts"
 
 /** True when the person left the row out. */
@@ -96,7 +99,11 @@ const noEdits: Readonly<Record<string, string>> = {}
  * value in the column they shared), kept over the others, decided on purpose some other way (a typed value), or
  * undecided, which is also a rival whose only decisions are accepted or undone fixes.
  */
-type Standing = "gone" | "kept" | "decided" | "undecided"
+const $I = $ReviewId.create("Standing")
+const Standing = LiteralKit(["gone", "kept", "decided", "undecided"]).pipe(
+  $I.annoteSchema("Standing", { description: "Whether a rival still contends for the same key" })
+)
+type Standing = typeof Standing.Type
 
 /** The rivals of a row as `build` reads them: where each stands, and how a sentence names it. */
 type Rivals = {
@@ -117,7 +124,7 @@ type Rivals = {
 
 /** No rival has a decision: every one is undecided, and none is ever named. */
 const undecidedRivals: Rivals = {
-  standing: () => "undecided",
+  standing: () => Standing.Enum.undecided,
   name: identity,
   keeperOf: () => O.none(),
   keeps: () => false
@@ -228,7 +235,7 @@ function build(
     if (O.isSome(candidate.rivals)) {
       const named = candidate.rivals.value
       const standings = A.map(named, (rival) => [rival, rivals.standing(rival, column)] as const)
-      const keptRival = A.findFirst(standings, ([, standing]) => standing === "kept")
+      const keptRival = A.findFirst(standings, ([, standing]) => Standing.is.kept(standing))
       // The caller's rule already left the row out: the rival it names is the kept row, whatever is known of it here.
       const keptFor = O.orElse(
         O.map(keptRival, ([id]) => id),
@@ -246,7 +253,10 @@ function build(
       // The question names only the rivals that still contend: a rival gone, or left out by this keep, is no longer
       // a row to compare with or to keep over.
       const contending = A.map(
-        A.filter(standings, ([, standing]) => !(standing === "gone" || (kept && standing === "undecided"))),
+        A.filter(
+          standings,
+          ([, standing]) => !(Standing.is.gone(standing) || (kept && Standing.is.undecided(standing)))
+        ),
         ([id]) => id
       )
       if (A.isReadonlyArrayEmpty(contending)) continue
@@ -390,10 +400,14 @@ export function viewRows(input: {
   // displayed problem names nobody is still found. Empty, and no row indexed, while nothing is kept.
   const standing: Rivals["standing"] = (rowId, column) => {
     const decision = decisionOf(rowId)
-    if (O.isNone(decision)) return "undecided"
-    if (isLeftOut(decision.value.place)) return "gone"
-    if (O.exists(column, (column) => R.has(decision.value.edits, column))) return "gone"
-    return isKept(decision.value.place) ? "kept" : ReviewDecision.protectsRival(decision) ? "decided" : "undecided"
+    if (O.isNone(decision)) return Standing.Enum.undecided
+    if (isLeftOut(decision.value.place)) return Standing.Enum.gone
+    if (O.exists(column, (column) => R.has(decision.value.edits, column))) return Standing.Enum.gone
+    return isKept(decision.value.place)
+      ? Standing.Enum.kept
+      : ReviewDecision.protectsRival(decision)
+        ? Standing.Enum.decided
+        : Standing.Enum.undecided
   }
   const keptOver = MutableHashMap.empty<string, string>()
   // The kept rows a row is left out for now: by this rule, or by the caller's (it names the kept row first).
@@ -408,7 +422,7 @@ export function viewRows(input: {
       if (O.exists(problem.value.column, (column) => R.has(decision.edits, column))) continue
       for (const rival of problem.value.rivals.value) {
         if (!MutableHashMap.has(keptOver, rival)) MutableHashMap.set(keptOver, rival, rowId)
-        if (standing(rival, problem.value.column) === "undecided") MutableHashSet.add(keeping, rowId)
+        if (Standing.is.undecided(standing(rival, problem.value.column))) MutableHashSet.add(keeping, rowId)
       }
     }
     if (anyKept)
