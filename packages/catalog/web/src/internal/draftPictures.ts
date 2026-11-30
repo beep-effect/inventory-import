@@ -94,7 +94,10 @@ export const closing: {
 })
 
 /** A picture of an import that can still be decided: the draft follows it. */
-const following = (draft: Draft, picture: Picture, takenBack: ReadonlyArray<TakenBackAt>): Stepped =>
+const following: {
+  (picture: Picture, takenBack: ReadonlyArray<TakenBackAt>): (draft: Draft) => Stepped
+  (draft: Draft, picture: Picture, takenBack: ReadonlyArray<TakenBackAt>): Stepped
+} = dual(3, (draft: Draft, picture: Picture, takenBack: ReadonlyArray<TakenBackAt>): Stepped =>
   O.match(draft.held, {
     // The first picture seen is where the region starts.
     onNone: () => {
@@ -138,6 +141,7 @@ const following = (draft: Draft, picture: Picture, takenBack: ReadonlyArray<Take
       })
     }
   })
+)
 
 export const arriving: {
   (draft: Draft, event: Data.TaggedEnum.Value<DraftEvent, "ViewArrived">): Stepped

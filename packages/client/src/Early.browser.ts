@@ -8,7 +8,7 @@
  */
 
 import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
+import type * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import type * as HttpClientError from "effect/http/HttpClientError"
@@ -21,7 +21,10 @@ type Started = { readonly path: string; readonly response: Fiber.Fiber<Response,
 
 let started: ReadonlyArray<Started> = []
 
-/** Starts a GET of `path` (an address on this origin) now, unless one is already on its way. */
+/**
+ * Starts a GET of `path` (an address on this origin) now, unless one is already on its way. On the page's runtime:
+ * the empty one until the app installs its own, which is after the first of these is sent.
+ */
 export const early = (path: string): void => {
   if (A.some(started, (entry) => entry.path === path)) return
   started = [...started, { path, response: pageRuntime().runFork(request(path, { credentials: "same-origin" })) }]

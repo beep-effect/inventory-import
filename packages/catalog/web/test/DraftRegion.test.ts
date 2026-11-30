@@ -12,9 +12,11 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
@@ -76,7 +78,22 @@ const rows = [ReviewRow.make({ id: "row-2", line: 2, cells: {} }), ReviewRow.mak
  * With `reads`, the server answers a read of the import with what it holds; otherwise a read never answers.
  */
 const networkStart = { down: false }
-const world = (id: ImportId, network: { readonly down: boolean }, reads: boolean) => {
+
+type World = {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly atRevision: (parts: Partial<ImportView> & { readonly revision: number }) => ImportView
+  readonly saves: ReadonlyArray<Omit<SaveRequest, "madeOn">>
+  readonly open: () => () => void
+  readonly leaveOut: (rowId: string) => void
+  readonly region: () => readonly [ReadonlyArray<string>, number]
+  readonly give: (view: ImportView) => void
+  readonly happened: (event: DraftEvent) => void
+  readonly epoch: () => number
+}
+const world: {
+  (network: { readonly down: boolean }, reads: boolean): (id: ImportId) => World
+  (id: ImportId, network: { readonly down: boolean }, reads: boolean): World
+} = dual(3, (id: ImportId, network: { readonly down: boolean }, reads: boolean): World => {
   const saves: Array<Omit<SaveRequest, "madeOn">> = []
   const revision = { now: 10 }
   const stored: Record<string, SavedDecisions[string]> = {}
@@ -144,7 +161,7 @@ const world = (id: ImportId, network: { readonly down: boolean }, reads: boolean
     /** Which region the draft is at: one more each time the region must start again. */
     epoch: () => registry.get(regionEpoch(id))
   }
-}
+})
 
 describe("the region beside the draft", () => {
   it.live("starts again from what is shown when another person's row arrives, and says so once", () =>
