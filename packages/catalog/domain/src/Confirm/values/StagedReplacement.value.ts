@@ -41,7 +41,7 @@ export class StagedReplacement extends S.Opaque<StagedReplacement, { readonly br
 ) {}
 
 /**
- * The encoded side of `StagedReplacement`: a missing version is `null`.
+ * The encoded side of `StagedReplacement`: an absent version can be omitted or `null`.
  *
  * @category models
  * @since 0.0.0
@@ -51,6 +51,6 @@ export declare namespace StagedReplacement {
     readonly row: RowId.Encoded
     readonly itemId: string
     readonly revision: number
-    readonly version: Version.Encoded | null
+    readonly version?: Version.Encoded | null
   }
 }
