@@ -40,7 +40,7 @@
     "deps:outdated": "syncpack update --check",
     "deps:update": "bun packages/tooling/tool/cli/src/bin.main.ts deps update",
     "dev": "bun run --cwd apps/inventory dev",
-    "dev:alchemy": "ALCHEMY_TELEMETRY_DISABLED=1 node node_modules/alchemy/bin/cli.js dev packages/infra/src/InventoryDev.stack.ts",
+    "dev:alchemy": "ALCHEMY_TELEMETRY_DISABLED=1 alchemy dev packages/infra/src/InventoryDev.stack.ts",
     "diagnostics:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws diagnostics",
     "die:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws die",
     "docs:check": "bun packages/tooling/tool/cli/src/bin.main.ts docs check",
