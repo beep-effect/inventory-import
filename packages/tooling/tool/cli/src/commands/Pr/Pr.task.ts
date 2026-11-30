@@ -21,7 +21,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { GitHub, bodyUpdate, newPullRequest } from "./GitHub.service.ts"
+import { GitHub, SWEEP_LABEL, bodyUpdate, newPullRequest } from "./GitHub.service.ts"
 import type { StampContext, TwinState } from "./Provenance.rules.ts"
 import { stampContext, twinState } from "./Provenance.rules.ts"
 import { merged, packetsOf, renderFooter, stamp } from "./Provenance.rules.ts"
@@ -231,7 +231,10 @@ class OpenRequest extends S.Opaque<OpenRequest, { readonly brand: unique symbol 
     title: S.Option(S.String).pipe(S.annotateKey({ description: "Title supplied when opening a pull request" })),
     bodyFile: S.Option(S.String).pipe(S.annotateKey({ description: "Body file relative to the starting directory" })),
     base: S.String.pipe(S.annotateKey({ description: "Branch to merge into" })),
-    draft: S.Boolean.pipe(S.annotateKey({ description: "Whether to open the pull request as a draft" }))
+    draft: S.Boolean.pipe(S.annotateKey({ description: "Whether to open the pull request as a draft" })),
+    sweep: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the pull request is a sweep, which opens only while no other is open" })
+    )
   }).pipe($I.annoteSchema("OpenRequest", { description: "A request to open or stamp a pull request" }))
 ) {}
 
@@ -240,6 +243,23 @@ export type { OpenRequest }
 /** Builds a request to open or stamp a pull request. */
 export const openRequest = (input: (typeof OpenRequest)["~type.make.in"]) => OpenRequest.make(input)
 
+/**
+ * The refusal when a sweep is asked for while another sweep's pull request is open: one at a time
+ * (explorations/merge-conflicts, decision "sweep protocol"; docs/standards/sweeps.md).
+ */
+const oneSweep = Effect.fn("Pr.oneSweep")(function* (branch: string): Effect.fn.Return<void, RepoError, GitHub> {
+  const github = yield* GitHub
+  const sweeps = yield* github.openSweeps
+  const others = A.filter(sweeps, (pr) => pr.headRefName !== branch)
+  const first = A.head(others)
+  if (O.isSome(first)) {
+    return yield* RepoError.make({
+      path: branch,
+      message: `pr open: #${first.value.number} (${first.value.headRefName}) is the sweep open now, and one sweep is open at a time (docs/standards/sweeps.md). Open this one once it has merged or closed: ${first.value.url.href}`
+    })
+  }
+})
+
 /** A body file's text. */
 const bodyText = Effect.fn("Pr.bodyText")(function* (file: string): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
@@ -247,8 +267,9 @@ const bodyText = Effect.fn("Pr.bodyText")(function* (file: string): Effect.fn.Re
 })
 
 /**
- * `pr open`: refuses unless the branch's head is on origin; opens the pull request with the body and stamps it
- * `opened`, or, when one is open for the branch, leaves its title and body text alone and stamps it again.
+ * `pr open`: refuses unless the branch's head is on origin, and a sweep while another sweep is open; opens the pull
+ * request with the body (labelled `sweep` when it is one) and stamps it `opened`, or, when one is open for the branch,
+ * leaves its title, body text and labels alone and stamps it again.
  *
  * @category commands
  */
@@ -258,6 +279,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
   const github = yield* GitHub
   const branch = yield* currentBranch
   yield* pushed(branch)
+  if (request.sweep) yield* oneSweep(branch)
   const open = yield* github.openFor(branch)
   if (O.isSome(open)) {
     const result = yield* stampLive({ pr: open.value, role: "pushed", replacement: O.none() })
@@ -284,7 +306,8 @@ export const openPr = Effect.fn("Pr.open")(function* (
       body,
       base: request.base,
       head: branch,
-      draft: request.draft
+      draft: request.draft,
+      labels: request.sweep ? [SWEEP_LABEL] : []
     })
   )
   const created = yield* github.view(number)

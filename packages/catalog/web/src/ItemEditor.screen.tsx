@@ -36,6 +36,7 @@ import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticA
 import { failureOf, sayError } from "@inventory/client/SayError"
 import { Code } from "@inventory/ui/Code"
 import { NotSet } from "@inventory/ui/NotSet"
+import { ReferenceLine } from "@inventory/ui/ReferenceLine"
 import { navigate } from "@inventory/ui/Route"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
@@ -540,7 +541,10 @@ export function ItemEditor(props: {
                 onSome: (saveError) => (
                   <Alert variant="destructive">
                     <AlertTitle>Not saved</AlertTitle>
-                    <AlertDescription>{sayError(saveError, { fields: {} }).sentence}</AlertDescription>
+                    <AlertDescription>
+                      {sayError(saveError, { fields: {} }).sentence}
+                      <ReferenceLine reference={sayError(saveError, { fields: {} }).reference} />
+                    </AlertDescription>
                   </Alert>
                 )
               }
