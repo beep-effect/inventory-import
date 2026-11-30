@@ -890,6 +890,9 @@
     // Every file git would commit, so its hash is the whole repository's, the scratchpad's experiments included: a
     // key in an experiment is refused like any other, and this is the one root task an edit there re-runs.
     "//#keys:check": { "outputs": [] },
+    // No line of a merge conflict in any file git would commit (`beep laws conflict-markers`): like the key scan, every
+    // file is an input.
+    "//#conflict-markers:check": { "outputs": [] },
     // Every runnable thing is a command (`beep laws scripts`): it reads the name of every file git would commit, every
     // package.json and every workflow, so, as for the key scan, every file is an input. Its ledger is compared with
     // main's, and main is no file turbo can hash: never replayed from the cache.
