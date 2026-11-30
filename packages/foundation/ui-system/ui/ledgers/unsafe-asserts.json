@@ -1,0 +1,6 @@
+{
+  "packages/foundation/ui-system/ui/src/ListTable.component.tsx": {
+    "ListScope was created from this ListTable<Row> columns; React context erases the shared row generic.": 1,
+    "This scope is paired with ListBody<Row>; ScopedAtom cannot preserve a component generic across its context.": 1
+  }
+}
