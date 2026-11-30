@@ -169,8 +169,8 @@ profile, its copied tests included, with no override.
   `TestClock.withLive`; `vi.useFakeTimers({ shouldAdvanceTime: true })`, which moves with the real clock; a wait in
   the code a test calls, ours or a library's; and in source, `Date.now()`, `new Date()` with no argument and
   `performance.now()`. A test may read the wall clock. Whether to refuse any of these is Benjamin's decision. Its
-  ledger (`ledgers/waits.json`, in each package) holds the files that wait or read the wall clock today and
-  only shrinks, compared with main's as the bans' ledgers are; a place it lets through for good is a named exception
+  ledger (`ledgers/waits.json`, in each package) is empty everywhere today, so no package has the file; one a
+  branch adds is refused, compared with main's as the bans' ledgers are; a place it lets through for good is a named exception
   in its source (`waitsExceptions` in `Laws/Waits.check.ts`), with its reason. It names none yet, and adding one is
   Benjamin's decision.
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,

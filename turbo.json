@@ -15,9 +15,8 @@
     // a result stored on one may be replayed on the other (goals/ci-speed).
     "envMode": "strict",
     // Let through and not hashed, because none of them changes whether a task passes:
-    // - `CI` and `GITHUB_ACTIONS`: Vitest refuses to write a new snapshot under CI, and a retried test is reported as
-    //   an annotation on GitHub's runner (vitest.retries.ts). The one task whose answer depends on `CI` is the
-    //   model's `verify`, which names it in its own `env`.
+    // - `CI` and `GITHUB_ACTIONS`: Vitest refuses new snapshots under CI and enables its GitHub Actions reporter on
+    //   GitHub's runner. The model's `verify` names `CI` in its own `env` because it affects the result.
     // - `VITEST_MAX_WORKERS`: how many workers a test run may start; CI gives one (docs/standards/engineering.md).
     // - `LEDGER_BASE`: the commit CI names for the laws with a ledger, which are never replayed.
     // - `JAVA_HOME` and `XDG_CACHE_HOME`: where the reasoner finds Java and keeps its jar; `reason` is never replayed.
@@ -938,7 +937,6 @@
         "$TURBO_ROOT$/apps/*/turbo.json",
         "$TURBO_ROOT$/packages/**/turbo.json",
         "$TURBO_ROOT$/vitest.shared.ts",
-        "$TURBO_ROOT$/vitest.retries.ts",
         "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json",
@@ -979,7 +977,7 @@
     // it is replayed until one of them changes; it is in `bun run check:full`, not in `bun run check`.
     "fold": {
       "dependsOn": ["transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/vitest.retries.ts"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
     },
     // oxlint, and the design-system lint in packages with screens. A package's own lint profile is in its files; the
@@ -998,14 +996,14 @@
     // machine, and part of `bun run check`. No `transit` edge: a proof reads the model's own files and the library, so
     // a package that has proofs names exactly those in its own turbo.json, and a proof is replayed until one changes.
     "prove": { "dependsOn": ["//#patches:installed"], "outputs": [] },
-    // The fast tests. Their limits and retries are the root's (vitest.shared.ts, vitest.retries.ts), which every
+    // The fast tests. Their limits are the root's (vitest.shared.ts), which every
     // package's vitest.config.ts imports. `PROPERTY_RUNS` gives the longest properties fewer runs on a pull request
     // (vitest.shared.ts), so it is in the hash: a result made at one count is never replayed at the other.
     // It too waits for `//#encoded:write`, so Vitest never collects a drift test while it is written.
     "test": {
       "dependsOn": ["transit", "//#encoded:write"],
       "env": ["PROPERTY_RUNS"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/vitest.retries.ts"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
     },
     // A test that calls a real service on the network (`*.live.test.ts`: the breach check against Have I Been
@@ -1015,7 +1013,7 @@
     // imports, so like the fast tests they are replayed until one of those changes.
     "test:slow": {
       "dependsOn": ["transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts", "$TURBO_ROOT$/vitest.retries.ts"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
     },
     // A task with no script anywhere: depending on `^transit` folds every workspace dependency's source into a
