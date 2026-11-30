@@ -16,6 +16,8 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M0.AddPersonForm.Encoded>().toEqualTypeOf<typeof M0.AddPersonForm.Encoded>()
     expectTypeOf<M1.SessionUnreadable.Encoded>().toEqualTypeOf<typeof M1.SessionUnreadable.Encoded>()
     expectTypeOf<M1.SessionView.Encoded>().toEqualTypeOf<typeof M1.SessionView.Encoded>()
+    expectTypeOf<M1.StaleAnotherMember.Encoded>().toEqualTypeOf<typeof M1.StaleAnotherMember.Encoded>()
+    expectTypeOf<M1.StaleNoSession.Encoded>().toEqualTypeOf<typeof M1.StaleNoSession.Encoded>()
     expectTypeOf<M1.StalePage.Encoded>().toEqualTypeOf<typeof M1.StalePage.Encoded>()
     expectTypeOf<M1.SwitchRefused.Encoded>().toEqualTypeOf<typeof M1.SwitchRefused.Encoded>()
     expectTypeOf<M2.SignInForm.Encoded>().toEqualTypeOf<typeof M2.SignInForm.Encoded>()

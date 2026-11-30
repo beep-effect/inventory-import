@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
@@ -141,6 +142,8 @@ const sayChanged = (): void => {
 
 const endedKey = "session-ended"
 
+const formatEnded = ({ of, at }: { readonly of: string; readonly at: string }): string => `${of}\n${at}`
+
 /**
  * A member's session was found ended on this page: kept for the sign-in page of this tab, which says so, with where
  * they were, for them alone. Two lines: the member, and the address.
@@ -150,7 +153,7 @@ const rememberEnded = (who: O.Option<Member>) => {
   // Without storage the sign-in page says nothing, and signing in again lands on the first screen. Where the page has
   // no address to read (no window), nothing is kept either.
   const at = O.liftThrowable(() => `${window.location.pathname}${window.location.search}`)()
-  if (O.isSome(at)) tabStorage.write(endedKey, `${keyOfMember(who)}\n${at.value}`)
+  if (O.isSome(at)) tabStorage.write(endedKey, formatEnded({ of: keyOfMember(who), at: at.value }))
 }
 
 /** Whether this tab's last page was left because its member's session had ended. */
@@ -170,7 +173,7 @@ const EndedSession = S.String.pipe(
           at: O.match(A.get(parts, 1), { onNone: () => "", onSome: identity })
         }
       },
-      encode: ({ of, at }) => `${of}\n${at}`
+      encode: formatEnded
     })
   ),
   $I.annoteSchema("EndedSession", { description: "The member and return path kept when a session ends." })
@@ -201,25 +204,56 @@ const leavePage = (): void => {
   leaveApp("/")
 }
 
-/**
- * Why a page is no longer its member's: the browser's session became somebody else's ("another member"), or it ended
- * or lost its organization ("no session"). `had` is who the page was for.
- */
-export const StalePage = NotSignedInCause.mapMembers(
-  Tuple.evolve([
-    (cause) => S.Struct({ cause, ended: S.Boolean, had: S.Option(Member) }),
-    (cause) => S.Struct({ cause, ended: S.Literal(false), had: S.Option(Member) })
-  ])
-).pipe(S.toTaggedUnion("cause"), $I.annoteSchema("StalePage", { description: "Why a page is no longer its member's." }))
+/** The page's session ended or lost its organization. */
+export class StaleNoSession extends S.Opaque<StaleNoSession, { readonly brand: unique symbol }>()(
+  S.Struct({
+    cause: S.tag(NotSignedInCause.Enum["no session"]),
+    ended: S.Boolean,
+    had: S.Option(Member)
+  }).pipe($I.annoteSchema("StaleNoSession", { description: "The page's session ended or lost its organization." }))
+) {}
+
+/** A stale page with no session, as encoded. */
+export declare namespace StaleNoSession {
+  export interface Encoded {
+    readonly cause: "no session"
+    readonly ended: boolean
+    readonly had: O.Option<Member.Encoded>
+  }
+}
+
+/** The browser's session now belongs to another member. */
+export class StaleAnotherMember extends S.Opaque<StaleAnotherMember, { readonly brand: unique symbol }>()(
+  S.Struct({
+    cause: S.tag(NotSignedInCause.Enum["another member"]),
+    ended: S.tag(false),
+    had: S.Option(Member)
+  }).pipe(
+    $I.annoteSchema("StaleAnotherMember", { description: "The browser's session now belongs to another member." })
+  )
+) {}
+
+/** A stale page with another member, as encoded. */
+export declare namespace StaleAnotherMember {
+  export interface Encoded {
+    readonly cause: "another member"
+    readonly ended: false
+    readonly had: O.Option<Member.Encoded>
+  }
+}
+
+/** Why a page is no longer its member's. `had` is who the page was for. */
+export const StalePage = NotSignedInCause.mapMembers(() => Tuple.make(StaleNoSession, StaleAnotherMember)).pipe(
+  S.toTaggedUnion("cause"),
+  $I.annoteSchema("StalePage", { description: "Why a page is no longer its member's." })
+)
 
 /** Why a page is stale and who it belonged to. */
 export type StalePage = typeof StalePage.Type
 
 /** The stale page as its schema encodes it. */
 export declare namespace StalePage {
-  export type Encoded =
-    | { readonly cause: "no session"; readonly ended: boolean; readonly had: O.Option<Member.Encoded> }
-    | { readonly cause: "another member"; readonly ended: false; readonly had: O.Option<Member.Encoded> }
+  export type Encoded = StaleNoSession.Encoded | StaleAnotherMember.Encoded
 }
 
 /**
@@ -262,13 +296,52 @@ export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable
 const sessionFailure = (cause: unknown): SessionFailure =>
   HttpClientError.isHttpClientError(cause) ? cause : SessionUnreadable.make({})
 
+/** Reads the native response body under a lock owned by this session read. */
+const readSessionBody = (body: ReadableStream<Uint8Array>): Effect.Effect<string, SessionFailure> =>
+  Effect.acquireUseRelease(
+    Effect.try({ try: () => body.getReader(), catch: sessionFailure }),
+    Effect.fnUntraced(function* (reader): Effect.fn.Return<string, SessionFailure> {
+      const decoder = new TextDecoder()
+      let text = ""
+      let reading = true
+      yield* Effect.whileLoop({
+        while: () => reading,
+        body: () =>
+          Effect.tryPromise({ try: () => reader.read(), catch: sessionFailure }).pipe(
+            Effect.flatMap(({ done, value }) =>
+              Effect.try({
+                try: () => (done ? O.none() : O.some(decoder.decode(value, { stream: true }))),
+                catch: sessionFailure
+              })
+            )
+          ),
+        step: (chunk) => {
+          reading = O.isSome(chunk)
+          if (O.isSome(chunk)) text += chunk.value
+        }
+      })
+      return text + decoder.decode()
+    }),
+    (reader, exit) => {
+      const release = Effect.sync(() => reader.releaseLock())
+      return Exit.hasInterrupts(exit)
+        ? Effect.tryPromise({ try: () => reader.cancel(), catch: sessionFailure }).pipe(
+            Effect.ignore({ log: "Debug", message: "The interrupted session response body could not be cancelled" }),
+            Effect.ensuring(release)
+          )
+        : release
+    }
+  )
+
 /** One GET of the session, decoded; remembers whether someone is signed in. */
 // index.html preloads this address, so the answer is usually on its way before this code runs.
 const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.suspend(() => {
   const reader = startDecoder()
   return request(setup.sessionPath, { credentials: "same-origin" }).pipe(
     Effect.flatMap((response) => {
-      if (response.ok) return Effect.tryPromise({ try: () => response.text(), catch: sessionFailure })
+      if (response.ok) {
+        return O.match(O.fromNullOr(response.body), { onNone: () => Effect.succeed(""), onSome: readSessionBody })
+      }
       const cancel = O.match(O.fromNullOr(response.body), {
         onNone: () => Effect.void,
         onSome: (body) =>
@@ -346,13 +419,8 @@ export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFai
           get.set(
             stalePage,
             answer.status === "ready"
-              ? StalePage.cases["another member"].makeOption({
-                  cause: NotSignedInCause.Enum["another member"],
-                  ended: false,
-                  had
-                })
+              ? StalePage.cases["another member"].makeOption({ had })
               : StalePage.cases["no session"].makeOption({
-                  cause: NotSignedInCause.Enum["no session"],
                   ended: answer.status === "signed-out",
                   had
                 })
@@ -395,21 +463,44 @@ const some = <A>(value: A): O.Some<A> => {
   return present
 }
 
-const absent = S.OptionFromNullOr(S.Never)
-const presentEmail = S.OptionFromNullOr(S.String).pipe(S.refine(O.isSome))
-const presentFeatures = S.OptionFromNullOr(SignInFeatures).pipe(S.refine(O.isSome))
-const presentActor = S.OptionFromNullOr(Member).pipe(S.refine(O.isSome))
-const noOrganizations = S.Tuple([])
-const commonView = { probablySignedOut: S.Boolean, error: S.OptionFromNullOr(S.Unknown) }
+const absent = (description: string) =>
+  S.OptionFromNullOr(S.Never).pipe(S.annotateKey({ description }), S.withConstructorDefault(Effect.succeedNone))
+const presentEmail = S.OptionFromNullOr(S.String).pipe(
+  S.refine(O.isSome),
+  S.annotateKey({ description: "The signed-in account's email" })
+)
+const presentFeatures = S.OptionFromNullOr(SignInFeatures).pipe(
+  S.refine(O.isSome),
+  S.annotateKey({ description: "The sign-in options from the session answer" })
+)
+const presentActor = S.OptionFromNullOr(Member).pipe(
+  S.refine(O.isSome),
+  S.annotateKey({ description: "The member for whom the workspace is drawn" })
+)
+const noOrganizations = S.Tuple([]).pipe(
+  S.annotateKey({ description: "No organizations are available to the shell" }),
+  S.withConstructorDefault(Effect.succeed<readonly []>([]))
+)
+const organizations = S.Array(OrganizationChoice).pipe(
+  S.annotateKey({ description: "The signed-in account's organization choices" })
+)
+const commonView = {
+  probablySignedOut: S.Boolean.pipe(
+    S.annotateKey({ description: "While loading, the browser has no record of being signed in" })
+  ),
+  error: S.OptionFromNullOr(S.Unknown).pipe(
+    S.annotateKey({ description: "A failed session read, which may accompany the last answer retained on screen" })
+  )
+}
 
 class LoadingView extends S.Opaque<LoadingView, { readonly brand: unique symbol }>()(
   S.Struct({
     ...commonView,
     status: S.tag("loading"),
-    actor: absent,
-    email: absent,
+    actor: absent("No member is available to the shell"),
+    email: absent("No account email is available to the shell"),
     organizations: noOrganizations,
-    features: absent
+    features: absent("Sign-in options have yet to be read")
   }).pipe($I.annoteSchema("LoadingView", { description: "The shell while it waits for a session answer." }))
 ) {}
 
@@ -419,8 +510,8 @@ const answeredViews = SessionStatus.mapMembers(
       S.Struct({
         ...commonView,
         status,
-        actor: absent,
-        email: absent,
+        actor: absent("No member is available to the shell"),
+        email: absent("No account email is available to the shell"),
         organizations: noOrganizations,
         features: presentFeatures
       }),
@@ -428,9 +519,9 @@ const answeredViews = SessionStatus.mapMembers(
       S.Struct({
         ...commonView,
         status,
-        actor: absent,
+        actor: absent("No member is available to the shell"),
         email: presentEmail,
-        organizations: S.Array(OrganizationChoice),
+        organizations,
         features: presentFeatures
       }),
     (status) =>
@@ -439,7 +530,7 @@ const answeredViews = SessionStatus.mapMembers(
         status,
         actor: presentActor,
         email: presentEmail,
-        organizations: S.Array(OrganizationChoice),
+        organizations,
         features: presentFeatures
       })
   ])
@@ -505,10 +596,6 @@ export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): S
   const error = AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
   if (O.isNone(shown)) {
     return SessionView.cases.loading.make({
-      actor: O.none(),
-      email: O.none(),
-      features: O.none(),
-      organizations: [],
       probablySignedOut: !wasSignedIn(),
       error
     })
@@ -518,16 +605,13 @@ export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): S
   if (answer.status === "signed-out") {
     return SessionView.cases["signed-out"].make({
       ...common,
-      status: answer.status,
-      actor: O.none(),
-      email: O.none(),
-      organizations: []
+      status: answer.status
     })
   }
   const details = { ...common, email: some(answer.email), organizations: answer.organizations }
   return answer.status === "ready"
     ? SessionView.cases.ready.make({ ...details, status: answer.status, actor: some(answer.actor) })
-    : SessionView.cases["no-organization"].make({ ...details, status: answer.status, actor: O.none() })
+    : SessionView.cases["no-organization"].make({ ...details, status: answer.status })
 })
 
 /**

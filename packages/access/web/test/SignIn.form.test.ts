@@ -6,10 +6,13 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertFailure, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Console from "effect/Console"
+import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
@@ -23,8 +26,15 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as HttpBody from "effect/http/HttpBody"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as OtlpExporter from "effect/observability/OtlpExporter"
+import * as OtlpLogger from "effect/observability/OtlpLogger"
+import * as OtlpSerialization from "effect/observability/OtlpSerialization"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import { FieldApi, FormApi } from "@tanstack/react-form"
 import { vi } from "vitest"
@@ -49,6 +59,7 @@ import { installPageRuntime, pageRuntime } from "@inventory/client/PageRuntime"
 import { Problems, noProblems, plainSentence, saidOfForm } from "@inventory/form/Form"
 import { drawnIn } from "@inventory/form/FormHook"
 
+import { createOrganization } from "../src/internal/firstOrganization.ts"
 /** Problems said on boxes, none of the form. */
 import { reportFormPress, submitForm } from "../src/internal/forms.ts"
 import { $AccessWebId } from "../src/internal/identity.ts"
@@ -57,6 +68,18 @@ import { withPageContext } from "../src/internal/pageContext.ts"
 import { makeRegistry, mount } from "./Fixtures.ts"
 
 const $I = $AccessWebId.create("SignInTest")
+
+const providerCreate = vi.hoisted(() => vi.fn<BetterAuthClient["createOrganization"]>())
+vi.mock("@beep/better-auth/Client", () => ({
+  betterAuthClient: {
+    preload: Effect.void,
+    signIn: () => Effect.void,
+    signUp: () => Effect.void,
+    signOut: Effect.void,
+    setActiveOrganization: () => Effect.void,
+    createOrganization: providerCreate
+  } satisfies BetterAuthClient
+}))
 
 type PressFailure = Effect.Error<ReturnType<typeof submitForm>>
 
@@ -726,21 +749,78 @@ describe("what is said of a failure that is no refusal", () => {
   })
 })
 
-it.effect(
-  "makes the slug suffix from injected entropy",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const random = SecureRandom.make(() => Uint8Array.of(0xab, 0xcd, 0xef, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
-    const slug = yield* slugFor("North... Line").pipe(Effect.provideService(SecureRandom.SecureRandom, random))
-    expect(slug).toBe("north-line-abcdef")
+const fixedRandom = Layer.succeed(
+  SecureRandom.SecureRandom,
+  SecureRandom.make(() => Uint8Array.of(0xab, 0xcd, 0xef, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+)
+
+layer(fixedRandom)("organization slug entropy", (it) => {
+  it.effect(
+    "makes the slug suffix from injected entropy",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SecureRandom.SecureRandom> {
+      const slug = yield* slugFor("North... Line")
+      expect(slug).toBe("north-line-abcdef")
+    })
+  )
+})
+
+it.effect.each(["success", "refusal"])(
+  "creating a first organization waits for Better Auth: %s",
+  Effect.fnUntraced(function* (outcome: string): Effect.fn.Return<void, never, Scope.Scope> {
+    const arrived = yield* Deferred.make<NewOrganization>()
+    const answer = yield* Deferred.make<void, BetterAuthRefused>()
+    providerCreate
+      .mockReset()
+      .mockImplementation((sent) => Deferred.succeed(arrived, sent).pipe(Effect.andThen(Deferred.await(answer))))
+    const registry = yield* makeRegistry()
+    yield* AtomRegistry.mount(registry, createOrganization)
+    const onCreated = vi.fn()
+    const name = "North Line"
+    registry.set(createOrganization, { name, onCreated })
+    const sent = yield* Deferred.await(arrived)
+    expect(sent.slug).toMatch(/^north-line-[0-9a-f]{6}$/)
+    expect(providerCreate.mock.calls).toEqual([[NewOrganization.make({ name, slug: sent.slug })]])
+    expect(onCreated).not.toHaveBeenCalled()
+
+    const refused = BetterAuthRefused.make({ status: O.some(403), sentence: O.some("Organization refused") })
+    if (outcome === "success") yield* Deferred.succeed(answer, undefined)
+    else yield* Deferred.fail(answer, refused)
+    const result = yield* AtomRegistry.getResult(registry, createOrganization, { suspendOnWaiting: true }).pipe(
+      Effect.result
+    )
+    if (outcome === "success") assertSuccess(result, undefined)
+    else assertFailure(result, refused)
+    expect(onCreated).toHaveBeenCalledTimes(outcome === "success" ? 1 : 0)
   })
 )
 
-it.live(
-  "records the sign-up span and one rejected form press on the page runtime",
+it.effect(
+  "records the sign-up span and sends only tagged form-press messages to console and OTLP",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
     const spans: Array<string> = []
-    const logs: Array<unknown> = []
+    const exported: Array<string> = []
+    const console = yield* Console.Console
+    const network = HttpClient.make((request) =>
+      Effect.sync(() => {
+        if (request.body instanceof HttpBody.Uint8Array) {
+          exported.push(new TextDecoder().decode(request.body.body))
+        }
+        return HttpClientResponse.fromWeb(request, new Response(null, { status: 200 }))
+      })
+    )
     const previous = pageRuntime()
+    const logging = Logger.layer([
+      Logger.withConsoleError(Logger.formatLogFmt),
+      OtlpLogger.make({
+        url: "http://localhost/v1/logs",
+        exportInterval: "1 hour",
+        resource: { serviceName: "access-web-test" }
+      })
+    ]).pipe(
+      Layer.provideMerge(OtlpExporter.layerFlusher),
+      Layer.provide(OtlpSerialization.layerJson),
+      Layer.provide(Layer.succeed(HttpClient.HttpClient, network))
+    )
     const runtime = ManagedRuntime.make(
       Layer.mergeAll(
         Layer.succeed(
@@ -752,20 +832,43 @@ it.live(
             }
           })
         ),
-        Logger.layer([Logger.make(({ message }) => logs.push(message))])
+        Layer.succeed(Console.Console, console),
+        logging
       )
     )
     installPageRuntime(runtime)
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => installPageRuntime(previous)).pipe(Effect.andThen(runtime.disposeEffect))
     )
+    const services = yield* runtime.contextEffect
     const opened = yield* page({})
     yield* signedUpWith({ opened, typed: signUpTyped({}) })
     expect(spans).toContain("SignIn.signUp")
     expect(opened.signedIn.times).toBe(1)
-    const cause = { message: "TanStack stopped" }
-    const rejected = vi.fn<Parameters<typeof submitForm>[0]>().mockRejectedValue(cause)
-    yield* reportFormPress("The sign-in form stopped before it was sent")(rejected).pipe(withPageContext)
-    expect(logs).toEqual([["The sign-in form stopped before it was sent", expect.objectContaining(cause)]])
+    const sentinel = "private-form-rejection"
+    const message = "The sign-in form stopped before it was sent"
+    const report = reportFormPress(message)
+    for (const cause of [sentinel, { message: sentinel }]) {
+      const rejected = vi.fn<Parameters<typeof submitForm>[0]>().mockRejectedValue(cause)
+      const result = yield* Effect.result(submitForm(rejected))
+      assertFailure(
+        Result.mapError(result, (failure) => failure.cause),
+        cause
+      )
+      yield* report(rejected).pipe(withPageContext)
+    }
+    const lines = yield* TestConsole.errorLines
+    expect(lines).toHaveLength(2)
+    for (const line of lines) {
+      expect(line).toContain(message)
+      expect(line).toContain("error.type=FormPressFailed")
+      expect(line).not.toContain(sentinel)
+    }
+    yield* Context.get(services, OtlpExporter.Flusher).flush
+    expect(exported).toHaveLength(1)
+    const payload = A.join(exported, "")
+    expect(payload).not.toContain(sentinel)
+    expect(Str.split(payload, message)).toHaveLength(3)
+    expect(Str.split(payload, "FormPressFailed")).toHaveLength(3)
   })
 )

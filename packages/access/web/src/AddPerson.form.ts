@@ -54,9 +54,10 @@ const findable = S.decodeOption(EmailToFind)
  */
 const EmailField = fieldCodec(S.toType(EmailToFind))({
   read: (text) =>
-    O.isSome(nonblank(text))
-      ? O.match(findable(text), { onNone: () => Result.fail(emailRefused), onSome: Result.succeed })
-      : Result.fail(emailMissing),
+    O.match(findable(text), {
+      onNone: () => Result.fail(O.isSome(nonblank(text)) ? emailRefused : emailMissing),
+      onSome: Result.succeed
+    }),
   show: identity
 })
 

@@ -107,7 +107,12 @@ export class SignInForm extends S.Opaque<SignInForm, { readonly brand: unique sy
     email: EmailField.pipe($I.annoteKey("SignInForm.email", { description: "The email, as typed" })),
     password: PasswordField.pipe($I.annoteKey("SignInForm.password", { description: "The password, as typed" }))
   }).pipe($I.annoteSchema("SignInForm", { description: "The sign-in form's validated email and password" }))
-) {}
+) {
+  /** The Better Auth credentials for this validated form. */
+  static toCredentials(fields: SignInForm): Credentials {
+    return Credentials.make({ email: fields.email, password: Redacted.value(fields.password) })
+  }
+}
 
 /** What the sign-in form holds as typed. */
 export declare namespace SignInForm {
@@ -127,7 +132,12 @@ export class SignUpForm extends S.Opaque<SignUpForm, { readonly brand: unique sy
       $I.annoteKey("SignUpForm.organization", { description: "The new organization's name, as typed" })
     )
   }).pipe($I.annoteSchema("SignUpForm", { description: "The sign-up form's four boxes, each read" }))
-) {}
+) {
+  /** The Better Auth account for this validated form. */
+  static toNewAccount(fields: SignUpForm): NewAccount {
+    return NewAccount.make({ name: fields.name, email: fields.email, password: Redacted.value(fields.password) })
+  }
+}
 
 /** What the sign-up form holds as typed. */
 export declare namespace SignUpForm {
@@ -204,9 +214,7 @@ export const makeSignInForms = (options: {
   const signIn = Effect.fn("SignIn.signIn")(function* (
     fields: SignInForm
   ): Effect.fn.Return<void, SignInRefused, AtomRegistry.AtomRegistry> {
-    yield* options.auth
-      .signIn(Credentials.make({ email: fields.email, password: Redacted.value(fields.password) }))
-      .pipe(Effect.mapError(refusedOf))
+    yield* options.auth.signIn(SignInForm.toCredentials(fields)).pipe(Effect.mapError(refusedOf))
     yield* options.signedIn
   })
 
@@ -215,9 +223,7 @@ export const makeSignInForms = (options: {
     account: SignUpForm
   ): Effect.fn.Return<void, SignInRefused | SignUpFieldRefused, AtomRegistry.AtomRegistry> {
     const slug = yield* organizationSlug(account.organization)
-    yield* options.auth
-      .signUp(NewAccount.make({ name: account.name, email: account.email, password: Redacted.value(account.password) }))
-      .pipe(Effect.mapError(signUpRefusedOf))
+    yield* options.auth.signUp(SignUpForm.toNewAccount(account)).pipe(Effect.mapError(signUpRefusedOf))
     yield* options.auth
       .createOrganization(NewOrganization.make({ name: account.organization, slug }))
       .pipe(Effect.mapError(refusedOf))

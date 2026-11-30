@@ -9,7 +9,6 @@
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -18,7 +17,6 @@ import * as React from "react"
 
 import { betterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
-import { NewOrganization } from "@beep/better-auth/ClientSchema"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
@@ -33,8 +31,8 @@ import { Spinner } from "@inventory/ui/components/spinner"
 
 import { shortestPassword, signInForm, signUpForm } from "./SignIn.form.ts"
 import { authSentence } from "./internal/authWords.ts"
+import { createOrganization } from "./internal/firstOrganization.ts"
 import { reportFormPress } from "./internal/forms.ts"
-import { organizationSlug } from "./internal/organizationSlug.ts"
 import { withPageContext } from "./internal/pageContext.ts"
 import { roleWords } from "./internal/roleWords.ts"
 
@@ -59,14 +57,6 @@ const pressSignIn = reportFormPress("The sign-in form stopped before it was sent
 /** TanStack checks the boxes before handing what was typed to the form's own submit. */
 const formPressed = Atom.fn((press: Parameters<typeof pressSignIn>[0]) => withPageContext(pressSignIn(press)))
 
-/** Making the first organization of an account that has none; `onCreated` runs when Better Auth has made it. */
-const createOrganization = Atom.fn((sent: { readonly name: string; readonly onCreated: () => void }) =>
-  organizationSlug(sent.name).pipe(
-    Effect.flatMap((slug) => betterAuthClient.createOrganization(NewOrganization.make({ name: sent.name, slug }))),
-    Effect.tap(() => Effect.sync(sent.onCreated)),
-    withPageContext
-  )
-)
 const organizationName = Atom.make("")
 
 /**

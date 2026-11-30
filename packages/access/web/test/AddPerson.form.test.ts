@@ -8,9 +8,10 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertNone, assertSome, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -30,6 +31,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { FieldApi, FormApi } from "@tanstack/react-form"
 import { vi } from "vitest"
 
+import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { AddPerson, AddPersonOutcome } from "@inventory/access-contract/People/People.payload"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -42,7 +44,9 @@ import { installFailureReporting, sayError } from "@inventory/client/SayError"
 import { FormSentence, Problems, noProblems, saidOfForm } from "@inventory/form/Form"
 import { drawnIn } from "@inventory/form/FormHook"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import { MemberId, TraceId, referenceHeader } from "@inventory/kernel/Ids"
+import { Activity } from "@inventory/kernel/Activity"
+import { ActivityId, MemberId, OrganizationId, TraceId, referenceHeader } from "@inventory/kernel/Ids"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import { people } from "../src/internal/People.atoms.ts"
 import { submitForm } from "../src/internal/forms.ts"
@@ -80,7 +84,15 @@ describe("what each box says", () => {
   )
 
   it("says every problem at once: a role that is no role beside a bad email", () => {
-    const validated = form.validator["~standard"].validate({ email: "", role: "owner" })
+    const both = { email: "", role: "owner" }
+    const contract = S.decodeUnknownResult(AddPerson, { errors: "all" })(both)
+    assertFailure(
+      Result.mapError(contract, (error) =>
+        A.map(SchemaIssue.makeFormatterStandardSchemaV1()(error.issue).issues, (issue) => issue.path)
+      ),
+      [["email"], ["role"]]
+    )
+    const validated = form.validator["~standard"].validate(both)
     expect(validated).toMatchObject({
       issues: [
         { path: ["email"], message: emailMissing },
@@ -122,13 +134,6 @@ describe("parity with the contract's reading of the two boxes", () => {
 
   it("accepts the four valid contract examples", () => {
     expect(A.getSomes(A.map(cases, (values) => Result.getSuccess(form.read(values)))).length).toBe(4)
-  })
-
-  it("refuses both boxes at once where the contract refuses both", () => {
-    const both = { email: "", role: "owner" }
-    const validated = form.validator["~standard"].validate(both)
-    assertTrue(contract(both).pipe(Result.isFailure))
-    expect(validated).toMatchObject({ issues: [{ path: ["email"] }, { path: ["role"] }] })
   })
 
   it("says an empty email and a missing role in the contract's own sentences", () => {
@@ -255,6 +260,18 @@ const sam = Person.make({
   joinedAt: O.none()
 })
 
+const addedSam = Activity.json.make({
+  id: ActivityId.make("b1f05f3b-ea49-4b81-8800-1908e74824f9"),
+  organizationId: OrganizationId.make("org_prairie"),
+  actorId: MemberId.make("mem_dana"),
+  actorName: DisplayName.make("Dana"),
+  action: "Person added",
+  detail: "Sam Okafor added as viewer",
+  reference: O.none(),
+  agent: O.none(),
+  createdAt: DateTime.makeUnsafe("2026-11-30T10:00:00Z")
+})
+
 /** The `AddPerson` a request carries, read from its JSON body. */
 const payloadOf = (request: HttpClientRequest.HttpClientRequest): O.Option<AddPerson> =>
   P.hasProperty(request.body, "body") && request.body.body instanceof Uint8Array
@@ -290,7 +307,7 @@ interface Opened {
   readonly readsRefreshed: Deferred.Deferred<void>
 }
 
-/** The form as `opened` holds it, with a held answer for the write and empty lists for the reads. */
+/** The form as `opened` holds it, with a held write and lists that change on refresh. */
 const answering = Effect.fn("AddPersonTest.answering")(function* (
   answer: Effect.Effect<Response>
 ): Effect.fn.Return<Opened, never, Scope.Scope> {
@@ -299,6 +316,8 @@ const answering = Effect.fn("AddPersonTest.answering")(function* (
   const addArrived = yield* Deferred.make<void>()
   const readsRefreshed = yield* Deferred.make<void>()
   const refreshed: Array<string> = []
+  const peopleBody = yield* S.encodeEffect(S.Array(Person).pipe(S.toCodecJson))([sam]).pipe(Effect.orDie)
+  const activityBody = yield* S.encodeEffect(S.toCodecJson(AuditTrail))([addedSam]).pipe(Effect.orDie)
   const network = HttpClient.make(
     Effect.fnUntraced(function* (
       request: HttpClientRequest.HttpClientRequest,
@@ -310,6 +329,10 @@ const answering = Effect.fn("AddPersonTest.answering")(function* (
         if (A.filter(routes, (seen) => seen === route).length === 2) {
           refreshed.push(route)
           if (refreshed.length === 2) yield* Deferred.succeed(readsRefreshed, undefined)
+          return HttpClientResponse.fromWeb(
+            request,
+            Response.json(url.pathname === "/api/v1/people" ? peopleBody : activityBody)
+          )
         }
         return HttpClientResponse.fromWeb(request, Response.json([]))
       }
@@ -418,6 +441,7 @@ describe("Save, through the people endpoint", () => {
       api.setFieldValue("email", "  Sam@Example.test ")
       yield* submitForm(() => api.handleSubmit())
       yield* Deferred.await(addArrived)
+      expect(registry.get(form.submit).waiting).toBe(true)
       expect(routes).toContain("POST /api/v1/people")
       expect(sent).toHaveLength(1)
       assertSome(
@@ -431,10 +455,17 @@ describe("Save, through the people endpoint", () => {
       const body = yield* S.encodeEffect(S.toCodecJson(AddPersonOutcome))(Result.succeed(sam))
       yield* Deferred.succeed(response, Response.json(body))
       yield* AtomRegistry.getResult(registry, form.submit, { suspendOnWaiting: true }).pipe(Effect.orDie)
+      expect(registry.get(form.submit).waiting).toBe(false)
       expect(success.mock.calls).toEqual([["Sam Okafor added as viewer"]])
       expect(registry.get(addOpen)).toBe(false)
       expect(api.state.errorMap.onSubmit).toBeUndefined()
       yield* Deferred.await(readsRefreshed)
+      const peopleAfter = yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true }).pipe(Effect.orDie)
+      const activityAfter = yield* AtomRegistry.getResult(registry, auditEvents, { suspendOnWaiting: true }).pipe(
+        Effect.orDie
+      )
+      expect(peopleAfter).toEqual([sam])
+      expect(activityAfter).toEqual([addedSam])
       expect(A.filter(routes, (route) => route === "GET /api/v1/people")).toHaveLength(2)
       expect(A.filter(routes, (route) => route === "GET /api/v1/activity")).toHaveLength(2)
     })

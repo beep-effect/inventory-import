@@ -55,10 +55,12 @@ export const accessForms = makeForms({
   issues: requestIssues
 })
 
+const formPressFailedTag = "FormPressFailed"
+
 class FormPressFailed extends S.TaggedError<FormPressFailed, { readonly brand: unique symbol }>()(
-  "FormPressFailed",
+  formPressFailedTag,
   { cause: S.Defect({ includeStack: true }) },
-  $I.annote("FormPressFailed", { description: "TanStack could not finish handling a form press." })
+  $I.annote(formPressFailedTag, { description: "TanStack could not finish handling a form press." })
 ) {}
 
 /** A form press can reject independently of the submit atom's typed refusal. */
@@ -70,4 +72,8 @@ export const submitForm = Effect.fnUntraced(function* (
 
 /** Reports a rejected form press while the submit atom retains responsibility for its own refusals. */
 export const reportFormPress = (message: string) => (press: Parameters<typeof submitForm>[0]) =>
-  submitForm(press).pipe(Effect.catchTag("FormPressFailed", ({ cause }) => Effect.logError(message, cause)))
+  submitForm(press).pipe(
+    Effect.catchTag(formPressFailedTag, () =>
+      Effect.logError(message).pipe(Effect.annotateLogs({ "error.type": formPressFailedTag }))
+    )
+  )

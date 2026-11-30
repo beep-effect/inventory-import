@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertExitFailure, assertFailure, assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Console from "effect/Console"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -24,6 +25,7 @@ import * as Tracer from "effect/Tracer"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import { afterEach, vi } from "vitest"
 
@@ -39,6 +41,7 @@ import {
   SessionUnreadable,
   askedWhenChangedElsewhere,
   changedKey,
+  refreshSession,
   reloadStalePage,
   session,
   sessionEnded,
@@ -47,8 +50,10 @@ import {
   signOut,
   signedOutHere,
   stalePage,
+  switchOrganization,
   wasSignedIn
 } from "@inventory/access-web/Session"
+import { beforeOwnSwitch } from "@inventory/client/MemberAtoms"
 import { installPageRuntime, pageRuntime } from "@inventory/client/PageRuntime"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -59,6 +64,7 @@ import { makeRegistry } from "./Fixtures.ts"
 const auth = vi.hoisted(() => ({
   calls: Array<string>(),
   credentials: Array<Credentials>(),
+  switches: Array<string>(),
   refuseSignOut: false,
   refuseSignIn: false
 }))
@@ -66,7 +72,10 @@ const refused = BetterAuthRefused.make({ status: O.none(), sentence: O.some("Ref
 vi.mock("@beep/better-auth/Client", () => ({
   betterAuthClient: {
     preload: Effect.void,
-    setActiveOrganization: () => Effect.void,
+    setActiveOrganization: (id) =>
+      Effect.sync(() => {
+        auth.switches.push(id)
+      }),
     signOut: Effect.suspend(() => {
       auth.calls.push("sign-out")
       return auth.refuseSignOut ? Effect.fail(refused) : Effect.void
@@ -169,6 +178,7 @@ afterEach(() => {
   route.exits.length = 0
   auth.calls.length = 0
   auth.credentials.length = 0
+  auth.switches.length = 0
   auth.refuseSignOut = false
   auth.refuseSignIn = false
   server.pending.length = 0
@@ -425,6 +435,64 @@ const pendingSession = Effect.fnUntraced(function* (): Effect.fn.Return<
   return { pending, registry }
 })
 
+it.live(
+  "cancels the old successful body and releases its lock when the session is refreshed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
+    openPage({ shared: {}, tab: {} })
+    const { pending, registry } = yield* pendingSession()
+    const reading = yield* Deferred.make<void>()
+    const cancel = vi.fn()
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull: () => {
+          Deferred.doneUnsafe(reading, Effect.void)
+        },
+        cancel
+      },
+      { highWaterMark: 0 }
+    )
+    yield* Deferred.succeed(pending, new Response(stream))
+    yield* Deferred.await(reading)
+
+    server.pending.length = 0
+    server.answer = yield* encodeSession(dana)
+    registry.set(refreshSession, undefined)
+    const replacement = yield* settled(registry)
+    expect(replacement).toEqual(dana)
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(stream.locked).toBe(false)
+  })
+)
+
+it.live(
+  "waits for the original member's work before asking Better Auth to switch",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure | SwitchRefused, Scope.Scope> {
+    openPage({ shared: {}, tab: {} })
+    const registry = yield* askedOnce({ answer: dana, heard: false })
+    const cleaning = yield* Deferred.make<void>()
+    const cleaned = yield* Deferred.make<void>()
+    registry.set(beforeOwnSwitch, [Deferred.succeed(cleaning, undefined).pipe(Effect.andThen(Deferred.await(cleaned)))])
+    const answer = yield* Deferred.make<Response, HttpClientError.HttpClientError>()
+    server.pending.push(answer)
+    const chosen = OrganizationId.make("org_north")
+    const switched = Ready.make({ ...dana, actor: Member.make({ ...dana.actor, organizationId: chosen }) })
+    const json = yield* encodeSession(switched)
+    yield* AtomRegistry.mount(registry, switchOrganization)
+    registry.set(switchOrganization, chosen)
+
+    yield* Deferred.await(cleaning)
+    expect(auth.switches).toEqual([])
+    expect(server.asked).toHaveLength(1)
+    yield* Deferred.succeed(cleaned, undefined)
+    yield* Effect.repeat(Effect.yieldNow, { until: () => server.asked.length === 2 })
+    expect(auth.switches).toEqual([chosen])
+    yield* Deferred.succeed(answer, new Response(json))
+    yield* AtomRegistry.getResult(registry, switchOrganization, { suspendOnWaiting: true })
+    const replacement = yield* settled(registry)
+    expect(replacement).toEqual(switched)
+  })
+)
+
 it.live.each(["malformed JSON", "wrong shape", "transport failure"])(
   "keeps the existing failure for %s",
   Effect.fnUntraced(function* (defect: string): Effect.fn.Return<void, never, Scope.Scope> {
@@ -456,11 +524,11 @@ it.live.each(["absent", "cancelled", "cannot cancel"])(
   })
 )
 
-it.live(
+it.effect(
   "starts one decoder on the installed runtime before a held answer and logs a failed switch read there",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure | SwitchRefused, Scope.Scope> {
     const spans: Array<string> = []
-    const messages: Array<unknown> = []
+    const console = yield* Console.Console
     const previous = pageRuntime()
     const runtime = ManagedRuntime.make(
       Layer.mergeAll(
@@ -473,7 +541,8 @@ it.live(
             }
           })
         ),
-        Logger.layer([Logger.make(({ message }) => messages.push(message))]),
+        Logger.layer([Logger.consoleLogFmt]),
+        Layer.succeed(Console.Console, console),
         Layer.succeed(References.MinimumLogLevel, "Debug")
       )
     )
@@ -516,8 +585,9 @@ it.live(
     registry.set(fresh.switchOrganization, organizationId)
     yield* AtomRegistry.getResult(registry, fresh.switchOrganization, { suspendOnWaiting: true })
     expect(spans).toEqual(["Session.loadDecoder"])
-    expect(messages).toContainEqual(
-      expect.arrayContaining(["The session could not be read after a switch; it is asked again"])
+    const lines = yield* TestConsole.logLines
+    expect(lines).toContainEqual(
+      expect.stringContaining("The session could not be read after a switch; it is asked again")
     )
   })
 )

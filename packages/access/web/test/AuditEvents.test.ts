@@ -1,40 +1,66 @@
-import { it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+/**
+ * Search through the columns AuditEvents gives its list.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 
+import * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
-import { auditEventColumns } from "@inventory/access-web/AuditEvents"
+import type { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+import { AuditEvents } from "@inventory/access-web/AuditEvents"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
+import type { ListTable } from "@inventory/ui/ListTable"
 
-vi.mock("@inventory/ui/ListTable", () => ({ ListTable: () => null }))
+import { makeRegistry } from "./Fixtures.ts"
 
-it("finds the audit detail by its reference when there is one", () => {
-  const reference = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
-  const event = Activity.json.make({
-    id: ActivityId.make("b1f05f3b-ea49-4b81-8800-1908e74824f9"),
-    organizationId: OrganizationId.make("org_prairie"),
-    actorId: MemberId.make("mem_dana"),
-    actorName: DisplayName.make("Dana"),
-    action: "Import failed",
-    detail: "Nothing was written.",
-    reference: O.none(),
-    agent: O.none(),
-    createdAt: DateTime.makeUnsafe("2026-11-30T10:00:00Z")
+const table = vi.hoisted(() => vi.fn<(props: Parameters<typeof ListTable<AuditTrail[number]>>[0]) => null>(() => null))
+vi.mock("@inventory/ui/ListTable", () => ({ ListTable: table }))
+
+it.effect(
+  "finds only the audit row that carries the searched reference",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const reference = TraceId.make("7c6fb59b0e2d4a1f9c3b5d7e8f0a1b2c")
+    const event = Activity.json.make({
+      id: ActivityId.make("b1f05f3b-ea49-4b81-8800-1908e74824f9"),
+      organizationId: OrganizationId.make("org_prairie"),
+      actorId: MemberId.make("mem_dana"),
+      actorName: DisplayName.make("Dana"),
+      action: "Import failed",
+      detail: "Nothing was written.",
+      reference: O.none(),
+      agent: O.none(),
+      createdAt: DateTime.makeUnsafe("2026-11-30T10:00:00Z")
+    })
+    const matching = Activity.json.make({
+      ...event,
+      id: ActivityId.make("b1f05f3b-ea49-4b81-8800-1908e74824fa"),
+      reference: O.some(reference)
+    })
+    ReactDOMServer.renderToStaticMarkup(React.createElement(AuditEvents))
+    const call = table.mock.lastCall
+    assertDefined(call)
+    const registry = yield* makeRegistry()
+    const columns = registry.get(call[0].columns)
+    const found = A.filter([event, matching], (row) =>
+      A.some(
+        columns,
+        (column) =>
+          column.searchable !== false && O.exists(column.value, (value) => Str.includes(reference)(String(value(row))))
+      )
+    )
+    expect(found).toEqual([matching])
   })
-  const searchValue = A.findFirst(auditEventColumns, (column) => column.id === "detail").pipe(
-    O.flatMap((column) => column.value)
-  )
-  assertSome(
-    O.map(searchValue, (read) => read(event)),
-    "Nothing was written."
-  )
-  assertSome(
-    O.map(searchValue, (read) => read(Activity.json.make({ ...event, reference: O.some(reference) }))),
-    `Nothing was written. Reference ${reference}`
-  )
-})
+)
