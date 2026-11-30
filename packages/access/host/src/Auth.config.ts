@@ -56,21 +56,34 @@ export declare namespace StagePassword {
   export type Encoded = string
 }
 
-const NonBlankSecret = S.String.check(S.isPattern(/\S/)).pipe(
+const nonBlankCheck = S.isPattern(/\S/, {
+  identifier: "NonBlankSecret",
+  title: "Nonblank secret",
+  description: "A secret with at least one non-whitespace character"
+})
+const NonBlankSecret = S.String.check(nonBlankCheck).pipe(
   $I.annoteSchema("NonBlankSecret", { description: "A secret with at least one non-whitespace character" })
 )
 
-const optionalSecret = ({ value, nonBlank }: { readonly value: typeof S.String; readonly nonBlank: typeof S.String }) =>
-  value.pipe(
+const optionalSecret = ({
+  value,
+  nonBlank
+}: {
+  readonly value: typeof S.String
+  readonly nonBlank: typeof S.String
+}) => {
+  const redactedNonBlank = S.Redacted(nonBlank)
+  return value.pipe(
     S.Redacted,
     S.decodeTo(
-      nonBlank.pipe(S.Redacted, S.Option),
+      S.Option(redactedNonBlank),
       SchemaTransformation.transform({
-        decode: O.liftPredicate((secret) => secret.pipe(Redacted.value, S.is(NonBlankSecret))),
+        decode: O.liftPredicate(S.is(redactedNonBlank)),
         encode: O.match({ onNone: () => Redacted.make(""), onSome: (value) => value })
       })
     )
   )
+}
 
 const SigningSecret = optionalSecret({ value: S.String, nonBlank: NonBlankSecret }).pipe(
   $I.annoteSchema("SigningSecret", { description: "The cookie signing secret, or none for a blank setting" })
@@ -78,7 +91,7 @@ const SigningSecret = optionalSecret({ value: S.String, nonBlank: NonBlankSecret
 
 const OptionalStagePassword = optionalSecret({
   value: StagePassword,
-  nonBlank: StagePassword.check(S.isPattern(/\S/))
+  nonBlank: StagePassword.check(nonBlankCheck)
 }).pipe($I.annoteSchema("OptionalStagePassword", { description: "The stage's password, or none for a blank setting" }))
 
 /** Codecs for the optional origin and redacted secrets read from the environment. */

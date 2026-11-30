@@ -5,34 +5,31 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
-import { dual, pipe } from "effect/Function"
+import { pipe } from "effect/Function"
 import * as Match from "effect/Match"
-import * as S from "effect/Schema"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { StagePassword } from "@inventory/access-host/Config"
-import { decodedSeededAccounts, seededAccounts } from "@inventory/access-host/TestAccounts"
+import {
+  MembershipAction,
+  SeedList,
+  SeededAccount,
+  SeededMembership,
+  SeededMembershipRow,
+  decodedSeededAccounts,
+  seededAccounts
+} from "@inventory/access-host/TestAccounts"
 
-const runs = { arbitrary: { runs: 50 } }
-
-/** `schema` generates only values it accepts. */
-const generatesOnlyValid: {
-  (name: string): <Schema extends S.Top>(schema: Schema) => void
-  <Schema extends S.Top>(schema: Schema, name: string): void
-} = dual(2, <Schema extends S.Top>(schema: Schema, name: string): void =>
-  it.prop(
-    name,
-    [Arbitrary.schema(schema)],
-    ([value]) => {
-      expect(S.is(schema)(value)).toBe(true)
-    },
-    runs
-  )
-)
+const runs = { runs: 50 }
 
 describe("every host schema generates only valid values", () => {
-  generatesOnlyValid(StagePassword, "StagePassword")
+  it("StagePassword", () => new TestSchema.Asserts(StagePassword).arbitrary().verifyGeneration(runs))
+  it("MembershipAction", () => new TestSchema.Asserts(MembershipAction).arbitrary().verifyGeneration(runs))
+  it("SeededMembershipRow", () => new TestSchema.Asserts(SeededMembershipRow).arbitrary().verifyGeneration(runs))
+  it("SeededMembership", () => new TestSchema.Asserts(SeededMembership).arbitrary().verifyGeneration(runs))
+  it("SeededAccount", () => new TestSchema.Asserts(SeededAccount).arbitrary().verifyGeneration(runs))
+  it("SeedList", () => new TestSchema.Asserts(SeedList).arbitrary().verifyGeneration(runs))
 })
 
 describe("the test account seed", () => {

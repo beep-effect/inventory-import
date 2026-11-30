@@ -35,7 +35,8 @@ const membershipKeys = {
   organizationId: OrganizationId.pipe(S.annotateKey({ description: "The member's organization" }))
 }
 
-const MembershipAction = S.TaggedUnion({
+/** The two ways the seed gives an account a membership. */
+export const MembershipAction = S.TaggedUnion({
   LinkExisting: membershipKeys,
   CreateMembership: {
     ...membershipKeys,
@@ -43,7 +44,33 @@ const MembershipAction = S.TaggedUnion({
   }
 }).pipe($I.annoteSchema("MembershipAction", { description: "Link a seeded member or create one with a role" }))
 
-class SeededMembershipRow extends S.Opaque<SeededMembershipRow, { readonly brand: unique symbol }>()(
+/** A decoded membership action. */
+export type MembershipAction = typeof MembershipAction.Type
+
+/** The tagged membership actions before conversion to the CLI row. */
+export declare namespace MembershipAction {
+  export type LinkExisting = Extract<MembershipAction, { readonly _tag: "LinkExisting" }>
+  export namespace LinkExisting {
+    export interface Encoded {
+      readonly _tag: "LinkExisting"
+      readonly memberId: MemberId.Encoded
+      readonly organizationId: OrganizationId.Encoded
+    }
+  }
+  export type CreateMembership = Extract<MembershipAction, { readonly _tag: "CreateMembership" }>
+  export namespace CreateMembership {
+    export interface Encoded {
+      readonly _tag: "CreateMembership"
+      readonly memberId: MemberId.Encoded
+      readonly organizationId: OrganizationId.Encoded
+      readonly role: Role.Encoded
+    }
+  }
+  export type Encoded = LinkExisting.Encoded | CreateMembership.Encoded
+}
+
+/** A CLI membership row with an optional role. */
+export class SeededMembershipRow extends S.Opaque<SeededMembershipRow, { readonly brand: unique symbol }>()(
   S.Struct({
     ...membershipKeys,
     role: Role.pipe(
@@ -53,7 +80,17 @@ class SeededMembershipRow extends S.Opaque<SeededMembershipRow, { readonly brand
   }).pipe($I.annoteSchema("SeededMembershipRow", { description: "The CLI's nullable-role membership row" }))
 ) {}
 
-const SeededMembership = SeededMembershipRow.pipe(
+/** The CLI membership row before its nullable role is decoded. */
+export declare namespace SeededMembershipRow {
+  export interface Encoded {
+    readonly memberId: MemberId.Encoded
+    readonly organizationId: OrganizationId.Encoded
+    readonly role: Role.Encoded | null
+  }
+}
+
+/** Converts a CLI membership row to the action the seed will take. */
+export const SeededMembership = SeededMembershipRow.pipe(
   S.decodeTo(
     MembershipAction.pipe(S.toType),
     SchemaTransformation.transform({
@@ -73,7 +110,16 @@ const SeededMembership = SeededMembershipRow.pipe(
   $I.annoteSchema("SeededMembership", { description: "A membership linked or created by the account seed" })
 )
 
-class SeededAccount extends S.Opaque<SeededAccount, { readonly brand: unique symbol }>()(
+/** The membership action decoded from a CLI row. */
+export type SeededMembership = typeof SeededMembership.Type
+
+/** The CLI row used to encode a membership action. */
+export declare namespace SeededMembership {
+  export type Encoded = SeededMembershipRow.Encoded
+}
+
+/** An account in the local seed and the memberships it receives. */
+export class SeededAccount extends S.Opaque<SeededAccount, { readonly brand: unique symbol }>()(
   S.Struct({
     userId: UserId.pipe(S.annotateKey({ description: "The user the seed creates" })),
     name: DisplayName.pipe(S.annotateKey({ description: "The account holder's display name" })),
@@ -82,9 +128,28 @@ class SeededAccount extends S.Opaque<SeededAccount, { readonly brand: unique sym
   }).pipe($I.annoteSchema("SeededAccount", { description: "A seeded sign-in account and its memberships" }))
 ) {}
 
-const SeedList = S.Array(SeededAccount).pipe(
+/** The account record with its CLI membership rows. */
+export declare namespace SeededAccount {
+  export interface Encoded {
+    readonly userId: UserId.Encoded
+    readonly name: DisplayName.Encoded
+    readonly email: AccountEmail.Encoded
+    readonly memberships: ReadonlyArray<SeededMembership.Encoded>
+  }
+}
+
+/** The local seed in sign-in order. */
+export const SeedList = S.Array(SeededAccount).pipe(
   $I.annoteSchema("SeedList", { description: "The local test accounts in sign-in order" })
 )
+
+/** The decoded local account seed. */
+export type SeedList = typeof SeedList.Type
+
+/** The local account seed as written for the CLI. */
+export declare namespace SeedList {
+  export type Encoded = ReadonlyArray<SeededAccount.Encoded>
+}
 
 /** The local test accounts in sign-in order, with each membership decoded to its seed operation. */
 export const decodedSeededAccounts = S.decodeResult(SeedList)([

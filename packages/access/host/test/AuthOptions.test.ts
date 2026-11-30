@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertSome } from "@effect/vitest/utils"
+import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -15,7 +15,7 @@ import * as S from "effect/Schema"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
-import { authOptions } from "@inventory/access-host/AuthOptions"
+import { InvalidAuthBaseUrl, authOptions } from "@inventory/access-host/AuthOptions"
 
 import type { AuthCallFailed } from "./support/authOptions.ts"
 import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
@@ -48,6 +48,7 @@ describe("Better Auth configuration boundary", () => {
     expect(options.session.expiresIn).toBe(604800)
     expect(options.session.updateAge).toBe(86400)
     expect(options.rateLimit.enabled).toBe(true)
+    expect(options.rateLimit.storage).toBe("database")
     expect(options.rateLimit.window).toBe(60)
     expect(options.rateLimit.customRules["/sign-in/email"].window).toBe(60)
     expect(options.rateLimit.customRules["/sign-up/email"]).toEqual({ window: 60, max: 5 })
@@ -83,15 +84,14 @@ describe("Better Auth configuration boundary", () => {
 
   it.effect(
     "rejects a malformed supplied URL with a tagged configuration error",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
       const built = Result.try({
         try: () => authOptions({ ...choices, database: database(), secret, baseURL: O.some("invalid") }),
         catch: rejectedAuthCall
       })
       const failure = yield* Effect.fromResult(built).pipe(Effect.asVoid, Effect.flip)
-      const cause = yield* S.decodeUnknownEffect(S.TaggedStruct("InvalidAuthBaseUrl", { message: S.String }))(
-        failure.cause
-      )
+      const cause = failure.cause
+      assertTrue(S.is(InvalidAuthBaseUrl)(cause))
       expect(cause.message).toBe("BETTER_AUTH_URL is not a valid URL.")
     })
   )

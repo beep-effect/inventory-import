@@ -34,11 +34,20 @@ import { $AccessHostId } from "./identity.ts"
 
 const $I = $AccessHostId.create("AuthOptions")
 
-class InvalidAuthBaseUrl extends S.TaggedError<InvalidAuthBaseUrl, { readonly brand: unique symbol }>()(
+/** The configured sign-in address is invalid. */
+export class InvalidAuthBaseUrl extends S.TaggedError<InvalidAuthBaseUrl, { readonly brand: unique symbol }>()(
   "InvalidAuthBaseUrl",
   { message: S.String.pipe(S.annotateKey({ description: "Why the sign-in address was refused" })) },
   $I.annoteError<InvalidAuthBaseUrl>("InvalidAuthBaseUrl", { description: "The configured sign-in address is invalid" })
 ) {}
+
+/** The encoded invalid-address error. */
+export declare namespace InvalidAuthBaseUrl {
+  export interface Encoded {
+    readonly _tag: "InvalidAuthBaseUrl"
+    readonly message: string
+  }
+}
 
 /**
  * The app's roles as organisation-plugin roles. An admin holds every plugin permission (the plugin's owner), so

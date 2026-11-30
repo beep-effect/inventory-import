@@ -37,8 +37,8 @@ import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
 
-/** Who a request without the header acts as in a test. */
-const ActingHeader = MemberId.pipe(S.withDecodingDefault(Effect.succeed("mem_dana")))
+const ActingHeader = S.OptionFromUndefinedOr(MemberId)
+const defaultMemberId = MemberId.make("mem_dana")
 
 const memberForHeader = Effect.fnUntraced(function* ({
   directory,
@@ -48,7 +48,9 @@ const memberForHeader = Effect.fnUntraced(function* ({
   readonly header: string | undefined
 }): Effect.fn.Return<Member, NotSignedIn> {
   const id = yield* S.decodeEffect(ActingHeader)(header).pipe(Effect.option)
-  const member = O.isSome(id) ? yield* directory.byId(id.value) : O.none()
+  const member = O.isSome(id)
+    ? yield* O.match(id.value, { onNone: () => directory.byId(defaultMemberId), onSome: directory.byId })
+    : O.none()
   if (O.isNone(member)) {
     // The header's value is not echoed: what a request sent is not repeated to the screen or the log.
     return yield* NotSignedIn.make({ reason: "The test identity names no member of this app." })

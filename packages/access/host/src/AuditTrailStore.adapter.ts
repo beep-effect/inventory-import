@@ -8,7 +8,6 @@
 
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -47,7 +46,7 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.Sq
         sql`SELECT id, organizationId, actorId, actorName, action, detail, agent, reference, createdAt FROM activity
           WHERE organizationId = ${organizationId} ORDER BY createdAt DESC LIMIT 500`
     })
-    const countOf = SqlSchema.findOneOption({
+    const countOf = SqlSchema.findOne({
       Request: OrganizationId,
       Result: ActivityCount,
       execute: (organizationId) => sql`SELECT COUNT(*) AS n FROM activity WHERE organizationId = ${organizationId}`
@@ -61,11 +60,12 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.Sq
     const count: AuditTrailStoreShape["count"] = Effect.fn("Activities.count")(function* (
       organization: OrganizationId
     ): Effect.fn.Return<number, SqlError.SqlError | S.SchemaError> {
-      const found = yield* countOf(organization)
-      return yield* O.match(found, {
-        onNone: () => Effect.die(Invariant.make({ message: "COUNT(*) returned no activity count row" })),
-        onSome: (row) => Effect.succeed(row.n)
-      })
+      const row = yield* countOf(organization).pipe(
+        Effect.catchTag("NoSuchElementError", () =>
+          Effect.die(Invariant.make({ message: "COUNT(*) returned no activity count row" }))
+        )
+      )
+      return row.n
     }, Effect.orDie)
     return AuditTrailStore.of({ recent, count })
   })

@@ -144,13 +144,38 @@ describe("the sign-in settings as read", () => {
     new TestSchema.Asserts(authSettingCodecs.OptionalPublicUrl).verifyRoundTripEffect({ runs: 100 })
   )
 
-  it.effect("encodes every generated signing secret option", () =>
-    new TestSchema.Asserts(authSettingCodecs.SigningSecret).verifyRoundTripEffect({ runs: 100 })
-  )
+  for (const { name, codec } of [
+    { name: "SigningSecret", codec: authSettingCodecs.SigningSecret },
+    { name: "OptionalStagePassword", codec: authSettingCodecs.OptionalStagePassword }
+  ]) {
+    const json = new TestSchema.Asserts(S.toCodecJson(codec))
+    const text = " synthetic test value "
+    const present = O.some(Redacted.make(text))
 
-  it.effect("encodes every generated stage password option", () =>
-    new TestSchema.Asserts(authSettingCodecs.OptionalStagePassword).verifyRoundTripEffect({ runs: 100 })
-  )
+    it(`${name} generates valid decoded options`, () =>
+      new TestSchema.Asserts(codec).arbitrary().verifyGeneration({ runs: 100 }))
+
+    it.effect(`${name} reads blank text as None and preserves nonblank text`, () =>
+      Effect.all(
+        [
+          json.decoding().succeedEffect("", O.none()),
+          json.decoding().succeedEffect(" \t\n", O.none()),
+          json
+            .decoding()
+            .decodeUnknownEffect(text)
+            .pipe(Effect.map((decoded) => assertSome(O.map(decoded, Redacted.value), text)))
+        ],
+        { concurrency: 1, discard: true }
+      )
+    )
+
+    it.effect(`${name} writes None as empty text and preserves nonblank text`, () =>
+      Effect.all([json.encoding().succeedEffect(O.none(), ""), json.encoding().succeedEffect(present, text)], {
+        concurrency: 1,
+        discard: true
+      })
+    )
+  }
 
   it.effect(
     "treats unset, empty and whitespace-only secret settings as absent",

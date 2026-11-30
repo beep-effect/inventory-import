@@ -160,7 +160,7 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, SqlClient.Sq
       userIds: ReadonlyArray<UserId>
     ): Effect.fn.Return<ReadonlyArray<TestAccount>> {
       if (!A.isReadonlyArrayNonEmpty(userIds)) return []
-      const rows = yield* findAccounts(A.copy(userIds)).pipe(Effect.orDie)
+      const rows = yield* findAccounts(userIds).pipe(Effect.orDie)
       const byUserId = A.groupBy(rows, (row) => row.userId)
       // In the order asked for, each with its memberships, earliest first.
       return A.getSomes(
