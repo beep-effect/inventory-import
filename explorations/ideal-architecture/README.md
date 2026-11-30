@@ -4,7 +4,7 @@ title: Ideal architecture
 description: What inventory-import becomes as a model-first Turborepo of deep packages, shipped with Alchemy.
 status: graduated
 stage: graduated
-next: its goals carry the work (the table "Goals" below); infra waits on Benjamin's Cloudflare login and `alchemy state bootstrap`; DECISIONS.md stays the binding architecture log
+next: its goals carry the work (the table "Goals" below); DECISIONS.md stays the binding architecture log
 goals: [workspace-and-strictness, beep-csv, kernel-drivers, ui-packages, contexts, beep-xlsx, infra, atoms, tooling-cli, defaults-at-boundaries, defaults-closeout, focus-and-friction, person-session, alchemy-uptake, ci-speed, shape-rules, idiom-rules, import-organization, change-classification, create-package]
 ---
 
@@ -41,7 +41,7 @@ Status as of 2026-11-29; each goal's SPEC is the current word.
 | [ui-packages](../../goals/ui-packages/SPEC.md) | step 6, [BRIEF-ui-packages.md](BRIEF-ui-packages.md) | done |
 | [contexts](../../goals/contexts/SPEC.md) | step 7, [BRIEF-contexts.md](BRIEF-contexts.md) | done |
 | [beep-xlsx](../../goals/beep-xlsx/SPEC.md) | step 8, [BRIEF-xlsx.md](BRIEF-xlsx.md) | done |
-| [infra](../../goals/infra/SPEC.md) | step 9, [BRIEF-infra.md](BRIEF-infra.md) | active; waits on his Cloudflare login |
+| [infra](../../goals/infra/SPEC.md) | step 9, [BRIEF-infra.md](BRIEF-infra.md) | done |
 | [atoms](../../goals/atoms/SPEC.md) | [BRIEF-atoms.md](BRIEF-atoms.md), after infra | done |
 | [tooling-cli](../../goals/tooling-cli/SPEC.md) | [BRIEF-tooling-cli.md](BRIEF-tooling-cli.md) | done |
 | [defaults-at-boundaries](../../goals/defaults-at-boundaries/SPEC.md) | decision "the defaults law" (2026-11-23) | done |
