@@ -69,7 +69,7 @@ const send = (body: unknown) =>
             })
           )
         )
-        const json = yield* Effect.promise((): Promise<unknown> => response.json())
+        const json: unknown = yield* Effect.promise(() => response.json())
         return { status: response.status, json }
       }),
     ({ dispose }) => Effect.promise(() => dispose())
