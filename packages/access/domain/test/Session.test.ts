@@ -7,6 +7,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
@@ -19,7 +20,10 @@ import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { as, elena, seed } from "./support.ts"
 
 const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
-const user = (id: string, email: string, active: O.Option<string>) =>
+const user: {
+  (email: string, active: O.Option<string>): (id: string) => O.Option<SignedInUser>
+  (id: string, email: string, active: O.Option<string>): O.Option<SignedInUser>
+} = dual(3, (id: string, email: string, active: O.Option<string>): O.Option<SignedInUser> =>
   O.some(
     SignedInUser.make({
       userId: UserId.make(id),
@@ -27,6 +31,7 @@ const user = (id: string, email: string, active: O.Option<string>) =>
       active: O.map(active, (organization) => OrganizationId.make(organization))
     })
   )
+)
 
 layer(accessMemory(seed))("the session", (it) => {
   it.effect("nobody signed in: sign in to continue, and an answer with nothing but the features", () =>

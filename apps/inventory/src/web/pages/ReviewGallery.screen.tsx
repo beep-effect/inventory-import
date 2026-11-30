@@ -8,7 +8,7 @@
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -185,7 +185,10 @@ class MonthCheck extends S.Opaque<MonthCheck, { readonly brand: unique symbol }>
   }).annotate({ description: "The complete monthly stock comparison requested by the review" })
 ) {}
 
-const belowZero = (month: string, onHand: string) =>
+const belowZero: {
+  (month: string): (onHand: string) => O.Option<Problem>
+  (onHand: string, month: string): O.Option<Problem>
+} = dual(2, (onHand: string, month: string): O.Option<Problem> =>
   O.exists(readMonthComparison(onHand), Str.startsWith("-"))
     ? Problem.makeOption({
         kind: "below",
@@ -193,12 +196,13 @@ const belowZero = (month: string, onHand: string) =>
         reason: O.some(`On hand "${onHand}" for ${month} is below zero.`)
       })
     : O.none()
+)
 
 const monthRows: ReadonlyArray<ReviewRow> = A.flatMap(monthItems, (item, index) =>
   A.map(item.counts, (onHand, part) => {
     const line = index + 2
     const month = part === 0 ? "Jan" : "Feb"
-    const problem = belowZero(month, onHand)
+    const problem = belowZero(onHand, month)
     return ReviewRow.make({
       id: `line-${line}.${part + 1}`,
       line,
@@ -260,7 +264,7 @@ const monthRecheck = Atom.make(
         onHand: O.orElse(R.get(asked.cells, "onHand"), () => R.get(asked.row.cells, "onHand"))
       })
     )
-    return belowZero(check.month, check.onHand)
+    return belowZero(check.onHand, check.month)
   })
 )
 const monthDecisions = Atom.make(proposing(monthRows))

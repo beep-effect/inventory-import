@@ -8,6 +8,7 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -52,7 +53,10 @@ const sameColumn = S.toEquivalence(FieldColumn)
 const sameDecision = S.toEquivalence(RowDecision)
 
 /** One field's match, as `matchColumns` would give it: a column by its heading or by hand, as `byHand` says. */
-const matchOf = (field: Field, column: FieldColumn, byHand: boolean): ColumnMatch =>
+const matchOf: {
+  (column: FieldColumn, byHand: boolean): (field: Field) => ColumnMatch
+  (field: Field, column: FieldColumn, byHand: boolean): ColumnMatch
+} = dual(3, (field: Field, column: FieldColumn, byHand: boolean): ColumnMatch =>
   FieldColumn.match(column, {
     column: ({ index }) => {
       const pick = ColumnPick.make({ index, header: `Column ${index}`, examples: [] })
@@ -61,9 +65,14 @@ const matchOf = (field: Field, column: FieldColumn, byHand: boolean): ColumnMatc
     noneOnPurpose: () => matchedByPerson({ field, column: O.none() }),
     notMatched: () => notMatched({ field })
   })
+)
 
-const matchesOf = (columns: FieldColumns, byHand: (field: Field) => boolean): ReadonlyArray<ColumnMatch> =>
+const matchesOf: {
+  (byHand: (field: Field) => boolean): (columns: FieldColumns) => ReadonlyArray<ColumnMatch>
+  (columns: FieldColumns, byHand: (field: Field) => boolean): ReadonlyArray<ColumnMatch>
+} = dual(2, (columns: FieldColumns, byHand: (field: Field) => boolean): ReadonlyArray<ColumnMatch> =>
   A.map(fields, (field) => matchOf(field, columns[field], byHand(field)))
+)
 
 /** The largest file staged, each row one item, each id at the 16 characters `Rows` is sized for. */
 const longestIds = A.makeBy(50_000, (n) => `row-${Str.padStart(12, "0")(String(n))}`)

@@ -56,8 +56,12 @@ const nothingSaid = nothingDecided
 // reads as none here.
 const saying = (decision: O.Option<RowDecision>): O.Option<RowDecision> =>
   O.filter(decision, (one) => !sameDecision(one, nothingSaid))
-const alike = (a: O.Option<RowDecision>, b: O.Option<RowDecision>): boolean =>
+const alike: {
+  (b: O.Option<RowDecision>): (a: O.Option<RowDecision>) => boolean
+  (a: O.Option<RowDecision>, b: O.Option<RowDecision>): boolean
+} = dual(2, (a: O.Option<RowDecision>, b: O.Option<RowDecision>): boolean =>
   O.makeEquivalence(sameDecision)(saying(a), saying(b))
+)
 
 /**
  * What the rows that waited are judged by: the draft's columns, the revision each row was decided on, what is stored
@@ -82,7 +86,10 @@ type Judging = {
 }
 
 const otherFields = A.filter(fields, (field) => field !== "sku")
-const keyOf = (field: string, rowId: string): string => `${field}:${rowId}`
+const keyOf: {
+  (rowId: string): (field: string) => string
+  (field: string, rowId: string): string
+} = dual(2, (field: string, rowId: string): string => `${field}:${rowId}`)
 
 /** A match's take-back of one row's Replace or Keep-stored: the revision it wrote, and which decision it took from. */
 type Taken = { readonly at: number; readonly from: O.Option<number> }
@@ -122,14 +129,21 @@ const savedSinceByAnother: {
 )
 
 /** The part a take-back names, by kind and the field it rests on; a Replace or Keep-stored and a keep of one of two by kind alone. */
-const partKey = (kind: MatchTakeBack["kind"], field: string): string =>
+const partKey: {
+  (field: string): (kind: MatchTakeBack["kind"]) => string
+  (kind: MatchTakeBack["kind"], field: string): string
+} = dual(2, (kind: MatchTakeBack["kind"], field: string): string =>
   TakenBackKind.is.accept(kind) || TakenBackKind.is.undo(kind) ? `${kind}:${field}` : kind
+)
 
 /**
  * The parts a decision lost to the matches (`applied` as it was stored, `left` as they left it), by the key a take-back
  * of each names: the accepts and undone fixes by field, the Replace or Keep-stored, the keep of one of two.
  */
-const partsTaken = (applied: RowDecision, left: RowDecision): ReadonlyArray<string> => [
+const partsTaken: {
+  (left: RowDecision): (applied: RowDecision) => ReadonlyArray<string>
+  (applied: RowDecision, left: RowDecision): ReadonlyArray<string>
+} = dual(2, (applied: RowDecision, left: RowDecision): ReadonlyArray<string> => [
   ...A.map(
     A.filter(applied.accepted, (field) => !A.contains(left.accepted, field)),
     (field) => partKey("accept", field)
@@ -142,13 +156,16 @@ const partsTaken = (applied: RowDecision, left: RowDecision): ReadonlyArray<stri
   ...(!StoredChoice.guards.undecided(applied.stored) && StoredChoice.guards.undecided(left.stored)
     ? [partKey("stored", "sku")]
     : [])
-]
+])
 
-const sameKeys = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean => {
+const sameKeys: {
+  (b: ReadonlyArray<string>): (a: ReadonlyArray<string>) => boolean
+  (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean
+} = dual(2, (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean => {
   const one = HashSet.fromIterable(a)
   const other = HashSet.fromIterable(b)
   return HashSet.isSubset(one, other) && HashSet.isSubset(other, one)
-}
+})
 
 /**
  * The revision what is stored of a row was saved at, when it can be one of the decisions the sender named: the sender's
@@ -310,12 +327,20 @@ const leftByMatches: {
 )
 
 /** Whether a match after `made` took something back of the row, as far as its entries name rows. */
-const takenAfter = (entries: ReadonlyArray<MatchTakeBack>, rowId: string, made: number): boolean =>
+const takenAfter: {
+  (rowId: string, made: number): (entries: ReadonlyArray<MatchTakeBack>) => boolean
+  (entries: ReadonlyArray<MatchTakeBack>, rowId: string, made: number): boolean
+} = dual(3, (entries: ReadonlyArray<MatchTakeBack>, rowId: string, made: number): boolean =>
   A.some(entries, (entry) => entry.revision > made && A.contains(entry.rows, rowId))
+)
 
 /** Whether a match after `made` may have taken something back of the row that its entry does not name by row. */
-const hiddenIn = (entries: ReadonlyArray<MatchTakeBack>, rowId: string, made: number): boolean =>
+const hiddenIn: {
+  (rowId: string, made: number): (entries: ReadonlyArray<MatchTakeBack>) => boolean
+  (entries: ReadonlyArray<MatchTakeBack>, rowId: string, made: number): boolean
+} = dual(3, (entries: ReadonlyArray<MatchTakeBack>, rowId: string, made: number): boolean =>
   A.some(entries, (entry) => entry.revision > made && entry.count > entry.rows.length && !A.contains(entry.rows, rowId))
+)
 
 /**
  * The rows that waited and were decided otherwise since, each with what is stored of it (none for nothing said): not to

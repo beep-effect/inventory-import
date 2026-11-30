@@ -116,8 +116,12 @@ type Between = { readonly before: Step; readonly run: (store: ImportStore["Servi
 
 /** What runs once, just before the store's next save. */
 const between = MutableRef.make(O.none<Between>())
-const putBetween = (before: Step, run: Between["run"]) =>
+const putBetween: {
+  (run: Between["run"]): (before: Step) => Effect.Effect<MutableRef.MutableRef<O.Option<Between>>>
+  (before: Step, run: Between["run"]): Effect.Effect<MutableRef.MutableRef<O.Option<Between>>>
+} = dual(2, (before: Step, run: Between["run"]): Effect.Effect<MutableRef.MutableRef<O.Option<Between>>> =>
   Effect.sync(() => MutableRef.set(between, O.some({ before, run })))
+)
 
 // Every test starts with nothing waiting, and leaves nothing waiting: a test that failed before its batches ran leaves
 // its entries, its count or its stand-in behind, and the next test's batches would run them, whichever test it is.
@@ -253,7 +257,10 @@ const Around = Layer.effect(
 const App = testAppAround(Around)
 
 const prairie = OrganizationId.make("org_prairie")
-const person = (id: string, name: string, role: "admin" | "editor") =>
+const person: {
+  (name: string, role: "admin" | "editor"): (id: string) => Member
+  (id: string, name: string, role: "admin" | "editor"): Member
+} = dual(3, (id: string, name: string, role: "admin" | "editor"): Member =>
   Member.make({
     id: MemberId.make(id),
     name,
@@ -261,29 +268,43 @@ const person = (id: string, name: string, role: "admin" | "editor") =>
     organizationId: prairie,
     organizationName: "Example Works (test)"
   })
+)
 const marcusAsMember = person("mem_marcus", "Marcus Oyelaran", "editor")
 const danaAsMember = person("mem_dana", "Dana Whitfield", "admin")
 
 const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, decisionFromFlags)
 
 /** Marcus saves `set` straight through the store, on the draft as it is now: the other person's write. */
-const marcusSaves = (
-  store: ImportStore["Service"],
-  id: string,
-  set: Readonly<Record<string, RowDecisionFlags.Encoded>>
-) =>
-  Effect.flatMap(store.find(id, prairie), (draft) => {
-    const valueOption = draft
-    assertTrue(O.isSome(valueOption), "expected value to be present")
-    const value = valueOption.value
-    return store.decide(
-      value,
-      marcusAsMember,
-      DecisionDelta.make({ set: flags(set), clear: [] }, { disableChecks: true }),
-      noItemsRead,
-      O.none()
-    )
-  })
+const marcusSaves: {
+  (
+    id: string,
+    set: Readonly<Record<string, RowDecisionFlags.Encoded>>
+  ): (store: ImportStore["Service"]) => Effect.Effect<Decided>
+  (
+    store: ImportStore["Service"],
+    id: string,
+    set: Readonly<Record<string, RowDecisionFlags.Encoded>>
+  ): Effect.Effect<Decided>
+} = dual(
+  3,
+  (
+    store: ImportStore["Service"],
+    id: string,
+    set: Readonly<Record<string, RowDecisionFlags.Encoded>>
+  ): Effect.Effect<Decided> =>
+    Effect.flatMap(store.find(id, prairie), (draft) => {
+      const valueOption = draft
+      assertTrue(O.isSome(valueOption), "expected value to be present")
+      const value = valueOption.value
+      return store.decide(
+        value,
+        marcusAsMember,
+        DecisionDelta.make({ set: flags(set), clear: [] }, { disableChecks: true }),
+        noItemsRead,
+        O.none()
+      )
+    })
+)
 
 /** The messy sample staged by Marcus, and the column Dana's matches give the unit cost: the reorder point's. */
 const staged = Effect.gen(function* () {
@@ -318,7 +339,10 @@ const column = (heading: (typeof headings)[number]): number => {
   const value = valueOption.value
   return value
 }
-const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable =>
+const tableOf: {
+  (fileName: string): (lines: ReadonlyArray<Line>) => StagedTable
+  (lines: ReadonlyArray<Line>, fileName: string): StagedTable
+} = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable =>
   StagedTable.make({
     fileName,
     kind: "csv",
@@ -331,6 +355,7 @@ const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable =>
       cells: A.map(headings, (heading) => StagedCell.make({ text: line[heading], shown: O.none() }))
     }))
   })
+)
 const item = {
   sku: "",
   name: "",
@@ -418,11 +443,11 @@ const judgedAgainst = Effect.fn("judgedAgainst")(function* (
   const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
   const stocking = yield* upload({
     client,
-    table: tableOf("stocking.csv", [{ ...item, sku, name: "Brass Hinge", unit_cost: "3" }])
+    table: tableOf([{ ...item, sku, name: "Brass Hinge", unit_cost: "3" }], "stocking.csv")
   }).pipe(as("mem_marcus"))
   const view = yield* upload({
     client,
-    table: tableOf("judged.csv", [{ ...item, sku, name: "Brass Hinge", unit_cost: "9.00", "List cost": "3" }])
+    table: tableOf([{ ...item, sku, name: "Brass Hinge", unit_cost: "9.00", "List cost": "3" }], "judged.csv")
   }).pipe(as("mem_marcus"))
   const params = { id: view.id }
   const matched = yield* client.imports
@@ -592,12 +617,15 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
         const store = yield* ImportStore
         // Rows 3 and 4 share a SKU; row 5's unit is "each". The SKU will read the unit's column, which moves the unit.
-        const table = tableOf("kinds.csv", [
-          { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "1" },
-          { ...item, sku: "BBB-0001", name: "Twin A", unit_cost: "1" },
-          { ...item, sku: "BBB-0001", name: "Twin B", unit_cost: "2" },
-          { ...item, sku: "CCC-0001", name: "Hemp Rope", uom: "each", unit_cost: "4" }
-        ])
+        const table = tableOf(
+          [
+            { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "1" },
+            { ...item, sku: "BBB-0001", name: "Twin A", unit_cost: "1" },
+            { ...item, sku: "BBB-0001", name: "Twin B", unit_cost: "2" },
+            { ...item, sku: "CCC-0001", name: "Hemp Rope", uom: "each", unit_cost: "4" }
+          ],
+          "kinds.csv"
+        )
         const view = yield* upload({ client, table }).pipe(as("mem_marcus"))
         const params = { id: view.id }
         const set = flags({
@@ -649,10 +677,13 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         // says 3) and 3 under "List cost": a Replace on it is taken back when the cost is matched to "List cost".
         const stocked = yield* upload({
           client,
-          table: tableOf("stocked.csv", [
-            { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
-            { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
-          ])
+          table: tableOf(
+            [
+              { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
+              { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
+            ],
+            "stocked.csv"
+          )
         }).pipe(as("mem_marcus"))
         const confirmed = yield* client.imports
           .commit({
@@ -665,10 +696,13 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           .pipe(as("mem_marcus"))
         const view = yield* upload({
           client,
-          table: tableOf("reviewed.csv", [
-            { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "99.00", "List cost": "99.00" },
-            { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "9.00", "List cost": "3" }
-          ])
+          table: tableOf(
+            [
+              { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "99.00", "List cost": "99.00" },
+              { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "9.00", "List cost": "3" }
+            ],
+            "reviewed.csv"
+          )
         }).pipe(as("mem_marcus"))
         const params = { id: view.id }
         yield* client.imports
@@ -715,15 +749,18 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const store = yield* ImportStore
         const stocking = yield* upload({
           client,
-          table: tableOf("held-stocking.csv", [{ ...item, sku: "GGG-0001", name: "Brass Hinge", unit_cost: "3" }])
+          table: tableOf([{ ...item, sku: "GGG-0001", name: "Brass Hinge", unit_cost: "3" }], "held-stocking.csv")
         }).pipe(as("mem_marcus"))
         // Nothing is stocked under row 2's SKU; stocked at 3, "unit_cost" would compare otherwise than "List cost".
         const view = yield* upload({
           client,
-          table: tableOf("held.csv", [
-            { ...item, sku: "GGG-0001", name: "Brass Hinge", unit_cost: "9.00", "List cost": "3" },
-            { ...item, sku: "GGG-0002", name: "Oak Crate", unit_cost: "4" }
-          ])
+          table: tableOf(
+            [
+              { ...item, sku: "GGG-0001", name: "Brass Hinge", unit_cost: "9.00", "List cost": "3" },
+              { ...item, sku: "GGG-0002", name: "Oak Crate", unit_cost: "4" }
+            ],
+            "held.csv"
+          )
         }).pipe(as("mem_marcus"))
         const params = { id: view.id }
         yield* client.imports
@@ -775,7 +812,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const store = yield* ImportStore
         const stocking = yield* upload({
           client,
-          table: tableOf("afresh-stocking.csv", [{ ...item, sku: "HHH-0001", name: "Brass Hinge", unit_cost: "3" }])
+          table: tableOf([{ ...item, sku: "HHH-0001", name: "Brass Hinge", unit_cost: "3" }], "afresh-stocking.csv")
         }).pipe(as("mem_marcus"))
         yield* client.imports
           .commit({
@@ -789,16 +826,19 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         // Row 2 compares the same under "unit_cost" and "Net cost"; "List cost" says otherwise.
         const view = yield* upload({
           client,
-          table: tableOf("afresh.csv", [
-            {
-              ...item,
-              sku: "HHH-0001",
-              name: "Brass Hinge XL",
-              unit_cost: "3",
-              "List cost": "9.00",
-              "Net cost": "3"
-            }
-          ])
+          table: tableOf(
+            [
+              {
+                ...item,
+                sku: "HHH-0001",
+                name: "Brass Hinge XL",
+                unit_cost: "3",
+                "List cost": "9.00",
+                "Net cost": "3"
+              }
+            ],
+            "afresh.csv"
+          )
         }).pipe(as("mem_marcus"))
         const params = { id: view.id }
         yield* client.imports
@@ -928,7 +968,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         // X is stocked at 3 by a first import. In the file, row 2 names it otherwise and costs 3 under both columns.
         const stocking = yield* upload({
           client,
-          table: tableOf("x-stocked.csv", [{ ...item, sku: "XXX-0001", name: "Brass Hinge", unit_cost: "3" }])
+          table: tableOf([{ ...item, sku: "XXX-0001", name: "Brass Hinge", unit_cost: "3" }], "x-stocked.csv")
         }).pipe(as("mem_marcus"))
         yield* client.imports
           .commit({
@@ -941,9 +981,10 @@ layer(App)("a match and another person's write that fall into each other", (it) 
           .pipe(as("mem_marcus"))
         const view = yield* upload({
           client,
-          table: tableOf("x-judged.csv", [
-            { ...item, sku: "XXX-0001", name: "Brass Hinge XL", unit_cost: "3", "List cost": "3.00" }
-          ])
+          table: tableOf(
+            [{ ...item, sku: "XXX-0001", name: "Brass Hinge XL", unit_cost: "3", "List cost": "3.00" }],
+            "x-judged.csv"
+          )
         }).pipe(as("mem_marcus"))
         const params = { id: view.id }
         const matched = yield* client.imports
@@ -1081,10 +1122,13 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const client = yield* HttpApiTest.groups(Api, ["imports", "items"])
         const view = yield* upload({
           client,
-          table: tableOf("created.csv", [
-            { ...item, sku: "FFF-0001", name: "Brass Hinge", unit_cost: "9.00", "List cost": "3" },
-            { ...item, sku: "FFF-0002", name: "Oak Crate", unit_cost: "4" }
-          ])
+          table: tableOf(
+            [
+              { ...item, sku: "FFF-0001", name: "Brass Hinge", unit_cost: "9.00", "List cost": "3" },
+              { ...item, sku: "FFF-0002", name: "Oak Crate", unit_cost: "4" }
+            ],
+            "created.csv"
+          )
         }).pipe(as("mem_marcus"))
         const params = { id: view.id }
         // Row 2 left out; row 3 imported under a SKU typed for it, which no question to the review looks up.
@@ -1143,7 +1187,7 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const suggestions = yield* SuggestionStore
         const stocking = yield* upload({
           client,
-          table: tableOf("next-stocking.csv", [{ ...item, sku: "JJJ-0001", name: "Brass Hinge", unit_cost: "3" }])
+          table: tableOf([{ ...item, sku: "JJJ-0001", name: "Brass Hinge", unit_cost: "3" }], "next-stocking.csv")
         }).pipe(as("mem_marcus"))
         yield* client.imports
           .commit({
@@ -1157,9 +1201,12 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         // Row 2 compares the same under "unit_cost" and "List cost"; "Net cost" says otherwise.
         const view = yield* upload({
           client,
-          table: tableOf("next.csv", [
-            { ...item, sku: "JJJ-0001", name: "Brass Hinge XL", unit_cost: "3", "List cost": "3", "Net cost": "9.00" }
-          ])
+          table: tableOf(
+            [
+              { ...item, sku: "JJJ-0001", name: "Brass Hinge XL", unit_cost: "3", "List cost": "3", "Net cost": "9.00" }
+            ],
+            "next.csv"
+          )
         }).pipe(as("mem_marcus"))
         const params = { id: view.id }
         const match = (heading: (typeof headings)[number]) =>
@@ -1208,18 +1255,24 @@ layer(App)("a match and another person's write that fall into each other", (it) 
         const store = yield* ImportStore
         const stocking = yield* upload({
           client,
-          table: tableOf("again-stocking.csv", [
-            { ...item, sku: "KKK-0001", name: "Brass Hinge", unit_cost: "3" },
-            { ...item, sku: "KKK-0002", name: "Oak Crate", unit_cost: "4" }
-          ])
+          table: tableOf(
+            [
+              { ...item, sku: "KKK-0001", name: "Brass Hinge", unit_cost: "3" },
+              { ...item, sku: "KKK-0002", name: "Oak Crate", unit_cost: "4" }
+            ],
+            "again-stocking.csv"
+          )
         }).pipe(as("mem_marcus"))
         // Nothing is stocked under either SKU; stocked, "unit_cost" would compare otherwise than "List cost".
         const view = yield* upload({
           client,
-          table: tableOf("again.csv", [
-            { ...item, sku: "KKK-0001", name: "Brass Hinge", unit_cost: "9.00", "List cost": "3" },
-            { ...item, sku: "KKK-0002", name: "Oak Crate", unit_cost: "9.00", "List cost": "4" }
-          ])
+          table: tableOf(
+            [
+              { ...item, sku: "KKK-0001", name: "Brass Hinge", unit_cost: "9.00", "List cost": "3" },
+              { ...item, sku: "KKK-0002", name: "Oak Crate", unit_cost: "9.00", "List cost": "4" }
+            ],
+            "again.csv"
+          )
         }).pipe(as("mem_marcus"))
         const params = { id: view.id }
         yield* marcusSaves(store, view.id, { "row-2": { stored: "replace" }, "row-3": { stored: "replace" } })
@@ -1422,16 +1475,19 @@ layer(App)("a take-back of the import itself between a save's comparison of a ro
         })
       const stocking = yield* upload({
         client,
-        table: tableOf("sack-stock.csv", [{ ...item, sku: "CCC-0001", name: "Jute Sack", unit_cost: "5" }])
+        table: tableOf([{ ...item, sku: "CCC-0001", name: "Jute Sack", unit_cost: "5" }], "sack-stock.csv")
       }).pipe(as("mem_marcus"))
       yield* confirmed(stocking.id, stocking.revision).pipe(as("mem_marcus"))
       // The sack reads 5 under "unit_cost" and 7 under "Net cost"; the burlap sack is created by the confirm below.
       const view = yield* upload({
         client,
-        table: tableOf("sacks.csv", [
-          { ...item, sku: "CCC-0001", name: "Jute Sack", unit_cost: "5", "Net cost": "7" },
-          { ...item, sku: "DDD-0001", name: "Burlap Sack", unit_cost: "2" }
-        ])
+        table: tableOf(
+          [
+            { ...item, sku: "CCC-0001", name: "Jute Sack", unit_cost: "5", "Net cost": "7" },
+            { ...item, sku: "DDD-0001", name: "Burlap Sack", unit_cost: "2" }
+          ],
+          "sacks.csv"
+        )
       }).pipe(as("mem_marcus"))
       const params = { id: view.id }
       yield* confirmed(view.id, view.revision).pipe(as("mem_marcus"))
