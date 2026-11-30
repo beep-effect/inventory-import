@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
@@ -29,23 +30,43 @@ import { cost, digits } from "./support/cost.ts"
 import { stage } from "./support/files.ts"
 
 // Decisions are written here as the flags a draft stores, and read through `decisionFromFlags`.
-const reviewOf = (
-  table: StagedTable,
-  decisions: Readonly<Record<string, RowDecisionFlags.Encoded>>,
-  storedItems: ReadonlyArray<ItemFields>
-) => review({ ...noHistory, table, choices: [], decisions: R.map(decisions, decisionFromFlags), storedItems })
+const reviewOf: {
+  (
+    decisions: Readonly<Record<string, RowDecisionFlags.Encoded>>,
+    storedItems: ReadonlyArray<ItemFields>
+  ): (table: StagedTable) => Review
+  (
+    table: StagedTable,
+    decisions: Readonly<Record<string, RowDecisionFlags.Encoded>>,
+    storedItems: ReadonlyArray<ItemFields>
+  ): Review
+} = dual(
+  3,
+  (
+    table: StagedTable,
+    decisions: Readonly<Record<string, RowDecisionFlags.Encoded>>,
+    storedItems: ReadonlyArray<ItemFields>
+  ): Review => review({ ...noHistory, table, choices: [], decisions: R.map(decisions, decisionFromFlags), storedItems })
+)
 
-const rowOf = (result: Review, rowNumber: number) => {
+const rowOf: {
+  (rowNumber: number): (result: Review) => Review["rows"][number]
+  (result: Review, rowNumber: number): Review["rows"][number]
+} = dual(2, (result: Review, rowNumber: number): Review["rows"][number] => {
   const expectedSome1 = A.findFirst(result.rows, (row) => row.rowNumber === rowNumber)
   assertTrue(O.isSome(expectedSome1), "expected A.findFirst(result.rows, (row) => row.rowNumber === rowNumber)")
   return expectedSome1.value
-}
+})
 
-const numbers = (result: Review, outcome: string) =>
+const numbers: {
+  (outcome: string): (result: Review) => number[]
+  (result: Review, outcome: string): number[]
+} = dual(2, (result: Review, outcome: string): number[] =>
   A.map(
     A.filter(result.rows, (row) => row.outcome === outcome),
     (row) => row.rowNumber
   )
+)
 
 const cleanTable = stage(new File([clean], "items_clean.csv"))
 const messyTable = stage(new File([messy], "items_messy.csv"))

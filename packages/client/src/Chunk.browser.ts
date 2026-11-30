@@ -11,6 +11,8 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { pageRuntime } from "./PageRuntime.browser.ts"
+
 /**
  * A piece of the page's code could not be loaded: after a deploy, the page asks for a chunk that is no longer served.
  * `cause` is what the browser rejected with, kept whole with its stack for the log; it stays in the page.
@@ -48,5 +50,7 @@ export const loadChunk = <A>(load: ChunkLoad<A>): Effect.Effect<A, ChunkNotLoade
  * @example prefetchChunk(() => import("./ReviewStep.screen.tsx"))
  */
 export const prefetchChunk = <A>(load: ChunkLoad<A>): void => {
-  Effect.runFork(loadChunk(load).pipe(Effect.ignore({ log: "Debug", message: "A chunk fetched ahead did not load" })))
+  pageRuntime().runFork(
+    loadChunk(load).pipe(Effect.ignore({ log: "Debug", message: "A chunk fetched ahead did not load" }))
+  )
 }

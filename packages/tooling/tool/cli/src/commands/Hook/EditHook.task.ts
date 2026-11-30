@@ -47,6 +47,8 @@ import {
   dieSentence,
   reporting,
   reportingSentence,
+  runs,
+  runsSentence,
   squash,
   squashSentence,
   swallow,
@@ -101,7 +103,8 @@ const lawHooks: { readonly [hook in LawHook]: LawHookSpec } = {
       (file) => Effect.map(causeString([file]), render(causeStringSentence)),
       (file) => Effect.map(swallow([file]), render(swallowSentence)),
       (file) => Effect.map(reporting([file]), render(reportingSentence)),
-      (file) => Effect.map(die([file]), render(dieSentence))
+      (file) => Effect.map(die([file]), render(dieSentence)),
+      (file) => Effect.map(runs([file]), render(runsSentence))
     ]
   }
 }
