@@ -34,11 +34,12 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 
 import type { CatalogState } from "../Catalog.memory.ts"
 import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
-import { takeBackCounts } from "../Import/TakeBackHistory.rules.ts"
+import { takeBackCounts as sumTakeBackHistory } from "../Import/TakeBackHistory.rules.ts"
 import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
 import type { Confirmed } from "../Import/values/Confirmed.value.ts"
 import { FailedWrite } from "../Import/values/FailedWrite.value.ts"
 import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
+import { TakeBackCounts } from "../Import/values/TakeBackCounts.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import type { TookBack } from "../Import/values/TookBack.value.ts"
 import type { MemConfirm, MemItem, MemOutcome, MemReplaced } from "./memoryRows.ts"
@@ -62,6 +63,7 @@ export const memoryConfirms = ({
   | "failed"
   | "history"
   | "takeBackState"
+  | "takeBackCounts"
   | "outcomes"
   | "items"
 > => {
@@ -114,7 +116,7 @@ export const memoryConfirms = ({
                     batchId: row.id,
                     by: taken.byName,
                     at: taken.at,
-                    ...takeBackCounts(sameTakeBack(row))
+                    ...sumTakeBackHistory(sameTakeBack(row))
                   })
                 ]
               : []
@@ -127,40 +129,50 @@ export const memoryConfirms = ({
     })
   )
 
-  const takeBackStateIn: {
-    (importId: string): (organizationId: OrganizationId) => Effect.Effect<TakeBackState>
-    (organizationId: OrganizationId, importId: string): Effect.Effect<TakeBackState>
-  } = dual(
-    2,
-    Effect.fnUntraced(function* (organizationId: OrganizationId, importId: string): Effect.fn.Return<TakeBackState> {
-      const state = yield* Ref.get(ref)
-      const confirms = A.sort(
-        A.filter(
-          state.confirms,
-          (confirm) => confirm.organizationId === organizationId && confirm.importId === importId && inForce(confirm)
-        ),
-        byMoment
-      )
-      const live = (confirm: ConfirmId): boolean => A.some(confirms, (entry) => entry.id === confirm)
-      const mine = A.filter(
-        state.items,
-        (entry) => entry.organizationId === organizationId && entry.importId === importId
-      )
-      const copies = A.filter(
-        state.replaced,
-        (copy) => copy.organizationId === organizationId && copy.importId === importId
-      )
-      const itemOf = (copy: MemReplaced): O.Option<MemItem> =>
-        A.findFirst(state.items, (entry) => entry.organizationId === organizationId && entry.item.id === copy.itemId)
-      const changedOf = (kept: boolean): ReadonlyArray<MemItem> => {
-        const created = A.filter(mine, (entry) => entry.item.revision > 1 && live(entry.confirm) !== kept)
-        const replaced = A.getSomes(
-          A.map(
-            A.filter(copies, (copy) => live(copy.confirm) !== kept),
-            (copy) =>
-              O.filter(itemOf(copy), (entry) => (kept ? !copy.restored : entry.item.revision !== copy.revisionAfter))
-          )
+  const takeBackRows = (state: CatalogState, organizationId: OrganizationId, importId: string) => {
+    const confirms = A.sort(
+      A.filter(
+        state.confirms,
+        (confirm) => confirm.organizationId === organizationId && confirm.importId === importId && inForce(confirm)
+      ),
+      byMoment
+    )
+    const live = (confirm: ConfirmId): boolean => A.some(confirms, (entry) => entry.id === confirm)
+    const mine = A.filter(
+      state.items,
+      (entry) => entry.organizationId === organizationId && entry.importId === importId
+    )
+    const copies = A.filter(
+      state.replaced,
+      (copy) => copy.organizationId === organizationId && copy.importId === importId
+    )
+    const itemOf = (copy: MemReplaced): O.Option<MemItem> =>
+      A.findFirst(state.items, (entry) => entry.organizationId === organizationId && entry.item.id === copy.itemId)
+    const changedCreated = (kept: boolean) =>
+      A.filter(mine, (entry) => entry.item.revision > 1 && live(entry.confirm) !== kept)
+    const changedReplaced = (kept: boolean) =>
+      A.getSomes(
+        A.map(
+          A.filter(copies, (copy) => live(copy.confirm) !== kept),
+          (copy) =>
+            O.filter(itemOf(copy), (entry) => (kept ? !copy.restored : entry.item.revision !== copy.revisionAfter))
         )
+      )
+    return { confirms, live, mine, copies, itemOf, changedCreated, changedReplaced }
+  }
+
+  const takeBackState: ImportStoreShape["takeBackState"] = dual(
+    2,
+    Effect.fnUntraced(function* (importId: string, organizationId: OrganizationId): Effect.fn.Return<TakeBackState> {
+      const state = yield* Ref.get(ref)
+      const { confirms, live, mine, copies, itemOf, changedCreated, changedReplaced } = takeBackRows(
+        state,
+        organizationId,
+        importId
+      )
+      const changedOf = (kept: boolean): ReadonlyArray<MemItem> => {
+        const created = changedCreated(kept)
+        const replaced = changedReplaced(kept)
         const all = A.dedupeWith([...created, ...replaced], (a, b) => a.item.id === b.item.id)
         // An item with no recorded update sorts after every one that has one.
         const when = (entry: MemItem): O.Option<number> => O.map(entry.updatedAt, DateTime.toEpochMillis)
@@ -423,8 +435,13 @@ export const memoryConfirms = ({
   const history: ImportStoreShape["history"] = dual(2, (self: string, organizationId: OrganizationId) =>
     historyIn(organizationId, self)
   )
-  const takeBackState: ImportStoreShape["takeBackState"] = dual(2, (self: string, organizationId: OrganizationId) =>
-    takeBackStateIn(organizationId, self)
+  const takeBackCounts: ImportStoreShape["takeBackCounts"] = dual(
+    2,
+    Effect.fnUntraced(function* (importId: string, organizationId: OrganizationId): Effect.fn.Return<TakeBackCounts> {
+      const state = yield* Ref.get(ref)
+      const { changedCreated, changedReplaced } = takeBackRows(state, organizationId, importId)
+      return TakeBackCounts.make({ kept: changedCreated(false).length, keptReplaced: changedReplaced(false).length })
+    })
   )
   const outcomes: ImportStoreShape["outcomes"] = dual(2, (self: string, organizationId: OrganizationId) => {
     const perform: {
@@ -476,6 +493,7 @@ export const memoryConfirms = ({
     failed,
     history,
     takeBackState,
+    takeBackCounts,
     outcomes,
     items
   }

@@ -159,7 +159,7 @@ const root = {
   // inherits no place in any of them.
   ...R.fromEntries(
     A.map(
-      ["assertions", "dual", "fn-gen", "promises", "readonly", "scripts", "unsafe-asserts"],
+      ["assertions", "dual", "promises", "readonly", "scripts", "unsafe-asserts"],
       (ledger) => [`packages/tooling/tool/cli/ledgers/${ledger}.json`, "{}\n"] as const
     )
   )

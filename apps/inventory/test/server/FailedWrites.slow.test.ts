@@ -176,6 +176,7 @@ const Around = Layer.effect(
     const failed: ImportStoreShape["failed"] = inner.failed
     const history: ImportStoreShape["history"] = inner.history
     const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
+    const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
     const items: ImportStoreShape["items"] = inner.items
     const commit: ImportStoreShape["commit"] = (write) => Effect.andThen(begin("commit"), inner.commit(write))
@@ -208,6 +209,7 @@ const Around = Layer.effect(
       failed,
       history,
       takeBackState,
+      takeBackCounts,
       outcomes,
       items
     })

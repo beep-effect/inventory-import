@@ -38,6 +38,7 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
@@ -325,6 +326,34 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       )
       yield* server.TakeBackImport(takeBack)
       expect(control.commits.length).toBe(before + 2)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "resending a take-back under the same command id returns the first receipt and records one event",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ServerSendError | ViewError, Scope.Scope> {
+      const { member, server, control } = yield* stageForWrite()
+      yield* server.ConfirmImport(confirmInput)
+      yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId })
+
+      const takeBack = { importId, seen: 1, kept: 0, keptReplaced: 0 }
+      const options = { commandId: "take-back-first" }
+      const before = control.commits.length
+      const first = yield* server.TakeBackImport(takeBack, options)
+      const resent = yield* server.TakeBackImport(takeBack, options)
+      expect(resent).toEqual(first)
+      expect(first.commits).toHaveLength(1)
+      expect(control.commits.length).toBe(before + 1)
+
+      const history = yield* member.ImportStatus.list(importId, { atLeast: first.commits })
+      expect(
+        A.filter(
+          A.map(history.entries, (entry) => entry.event),
+          S.is(ImportTakenBack.Event)
+        )
+      ).toEqual([
+        ImportTakenBack.Event.make({ change: 2, removed: 0, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
+      ])
     }, Effect.scoped)
   )
 
