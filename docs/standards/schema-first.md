@@ -346,12 +346,13 @@ Amended 2026-11-29 by my shape rules (goals/shape-rules, R4 to R6):
 - **A written-out `Encoded` cannot drift.** Each package whose schemas write it out holds a generated
   `test/Encoded.types.test.ts` that compares each with the schema's own (`expectTypeOf<X.Encoded>().toEqualTypeOf<typeof X.Encoded>()`,
   the one other place `typeof X.Encoded` is written), so a field changed on one side fails the package's type-check.
-  `bun run beep laws encoded --write` writes it; never edit it by hand.
+  Git ignores it: turbo's `//#encoded:write` (`bun run beep laws encoded --write`) writes it before every type-check
+  and test, so it is never edited by hand and never committed (goals/merge-conflicts, step 3).
 
 Check: `rg -n 'S\.Opaque<\w+>\(\)|S\.Class<\w+>\(' <package>/src` finds none without the brand.
 `bun run beep laws opaque-structs` (`opaque-structs:check`) refuses a named struct schema.
 `bun run beep laws schema-types` (`schema-types:check`) refuses an exported schema without its `export type` line or a
 written-out `Encoded`, an exported `S.Opaque`, `S.Class`, `S.TaggedClass` or `S.TaggedError` class without its
-`Encoded` interface, and every `typeof X.Type` or `typeof X.Encoded` but those two places. `bun run beep laws encoded`
-(`encoded:check`) refuses a drift test that is missing, stale or no longer needed. A library's own blocks
+`Encoded` interface, and every `typeof X.Type` or `typeof X.Encoded` but those two places. A written-out `Encoded`
+that drifts fails its package's type-check (`bun run check`), on the drift test written before it. A library's own blocks
 (`Domain.Command`, `Model.Class`) are not read. Each listed law's ledger only falls (`docs/laws.md`).

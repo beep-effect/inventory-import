@@ -44,7 +44,6 @@
   "apps/inventory/test/web/traceContext.test.ts": 1,
   "apps/inventory/test/web/workspace.test.ts": 3,
   "apps/model/test/Models.test.ts": 1,
-  "packages/access/contract/test/AccessContract.test.ts": 3,
   "packages/access/domain/test/Memory.property.test.ts": 2,
   "packages/access/domain/test/People.test.ts": 2,
   "packages/access/domain/test/Session.test.ts": 4,

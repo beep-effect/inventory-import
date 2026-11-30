@@ -174,8 +174,9 @@ push. With only root files or docs changed it runs root laws only; a change to `
 If `origin/main` is missing, run `git fetch origin main` first. Both commands use the same runner and failure summary.
 
 On a pull request, each job on CI asks `bun run beep check profile <job> <base>` after its install and skips its own
-work when the answer ends `run=false`: the change is documents only, or reaches nothing the job runs. `rest` always
-runs; on documents only it runs the root laws alone (`bun run beep check laws`). The job still ends green, so the
+work when the answer ends `run=false`: the change is documents only, or reaches nothing the job runs. `laws` asks
+nothing and always runs the root laws (`bun run beep check laws`); on documents only `rest` runs no package task
+(`bun run beep check packages`). Each job still ends green, so the
 two required checks are as before. A push asks nothing: main and a release branch run everything. The always-run
 list (the install's files, a workflow, the check commands' own rules) and the documents table are written once, in
 `packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts`, and `check changed`, `check affects` and
