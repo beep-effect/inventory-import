@@ -1,0 +1,179 @@
+/**
+ * The one answer to "which files are UI" and "which are vendored", for every law that reads the UI grammar
+ * (goals/ui-grammar, step 6). The one thing a reader must not break: a law asks here, and never writes a folder of
+ * its own, so a new slice's web package is UI the day its `package.json` says so, and the vendored folders are
+ * named once.
+ *
+ * - UI: a workspace whose layer (`layerOf`, from its folder and the `beep` block of its `package.json`) is a slice's
+ *   `web`, the `client` or the `review` kit, or whose family is `ui-system` (the kit and the form package: their
+ *   layer, `library`, is also modeling's, so the family tells them apart); and an app's `src/web/`, never its
+ *   `src/server`, `src/api` or `src/build`, where the app has one. A package's whole folder is UI, its tests included;
+ *   a law that reads only `src/` or leaves tests out says so itself.
+ * - Vendored: the kit's `src/components/` and `src/hooks/`, from the shadcn registry. The six house-written files
+ *   inside them stay there and are exempt by path with the rest (explorations/ideal-architecture/decisions/
+ *   2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay.md), so the list is the two folders whole.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import type { RepoError } from "../../../Cli.errors.ts"
+import { Repo } from "../../../Repo.service.ts"
+import { Layer, layerOf } from "../Kinds.schema.ts"
+
+const $I = $RepoCliId.create("commands/Laws/internal/uiPackages")
+
+/** The kit's folder, from the root. */
+export const kitFolder = "packages/foundation/ui-system/ui"
+
+/** The kit's vendored folders, from the kit's folder: the registry's components and hooks. */
+export const kitVendored: ReadonlyArray<string> = ["src/components", "src/hooks"]
+
+/**
+ * The kit's vendored folders, from the root, each with its closing slash: what every law that leaves them out reads.
+ *
+ * @example vendoredFolders // ["packages/foundation/ui-system/ui/src/components/", "packages/foundation/ui-system/ui/src/hooks/"]
+ */
+export const vendoredFolders: ReadonlyArray<string> = A.map(kitVendored, (folder) => `${kitFolder}/${folder}/`)
+
+/**
+ * The vendored folders as git pathspecs that leave them out of a listing.
+ *
+ * @example vendoredPathspecs // [":!packages/foundation/ui-system/ui/src/components", ":!packages/foundation/ui-system/ui/src/hooks"]
+ */
+export const vendoredPathspecs: ReadonlyArray<string> = A.map(kitVendored, (folder) => `:!${kitFolder}/${folder}`)
+
+/**
+ * Whether a file, from the root, is in the kit's vendored folders.
+ *
+ * @example isVendoredUi("packages/foundation/ui-system/ui/src/components/button.tsx") // true
+ */
+export const isVendoredUi = (file: string): boolean => A.some(vendoredFolders, (folder) => Str.startsWith(folder)(file))
+
+/**
+ * The folders of screen code the fast-refresh ban reads, from the root: the app's `src/web/` and the four packages the
+ * build names as having screens (`screenPackages` in `apps/inventory/vite.config.ts`), each under `src/`. It is the
+ * build's list, not every UI package: the client and the form package hold no screen.
+ */
+export const screenFolders: ReadonlyArray<string> = [
+  "apps/inventory/src/web/",
+  "packages/foundation/ui-system/ui/src/",
+  "packages/review/src/",
+  "packages/access/web/src/",
+  "packages/catalog/web/src/"
+]
+
+/** What the fast-refresh ban does not read inside `screenFolders`: the vendored folders, whose exports their registry sets. */
+export const fastRefreshLeftOut: ReadonlyArray<string> = vendoredFolders
+
+/** The layers whose package is UI whatever its family. */
+const uiLayers: ReadonlyArray<Layer> = ["web", "client", "review"]
+
+/** The family whose packages are UI whatever their layer. */
+const uiFamily = "ui-system"
+
+/** Where an app keeps its screens, from the app's folder. */
+const appWeb = "src/web/"
+
+/**
+ * A UI package: the workspace, its layer, and the folder its UI files are in.
+ *
+ * @category schemas
+ */
+export class UiPackage extends S.Opaque<UiPackage, { readonly brand: unique symbol }>()(
+  S.Struct({
+    dir: S.String.pipe(S.annotateKey({ description: "The workspace's folder, from the root, with its closing slash" })),
+    layer: Layer.pipe(S.annotateKey({ description: "Its layer, as the registry of kinds gives it" })),
+    folder: S.String.pipe(
+      S.annotateKey({
+        description:
+          "Where its UI files are, from the root, with its closing slash: a package's folder, an app's src/web/"
+      })
+    )
+  }).pipe($I.annoteSchema("UiPackage", { description: "A workspace whose files are UI, and where they are" }))
+) {}
+
+/** The encoded value of `UiPackage`, written out. */
+export declare namespace UiPackage {
+  export interface Encoded {
+    readonly dir: string
+    readonly layer: Layer.Encoded
+    readonly folder: string
+  }
+}
+
+/**
+ * The UI package a workspace is, if it is one, from its folder (from the root) and its `beep` block. An app is given
+ * its `src/web/` whether or not it has one; `uiPackages` keeps it only where it does.
+ *
+ * @example uiPackageOf({ dir: "packages/catalog/web", family: O.some("context"), layer: O.some("web") }) // O.some(folder "packages/catalog/web/")
+ */
+export const uiPackageOf = (workspace: {
+  readonly dir: string
+  readonly family: O.Option<string>
+  readonly layer: O.Option<string>
+}): O.Option<UiPackage> => {
+  const dir = Str.endsWith("/")(workspace.dir) ? workspace.dir : `${workspace.dir}/`
+  return O.flatMap(layerOf(workspace), (layer) =>
+    layer === "app"
+      ? O.some(UiPackage.make({ dir, layer, folder: `${dir}${appWeb}` }))
+      : A.contains(uiLayers, layer) || O.contains(workspace.family, uiFamily)
+        ? O.some(UiPackage.make({ dir, layer, folder: dir }))
+        : O.none()
+  )
+}
+
+const byFolder: Order.Order<UiPackage> = Order.mapInput(Order.String, (ui: UiPackage) => ui.folder)
+
+/**
+ * Every UI package of the repository, in the order of their folders, read from what the workspaces declare. An app
+ * with no `src/web/` holds no UI and is left out.
+ *
+ * @category rules
+ */
+export const uiPackages = Effect.fn("uiPackages.uiPackages")(function* (): Effect.fn.Return<
+  ReadonlyArray<UiPackage>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const workspaces = yield* repo.workspaces
+  const found = A.getSomes(
+    A.map(workspaces, (workspace) =>
+      uiPackageOf({
+        dir: repo.relative(workspace.dir, repo.root),
+        family: O.flatMap(workspace.manifest.beep, (block) => block.family),
+        layer: O.flatMap(workspace.manifest.beep, (block) => block.layer)
+      })
+    )
+  )
+  const kept = yield* Effect.filter(
+    found,
+    (ui) => (ui.layer === "app" ? repo.exists(repo.join(repo.root, ui.folder)) : Effect.succeed(true)),
+    { concurrency: 1 }
+  )
+  return A.sort(kept, byFolder)
+})
+
+/**
+ * Whether a file, from the root, is UI: inside a UI package's folder and outside the vendored folders.
+ *
+ * @example isUiFile("packages/catalog/web/src/Notices/Notices.rules.ts", packages) // true
+ */
+export const isUiFile: {
+  (packages: ReadonlyArray<UiPackage>): (file: string) => boolean
+  (file: string, packages: ReadonlyArray<UiPackage>): boolean
+} = dual(
+  2,
+  (file: string, packages: ReadonlyArray<UiPackage>): boolean =>
+    A.some(packages, (ui) => Str.startsWith(ui.folder)(file)) && !isVendoredUi(file)
+)

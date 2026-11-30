@@ -35,6 +35,7 @@ import { err, out } from "../../Report.schema.ts"
 import { silencings } from "./internal/directives.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
+import { fastRefreshLeftOut, screenFolders } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/FastRefresh.rules")
 
@@ -43,21 +44,6 @@ export const fastRefreshProfile = ".oxlintrc.fast-refresh.jsonc"
 
 /** The ledger's file, from the root. */
 export const fastRefreshLedger = ledgerShard("fast-refresh")
-
-/** The folders of screen code that are read, from the root. */
-export const screenFolders: ReadonlyArray<string> = [
-  "apps/inventory/src/web/",
-  "packages/foundation/ui-system/ui/src/",
-  "packages/review/src/",
-  "packages/access/web/src/",
-  "packages/catalog/web/src/"
-]
-
-/** What is not read inside them: the registry's components and hooks, whose exports their registry sets. */
-export const fastRefreshLeftOut: ReadonlyArray<string> = [
-  "packages/foundation/ui-system/ui/src/components/",
-  "packages/foundation/ui-system/ui/src/hooks/"
-]
 
 const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 

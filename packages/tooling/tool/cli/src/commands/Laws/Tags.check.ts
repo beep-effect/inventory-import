@@ -58,6 +58,7 @@ import { err, out } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
 import { readTags } from "./internal/tagsCode.ts"
+import { vendoredPathspecs } from "./internal/uiPackages.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Tags.rules")
 
@@ -88,12 +89,7 @@ const ownCode = A.appendAll(
     ],
     (pattern) => `:(glob)${pattern}`
   ),
-  [
-    ":!packages/foundation/ui-system/ui/src/components",
-    ":!packages/foundation/ui-system/ui/src/hooks",
-    ":!.agents",
-    `:!${scratchpadFolder}`
-  ]
+  [...vendoredPathspecs, ":!.agents", `:!${scratchpadFolder}`]
 )
 
 /**

@@ -18,7 +18,9 @@ an error and suggestions fail the exit code too. Everything new starts on it wit
 exception exists, and nothing else may:
 
 - **Stage D, the vendored components and hooks** (`packages/foundation/ui-system/ui/src/components`, `packages/foundation/ui-system/ui/src/hooks`): every rule
-  off, permanently.
+  off, permanently. The laws name these two folders once, as `vendoredFolders` in
+  `packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts`, which also says which packages are UI; the
+  components a `.tsx` file declares are found by `Laws/internal/uiComponentsCode.ts`.
 
 Stage C, the screens' own code with `preferEffectArray`, `preferEffectString`, `preferEffectRecord` and
 `missingPipeableSignature` off and counted against ceilings, ended on 2026-11-29 (Benjamin, "native array and string
