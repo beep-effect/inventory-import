@@ -84,8 +84,9 @@ const leaks = (body: string): boolean =>
 layer(
   TestFetch.layer(inMemoryApp({ docs: false, http: noNetwork, settings: testSettings, member: dana, ai: DyingModel }))
 )("a handler that dies", (it) => {
-  it.effect("answers 500 with the security headers, and the body holds no stack, path or defect text", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "answers 500 with the security headers, and the body holds no stack, path or defect text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const answer = yield* send({
         method: "POST",
         path: "/api/v1/system/ai-check",
@@ -115,8 +116,9 @@ layer(
     keepingLog
   )
 )("an app whose layer did not build", (it) => {
-  it.effect("answers 500 with the security headers and no body, and writes the whole cause as one line", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "answers 500 with the security headers and no body, and writes the whole cause as one line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const answer = yield* send({
         method: "GET",
         path: "/api/v1/system/status",

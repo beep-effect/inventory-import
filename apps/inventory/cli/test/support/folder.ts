@@ -14,6 +14,9 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import type * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
+import type * as Stdio from "effect/Stdio"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { App } from "../../src/App.service.ts"
@@ -66,15 +69,21 @@ export const printed = Effect.gen(function* () {
  * Runs `command` with the App service on a temporary folder that holds `tree`, and gives back what it printed and how
  * it ended.
  */
-export const inFolder = <A, E>(input: {
-  readonly tree: Tree
-  readonly command: Effect.Effect<A, E, App | FileSystem.FileSystem>
-}): Effect.Effect<Ran<A, E>, never, never> =>
-  Effect.gen(function* () {
+export const inFolder = Effect.fnUntraced(
+  function* <A, E>(input: {
+    readonly tree: Tree
+    readonly command: Effect.Effect<A, E, App | FileSystem.FileSystem>
+  }): Effect.fn.Return<
+    Ran<A, E>,
+    never,
+    ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path | Scope.Scope | Stdio.Stdio
+  > {
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-cli-" }).pipe(Effect.orDie)
     yield* planted({ root, tree: input.tree })
     const result = yield* Effect.result(input.command.pipe(built(App.inFolder(root))))
     const { out, err } = yield* printed
     return { out, err, result }
-  }).pipe(built(Layer.merge(NodeServices.layer, TestConsole.layer)))
+  },
+  built(Layer.merge(NodeServices.layer, TestConsole.layer))
+)
