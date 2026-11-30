@@ -14,6 +14,7 @@ import { render } from "../src/Report.schema.ts"
 import {
   dualGeneratorsSpec,
   dualPlainSpec,
+  fnGenSpec,
   fnReturnSentence,
   fnReturnSpec,
   fnReturns,
@@ -26,6 +27,7 @@ import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/inte
 import {
   generatorsNotDual,
   generatorsUntyped,
+  generatorsWrapped,
   namedStructs,
   plainHelpersNotDual,
   schemaTypesBroken,
@@ -146,6 +148,22 @@ export const notGenerator = Effect.fn("plain")(() => Effect.succeed(1))
 `
     expect(lines(source, generatorsUntyped)).toEqual([3, 4])
   })
+
+  it("refuses a function that returns Effect.gen, chained or not, and passes Effect.fn, a value and a generator", () => {
+    const source = `import * as Effect from "effect/Effect"
+const attempt = (tries: number): Effect.Effect<number> => Effect.gen(function* () { return tries }).pipe(Effect.orDie)
+export function named(x: number) { return Effect.gen(function* () { return x }) }
+it.effect("a test", () => Effect.gen(function* () {}))
+Effect.forEach([1], (n) => {
+  return Effect.gen(function* () { return n })
+})
+export const typed = Effect.fn("typed")(function* (x: number): Effect.fn.Return<number> { return x })
+export const value = Effect.gen(function* () { return 1 })
+export const mapped = (x: number) => Effect.map(Effect.gen(function* () { return x }), (n) => n)
+export const inner = (x: number) => Effect.succeed(() => Effect.gen(function* () { return x }))
+`
+    expect(lines(source, generatorsWrapped)).toEqual([2, 3, 4, 5, 11])
+  })
 })
 
 describe("laws dual, named generators (R3)", () => {
@@ -242,11 +260,13 @@ export const Nested = S.Array(S.Struct({ a: S.String }))
 
 /** The widened dual law's ledger, from the root. */
 const dualLedger = O.getOrElse(dualPlainSpec.ledger, () => "")
+/** The wrapped generators' ledger, from the root: empty in these trees. */
+const fnGenLedger = O.getOrElse(fnGenSpec.ledger, () => "")
 
 describe("the shape-rules laws over a repository", () => {
-  it("keeps one ledger, the widened dual law's: the sweep emptied and deleted the others (goals/shape-rules, step 7)", () => {
+  it("keeps two ledgers, the widened dual law's and the wrapped generators': the sweep emptied and deleted the others (goals/shape-rules, step 7)", () => {
     const shapeSpecs = [serviceShapeSpec, fnReturnSpec, dualGeneratorsSpec, schemaTypesSpec, opaqueStructsSpec]
-    expect(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger))).toEqual([dualPlainSpec])
+    expect(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger))).toEqual([fnGenSpec, dualPlainSpec])
     expect(A.every(shapeSpecs, (spec) => A.contains(sweptSpecs, spec))).toBe(true)
   })
 
@@ -267,7 +287,7 @@ describe("the shape-rules laws over a repository", () => {
     })
   )
 
-  it.effect("names every place under a path, and lowers the one ledger left to what the tree holds", () =>
+  it.effect("names every place under a path, and lowers the ledgers left to what the tree holds", () =>
     Effect.gen(function* () {
       const generators =
         'import * as Effect from "effect/Effect"\nexport const f = Effect.fn("f")(function* () { return 1 })\n'
@@ -276,7 +296,8 @@ describe("the shape-rules laws over a repository", () => {
           "packages/x/src/a.ts": generators,
           "packages/x/src/b.ts": generators,
           "packages/x/src/c.ts": "export const add = (a: number, b: number): number => a + b\n",
-          [dualLedger]: '{\n  "packages/x/src/c.ts": 2\n}\n'
+          [dualLedger]: '{\n  "packages/x/src/c.ts": 2\n}\n',
+          [fnGenLedger]: "{}\n"
         },
         Effect.gen(function* () {
           yield* onMain()
@@ -293,7 +314,7 @@ describe("the shape-rules laws over a repository", () => {
       expect(said.placed).toContain("out: packages/x/src/c.ts:1  dual:check")
       expect(said.lowered).toEqual([
         `out: lowered ${dualLedger}  packages/x/src/c.ts  2 -> 1`,
-        "out: 1 files lowered in 1 ledgers"
+        "out: 1 files lowered in 2 ledgers"
       ])
     })
   )
@@ -306,7 +327,8 @@ describe("the shape-rules laws over a repository", () => {
         {
           "packages/x/src/a.ts": source(2),
           "packages/x/src/b.ts": "export const b = 1\n",
-          [dualLedger]: '{\n  "packages/x/src/c.ts": 1\n}\n'
+          [dualLedger]: '{\n  "packages/x/src/c.ts": 1\n}\n',
+          [fnGenLedger]: "{}\n"
         },
         Effect.gen(function* () {
           const found = yield* sweepFiles(["packages/x/src/a.ts", "packages/x/src/b.ts"])
