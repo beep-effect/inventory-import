@@ -15,6 +15,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -77,78 +78,108 @@ const headings = [
 type Heading = (typeof headings)[number]
 type Line = Partial<Record<Heading, string>>
 const column = (heading: Heading): number => O.getOrThrow(A.findFirstIndex(headings, (one) => one === heading))
-const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable =>
-  stagedTableOf({ fileName, headings, lines })
+const tableOf: {
+  (fileName: string): (lines: ReadonlyArray<Line>) => StagedTable
+  (lines: ReadonlyArray<Line>, fileName: string): StagedTable
+} = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable => stagedTableOf({ fileName, headings, lines }))
 
 const item = { category: "packaging", uom: "EA", quantity_on_hand: "10" }
 /** What the organization already has: two items, confirmed from a first file. */
-const stocked = tableOf("stocked.csv", [
-  { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
-  { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
-])
+const stocked = tableOf(
+  [
+    { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
+    { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
+  ],
+  "stocked.csv"
+)
 /**
  * Row 2's cost differs from the stored item's in every cost column; row 3's cost reads the stored 3 only in "List
  * cost". Rows 4 and 5 share a SKU, but not an alternative code. Row 6 has a unit a rule fixes, and "kg" in "Pack unit".
  */
-const reviewed = tableOf("reviewed.csv", [
-  {
-    ...item,
-    sku: "AAA-0001",
-    name: "Oak Crate",
-    unit_cost: "99.00",
-    "List cost": "99.00",
-    "Net cost": "99.00",
-    "Alt code": "ZZZ-0001"
-  },
-  {
-    ...item,
-    sku: "AAA-0002",
-    name: "Steel Bolt",
-    unit_cost: "9.00",
-    "List cost": "3",
-    "Net cost": "9.00",
-    "Alt code": "ZZZ-0002"
-  },
-  { ...item, sku: "BBB-0001", name: "Twin A", unit_cost: "1", "Alt code": "YYY-0001" },
-  { ...item, sku: "BBB-0001", name: "Twin B", unit_cost: "2", "Alt code": "YYY-0002" },
-  {
-    ...item,
-    sku: "CCC-0001",
-    name: "Hemp Rope",
-    uom: "each",
-    unit_cost: "4",
-    "Alt code": "XXX-0001",
-    "Pack unit": "kg"
-  }
-])
+const reviewed = tableOf(
+  [
+    {
+      ...item,
+      sku: "AAA-0001",
+      name: "Oak Crate",
+      unit_cost: "99.00",
+      "List cost": "99.00",
+      "Net cost": "99.00",
+      "Alt code": "ZZZ-0001"
+    },
+    {
+      ...item,
+      sku: "AAA-0002",
+      name: "Steel Bolt",
+      unit_cost: "9.00",
+      "List cost": "3",
+      "Net cost": "9.00",
+      "Alt code": "ZZZ-0002"
+    },
+    { ...item, sku: "BBB-0001", name: "Twin A", unit_cost: "1", "Alt code": "YYY-0001" },
+    { ...item, sku: "BBB-0001", name: "Twin B", unit_cost: "2", "Alt code": "YYY-0002" },
+    {
+      ...item,
+      sku: "CCC-0001",
+      name: "Hemp Rope",
+      uom: "each",
+      unit_cost: "4",
+      "Alt code": "XXX-0001",
+      "Pack unit": "kg"
+    }
+  ],
+  "reviewed.csv"
+)
 
 /** A pick by hand of a heading's column for a field, or of none. */
-const pick = (field: Field, heading: O.Option<Heading>): MappingChoice =>
+const pick: {
+  (heading: O.Option<Heading>): (field: Field) => MappingChoice
+  (field: Field, heading: O.Option<Heading>): MappingChoice
+} = dual(2, (field: Field, heading: O.Option<Heading>): MappingChoice =>
   MappingChoice.make({
     field,
     column: O.map(heading, column),
     by: "person",
     at: 0
   })
-const to = (field: Field, heading: Heading): MappingChoice => pick(field, O.some(heading))
+)
+const to: {
+  (heading: Heading): (field: Field) => MappingChoice
+  (field: Field, heading: Heading): MappingChoice
+} = dual(2, (field: Field, heading: Heading): MappingChoice => pick(field, O.some(heading)))
 
 /** What fills each field under these picks of `table`, as a screen writes it into a match. */
-const columnsUnder = (table: StagedTable, choices: ReadonlyArray<MappingChoice>) =>
+const columnsUnder: {
+  (choices: ReadonlyArray<MappingChoice>): (table: StagedTable) => FieldColumns
+  (table: StagedTable, choices: ReadonlyArray<MappingChoice>): FieldColumns
+} = dual(2, (table: StagedTable, choices: ReadonlyArray<MappingChoice>): FieldColumns =>
   fieldColumnsOf(matchColumns({ table, choices }))
+)
 
 /** The import's matchings: the staging's (matching 0), then one for each list of picks, the change 10 times the match. */
-const matchings = (table: StagedTable, ...matches: ReadonlyArray<ReadonlyArray<MappingChoice>>): ColumnsAt =>
+const matchings: {
+  (matches: ReadonlyArray<ReadonlyArray<MappingChoice>>): (table: StagedTable) => ColumnsAt
+  (table: StagedTable, matches: ReadonlyArray<ReadonlyArray<MappingChoice>>): ColumnsAt
+} = dual(2, (table: StagedTable, matches: ReadonlyArray<ReadonlyArray<MappingChoice>>): ColumnsAt =>
   A.map([[], ...matches], (choices, matching) =>
     MatchingColumns.make({ matching, change: matching * 10, columns: columnsUnder(table, choices) })
   )
+)
 
-const own = (madeOn: number, flags: RowDecisionFlags.Encoded): OwnMade => ({
+const own: {
+  (flags: RowDecisionFlags.Encoded): (madeOn: number) => OwnMade
+  (madeOn: number, flags: RowDecisionFlags.Encoded): OwnMade
+} = dual(2, (madeOn: number, flags: RowDecisionFlags.Encoded): OwnMade => ({
   change: madeOn * 10 + 1,
   madeOn,
   decision: decisionFromFlags(flags)
-})
-const ownRows = (madeOn: number, set: Readonly<Record<string, RowDecisionFlags.Encoded>>) =>
+}))
+const ownRows: {
+  (madeOn: number): (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => Record<string, OwnMade>
+  (set: Readonly<Record<string, RowDecisionFlags.Encoded>>, madeOn: number): Record<string, OwnMade>
+} = dual(2, (set: Readonly<Record<string, RowDecisionFlags.Encoded>>, madeOn: number): Record<string, OwnMade> =>
   R.map(set, (flags) => own(madeOn, flags))
+)
 
 const group = (input: {
   readonly change: number
@@ -158,7 +189,12 @@ const group = (input: {
 }): GroupMade => ({ undoneAt: 0, ...input })
 
 const acceptOf = (column: Field) => Patch.cases.accept.make({ kind: "accept", column, lift: false })
-const editOf = (column: Field, value: string) => Patch.cases.edit.make({ kind: "edit", column, value })
+const editOf: {
+  (value: string): (column: Field) => Extract<Patch, { readonly kind: "edit" }>
+  (column: Field, value: string): Extract<Patch, { readonly kind: "edit" }>
+} = dual(2, (column: Field, value: string): Extract<Patch, { readonly kind: "edit" }> =>
+  Patch.cases.edit.make({ kind: "edit", column, value })
+)
 const storedOf = (choice: "keep" | "replace") => Patch.cases.stored.make({ kind: "stored", choice })
 const keep = Patch.cases.keep.make({ kind: "keep" })
 
@@ -218,17 +254,17 @@ const storedFor = Effect.fn("storedFor")(function* (
 
 describe("one part of each kind, made on matching 1, and a match at matching 2", () => {
   // Unit cost matched again at 2; the SKU too, for the kinds that rest on it.
-  const cost = matchings(reviewed, [to("uom", "Pack unit")], [to("uom", "Pack unit"), to("unitCost", "Net cost")])
-  const sku = matchings(reviewed, [to("uom", "Pack unit")], [to("uom", "Pack unit"), to("sku", "Alt code")])
+  const cost = matchings(reviewed, [[to("uom", "Pack unit")], [to("uom", "Pack unit"), to("unitCost", "Net cost")]])
+  const sku = matchings(reviewed, [[to("uom", "Pack unit")], [to("uom", "Pack unit"), to("sku", "Alt code")]])
 
   it("an accept: out of force and named when its field moved, in force when it did not", () => {
-    const found = read({ columnsAt: cost, own: ownRows(1, { "row-2": { accepted: ["unitCost", "uom"] } }) })
+    const found = read({ columnsAt: cost, own: ownRows({ "row-2": { accepted: ["unitCost", "uom"] } }, 1) })
     expect(named(found)).toEqual([["row-2", "unitCost", "accept", 2, none]])
     expect(found.reads).toEqual({ "row-2": decisionFromFlags({ accepted: ["uom"] }) })
   })
 
   it("an undone fix: out of force and named when its field moved, in force when it did not", () => {
-    const found = read({ columnsAt: cost, own: ownRows(1, { "row-6": { reverted: ["unitCost", "name"] } }) })
+    const found = read({ columnsAt: cost, own: ownRows({ "row-6": { reverted: ["unitCost", "name"] } }, 1) })
     expect(named(found)).toEqual([["row-6", "unitCost", "undo", 2, none]])
     expect(found.reads).toEqual({ "row-6": decisionFromFlags({ reverted: ["name"] }) })
   })
@@ -236,7 +272,7 @@ describe("one part of each kind, made on matching 1, and a match at matching 2",
   it("a Replace and a Keep-stored: out of force when the SKU moved, the rest of the decision in force", () => {
     const found = read({
       columnsAt: sku,
-      own: ownRows(1, { "row-2": { stored: "replace", accepted: ["name"] }, "row-3": { stored: "keep" } })
+      own: ownRows({ "row-2": { stored: "replace", accepted: ["name"] }, "row-3": { stored: "keep" } }, 1)
     })
     expect(named(found)).toEqual([
       ["row-2", "sku", "stored", 2, none],
@@ -248,7 +284,7 @@ describe("one part of each kind, made on matching 1, and a match at matching 2",
   it("a keep of one of two: out of force when the SKU moved; the row is open again, or left out still", () => {
     const found = read({
       columnsAt: sku,
-      own: ownRows(1, { "row-4": { kept: true }, "row-5": { out: true, kept: true } })
+      own: ownRows({ "row-4": { kept: true }, "row-5": { out: true, kept: true } }, 1)
     })
     expect(named(found)).toEqual([
       ["row-4", "sku", "twin", 2, none],
@@ -283,7 +319,7 @@ describe("one part of each kind, made on matching 1, and a match at matching 2",
   it("nothing made on the matching that has the match, or a later one, is taken back", () => {
     const found = read({
       columnsAt: sku,
-      own: ownRows(2, { "row-2": { stored: "replace", accepted: ["sku"] }, "row-4": { kept: true } }),
+      own: ownRows({ "row-2": { stored: "replace", accepted: ["sku"] }, "row-4": { kept: true } }, 2),
       groups: [group({ change: 25, madeOn: 2, parts: [{ patch: keep, rows: ["row-5"] }] })]
     })
     expect(found.takenBack).toEqual([])
@@ -291,7 +327,7 @@ describe("one part of each kind, made on matching 1, and a match at matching 2",
 })
 
 describe("a group in force when a match lands", () => {
-  const sku = matchings(reviewed, [to("sku", "Alt code")])
+  const sku = matchings(reviewed, [[to("sku", "Alt code")]])
 
   it("its Replace, Keep-stored and keep are taken back from each of its rows when the SKU moved; its edit stands", () => {
     const found = read({
@@ -339,8 +375,8 @@ describe("a group in force when a match lands", () => {
 
   it("over a row's own decision, both are judged, each part named as whose it was", () => {
     const found = read({
-      columnsAt: matchings(reviewed, [to("uom", "Pack unit")]),
-      own: ownRows(0, { "row-6": { reverted: ["uom"] } }),
+      columnsAt: matchings(reviewed, [[to("uom", "Pack unit")]]),
+      own: ownRows({ "row-6": { reverted: ["uom"] } }, 0),
       groups: [group({ change: 3, madeOn: 0, parts: [{ patch: acceptOf("uom"), rows: ["row-6"] }] })]
     })
     expect(named(found)).toEqual([
@@ -353,14 +389,17 @@ describe("a group in force when a match lands", () => {
 
 describe("accepts made before their field's column was matched again", () => {
   // The unit matched at 1, the cost at 2.
-  const columnsAt = matchings(reviewed, [to("uom", "Pack unit")], [to("uom", "Pack unit"), to("unitCost", "Net cost")])
+  const columnsAt = matchings(reviewed, [
+    [to("uom", "Pack unit")],
+    [to("uom", "Pack unit"), to("unitCost", "Net cost")]
+  ])
   const set = {
     "row-55": { accepted: ["unitCost", "uom"], edits: { name: "Steel Tube 1in" } },
     "row-18": { reverted: ["name"] }
   }
 
   it("are taken out and named; the rest of the decision, and every other row, is in force", () => {
-    const found = read({ columnsAt, own: ownRows(1, set) })
+    const found = read({ columnsAt, own: ownRows(set, 1) })
     expect(named(found)).toEqual([["row-55", "unitCost", "accept", 2, none]])
     expect(found.reads).toEqual({
       "row-55": decisionFromFlags({ accepted: ["uom"], edits: { name: "Steel Tube 1in" } }),
@@ -369,11 +408,11 @@ describe("accepts made before their field's column was matched again", () => {
   })
 
   it("are in force when the row was decided on the matching that has the match, or a later one", () => {
-    expect(read({ columnsAt, own: ownRows(2, set) }).takenBack).toEqual([])
+    expect(read({ columnsAt, own: ownRows(set, 2) }).takenBack).toEqual([])
   })
 
   it("names every accept of every field matched since, on a row decided before any match", () => {
-    expect(named(read({ columnsAt, own: ownRows(0, set) }))).toEqual([
+    expect(named(read({ columnsAt, own: ownRows(set, 0) }))).toEqual([
       ["row-55", "uom", "accept", 1, none],
       ["row-55", "unitCost", "accept", 2, none]
     ])
@@ -383,8 +422,8 @@ describe("accepts made before their field's column was matched again", () => {
     const found = read({
       columnsAt,
       own: {
-        ...ownRows(2, { "row-55": { accepted: ["unitCost"] } }),
-        ...ownRows(1, { "row-9": { accepted: ["unitCost"] } })
+        ...ownRows({ "row-55": { accepted: ["unitCost"] } }, 2),
+        ...ownRows({ "row-9": { accepted: ["unitCost"] } }, 1)
       }
     })
     expect(named(found)).toEqual([["row-9", "unitCost", "accept", 2, none]])
@@ -392,12 +431,15 @@ describe("accepts made before their field's column was matched again", () => {
 
   it("are stale too when their field only moved off its column (another field took it), with no pick of its own", () => {
     const found = read({
-      columnsAt: matchings(reviewed, [to("name", "uom")]),
-      own: ownRows(0, {
-        "row-55": { accepted: ["uom"] },
-        "row-6": { reverted: ["uom"] },
-        "row-2": { accepted: ["tags"] }
-      })
+      columnsAt: matchings(reviewed, [[to("name", "uom")]]),
+      own: ownRows(
+        {
+          "row-55": { accepted: ["uom"] },
+          "row-6": { reverted: ["uom"] },
+          "row-2": { accepted: ["tags"] }
+        },
+        0
+      )
     })
     expect(named(found)).toEqual([
       ["row-55", "uom", "accept", 1, none],
@@ -416,22 +458,22 @@ describe("a field matched to the column it already reads, or away and back", () 
   } as const
 
   it("picked by hand to the very column its heading gave: nothing is taken back, whatever the kind", () => {
-    const same = matchings(reviewed, [to("sku", "sku"), to("unitCost", "unit_cost"), to("uom", "uom")])
-    expect(read({ columnsAt: same, own: ownRows(0, everyKind) }).takenBack).toEqual([])
+    const same = matchings(reviewed, [[to("sku", "sku"), to("unitCost", "unit_cost"), to("uom", "uom")]])
+    expect(read({ columnsAt: same, own: ownRows(everyKind, 0) }).takenBack).toEqual([])
   })
 
   it("a field that reads no column, said on purpose to read none: nothing either", () => {
     const found = read({
-      columnsAt: matchings(reviewed, [pick("tags", O.none())]),
-      own: ownRows(0, { "row-2": { accepted: ["tags"], reverted: ["tags"] } })
+      columnsAt: matchings(reviewed, [[pick("tags", O.none())]]),
+      own: ownRows({ "row-2": { accepted: ["tags"], reverted: ["tags"] } }, 0)
     })
     expect(found.takenBack).toEqual([])
   })
 
   it("the SKU away and back: what rests on it is taken back at the first match, and nothing more at the second", () => {
     const found = read({
-      columnsAt: matchings(reviewed, [to("sku", "Alt code")], [to("sku", "sku")]),
-      own: ownRows(0, { "row-2": { stored: "replace" }, "row-3": { stored: "keep" }, "row-4": { kept: true } })
+      columnsAt: matchings(reviewed, [[to("sku", "Alt code")], [to("sku", "sku")]]),
+      own: ownRows({ "row-2": { stored: "replace" }, "row-3": { stored: "keep" }, "row-4": { kept: true } }, 0)
     })
     expect(named(found)).toEqual([
       ["row-2", "sku", "stored", 1, none],
@@ -442,8 +484,8 @@ describe("a field matched to the column it already reads, or away and back", () 
 
   it("the unit away and back: an accept and an undone fix made before both are taken back", () => {
     const found = read({
-      columnsAt: matchings(reviewed, [to("uom", "Pack unit")], [to("uom", "uom")]),
-      own: ownRows(0, { "row-2": { accepted: ["uom"] }, "row-6": { reverted: ["uom"] } })
+      columnsAt: matchings(reviewed, [[to("uom", "Pack unit")], [to("uom", "uom")]]),
+      own: ownRows({ "row-2": { accepted: ["uom"] }, "row-6": { reverted: ["uom"] } }, 0)
     })
     expect(named(found)).toEqual([
       ["row-2", "uom", "accept", 1, none],
@@ -459,8 +501,8 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
         const storedItems = yield* storedFor(reviewed)
         const found = read({
           storedItems,
-          columnsAt: matchings(reviewed, [to("unitCost", "List cost")]),
-          own: ownRows(0, { "row-2": { stored: "replace" }, "row-3": { stored: "replace" } })
+          columnsAt: matchings(reviewed, [[to("unitCost", "List cost")]]),
+          own: ownRows({ "row-2": { stored: "replace" }, "row-3": { stored: "replace" } }, 0)
         })
         expect(named(found)).toEqual([["row-3", "unitCost", "stored", 1, none]])
         expect(found.reads).toEqual({
@@ -475,7 +517,7 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
         const storedItems = yield* storedFor(reviewed)
         const found = read({
           storedItems,
-          columnsAt: matchings(reviewed, [to("unitCost", "List cost")]),
+          columnsAt: matchings(reviewed, [[to("unitCost", "List cost")]]),
           groups: [group({ change: 4, madeOn: 0, parts: [{ patch: storedOf("replace"), rows: ["row-2", "row-3"] }] })]
         })
         expect(named(found)).toEqual([["row-3", "unitCost", "stored", 1, O.some(4)]])
@@ -487,9 +529,9 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
       Effect.gen(function* () {
         const storedItems = yield* storedFor(reviewed)
         // "List cost" at 1 (row 3 reads the stored 3), "Net cost" at 2 (9.00 again, as "unit_cost" read).
-        const columnsAt = matchings(reviewed, [to("unitCost", "List cost")], [to("unitCost", "Net cost")])
+        const columnsAt = matchings(reviewed, [[to("unitCost", "List cost")], [to("unitCost", "Net cost")]])
         const made = (madeOn: number) =>
-          named(read({ storedItems, columnsAt, own: ownRows(madeOn, { "row-3": { stored: "replace" } }) }))
+          named(read({ storedItems, columnsAt, own: ownRows({ "row-3": { stored: "replace" } }, madeOn) }))
         // Made on 0: the first match changed the comparison, so it was taken back then; the second does not put it
         // back. (A save's judgement of a decision waiting across both, `withoutStaleDecisions`, compares 0 with now and
         // lets it stand: in the model no act waits across a match, it is refused `MatchedSince`.)
@@ -505,23 +547,35 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
         Effect.gen(function* () {
           // Each row's cost reads the same under "Net cost" as under "unit_cost", and its unit "EA" under "uom" as "ea"
           // under "Pack unit", which a rule writes in capitals.
-          const table = tableOf("two-moves.csv", [
-            { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50", "Net cost": "12.50", "Pack unit": "ea" },
-            { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "3", "Pack unit": "ea" }
-          ])
+          const table = tableOf(
+            [
+              {
+                ...item,
+                sku: "AAA-0001",
+                name: "Oak Crate",
+                unit_cost: "12.50",
+                "Net cost": "12.50",
+                "Pack unit": "ea"
+              },
+              { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "3", "Pack unit": "ea" }
+            ],
+            "two-moves.csv"
+          )
           const storedItems = yield* storedFor(table)
           const found = read({
             table,
             storedItems,
-            columnsAt: matchings(
-              table,
+            columnsAt: matchings(table, [
               [to("unitCost", "Net cost")],
               [to("unitCost", "Net cost"), to("uom", "Pack unit")]
-            ),
-            own: ownRows(0, {
-              "row-2": { stored: "replace", accepted: ["uom"] },
-              "row-3": { stored: "replace", reverted: ["uom"] }
-            })
+            ]),
+            own: ownRows(
+              {
+                "row-2": { stored: "replace", accepted: ["uom"] },
+                "row-3": { stored: "replace", reverted: ["uom"] }
+              },
+              0
+            )
           })
           expect(named(found)).toEqual([
             ["row-2", "uom", "accept", 2, none],
@@ -533,15 +587,16 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
     it.effect("is named by the field whose own move changes the comparison, though one match moved two", () =>
       Effect.gen(function* () {
         // Row 2's unit reads the same under both unit columns; its cost reads the stored 3 only under "unit_cost".
-        const table = tableOf("named.csv", [
-          { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "9.00", "Pack unit": "EA" }
-        ])
+        const table = tableOf(
+          [{ ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "9.00", "Pack unit": "EA" }],
+          "named.csv"
+        )
         const storedItems = yield* storedFor(table)
         const found = read({
           table,
           storedItems,
-          columnsAt: matchings(table, [to("uom", "Pack unit"), to("unitCost", "Net cost")]),
-          own: ownRows(0, { "row-2": { stored: "replace" } })
+          columnsAt: matchings(table, [[to("uom", "Pack unit"), to("unitCost", "Net cost")]]),
+          own: ownRows({ "row-2": { stored: "replace" } }, 0)
         })
         expect(named(found)).toEqual([["row-2", "unitCost", "stored", 1, none]])
       })
@@ -550,16 +605,19 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
     it.effect("is taken back when the row stops reading under the new column, though no difference changed", () =>
       Effect.gen(function* () {
         // Row 3 differs from its stored item on the name only; its cost reads 3 as stored. "Net cost" says "call".
-        const table = tableOf("call.csv", [
-          { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "99.00" },
-          { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "call" }
-        ])
+        const table = tableOf(
+          [
+            { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "99.00" },
+            { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Net cost": "call" }
+          ],
+          "call.csv"
+        )
         const storedItems = yield* storedFor(table)
         const found = read({
           table,
           storedItems,
-          columnsAt: matchings(table, [to("unitCost", "Net cost")]),
-          own: ownRows(0, { "row-3": { stored: "replace" } })
+          columnsAt: matchings(table, [[to("unitCost", "Net cost")]]),
+          own: ownRows({ "row-3": { stored: "replace" } }, 0)
         })
         expect(named(found)).toEqual([["row-3", "unitCost", "stored", 1, none]])
       })
@@ -569,15 +627,16 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
       "is taken back when the row agreed with its stored item and stops reading: no difference either side",
       () =>
         Effect.gen(function* () {
-          const table = tableOf("agreeing.csv", [
-            { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "call" }
-          ])
+          const table = tableOf(
+            [{ ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3", "Net cost": "call" }],
+            "agreeing.csv"
+          )
           const storedItems = yield* storedFor(table)
           const found = read({
             table,
             storedItems,
-            columnsAt: matchings(table, [to("unitCost", "Net cost")]),
-            own: ownRows(0, { "row-2": { stored: "keep" } })
+            columnsAt: matchings(table, [[to("unitCost", "Net cost")]]),
+            own: ownRows({ "row-2": { stored: "keep" } }, 0)
           })
           expect(named(found)).toEqual([["row-2", "unitCost", "stored", 1, none]])
         })
@@ -585,16 +644,17 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
 
     it.effect("is taken back when one match moves two fields and the row stops reading under both", () =>
       Effect.gen(function* () {
-        const table = tableOf("displaced.csv", [
-          { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "4.58", "Net cost": "9.99" }
-        ])
+        const table = tableOf(
+          [{ ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "4.58", "Net cost": "9.99" }],
+          "displaced.csv"
+        )
         const storedItems = yield* storedFor(table)
         // The quantity takes the cost's column: "4.58" is no count, and the cost reads no column.
         const found = read({
           table,
           storedItems,
-          columnsAt: matchings(table, [to("quantityOnHand", "unit_cost")]),
-          own: ownRows(0, { "row-2": { stored: "replace" } })
+          columnsAt: matchings(table, [[to("quantityOnHand", "unit_cost")]]),
+          own: ownRows({ "row-2": { stored: "replace" } }, 0)
         })
         expect(A.map(named(found), ([row, , kind]) => [row, kind])).toEqual([["row-2", "stored"]])
       })
@@ -605,8 +665,8 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
 describe("an undone fix, and a field moved off its column, across a re-match", () => {
   it("an undone fix of the unit matched to another column is taken back; the typed name stands", () => {
     const found = read({
-      columnsAt: matchings(reviewed, [to("uom", "Pack unit")]),
-      own: ownRows(0, { "row-6": { reverted: ["uom"], edits: { name: "Hemp Rope 10m" } } })
+      columnsAt: matchings(reviewed, [[to("uom", "Pack unit")]]),
+      own: ownRows({ "row-6": { reverted: ["uom"], edits: { name: "Hemp Rope 10m" } } }, 0)
     })
     expect(named(found)).toEqual([["row-6", "uom", "undo", 1, none]])
     expect(found.reads).toEqual({ "row-6": decisionFromFlags({ edits: { name: "Hemp Rope 10m" } }) })
@@ -614,8 +674,8 @@ describe("an undone fix, and a field moved off its column, across a re-match", (
 
   it("the unit moved off when Name takes its column: its accept and undone fix are taken back", () => {
     const found = read({
-      columnsAt: matchings(reviewed, [to("name", "uom")]),
-      own: ownRows(0, { "row-6": { reverted: ["uom"] }, "row-2": { accepted: ["uom"] } })
+      columnsAt: matchings(reviewed, [[to("name", "uom")]]),
+      own: ownRows({ "row-6": { reverted: ["uom"] }, "row-2": { accepted: ["uom"] } }, 0)
     })
     expect(named(found)).toEqual([
       ["row-6", "uom", "undo", 1, none],
@@ -625,18 +685,21 @@ describe("an undone fix, and a field moved off its column, across a re-match", (
 })
 
 describe("what one match took back, as the view names it", () => {
-  const sku = matchings(reviewed, [to("sku", "Alt code")])
+  const sku = matchings(reviewed, [[to("sku", "Alt code")]])
 
   it("a SKU re-match: the Replaces and Keep-storeds, and the keeps of one of two, each with its rows", () => {
     const found = read({
       columnsAt: sku,
-      own: ownRows(0, {
-        "row-3": { stored: "replace" },
-        "row-2": { stored: "keep" },
-        "row-4": { kept: true },
-        "row-5": { out: true, kept: true },
-        "row-6": { edits: { name: "Hemp Rope 10m" } }
-      })
+      own: ownRows(
+        {
+          "row-3": { stored: "replace" },
+          "row-2": { stored: "keep" },
+          "row-4": { kept: true },
+          "row-5": { out: true, kept: true },
+          "row-6": { edits: { name: "Hemp Rope 10m" } }
+        },
+        0
+      )
     })
     const entries = takenBackOfMatch({
       revision: 10,
@@ -657,7 +720,7 @@ describe("what one match took back, as the view names it", () => {
   it("names at most 200 rows, the first in the file's order, and counts them all", () => {
     const rows = A.reverse(A.makeBy(205, (index) => `row-${index + 2}`))
     const found = read({
-      columnsAt: matchings(reviewed, [to("uom", "Net cost")]),
+      columnsAt: matchings(reviewed, [[to("uom", "Net cost")]]),
       own: R.fromEntries(A.map(rows, (row) => [row, own(0, { accepted: ["uom"] })] as const))
     })
     const [only] = takenBackOfMatch({
@@ -679,7 +742,7 @@ describe("what one match took back, as the view names it", () => {
   })
 
   it("counts only the rows it can name: a decision under a key that is no row id is neither counted nor named", () => {
-    const found = read({ columnsAt: sku, own: ownRows(0, { "row-2": { kept: true }, "not-a-row": { kept: true } }) })
+    const found = read({ columnsAt: sku, own: ownRows({ "row-2": { kept: true }, "not-a-row": { kept: true } }, 0) })
     const entries = takenBackOfMatch({
       revision: 10,
       by: "Dana Whitfield",
@@ -692,14 +755,14 @@ describe("what one match took back, as the view names it", () => {
   })
 
   it("whether the field named reads a column after it: one that lost its column, and one given it back", () => {
-    const columnsAt = matchings(reviewed, [to("name", "uom")], [pick("name", O.none())])
+    const columnsAt = matchings(reviewed, [[to("name", "uom")], [pick("name", O.none())]])
     const reads = (matching: number, field: Field) =>
       O.isSome(readAt(columnsAt, { matching, columnCount: headings.length })(field))
     const found = read({
       columnsAt,
       own: {
-        ...ownRows(0, { "row-2": { accepted: ["uom", "name"] } }),
-        ...ownRows(1, { "row-3": { accepted: ["uom", "name"] } })
+        ...ownRows({ "row-2": { accepted: ["uom", "name"] } }, 0),
+        ...ownRows({ "row-3": { accepted: ["uom", "name"] } }, 1)
       }
     })
     expect(named(found)).toEqual([
@@ -726,7 +789,7 @@ describe("the columns at each matching, from the import's events", () => {
       })
       const read = yield* columnsAtOf([staged, matched])
       expect(read).toEqual(
-        A.map(matchings(reviewed, [to("sku", "Alt code")]), (entry) =>
+        A.map(matchings(reviewed, [[to("sku", "Alt code")]]), (entry) =>
           entry.matching === 1 ? MatchingColumns.make({ ...entry, change: 4 }) : entry
         )
       )
@@ -816,7 +879,7 @@ describe("what a match took back, read from the columns at each matching", () =>
             change: 0,
             matching: 0,
             columns: columnsUnder(reviewed, []),
-            columnsAt: matchings(reviewed),
+            columnsAt: matchings(reviewed, []),
             own: startOwn
           }
           for (const step of steps) {

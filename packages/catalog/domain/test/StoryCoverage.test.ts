@@ -16,6 +16,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
@@ -32,7 +33,15 @@ type Told = { readonly tag: string; readonly rejects: ReadonlyArray<{ readonly t
  * counts only as a whole name: `Import.make(` is not found inside `StageImport.Command.make(`, nor `History` inside
  * `Story.rejected(HistoryEnds`. A tag is a class name, so it holds no character a pattern would read.
  */
-const untold = (commands: ReadonlyArray<Told>, stories: ReadonlyArray<string>) => {
+interface Untold {
+  readonly commands: ReadonlyArray<string>
+  readonly rejections: ReadonlyArray<string>
+}
+
+const untold: {
+  (stories: ReadonlyArray<string>): (commands: ReadonlyArray<Told>) => Untold
+  (commands: ReadonlyArray<Told>, stories: ReadonlyArray<string>): Untold
+} = dual(2, (commands: ReadonlyArray<Told>, stories: ReadonlyArray<string>): Untold => {
   const said = (pattern: RegExp) => A.some(stories, (story) => pattern.test(story))
   return {
     commands: A.filter(
@@ -44,7 +53,7 @@ const untold = (commands: ReadonlyArray<Told>, stories: ReadonlyArray<string>) =
       (tag) => !said(new RegExp(`Story\\.rejected\\(${tag}(?![\\w$])`))
     )
   }
-}
+})
 
 const stories = [reviewStories, groupStories, itemStories]
 
