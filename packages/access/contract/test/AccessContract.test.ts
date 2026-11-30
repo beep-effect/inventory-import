@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -205,6 +206,22 @@ describe("the session cases", () => {
       yield* encoding.succeedEffect(state, wire)
     })
   )
+
+  it.effect(
+    "preserves a present test-account offer with no accounts in both directions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const offer = { password: "x", accounts: [] } satisfies TestAccountsOffer.Encoded
+      const state = SignedOut.make({
+        features: SignInFeatures.make({ ...features, testAccounts: TestAccountsOffer.makeOption(offer) })
+      })
+      const wire = {
+        status: "signed-out",
+        features: { ...featuresWire, testAccounts: offer, signUp: "closed" }
+      } satisfies SignedOut.Encoded
+      yield* new TestSchema.Asserts(SessionState).decoding().succeedEffect(wire, state)
+      yield* encoding.succeedEffect(state, wire)
+    })
+  )
 })
 
 describe("the sign-up offer", () => {
@@ -251,20 +268,52 @@ describe("the email lookup key", () => {
 })
 
 describe("required people payload fields", () => {
-  const addPerson = new TestSchema.Asserts(AddPerson).decoding()
-  const changeRole = new TestSchema.Asserts(ChangeRole).decoding()
-  const missingRole = 'Choose a role: viewer, editor or admin.\n  at ["role"]'
+  const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
+  const missingRole = "Choose a role: viewer, editor or admin."
 
-  it.effect("tells the admin which email to give when adding a person without one", () =>
-    addPerson.failEffect({ role: "viewer" }, 'Give the email the person signed up with.\n  at ["email"]')
+  it.effect.each([
+    {
+      name: "tells the admin which email to give when adding a person without one",
+      schema: AddPerson,
+      input: { role: "viewer" },
+      field: "email",
+      message: "Give the email the person signed up with."
+    },
+    {
+      name: "asks the admin to choose a role when adding a person without one",
+      schema: AddPerson,
+      input: { email: "dana@example.test" },
+      field: "role",
+      message: missingRole
+    },
+    {
+      name: "asks the admin to choose a role when changing a role without one",
+      schema: ChangeRole,
+      input: {},
+      field: "role",
+      message: missingRole
+    }
+  ])("$name", ({ schema, input, field, message }) =>
+    S.decodeUnknownEffect(schema)(input).pipe(
+      Effect.flip,
+      Effect.map((error) => {
+        const { issues } = formatIssue(error.issue)
+        expect(issues).toMatchObject([{ path: [field] }])
+        expect(issues).toMatchObject([{ message }])
+      })
+    )
   )
+})
 
-  it.effect("asks the admin to choose a role when adding a person without one", () =>
-    addPerson.failEffect({ email: "dana@example.test" }, missingRole)
-  )
-
-  it.effect("asks the admin to choose a role when changing a role without one", () =>
-    changeRole.failEffect({}, missingRole)
+describe("people payload roles", () => {
+  it.effect.each([
+    { name: "AddPerson", schema: AddPerson, input: { email: "dana@example.test", role: "owner" } },
+    { name: "ChangeRole", schema: ChangeRole, input: { role: "owner" } }
+  ])("$name refuses the owner role", ({ schema, input }) =>
+    S.decodeUnknownEffect(schema)(input).pipe(
+      Effect.flip,
+      Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
+    )
   )
 })
 
