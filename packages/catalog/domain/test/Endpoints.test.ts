@@ -19,6 +19,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
@@ -52,6 +53,7 @@ import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handl
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import { Forbidden } from "@inventory/kernel/AccessError"
 
@@ -211,6 +213,92 @@ describe("an import, over the twins", () => {
             "Marcus Oyelaran: Took back an import: five.csv: removed 2 items, kept 1 that had changed since"
           ])
         })
+    )
+  })
+
+  layer(App)("what a take-back would keep", (it) => {
+    it("TakeBackCounts generates only valid values", () => {
+      new TestSchema.Asserts(TakeBackCounts).arbitrary().verifyGeneration()
+    })
+
+    it.effect(
+      "counts an edited replacement separately from an edited creation",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof stage>>
+        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
+        | Effect.Error<ReturnType<Effect.Success<typeof itemsEndpoints>["edit"]>>,
+        Effect.Services<typeof importsEndpoints | typeof itemsEndpoints | typeof stage>
+      > {
+        const imports = yield* importsEndpoints
+        const items = yield* itemsEndpoints
+        const store = yield* ImportStore
+        const crate = {
+          sku: "AAA-0001",
+          name: "Oak Crate",
+          description: "Oak crate for general use.",
+          category: "packaging",
+          uom: "EA",
+          unit_cost: "12.50",
+          quantity_on_hand: "10"
+        }
+        const first = yield* stage(tableOf({ fileName: "first.csv", lines: [crate] })).pipe(as(marcus))
+        yield* imports
+          .commit({
+            params: { id: first.id },
+            payload: ConfirmRequest.make({ ...none, revision: first.revision, madeOn: {} }, { disableChecks: true })
+          })
+          .pipe(as(marcus))
+        const second = yield* stage(
+          tableOf({
+            fileName: "second.csv",
+            lines: [
+              { ...crate, name: "Oak Crate XL" },
+              { ...crate, sku: "AAA-0002", name: "Pine Crate" }
+            ]
+          })
+        ).pipe(as(marcus))
+        const confirmed = yield* imports
+          .commit({
+            params: { id: second.id },
+            payload: ConfirmRequest.make(
+              {
+                revision: second.revision,
+                madeOn: { "row-2": second.revision },
+                set: { "row-2": decisionFromFlags({ stored: "replace" }) },
+                clear: []
+              },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(marcus))
+        assertTrue(O.isSome(confirmed.result), "expected confirmed.result to be present")
+        expect([confirmed.result.value.created, confirmed.result.value.updated]).toEqual([1, 1])
+
+        const stored = yield* items.list().pipe(as(marcus))
+        const replaced = A.findFirst(stored, (item) => item.sku === "AAA-0001")
+        const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
+        assertTrue(O.isSome(replaced), "expected replaced to be present")
+        assertTrue(O.isSome(created), "expected created to be present")
+        yield* items
+          .edit({
+            params: { id: replaced.value.id },
+            payload: ItemEdit.make({ ...replaced.value, name: "Oak Crate XL, edited" })
+          })
+          .pipe(as(dana))
+        const replacementOnly = yield* store.takeBackCounts(second.id, marcus.organizationId)
+        expect(replacementOnly).toEqual(TakeBackCounts.make({ kept: 0, keptReplaced: 1 }))
+        yield* items
+          .edit({
+            params: { id: created.value.id },
+            payload: ItemEdit.make({ ...created.value, name: "Pine Crate, edited" })
+          })
+          .pipe(as(dana))
+        const bothEdited = yield* pipe(second.id, store.takeBackCounts(marcus.organizationId))
+        expect(bothEdited).toEqual(TakeBackCounts.make({ kept: 1, keptReplaced: 1 }))
+        const otherOrganization = yield* store.takeBackCounts(second.id, elena.organizationId)
+        expect(otherOrganization).toEqual(TakeBackCounts.make({ kept: 0, keptReplaced: 0 }))
+      })
     )
   })
 
@@ -480,6 +568,7 @@ const danaSavesDuringTheConfirm = Layer.effect(
     const failed: ImportStoreShape["failed"] = inner.failed
     const history: ImportStoreShape["history"] = inner.history
     const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
+    const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
     const items: ImportStoreShape["items"] = inner.items
     const commit: ImportStoreShape["commit"] = Effect.fnUntraced(function* (
@@ -528,6 +617,7 @@ const danaSavesDuringTheConfirm = Layer.effect(
       failed,
       history,
       takeBackState,
+      takeBackCounts,
       outcomes,
       items,
       commit

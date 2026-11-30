@@ -7,6 +7,7 @@
 
 import { it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -787,34 +788,41 @@ it.effect(
 )
 
 // ---- take-back, reopen, remove
-it.effect("a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused", () =>
-  story(
-    Story.given(
-      life,
-      staged,
-      confirmed(1),
-      ImportTakenBack.Event.make({ change: 2, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" }),
-      ImportReopened.Event.make({ change: 3, by: "ana" }),
-      confirmed(4),
-      written(4)
-    ),
-    Story.provide(CurrentActor, ana),
-    Story.when(TakeBackImport.Command.make({ importId: id, seen: 1, kept: 0, keptReplaced: 0 })),
-    Story.rejected(ReviewMovedOn.make({ last: 4 })),
-    Story.when(ReopenImport.Command.make({ importId: id, seen: 2 })),
-    Story.rejected(ReviewMovedOn.make({ last: 4 })),
-    Story.when(TakeBackImport.Command.make({ importId: id, seen: 4, kept: 0, keptReplaced: 0 })),
-    Story.then(
-      life,
-      ImportTakenBack.Event.make({ change: 5, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
-    ),
-    Story.when(ReopenImport.Command.make({ importId: id, seen: 5 })),
-    Story.then(life, ImportReopened.Event.make({ change: 6, by: "ana" })),
-    Story.when(RemoveImport.Command.make({ importId: id, seen: 5 })),
-    Story.rejected(ReviewMovedOn.make({ last: 6 })),
-    Story.when(RemoveImport.Command.make({ importId: id, seen: 6 })),
-    Story.then(life, ImportRemoved.Event.make({ change: 7, by: "ana" }))
-  )
+it.effect(
+  "a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    Effect.Error<ReturnType<typeof story>>,
+    Effect.Services<ReturnType<typeof story>>
+  > {
+    yield* story(
+      Story.given(
+        life,
+        staged,
+        confirmed(1),
+        ImportTakenBack.Event.make({ change: 2, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" }),
+        ImportReopened.Event.make({ change: 3, by: "ana" }),
+        confirmed(4),
+        written(4)
+      ),
+      Story.provide(CurrentActor, ana),
+      Story.when(TakeBackImport.Command.make({ importId: id, seen: 3, kept: 0, keptReplaced: 0 })),
+      Story.rejected(ReviewMovedOn.make({ last: 4 })),
+      Story.when(ReopenImport.Command.make({ importId: id, seen: 2 })),
+      Story.rejected(ReviewMovedOn.make({ last: 4 })),
+      Story.when(TakeBackImport.Command.make({ importId: id, seen: 4, kept: 0, keptReplaced: 0 })),
+      Story.then(
+        life,
+        ImportTakenBack.Event.make({ change: 5, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
+      ),
+      Story.when(ReopenImport.Command.make({ importId: id, seen: 5 })),
+      Story.then(life, ImportReopened.Event.make({ change: 6, by: "ana" })),
+      Story.when(RemoveImport.Command.make({ importId: id, seen: 5 })),
+      Story.rejected(ReviewMovedOn.make({ last: 6 })),
+      Story.when(RemoveImport.Command.make({ importId: id, seen: 6 })),
+      Story.then(life, ImportRemoved.Event.make({ change: 7, by: "ana" }))
+    )
+  })
 )
 it.effect("a take-back takes back everything in force: the second round's items and the first's", () =>
   story(
