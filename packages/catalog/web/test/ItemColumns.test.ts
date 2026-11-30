@@ -17,6 +17,7 @@ import * as O from "effect/Option"
 
 import { vi } from "vitest"
 
+import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { itemColumns, itemFacets, itemsTableConfig, quickFilterOptions } from "@inventory/catalog-web/ItemsPage"
 import { applyColumnConfig } from "@inventory/ui/components/data-table/data-table-config"
@@ -38,21 +39,11 @@ const listed = (values: ReadonlyArray<readonly [string, number]>) =>
   A.map(values, ([value, count]) => ({ value, count }))
 const nothing = { min: O.none<number>(), max: O.none<number>() }
 
-type Facets = {
-  total: number
-  category: { value: string; count: number }[]
-  uom: { value: string; count: number }[]
-  isActive: { value: string; count: number }[]
-  lotTracked: { value: string; count: number }[]
-  unitCost: { min: O.Option<number>; max: O.Option<number> }
-  quantityOnHand: { min: O.Option<number>; max: O.Option<number> }
-}
-
 /** A filters' answer with these categories; the rest is what an empty organization has. */
 const facets: {
-  (cost: readonly [number, number]): (categories: ReadonlyArray<readonly [string, number]>) => Facets
-  (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]): Facets
-} = dual(2, (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]): Facets => ({
+  (cost: readonly [number, number]): (categories: ReadonlyArray<readonly [string, number]>) => ItemFacets
+  (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]): ItemFacets
+} = dual(2, (categories: ReadonlyArray<readonly [string, number]>, cost: readonly [number, number]): ItemFacets => ({
   total: A.reduce(categories, 0, (sum, [, count]) => sum + count),
   category: listed(categories),
   uom: listed([["EA", 3]]),

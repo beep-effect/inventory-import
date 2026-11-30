@@ -72,10 +72,14 @@ const stage = (file: File): Effect.Effect<StagedTable> =>
   )
 
 type Screen = {
-  derive: () => { current: Review; rows: ReadonlyArray<ReviewRow>; views: ReadonlyArray<RowView> }
+  readonly derive: () => {
+    readonly current: Review
+    readonly rows: ReadonlyArray<ReviewRow>
+    readonly views: ReadonlyArray<RowView>
+  }
   readonly decisions: SavedDecisions
   press(action: Action): Outcome
-  agree(): { current: Review; views: ReadonlyArray<RowView> }
+  agree(): { readonly current: Review; readonly views: ReadonlyArray<RowView> }
 }
 
 /** One screen: the decisions the server would be sent, and the region's own state, kept in step. */

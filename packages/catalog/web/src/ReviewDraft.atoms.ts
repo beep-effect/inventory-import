@@ -46,6 +46,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { hasRole } from "@inventory/kernel/Role"
 import { restored, saved } from "@inventory/review/ReviewDraft"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
+import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { restoredReview, storedReview } from "@inventory/review/SavedProgress"
 import { dropFile, progressOf, progressWith } from "@inventory/review/SavedProgressHook"
 import { navigate } from "@inventory/ui/Route"
@@ -190,19 +191,14 @@ const onlyAccepts = (accepts: ReadonlyArray<StaleAccept>): boolean =>
 const scopeFor: {
   (
     id: ImportId
-  ): (
-    signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>
-  ) => O.Option<{ organizationId: string; memberId: string; screen: string }>
-  (
-    signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>,
-    id: ImportId
-  ): O.Option<{ organizationId: string; memberId: string; screen: string }>
+  ): (signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>) => O.Option<ProgressScope>
+  (signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>, id: ImportId): O.Option<ProgressScope>
 } = dual(
   2,
   (
     signedIn: O.Option<{ readonly organizationId: string; readonly id: string }>,
     id: ImportId
-  ): O.Option<{ organizationId: string; memberId: string; screen: string }> =>
+  ): O.Option<ProgressScope> =>
     signedIn.pipe(
       O.map((actor) => ({ organizationId: actor.organizationId, memberId: actor.id, screen: `import:${id}` }))
     )

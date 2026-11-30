@@ -85,11 +85,11 @@ const taken = [
 ]
 
 type World = {
-  registry: AtomRegistry.AtomRegistry
-  saves: Deferred.Deferred<Saved, HttpApiError.InternalServerErrorProblem>[]
-  confirms: Deferred.Deferred<ImportView, AcceptsTakenBack>[]
-  happened: (event: DraftEvent) => void
-  shownHere: () => SavedDecisions
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly saves: ReadonlyArray<Deferred.Deferred<Saved, HttpApiError.InternalServerErrorProblem>>
+  readonly confirms: ReadonlyArray<Deferred.Deferred<ImportView, AcceptsTakenBack>>
+  readonly happened: (event: DraftEvent) => void
+  readonly shownHere: () => SavedDecisions
 }
 
 /** The Review step on one import at revision 10: each save and confirm answers only when the test says. */

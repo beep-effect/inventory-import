@@ -208,28 +208,28 @@ const entriesOf = (id: ImportId) => R.filter(browser.kept, (_value, key) => Str.
 
 type Tab = {
   readonly id: string
-  session: Record<string, string>
-  saves: SaveRequest[]
-  registry: AtomRegistry.AtomRegistry
-  review: typeof ReviewDraft
-  open: (id: ImportId) => () => void
-  decide: (id: ImportId, rowId: string, to: typeof out) => void
-  lines: (id: ImportId) => Record<
+  readonly session: Record<string, string>
+  readonly saves: ReadonlyArray<SaveRequest>
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly review: typeof ReviewDraft
+  readonly open: (id: ImportId) => () => void
+  readonly decide: (id: ImportId, rowId: string, to: typeof out) => void
+  readonly lines: (id: ImportId) => Record<
     string,
     {
-      sides: (readonly [O.Option<SavedDecisions[string]>, boolean])[]
-      going: O.Option<O.Option<SavedDecisions[string]>>
-      theirs: O.Option<O.Option<SavedDecisions[string]>>
+      readonly sides: ReadonlyArray<readonly [O.Option<SavedDecisions[string]>, boolean]>
+      readonly going: O.Option<O.Option<SavedDecisions[string]>>
+      readonly theirs: O.Option<O.Option<SavedDecisions[string]>>
     }
   >
-  says: () => string[]
-  dismiss: () => void
-  openAddress: (id: ImportId) => void
-  readsAgain: (id: ImportId) => void
-  asks: () => false
-  mountsAskAgain: () => () => void
-  remove: (id: ImportId) => void
-  close: () => void
+  readonly says: () => ReadonlyArray<string>
+  readonly dismiss: () => void
+  readonly openAddress: (id: ImportId) => void
+  readonly readsAgain: (id: ImportId) => void
+  readonly asks: () => false
+  readonly mountsAskAgain: () => () => void
+  readonly remove: (id: ImportId) => void
+  readonly close: () => void
 }
 
 /**

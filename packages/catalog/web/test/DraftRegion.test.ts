@@ -80,15 +80,15 @@ const rows = [ReviewRow.make({ id: "row-2", line: 2, cells: {} }), ReviewRow.mak
 const networkStart = { down: false }
 
 type World = {
-  registry: AtomRegistry.AtomRegistry
-  atRevision: (parts: Partial<ImportView> & { readonly revision: number }) => ImportView
-  saves: Omit<SaveRequest, "madeOn">[]
-  open: () => () => void
-  leaveOut: (rowId: string) => void
-  region: () => readonly [string[], number]
-  give: (view: ImportView) => void
-  happened: (event: DraftEvent) => void
-  epoch: () => number
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly atRevision: (parts: Partial<ImportView> & { readonly revision: number }) => ImportView
+  readonly saves: ReadonlyArray<Omit<SaveRequest, "madeOn">>
+  readonly open: () => () => void
+  readonly leaveOut: (rowId: string) => void
+  readonly region: () => readonly [ReadonlyArray<string>, number]
+  readonly give: (view: ImportView) => void
+  readonly happened: (event: DraftEvent) => void
+  readonly epoch: () => number
 }
 const world: {
   (network: { readonly down: boolean }, reads: boolean): (id: ImportId) => World

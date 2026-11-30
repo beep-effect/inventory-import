@@ -178,15 +178,18 @@ const keyOf: {
 const serverStart = { signedOut: false, removed: false, in: "org_prairie", view: O.none<ImportView>() }
 
 type Page = {
-  registry: AtomRegistry.AtomRegistry
-  saves: { readonly payload: SaveRequest; readonly answer: Deferred.Deferred<SaveAnswer, SaveFailure> }[]
-  commits: ConfirmRequest[]
-  who: Atom.Writable<O.Option<Member>, O.Option<Member>>
-  asking: Atom.Writable<boolean, boolean>
-  asked: { times: number }
-  open: (view: ImportView) => () => void
-  decide: (rowId: string) => void
-  answer: (n: number, revision: number) => Effect.Effect<boolean>
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly saves: ReadonlyArray<{
+    readonly payload: SaveRequest
+    readonly answer: Deferred.Deferred<SaveAnswer, SaveFailure>
+  }>
+  readonly commits: ReadonlyArray<ConfirmRequest>
+  readonly who: Atom.Writable<O.Option<Member>, O.Option<Member>>
+  readonly asking: Atom.Writable<boolean, boolean>
+  readonly asked: { readonly times: number }
+  readonly open: (view: ImportView) => () => void
+  readonly decide: (rowId: string) => void
+  readonly answer: (n: number, revision: number) => Effect.Effect<boolean>
 }
 const page: {
   (

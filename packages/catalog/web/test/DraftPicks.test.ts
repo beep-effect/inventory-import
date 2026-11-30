@@ -91,10 +91,12 @@ const lineOfA = (sides: ReadonlyArray<Side>): Waiting => ({
 })
 const takeUp = (kept: Waiting) => DraftEvent.TakenUp({ here: false, kept })
 const pick = (keep: Keep) => DraftEvent.Settled({ picks: [{ rowId: "a", keep }] })
+type LineWords = { readonly text: string; readonly labels: ReadonlyArray<string> }
+
 const wordsOfA: {
-  (canDecide: boolean): (draft: Draft) => O.Option<{ text: string; labels: string[] }>
-  (draft: Draft, canDecide: boolean): O.Option<{ text: string; labels: string[] }>
-} = dual(2, (draft: Draft, canDecide: boolean): O.Option<{ text: string; labels: string[] }> =>
+  (canDecide: boolean): (draft: Draft) => O.Option<LineWords>
+  (draft: Draft, canDecide: boolean): O.Option<LineWords>
+} = dual(2, (draft: Draft, canDecide: boolean): O.Option<LineWords> =>
   O.map(R.get(linesShown(draft), "a"), (line) => {
     const { actions, text } = lineWords({ rowId: "a", line, canDecide })
     return { text, labels: A.map(actions, (action) => action.label) }

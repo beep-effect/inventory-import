@@ -146,15 +146,18 @@ const keptOf: {
 )
 
 type Page = {
-  session: ReturnType<typeof sessionStandIn>
-  server: MutableRef.MutableRef<Server>
-  registry: AtomRegistry.AtomRegistry
-  saves: { readonly payload: SaveRequest; readonly answer: Deferred.Deferred<SaveAnswer, SaveFailure> }[]
-  commits: unknown[]
-  drew: string[]
-  onScreen: () => boolean
-  decide: (rowId: string) => void
-  sent: () => string[][]
+  readonly session: ReturnType<typeof sessionStandIn>
+  readonly server: MutableRef.MutableRef<Server>
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly saves: ReadonlyArray<{
+    readonly payload: SaveRequest
+    readonly answer: Deferred.Deferred<SaveAnswer, SaveFailure>
+  }>
+  readonly commits: ReadonlyArray<unknown>
+  readonly drew: ReadonlyArray<string>
+  readonly onScreen: () => boolean
+  readonly decide: (rowId: string) => void
+  readonly sent: () => ReadonlyArray<ReadonlyArray<string>>
 }
 type Server = {
   readonly signedOut: boolean

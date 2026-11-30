@@ -96,11 +96,11 @@ const visitStart: { readonly member: string; readonly saves: "taken" | "lost"; r
   { member: "mem_dana", saves: "taken", reads: "silent" }
 
 type Visit = {
-  registry: AtomRegistry.AtomRegistry
-  sent: SaveRequest[]
-  open: (revision: number, decisions: SavedDecisions) => void
-  state: () => ReviewState
-  run: (action: Action) => ReviewState
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly sent: ReadonlyArray<SaveRequest>
+  readonly open: (revision: number, decisions: SavedDecisions) => void
+  readonly state: () => ReviewState
+  readonly run: (action: Action) => ReviewState
 }
 const visit: {
   (options: typeof visitStart): (id: ImportId) => Visit

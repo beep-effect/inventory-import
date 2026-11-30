@@ -60,7 +60,11 @@ const stage = (file: File): Effect.Effect<StagedTable> =>
     Effect.map(readSpreadsheet({ onProgress: () => {}, sheet: O.none(), file }), (table) => stageTable({ table }))
   )
 
-type SampleRows = { current: Review; decisions: SavedDecisions; rows: ReadonlyArray<ReviewRow> }
+type SampleRows = {
+  readonly current: Review
+  readonly decisions: SavedDecisions
+  readonly rows: ReadonlyArray<ReviewRow>
+}
 
 // As the screen opens a file: the draft a new import starts with (the rules' own fixes held back as proposals).
 const sampleRows: {
