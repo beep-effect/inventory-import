@@ -85,6 +85,10 @@ const flags = {
   )
 }
 
+/** A stop said on standard error, then the command's failure: the person reads why, and the exit code is not 0. */
+const saidAndFailed = (stopped: { readonly message: string }): Effect.Effect<never, CheckFailed> =>
+  Console.error(stopped.message).pipe(Effect.andThen(Effect.fail(CheckFailed.make({}))))
+
 /** `infra setup`. */
 export const infraSetupCommand = Command.make(
   "setup",
@@ -111,7 +115,7 @@ export const infraSetupCommand = Command.make(
       return yield* setup(options)
     },
     Effect.catchTags({
-      SetupStopped: (stopped) => Console.error(stopped.message).pipe(Effect.andThen(Effect.fail(CheckFailed.make({})))),
+      SetupStopped: saidAndFailed,
       ConfigError: Effect.die
     })
   )
@@ -163,7 +167,7 @@ export const infraExportCommand = Command.make(
       return yield* databaseDump({ ...args, home })
     },
     Effect.catchTags({
-      DumpStopped: (stopped) => Console.error(stopped.message).pipe(Effect.andThen(Effect.fail(CheckFailed.make({})))),
+      DumpStopped: saidAndFailed,
       ConfigError: Effect.die
     })
   )
