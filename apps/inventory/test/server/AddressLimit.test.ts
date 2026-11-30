@@ -118,8 +118,9 @@ describe("which requests count", () => {
 })
 
 layer(App)("the limit through the Worker's own fetch", (it) => {
-  it.effect("names endpoints the API has", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "names endpoints the API has",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const answer = yield* send({
         method: "GET",
         path: openApiPath,
@@ -135,8 +136,9 @@ layer(App)("the limit through the Worker's own fetch", (it) => {
     })
   )
 
-  it.effect("lets an address through, then refuses it with the app's own 429, and another address goes on", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "lets an address through, then refuses it with the app's own 429, and another address goes on",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const first = yield* ask(O.some("10.0.0.9"))
       const second = yield* ask(O.some("10.0.0.9"))
       const third = yield* ask(O.some("10.0.0.9"))
@@ -154,8 +156,9 @@ layer(App)("the limit through the Worker's own fetch", (it) => {
     })
   )
 
-  it.effect("does not count a read, a write that asks no model, or a request with no visitor address", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "does not count a read, a write that asks no model, or a request with no visitor address",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const before = MutableHashMap.size(seen)
       const read = yield* send({
         method: "GET",
@@ -188,8 +191,9 @@ layer(AddressLimit.counting(() => Effect.succeed(false)))("a count over the limi
 layer(AddressLimit.counting(() => Effect.fail(CounterFailed.make({ cause: "the binding is down" }))))(
   "a count that fails",
   (it) => {
-    it.effect("lets the request on, and logs that the count failed with its cause", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "lets the request on, and logs that the count failed with its cause",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AddressLimit> {
         const within = yield* taken
         const lines = yield* TestConsole.logLines
         expect(within).toBe(true)
