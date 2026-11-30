@@ -32,7 +32,6 @@ import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { ChunkNotLoaded } from "./Chunk.browser.ts"
 import { FileMoved } from "./File.browser.ts"
 import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
-import { UnknownError } from "./internal/unknownError.adapter.ts"
 
 /** A failure as the person reads it: a short title, one or two sentences, and every problem when there are several. */
 export type Said = {
@@ -183,8 +182,6 @@ const ProblemSentence = S.String.pipe(
 ).annotate({
   description: "The complete refused-field sentence, preserving the label's spelling after its first character."
 })
-const readFieldWords = S.decodeOption(FieldWords)
-const readProblemSentence = S.decodeOption(ProblemSentence)
 
 /**
  * The sentence of one problem of a refused request, by the path the server gave it: `fields` names the screen's
@@ -200,9 +197,9 @@ export const sayRequestIssue: {
   const key = A.findLast(path, P.isString)
   const label = O.orElse(
     O.match(key, { onNone: () => R.get(options.fields, ""), onSome: (key) => R.get(options.fields, key) }),
-    () => O.flatMap(key, readFieldWords)
+    () => O.flatMap(key, S.decodeOption(FieldWords))
   )
-  return O.match(O.flatMap(label, readProblemSentence), {
+  return O.match(O.flatMap(label, S.decodeOption(ProblemSentence)), {
     onNone: () => "A value was not accepted. Check it and try again.",
     onSome: (sentence) => sentence
   })
@@ -216,14 +213,13 @@ const requestProblems: {
   (fields: Readonly<Record<string, string>>): (error: unknown) => ReadonlyArray<string>
   (error: unknown, fields: Readonly<Record<string, string>>): ReadonlyArray<string>
 } = dual(2, (error: unknown, fields: Readonly<Record<string, string>>): ReadonlyArray<string> => {
+  // The problem's class guard recognizes instances, including any whose fields have since changed.
   if (!P.hasProperty(error, "errors") || !A.isArray(error.errors)) return []
-  const seen: Array<string> = []
-  for (const issue of error.errors) {
-    if (!P.hasProperty(issue, "path") || !A.isArray(issue.path)) continue
-    const sentence = sayRequestIssue(issue.path, { fields })
-    if (!A.contains(seen, sentence)) seen.push(sentence)
-  }
-  return seen
+  return A.dedupe(
+    A.flatMap(error.errors, (issue) =>
+      P.hasProperty(issue, "path") && A.isArray(issue.path) ? [sayRequestIssue(issue.path, { fields })] : []
+    )
+  )
 })
 
 // Weak, so a failure already reported is let go with it; Effect has no weak collection to use instead.
@@ -237,13 +233,16 @@ const referenceOfReason = (reason: unknown): O.Option<TraceId> =>
     ? O.flatMap(Headers.get(reason.response.headers, referenceHeader), S.decodeOption(TraceId))
     : O.none()
 
-/** The reference the server gave with its answer: the app's own request's, or the request a model's call was sent in. */
-const answeredReference = (error: unknown): O.Option<TraceId> => {
-  if (HttpClientError.isHttpClientError(error)) return referenceOfReason(error.reason)
+/** The original reason of an HTTP error, including a missing cause on an RPC wrapper. */
+const httpReason = (error: unknown): O.Option<unknown> => {
+  if (HttpClientError.isHttpClientError(error)) return O.some(error.reason)
   if (S.is(RpcClientError.RpcClientError)(error) && S.is(HttpClientError.HttpClientErrorSchema)(error.reason))
-    return referenceOfReason(error.reason.cause)
+    return O.some(error.reason.cause)
   return O.none()
 }
+
+/** The reference the server gave with its answer: the app's own request's, or the request a model's call was sent in. */
+const answeredReference = (error: unknown): O.Option<TraceId> => O.flatMap(httpReason(error), referenceOfReason)
 
 /**
  * Hands a failure to the app (`installFailureReporting`) and answers its reference. A defect met in the browser, or
@@ -260,7 +259,7 @@ const report = (error: unknown): O.Option<TraceId> => {
 
 /** `report`, once per failure: a failure said twice (a toast, then an alert) is one line and one reference. */
 const reportOnce = (error: unknown): O.Option<TraceId> => {
-  if (!UnknownError.isWeakKey(error)) return report(error)
+  if (!P.isObjectOrArray(error)) return report(error)
   const before = O.fromUndefinedOr(reported.get(error))
   if (O.isSome(before)) return before.value
   const reference = report(error)
@@ -317,8 +316,8 @@ const worded: {
     // Said by its kind, from the sentences the app installed (the contract's `modelSentences`), never by the error's
     // own text: a provider's words never reach the screen.
     Match.when(S.is(ModelTrouble), (trouble) => said("The model did not answer", troubleSentence(trouble.kind))),
-    Match.when(S.is(HttpApiError.BadRequestProblem), () => {
-      const problems = requestProblems(error, options.fields)
+    Match.when(S.is(HttpApiError.BadRequestProblem), (problem) => {
+      const problems = requestProblems(problem, options.fields)
       return A.match(problems, {
         onEmpty: () =>
           said("This was not accepted", "Something in it was not accepted. Reload the page and try again."),
@@ -360,7 +359,7 @@ const worded: {
   // What the app's own request or a model's call met before any handler answered: said in today's words, the same for
   // both.
   const met = metOf(error)
-  if (O.isSome(met)) return O.some(saidMet(met.value))
+  if (O.isSome(met)) return O.some(metDecision(met.value).words)
   // The model's server failed with an error its Api does not declare: the library sends one defect in its place.
   if (isUndeclared(error)) return O.some(ourSide)
   // A defect met in the browser (`failureOf`): it may not have gone through, so it is said as a server error is.
@@ -483,51 +482,37 @@ export const toastCause: {
 )
 
 // The words a request's failure is said in, today's for the app's own HTTP requests, and the same for a model's call.
-const unreached: Said = {
-  title: "The server could not be reached",
-  sentence: "Check the connection and try again. Nothing was lost on this page.",
-  problems: [],
-  reference: O.none()
-}
+const unreached: Said = said(
+  "The server could not be reached",
+  "Check the connection and try again. Nothing was lost on this page."
+)
 // A server error does not say whether the request was applied: a command can be stored and its answer lost on the way
 // back, and a second press is a new command. So the sentence never says "nothing was changed"; it says to look first.
-const ourSide: Said = {
-  title: "Something went wrong on our side",
-  sentence: "It may not have gone through. Reload the page to see what is stored before trying again.",
-  problems: [],
-  reference: O.none()
-}
+const ourSide: Said = said(
+  "Something went wrong on our side",
+  "It may not have gone through. Reload the page to see what is stored before trying again."
+)
 // A read or a write that waited for its view and ran out of time (`ConsistencyTimeout`): from a command it was stored
 // and only the view is behind, from a read nothing was sent, and the error does not say which. So the words are its
 // own (Benjamin, 2026-11-28, "Own words") and, as a server error's, never say to press again before looking.
-const behind: Said = {
-  title: "This is taking longer than usual",
-  sentence: "The page has not caught up yet. Reload it in a moment to see what is stored before trying again.",
-  problems: [],
-  reference: O.none()
-}
+const behind: Said = said(
+  "This is taking longer than usual",
+  "The page has not caught up yet. Reload it in a moment to see what is stored before trying again."
+)
 /**
  * The words for a chosen file the browser would not keep, as the Upload step shows them beside the file's name for
  * as long as they are true (Benjamin, 2026-11-29): the one wording, here and in `sayError`.
  */
-export const fileNotKept: Said = {
-  title: "This browser would not keep your progress",
-  sentence:
-    "Your work on this page is fine, but a refresh would lose it. Finish here, or allow this site to store data.",
-  problems: [],
-  reference: O.none()
-}
+export const fileNotKept: Said = said(
+  "This browser would not keep your progress",
+  "Your work on this page is fine, but a refresh would lose it. Finish here, or allow this site to store data."
+)
 /**
  * The words for a chunk of the page's code that did not load (`ChunkNotLoaded`): after a deploy the page is older than
  * the server, and a reload carries on (Benjamin, 2026-11-29). Shown with a Reload button (`reloadAction`), which the
  * person presses: the page never reloads by itself, so nothing unsaved goes without a word.
  */
-export const newerVersion: Said = {
-  title: "A newer version is out",
-  sentence: "Reload to carry on.",
-  problems: [],
-  reference: O.none()
-}
+export const newerVersion: Said = said("A newer version is out", "Reload to carry on.")
 /**
  * The button that goes with `newerVersion`: it reloads the page when pressed, and only then. Saved progress brings the
  * person back to their step.
@@ -537,24 +522,9 @@ export const reloadAction: { readonly label: string; readonly onClick: () => voi
   onClick: () => window.location.reload()
 }
 // The chosen file changed on disk after it was chosen (`FileMoved`): Benjamin's words of 2026-11-29.
-const fileMoved: Said = {
-  title: "The file was not read",
-  sentence: "The file was moved or changed, choose it again.",
-  problems: [],
-  reference: O.none()
-}
-const tooMany: Said = {
-  title: "Too many requests at once",
-  sentence: "Wait a few seconds and try again.",
-  problems: [],
-  reference: O.none()
-}
-const unreadable: Said = {
-  title: "The server's answer could not be read",
-  sentence: "Reload the page and try again.",
-  problems: [],
-  reference: O.none()
-}
+const fileMoved: Said = said("The file was not read", "The file was moved or changed, choose it again.")
+const tooMany: Said = said("Too many requests at once", "Wait a few seconds and try again.")
+const unreadable: Said = said("The server's answer could not be read", "Reload the page and try again.")
 
 /**
  * What a request met before any handler answered it: no answer at all (the network, a socket), a live read that
@@ -570,23 +540,18 @@ const Met = S.TaggedUnion({
 }).annotate({ description: "What a request met before any handler answered it." })
 type Met = typeof Met.Type
 
-/** The words for what a request met: a live read that could not reconnect is the server not reached. */
-const saidMet = Met.match({
-  Unreached: () => unreached,
-  LiveReadLost: () => unreached,
-  Answered: ({ status }) => (status === 429 ? tooMany : status >= 500 ? ourSide : unreadable),
-  Unreadable: () => unreadable
-})
+/** Whether an HTTP response status can pass on a later attempt. */
+export const statusMayPass = (status: number): boolean => status === 429 || status >= 500
 
-/**
- * Whether asking again may pass: no answer, a server error or "too many requests" may; an answer that could not be
- * read gets the same answer every time. A live read that could not reconnect is asked again by its own atom, not here.
- */
-const passes = Met.match({
-  Unreached: () => true,
-  LiveReadLost: () => false,
-  Answered: ({ status }) => status === 429 || status >= 500,
-  Unreadable: () => false
+/** What to say and whether to retry. A lost live read reconnects through its own atom. */
+const metDecision = Met.match({
+  Unreached: () => ({ words: unreached, retry: true }),
+  LiveReadLost: () => ({ words: unreached, retry: false }),
+  Answered: ({ status }) => {
+    const retry = statusMayPass(status)
+    return { words: status === 429 ? tooMany : retry ? ourSide : unreadable, retry }
+  },
+  Unreadable: () => ({ words: unreadable, retry: false })
 })
 
 /** The message of the defect a live read fails with once it could not reconnect. */
@@ -616,10 +581,10 @@ const metOfReason = (reason: unknown): Met => {
  * worker's failure is none of these.
  */
 const metOf = (error: unknown): O.Option<Met> => {
-  if (HttpClientError.isHttpClientError(error)) return O.some(error.reason).pipe(O.map(metOfReason))
+  const http = httpReason(error)
+  if (O.isSome(http)) return O.map(http, metOfReason)
   if (!S.is(RpcClientError.RpcClientError)(error)) return O.none()
   const reason = error.reason
-  if (S.is(HttpClientError.HttpClientErrorSchema)(reason)) return O.some(reason.cause).pipe(O.map(metOfReason))
   if (S.is(Socket.SocketErrorReason)(reason)) return O.some(Met.cases.Unreached.make({}))
   if (S.is(RpcClientError.RpcClientDefect)(reason))
     return O.some(S.is(LostLiveRead)(reason.message) ? Met.cases.LiveReadLost.make({}) : Met.cases.Unreadable.make({}))
@@ -631,7 +596,7 @@ const metOf = (error: unknown): O.Option<Met> => {
  * error): node_modules/@alchemy.run/domain/src/internal.ts, `internalError`, read whole by its message.
  */
 class Undeclared extends S.Opaque<Undeclared, { readonly brand: unique symbol }>()(
-  S.Struct({ message: S.Literal("Internal server error") }).annotate({
+  S.Struct({ message: S.tag("Internal server error") }).annotate({
     description: "The defect a model's server sends for a failure its Api does not declare."
   })
 ) {}
@@ -646,4 +611,4 @@ const isUndeclared = (error: unknown): boolean => error instanceof Error && S.is
  */
 export const isTransient = (error: unknown): boolean =>
   // The server's own 500, as the API's problem document: the request was fine, so another try may pass.
-  S.is(HttpApiError.InternalServerErrorProblem)(error) || O.exists(metOf(error), passes)
+  S.is(HttpApiError.InternalServerErrorProblem)(error) || O.exists(metOf(error), (met) => metDecision(met).retry)

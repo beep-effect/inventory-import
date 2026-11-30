@@ -7,14 +7,16 @@
  * @packageDocumentation
  */
 
+import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as RpcClientError from "effect/rpc/RpcClientError"
 
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, vi } from "vitest"
 
 import { installFailureReporting, referenceLine, sayCause, sayError, toastError } from "@inventory/client/SayError"
 import { Forbidden } from "@inventory/kernel/AccessError"
@@ -22,12 +24,19 @@ import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 const toasted = vi.hoisted(() => ({
-  calls: Array<{ readonly title: string; readonly description: unknown }>()
+  calls: Array<{
+    readonly title: string
+    readonly description: unknown
+    readonly style?: { readonly whiteSpace?: string } | undefined
+  }>()
 }))
 vi.mock("sonner", () => ({
   toast: {
-    error: (title: string, options: { readonly description: unknown }) => {
-      toasted.calls.push({ title, description: options.description })
+    error: (
+      title: string,
+      options: { readonly description: unknown; readonly style?: { readonly whiteSpace?: string } | undefined }
+    ) => {
+      toasted.calls.push({ title, description: options.description, style: options.style })
     }
   }
 }))
@@ -74,6 +83,24 @@ describe("the reference of a failure on our side", () => {
     expect(handed).toEqual(["failure"])
   })
 
+  it("reads a wrapped HTTP reference and leaves an absent wrapper cause without one", () => {
+    const failed = answered({ status: 502, headers: { [referenceHeader]: served } })
+    const wrapped = RpcClientError.RpcClientError.make({
+      reason: HttpClientError.HttpClientErrorSchema.fromHttpClientError(failed)
+    })
+    expect(referenceLine(sayError(wrapped, { fields: {} }))).toEqual(O.some(`Reference ${served}`))
+    const withoutCause = RpcClientError.RpcClientError.make({
+      reason: HttpClientError.HttpClientErrorSchema.make({ kind: "DecodeError" })
+    })
+    expect(referenceLine(sayError(withoutCause, { fields: {} }))).toEqual(O.none())
+  })
+
+  it("reports callable and primitive failures each time", () => {
+    const callable = () => undefined
+    for (const failure of [callable, callable, "refused", "refused"]) sayError(failure, { fields: {} })
+    expect(handed).toEqual(["failure", "failure", "failure", "failure"])
+  })
+
   it("is none for a 5xx answer without the header, or with a value that is no trace id", () => {
     expect(sayError(answered({ status: 502, headers: {} }), { fields: {} }).reference).toEqual(O.none())
     expect(
@@ -112,5 +139,6 @@ describe("the reference of a failure on our side", () => {
       `It may not have gone through. Reload the page to see what is stored before trying again.\nReference ${served}`,
       "You are a viewer in Example Works."
     ])
+    expect(A.map(toasted.calls, (call) => call.style?.whiteSpace)).toEqual(["pre-line", undefined])
   })
 })

@@ -25,6 +25,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
@@ -52,13 +53,13 @@ import {
   provideMember,
   provideWhoIsSignedInAsked
 } from "@inventory/client/MemberAtoms"
-import { makeModelAtoms } from "@inventory/client/Model"
+import { Commit, makeModelAtoms } from "@inventory/client/Model"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import type { CounterId, Signed } from "./Counting.fixture"
+import type { CounterId } from "./Counting.fixture"
 import {
   BelowZero,
   CounterIds,
@@ -71,10 +72,8 @@ import {
 } from "./Counting.fixture"
 import { libraryClockFaked, libraryTimePasses, registryOnTestClock, settle } from "./TestWorld.fixture"
 
-interface BumpInput {
-  readonly counterId: CounterId
-  readonly by: number
-}
+type CountingClient = Effect.Success<typeof CountingApi.clientInProcess>
+type BumpInput = Parameters<CountingClient["Bump"]>[0]
 
 /** Every watch a page opens and closes, by whom it was opened for: the member its own client was made for. */
 interface WatchesShape {
@@ -214,7 +213,7 @@ const readJudged = passes("5 millis")
 const sentAgain = passes("480 millis")
 
 /** The five minutes a read nobody looks at is kept pass, and a second more. */
-const fiveMinutesPass = passes(Duration.millis(keepUnwatched + 1_000))
+const fiveMinutesPass = passes(Duration.sum(keepUnwatched, Duration.seconds(1)))
 
 /**
  * The library's clock, for the registry's idle sweep: it lets an atom nobody reads go on `setTimeout` and `Date.now()`
@@ -293,15 +292,29 @@ type Page = {
  * once.
  */
 const page: {
-  (who: O.Option<Member>, idle: O.Option<number>): <R>(clientLayer: Layer.Layer<R>) => Effect.Effect<Page>
-  <R>(clientLayer: Layer.Layer<R>, who: O.Option<Member>, idle: O.Option<number>): Effect.Effect<Page>
-} = dual(3, <R>(clientLayer: Layer.Layer<R>, who: O.Option<Member>, idle: O.Option<number>): Effect.Effect<Page> => {
-  const signedIn = Atom.make(who)
-  return Effect.map(
-    registryOnTestClock({ api: clientLayer, initialValues: [provideMember(signedIn)], idleTTL: idle }),
-    (registry) => ({ registry, signedIn })
-  )
-})
+  (
+    who: O.Option<Member>,
+    idle: O.Option<number>
+  ): <R>(clientLayer: Layer.Layer<R>) => Effect.Effect<Page, never, Scope.Scope>
+  <R>(
+    clientLayer: Layer.Layer<R>,
+    who: O.Option<Member>,
+    idle: O.Option<number>
+  ): Effect.Effect<Page, never, Scope.Scope>
+} = dual(
+  3,
+  <R>(
+    clientLayer: Layer.Layer<R>,
+    who: O.Option<Member>,
+    idle: O.Option<number>
+  ): Effect.Effect<Page, never, Scope.Scope> => {
+    const signedIn = Atom.make(who)
+    return Effect.map(
+      registryOnTestClock({ api: clientLayer, initialValues: [provideMember(signedIn)], idleTTL: idle }),
+      (registry) => ({ registry, signedIn })
+    )
+  }
+)
 
 /**
  * What a page of the hosted model is given: the client its commands go through, and what each member's own client of
@@ -386,7 +399,6 @@ const answered: {
     })
 )
 
-type Receipt = { readonly stream: string; readonly version: number }
 type HeldTotal = ReturnType<Effect.Success<typeof CountingApi.clientInProcess>["CounterTotal"]["get"]>
 
 /**
@@ -395,9 +407,9 @@ type HeldTotal = ReturnType<Effect.Success<typeof CountingApi.clientInProcess>["
  * moved past ten of those tries.
  */
 const totalHeld: {
-  (counter: CounterId, receipt: Receipt): (host: Host) => HeldTotal
-  (host: Host, counter: CounterId, receipt: Receipt): HeldTotal
-} = dual(3, (host: Host, counter: CounterId, receipt: Receipt): HeldTotal =>
+  (counter: CounterId, receipt: Commit.Encoded): (host: Host) => HeldTotal
+  (host: Host, counter: CounterId, receipt: Commit.Encoded): HeldTotal
+} = dual(3, (host: Host, counter: CounterId, receipt: Commit.Encoded): HeldTotal =>
   Effect.forkChild(
     Effect.flatMap(CountingApi.clientInProcess, (api) => api.CounterTotal.get(counter, { atLeast: [receipt] })).pipe(
       Effect.provideContext(host),
@@ -512,7 +524,8 @@ describe("a watched key", () => {
       Effect.gen(function* () {
         const host = yield* hosted(noExpiry.pipe(judging))
         const dana = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
-        const sam = yield* page(served(host).layer, memberOf("mem_sam", "org_prairie"), letGoAtOnce)
+        const observer = served(host)
+        const sam = yield* page(observer.layer, memberOf("mem_sam", "org_prairie"), letGoAtOnce)
         const counter = CounterIds.shared
         dana.registry.mount(bump)
         const looking = sam.registry.mount(total(counter))
@@ -521,10 +534,12 @@ describe("a watched key", () => {
         dana.registry.set(bump, { counterId: counter, by: 4 })
         yield* settle
         const four = yield* showsTotal(sam.registry, counter, 4)
+        expect([observer.opened.current, observer.closed.current]).toEqual([["mem_sam/org_prairie"], []])
         dana.registry.set(bump, { counterId: counter, by: 6 })
         yield* settle
         const ten = yield* showsTotal(sam.registry, counter, 10)
         expect([four, ten]).toEqual([4, 10])
+        expect([observer.opened.current, observer.closed.current]).toEqual([["mem_sam/org_prairie"], []])
         looking()
       })
     )
@@ -862,7 +877,7 @@ describe("a watched key", () => {
 describe("a live read's hold", () => {
   it.effect(
     "holds nothing for a member the page has already left, and says so to the read",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry } = yield* page(Layer.empty, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
       // The page has heard who is signed in now before the read it left is let go.
       expect(registry.get(memberKey)).toBe("mem_dana/org_prairie")
@@ -882,7 +897,7 @@ describe("a live read's hold", () => {
 
   it.effect(
     "ends when its five minutes run out, says so to the read once, and hears no later change of member",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry, signedIn } = yield* page(Layer.empty, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
       const left = MutableRef.make<ReadonlyArray<string>>([])
       const holds = makeHolds({
@@ -905,7 +920,7 @@ describe("a live read's hold", () => {
 
   it.effect(
     "taken again for the same member, lets go of the earlier one",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry } = yield* page(Layer.empty, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
       const holds = makeHolds({ forget: () => {}, leave: () => {}, members: () => [] })
       const earlier = Atom.make(0)
@@ -968,11 +983,15 @@ const refusedFirst = (refusals: number) => {
  * the test answers (`answer`), as the app's session is: the member it answers is who the page is for from then on. Its
  * registry is on the test's clock.
  */
-const askingPage = Effect.fn("askingPage")(function* (clientLayer: Layer.Layer<never>): Effect.fn.Return<{
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly asks: MutableRef.MutableRef<number>
-  readonly answer: (who: ReturnType<typeof memberOf>) => void
-}> {
+const askingPage = Effect.fn("askingPage")(function* (clientLayer: Layer.Layer<never>): Effect.fn.Return<
+  {
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly asks: MutableRef.MutableRef<number>
+    readonly answer: (who: ReturnType<typeof memberOf>) => void
+  },
+  never,
+  Scope.Scope
+> {
   const signedIn = Atom.make(memberOf("mem_dana", "org_prairie")).pipe(Atom.keepAlive)
   const asking = Atom.make(false).pipe(Atom.keepAlive)
   const asks = MutableRef.make(0)
@@ -1036,6 +1055,54 @@ describe("a model call refused for want of a member", () => {
     )
   )
 
+  it.effect(
+    "a one-shot query waits for its original member before resending",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const constructed: Array<string> = []
+      const sent: Array<readonly [string, string]> = []
+      const host = yield* hosted(noExpiry.pipe(judging))
+      const t = yield* askingPage(served(host).layer)
+      const original = "mem_dana/org_prairie"
+      const other = "mem_dana/org_northline"
+      const row = counting.queried(
+        (_client, get) => {
+          const owner = get.registry.get(memberKey)
+          constructed.push(owner)
+          return Effect.suspend(() => {
+            const forMember = get.registry.get(memberKey)
+            sent.push([owner, forMember])
+            return sent.length === 1 ? Effect.fail(nobodyAsNamed) : Effect.succeed(forMember)
+          })
+        },
+        { reactivityKeys: [], keep: "page" }
+      )
+      t.registry.mount(row)
+      yield* settle
+      expect([t.asks.current, constructed, sent]).toEqual([1, [original], [[original, original]]])
+      t.answer(memberOf("mem_dana", "org_northline"))
+      yield* settle
+      expect(constructed).toEqual([original, other])
+      expect(sent).toEqual([
+        [original, original],
+        [other, other]
+      ])
+      expect(AsyncResult.value(t.registry.get(row))).toEqual(O.some(other))
+      expect(heldReadMembers()).toContain(original)
+      t.answer(memberOf("mem_dana", "org_prairie"))
+      yield* settle
+      expect([t.asks.current, constructed, sent]).toEqual([
+        1,
+        [original, other],
+        [
+          [original, original],
+          [other, other],
+          [original, original]
+        ]
+      ])
+      expect(AsyncResult.value(t.registry.get(row))).toEqual(O.some(original))
+    })
+  )
+
   it.effect("a watched read that lost its connection asks nothing: it was not refused", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -1090,10 +1157,7 @@ describe("a model call refused for want of a member", () => {
 })
 
 /** A take's input: the counter and how much it takes. */
-interface TakeInput {
-  readonly counterId: CounterId
-  readonly by: number
-}
+type TakeInput = Parameters<CountingClient["Take"]>[0]
 
 const take = counting.command<TakeInput>()((api, input, sent) => api.Take(input, sent), {
   reactivityKeys: O.none(),
@@ -1179,16 +1243,16 @@ describe("the kit's atoms on a real model in process", () => {
     )
   )
 
-  it("cannot be given a client whose commands' session is left out: the registry's layer does not type-check", () => {
+  const provideApiRequiresSession = () => {
     const withoutSession = CountingApi.layerClientInProcess.pipe(
       Layer.provide(Layer.mergeAll(CountingHost, noExpiry.pipe(judging).layer))
     )
     const withSession = CountingApi.layerClientInProcess.pipe(
       Layer.provide(Layer.mergeAll(CountingHost, noExpiry.pipe(judging).layer, signing(true)))
     )
-    // `provideApi` takes a layer that needs nothing: the one with the session left out still needs it.
-    expectTypeOf<Layer.Services<typeof withoutSession>>().toEqualTypeOf<Signed>()
-    expectTypeOf<Layer.Services<typeof withSession>>().toEqualTypeOf<never>()
-    expect(provideApi(withSession).length).toBe(2)
-  })
+    // @ts-expect-error The API provider cannot be called with a layer that still requires a session.
+    expectTypeOf<typeof provideApi>().toExtend<(layer: typeof withoutSession) => unknown>()
+    provideApi(withSession)
+  }
+  void provideApiRequiresSession
 })
