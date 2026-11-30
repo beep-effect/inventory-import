@@ -29,6 +29,7 @@ import {
 import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
 import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.check.ts"
 import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
+import { PropsTypesFinding, propsTypesSentence } from "../src/commands/Laws/PropsTypes.check.ts"
 import { ScreensFinding, screensSentence } from "../src/commands/Laws/Screens.check.ts"
 import type { TryFinding } from "../src/commands/Laws/Try.check.ts"
 import type { PromiseUse } from "../src/commands/Laws/internal/promiseCode.ts"
@@ -274,6 +275,49 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
       layer: "domain"
     }),
     'err:   packages/catalog/domain/package.json exports ./*.decision: a domain\'s pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a domain (Kinds.schema.ts)'
+  ]
+})
+
+const propsTypesRead =
+  "every .tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ledgers/props-types.json are listed"
+
+members<PropsTypesFinding>("laws props-types", PropsTypesFinding, propsTypesSentence, {
+  Clean: [
+    PropsTypesFinding.cases.Clean.make({ listed: 36 }),
+    `out: props-types:check OK  no new exported component takes props of another type: ledgers/props-types.json still lists 36 files that hold one, each at its number (${propsTypesRead})`
+  ],
+  Refused: [
+    PropsTypesFinding.cases.Refused.make({ broken: true }),
+    `err: props-types:check FAIL  an exported component takes props that are not <Component>Props declared in its file. Write what each line says (${propsTypesRead}):`
+  ],
+  Unlisted: [
+    PropsTypesFinding.cases.Unlisted.make({ why: "not a git repository" }),
+    "err: git could not list the files, so none was checked: not a git repository"
+  ],
+  Ledger: [
+    PropsTypesFinding.cases.Ledger.make({ said: "ledgers/props-types.json is not a ledger" }),
+    "err: ledgers/props-types.json is not a ledger"
+  ],
+  At: [
+    PropsTypesFinding.cases.At.make({
+      place: "packages/review/src/internal/ReviewGrid.tsx:40",
+      component: "ReviewGrid",
+      fault: "misnamed",
+      written: "GridProps"
+    }),
+    "err: packages/review/src/internal/ReviewGrid.tsx:40  ReviewGrid takes GridProps, a type of another name: its props type is named for it, ReviewGridProps, declared in this file (type ReviewGridProps = GridProps where a type is shared), and write ReviewGridProps on its first parameter; see docs/standards/building-screens.md"
+  ],
+  Standing: [
+    PropsTypesFinding.cases.Standing.make({
+      file: "packages/review/src/internal/parts.tsx",
+      grew: false,
+      words: "breaks the rule no more: take its line off"
+    }),
+    "err: packages/review/src/internal/parts.tsx  breaks the rule no more: take its line off"
+  ],
+  Unread: [
+    PropsTypesFinding.cases.Unread.make({ place: "packages/review/src/a.tsx:3", why: "the file could not be parsed" }),
+    "err: packages/review/src/a.tsx:3  the file could not be parsed"
   ]
 })
 

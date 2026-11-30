@@ -26,5 +26,12 @@ status: draft
 - **Look a component up before building one** ([the kit](../kit.md) "Finding and adding a component"), and choose the part
   that fits: Tooltip, DropdownMenu, AlertDialog, Badge, Field or Item, not a styled `div`. Check: the review lists
   each remaining custom part with its reason.
+- **An exported component takes its props as `<Component>Props`, declared in its own file**: a type alias or an
+  interface, exported or not, generics allowed (`ListTableProps<Row>`); a component with no parameter needs none. Not
+  an inline type, not a type of another name (a shared type gets an alias, `type VendorsFormProps = CellFormProps`),
+  not a `<Component>Props` imported from another file. A capitalised function at the top of a `.tsx` is a component
+  whatever its body draws (Benjamin, 2026-11-29 and 2026-11-30: `explorations/module-taxonomy/decisions/`, "four
+  smaller conventions join the ui-grammar goal" and "a capitalised function drawn as JSX is a component"). Check: `bun run props-types:check`, whose
+  ledgers (`ledgers/props-types.json` in each UI package) list today's files and only shrink.
 - **A registry component's features go onto the screen's own components.** Sorting, filters, column view and search
   belong on the table the screen already uses, not in a second table. Check: one table component per screen.

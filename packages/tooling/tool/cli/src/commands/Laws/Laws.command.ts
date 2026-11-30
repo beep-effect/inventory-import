@@ -63,6 +63,7 @@ import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promiseSentence, promises } from "./Promises.check.ts"
+import { propsTypes, propsTypesSentence } from "./PropsTypes.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
 import { registryOrder, registryOrderSentence } from "./RegistryOrder.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
@@ -376,6 +377,15 @@ export const promisesCommand = Command.make("promises", {}, () =>
   Command.withDescription("No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain")
 )
 
+/** `laws props-types`: every exported component takes <Component>Props declared in its file, but in the files listed. */
+export const propsTypesCommand = Command.make("props-types", {}, () =>
+  Effect.flatMap(propsTypes(), emit(propsTypesSentence))
+).pipe(
+  Command.withDescription(
+    "Every exported component takes its props as <Component>Props, a type declared in its own file"
+  )
+)
+
 /** `laws readonly`: every property of an object type or an interface is readonly. */
 export const readonlyCommand = Command.make("readonly", {}, () =>
   Effect.flatMap(readonlyProperties, emit(readonlySentence))
@@ -564,6 +574,7 @@ export const lawsCommand = Command.make("laws").pipe(
     placesCommand,
     privatePathsCommand,
     promisesCommand,
+    propsTypesCommand,
     readonlyCommand,
     refCallbacksCommand,
     registryOrderCommand,
