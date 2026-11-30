@@ -22,6 +22,7 @@ import * as Digest from "effect/crypto/Digest"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as NetAddress from "effect/net/NetAddress"
 import type * as Socket from "effect/socket/Socket"
+import type * as SocketServer from "effect/socket/SocketServer"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { RepoError } from "../src/Cli.errors.ts"
@@ -96,8 +97,13 @@ const services = Layer.mergeAll(
 )
 
 layer(services)("vendor alchemy check", (it) => {
-  it.effect("says the one sentence for a consistent pin", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says the one sentence for a consistent pin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError,
+      AlchemyRegistry | Deflate | Digest.Digest | RefusingProxy
+    > {
       const { exit, said } = yield* checked({})
       expect(Result.isSuccess(exit)).toBe(true)
       expect(said).toEqual([
@@ -106,8 +112,13 @@ layer(services)("vendor alchemy check", (it) => {
     })
   )
 
-  it.effect("says each problem and fails with their count", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says each problem and fails with their count",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RepoError,
+      AlchemyRegistry | Deflate | Digest.Digest | RefusingProxy
+    > {
       const { exit, said } = yield* checked({ "vendor/alchemy/stray.tgz": "y" })
       assertFailure(
         exit,
@@ -144,18 +155,27 @@ const through = Effect.fn("through")(function* ({
 }, Effect.scoped)
 
 layer(RefusingProxy.layer)("the refusing proxy", (it) => {
-  it.effect("refuses the registry and plain HTTP, tunnels the rest, and remembers each", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses the registry and plain HTTP, tunnels the rest, and remembers each",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SocketServer.SocketServerError | Socket.SocketError | RepoError,
+      RefusingProxy | Scope.Scope
+    > {
       const echo = yield* BunSocketServer.make({ port: 0, host: "127.0.0.1" })
       const echoPort = NetAddress.isInetAddress(echo.address) ? echo.address.port : 0
       yield* Effect.forkScoped(
-        echo.run((socket) =>
-          Effect.gen(function* () {
-            const reader = yield* socket.reader
-            const writer = yield* socket.writer
-            const chunks = yield* reader.pull
-            yield* writer.writeAll(chunks)
-          }).pipe(Effect.scoped, Effect.ignore({ log: "Debug", message: "the echo server's connection ended" }))
+        echo.run(
+          Effect.fnUntraced(
+            function* (socket: Socket.Socket): Effect.fn.Return<void, Socket.SocketError, Scope.Scope> {
+              const reader = yield* socket.reader
+              const writer = yield* socket.writer
+              const chunks = yield* reader.pull
+              yield* writer.writeAll(chunks)
+            },
+            Effect.scoped,
+            Effect.ignore({ log: "Debug", message: "the echo server's connection ended" })
+          )
         )
       )
       const proxy = yield* RefusingProxy.use((service) => service.open)
@@ -182,6 +202,6 @@ layer(RefusingProxy.layer)("the refusing proxy", (it) => {
         ProxyAsked.make({ verdict: "refused, plain HTTP", host: "http://example.test/" }),
         ProxyAsked.make({ verdict: "reached", host: "127.0.0.1" })
       ])
-    }).pipe(Effect.scoped)
+    }, Effect.scoped)
   )
 })

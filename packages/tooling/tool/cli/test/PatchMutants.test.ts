@@ -105,8 +105,9 @@ const run = ({
   )
 
 describe("mutants patches", () => {
-  it.effect("lists each mutant with its folder and reason, and runs nothing", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "lists each mutant with its folder and reason, and runs nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const { exit, printed } = yield* run({ args: ["--list", "--only", "guard-always,guard-same"] })
       expect(Result.isSuccess(exit)).toBe(true)
       expect(printed).toEqual([
@@ -116,16 +117,18 @@ describe("mutants patches", () => {
     })
   )
 
-  it.effect("refuses a key no mutant has, with exit 1", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a key no mutant has, with exit 1",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const { exit, printed } = yield* run({ args: ["--only", "guard-always,nope,also-not"] })
       assertFailure(exit, CheckFailed.make({}))
       expect(printed).toEqual(["mutants: no mutant named nope, also-not"])
     })
   )
 
-  it.effect("stops with exit 2 when the unchanged copy does not pass", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stops with exit 2 when the unchanged copy does not pass",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const { exit, printed } = yield* run({ args: [], baselineFails: true })
       assertFailure(exit, CheckStopped.make({}))
       expect(printed).toEqual([
@@ -134,8 +137,9 @@ describe("mutants patches", () => {
     })
   )
 
-  it.effect("says each mutant held, let through, not applied or not code, and fails when one is not held", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says each mutant held, let through, not applied or not code, and fails when one is not held",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const { exit, printed } = yield* run({ args: [] })
       assertFailure(exit, CheckFailed.make({}))
       expect(printed).toEqual([
@@ -149,8 +153,9 @@ describe("mutants patches", () => {
     })
   )
 
-  it.effect("passes when every mutant chosen is held", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes when every mutant chosen is held",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const { exit, printed } = yield* run({ args: ["--only", "guard-always"] })
       expect(Result.isSuccess(exit)).toBe(true)
       expect(A.takeRight(printed, 1)).toEqual(["mutants OK  1 of 1 held by the patch's test"])

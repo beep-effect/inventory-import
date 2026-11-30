@@ -12,13 +12,19 @@
  */
 
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
+import type * as Digest from "effect/crypto/Digest"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import type { RepoError } from "../../Cli.errors.ts"
+import type { Repo } from "../../Repo.service.ts"
 import { alchemyCheck, readPin } from "./AlchemyCheck.check.ts"
 import { installWithoutRegistry } from "./AlchemyInstall.task.ts"
 import { alchemyRepin } from "./AlchemyRepin.task.ts"
+import type { RefusingProxy } from "./RefusingProxy.service.ts"
 
 const install = Flag.Boolean("install").pipe(
   Flag.withDescription("Then install a copy of the tree with an empty cache, refused the library's registry"),
@@ -26,8 +32,16 @@ const install = Flag.Boolean("install").pipe(
 )
 
 /** `vendor alchemy check [--install]`. */
-export const alchemyCheckCommand = Command.make("check", { install }, (flags) =>
-  Effect.gen(function* () {
+export const alchemyCheckCommand = Command.make(
+  "check",
+  { install },
+  Effect.fn("vendor.alchemy.check")(function* (flags: {
+    readonly install: boolean
+  }): Effect.fn.Return<
+    void,
+    RepoError,
+    Repo | Digest.Digest | FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner | RefusingProxy
+  > {
     const pin = yield* readPin
     yield* alchemyCheck(pin)
     if (flags.install) yield* installWithoutRegistry(pin)

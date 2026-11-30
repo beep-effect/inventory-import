@@ -298,15 +298,17 @@ const writeLockHashes = Effect.fn("AlchemyRepin.writeLockHashes")(function* (
   const lock = yield* Effect.reduce(
     pin.packages,
     () => start,
-    (text: string, source: PinnedPackage) =>
-      Effect.gen(function* () {
-        const bytes = yield* repo.bytes(repo.join(repo.root, vendorFolder, source.file))
-        const integrity = yield* integrityOf(bytes)
-        const done = lockWritten({ lock: text, source, integrity })
-        if (done.count === 0)
-          yield* Console.error(`  ${source.package}: no workspace asks for it, so it is not in bun.lock`)
-        return done.lock
-      })
+    Effect.fnUntraced(function* (
+      text: string,
+      source: PinnedPackage
+    ): Effect.fn.Return<string, RepoError, Digest.Digest> {
+      const bytes = yield* repo.bytes(repo.join(repo.root, vendorFolder, source.file))
+      const integrity = yield* integrityOf(bytes)
+      const done = lockWritten({ lock: text, source, integrity })
+      if (done.count === 0)
+        yield* Console.error(`  ${source.package}: no workspace asks for it, so it is not in bun.lock`)
+      return done.lock
+    })
   )
   yield* repo.write(lockFile, lock)
 })

@@ -74,8 +74,9 @@ const commit = "449ba5c"
 const where = `https://pkg.alchemy.run/alchemy/${commit}`
 
 describe("the registry", () => {
-  it.effect("reads a commit's address from its redirect, asking again after a 500", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads a commit's address from its redirect, asking again after a 500",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const registry = yield* registryAnswering([{ status: 500 }, { status: 302, location: "/alchemy/-/abc.tgz" }])
       const { result, said } = yield* answered(registry.tarballAddress({ name: "alchemy", commit }))
       expect(result).toEqual(Result.succeed("https://pkg.alchemy.run/alchemy/-/abc.tgz"))
@@ -83,8 +84,9 @@ describe("the registry", () => {
     })
   )
 
-  it.effect("says the registry has no build of a commit it answers 404 for", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "says the registry has no build of a commit it answers 404 for",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const registry = yield* registryAnswering([{ status: 404 }])
       const { result } = yield* answered(registry.tarballAddress({ name: "alchemy", commit }))
       assertFailure(
@@ -97,8 +99,9 @@ describe("the registry", () => {
     })
   )
 
-  it.effect("stops after three answers that are worth asking again", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stops after three answers that are worth asking again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const registry = yield* registryAnswering([{ status: 503 }])
       const { result } = yield* answered(registry.download({ address: "https://pkg.alchemy.run/a/-/b.tgz", name: "a" }))
       assertFailure(

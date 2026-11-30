@@ -1,7 +1,7 @@
 /**
  * The root command, `beep`, as a person meets it: its help names every group and command it mounts, and a flag it
  * does not know is named on standard error. Parsing runs no command, so the services are the real ones, built on this
- * repository, and nothing they reach is started.
+ * repository, and nothing they reach is started: no request goes to the Alchemy registry and the proxy is not opened.
  *
  * @packageDocumentation
  */
@@ -21,11 +21,15 @@ import * as Str from "effect/String"
 import type * as Terminal from "effect/Terminal"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { rootCommand } from "@beep/repo-cli/Root"
 
 import { Repo } from "../src/Repo.service.ts"
+import { AlchemyRegistry } from "../src/commands/Alchemy/AlchemyRegistry.service.ts"
+import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
+import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
@@ -36,7 +40,16 @@ import { SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts
 import { consoleMark, linesSince } from "./support/console.ts"
 
 /** What bin.main.ts runs every command with, on Node's services. */
-const services = Layer.mergeAll(Workstation.layer, Vitest.layer, GitHubLive, SessionSourcesLive, CheckedOutLive).pipe(
+const services = Layer.mergeAll(
+  Workstation.layer,
+  Vitest.layer,
+  GitHubLive,
+  SessionSourcesLive,
+  CheckedOutLive,
+  AlchemyRegistry.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+  Deflate.layer,
+  RefusingProxy.layer
+).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(NodeServices.layer),
   Layer.provideMerge(Digest.layerWebCrypto)
@@ -96,11 +109,14 @@ layer(services)("beep, the root command", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       never,
+      | AlchemyRegistry
       | ChildProcessSpawner.ChildProcessSpawner
+      | Deflate
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
       | Path.Path
+      | RefusingProxy
       | Repo
       | Scope.Scope
       | SessionSources
@@ -121,11 +137,14 @@ layer(services)("beep, the root command", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       never,
+      | AlchemyRegistry
       | ChildProcessSpawner.ChildProcessSpawner
+      | Deflate
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
       | Path.Path
+      | RefusingProxy
       | Repo
       | Scope.Scope
       | SessionSources

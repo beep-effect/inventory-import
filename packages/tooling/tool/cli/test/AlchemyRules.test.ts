@@ -17,6 +17,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Pin, PinnedPackage, TarMember } from "../src/commands/Alchemy/Alchemy.schema.ts"
 import type { PinState } from "../src/commands/Alchemy/AlchemyPin.rules.ts"
 import {
@@ -78,8 +79,9 @@ const lines = encoder.encode(
 )
 
 layer(Layer.merge(Digest.layerWebCrypto, Deflate.layer))("vendor alchemy, the archive", (it) => {
-  it.effect("writes the bytes Python's tarfile writes, a long name in a pax header", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "writes the bytes Python's tarfile writes, a long name in a pax header",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Digest.Digest> {
       const archive = tarArchive([short, long])
       expect(archive.length).toBe(10240)
       const digest = yield* Digest.Digest
@@ -95,8 +97,9 @@ layer(Layer.merge(Digest.layerWebCrypto, Deflate.layer))("vendor alchemy, the ar
     )
   })
 
-  it.effect('gzips as GzipFile(mtime=0, filename="") does, byte for byte, and reads it back', () =>
-    Effect.gen(function* () {
+  it.effect(
+    'gzips as GzipFile(mtime=0, filename="") does, byte for byte, and reads it back',
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Deflate | Digest.Digest> {
       const deflate = yield* Deflate
       const digest = yield* Digest.Digest
       const deflated = yield* deflate.deflateRaw(lines)
