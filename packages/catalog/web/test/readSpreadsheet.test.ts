@@ -448,7 +448,8 @@ describe("Failures a person can act on", () => {
       expect(sayError(error, { fields: {} })).toEqual({
         title: "The file was not read",
         sentence: '"stock.csv" is not a spreadsheet: it is a PDF. Choose a .csv or .xlsx file.',
-        problems: []
+        problems: [],
+        reference: O.none()
       })
     })
   )

@@ -119,7 +119,8 @@ describe("saying a failure", () => {
     expect(sayError(NotSignedIn.make({ reason, cause: "another member" }), { fields: {} })).toEqual({
       title: "We could not tell who you are",
       sentence: "You are signed in as someone else in this browser. Reload to carry on as them.",
-      problems: []
+      problems: [],
+      reference: O.none()
     })
     expect(sayError(NotSignedIn.make({ reason: "Sign in to continue." }), { fields: {} }).sentence).toBe(
       "Reload the page. If it happens again, sign in again."
@@ -202,7 +203,7 @@ describe("a request whose every try was overtaken", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined)
     for (const reason of reasons) {
       const said = sayError(DraftBusy.make({ reason }), { fields: {} })
-      expect(said).toEqual({ title: "Nothing was written", sentence: reason, problems: [] })
+      expect(said).toEqual({ title: "Nothing was written", sentence: reason, problems: [], reference: O.none() })
       // The title names neither the import nor the items: one of the sentences says the import did not change.
       expect(said.title).not.toMatch(/import|item/i)
     }
@@ -231,7 +232,8 @@ describe("a file that was not read or kept", () => {
     ).toEqual({
       title: "The file was not read",
       sentence: "items.csv is empty. Choose another file.",
-      problems: []
+      problems: [],
+      reference: O.none()
     })
     expect(
       sayError(ReadFailed.make({ message: "The file could not be opened. Try again." }), { fields: {} }).sentence
@@ -270,7 +272,8 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
     expect(sayError(unloaded, { fields: {} })).toEqual({
       title: "A newer version is out",
       sentence: "Reload to carry on.",
-      problems: []
+      problems: [],
+      reference: O.none()
     })
     expect(newerVersion).toEqual(sayError(unloaded, { fields: {} }))
     // A chunk that did not load inside an orDie keeps its words: it is not a bug.
@@ -282,7 +285,8 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
     expect(sayError(moved, { fields: {} })).toEqual({
       title: "The file was not read",
       sentence: "The file was moved or changed, choose it again.",
-      problems: []
+      problems: [],
+      reference: O.none()
     })
     expect(sayCause(Cause.fail(moved), { fields: {} })).toEqual(O.some(sayError(moved, { fields: {} })))
   })
@@ -500,8 +504,13 @@ describe("a model's refusal", () => {
     expect(served).toEqual([[TooHigh]])
     const said = A.map([BelowZero.make({ total: 3 }), TooHigh.make()], (refusal) => sayError(refusal, { fields: {} }))
     expect(said).toEqual([
-      { title: "Not enough on the counter", sentence: "It holds 3. Take less.", problems: [] },
-      { title: "This counter is not shown", sentence: "Its total is over a hundred.", problems: [] }
+      { title: "Not enough on the counter", sentence: "It holds 3. Take less.", problems: [], reference: O.none() },
+      {
+        title: "This counter is not shown",
+        sentence: "Its total is over a hundred.",
+        problems: [],
+        reference: O.none()
+      }
     ])
     for (const one of said) {
       expect(one).not.toEqual(fallback)
@@ -530,7 +539,8 @@ describe("a model's refusal", () => {
     expect(said).toEqual({
       title: "This is taking longer than usual",
       sentence: "The page has not caught up yet. Reload it in a moment to see what is stored before trying again.",
-      problems: []
+      problems: [],
+      reference: O.none()
     })
     expect(`${said.title} ${said.sentence}`).not.toMatch(/nothing (was|has been) changed|try again,|went wrong/i)
   })

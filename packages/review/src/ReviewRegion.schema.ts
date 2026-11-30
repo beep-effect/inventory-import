@@ -24,11 +24,18 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import type * as HashMap from "effect/HashMap"
-import type * as O from "effect/Option"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
+
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { CellText, ColumnKey, ReviewDecision, RowKey } from "./ReviewDecision.schema.ts"
 import { $ReviewId } from "./internal/identity.ts"
@@ -360,7 +367,19 @@ export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
         'Shown when the person asks "Why?". `basis` names the rule or the model; 25 words at most with `detail`.'
     })
   )
-) {}
+) {
+  /** The choice values in the order their buttons and target columns use. */
+  static readonly choiceValues = (fix: {
+    readonly to: string
+    readonly why: Pick<Why, "alternatives">
+  }): ReadonlyArray<string> => [fix.to, ...fix.why.alternatives]
+
+  /** First position of the choice in the fix's primary value and alternatives. */
+  static readonly choicePosition = (
+    fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> },
+    value: string
+  ): O.Option<number> => A.findFirstIndex(Why.choiceValues(fix), (candidate) => candidate === value)
+}
 /** `Why` as it is encoded. */
 export declare namespace Why {
   export interface Encoded {
@@ -463,7 +482,13 @@ export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>(
       S.withConstructorDefault(Effect.succeed(false))
     )
   }).pipe($I.annoteSchema("Choice", { description: "One value the person may pick on a row with no default" }))
-) {}
+) {
+  /** The label, optional note and suggestion marker as displayed on the button. */
+  static buttonText(choice: Choice): string {
+    const label = O.match(choice.note, { onNone: () => choice.label, onSome: (note) => `${choice.label}, ${note}` })
+    return choice.suggested ? `${label} (suggested)` : label
+  }
+}
 /** `Choice` as it is encoded. */
 export declare namespace Choice {
   export interface Encoded {
@@ -514,11 +539,12 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
-    fix: S.OptionFromOptionalKey(Fix).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
+    fix: S.suspend(() => Fix).pipe(
       S.annotateKey({
         description: "What would settle it. Without one the person edits the value or leaves the row out."
-      })
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     rivals: S.Array(RowKey).pipe(
       S.annotateKey({
@@ -537,7 +563,20 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annoteSchema("Problem", { description: "Why a row needs the person, and what would settle it" }))
-) {}
+) {
+  /** The direct choice when the caller supplied exactly one. */
+  static singleChoice(problem: Problem): O.Option<Choice> {
+    return O.flatMap(
+      O.filter(problem.choices, (picks) => picks.length === 1),
+      A.head
+    )
+  }
+
+  /** The label for opening the choice picker. */
+  static pickPrompt(problem: Problem): string {
+    return O.match(problem.ask, { onNone: () => "Choose", onSome: (ask) => ask })
+  }
+}
 /** `Problem` as it is encoded. */
 export declare namespace Problem {
   export interface Encoded {
@@ -584,9 +623,10 @@ export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symb
       S.withDecodingDefaultTypeKey(Effect.succeed([])),
       S.withConstructorDefault(Effect.succeed([]))
     ),
-    problem: S.OptionFromOptionalKey(Problem).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Why this row needs the person. A row without one is ready." })
+    problem: S.suspend(() => Problem).pipe(
+      S.annotateKey({ description: "Why this row needs the person. A row without one is ready." }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     stored: S.Boolean.pipe(
       S.annotateKey({
@@ -621,7 +661,11 @@ export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symb
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annoteSchema("ReviewRow", { description: "One row of the file as the review shows it" }))
-) {}
+) {
+  /** The supplied row label, or the decimal line number. */
+  static readonly nameOf = (row: Pick<ReviewRow, "line" | "label">): string =>
+    O.match(row.label, { onNone: () => String(row.line), onSome: (label) => label })
+}
 /** `ReviewRow` as it is encoded. */
 export declare namespace ReviewRow {
   export interface Encoded {
@@ -666,13 +710,17 @@ export declare namespace UndoStep {
 /** Everything the person has decided so far, with the history that takes it back and puts it in force again. */
 export const ReviewState = S.Struct({
   decisions: S.HashMap(RowKey, ReviewDecision).pipe(S.annotateKey({ description: "Each decided row's decision" })),
-  undo: S.Array(UndoStep).pipe(S.annotateKey({ description: "The steps an undo takes back, the latest last" })),
+  undo: S.Array(UndoStep).pipe(
+    S.annotateKey({ description: "The steps an undo takes back, the latest last" }),
+    S.withConstructorDefault(Effect.succeed([]))
+  ),
   redo: S.Array(UndoStep).pipe(
     S.annotateKey({
       description:
         "Steps taken back, the latest last: a redo puts the last one in force again. Any new decision empties it. " +
         "Each is shaped like an undo step: `before` holds the decisions its rows had when it was undone."
-    })
+    }),
+    S.withConstructorDefault(Effect.succeed([]))
   )
 }).pipe($I.annoteSchema("ReviewState", { description: "The person's decisions and the history behind them" }))
 
@@ -793,9 +841,9 @@ export declare namespace Patch {
 export class ActPart extends S.Opaque<ActPart, { readonly brand: unique symbol }>()(
   S.Struct({
     patch: Patch.pipe(S.annotateKey({ description: "What the press did to each of these rows" })),
-    rows: S.Array(RowKey).pipe(
-      S.annotateKey({ description: "The rows that got it, in the order the press wrote them" })
-    )
+    rows: S.Array(RowKey)
+      .check(S.isMinLength(1))
+      .pipe(S.annotateKey({ description: "The rows that got it, in the order the press wrote them" }))
   }).pipe($I.annoteSchema("ActPart", { description: "The rows of one press that got the same patch" }))
 ) {}
 /** `ActPart` as it is encoded. */
@@ -809,14 +857,17 @@ export declare namespace ActPart {
 const actStep = Step.pipe(S.annotateKey({ description: "The press this act is: one step, made once" }))
 const actLabel = S.String.pipe(S.annotateKey({ description: "What the press did, in the words its undo says" }))
 
-/**
- * One press as it is handed to the caller, by `type`. `row`: one row's whole decision after the press (an accept or a
- * leave-out of one row, a keep, a put-back, a typed value, one fix taken out of force).
- * `group`: one act on several rows, split by the exact patch each row got (a group accepted, set to a value or taken
- * back, and an accept or a leave-out that wrote more than one row). Undo and redo hand on no act. Branch with
- * `Act.match`.
- */
-export const Act = ActType.toTaggedUnion("type")({
+const groupActFields = {
+  step: actStep,
+  parts: S.Array(ActPart)
+    .check(S.isMinLength(1))
+    .pipe(S.annotateKey({ description: "The rows split by the exact patch each got" })),
+  label: actLabel
+}
+const groupRowCount = (parts: ReadonlyArray<ActPart>): number =>
+  A.reduce(parts, 0, (sum, part) => sum + part.rows.length)
+
+const ActShape = ActType.toTaggedUnion("type")({
   row: {
     step: actStep,
     row: RowKey.pipe(S.annotateKey({ description: "The row decided" })),
@@ -824,12 +875,48 @@ export const Act = ActType.toTaggedUnion("type")({
     label: actLabel
   },
   group: {
-    step: actStep,
-    parts: S.Array(ActPart).pipe(S.annotateKey({ description: "The rows split by the exact patch each got" })),
-    count: Count.pipe(S.annotateKey({ description: "How many rows the press wrote" })),
-    label: actLabel
+    ...groupActFields,
+    count: Count.pipe(S.annotateKey({ description: "How many rows the press wrote" }))
   }
-}).pipe($I.annoteSchema("Act", { description: "One press on the review, as it is handed to the caller" }))
+})
+const GroupActData = ActShape.cases.group.check(
+  S.makeFilter(({ count, parts }) => count === groupRowCount(parts), {
+    identifier: "GroupActCount",
+    title: "Group act row count",
+    description: "The count equals the number of rows in the patches"
+  })
+)
+type GroupActData = typeof GroupActData.Type
+
+const GroupAct = GroupActData.pipe(
+  S.decodeTo(
+    S.declare(S.is(GroupActData), {
+      "~sentinels": [{ key: "type", literal: ActType.Enum.group }],
+      toCodecArbitrary: () =>
+        S.link<GroupActData>()(S.Struct({ type: S.tag(ActType.Enum.group), ...groupActFields }), {
+          decode: SchemaGetter.transform((group) => ({ ...group, count: groupRowCount(group.parts) })),
+          encode: SchemaGetter.forbiddenEncoding
+        })
+    })
+  )
+)
+
+/**
+ * One press as it is handed to the caller, by `type`. `row`: one row's whole decision after the press (an accept or a
+ * leave-out of one row, a keep, a put-back, a typed value, one fix taken out of force).
+ * `group`: one act on several rows, split by the exact patch each row got (a group accepted, set to a value or taken
+ * back, and an accept or a leave-out that wrote more than one row). Undo and redo hand on no act. Branch with
+ * `Act.match`.
+ */
+export const Act = S.Union([ActShape.cases.row, GroupAct]).pipe(
+  S.toTaggedUnion("type"),
+  $I.annoteSchema("Act", { description: "One press on the review, as it is handed to the caller" }),
+  withStatics((schema) => ({
+    /** Builds one group act with the count derived from its ordered parts. */
+    group: (input: Pick<GroupActData, "step" | "label" | "parts">): GroupActData =>
+      schema.cases.group.make({ type: ActType.Enum.group, ...input, count: groupRowCount(input.parts) })
+  }))
+)
 
 /** The decoded value of `Act`. */
 export type Act = typeof Act.Type
@@ -912,6 +999,23 @@ export const CellMark = CellMarkState.mapMembers(() => Tuple.make(ProposedMark, 
 
 /** The decoded value of `CellMark`. */
 export type CellMark = typeof CellMark.Type
+/** The mark a fix leaves when it is in force, retaining the original fix as evidence. */
+export const appliedMark: {
+  (from: string, accepted: boolean): (fix: Fix) => CellMark.Applied
+  (fix: Fix, from: string, accepted: boolean): CellMark.Applied
+} = dual(3, (fix: Fix, from: string, accepted: boolean): CellMark.Applied => ({
+  state: "applied",
+  from,
+  to: fix.to,
+  by: fixSourceOrUnknown(fix),
+  fix: O.some(fix),
+  accepted
+}))
+
+/** The source a mark shows when a fix has no named author. */
+export const fixSourceOrUnknown = (fix: Fix): MarkSource =>
+  O.match(fix.by, { onNone: (): MarkSource => "unknown", onSome: (by) => by })
+
 /** Each case of `CellMark`, and `CellMark` as it is encoded. */
 export declare namespace CellMark {
   /** A change that waits for the person. */
@@ -985,6 +1089,28 @@ export const RowView = S.Struct({
 
 /** The decoded value of `RowView`. */
 export type RowView = typeof RowView.Type
+/** The proposed mark for the column the caller is showing, if it has one. */
+export const proposedMark: {
+  (column: O.Option<ColumnKey>): (view: RowView) => O.Option<CellMark.Proposed>
+  (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed>
+} = dual(2, (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed> =>
+  O.filter(
+    O.flatMap(column, (key) => R.get(view.marks, key)),
+    CellMark.guards.proposed
+  )
+)
+
+/** The current first-column value when it can name the row. */
+export const firstCellName: {
+  (first: O.Option<ReviewColumn>): (view: RowView) => O.Option<string>
+  (view: RowView, first: O.Option<ReviewColumn>): O.Option<string>
+} = dual(2, (view: RowView, first: O.Option<ReviewColumn>): O.Option<string> =>
+  first.pipe(
+    O.map((column) => TotalCells.textOrEmpty(view.cells, column.id)),
+    O.filter(Str.isNonEmpty)
+  )
+)
+
 /** `RowView` as it is encoded. */
 export declare namespace RowView {
   export interface Encoded {
@@ -1025,8 +1151,8 @@ export const FixGroup = S.Struct({
   column: ColumnKey.pipe(S.annotateKey({ description: "The column its fixes change" })),
   to: S.String.pipe(S.annotateKey({ description: "The value its fixes put there" })),
   label: S.String.pipe(
-    S.OptionFromOptionalKey,
-    S.annotateKey({ description: "The fix's `label`, when its rows end in different values." })
+    S.annotateKey({ description: "The fix's `label`, when its rows end in different values." }),
+    S.OptionFromOptionalKey
   ),
   mixed: S.Boolean.pipe(
     S.annotateKey({
@@ -1168,8 +1294,7 @@ export declare namespace QueueEntry {
   export type Encoded = Entry.Group.Encoded | Entry.Row.Encoded
 }
 
-/** How many rows stand where. Needs + cannot + ready + out + stored = total. */
-export const Counts = S.Struct({
+const CountsData = S.Struct({
   total: Count.pipe(S.annotateKey({ description: "The rows in the file" })),
   needs: Count.pipe(S.annotateKey({ description: "Rows that need the person" })),
   cannot: Count.pipe(
@@ -1199,7 +1324,62 @@ export const Counts = S.Struct({
     })
   ),
   applied: Count.pipe(S.annotateKey({ description: "Rule fixes in force." }))
-}).pipe($I.annoteSchema("Counts", { description: "How many rows stand where; the statuses add up to the total" }))
+}).check(
+  S.makeFilter(({ needs, cannot, ready, out, stored, total }) => needs + cannot + ready + out + stored === total, {
+    identifier: "CountsTotal",
+    title: "Review outcome total",
+    description: "The five outcome counts add up to the file's total"
+  }),
+  S.makeFilter(({ blocked, cannot }) => blocked <= cannot, {
+    identifier: "CountsBlocked",
+    title: "Fixable blockers",
+    description: "Rows with a fixable blocker are a subset of rows that cannot import"
+  }),
+  S.makeFilter(({ kinds, needs }) => HashMap.reduce(kinds, 0, (sum, count) => sum + count) === needs, {
+    identifier: "CountsKinds",
+    title: "Review problem-kind subtotal",
+    description: "The kind counts add up to the rows that need a decision"
+  })
+)
+
+/** Completes the outcome counts from the tallies collected independently. */
+export const completeCounts = ({
+  unfixable,
+  ...parts
+}: Omit<Counts.Encoded, "needs" | "cannot" | "total"> & { readonly unfixable: number }): Counts.Encoded => {
+  const needs = HashMap.reduce(parts.kinds, 0, (sum, count) => sum + count)
+  const cannot = parts.blocked + unfixable
+  return { ...parts, needs, cannot, total: needs + cannot + parts.ready + parts.out + parts.stored }
+}
+
+/** How many rows stand where. Needs + cannot + ready + out + stored = total. */
+export const Counts = CountsData.pipe(
+  S.decodeTo(
+    S.declare(S.is(CountsData), {
+      toCodecArbitrary: () =>
+        S.link<Counts.Encoded>()(
+          S.Struct({
+            blocked: CountsData.fields.blocked,
+            ready: CountsData.fields.ready,
+            out: CountsData.fields.out,
+            stored: CountsData.fields.stored,
+            kinds: CountsData.fields.kinds,
+            applied: CountsData.fields.applied,
+            unfixable: Count
+          }),
+          {
+            decode: SchemaGetter.transform(completeCounts),
+            encode: SchemaGetter.forbiddenEncoding
+          }
+        )
+    })
+  ),
+  $I.annoteSchema("Counts", { description: "How many rows stand where; the statuses add up to the total" })
+)
+
+/** Rows from the file that this import will skip, including rows already stored. */
+export const notImported = (counts: Pick<Counts, "needs" | "cannot" | "out" | "stored">): number =>
+  counts.needs + counts.cannot + counts.out + counts.stored
 
 /** The decoded value of `Counts`. */
 export type Counts = typeof Counts.Type
@@ -1246,7 +1426,25 @@ export class ImportChange extends S.Opaque<ImportChange, { readonly brand: uniqu
       description: "One changed value of an imported row, with who is behind it"
     })
   )
-) {}
+) {
+  /** The provenance of an applied mark that actually changed its column. */
+  static readonly fromMark = (column: string, mark: CellMark): O.Option<ImportChange> => {
+    if (!CellMark.guards.applied(mark) || mark.from === mark.to) return O.none()
+    const person = mark.by === "you"
+    return O.some(
+      ImportChange.make({
+        column,
+        from: mark.from,
+        to: mark.to,
+        source: person ? "person" : mark.by,
+        decidedBy: person || mark.accepted ? "person" : "rule",
+        how: person ? "typed or chose a value" : mark.accepted ? "accepted a proposal" : "applied by a rule",
+        basis: O.map(mark.fix, (fix) => fix.why.basis),
+        confidence: O.flatMap(mark.fix, (fix) => fix.confidence)
+      })
+    )
+  }
+}
 /** `ImportChange` as it is encoded. */
 export declare namespace ImportChange {
   export interface Encoded {
@@ -1352,7 +1550,18 @@ export class DraftStep extends S.Opaque<DraftStep, { readonly brand: unique symb
       S.annotateKey({ description: "The row focus returns to when the step is undone or redone." })
     )
   }).pipe($I.annoteSchema("DraftStep", { description: "One step of the history as JSON-safe data" }))
-) {}
+) {
+  /** The JSON-safe form of a step in a live undo or redo stack. */
+  static readonly fromUndo = (step: UndoStep): DraftStep =>
+    DraftStep.make({ label: step.label, before: HashMap.toEntries(step.before), focus: step.focus })
+
+  /** The live step restored from a saved draft. */
+  static readonly toUndo = (step: DraftStep): UndoStep => ({
+    label: step.label,
+    before: HashMap.fromIterable(step.before),
+    focus: step.focus
+  })
+}
 /** `DraftStep` as it is encoded. */
 export declare namespace DraftStep {
   export interface Encoded {

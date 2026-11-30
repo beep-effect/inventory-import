@@ -98,6 +98,21 @@ export const variantsOf = (
   )
 }
 
+/** The display fields shared by a waiting or already applied group. */
+export const fixGroupOf = ([id, group]: readonly [string, Gathered]): FixGroup => ({
+  id,
+  kind: group.fix.kind,
+  column: group.fix.column,
+  to: group.fix.to,
+  label: group.fix.label,
+  ...mixedOf(group),
+  by: group.fix.by,
+  confidence: group.fix.confidence,
+  variants: variantsOf(group.froms),
+  rowIds: group.rowIds,
+  why: group.fix.why
+})
+
 /**
  * The grouped fixes still waiting, largest first. Only undecided rows whose open problem carries a grouped fix are
  * in a group, so accepting one can never touch a row the person already decided.
@@ -122,19 +137,7 @@ export function waitingGroups(input: {
   }
   return pipe(
     A.fromIterable(found),
-    A.map(([id, group]) => ({
-      id,
-      kind: group.fix.kind,
-      column: group.fix.column,
-      to: group.fix.to,
-      label: group.fix.label,
-      ...mixedOf(group),
-      by: group.fix.by,
-      confidence: group.fix.confidence,
-      variants: variantsOf(group.froms),
-      rowIds: group.rowIds,
-      why: group.fix.why
-    })),
+    A.map(fixGroupOf),
     A.sort(Order.mapInput(Order.flip(Order.Number), (group: FixGroup) => group.rowIds.length))
   )
 }
