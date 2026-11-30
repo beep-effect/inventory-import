@@ -15,13 +15,13 @@ import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
-import { OutcomeRow } from "./importRows.ts"
+import { OutcomeRead } from "./importRows.ts"
 import { ItemRow, itemColumns } from "./itemRow.ts"
 import { piece } from "./pieces.ts"
 
 /** Every read the import store's parts and members share. */
 export const readsOf = (kit: ImportStoreKit) => {
-  const { sql, Scope, ChangeRow, BatchRow } = kit
+  const { sql, Scope, ChangeRow, BatchRow, DecisionJson, RowsJson } = kit
 
   // -- Reads ---------------------------------------------------------------------------------------------------
 
@@ -48,7 +48,7 @@ export const readsOf = (kit: ImportStoreKit) => {
     Request: Scope,
     Result: S.Struct({
       rowId: S.String,
-      decisionJson: S.String,
+      decisionJson: DecisionJson,
       decidedById: S.String,
       decidedByName: S.String,
       savedRevision: S.Int,
@@ -86,13 +86,13 @@ export const readsOf = (kit: ImportStoreKit) => {
   })
   const findChunks = SqlSchema.findAll({
     Request: Scope,
-    Result: S.Struct({ rowsJson: S.String }),
+    Result: S.Struct({ rowsJson: RowsJson }),
     execute: ({ org, id }) =>
       sql`SELECT rowsJson FROM importChunk WHERE organizationId = ${org} AND importId = ${id} ORDER BY seq`
   })
   const findOutcomes = SqlSchema.findAll({
     Request: Scope,
-    Result: OutcomeRow,
+    Result: OutcomeRead,
     execute: ({ org, id }) =>
       sql`SELECT rowNumber, part, sku, name, outcome, reason, decidedBy, decidedByName FROM importOutcome
           WHERE organizationId = ${org} AND importId = ${id} ORDER BY rowNumber, part`
@@ -139,7 +139,7 @@ export const readsOf = (kit: ImportStoreKit) => {
   })
   const findUploadChunks = SqlSchema.findAll({
     Request: Scope,
-    Result: S.Struct({ seq: S.Int, rowsJson: S.String }),
+    Result: S.Struct({ seq: S.Int, rowsJson: RowsJson }),
     execute: ({ org, id }) =>
       sql`SELECT seq, rowsJson FROM importUploadChunk WHERE organizationId = ${org} AND uploadId = ${id}
           ORDER BY seq`

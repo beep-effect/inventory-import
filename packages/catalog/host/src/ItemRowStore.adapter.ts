@@ -112,8 +112,10 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
       readonly writes: ReadonlyArray<ItemRowWrite>
     }): Effect.fn.Return<string, LookupError> {
       const { item, writes } = of
-      const created = A.findFirst(writes, (w) => ItemRowWrite.guards.Created(w) && w.row.item === item)
-      if (O.isSome(created) && ItemRowWrite.guards.Created(created.value)) return created.value.row.organizationId
+      const created = A.findFirst(writes, (w) =>
+        ItemRowWrite.guards.Created(w) && w.row.item === item ? O.some(w.row.organizationId) : O.none()
+      )
+      if (O.isSome(created)) return created.value
       const owners = yield* findOwners(item)
       // Two organizations under one instance cannot be told apart: refuse rather than choose one.
       const owner = O.filter(A.head(owners), () => O.isNone(A.get(owners, 1)))

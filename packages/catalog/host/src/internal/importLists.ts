@@ -151,7 +151,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     ItemsGuard.make(
       {
         write,
-        asked: read.asked ? 1 : 0,
+        asked: read.asked,
         found: read.items.length,
         createdCount: read.created.length,
         suggestionCount: read.suggestions.length
@@ -309,7 +309,9 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   })
 
   // The open draft's revision and choices, and whether the stored items the save's judgement read are still so.
-  const OpenChoices = S.Array(S.Struct({ revision: S.Int, saves: S.Int, choicesJson: S.String, itemsSame: S.Int }))
+  const OpenChoices = S.Array(
+    S.Struct({ revision: S.Int, saves: S.Int, choicesJson: S.String, itemsSame: S.BooleanFromBit })
+  )
   const openChoices = D1.statement({
     Request: S.Struct({ ...Scope.fields, ...ItemsGuard.fields }),
     Result: OpenChoices,
@@ -364,7 +366,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         openChoices(save),
         touchDecisions({ ...save, ...acting(actor) }),
         bumpRevision(save),
-        openChoices({ ...save, asked: 0 }),
+        openChoices({ ...save, asked: false }),
         upsertDecisions({ ...save, ...acting(actor), at }),
         clearDecisions(save),
         countSave(save),
@@ -379,7 +381,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
             ? decisionsRematched
             : movedOn(before)
               ? decisionsMoved
-              : before.itemsSame !== 1
+              : !before.itemsSame
                 ? decisionsItemsChanged
                 : decisionsSaved({ revision: after.revision, changed: after.revision > before.revision })
       })

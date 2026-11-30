@@ -23,6 +23,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
+import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ItemInsert, ItemsPiece } from "@inventory/catalog-host/ImportRows"
 import { jsonPieces, pieceBytes } from "@inventory/catalog-host/Pieces"
 
@@ -48,13 +49,21 @@ const rowsOf = S.decodeOption(S.fromJsonString(S.NonEmptyArray(TableRow)))
  */
 class LongText extends S.Opaque<LongText, { readonly brand: unique symbol }>()(
   S.Struct({
+    size: S.Int.check(S.isBetween({ minimum: 1, maximum: 1_000_010 })),
+    char: S.Literals(["a", "é", '"', "€"])
+  })
+) {}
+
+// Most generated values cluster around the lengths where one piece fills up.
+class BoundaryText extends S.Opaque<BoundaryText, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...LongText.fields,
     size: S.Union([
       S.Int.check(S.isBetween({ minimum: 1, maximum: 1000 })),
       S.Int.check(S.isBetween({ minimum: 333_320, maximum: 333_350 })),
       S.Int.check(S.isBetween({ minimum: 499_990, maximum: 500_010 })),
       S.Int.check(S.isBetween({ minimum: 999_990, maximum: 1_000_010 }))
-    ]),
-    char: S.Literals(["a", "é", '"', "€"])
+    ])
   })
 ) {}
 
@@ -96,7 +105,7 @@ const written: ItemInsert.Encoded = {
   unitCost: "12.5",
   quantityOnHand: 2455,
   reorderPoint: null,
-  stocking: { kind: "active" },
+  stocking: active,
   lotTracked: false,
   tags: ["rohs"],
   firstReceivedOn: null,
@@ -109,6 +118,9 @@ const written: ItemInsert.Encoded = {
 }
 
 /** That item as the codec reads it: no `skuKey`, which is worked out again on every write. */
+const dimensions = Dimensions.makeOption({ length: 69, width: 27.3, height: 45.4, unit: "cm" })
+assertTrue(O.isSome(dimensions), "the captured dimensions must satisfy the schema")
+
 const item = ItemInsert.make({
   sku: "AAT-7076",
   name: "Brass Washer M6",
@@ -118,11 +130,11 @@ const item = ItemInsert.make({
   unitCost: BigDecimal.fromStringUnsafe("12.5"),
   quantityOnHand: 2455,
   reorderPoint: O.none(),
-  stocking: { kind: "active" },
+  stocking: active,
   lotTracked: false,
   tags: ["rohs"],
   firstReceivedOn: O.none(),
-  dimensions: O.some(Dimensions.make({ length: 69, width: 27.3, height: 45.4, unit: "cm" })),
+  dimensions,
   vendors: [],
   id: "",
   rowNumber: 12,
@@ -166,9 +178,8 @@ describe("the items a confirm writes", () => {
 
   it.effect.prop(
     "a piece bound to the insert is a JSON array of rows the item table can hold, each keyed by its own SKU",
-    [Arbitrary.array(anItem, { minLength: 1 })],
+    [Arbitrary.schema(ItemsPiece)],
     Effect.fnUntraced(function* ([items]): Effect.fn.Return<void, S.SchemaError> {
-      if (!A.isReadonlyArrayNonEmpty(items)) return
       const text = yield* S.encodeEffect(ItemsPiece)(items)
       const rows = rowsOf(text)
       expect(O.map(rows, A.length)).toEqual(O.some(items.length))
@@ -195,7 +206,7 @@ describe("the items a confirm writes", () => {
     "long values are cut by their bytes: a piece of several stays within the limit, one too long goes alone, and no " +
       "piece is cut while the next value still fits",
     [
-      Arbitrary.array(Arbitrary.schema(LongText), { minLength: 1, maxLength: 6 }),
+      Arbitrary.array(Arbitrary.schema(BoundaryText), { minLength: 1, maxLength: 6 }),
       Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 1, maximum: 6 })))
     ],
     Effect.fnUntraced(function* ([longs, most]): Effect.fn.Return<void, S.SchemaError> {
@@ -203,10 +214,14 @@ describe("the items a confirm writes", () => {
       const pieces = yield* pipe(texts, jsonPieces({ of: S.String, most }))
       expect(A.flatten(pieces)).toEqual(texts)
       // The pieces as the values drawn, in order, so each is measured from the drawing alone.
-      const drawn = A.reduce(pieces, { at: 0, groups: A.empty<ReadonlyArray<LongText>>() }, (cut, group) => ({
-        at: cut.at + group.length,
-        groups: A.append(cut.groups, A.take(A.drop(longs, cut.at), group.length))
-      })).groups
+      const drawn = A.reduce(
+        pieces,
+        { at: 0, groups: A.empty<ReadonlyArray<Pick<LongText, "size" | "char">>>() },
+        (cut, group) => ({
+          at: cut.at + group.length,
+          groups: A.append(cut.groups, A.take(A.drop(longs, cut.at), group.length))
+        })
+      ).groups
       A.forEach(drawn, (group, index) => {
         if (group.length > 1) expect(pieceSize(group)).toBeLessThanOrEqual(pieceBytes)
         const next = O.flatMap(A.get(drawn, index + 1), A.head)
@@ -225,10 +240,7 @@ describe("the items a confirm writes", () => {
     [Arbitrary.schema(AtTheEdge)],
     Effect.fnUntraced(function* ([edge]): Effect.fn.Return<void, S.SchemaError> {
       // Brackets, the values before, a comma and the last value's quotes: the rest of the limit is its "a"s.
-      const last = LongText.make(
-        { size: pieceBytes + edge.offset - pieceSize(edge.before) - 3, char: "a" },
-        { disableChecks: true }
-      )
+      const last = LongText.make({ size: pieceBytes + edge.offset - pieceSize(edge.before) - 3, char: "a" })
       const longs = A.append(edge.before, last)
       const texts = A.map(longs, (long) => Str.repeat(long.size)(long.char))
       expect(pieceSize(longs)).toBe(pieceBytes + edge.offset)

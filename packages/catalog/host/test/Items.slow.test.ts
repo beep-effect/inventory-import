@@ -1,0 +1,350 @@
+import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
+
+import { ItemChanged, ItemNotFound, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
+import { active, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { itemsEndpoints } from "@inventory/catalog-host/Http"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import { CurrentActor } from "@inventory/kernel/Actor"
+import { OrganizationId } from "@inventory/kernel/Ids"
+
+import { editor, stores } from "./support/database.ts"
+import { confirm, startDraft } from "./support/imports.ts"
+
+const item = ItemFields.make({
+  sku: "ABC-0001",
+  name: "Oak Shelf",
+  description: O.some("Fits 50% offcuts"),
+  category: "components",
+  uom: "EA",
+  unitCost: BigDecimal.fromStringUnsafe("2"),
+  quantityOnHand: 0,
+  reorderPoint: O.some(5),
+  stocking: active,
+  lotTracked: false,
+  tags: [],
+  firstReceivedOn: O.none(),
+  dimensions: O.none(),
+  vendors: []
+})
+
+const catalog = [
+  item,
+  ItemFields.make({
+    ...item,
+    sku: "ABC-0002",
+    name: "Steel Bracket",
+    description: O.some("Fits 50 offcuts"),
+    unitCost: BigDecimal.fromStringUnsafe("5"),
+    quantityOnHand: 4
+  }),
+  ItemFields.make({
+    ...item,
+    sku: "ABC-0003",
+    name: "Oak Board",
+    description: O.none(),
+    category: "supplies",
+    unitCost: BigDecimal.fromStringUnsafe("10"),
+    quantityOnHand: 9,
+    reorderPoint: O.none(),
+    stocking: inactive
+  }),
+  ItemFields.make({
+    ...item,
+    sku: "ABC-0004",
+    name: "Steel Frame",
+    description: O.some("Oversize"),
+    category: "supplies",
+    uom: "BX",
+    unitCost: BigDecimal.fromStringUnsafe("12"),
+    quantityOnHand: 17,
+    reorderPoint: O.some(8),
+    lotTracked: true
+  })
+]
+
+const fixture = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const draft = yield* startDraft
+    yield* confirm({
+      draft,
+      rows: A.map(catalog, (item, idx) =>
+        PlannedRow.cases.ready.make({
+          rowNumber: idx + 2,
+          part: 0,
+          sku: item.sku,
+          name: item.name,
+          item,
+          changes: []
+        })
+      ),
+      itemIds: A.map(catalog, (_, idx) => ItemId.make(`00000000-0000-4000-8000-00000000000${idx + 1}`))
+    })
+  })
+).pipe(Layer.provideMerge(stores), Layer.provideMerge(Layer.succeed(CurrentActor, editor)))
+
+const query = { page: 1, perPage: 10, sort: [], filters: [], joinOperator: "and", search: "" } as const
+type ItemsNeeds = ImportStore | ItemStore | CurrentActor
+
+const skus = (page: ItemPage) => A.map(page.data, (item) => item.sku)
+
+layer(fixture, { timeout: "60 seconds" })("the D1 Items endpoints", (it) => {
+  it.effect(
+    "requires a search hit and at least one filter in an OR group",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+      const items = yield* itemsEndpoints
+      const page = yield* items.page({
+        query: ItemQueryParams.make({
+          ...query,
+          perPage: 1,
+          joinOperator: "or",
+          search: "oak",
+          filters: [
+            ItemFilter.make({ id: "category", variant: "select", operator: "eq", value: "components" }),
+            ItemFilter.make({ id: "uom", variant: "select", operator: "eq", value: "BX" })
+          ]
+        })
+      })
+      expect([skus(page), page.total, page.pageCount]).toEqual([["ABC-0001"], 1, 1])
+    })
+  )
+
+  it.effect(
+    "uses inclusive ranges, leaves blank ends open and discards a malformed range",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+      const items = yield* itemsEndpoints
+      const cases = [
+        { value: ["5", "10"], expected: ["ABC-0002", "ABC-0003"] },
+        { value: ["", "5"], expected: ["ABC-0001", "ABC-0002"] },
+        { value: ["10", ""], expected: ["ABC-0003", "ABC-0004"] },
+        { value: [" ", ""], expected: ["ABC-0001", "ABC-0002", "ABC-0003", "ABC-0004"] },
+        { value: ["5", "wrong"], expected: ["ABC-0001", "ABC-0002", "ABC-0003", "ABC-0004"] }
+      ]
+      yield* Effect.forEach(
+        cases,
+        ({ value, expected }) =>
+          items
+            .page({
+              query: ItemQueryParams.make({
+                ...query,
+                filters: [ItemFilter.make({ id: "unitCost", variant: "number", operator: "isBetween", value })]
+              })
+            })
+            .pipe(Effect.map((page) => expect([skus(page), page.total]).toEqual([expected, expected.length]))),
+        {
+          concurrency: 1,
+          discard: true
+        }
+      )
+    })
+  )
+
+  it.effect(
+    "matches a literal percent and includes missing descriptions in the negative filter",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+      const items = yield* itemsEndpoints
+      const filter = { id: "description", variant: "text", value: "50%" } as const
+      const contains = yield* items.page({
+        query: ItemQueryParams.make({
+          ...query,
+          filters: [ItemFilter.make({ ...filter, operator: "iLike" })]
+        })
+      })
+      const excludes = yield* items.page({
+        query: ItemQueryParams.make({
+          ...query,
+          filters: [ItemFilter.make({ ...filter, operator: "notILike" })]
+        })
+      })
+      expect(skus(contains)).toEqual(["ABC-0001"])
+      expect(skus(excludes)).toEqual(["ABC-0002", "ABC-0003", "ABC-0004"])
+    })
+  )
+
+  it.effect(
+    "keeps incomplete operands distinct from valid empty checks, flags and typed numbers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+      const items = yield* itemsEndpoints
+      const all = ["ABC-0001", "ABC-0002", "ABC-0003", "ABC-0004"]
+      const cases: ReadonlyArray<{ readonly filter: ItemFilter.Encoded; readonly expected: ReadonlyArray<string> }> = [
+        { filter: { id: "description", variant: "text", operator: "eq", value: "" }, expected: all },
+        { filter: { id: "description", variant: "text", operator: "eq", value: " " }, expected: [] },
+        { filter: { id: "description", variant: "text", operator: "eq", value: ["Fits 50% offcuts"] }, expected: all },
+        {
+          filter: { id: "description", variant: "text", operator: "isEmpty", value: ["ignored"] },
+          expected: ["ABC-0003"]
+        },
+        { filter: { id: "category", variant: "select", operator: "inArray", value: [] }, expected: all },
+        { filter: { id: "category", variant: "select", operator: "inArray", value: [""] }, expected: [] },
+        { filter: { id: "category", variant: "select", operator: "inArray", value: "components" }, expected: all },
+        { filter: { id: "isActive", variant: "select", operator: "eq", value: "false" }, expected: ["ABC-0003"] },
+        {
+          filter: { id: "isActive", variant: "select", operator: "inArray", value: ["TRUE", "true", "true"] },
+          expected: ["ABC-0001", "ABC-0002", "ABC-0004"]
+        },
+        { filter: { id: "isActive", variant: "select", operator: "eq", value: "TRUE" }, expected: all },
+        { filter: { id: "lotTracked", variant: "select", operator: "eq", value: "true" }, expected: ["ABC-0004"] },
+        {
+          filter: { id: "lotTracked", variant: "select", operator: "inArray", value: ["TRUE", "unknown"] },
+          expected: all
+        },
+        {
+          filter: { id: "unitCost", variant: "number", operator: "gt", value: " $4 " },
+          expected: ["ABC-0002", "ABC-0003", "ABC-0004"]
+        },
+        { filter: { id: "unitCost", variant: "number", operator: "eq", value: "12." }, expected: ["ABC-0004"] },
+        { filter: { id: "unitCost", variant: "number", operator: "eq", value: "    " }, expected: all },
+        { filter: { id: "unitCost", variant: "number", operator: "gt", value: "1000000000000" }, expected: all },
+        { filter: { id: "unitCost", variant: "number", operator: "eq", value: "12.00000" }, expected: all },
+        {
+          filter: { id: "quantityOnHand", variant: "number", operator: "gt", value: ".5" },
+          expected: ["ABC-0002", "ABC-0003", "ABC-0004"]
+        }
+      ]
+      yield* Effect.forEach(
+        cases,
+        ({ filter, expected }) =>
+          items
+            .page({ query: ItemQueryParams.make({ ...query, filters: [ItemFilter.make(filter)] }) })
+            .pipe(
+              Effect.map((page) =>
+                expect(skus(page), `${filter.id} / ${filter.operator} / ${filter.value}`).toEqual(expected)
+              )
+            ),
+        { concurrency: 1, discard: true }
+      )
+    })
+  )
+
+  it.effect(
+    "sorts cost numerically and puts missing values last with stable ties across pages",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+      const items = yield* itemsEndpoints
+      const cost = yield* items.page({
+        query: ItemQueryParams.make({
+          ...query,
+          sort: [ItemSort.make({ id: "unitCost", desc: true })]
+        })
+      })
+      expect(skus(cost)).toEqual(["ABC-0004", "ABC-0003", "ABC-0002", "ABC-0001"])
+      const orders = [
+        { desc: false, expected: ["ABC-0001", "ABC-0002", "ABC-0004", "ABC-0003"] },
+        { desc: true, expected: ["ABC-0004", "ABC-0002", "ABC-0001", "ABC-0003"] }
+      ]
+      yield* Effect.forEach(
+        orders,
+        Effect.fnUntraced(function* ({
+          desc,
+          expected
+        }: {
+          readonly desc: boolean
+          readonly expected: ReadonlyArray<string>
+        }): Effect.fn.Return<void, never, CurrentActor> {
+          const sort = [ItemSort.make({ id: "reorderPoint", desc })]
+          const all = yield* items.page({ query: ItemQueryParams.make({ ...query, sort }) })
+          expect(skus(all)).toEqual(expected)
+          const pages = yield* Effect.forEach(
+            [1, 2, 3, 4],
+            (page) => items.page({ query: ItemQueryParams.make({ ...query, sort, page, perPage: 1 }) }),
+            { concurrency: 1 }
+          )
+          expect(A.flatMap(pages, skus)).toEqual(expected)
+        }),
+        { concurrency: 1, discard: true }
+      )
+    })
+  )
+
+  it.effect(
+    "counts each facet bucket and reads numeric ranges and empty ranges",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ItemsNeeds> {
+      const items = yield* itemsEndpoints
+      const stored = yield* items.facets()
+      expect(stored).toEqual({
+        total: 4,
+        category: [
+          { value: "components", count: 2 },
+          { value: "supplies", count: 2 }
+        ],
+        uom: [
+          { value: "BX", count: 1 },
+          { value: "EA", count: 3 }
+        ],
+        isActive: [
+          { value: "true", count: 3 },
+          { value: "false", count: 1 }
+        ],
+        lotTracked: [
+          { value: "true", count: 1 },
+          { value: "false", count: 3 }
+        ],
+        unitCost: { min: O.some(2), max: O.some(12) },
+        quantityOnHand: { min: O.some(0), max: O.some(17) }
+      })
+      const store = yield* ItemStore
+      const empty = yield* store.facets(OrganizationId.make("org_northline"))
+      expect(empty).toEqual({
+        total: 0,
+        category: [],
+        uom: [],
+        isActive: [],
+        lotTracked: [],
+        unitCost: { min: O.none(), max: O.none() },
+        quantityOnHand: { min: O.none(), max: O.none() }
+      })
+    })
+  )
+
+  it.effect(
+    "writes one activity for a successful edit, identical retry and conflicting stale edit",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Forbidden | ItemChanged | ItemNotFound | SqlError.SqlError,
+      ItemsNeeds | SqlClient.SqlClient
+    > {
+      const items = yield* itemsEndpoints
+      const sql = yield* SqlClient.SqlClient
+      const listed = yield* items.list()
+      const target = A.findFirst(listed, (item) => item.sku === "ABC-0002")
+      assertTrue(O.isSome(target), "the edit target must exist")
+      const original = target.value
+      const params = { id: original.id }
+      const payload = ItemEdit.make({ ...original, name: "Steel Bracket, checked" })
+      const edited = yield* items.edit({ params, payload })
+      const retry = yield* items.edit({ params, payload })
+      const stale = yield* items
+        .edit({ params, payload: ItemEdit.make({ ...payload, name: "Stale edit" }) })
+        .pipe(Effect.result)
+      expect(edited.revision).toBe(original.revision + 1)
+      expect(edited.name).toBe(payload.name)
+      expect(retry).toEqual(edited)
+      assertTrue(Result.isFailure(stale), "the conflicting revision must be refused")
+      assertTrue(S.is(ItemChanged)(stale.failure), "the conflicting revision must return ItemChanged")
+      expect(stale.failure.item).toEqual(edited)
+      const final = yield* items.list()
+      const stored = A.findFirst(final, (item) => item.id === original.id)
+      expect(stored).toEqual(O.some(edited))
+      const activity = yield* sql`SELECT detail FROM activity WHERE organizationId = ${editor.organizationId}
+       AND action = 'Edited an item'`
+      expect(activity).toEqual([{ detail: "ABC-0002 Steel Bracket, checked" }])
+    })
+  )
+})

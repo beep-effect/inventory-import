@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import { identity } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -157,8 +158,10 @@ export const SuggestionStoreD1 = Layer.effect(
         )
       ])
       // Only the rows this batch wrote: one another request stored first is not counted as made here.
-      const written = A.flatMap(A.drop(answers, 1), (rowsBack) => A.map(rowsBack, (row) => row.id))
-      return A.filter(write.suggestions, (suggestion) => A.contains(written, suggestion.id))
+      const written = HashSet.fromIterable(
+        A.flatMap(A.drop(answers, 1), (rowsBack) => A.map(rowsBack, (row) => row.id))
+      )
+      return A.filter(write.suggestions, (suggestion) => HashSet.has(written, suggestion.id))
     }, Effect.orDie)
 
     return SuggestionStore.of({

@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -44,6 +45,11 @@ import type { ImportLists } from "./importLists.ts"
 import type { ImportReads } from "./importReads.ts"
 import { storedItem } from "./itemRow.ts"
 import { piece } from "./pieces.ts"
+
+class MatchContention extends S.TaggedError<MatchContention, { readonly brand: unique symbol }>()(
+  "MatchContention",
+  {}
+) {}
 
 /** The members that read and match columns, and the reads of stored items. */
 export const columnsOf = (
@@ -147,14 +153,15 @@ export const columnsOf = (
       choice: { readonly field: Field; readonly column: O.Option<number> },
       detail: string,
       compare: CompareAtMatch
-    ): Effect.fn.Return<ChoicesSaved> {
+    ): Effect.fn.Return<ChoicesSaved, S.SchemaError | SqlError.SqlError | D1Error> {
       const org = actor.organizationId
       // Worked out from the draft, its decisions and the stored items its review read, and written in one atomic batch
       // only while all of them are still as read: a save, a match or an item change that lands in between makes the
       // batch write nothing, and the match is worked out again, at most `draftTries` times (then `busy`).
-      const attempt: (triesLeft: number) => Effect.Effect<ChoicesSaved> = Effect.fnUntraced(function* (
-        triesLeft: number
-      ): Effect.fn.Return<ChoicesSaved, S.SchemaError | SqlError.SqlError | D1Error> {
+      const attempt = Effect.fnUntraced(function* (): Effect.fn.Return<
+        ChoicesSaved,
+        MatchContention | S.SchemaError | SqlError.SqlError | D1Error
+      > {
         const found = yield* findDraft(Scope.make({ org, id: draft.id }, { disableChecks: true }))
         if (O.isNone(found) || found.value.status !== "open") return "closed" as const
         const current = found.value
@@ -213,10 +220,12 @@ export const columnsOf = (
         ])
         // Only the draft's own update answers a row, and only when this batch was the match.
         if (A.isReadonlyArrayNonEmpty(A.flatten(answers))) return "saved" as const
-        if (triesLeft <= 1) return "busy" as const
-        return yield* attempt(triesLeft - 1)
-      }, Effect.orDie)
-      return yield* attempt(draftTries)
+        return yield* MatchContention.make({})
+      })
+      return yield* attempt().pipe(
+        Effect.retry({ schedule: Schedule.recurs(draftTries - 1), while: S.is(MatchContention) }),
+        Effect.catchTag("MatchContention", () => Effect.succeed("busy" as const))
+      )
     }, Effect.orDie)
   )
 

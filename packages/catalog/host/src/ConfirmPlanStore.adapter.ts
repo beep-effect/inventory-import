@@ -6,7 +6,7 @@
  */
 
 import * as A from "effect/Array"
-import * as Clock from "effect/Clock"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -39,7 +39,6 @@ class PlanHeader extends S.Opaque<PlanHeader, { readonly brand: unique symbol }>
   S.Struct({
     ...PlanKey.fields,
     importId: ImportId,
-    stagedAt: S.Natural.annotateKey({ description: "Unix milliseconds when the first plan was staged" }),
     seen: StagedConfirmPlan.fields.seen,
     shown: StagedConfirmPlan.fields.shown,
     planAt: StagedConfirmPlan.fields.planAt,
@@ -58,23 +57,44 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
       Request: PlanKey,
       Result: S.Array(PlanHeader),
       execute: ({ organizationId, commandId }) => sql`
-        SELECT organizationId, commandId, importId, stagedAt, seen, shown, planAt, digest
+        SELECT organizationId, commandId, importId, seen, shown, planAt, digest
         FROM confirmPlan WHERE organizationId = ${organizationId} AND commandId = ${commandId}`
     })
-    const readPieces = <Value, Wire>(kind: "rows" | "replacements", of: S.Codec<Value, Wire>) =>
-      D1.statement({
+    const piecesFor = <Value, Wire>(kind: "rows" | "replacements", of: S.Codec<Value, Wire>) => {
+      const payload = piece(of)
+      const read = D1.statement({
         Request: PlanKey,
-        Result: S.Array(S.Struct({ payload: piece(of) })),
+        Result: S.Array(S.Struct({ payload })),
         execute: ({ organizationId, commandId }) => sql`
           SELECT payload FROM confirmPlanPiece
           WHERE organizationId = ${organizationId} AND commandId = ${commandId} AND kind = ${kind}
           ORDER BY position`
       })
-    const readRows = readPieces("rows", PlannedRow)
-    const readReplacements = readPieces("replacements", StagedReplacement)
+      const write = (key: PlanKey, values: ReadonlyArray<A.NonEmptyReadonlyArray<Value>>) =>
+        A.map(values, (value, position) =>
+          D1.statement({
+            Request: payload,
+            Result: NoRows,
+            execute: (text) => sql`
+              INSERT INTO confirmPlanPiece (organizationId, commandId, kind, position, payload)
+              SELECT ${key.organizationId}, ${key.commandId}, ${kind}, ${position}, ${text}
+              WHERE NOT EXISTS (SELECT 1 FROM confirmPlan WHERE organizationId = ${key.organizationId}
+                AND commandId = ${key.commandId})`
+          })(value)
+        )
+      return { read, cut: jsonPieces({ of, most: 500 }), write }
+    }
+    const rowPieces = piecesFor("rows", PlannedRow)
+    const replacementPieces = piecesFor("replacements", StagedReplacement)
 
     const seal = D1.statement({
-      Request: PlanHeader,
+      Request: S.Struct({
+        ...PlanHeader.fields,
+        stagedAt: S.Natural.pipe(
+          S.decodeTo(S.DateTimeUtcFromMillis),
+          S.annotateKey({ description: "Unix milliseconds when the first plan was staged" })
+        )
+      }),
       Result: NoRows,
       execute: (header) => sql`
         INSERT INTO confirmPlan (organizationId, commandId, importId, stagedAt, seen, shown, planAt, digest)
@@ -82,30 +102,16 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
           ${header.seen}, ${header.shown}, ${header.planAt}, ${header.digest})
         ON CONFLICT (organizationId, commandId) DO NOTHING`
     })
-    const writePieces = <Value, Wire>(
-      key: PlanKey,
-      kind: "rows" | "replacements",
-      of: S.Codec<Value, Wire>,
-      values: ReadonlyArray<A.NonEmptyReadonlyArray<Value>>
-    ) =>
-      A.map(values, (value, position) =>
-        D1.statement({
-          Request: piece(of),
-          Result: NoRows,
-          execute: (payload) => sql`
-            INSERT INTO confirmPlanPiece (organizationId, commandId, kind, position, payload)
-            SELECT ${key.organizationId}, ${key.commandId}, ${kind}, ${position}, ${payload}
-            WHERE NOT EXISTS (SELECT 1 FROM confirmPlan WHERE organizationId = ${key.organizationId}
-              AND commandId = ${key.commandId})`
-        })(value)
-      )
-
     const get: ConfirmPlanStoreShape["get"] = Effect.fn("ConfirmPlanStore.get")(function* ({
       organizationId,
       commandId
     }): Effect.fn.Return<O.Option<StagedConfirmPlan>, D1Error> {
       const key = PlanKey.make({ organizationId, commandId })
-      const [headers, rows, replacements] = yield* batch([readHeader(key), readRows(key), readReplacements(key)])
+      const [headers, rows, replacements] = yield* batch([
+        readHeader(key),
+        rowPieces.read(key),
+        replacementPieces.read(key)
+      ])
       return O.map(A.head(headers), ({ importId, seen, shown, planAt, digest }) =>
         StagedConfirmPlan.make({
           commandId,
@@ -124,13 +130,13 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | SqlCl
       plan: { commandId, seen, shown, planAt, digest, plan, replacements }
     }): Effect.fn.Return<StagedConfirmPlan, D1Error | S.SchemaError> {
       const key = PlanKey.make({ organizationId, commandId })
-      const rows = yield* jsonPieces(plan.rows, { of: PlannedRow, most: 500 })
-      const compared = yield* jsonPieces(replacements, { of: StagedReplacement, most: 500 })
-      const stagedAt = yield* Clock.currentTimeMillis
+      const rows = yield* rowPieces.cut(plan.rows)
+      const compared = yield* replacementPieces.cut(replacements)
+      const stagedAt = yield* DateTime.now
       yield* batch([
-        ...writePieces(key, "rows", PlannedRow, rows),
-        ...writePieces(key, "replacements", StagedReplacement, compared),
-        seal(PlanHeader.make({ ...key, importId: plan.draft, stagedAt, seen, shown, planAt, digest }))
+        ...rowPieces.write(key, rows),
+        ...replacementPieces.write(key, compared),
+        seal({ ...key, importId: plan.draft, stagedAt, seen, shown, planAt, digest })
       ])
       const saved = yield* get(key)
       return yield* O.match(saved, {

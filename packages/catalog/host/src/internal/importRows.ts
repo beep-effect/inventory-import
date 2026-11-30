@@ -7,25 +7,34 @@
  */
 
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { D1Instant } from "@beep/d1/D1Instant"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { DecidedBy, decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import {
+  DecidedBy,
+  DecidedByKind,
+  decidedByNobody,
+  decidedByPerson
+} from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { RowOutcome, maxReason, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowNumber as ContractRowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { said, saidParts } from "@inventory/catalog-domain/Review/CellReading.rules"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { PlannedRow, oneItemPart } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
 
@@ -84,7 +93,7 @@ export declare namespace AbandonedBefore {
 }
 
 /** The number of a row of the file, from 1: the range `RowId` names. */
-export const RowNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: 9_999_999 })).annotate({
+export const RowNumber = ContractRowNumber.annotate({
   description: "The number of a row of the file, from 1"
 })
 
@@ -94,7 +103,7 @@ export declare namespace RowNumber {
 }
 
 /** Which item of its row an item is: 0 for a row that is one item, else its part from 1, the range `RowId` names. */
-export const Part = S.Int.check(S.isBetween({ minimum: 0, maximum: 9_999 })).annotate({
+export const Part = PlannedRow.cases.ready.fields.part.annotate({
   description: "0 for a row that is one item, else which of its row's items, from 1"
 })
 
@@ -347,22 +356,94 @@ const outcomePlace = { rowNumber: RowNumber, part: Part, sku: S.String, name: S.
 const noReason = { reason: S.Literal(""), decidedBy: S.Null, decidedByName: S.Null }
 // A row that was already there: its reason, and nobody who decided it.
 const alreadyReason = { reason: OutcomeReason, decidedBy: S.Null, decidedByName: S.Null }
-// A row left out by a person, with the name they had then; or one nobody had settled.
-const leftOutByPerson = { reason: OutcomeReason, decidedBy: S.Literal("person"), decidedByName: DisplayName }
-const leftOutUnrecorded = { reason: OutcomeReason, decidedBy: S.Literal("person"), decidedByName: S.Null }
-const leftOutByNobody = { reason: OutcomeReason, decidedBy: S.Literal("nobody"), decidedByName: S.Null }
+const outcomeStatuses = LiteralKit(["ready", "update", "already", "notImported"])
+const noDecider = { decidedBy: null, decidedByName: null } as const
+
+class ReadyOutcome extends S.Opaque<ReadyOutcome, { readonly brand: unique symbol }>()(
+  S.Struct({ ...outcomePlace, status: S.tag("ready") }).annotate({ description: "A new item to write" })
+) {}
+class UpdateOutcome extends S.Opaque<UpdateOutcome, { readonly brand: unique symbol }>()(
+  S.Struct({ ...outcomePlace, status: S.tag("update") }).annotate({ description: "A stored item to replace" })
+) {}
+class AlreadyOutcome extends S.Opaque<AlreadyOutcome, { readonly brand: unique symbol }>()(
+  S.Struct({ ...outcomePlace, status: S.tag("already"), reason: OutcomeReason }).annotate({
+    description: "An item already in storage and the reason it was left alone"
+  })
+) {}
+class NotImportedOutcome extends S.Opaque<NotImportedOutcome, { readonly brand: unique symbol }>()(
+  S.Struct({ ...outcomePlace, status: S.tag("notImported"), reason: OutcomeReason, decidedBy: DecidedBy }).annotate({
+    description: "An item left out, why, and who decided"
+  })
+) {}
 
 /**
- * The review's verdict on one item of the file, before the confirm knows whether its item landed. Its columns follow
- * its status: a row to write has no reason, every other row has one, and only a left-out row says who left it out.
+ * The review's verdict before the confirm knows whether the item landed. Its write codec supplies the flat columns
+ * for each status, including the empty reason and null attribution on items the confirm will write.
  */
-export const OutcomeInsert = S.Union([
-  S.Struct({ ...outcomePlace, status: S.Literals(["ready", "update"]), ...noReason }),
-  S.Struct({ ...outcomePlace, status: S.Literal("already"), ...alreadyReason }),
-  S.Struct({ ...outcomePlace, status: S.Literal("notImported"), ...leftOutByPerson }),
-  S.Struct({ ...outcomePlace, status: S.Literal("notImported"), ...leftOutUnrecorded }),
-  S.Struct({ ...outcomePlace, status: S.Literal("notImported"), ...leftOutByNobody })
-]).annotate({ description: "The review's verdict on one row, before the confirm knows whether its item landed" })
+export const OutcomeInsert = outcomeStatuses
+  .mapMembers(([ready, update, already, notImported]) => [
+    S.Struct({ ...outcomePlace, status: ready, ...noReason }).pipe(
+      S.decodeTo(
+        S.toType(ReadyOutcome),
+        SchemaTransformation.transform({
+          decode: (row) => ReadyOutcome.make(row),
+          encode: (row) => ({ ...row, reason: "", ...noDecider })
+        })
+      )
+    ),
+    S.Struct({ ...outcomePlace, status: update, ...noReason }).pipe(
+      S.decodeTo(
+        S.toType(UpdateOutcome),
+        SchemaTransformation.transform({
+          decode: (row) => UpdateOutcome.make(row),
+          encode: (row) => ({ ...row, reason: "", ...noDecider })
+        })
+      )
+    ),
+    S.Struct({ ...outcomePlace, status: already, ...alreadyReason }).pipe(
+      S.decodeTo(
+        S.toType(AlreadyOutcome),
+        SchemaTransformation.transform({
+          decode: (row) => AlreadyOutcome.make(row),
+          encode: (row) => ({ ...row, ...noDecider })
+        })
+      )
+    ),
+    S.Union([
+      S.Struct({
+        ...outcomePlace,
+        status: notImported,
+        reason: OutcomeReason,
+        decidedBy: S.Literal("person"),
+        decidedByName: S.OptionFromNullOr(DisplayName)
+      }),
+      S.Struct({
+        ...outcomePlace,
+        status: notImported,
+        reason: OutcomeReason,
+        decidedBy: S.Literal("nobody"),
+        decidedByName: S.Null
+      })
+    ]).pipe(
+      S.decodeTo(
+        S.toType(NotImportedOutcome),
+        SchemaTransformation.transform({
+          decode: ({ decidedBy, decidedByName, ...row }) =>
+            NotImportedOutcome.make({
+              ...row,
+              decidedBy: decidedBy === "person" ? decidedByPerson(decidedByName) : decidedByNobody
+            }),
+          encode: ({ decidedBy, ...row }) =>
+            DecidedBy.match(decidedBy, {
+              person: ({ name }) => ({ ...row, decidedBy: "person" as const, decidedByName: name }),
+              nobody: () => ({ ...row, decidedBy: "nobody" as const, decidedByName: null })
+            })
+        })
+      )
+    )
+  ])
+  .annotate({ description: "The review's verdict on one row, before the confirm knows whether its item landed" })
+  .pipe(S.toTaggedUnion("status"))
 
 export type OutcomeInsert = typeof OutcomeInsert.Type
 export declare namespace OutcomeInsert {
@@ -372,7 +453,17 @@ export declare namespace OutcomeInsert {
         readonly part: Part.Encoded
         readonly sku: string
         readonly name: string
-        readonly status: "ready" | "update"
+        readonly status: "ready"
+        readonly reason: ""
+        readonly decidedBy: null
+        readonly decidedByName: null
+      }
+    | {
+        readonly rowNumber: RowNumber.Encoded
+        readonly part: Part.Encoded
+        readonly sku: string
+        readonly name: string
+        readonly status: "update"
         readonly reason: ""
         readonly decidedBy: null
         readonly decidedByName: null
@@ -395,17 +486,7 @@ export declare namespace OutcomeInsert {
         readonly status: "notImported"
         readonly reason: OutcomeReason.Encoded
         readonly decidedBy: "person"
-        readonly decidedByName: DisplayName.Encoded
-      }
-    | {
-        readonly rowNumber: RowNumber.Encoded
-        readonly part: Part.Encoded
-        readonly sku: string
-        readonly name: string
-        readonly status: "notImported"
-        readonly reason: OutcomeReason.Encoded
-        readonly decidedBy: "person"
-        readonly decidedByName: null
+        readonly decidedByName: DisplayName.Encoded | null
       }
     | {
         readonly rowNumber: RowNumber.Encoded
@@ -422,47 +503,15 @@ export declare namespace OutcomeInsert {
 /**
  * What the outcome rows store for a planned row: the reason of a row that is not written, and who left it out.
  *
- * @example outcomeInsertOf(plannedAlready) // { status: "already", reason: "SKU RJS-3545 is already there.", decidedBy: null, ... }
+ * @example outcomeInsertOf(plannedAlready) // { status: "already", reason: "SKU RJS-3545 is already there.", ... }
  */
 export const outcomeInsertOf = (row: PlannedRow): OutcomeInsert => {
   const at = { rowNumber: row.rowNumber, part: row.part, sku: row.sku, name: row.name }
-  const unsettled = { decidedBy: null, decidedByName: null }
   return PlannedRow.match(row, {
-    ready: (): OutcomeInsert => ({ ...at, status: "ready", reason: "", ...unsettled }),
-    update: (): OutcomeInsert => ({ ...at, status: "update", reason: "", ...unsettled }),
-    already: (already): OutcomeInsert => ({
-      ...at,
-      status: "already",
-      reason: already.reason,
-      ...unsettled
-    }),
-    notImported: (out): OutcomeInsert =>
-      DecidedBy.match(out.decidedBy, {
-        person: (person): OutcomeInsert =>
-          O.match(person.name, {
-            onNone: (): OutcomeInsert => ({
-              ...at,
-              status: "notImported",
-              reason: out.reason,
-              decidedBy: "person",
-              decidedByName: null
-            }),
-            onSome: (name): OutcomeInsert => ({
-              ...at,
-              status: "notImported",
-              reason: out.reason,
-              decidedBy: "person",
-              decidedByName: name
-            })
-          }),
-        nobody: (): OutcomeInsert => ({
-          ...at,
-          status: "notImported",
-          reason: out.reason,
-          decidedBy: "nobody",
-          decidedByName: null
-        })
-      })
+    ready: () => ReadyOutcome.make(at),
+    update: () => UpdateOutcome.make(at),
+    already: ({ reason }) => AlreadyOutcome.make({ ...at, reason }),
+    notImported: ({ reason, decidedBy }) => NotImportedOutcome.make({ ...at, reason, decidedBy })
   })
 }
 
@@ -476,9 +525,9 @@ export const outcomeInsertOf = (row: PlannedRow): OutcomeInsert => {
 export class OutcomeRow extends S.Opaque<OutcomeRow, { readonly brand: unique symbol }>()(
   S.Struct({
     ...outcomePlace,
-    outcome: S.Literals(["created", "updated", "already", "notImported", "takenBack"]),
+    outcome: OutcomeKind,
     reason: StoredReason,
-    decidedBy: S.OptionFromNullOr(S.Literals(["person", "nobody"])),
+    decidedBy: S.OptionFromNullOr(DecidedByKind),
     decidedByName: S.OptionFromNullOr(S.String)
   }).annotate({ description: "What the confirms did with one item of the file, as stored by any version" })
 ) {}
@@ -489,29 +538,67 @@ export declare namespace OutcomeRow {
     readonly part: Part.Encoded
     readonly sku: string
     readonly name: string
-    readonly outcome: "created" | "updated" | "already" | "notImported" | "takenBack"
+    readonly outcome: OutcomeKind.Encoded
     readonly reason: StoredReason.Encoded
-    readonly decidedBy: "person" | "nobody" | null
+    readonly decidedBy: DecidedByKind.Encoded | null
     readonly decidedByName: string | null
   }
 }
 
-/** Whether a stored row says a person left it out, and their name when it holds one a person can read. */
-const leftOutBy = (row: OutcomeRow): O.Option<O.Option<DisplayName>> =>
-  O.map(
-    O.filter(row.decidedBy, (who) => who === "person"),
-    () => O.flatMap(row.decidedByName, S.decodeOption(DisplayName))
+/** Reads the part of a split row. SQL uses zero for a row that is one item. */
+export const optionalPart = (part: S.Codec<number, number>) =>
+  part.pipe(
+    S.decodeTo(
+      part.pipe(S.toType, S.Option),
+      SchemaTransformation.transform({
+        decode: (value) => (value === 0 ? O.none() : O.some(value)),
+        encode: O.match({ onNone: () => oneItemPart, onSome: identity })
+      })
+    )
   )
 
-/** What the result says of one stored outcome row: a person left it out, named where a name is recorded, else nobody decided. */
-export const storedOutcome = (row: OutcomeRow): RowOutcome =>
+const OutcomePart = optionalPart(Part)
+
+class OutcomeColumns extends S.Opaque<OutcomeColumns, { readonly brand: unique symbol }>()(
+  S.Struct({ ...OutcomeRow.fields, part: OutcomePart }).annotate({
+    description: "The stored outcome columns with the unsplit part decoded as absent"
+  })
+) {}
+
+const outcomeWithPart = (
+  row: Pick<
+    OutcomeColumns,
+    "rowNumber" | "part" | "sku" | "name" | "outcome" | "reason" | "decidedBy" | "decidedByName"
+  >
+): RowOutcome =>
   outcomeOf({
     rowNumber: row.rowNumber,
-    // Stored as 0 for a row that is one item, which the answer leaves out.
-    part: row.part === 0 ? O.none() : O.some(row.part),
+    part: row.part,
     sku: row.sku,
     name: row.name,
     outcome: row.outcome,
     reason: row.reason,
-    decidedBy: O.match(leftOutBy(row), { onNone: () => decidedByNobody, onSome: decidedByPerson })
+    decidedBy: O.contains(row.decidedBy, "person")
+      ? decidedByPerson(O.flatMap(row.decidedByName, S.decodeOption(DisplayName)))
+      : decidedByNobody
   })
+
+/** What the result says of one stored outcome row, including the person who left it out when recorded. */
+export const storedOutcome = (row: OutcomeRow): RowOutcome =>
+  outcomeWithPart({ ...row, part: S.decodeOption(OutcomePart)(row.part).pipe(O.flatten) })
+
+/** The outcome projection used by SQL, from the same permissive columns as OutcomeRow. */
+export const OutcomeRead = OutcomeColumns.pipe(
+  S.decodeTo(S.toType(RowOutcome), {
+    decode: SchemaGetter.transform(outcomeWithPart),
+    encode: SchemaGetter.forbiddenEncoding
+  })
+).annotate({ description: "An outcome as the result and download read it" })
+
+/** What the result and download read from an outcome row. */
+export type OutcomeRead = typeof OutcomeRead.Type
+
+/** The outcome columns on disk. */
+export declare namespace OutcomeRead {
+  export type Encoded = OutcomeRow.Encoded
+}

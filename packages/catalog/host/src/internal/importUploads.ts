@@ -63,7 +63,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
     execute: (r) => sql`DELETE FROM importUpload WHERE organizationId = ${r.org} AND createdAt < ${r.before}`
   })
   const insertUpload = D1.statement({
-    Request: UploadInsert,
+    Request: S.Struct({ ...UploadInsert.fields, headJson: S.toEncoded(StagedHeadJson) }),
     Result: NoRows,
     execute: (r) => sql`INSERT INTO importUpload (id, organizationId, actorId, actorName, requestKey, fileName,
           headJson, rowCount, chunkCount, createdAt)
@@ -129,12 +129,15 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
       yield* batch([
         dropAbandonedChunks(AbandonedBefore.make({ org, before }, { disableChecks: true })),
         dropAbandonedUploads(AbandonedBefore.make({ org, before }, { disableChecks: true })),
-        insertUpload(
-          UploadInsert.make(
-            { ...acting(actor), id, key: uploadKey, fileName: head.fileName, headJson: head, ...counts, at },
-            { disableChecks: true }
-          )
-        )
+        insertUpload({
+          ...acting(actor),
+          id,
+          key: uploadKey,
+          fileName: head.fileName,
+          headJson,
+          ...counts,
+          at
+        })
       ]).pipe(Effect.orDie)
       // The upload this key started: the one just written, or the one an earlier begin with the same key wrote.
       const started = yield* findUploadByKey({ org, actor: actor.id, key: uploadKey }).pipe(Effect.orDie)
@@ -147,7 +150,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
       ...UploadScope.fields,
       seq: S.Int,
       rowCount: S.Int,
-      rows: RowsJson
+      rows: S.toEncoded(RowsJson)
     }),
     Result: NoRows,
     // The first copy of a piece stays: a retry carries the same rows, and a different second copy would be a
@@ -174,7 +177,14 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
       }
       const started = yield* Clock.currentTimeMillis
       yield* run(
-        insertChunk({ org: actor.organizationId, actor: actor.id, id: upload.id, seq, rowCount: rows.length, rows })
+        insertChunk({
+          org: actor.organizationId,
+          actor: actor.id,
+          id: upload.id,
+          seq,
+          rowCount: rows.length,
+          rows: json
+        })
       )
       const stored = yield* Clock.currentTimeMillis
       yield* Meter.put(uploadPieceDuration, {}, stored - started)
@@ -194,11 +204,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
       const chunks = yield* findUploadChunks(
         Scope.make({ org: actor.organizationId, id: upload.id }, { disableChecks: true })
       )
-      return yield* Effect.forEach(
-        chunks,
-        (chunk) => Effect.map(S.decodeEffect(RowsJson)(chunk.rowsJson), (rows) => ({ seq: chunk.seq, rows })),
-        { concurrency: 1 }
-      )
+      return A.map(chunks, ({ seq, rowsJson }) => ({ seq, rows: rowsJson }))
     }, Effect.orDie)
   )
 

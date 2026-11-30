@@ -31,15 +31,13 @@ import { TookBack, nothingInForce, tookBack } from "@inventory/catalog-domain/Im
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import type { Scope as ImportScope, ImportStoreKit } from "../ImportStore.adapter.ts"
 import { lineOf } from "./auditLine.ts"
 import type { ImportReads } from "./importReads.ts"
 
-type ScopeFields = ImportStoreKit["Scope"]["Encoded"]
-
 /** The members that take a confirm back and read what confirms and take-backs did. */
 export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches">) => {
-  const { sql, batch, run, Scope, Ids, Count, ChangedItemRow, TakeBackScope, findBatches } = deps
+  const { sql, batch, run, Scope, Ids, Count, TakeBackScope, findBatches } = deps
 
   // -- Taking a confirm back -----------------------------------------------------------------------------
 
@@ -278,11 +276,11 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
   })
   // Items the import created that changed since, and stored items it replaced that changed since the replace.
   // `kept`: those an earlier take-back kept; otherwise those a take-back now would keep.
-  const changedCreated = (r: ScopeFields, kept: boolean) =>
+  const changedCreated = (r: ImportScope.Encoded, kept: boolean) =>
     sql`FROM item
         WHERE organizationId = ${r.org} AND importId = ${r.id} AND revision > 1
           AND ${kept ? sql`batchId NOT IN ${inForce(r.org, r.id)}` : sql`batchId IN ${inForce(r.org, r.id)}`}`
-  const changedReplaced = (r: ScopeFields, kept: boolean) =>
+  const changedReplaced = (r: ImportScope.Encoded, kept: boolean) =>
     sql`FROM importReplaced p JOIN item i ON i.organizationId = p.organizationId AND i.id = p.itemId
         WHERE p.organizationId = ${r.org} AND p.importId = ${r.id}
           AND ${
@@ -293,7 +291,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
   const changedItems = (kept: boolean) =>
     D1.statement({
       Request: Scope,
-      Result: S.Array(ChangedItemRow),
+      Result: S.Array(ChangedItem),
       execute: (r) => sql`SELECT sku, name, updatedBy AS changedBy, updatedAt AS changedAt ${changedCreated(r, kept)}
           UNION
           SELECT i.sku, i.name, i.updatedBy AS changedBy, i.updatedAt AS changedAt ${changedReplaced(r, kept)}
@@ -321,15 +319,6 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         changedItems(false)(scope),
         changedItems(true)(scope)
       ])
-      const named = (rows: typeof changed) =>
-        A.map(A.take(rows, changedItemsShown), (row) =>
-          ChangedItem.make({
-            sku: row.sku,
-            name: row.name,
-            changedBy: row.changedBy,
-            changedAt: row.changedAt
-          })
-        )
       return TakeBackState.make({
         confirms: A.map(confirms, (row) => row.id),
         removable: yield* O.match(A.head(removable), {
@@ -340,9 +329,9 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
           onNone: () => Effect.die(Invariant.make({ message: "restorable count returned no row" })),
           onSome: (row) => Effect.succeed(row.n)
         }),
-        changed: named(changed),
+        changed: A.take(changed, changedItemsShown),
         changedCount: changed.length,
-        kept: named(kept),
+        kept: A.take(kept, changedItemsShown),
         keptCount: kept.length
       })
     }, Effect.orDie)
