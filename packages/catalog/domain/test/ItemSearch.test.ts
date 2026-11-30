@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -30,7 +31,10 @@ const decodeParams = S.decodeUnknownEffect(ItemQueryParams)
 const asked = { page: 1, perPage: 20, sorting: [], filters: [], joinOperator: "and" }
 
 /** SQLite's LIKE with `ESCAPE '\'`, ignoring case: what the server compares a pattern with. */
-const like = (pattern: string, text: string): boolean => {
+const like: {
+  (pattern: string): (text: string) => boolean
+  (text: string, pattern: string): boolean
+} = dual(2, (text: string, pattern: string): boolean => {
   const literal = (character: string) => Str.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")(character)
   // A backslash makes the character after it plain; a backslash at the end makes nothing.
   const read = A.reduce(A.fromIterable(pattern), { source: "", escaping: false }, (state, character) =>
@@ -45,7 +49,7 @@ const like = (pattern: string, text: string): boolean => {
             : { ...state, source: state.source + literal(character) }
   )
   return new RegExp(`^${read.source}$`, "iu").test(text)
-}
+})
 
 describe("the search in the query", () => {
   it.effect("is part of the query, at most 200 characters, and an address without it searches nothing", () =>
@@ -83,10 +87,10 @@ describe("the words of a search", () => {
     expect(phrase("NEAR(washer")).toBe('"NEAR(washer"')
     expect(contains("50%")).toBe("%50\\%%")
     expect(contains("a_b\\c")).toBe("%a\\_b\\\\c%")
-    expect(like(contains("50%"), "Rag 50% cotton")).toBe(true)
-    expect(like(contains("50%"), "Rag 500 cotton")).toBe(false)
-    expect(like(contains("_"), "Cable tie")).toBe(false)
-    expect(A.every(closeMatches("50%x"), (pattern) => !like(pattern, "50 pack"))).toBe(true)
+    expect(like("Rag 50% cotton", contains("50%"))).toBe(true)
+    expect(like("Rag 500 cotton", contains("50%"))).toBe(false)
+    expect(like("Cable tie", contains("_"))).toBe(false)
+    expect(A.every(closeMatches("50%x"), (pattern) => !like("50 pack", pattern))).toBe(true)
   })
 
   it("are read by length and by whether the items hold them as typed", () => {
@@ -135,13 +139,13 @@ describe("a word with one letter different", () => {
       const word = A.join(typed, "")
       const text = `Item ${A.join(stored, "")} M8`
       // Typed as stored (a wrong letter that is the same letter, a swap of two equal ones), it is simply contained.
-      const found = like(contains(word), text) || A.some(closeMatches(word), (pattern) => like(pattern, text))
+      const found = like(text, contains(word)) || A.some(closeMatches(word), (pattern) => like(text, pattern))
       expect({ word, text, found }).toEqual({ word, text, found: true })
     }
   )
 
   it("covers the misspellings people type", () => {
-    const finds = (typed: string, text: string) => A.some(closeMatches(typed), (pattern) => like(pattern, text))
+    const finds = (typed: string, text: string) => A.some(closeMatches(typed), (pattern) => like(text, pattern))
     expect(finds("washr", "Split lock washer M8")).toBe(true)
     expect(finds("gasgket", "Flange gasket 2 in")).toBe(true)
     expect(finds("swivle", "Swivel caster 3")).toBe(true)
