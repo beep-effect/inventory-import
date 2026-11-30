@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.errors.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.errors.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Typed errors raised by {@link LiteralKit} construction, derivation and
  * dispatch.
@@ -7,8 +7,8 @@
  * @packageDocumentation
  */
 
-import { $SchemaId } from "@beep/identity/packages";
 import * as S from "effect/Schema";
+import { $SchemaId } from "../internal/SchemaId.ts";
 
 const $I = $SchemaId.create("LiteralKit/LiteralKit.errors");
 

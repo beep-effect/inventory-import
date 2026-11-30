@@ -1,3 +1,5 @@
+import { dual } from "effect/Function"
+
 import type {
   ColumnFilter,
   OnChangeFn,
@@ -112,7 +114,7 @@ const dataTableFilteringFeature: TableFeature = {
     assignPrototypeAPIs("dataTableFilteringFeature", prototype, table, {
       column_getFilterValue: {
         fn: (column: { id: string }) =>
-          getPlainFilter(column.id, asFilterItems(instance.atoms.columnFilters.get())).value,
+          getPlainFilter(asFilterItems(instance.atoms.columnFilters.get()), column.id).value,
         memoDeps: () => [instance.atoms.columnFilters.get()]
       },
       column_setFilterValue: {
@@ -172,17 +174,25 @@ function asDataTable(table: object) {
   return table as DataTableInstance
 }
 
-function getPlainFilter(columnId: string, filters: ColumnFilterItem[]) {
+type PlainFilter = { readonly index: number; readonly filter: ColumnFilterItem | undefined; readonly value: unknown }
+
+const getPlainFilter: {
+  (columnId: string): (filters: ColumnFilterItem[]) => PlainFilter
+  (filters: ColumnFilterItem[], columnId: string): PlainFilter
+} = dual(2, (filters: ColumnFilterItem[], columnId: string): PlainFilter => {
   const index = filters.findIndex((filter) => filter.id === columnId && getIsPlainFilter(filter))
   const filter = filters[index]
   const value = filter ? getPlainFilterValue(filter) : undefined
 
   return { index, filter, value }
-}
+})
 
-function setPlainFilter(instance: DataTableInstance, columnId: string, updater: Updater<unknown>) {
+const setPlainFilter: {
+  (columnId: string, updater: Updater<unknown>): (instance: DataTableInstance) => void
+  (instance: DataTableInstance, columnId: string, updater: Updater<unknown>): void
+} = dual(3, (instance: DataTableInstance, columnId: string, updater: Updater<unknown>): void => {
   instance.setColumnFilters((old) => {
-    const { index, filter: previous, value: previousValue } = getPlainFilter(columnId, asFilterItems(old))
+    const { index, filter: previous, value: previousValue } = getPlainFilter(asFilterItems(old), columnId)
     const value = functionalUpdate(updater, previousValue)
     const next: ColumnFilter = previous?.filterId
       ? { id: columnId, value, filterId: previous.filterId }
@@ -191,11 +201,14 @@ function setPlainFilter(instance: DataTableInstance, columnId: string, updater: 
     if (index === -1) return [...old, next]
     return old.map((filter, filterIndex) => (filterIndex === index ? next : filter))
   })
-}
+})
 
 // Filters with an `operator` are only removed by an `undefined` value, so empty
 // drafts survive a column `filterFn` whose `autoRemove` would drop them.
-function getShouldRemoveFilter(filter: ColumnFilter, instance: DataTableInstance) {
+const getShouldRemoveFilter: {
+  (instance: DataTableInstance): (filter: ColumnFilter) => boolean
+  (filter: ColumnFilter, instance: DataTableInstance): boolean
+} = dual(2, (filter: ColumnFilter, instance: DataTableInstance): boolean => {
   if (filter.value === undefined) return true
   if (filter.operator) return false
 
@@ -207,7 +220,7 @@ function getShouldRemoveFilter(filter: ColumnFilter, instance: DataTableInstance
     return filterFn.autoRemove(filter.value, column)
   }
   return typeof filter.value === "string" && !filter.value
-}
+})
 
 export const dataTableFeatures = tableFeatures({
   columnFilteringFeature,

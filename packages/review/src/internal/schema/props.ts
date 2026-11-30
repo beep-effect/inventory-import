@@ -19,6 +19,7 @@ import type {
   ReviewRow,
   ReviewState
 } from "../../ReviewRegion.schema.ts"
+import type { UntickedRows } from "../../SavedProgress.schema.ts"
 import type { Activity } from "./activity.ts"
 import type { RuleFixMode } from "./vocabulary.ts"
 import type { ReviewWords } from "./words.ts"
@@ -51,6 +52,8 @@ export type ReviewRegionProps = {
    * `saved(state)` is the plain data to keep. A caller's own writable `decisions` atom serves as both.
    */
   readonly onState: Atom.Writable<unknown, ReviewState>
+  /** Where the caller keeps the rows unticked in each fix group. */
+  readonly unticked?: Atom.Writable<UntickedRows>
   /**
    * Where the region hands each press that changed something as one act: its step, made once at the press, and its
    * rows (`Act`). Undo and redo hand on no act. Without it the acts go nowhere.

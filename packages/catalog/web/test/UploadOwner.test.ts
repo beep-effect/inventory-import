@@ -26,6 +26,7 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
@@ -117,9 +118,12 @@ const world = () => {
   const session = sessionStandIn(memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" }))
   const sent: Array<string> = []
   const finished = Deferred.makeUnsafe<Result.Result<ImportView, FileProblem>>()
+  // Whether each request was handed the page's registry: without it the API's client names no member.
+  const named: Array<boolean> = []
   const step = <A>(name: string, answer: A) =>
-    Effect.sync(() => {
+    Effect.map(Effect.serviceOption(AtomRegistry.AtomRegistry), (page) => {
       sent.push(name)
+      named.push(O.isSome(page))
       return Result.succeed(answer)
     })
   // The stand-in holds only the endpoints an upload calls: the rest of the client is never reached.
@@ -174,10 +178,25 @@ const world = () => {
     yield* settle
   })
   const state = () => registry.get(uploadState)
-  return { session, registry, sent, ended, reader, says, begin, chunk, switched, state, finished }
+  return { session, registry, sent, named, ended, reader, says, begin, chunk, switched, state, finished }
 }
 
 describe("an upload", () => {
+  it.live("sends each request with the page's registry, so the API's client names the member its page is for", () =>
+    Effect.gen(function* () {
+      const t = world()
+      t.begin()
+      yield* settle
+      t.chunk(0)
+      t.chunk(1)
+      yield* settle
+      expect(t.sent).toEqual(["begin", "chunk", "chunk"])
+      expect(t.named).toEqual([true, true, true])
+      t.says(ReadMessage.Crashed({ message: "Enough.", cause: [] }))
+      yield* settle
+    })
+  )
+
   it.live("waits while who is signed in is asked again, and goes on once it is the member who started it", () =>
     Effect.gen(function* () {
       const t = world()

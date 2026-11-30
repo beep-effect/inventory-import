@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/modeling/utils/test/FormatHelpers.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/modeling/utils/test/FormatHelpers.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { it } from "@effect/vitest";
 import { makeCapAssertion } from "@beep/utils/Number";
 import { setOwnProperty } from "@beep/utils/Record";
@@ -45,8 +45,7 @@ describe("Text.lineCharacterIndex", () => {
   );
   const texts = ["", sample, "\r\n\r\n", "\r\r\n\n", "\u2028\u2029", "😀\r\n𐀀\n"];
   const cases = A.flatMap(grammars, (grammar) => A.map(texts, (text) => ({ grammar, text })));
-  // Descending half-steps from past the end to before the start, then the non-finite offsets.
-  const lookupOffsets = (text: string) => [
+  const descendingHalfStepOffsets = (text: string) => [
     ...A.makeBy(2 * (text.length + 4) + 1, (step) => text.length + 2 - step / 2),
     Number.NaN,
     Number.POSITIVE_INFINITY,
@@ -56,7 +55,7 @@ describe("Text.lineCharacterIndex", () => {
   it("preserves both CRLF rules and Unicode separator grammars for arbitrary lookup order", () => {
     for (const { grammar, text } of cases) {
       const position = lineCharacterIndex(text, grammar);
-      for (const offset of lookupOffsets(text)) {
+      for (const offset of descendingHalfStepOffsets(text)) {
         expect(position(offset)).toEqual(lineCharacterAt(text, offset, grammar));
       }
     }
@@ -77,19 +76,23 @@ describe("Text.lineCharacterIndex", () => {
 });
 
 describe("Number.makeCapAssertion", () => {
-  const assertCap = makeCapAssertion("@beep/example", (message) => new RangeError(message));
+  class CapError extends S.TaggedError<CapError, { readonly brand: unique symbol }>()("CapError", {
+    message: S.String,
+  }) {}
+  const assertCap = makeCapAssertion("@beep/example", (message) => CapError.make({ message }));
 
   it("passes positive safe integers through in both call forms", () => {
     expect(assertCap("maxDepth", 1)).toBe(1);
     expect(assertCap(256)("maxDepth")).toBe(256);
-    expect(makeCapAssertion((message: string) => new Error(message))("@beep/curried")("cap", 3)).toBe(3);
+    expect(makeCapAssertion((message: string) => CapError.make({ message }))("@beep/curried")("cap", 3)).toBe(3);
   });
 
-  it("throws the built error for every invalid cap", () => {
+  it("fails with the built tagged error for every invalid cap", () => {
     for (const value of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1]) {
       expect(() => assertCap("maxDepth", value)).toThrow(
-        new RangeError(`@beep/example internal cap maxDepth must be a positive integer, received ${value}`)
+        `@beep/example internal cap maxDepth must be a positive integer, received ${value}`
       );
+      expect(() => assertCap("maxDepth", value)).toThrow(CapError);
     }
   });
 });

@@ -30,6 +30,7 @@ export const workflowsFolder = ".github/workflows"
 /** Root lint profiles copied into the corresponding law's temporary checkout. */
 export const fastRefreshProfileSource = ".oxlintrc.fast-refresh.jsonc"
 export const promisesProfileSource = ".oxlintrc.promises.jsonc"
+export const sortImportsProfileSource = ".oxlintrc.sort-imports.jsonc"
 
 /** Workspace manifests read when the CLI resolves the real checkout's CI subjects and dependency graph. */
 export const workspaceManifestGlobs = ["apps/**/package.json", "packages/**/package.json"] as const
@@ -38,6 +39,7 @@ export const workspaceManifestGlobs = ["apps/**/package.json", "packages/**/pack
 export const rootSources = [
   { path: fastRefreshProfileSource, folder: false },
   { path: promisesProfileSource, folder: false },
+  { path: sortImportsProfileSource, folder: false },
   { path: stackSource, folder: false },
   { path: modelWorkerSource, folder: false },
   { path: backfillWaitSource, folder: false },

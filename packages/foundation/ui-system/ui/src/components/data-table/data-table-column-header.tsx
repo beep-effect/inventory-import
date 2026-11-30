@@ -1,5 +1,7 @@
 "use client"
 
+import { dual } from "effect/Function"
+
 import type { Column, RowData, SortDirection, SortingState } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
@@ -163,8 +165,11 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
 // The mark's place (right) comes from the dropdown menu component; here only the icon's colour.
 const menuItem = "[&_svg:not([class*='text-'])]:text-muted-foreground"
 
-function getSortDirection(sorting: SortingState, columnId: string): SortDirection | "none" {
+const getSortDirection: {
+  (columnId: string): (sorting: SortingState) => SortDirection | "none"
+  (sorting: SortingState, columnId: string): SortDirection | "none"
+} = dual(2, (sorting: SortingState, columnId: string): SortDirection | "none" => {
   const sort = sorting.find((sort) => sort.id === columnId)
   if (!sort) return "none"
   return sort.desc ? "desc" : "asc"
-}
+})

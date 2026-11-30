@@ -20,6 +20,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
@@ -116,7 +117,10 @@ const passes = (span: number): Effect.Effect<void> =>
 const longEnough = 2_000
 
 /** Waits until `done` holds, ten seconds of the page's time at most; fails naming `what` when it never does. */
-const until = (what: string, done: () => boolean, left: number): Effect.Effect<void> =>
+const until: {
+  (done: () => boolean, left: number): (what: string) => Effect.Effect<void>
+  (what: string, done: () => boolean, left: number): Effect.Effect<void>
+} = dual(3, (what: string, done: () => boolean, left: number): Effect.Effect<void> =>
   done()
     ? Effect.void
     : left === 0
@@ -125,6 +129,7 @@ const until = (what: string, done: () => boolean, left: number): Effect.Effect<v
           tick,
           Effect.suspend(() => until(what, done, left - 1))
         )
+)
 const out = decisionFromFlags({ out: true })
 const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
 const marcus = memberOf({ ...memberStart, account: "mem_marcus", id: "mem_marcus" })
@@ -133,23 +138,41 @@ const marcus = memberOf({ ...memberStart, account: "mem_marcus", id: "mem_marcus
 type SaveFailure = NotSignedIn | HttpApiError.InternalServerErrorProblem
 
 /** The keys kept for one import's waiting rows, by whose they are. */
-const keptOf = (id: ImportId, member: string) =>
+const keptOf: {
+  (member: string): (id: ImportId) => string[]
+  (id: ImportId, member: string): string[]
+} = dual(2, (id: ImportId, member: string): string[] =>
   R.keys(R.filter(browser.kept, (_text, key) => Str.includes(`${id}%3Awaiting`)(key) && Str.includes(member)(key)))
+)
+
+type Page = {
+  readonly session: ReturnType<typeof sessionStandIn>
+  readonly server: MutableRef.MutableRef<Server>
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly saves: ReadonlyArray<{
+    readonly payload: SaveRequest
+    readonly answer: Deferred.Deferred<SaveAnswer, SaveFailure>
+  }>
+  readonly commits: ReadonlyArray<unknown>
+  readonly drew: ReadonlyArray<string>
+  readonly onScreen: () => boolean
+  readonly decide: (rowId: string) => void
+  readonly sent: () => ReadonlyArray<ReadonlyArray<string>>
+}
+type Server = {
+  readonly signedOut: boolean
+  readonly view: ImportView
+  readonly notFoundIn: O.Option<string>
+  readonly reads: number
+}
 
 /** A page of the app on one import's review: the server answers a save as the test says. */
-const page = (id: ImportId, who: typeof dana) => {
+const page: {
+  (who: typeof dana): (id: ImportId) => Page
+  (id: ImportId, who: typeof dana): Page
+} = dual(2, (id: ImportId, who: typeof dana): Page => {
   const session = sessionStandIn(who)
-  const server: MutableRef.MutableRef<{
-    readonly signedOut: boolean
-    readonly view: ImportView
-    readonly notFoundIn: O.Option<string>
-    readonly reads: number
-  }> = MutableRef.make<{
-    readonly signedOut: boolean
-    readonly view: ImportView
-    readonly notFoundIn: O.Option<string>
-    readonly reads: number
-  }>({
+  const server = MutableRef.make<Server>({
     signedOut: false,
     view: viewAt({ id, revision: 4 }),
     notFoundIn: O.none(),
@@ -237,7 +260,7 @@ const page = (id: ImportId, who: typeof dana) => {
     /** The rows of every save sent, in order. */
     sent: () => A.map(saves, (save) => R.keys(save.payload.set))
   }
-}
+})
 
 /** A page whose save of row 2 was refused for nobody signed in, so who is signed in is being asked again. */
 const askedAgain = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<ReturnType<typeof page>, never> {

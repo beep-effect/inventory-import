@@ -10,6 +10,7 @@
 import { describe, expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -45,7 +46,10 @@ import { keptForm } from "../src/internal/storedWaiting.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 
-const member = (id: string, name: string): Member =>
+const member: {
+  (name: string): (id: string) => Member
+  (id: string, name: string): Member
+} = dual(2, (id: string, name: string): Member =>
   Member.make({
     id: MemberId.make(id),
     name,
@@ -53,6 +57,7 @@ const member = (id: string, name: string): Member =>
     organizationId: OrganizationId.make("org_prairie"),
     organizationName: "Example Works (test)"
   })
+)
 const dana = member("mem_dana", "Dana Whitfield")
 const marcus = member("mem_marcus", "Marcus Oyelaran")
 const as =
@@ -210,8 +215,12 @@ const opened = Effect.gen(function* () {
   }
 })
 
-const decide = (rowId: string, decision: SavedDecisions[string]) =>
+const decide: {
+  (decision: SavedDecisions[string]): (rowId: string) => Data.TaggedEnum.Value<DraftEvent, "Decided">
+  (rowId: string, decision: SavedDecisions[string]): Data.TaggedEnum.Value<DraftEvent, "Decided">
+} = dual(2, (rowId: string, decision: SavedDecisions[string]): Data.TaggedEnum.Value<DraftEvent, "Decided"> =>
   DraftEvent.Decided({ changes: { [rowId]: O.some(decision) } })
+)
 
 describe("a save of hers partly written, its answer lost", () => {
   layer(App)("is found as hers by the server", (it) => {

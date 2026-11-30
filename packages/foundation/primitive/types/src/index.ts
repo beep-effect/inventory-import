@@ -1,4 +1,4 @@
-// Vendored from beep-effect c5cebd5c9de7:packages/foundation/primitive/types/src/index.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect c10795d399a9:packages/foundation/primitive/types/src/index.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Shared utility types for the beep platform.
  *
@@ -25,8 +25,6 @@
  */
 
 /**
- * Array utility types.
- *
  * **Example** (Extract tuple element type)
  *
  * ```ts
@@ -43,8 +41,6 @@
  */
 export type * as TArray from "./TArray.types.ts";
 /**
- * String utility types.
- *
  * **Example** (Brand non-empty string type)
  *
  * ```ts
