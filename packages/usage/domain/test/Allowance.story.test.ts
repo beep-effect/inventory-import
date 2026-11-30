@@ -196,10 +196,20 @@ it.effect(
     TakeCall.DayUsedUp | TakeCall.NotPermitted | AllowanceNotFound
   > {
     const command = TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "view" })
-    const attempt = (taken: number) =>
-      TakeCall.decide(Counting.make({ organizationId: ana.organizationId, day: friday, taken }), command, {
-        now: DateTime.makeUnsafe(morning)
-      }).pipe(Effect.provideService(CurrentActor, ana))
+    const attempt = Effect.fnUntraced(function* (
+      taken: number
+    ): Effect.fn.Return<
+      ReadonlyArray<CallTaken.Event>,
+      TakeCall.DayUsedUp | TakeCall.NotPermitted | AllowanceNotFound
+    > {
+      return yield* TakeCall.decide(
+        Counting.make({ organizationId: ana.organizationId, day: friday, taken }),
+        command,
+        {
+          now: DateTime.makeUnsafe(morning)
+        }
+      ).pipe(Effect.provideService(CurrentActor, ana))
+    })
 
     const accepted = yield* attempt(dailyModelCalls - 1)
     expect(accepted).toEqual([

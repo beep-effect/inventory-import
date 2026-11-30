@@ -10,6 +10,7 @@
 
 import { expect, layer } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
+import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -117,6 +118,29 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
       // Their own organization's count is theirs to read.
       const own = yield* member.AllowanceToday.get("org_harbor", { ...as(hal), atLeast: [] })
       expect(own).toBeNull()
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a Prairie watch receives Prairie updates after a Harbor call has been projected",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError | Cause.Done, ApiClients> {
+      yield* DateTime.makeUnsafe("2026-11-26T10:00:00.000Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
+      const server = yield* UsageServerApi.clientInProcess
+      const member = yield* UsageMemberApi.clientInProcess
+      const first = yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "view" }, as(ana))
+      yield* member.AllowanceToday.get(vic.organizationId, { ...as(vic), atLeast: [first] })
+      const snapshots = yield* member.AllowanceToday.watch(vic.organizationId, as(vic)).pipe(
+        Stream.toQueue({ capacity: "unbounded" })
+      )
+      const initial = yield* Queue.take(snapshots)
+      expect(initial.state).toEqual(AllowanceTodayState.make({ day: 20_783, taken: 1 }))
+
+      const harbor = yield* server.TakeCall({ organizationId: hal.organizationId, purpose: "view" }, as(hal))
+      const harborCount = yield* member.AllowanceToday.get(hal.organizationId, { ...as(hal), atLeast: [harbor] })
+      expect(harborCount).toEqual(AllowanceTodayState.make({ day: 20_783, taken: 1 }))
+      yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "view" }, as(ana))
+      const update = yield* Queue.take(snapshots)
+      expect(update.state).toEqual(AllowanceTodayState.make({ day: 20_783, taken: 2 }))
     }, Effect.scoped)
   )
 

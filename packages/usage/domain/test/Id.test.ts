@@ -149,6 +149,7 @@ describe("the usage data schemas", () => {
     new TestSchema.Asserts(AllowanceState.State).arbitrary().verifyGeneration()
     new TestSchema.Asserts(AllowanceState.Fresh).arbitrary().verifyGeneration()
     new TestSchema.Asserts(AllowanceState.Counting).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(AllowanceState.UtcDay).arbitrary().verifyGeneration()
     new TestSchema.Asserts(AllowanceTodayState).arbitrary().verifyGeneration()
     new TestSchema.Asserts(TakeCall.Command).arbitrary().verifyGeneration()
     new TestSchema.Asserts(CallTaken.Event).arbitrary().verifyGeneration()
@@ -156,6 +157,18 @@ describe("the usage data schemas", () => {
     new TestSchema.Asserts(TakeCall.NotPermitted).arbitrary().verifyGeneration()
     new TestSchema.Asserts(AllowanceNotFound).arbitrary().verifyGeneration()
   })
+
+  it.effect("the allowance state codec round-trips its values", () =>
+    new TestSchema.Asserts(AllowanceState.State).verifyRoundTripEffect()
+  )
+
+  it.effect("the UTC epoch day codec round-trips its values", () =>
+    new TestSchema.Asserts(AllowanceState.UtcDay).verifyRoundTripEffect()
+  )
+
+  it.effect("the view count codec round-trips its values", () =>
+    new TestSchema.Asserts(AllowanceTodayState).verifyRoundTripEffect()
+  )
 
   it.effect(
     "the allowance state codec decodes and distinguishes both tagged cases",

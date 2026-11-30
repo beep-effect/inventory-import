@@ -65,6 +65,11 @@ describe("leftOn", () => {
 })
 
 describe("dayOf", () => {
+  it("uses day minus one until midnight at the UTC epoch", () => {
+    expect(dayOf(DateTime.makeUnsafe("1969-12-31T23:59:59.999Z"))).toBe(-1)
+    expect(dayOf(DateTime.makeUnsafe("1970-01-01T00:00:00.000Z"))).toBe(0)
+  })
+
   // The command uses the same UTC day calculation when it stamps the event.
   it.effect("names the day the allowance counts a call against, on either side of midnight UTC", () =>
     Story.make(Usage, { layer: AllowanceTodayAnyone })(

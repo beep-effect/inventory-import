@@ -18,6 +18,7 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as SchemaIssue from "effect/SchemaIssue"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -90,13 +91,18 @@ export const AllowanceTodayLive = AllowanceToday.toLayer(
     > {
       const actor = yield* CurrentActor
       if (request.key.id !== actor.organizationId) return yield* AllowanceNotFound.make({})
+      const wrapSchemaIssue = Effect.mapError((issue: SchemaIssue.Issue) => new S.SchemaError(issue))
       const ids = yield* Effect.all(
         {
-          id: MemberId.makeEffect(actor.memberId),
-          organizationId: OrganizationId.makeEffect(actor.organizationId)
+          id: MemberId.makeEffect(actor.memberId).pipe(wrapSchemaIssue),
+          organizationId: OrganizationId.makeEffect(actor.organizationId).pipe(wrapSchemaIssue)
         },
         { concurrency: 1 }
-      ).pipe(Effect.catch(() => Effect.die(Invariant.make({ message: "Usage session supplied invalid kernel IDs" }))))
+      ).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Invariant.make({ message: "Usage session supplied invalid kernel IDs" }))
+        )
+      )
       const stillIn = yield* sessions.memberNow(ids)
       if (O.isNone(stillIn)) return yield* AllowanceNotFound.make({})
     })

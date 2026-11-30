@@ -22,8 +22,9 @@ apply (`takecall-next-calltaken-day`, its old text found twice) and three came o
 (`takecall-viewer`, `takecall-otherorg`, `view-validate`). The three were a test failing with a value that has no
 message: vitest's JSON report then writes `null` among the test's failure messages, and the runner's schema
 (`TestCase.failureMessages` in `packages/tooling/tool/cli/src/commands/Mutants/Mutants.schema.ts`) refuses the whole
-report. `test/UsageApi.test.ts` compares each answer through `answerOf` for that reason, until the runner reads a
-`null` there. With the one mutant's text made unique, the second run had every mutant recorded as `story`, and the 16
+report. In that trial, `test/UsageApi.test.ts` used `answerOf` to work around the decoder failure. The runner now accepts
+`null` failure messages, and the test asserts the typed `Result` from `Effect.result` directly with `assertFailure`.
+With the one mutant's text made unique, the second run had every mutant recorded as `story`, and the 16
 held by a rule read `improvement`; its results became the recorded expectations. The run after that exited 0, every
 mutant as recorded: 16 held by a rule violated, 4 by the proof's own numbers with a story failing too, 17 by a story
 only.

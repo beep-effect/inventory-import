@@ -111,7 +111,8 @@ layer(NodeServices.layer)("Usage", (it) => {
   it.effect.each([
     {
       issue: "an unknown rule kind",
-      input: '{"version":1,"rules":{"Usage":{"Rule":{"kind":"invarant","source":"true"}}}}'
+      input:
+        '{"version":1,"rules":{"Usage":{"Proved":{"kind":"invariant","source":"true"},"Misspelled":{"kind":"invarant","source":"true"}}}}'
     },
     { issue: "a missing version", input: '{"rules":{"Usage":{"Rule":{"kind":"invariant","source":"true"}}}}' },
     {

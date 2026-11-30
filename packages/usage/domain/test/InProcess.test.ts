@@ -11,6 +11,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
@@ -18,7 +19,6 @@ import type { RpcClientError } from "effect/rpc/RpcClientError"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import type * as Domain from "@alchemy.run/domain"
-import type { AtLeast } from "@alchemy.run/domain/Query"
 import { expectTypeOf } from "vitest"
 
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -34,7 +34,7 @@ import { inProcess, usageInMemory } from "./inProcess.ts"
 import { ana, hal } from "./session.ts"
 
 /** Thursday 2026-11-26, 10:00 UTC, as milliseconds: day 20,783 since 1970-01-01. */
-const thursdayMorning = Date.UTC(2026, 10, 26, 10)
+const thursdayMorning = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-26T10:00:00.000Z"))
 
 layer(usageInMemory(thursdayMorning))("the usage model's Apis in process, as one member", (it) => {
   it.effect(
@@ -62,16 +62,10 @@ layer(usageInMemory(thursdayMorning))("the usage model's Apis in process, as one
       const refused = yield* Effect.result(takeAna)
       assertFailure(refused, DayUsedUp.make({ day: 20_783 }))
 
-      const readAs = (
-        client: Context.Service.Shape<typeof UsageMemberApi.Client>,
-        actor: typeof hal,
-        after: ReadonlyArray<AtLeast>
-      ) => client.AllowanceToday.get(actor.organizationId, { atLeast: after })
-
-      const untouched = yield* readAs(halMember, hal, [])
+      const untouched = yield* halMember.AllowanceToday.get(hal.organizationId, { atLeast: [] })
       const first = yield* halServer.TakeCall({ organizationId: hal.organizationId, purpose: "view" })
-      const harbor = yield* readAs(halMember, hal, [first])
-      const prairie = yield* readAs(anaMember, ana, A.takeRight(taken, 1))
+      const harbor = yield* halMember.AllowanceToday.get(hal.organizationId, { atLeast: [first] })
+      const prairie = yield* anaMember.AllowanceToday.get(ana.organizationId, { atLeast: A.takeRight(taken, 1) })
       expect([untouched, harbor, prairie]).toEqual([
         null,
         AllowanceTodayState.make({ day: 20_783, taken: 1 }),
