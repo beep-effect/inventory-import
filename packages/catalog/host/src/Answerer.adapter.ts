@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as S from "effect/Schema"
 
+import * as Span from "@beep/observability/Span"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import { ModelAnswered, ModelPrompt, ModelStatus } from "@beep/openrouter/OpenRouterModel"
@@ -65,20 +66,33 @@ export const askModel: {
   ): Effect.Effect<AiAnswer<Sc["Type"]>, AiUnavailable>
 } = dual(
   2,
-  Effect.fn("Model.ask")(function* <Sc extends AnswerSchema>(
-    self: OpenRouter["Service"],
-    options: AskOptions<Sc>
-  ): Effect.fn.Return<AiAnswer<Sc["Type"]>, AiUnavailable> {
-    const prompt = ModelPrompt.make({
-      name: options.name,
-      prompt: options.prompt,
-      system: O.fromUndefinedOr(options.system),
-      maxOutputTokens: O.fromUndefinedOr(options.maxOutputTokens)
-    })
-    const answer = yield* self.generateObject(prompt, options.schema).pipe(Effect.mapError(aiUnavailableOf))
-    const result: AiAnswer<Sc["Type"]> = { value: answer.value, answeredBy: answeredByModel(answer.answered) }
-    return result
-  })
+  // Its span says which of our fixed prompts was asked and who answered. Never the prompt's text or the answer.
+  Effect.fn("Model.ask")(
+    function* <Sc extends AnswerSchema>(
+      self: OpenRouter["Service"],
+      options: AskOptions<Sc>
+    ): Effect.fn.Return<AiAnswer<Sc["Type"]>, AiUnavailable> {
+      const prompt = ModelPrompt.make({
+        name: options.name,
+        prompt: options.prompt,
+        system: O.fromUndefinedOr(options.system),
+        maxOutputTokens: O.fromUndefinedOr(options.maxOutputTokens)
+      })
+      const answer = yield* self.generateObject(prompt, options.schema).pipe(Effect.mapError(aiUnavailableOf))
+      const result: AiAnswer<Sc["Type"]> = { value: answer.value, answeredBy: answeredByModel(answer.answered) }
+      return result
+    },
+    <A, E, R>(
+      effect: Effect.Effect<AiAnswer<A>, E, R>,
+      _self: OpenRouter["Service"],
+      options: { readonly name: string }
+    ) =>
+      effect.pipe(
+        Span.before({ "app.ai.prompt": options.name }),
+        Span.after((answer) => ({ "app.ai.answered_by": answer.answeredBy._tag })),
+        Span.outcome()
+      )
+  )
 )
 
 /** Whether a model can be asked, in the catalog's words. */

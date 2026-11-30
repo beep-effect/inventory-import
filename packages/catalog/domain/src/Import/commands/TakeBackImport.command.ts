@@ -34,6 +34,18 @@ export class NotImported extends Domain.Rejection(
 ) {}
 
 /**
+ * The last standing confirm has yet to finish writing its items.
+ *
+ * @category rejections
+ * @since 0.0.0
+ */
+export class ItemsStillBeingWritten extends Domain.Rejection(
+  "ItemsStillBeingWritten",
+  {},
+  { description: "The import is still writing the items from its last confirm" }
+) {}
+
+/**
  * **Details**
  *
  * A take-back also gets it when it says it keeps more replacements than its confirms made.
@@ -62,7 +74,7 @@ export class Command extends Domain.Command(
     middleware: [Session],
     input: { importId: ImportKey, seen: Change, kept: S.Natural, keptReplaced: S.Natural },
     events: [ImportTakenBack.Event],
-    rejects: [NotPermitted, ImportNotFound, NotImported, ReviewMovedOn, MoreKeptThanInForce]
+    rejects: [NotPermitted, ImportNotFound, NotImported, ReviewMovedOn, ItemsStillBeingWritten, MoreKeptThanInForce]
   },
   { description: "Take back everything the import has in force, keeping the items someone changed" }
 ) {}
@@ -75,7 +87,8 @@ export class Command extends Domain.Command(
  *
  * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer; `ImportNotFound`
  * for an import never staged or another organization's; `NotImported` for an import that
- * is neither confirmed nor open, and when no confirm stands; `ReviewMovedOn` when `seen` is not the last change; `MoreKeptThanInForce` when `kept` is more than
+ * is neither confirmed nor open, and when no confirm stands; `ReviewMovedOn` when `seen` is not the last change;
+ * `ItemsStillBeingWritten` while the last confirm is writing; `MoreKeptThanInForce` when `kept` is more than
  * is in force or `keptReplaced` more than was replaced.
  *
  * @category behavior
@@ -88,7 +101,7 @@ export const decide: {
     self: ImportState.State
   ) => Effect.Effect<
     ReadonlyArray<ImportTakenBack.Event>,
-    ImportNotFound | MoreKeptThanInForce | NotImported | NotPermitted | ReviewMovedOn,
+    ImportNotFound | ItemsStillBeingWritten | MoreKeptThanInForce | NotImported | NotPermitted | ReviewMovedOn,
     CurrentActor
   >
   (
@@ -96,7 +109,7 @@ export const decide: {
     cmd: Command
   ): Effect.Effect<
     ReadonlyArray<ImportTakenBack.Event>,
-    ImportNotFound | MoreKeptThanInForce | NotImported | NotPermitted | ReviewMovedOn,
+    ImportNotFound | ItemsStillBeingWritten | MoreKeptThanInForce | NotImported | NotPermitted | ReviewMovedOn,
     CurrentActor
   >
 } = dual(
@@ -106,7 +119,7 @@ export const decide: {
     cmd: Command
   ): Effect.fn.Return<
     ReadonlyArray<ImportTakenBack.Event>,
-    ImportNotFound | MoreKeptThanInForce | NotImported | NotPermitted | ReviewMovedOn,
+    ImportNotFound | ItemsStillBeingWritten | MoreKeptThanInForce | NotImported | NotPermitted | ReviewMovedOn,
     CurrentActor
   > {
     const actor = yield* CurrentActor
@@ -114,6 +127,7 @@ export const decide: {
     if (!ImportState.guards.Imported(s) && !ImportState.guards.Open(s)) return yield* NotImported.make({})
     if (s.standing < 1) return yield* NotImported.make({})
     if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
+    if (s.writtenAt !== s.confirmedAt) return yield* ItemsStillBeingWritten.make({})
     if (cmd.kept > s.inForce || cmd.keptReplaced > s.replaced) return yield* MoreKeptThanInForce.make({})
     return [
       ImportTakenBack.Event.make({

@@ -1,0 +1,50 @@
+/**
+ * Generation from the access domain's production schemas and every tagged write outcome.
+ *
+ * @packageDocumentation
+ */
+
+import { it } from "@effect/vitest"
+import * as TestSchema from "effect/testing/TestSchema"
+
+import { AccessSeedInput } from "@inventory/access-domain/Access.memory"
+import { AdminCandidate } from "@inventory/access-domain/People/LastAdmin.rules"
+import { AddPersonWrite, RemovePersonWrite, SetRoleWrite } from "@inventory/access-domain/People/PeopleStore.port"
+import { Account } from "@inventory/access-domain/People/values/Account.value"
+import { AddWrite } from "@inventory/access-domain/People/values/AddWrite.value"
+import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.value"
+import { RoleWrite } from "@inventory/access-domain/People/values/RoleWrite.value"
+import { SignUpInvited, SignUpOpen, SignUpRule } from "@inventory/access-domain/Session/values/SignUpRule.value"
+import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
+import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
+
+import { PeopleAction, Said } from "../src/internal/peopleAudit.ts"
+
+it.each([
+  ["AccessSeedInput", AccessSeedInput],
+  ["Account", Account],
+  ["AdminCandidate", AdminCandidate],
+  ["PeopleAction", PeopleAction],
+  ["Said", Said],
+  ["AddPersonWrite", AddPersonWrite],
+  ["SetRoleWrite", SetRoleWrite],
+  ["RemovePersonWrite", RemovePersonWrite],
+  ["SignedInUser", SignedInUser],
+  ["SignUpRule", SignUpRule],
+  ["SignUpOpen", SignUpOpen],
+  ["SignUpInvited", SignUpInvited],
+  ["SignUpSetting", SignUpSetting],
+  ["AddWrite", AddWrite],
+  ["AddWrite.added", AddWrite.cases.added],
+  ["AddWrite.alreadyMember", AddWrite.cases.alreadyMember],
+  ["RoleWrite", RoleWrite],
+  ["RoleWrite.changed", RoleWrite.cases.changed],
+  ["RoleWrite.lastAdmin", RoleWrite.cases.lastAdmin],
+  ["RoleWrite.missing", RoleWrite.cases.missing],
+  ["RemoveWrite", RemoveWrite],
+  ["RemoveWrite.removed", RemoveWrite.cases.removed],
+  ["RemoveWrite.lastAdmin", RemoveWrite.cases.lastAdmin],
+  ["RemoveWrite.missing", RemoveWrite.cases.missing]
+] as const)("%s generates only valid values", (_name, schema) => {
+  new TestSchema.Asserts(schema).arbitrary().verifyGeneration()
+})

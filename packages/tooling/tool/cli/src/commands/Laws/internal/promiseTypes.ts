@@ -8,7 +8,7 @@
  * What passes: a Promise a function returns into a slot whose own type asks for one, a callback whose contextual type
  * returns a Promise (`Effect.tryPromise({ try: () => fetch(…) })`, `Effect.promise(() => …)`, `React.lazy(() =>
  * import(…))`, Better Auth's hooks, a test of vitest's). Such a slot's type says Promise, which only a library, an
- * entry point or a ledgered file may write, so the edge stays where the law puts it. A type is a Promise when its own
+ * entry point may write, so the edge stays where the law puts it. A type is a Promise when its own
  * name is `Promise` or `PromiseLike`, or it is a union of them and nothing but `null`, `undefined` or `void`
  * (`Awaitable<void>` is one; React 19's `ReactNode`, which holds a Promise among much else, is not).
  *

@@ -16,6 +16,7 @@ import { $OpenrouterId } from "./internal/identity.ts"
 const $I = $OpenrouterId.create("OpenRouterConfig")
 
 const enabledDefault = Effect.succeed(true)
+const providerTextDefault = Effect.succeed(false)
 const fallbackModelsDefault = Effect.succeed<ReadonlyArray<ModelId>>([])
 
 /**
@@ -38,6 +39,14 @@ export class OpenRouterSettings extends S.Opaque<OpenRouterSettings, { readonly 
       S.withConstructorDefault(fallbackModelsDefault),
       S.withDecodingDefaultTypeKey(fallbackModelsDefault)
     ),
+    providerText: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "True logs the provider's own error text with a failed attempt (`ai.detail`). Development only: the text can quote a row of the person's file"
+      }),
+      S.withConstructorDefault(providerTextDefault),
+      S.withDecodingDefaultTypeKey(providerTextDefault)
+    ),
     apiKey: S.Redacted(S.String.check(S.isPattern(/\S/))).pipe(
       S.annotateKey({ description: "The OpenRouter key. None, or only spaces: AI is off" }),
       S.OptionFromOptionalKey,
@@ -58,6 +67,7 @@ export declare namespace OpenRouterSettings {
     readonly enabled?: boolean
     readonly model: ModelId.Encoded
     readonly fallbackModels?: ReadonlyArray<ModelId.Encoded>
+    readonly providerText?: boolean
     readonly apiKey?: Redacted.Redacted<string>
   }
 }

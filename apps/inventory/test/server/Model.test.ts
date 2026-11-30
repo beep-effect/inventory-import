@@ -24,6 +24,7 @@ import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { AiUnavailable, modelSentences } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { answeredByRules } from "@inventory/catalog-domain/Answer/Answerer.port"
+import type { AiAnswer } from "@inventory/catalog-host/Model"
 import { askModel } from "@inventory/catalog-host/Model"
 
 import { aiStatusOf, modelLayer } from "../../src/server/Model.layer.ts"
@@ -73,13 +74,17 @@ const modelOn: {
   (body: string, settings: Record<string, string>): (status: number) => Layer.Layer<OpenRouter>
   (status: number, body: string, settings: Record<string, string>): Layer.Layer<OpenRouter>
 } = dual(3, (status: number, body: string, settings: Record<string, string>): Layer.Layer<OpenRouter> =>
-  modelLayer.pipe(Layer.provide(openRouterAnswering(status, body)), Layer.provide(settingsLayer(settings)))
+  modelLayer({ production: false }).pipe(
+    Layer.provide(openRouterAnswering(status, body)),
+    Layer.provide(settingsLayer(settings))
+  )
 )
 
 describe("the model, as the app sees it", () => {
   layer(modelOn(200, "{}", { AI_MODEL: "test/model" }))("with no key", (it) => {
-    it.effect("reports itself off and why, fails with the noKey sentence, and the rules answer", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "reports itself off and why, fails with the noKey sentence, and the rules answer",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, AiAnswer<Greeting>, OpenRouter> {
         const openRouter = yield* OpenRouter
         const status = aiStatusOf(openRouter.status)
         expect([status.available, status.provider, status.reason]).toEqual([
@@ -100,8 +105,9 @@ describe("the model, as the app sees it", () => {
   })
 
   layer(modelOn(200, "{}", { ...keyed, AI_ENABLED: "false" }))("AI_ENABLED=false", (it) => {
-    it.effect("turns AI off even with a key set, and says so", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "turns AI off even with a key set, and says so",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, OpenRouter> {
         const status = aiStatusOf((yield* OpenRouter).status)
         expect([status.available, status.reason]).toEqual([
           false,
@@ -112,8 +118,9 @@ describe("the model, as the app sees it", () => {
   })
 
   layer(modelOn(200, fromFallback, keyed))("OpenRouter with a fallback model", (it) => {
-    it.effect("is sent the models list, and the answer names the fallback that answered", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "is sent the models list, and the answer names the fallback that answered",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, AiUnavailable, OpenRouter> {
         const status = aiStatusOf((yield* OpenRouter).status)
         expect(A.map(status.routes, (route) => [route.provider, route.model, route.fallbackModels])).toEqual([
           ["openrouter", "anthropic/claude-haiku-5.5", ["google/gemini-3.8-flash"]]
@@ -132,8 +139,9 @@ describe("the model, as the app sees it", () => {
   })
 
   layer(modelOn(402, '{"error":{"code":402,"message":"Insufficient credits"}}', keyed))("an empty credit", (it) => {
-    it.effect("is refused, worded as the refused sentence, not retried", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "is refused, worded as the refused sentence, not retried",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, AiAnswer<Greeting>, OpenRouter> {
         const error = yield* ask.pipe(Effect.flip)
         expect([error.kind, error.retryable, error.reason]).toEqual(["refused", false, modelSentences.refused])
       })
@@ -141,8 +149,9 @@ describe("the model, as the app sees it", () => {
   })
 
   layer(modelOn(400, '{"error":{"code":400,"message":"upstream exploded"}}', keyed))("a provider's own words", (it) => {
-    it.effect("never reach the error a screen shows", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "never reach the error a screen shows",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, AiAnswer<Greeting>, OpenRouter> {
         const error = yield* ask.pipe(Effect.flip)
         expect(error.kind).toBe("down")
         expect(Formatter.format(error)).not.toContain("upstream exploded")

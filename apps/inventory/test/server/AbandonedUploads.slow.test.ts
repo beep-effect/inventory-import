@@ -17,6 +17,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { D1Instant } from "@beep/d1/D1Instant"
 
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -67,26 +68,25 @@ layer(Store, { timeout: "60 seconds" })("abandoned uploads on D1", (it) => {
   it.effect.prop(
     "a second begin deletes the first upload exactly when it began over an hour before",
     [twoBegins],
-    ([drawn]) =>
-      Effect.gen(function* () {
-        const store = yield* ImportStore
-        yield* drawn.first.pipe(DateTime.toEpochMillis, TestClock.setTime)
-        const begun = yield* Effect.flatMap(
-          store.beginUpload(drawn.head, dana, drawn.firstKey, counts),
-          Effect.fromResult
-        )
-        yield* TestClock.adjust(drawn.gap)
-        const again = yield* Effect.flatMap(
-          store.beginUpload(drawn.head, dana, drawn.secondKey, counts),
-          Effect.fromResult
-        )
-        const kept = yield* store.findUpload(begun, dana)
-        // Each run leaves nothing behind, so a key a later run draws again starts a new upload.
-        yield* store.discardUpload(begun, dana)
-        yield* store.discardUpload(again, dana)
-        // Kept for the hour, the hour itself included; gone a millisecond after it.
-        expect(O.isSome(kept)).toBe(drawn.gap <= hour)
-      }),
+    Effect.fnUntraced(function* ([drawn]): Effect.fn.Return<void, FileProblem, ImportStore> {
+      const store = yield* ImportStore
+      yield* drawn.first.pipe(DateTime.toEpochMillis, TestClock.setTime)
+      const begun = yield* Effect.flatMap(
+        store.beginUpload(drawn.head, dana, drawn.firstKey, counts),
+        Effect.fromResult
+      )
+      yield* TestClock.adjust(drawn.gap)
+      const again = yield* Effect.flatMap(
+        store.beginUpload(drawn.head, dana, drawn.secondKey, counts),
+        Effect.fromResult
+      )
+      const kept = yield* store.findUpload(begun, dana)
+      // Each run leaves nothing behind, so a key a later run draws again starts a new upload.
+      yield* store.discardUpload(begun, dana)
+      yield* store.discardUpload(again, dana)
+      // Kept for the hour, the hour itself included; gone a millisecond after it.
+      expect(O.isSome(kept)).toBe(drawn.gap <= hour)
+    }),
     { arbitrary: { runs: 40 } }
   )
 })

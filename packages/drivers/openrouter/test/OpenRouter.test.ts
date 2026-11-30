@@ -21,6 +21,7 @@ import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Random from "effect/Random"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -34,6 +35,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import * as Meter from "@beep/observability/Meter"
 import type { ModelAnswer } from "@beep/openrouter/OpenRouter"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
@@ -42,6 +44,7 @@ import { ModelId, ModelPrompt, OffReason } from "@beep/openrouter/OpenRouterMode
 import type { ScriptedReply } from "@beep/openrouter/OpenRouterTest"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
+import { modelCalls, modelCost, modelTokens } from "../src/OpenRouter.metrics.ts"
 import { $OpenrouterId } from "../src/internal/identity.ts"
 import { ask } from "../src/internal/plan.ts"
 
@@ -90,11 +93,32 @@ class LoggedWarning extends S.Opaque<LoggedWarning, { readonly brand: unique sym
   }).pipe($I.annoteSchema("LoggedWarning", { description: "A warning the structured logger wrote" }))
 ) {}
 
+/** An Info line as `Logger.consoleStructured` writes it: the one line a model call ends with. */
+class LoggedInfo extends S.Opaque<LoggedInfo, { readonly brand: unique symbol }>()(
+  S.Struct({
+    level: S.Literal("INFO").pipe(S.annotateKey({ description: "The level the structured logger names" })),
+    message: S.Unknown.pipe(S.annotateKey({ description: "What was logged" })),
+    annotations: S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The log's annotations, by key" }))
+  }).pipe($I.annoteSchema("LoggedInfo", { description: "An Info line the structured logger wrote" }))
+) {}
+
+/** `LoggedInfo` as the logger wrote it. */
+declare namespace LoggedInfo {
+  export interface Encoded {
+    readonly level: "INFO"
+    readonly message: unknown
+    readonly annotations: { readonly [key: string]: unknown }
+  }
+}
+
 /** The structured logger in place of the default one, writing to the test's console (`TestConsole`). */
 const structuredLogs = Logger.layer([Logger.consoleStructured])
 
 /** The warnings the test's console holds, each the object the structured logger wrote, in order. */
 const warnings = Effect.map(TestConsole.logLines, A.filter(S.is(LoggedWarning)))
+
+/** The Info lines the test's console holds, in order. */
+const outcomes = Effect.map(TestConsole.logLines, A.filter(S.is(LoggedInfo)))
 
 const greet = OpenRouter.pipe(Effect.flatMap((openRouter) => pipe(prompt, openRouter.generateObject(Greeting))))
 const failure = greet.pipe(Effect.flip)
@@ -171,7 +195,7 @@ describe("a scripted model", () => {
         prompt,
         schema: Greeting,
         withConfig: identity,
-        sanitizeDetail: identity
+        providerText: O.some(identity)
       })
       expect(answer.answered).toMatchObject({ model, fallback: false })
     })
@@ -391,7 +415,7 @@ describe("a scripted model", () => {
           const entries = yield* warnings
           const failedAttempt = expect.objectContaining({
             message: "Model call failed",
-            annotations: expect.objectContaining({ "ai.model": model })
+            annotations: expect.objectContaining({ "gen_ai.request.model": model })
           })
           expect(entries).toEqual([failedAttempt, failedAttempt])
         })
@@ -486,6 +510,28 @@ describe("AI off", () => {
   })
 })
 
+/**
+ * What the driver's metrics hold for `asked`, the model a call names: answers by a fallback, answers by the model
+ * itself, input tokens, output tokens and cost. A test reads it before and after a call.
+ */
+const measured = (asked: ModelId) => {
+  const model = { "gen_ai.request.model": asked }
+  const answers = { ...model, "app.outcome": "ok" }
+  return Effect.map(
+    Effect.all(
+      [
+        Meter.read(modelCalls, { ...answers, "app.ai.fallback": "true" }),
+        Meter.read(modelCalls, { ...answers, "app.ai.fallback": "false" }),
+        Meter.read(modelTokens, { ...model, "gen_ai.token.type": "input" }),
+        Meter.read(modelTokens, { ...model, "gen_ai.token.type": "output" }),
+        Meter.read(modelCost, model)
+      ],
+      { concurrency: 1 }
+    ),
+    A.map((state) => state.count)
+  )
+}
+
 describe("over OpenRouter's real client", () => {
   const syntheticKey = "synthetic-openrouter-key"
   const settings = OpenRouterSettings.make({
@@ -537,6 +583,7 @@ describe("over OpenRouter's real client", () => {
       "sends the messages and request options and reports the provider's model and usage",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModelUnavailable, OpenRouter> {
         const openRouter = yield* OpenRouter
+        const before = yield* measured(settings.model)
         const got = yield* openRouter.generateObject(
           ModelPrompt.make({
             name: "greeting",
@@ -546,6 +593,9 @@ describe("over OpenRouter's real client", () => {
           }),
           Greeting
         )
+        // The metrics hold the same answer: one call, by a fallback, with its tokens and its cost, by the model asked.
+        const after = yield* measured(settings.model)
+        expect(A.zipWith(after, before, (now, then) => now - then)).toEqual([1, 0, 12, 5, 42])
         expect(openRouter.status).toEqual({
           kind: "on",
           model: "anthropic/claude-haiku-5.5",
@@ -660,7 +710,8 @@ describe("over OpenRouter's real client", () => {
     const refusedCalls = MutableRef.make(0)
     layer(
       OpenRouterTest.overHttp(
-        OpenRouterSettings.make({ ...settings, apiKey: O.some(Redacted.make(key)) }),
+        // As in development: the provider's text is logged, with the key cut out of it.
+        OpenRouterSettings.make({ ...settings, providerText: true, apiKey: O.some(Redacted.make(key)) }),
         () => {
           MutableRef.increment(refusedCalls)
           return Response.json(
@@ -865,3 +916,95 @@ it.effect(
     expect(decoded).toMatchObject({ enabled: true, fallbackModels: [] })
   })
 )
+
+describe("the one line a model call ends with", () => {
+  {
+    const run = OpenRouterTest.scripted([busy(), hello], { model, fallbackModels: [], policy: fast })
+    layer(Layer.merge(run.layer, structuredLogs))("an answer after one failed attempt", (it) => {
+      it.effect(
+        "is one Info line with the model, the tokens and whether it was a fallback",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelUnavailable, OpenRouter> {
+          yield* greet
+          const lines = yield* outcomes
+          expect(lines).toHaveLength(1)
+          expect(lines[0]).toMatchObject({
+            message: "Model answered",
+            annotations: {
+              "gen_ai.request.model": model,
+              "gen_ai.response.model": model,
+              "app.ai.fallback": false,
+              "gen_ai.usage.input_tokens": expect.any(Number),
+              "gen_ai.usage.output_tokens": expect.any(Number)
+            }
+          })
+          // The failed attempt is its own warning, named by its error's tag.
+          const failed = yield* warnings
+          expect(failed).toMatchObject([
+            { message: "Model call failed", annotations: { "error.type": "RateLimitError" } }
+          ])
+        })
+      )
+    })
+  }
+
+  {
+    const run = OpenRouterTest.scripted([refused()], { model, fallbackModels: [], policy: fast })
+    layer(Layer.merge(run.layer, structuredLogs))("a call that ended in trouble", (it) => {
+      it.effect(
+        "is one Info line with the model and the trouble",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OpenRouter> {
+          const refusedCalls = Meter.read(modelCalls, {
+            "gen_ai.request.model": model,
+            "app.outcome": "refused",
+            "error.type": "refused"
+          })
+          const before = yield* refusedCalls
+          yield* failure
+          const after = yield* refusedCalls
+          expect(after.count - before.count).toBe(1)
+          const lines = yield* outcomes
+          expect(lines).toMatchObject([
+            {
+              message: "Model did not answer",
+              annotations: { "gen_ai.request.model": model, "error.type": "refused" }
+            }
+          ])
+        })
+      )
+    })
+  }
+
+  {
+    const secret = "a cell of the person's file"
+    layer(
+      OpenRouterTest.overHttp(
+        // As deployed: `providerText` is false unless a development build says otherwise.
+        OpenRouterSettings.make({
+          model: ModelId.make("anthropic/claude-haiku-5.5"),
+          apiKey: O.some(Redacted.make("synthetic-openrouter-key"))
+        }),
+        () =>
+          Response.json(
+            { error: { code: 401, message: `could not read "${secret}"` } },
+            { status: 401, headers: { "content-type": "application/json" } }
+          ),
+        fast
+      ).pipe(Layer.merge(structuredLogs))
+    )("a deployed stage", (it) => {
+      it.effect(
+        "logs the failed attempt by its tag, and never the provider's text",
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OpenRouter> {
+          yield* failure
+          const entries = yield* warnings
+          expect(entries).toMatchObject([
+            { message: "Model call failed", annotations: { "error.type": "AuthenticationError" } }
+          ])
+          expect(A.map(entries, (entry) => R.has(entry.annotations, "ai.detail"))).toEqual([false])
+          const everything = yield* TestConsole.logLines
+          const written = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(everything)
+          expect(written).not.toContain(secret)
+        })
+      )
+    })
+  }
+})

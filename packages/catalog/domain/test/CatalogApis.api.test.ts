@@ -20,6 +20,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
@@ -36,6 +37,9 @@ import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -135,12 +139,14 @@ const serverCases: Readonly<Record<string, (client: Server) => Effect.Effect<unk
         planAt: 0,
         shown: "plan",
         plan: "plan",
+        planId: "confirm-1",
         created: 3,
         updated: 0,
         already: 0,
         notImported: 0
       })
     ),
+  MarkItemsWritten: (client) => answer(client.MarkItemsWritten({ importId, plan: "confirm-1" })),
   TakeBackImport: (client) => answer(client.TakeBackImport({ importId, seen: 0, kept: 0, keptReplaced: 0 })),
   RemoveImport: (client) => answer(client.RemoveImport({ importId, seen: 0 })),
   RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId }))
@@ -217,6 +223,37 @@ const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Ef
   }
 }, Effect.scoped)
 
+type ServerSendError = Effect.Error<ReturnType<Server[keyof Server]>>
+type ViewError = Effect.Error<ReturnType<Member["ImportStatus"]["list"]>>
+type ReopenError = Effect.Error<ReturnType<Member["ReopenImport"]>>
+
+const confirmInput = {
+  importId,
+  seen: 0,
+  planAt: 0,
+  shown: "same-digest",
+  plan: "same-digest",
+  planId: "confirm-1",
+  created: 0,
+  updated: 0,
+  already: 3,
+  notImported: 0
+}
+
+const stageForWrite = Effect.fnUntraced(function* (): Effect.fn.Return<
+  Clients & { readonly control: Effect.Success<typeof hosted>["control"] },
+  ServerSendError,
+  Scope.Scope
+> {
+  const { clientsAs, control } = yield* hosted
+  const clients = yield* clientsAs(sessionAs(ana))
+  yield* clients.server.StageImport(
+    { importId, fileName: "items.csv", rows: 3, columns: columnsByHeading },
+    { consistency: "strong" }
+  )
+  return { ...clients, control }
+})
+
 describe("CatalogMemberApi and CatalogServerApi, served in process through Session", () => {
   it("each command of the model but the item's is on exactly one of the two, and only a member's serves a read", () => {
     expect(tagsOf(CatalogMemberApi.commands)).toEqual(A.sort(R.keys(memberCases), Order.String))
@@ -239,32 +276,124 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     expect(A.dedupe(A.map(CatalogServerApi.serves, (served) => served.kind))).toEqual(["Command"])
   })
 
-  it.effect("a member's client has no call for a command only the server sends, and the server's has it", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { clientsAs, control } = yield* hosted
-        const { member, server } = yield* clientsAs(sessionAs(ana))
-        expect(A.filter(R.keys(serverCases), (name) => name in member)).toEqual([])
-        expect(A.filter(R.keys(memberCases), (name) => name in server)).toEqual([])
-        // @ts-expect-error a confirm is the server's to send: a member's client does not hold it
-        expect(member.ConfirmImport).toBeUndefined()
-        // @ts-expect-error so is a take-back
-        expect(member.TakeBackImport).toBeUndefined()
-        // @ts-expect-error and a removal
-        expect(member.RemoveImport).toBeUndefined()
-        // @ts-expect-error and a staging
-        expect(member.StageImport).toBeUndefined()
-        // @ts-expect-error and a suggestion
-        expect(member.RecordSuggestion).toBeUndefined()
-        // Through the server's Api the staging is taken, and the session names who acts.
-        yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
-        expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
-        // And a member's own call reaches the same import: the match is taken.
-        const matched = yield* answer(member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 }))
-        expect(matched).toBe("accepted")
-        expect(control.commits.length).toBe(2)
-      })
-    )
+  it.effect(
+    "a member's client has no call for a command only the server sends, and the server's has it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      NotSignedIn | NotPermitted | ImportNotFound | AlreadyStaged | ConsistencyTimeout | RpcClientError.RpcClientError,
+      Scope.Scope
+    > {
+      const { clientsAs, control } = yield* hosted
+      const { member, server } = yield* clientsAs(sessionAs(ana))
+      expect(A.filter(R.keys(serverCases), (name) => name in member)).toEqual([])
+      expect(A.filter(R.keys(memberCases), (name) => name in server)).toEqual([])
+      // @ts-expect-error a confirm is the server's to send: a member's client does not hold it
+      expect(member.ConfirmImport).toBeUndefined()
+      // @ts-expect-error so is a take-back
+      expect(member.TakeBackImport).toBeUndefined()
+      // @ts-expect-error and a removal
+      expect(member.RemoveImport).toBeUndefined()
+      // @ts-expect-error and a staging
+      expect(member.StageImport).toBeUndefined()
+      // @ts-expect-error and a suggestion
+      expect(member.RecordSuggestion).toBeUndefined()
+      // Through the server's Api the staging is taken, and the session names who acts.
+      yield* server.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+      expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
+      // And a member's own call reaches the same import: the match is taken.
+      const matched = yield* answer(member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 }))
+      expect(matched).toBe("accepted")
+      expect(control.commits.length).toBe(2)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "take-back records nothing before items are written and accepts the same seen after",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ServerSendError | ViewError, Scope.Scope> {
+      const { member, server, control } = yield* stageForWrite()
+      yield* server.ConfirmImport(confirmInput)
+      const takeBack = { importId, seen: 1, kept: 0, keptReplaced: 0 }
+      const before = control.commits.length
+      const refusal = yield* Effect.result(server.TakeBackImport(takeBack))
+      expect(refusal).toEqual(Result.fail(ItemsStillBeingWritten.make({})))
+      expect(control.commits.length).toBe(before)
+
+      const marked = yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId })
+      expect(marked.commits).toHaveLength(1)
+      const history = yield* member.ImportStatus.list(importId, { atLeast: marked.commits })
+      expect(A.last(A.map(history.entries, (entry) => entry.event))).toEqual(
+        O.some(ItemsWritten.Event.make({ plan: confirmInput.planId }))
+      )
+      yield* server.TakeBackImport(takeBack)
+      expect(control.commits.length).toBe(before + 2)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "resending a take-back under the same command id returns the first receipt and records one event",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ServerSendError | ViewError, Scope.Scope> {
+      const { member, server, control } = yield* stageForWrite()
+      yield* server.ConfirmImport(confirmInput)
+      yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId })
+
+      const takeBack = { importId, seen: 1, kept: 0, keptReplaced: 0 }
+      const options = { commandId: "take-back-first" }
+      const before = control.commits.length
+      const first = yield* server.TakeBackImport(takeBack, options)
+      const resent = yield* server.TakeBackImport(takeBack, options)
+      expect(resent).toEqual(first)
+      expect(first.commits).toHaveLength(1)
+      expect(control.commits.length).toBe(before + 1)
+
+      const history = yield* member.ImportStatus.list(importId, { atLeast: first.commits })
+      expect(
+        A.filter(
+          A.map(history.entries, (entry) => entry.event),
+          S.is(ImportTakenBack.Event)
+        )
+      ).toEqual([
+        ImportTakenBack.Event.make({ change: 2, removed: 0, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a repeat for the same plan under a different send id records no second completion",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ServerSendError, Scope.Scope> {
+      const { server, control } = yield* stageForWrite()
+      yield* server.ConfirmImport(confirmInput)
+      const mark = { importId, plan: confirmInput.planId }
+      const before = control.commits.length
+      yield* server.MarkItemsWritten(mark, { commandId: "mark-first" })
+      expect(control.commits.length).toBe(before + 1)
+      yield* server.MarkItemsWritten(mark, { commandId: "mark-repeat" })
+      expect(control.commits.length).toBe(before + 1)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "after a reopen only the new confirm's own plan can mark it written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ServerSendError | ReopenError, Scope.Scope> {
+      const { member, server, control } = yield* stageForWrite()
+      yield* server.ConfirmImport(confirmInput)
+      yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId })
+      yield* member.ReopenImport({ importId, seen: 1 })
+      const nextPlan = "confirm-2"
+      yield* server.ConfirmImport({ ...confirmInput, planId: nextPlan, seen: 2, planAt: 2 })
+
+      const takeBack = { importId, seen: 3, kept: 0, keptReplaced: 0 }
+      const before = control.commits.length
+      yield* server.MarkItemsWritten({ importId, plan: confirmInput.planId })
+      expect(control.commits.length).toBe(before)
+      yield* server.MarkItemsWritten({ importId, plan: "never-confirmed" })
+      const refusal = yield* Effect.result(server.TakeBackImport(takeBack))
+      expect(refusal).toEqual(Result.fail(ItemsStillBeingWritten.make({})))
+      expect(control.commits.length).toBe(before)
+
+      const marked = yield* server.MarkItemsWritten({ importId, plan: nextPlan })
+      expect(marked.commits).toHaveLength(1)
+      yield* server.TakeBackImport(takeBack)
+    }, Effect.scoped)
   )
 
   it.effect(

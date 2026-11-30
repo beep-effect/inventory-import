@@ -41,8 +41,7 @@ import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
 const $I = $RepoCliId.create("commands/Laws/Sweep.check")
 
 /**
- * The laws the sweep reads; each ledger it emptied is deleted, and the law then allows only its exceptions. The
- * wrapped generators' ledger is the one still held (goals/fn-gen-everywhere), so `laws lower` lowers it.
+ * The laws the sweep reads. After a law’s ledger is deleted, only the exceptions in its specification apply.
  */
 export const sweptSpecs: ReadonlyArray<ListedSpec> = [
   serviceShapeSpec,

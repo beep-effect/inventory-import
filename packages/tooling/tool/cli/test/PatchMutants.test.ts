@@ -45,6 +45,9 @@ const mutantsFile = json({
 })
 
 const tree = {
+  // Node 22, the pinned one, checks a `.js` file as an ES module only when its package says so: with no
+  // `package.json`, `node --check` passes a broken `export` line, and the NOT CODE case would read as held.
+  "node_modules/guarded/package.json": json({ name: "guarded", type: "module" }),
   "node_modules/guarded/lib/guard.js": guard,
   "node_modules/vitest/vitest.mjs": "\n",
   "packages/patches/vitest.config.ts": "export default {}\n",

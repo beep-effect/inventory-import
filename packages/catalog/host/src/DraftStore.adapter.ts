@@ -27,6 +27,8 @@ import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import type { DraftCompared, DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
@@ -45,6 +47,7 @@ import type { UndoLevel } from "@inventory/catalog-domain/Draft/values/UndoLevel
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { StagedFileName } from "@inventory/catalog-domain/Import/values/StagedFileName.value"
 import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
+import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Change } from "@inventory/catalog-domain/values/Change.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -101,6 +104,12 @@ class StepRow extends S.Opaque<StepRow, { readonly brand: unique symbol }>()(
 
 class PartRow extends S.Opaque<PartRow, { readonly brand: unique symbol }>()(
   S.Struct({ payload: partJson }).annotate({ description: "One part taken back by a match" })
+) {}
+
+class UploadPiece extends S.Opaque<UploadPiece, { readonly brand: unique symbol }>()(
+  S.Struct({ rowsJson: StagedRow.pipe(S.Array, S.fromJsonString) }).annotate({
+    description: "The staged rows in one pending upload chunk"
+  })
 ) {}
 
 const asStaged = DraftPlace.make({ change: 0, standing: "open" })
@@ -226,15 +235,59 @@ export const DraftStoreD1 = Layer.effect(
       })
     }, Effect.orDie)
 
-    const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(function* (
-      importId: ImportKey
-    ): Effect.fn.Return<DraftCompared, ScopeError> {
-      const scope = yield* findScope(importId)
+    const pendingTable = Effect.fn("DraftStore.pendingTable")(function* (input: {
+      readonly scope: Scope
+      readonly by: string
+    }): Effect.fn.Return<O.Option<StagedTable>, D1Error | S.SchemaError> {
+      const {
+        scope: { organizationId, importId },
+        by
+      } = input
+      const upload = D1.statement({
+        Request: S.Void,
+        Result: S.Array(Upload),
+        execute: () => sql`SELECT id, fileName, headJson, rowCount, chunkCount FROM importUpload
+          WHERE organizationId = ${organizationId} AND id = ${importId} AND actorId = ${by}`
+      })
+      const pieces = D1.statement({
+        Request: S.Void,
+        Result: S.Array(UploadPiece),
+        execute: () => sql`SELECT c.rowsJson FROM importUploadChunk c
+          JOIN importUpload u ON u.organizationId = c.organizationId AND u.id = c.uploadId
+          WHERE c.organizationId = ${organizationId} AND c.uploadId = ${importId} AND u.actorId = ${by}
+          ORDER BY c.seq`
+      })
+      const [uploads, chunks] = yield* batch([upload(undefined), pieces(undefined)])
+      const pending = A.head(uploads)
+      if (O.isNone(pending)) return O.none()
+      const head = yield* S.decodeEffect(StagedHeadJson)(pending.value.headJson)
+      return O.some(StagedTable.make({ ...head, rows: A.flatMap(chunks, ({ rowsJson }) => rowsJson) }))
+    })
+
+    const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(function* ({
+      importId,
+      staging
+    }: Parameters<DraftStoreShape["compared"]>[0]): Effect.fn.Return<DraftCompared, ScopeError | D1Error> {
+      const staged = O.flatten(O.fromUndefinedOr(staging))
+      const scope = O.isNone(staged)
+        ? yield* findScope(importId)
+        : O.some(Scope.make({ organizationId: OrganizationId.make(staged.value.organizationId), importId }))
       if (O.isNone(scope)) return noFile
       const { organizationId } = scope.value
       const draft = yield* imports.find(importId, organizationId)
-      if (O.isNone(draft) || Str.isEmpty(draft.value.headJson)) return noFile
-      const table = yield* imports.table(draft.value, organizationId)
+      const pending =
+        O.isNone(staged) || O.isSome(draft)
+          ? O.none()
+          : yield* pendingTable({ scope: scope.value, by: staged.value.by })
+      if (O.isNone(pending) && (O.isNone(draft) || Str.isEmpty(draft.value.headJson))) return noFile
+      const table = yield* O.match(pending, {
+        onSome: Effect.succeed,
+        onNone: () =>
+          O.match(draft, {
+            onSome: (one) => imports.table(one, organizationId),
+            onNone: () => Effect.succeed(noFile.table)
+          })
+      })
       // An incoming match or SKU edit can introduce a key before its facts are written. Keep the organization's
       // catalog available to the review so it can compare all matchings and the pending acts against the same items.
       const storedItems = yield* imports.items(organizationId)
@@ -314,18 +367,40 @@ export const DraftStoreD1 = Layer.effect(
         D1.statement({ Request: S.Void, Result: NoRows, execute: () => query })(undefined)
       const memberName = (by: string) =>
         sql`(SELECT name FROM member WHERE organizationId = ${organizationId} AND id = ${by})`
+      const uploading = (by: string) => sql`SELECT 1 FROM importUpload
+        WHERE organizationId = ${organizationId} AND id = ${importId} AND actorId = ${by}`
+      const stageGate = O.match(start, {
+        onNone: () => sql``,
+        onSome: (one) => (input.fromUpload ? sql`AND EXISTS (${uploading(one.activity.by)})` : sql``)
+      })
       const startDraft = (start: DraftStart) =>
         D1.statement({
           Request: uploadJson,
           Result: NoRows,
           execute: (activity) => sql`INSERT INTO importDraft
           (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt, needsAtStart, draftUploadJson)
-          SELECT ${organizationId}, ${importId}, ${start.activity.by}, ${memberName(start.activity.by)}, ${start.fileName}, '', 0,
+          SELECT ${organizationId}, ${importId}, ${start.activity.by}, ${memberName(start.activity.by)}, ${start.fileName},
+            COALESCE((SELECT u.headJson FROM importUpload u WHERE u.organizationId = ${organizationId}
+              AND u.id = ${importId} AND u.actorId = ${start.activity.by}), ''),
+            COALESCE((SELECT u.rowCount FROM importUpload u WHERE u.organizationId = ${organizationId}
+              AND u.id = ${importId} AND u.actorId = ${start.activity.by}), 0),
             'open', ${at}, ${start.needsAtStart}, ${activity}
-          WHERE ${fresh}
+          WHERE ${fresh} ${stageGate}
           ON CONFLICT (organizationId, id) DO UPDATE SET
             fileName = excluded.fileName, needsAtStart = excluded.needsAtStart, draftUploadJson = excluded.draftUploadJson`
         })(start.activity)
+      const moveUpload = (start: DraftStart) => {
+        const pendingUpload = sql`EXISTS (${uploading(start.activity.by)})`
+        return [
+          pending(sql`INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
+            SELECT organizationId, uploadId, seq, rowsJson FROM importUploadChunk
+            WHERE organizationId = ${organizationId} AND uploadId = ${importId} AND ${pendingUpload} AND ${fresh}`),
+          pending(sql`DELETE FROM importUploadChunk WHERE organizationId = ${organizationId}
+            AND uploadId = ${importId} AND ${pendingUpload} AND ${fresh}`),
+          pending(sql`DELETE FROM importUpload WHERE organizationId = ${organizationId}
+            AND id = ${importId} AND actorId = ${start.activity.by} AND ${fresh}`)
+        ]
+      }
       const line = Effect.fnUntraced(function* (
         activity: DraftUploadActivity | DraftActivity
       ): Effect.fn.Return<D1Query<NoRows>, D1Error> {
@@ -333,7 +408,7 @@ export const DraftStoreD1 = Layer.effect(
         return yield* pending(sql`INSERT INTO activity
           (organizationId, id, actorId, actorName, action, detail, createdAt)
           SELECT ${organizationId}, ${id}, ${activity.by}, ${memberName(activity.by)}, ${activity.action}, ${activity.detail}, ${at}
-          WHERE ${fresh}`)
+          WHERE ${fresh} ${stageGate}`)
       })
       const writeDecision = D1.statement({
         Request: StoredDecisionRow,
@@ -350,7 +425,7 @@ export const DraftStoreD1 = Layer.effect(
         sql`INSERT INTO importDraftFact
         (organizationId, importId, kind, stream, seq, position, payload)
         SELECT ${organizationId}, ${importId}, ${kind}, ${place.stream}, ${place.seq}, ${position}, ${payload}
-        WHERE ${fresh}`
+        WHERE ${fresh} ${stageGate}`
       const insertFact = (fact: DraftFact, position: number) =>
         D1.statement({ Request: factJson, Result: NoRows, execute: journal("fact", position) })(fact)
       const insertAct = (act: HistoryRow, position: number) =>
@@ -398,6 +473,7 @@ export const DraftStoreD1 = Layer.effect(
                 WHERE organizationId = ${organizationId} AND id = ${importId} AND ${fresh}`)
             ]
           : []),
+        ...A.flatMap(A.fromOption(start), moveUpload),
         pending(sql`INSERT INTO projectionMarker (organizationId, projection, stream, seq, importId)
           VALUES (${organizationId}, ${projection}, ${place.stream}, ${place.seq}, ${importId})
           ON CONFLICT (organizationId, projection, stream, seq) DO NOTHING`)

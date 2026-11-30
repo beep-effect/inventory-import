@@ -69,7 +69,13 @@ const RecordingModels = Layer.sync(Models, () => {
     MutableRef.update(forwarded, (all) => [...all, { model, path, pageMember }])
     return yield* Effect.succeed(HttpServerResponse.empty({ status: 204 }))
   })
-  return Models.of({ usageServer, member })
+  const catalogServer: ModelsShape["catalogServer"] = Effect.die(
+    Invariant.make({ message: "The route never reaches the catalog server Api." })
+  )
+  const catalogMember: ModelsShape["catalogMember"] = Effect.die(
+    Invariant.make({ message: "The route never builds a catalog client." })
+  )
+  return Models.of({ usageServer, catalogServer, catalogMember, member })
 })
 
 const CountingSessions = Layer.sync(SessionLookup, () => {
@@ -133,8 +139,9 @@ const sent: {
 )
 
 layer(App)("the route a page reaches the models by", (it) => {
-  it.effect("refuses a call and a live read from another site, before any session is read, and forwards neither", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a call and a live read from another site, before any session is read, and forwards neither",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const call = yield* sent("/api/model/usage/member", { method: "POST", headers: from("other") })
       const read = yield* sent("/api/model/usage/member/mem_dana", {
         method: "GET",
@@ -160,8 +167,9 @@ layer(App)("the route a page reaches the models by", (it) => {
     })
   )
 
-  it.effect("forwards the app's own call and live read to the member Api, and nowhere else", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "forwards the app's own call and live read to the member Api, and nowhere else",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const call = yield* sent("/api/model/usage/member", { method: "POST", headers: from("own") })
       const read = yield* sent("/api/model/usage/member/mem_dana", {
         method: "GET",
@@ -235,21 +243,20 @@ layer(App)("the route a page reaches the models by", (it) => {
 
   it.effect(
     "sends a live read for somebody else on with their name in the page's header, and one for nobody not at all",
-    () =>
-      Effect.gen(function* () {
-        const elsewhere = yield* sent("/api/model/usage/member/mem_marcus", {
-          method: "GET",
-          headers: { ...from("own"), ...upgrade }
-        })
-        expect([elsewhere.status, elsewhere.forwarded]).toEqual([
-          204,
-          [{ model: "usage", path: "/api/model/usage/member/mem_marcus", pageMember: O.some("mem_marcus") }]
-        ])
-        const nobody = yield* sent("/api/model/usage/member", {
-          method: "GET",
-          headers: { ...from("own"), ...upgrade }
-        })
-        expect([nobody.status, nobody.forwarded]).toEqual([404, []])
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const elsewhere = yield* sent("/api/model/usage/member/mem_marcus", {
+        method: "GET",
+        headers: { ...from("own"), ...upgrade }
       })
+      expect([elsewhere.status, elsewhere.forwarded]).toEqual([
+        204,
+        [{ model: "usage", path: "/api/model/usage/member/mem_marcus", pageMember: O.some("mem_marcus") }]
+      ])
+      const nobody = yield* sent("/api/model/usage/member", {
+        method: "GET",
+        headers: { ...from("own"), ...upgrade }
+      })
+      expect([nobody.status, nobody.forwarded]).toEqual([404, []])
+    })
   )
 })

@@ -43,11 +43,10 @@ import { StorageTwin } from "@inventory/ui/StorageTwin"
 import type * as ReviewDraft from "../src/ReviewDraft.atoms.ts"
 import { noticeWords, noticesFromText } from "../src/internal/notices.ts"
 import { TabIdentity } from "./support/TabIdentity.schema.ts"
-import { WebLocks } from "./support/webLocks.adapter.ts"
+import { makeWebLocks } from "./support/webLocks.adapter.ts"
 
 // The browser: storage every tab shares, the storage of the tab being loaded, the locks, the leave question, and the
-// server every tab reads the import from. A lock is held until its callback's promise settles, and a callback runs
-// after the request returns, as a browser's does.
+// server every tab reads the import from.
 const session: MutableRef.MutableRef<{ readonly now: Record<string, string> }> = MutableRef.make<{
   readonly now: Record<string, string>
 }>({ now: {} })
@@ -68,12 +67,6 @@ const server: MutableRef.MutableRef<{
 const browser = vi.hoisted(() => {
   const kept: Record<string, string> = {}
 
-  const held: Array<{ readonly name: string; readonly mode: "exclusive" | "shared" }> = []
-  // The requests that wait for a lock, oldest first: each is tried again whenever one is let go.
-  const queued: Array<{ readonly name: string; readonly tryNow: () => boolean }> = []
-  // Set by a test: the next answer of what is held is worked out when it is asked and given when the test says.
-  const queryNow = (locks: ReadonlyArray<{ readonly name: string }>) => Promise.resolve({ held: locks })
-  const gate = { answer: queryNow }
   const listeners: Record<string, Array<(event: unknown) => void>> = {}
 
   const closed = false
@@ -86,7 +79,7 @@ const browser = vi.hoisted(() => {
     removeItem: (key: string) => {
       const from = of()
       const was = from[key]
-      // Two microtasks later, as the two hops of a Promise's .then did.
+      // The erase reaches the shared copy two microtasks later.
       queueMicrotask(() =>
         queueMicrotask(() => {
           // Written again since: the later write stands.
@@ -119,79 +112,23 @@ const browser = vi.hoisted(() => {
       removeEventListener: () => undefined
     }
   })
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: {
-      locks: {
-        request: (
-          name: string,
-          options: { readonly mode?: "exclusive" | "shared"; readonly ifAvailable?: boolean },
-          callback: (lock: unknown) => Promise<unknown>
-        ) =>
-          Promise.resolve().then(() => {
-            const mode = WebLocks.mode(options)
-            // As a browser grants: a shared lock beside shared ones, an exclusive one alone, and never past a request
-            // that waits for the same lock already.
-            const free = (): boolean => {
-              for (const lock of held) {
-                if (lock.name === name && (mode === "exclusive" || lock.mode === "exclusive")) return false
-              }
-              return true
-            }
-            const given = () => {
-              const lock = { name, mode }
-              held.push(lock)
-              return callback(lock).then((answer) => {
-                const index = A.findFirstIndex(held, (entry) => entry === lock)
-                O.map(index, (index) => held.splice(index, 1))
-                for (const waits of [...queued]) {
-                  if (!waits.tryNow()) continue
-                  const waiting = A.findFirstIndex(queued, (entry) => entry === waits)
-                  O.match(waiting, {
-                    onNone: () => queued.splice(-1, 1),
-                    onSome: (index) => queued.splice(index, 1)
-                  })
-                }
-                return answer
-              })
-            }
-            let waited = false
-            for (const waits of queued) waited = waited || waits.name === name
-            if (!waited && free()) return given()
-            if (options.ifAvailable === true) return callback(null)
-            const { promise, resolve } = Promise.withResolvers<unknown>()
-            queued.push({
-              name,
-              tryNow: () => {
-                if (!free()) return false
-                resolve(given())
-                return true
-              }
-            })
-            return promise
-          }),
-        query: () => {
-          const locks: Array<{ readonly name: string }> = []
-          for (const lock of held) locks.push({ name: lock.name })
-          return gate.answer(locks)
-        }
-      }
-    }
-  })
   return {
     kept,
     get session() {
       return session
     },
-    held,
     listeners,
     get server() {
       return server
     },
-    closed,
-    gate,
-    queryNow
+    closed
   }
+})
+
+const webLocks = makeWebLocks()
+Object.defineProperty(globalThis, "navigator", {
+  configurable: true,
+  value: { locks: webLocks.locks }
 })
 
 /**
@@ -372,13 +309,7 @@ const tab: {
         },
         /** The tab is closed: its lock goes with it. */
         close: () => {
-          O.map(registry.get(tabs.thisTab), (tab) => {
-            const own = `inventory-tab:${tab}`
-            O.map(
-              A.findFirstIndex(browser.held, (lock) => lock.name === own),
-              (index) => browser.held.splice(index, 1)
-            )
-          })
+          O.map(registry.get(tabs.thisTab), (tab) => webLocks.close(`inventory-tab:${tab}`))
         }
       }
     })
@@ -673,9 +604,6 @@ const marcus = O.some(
   })
 )
 
-/** A promise that settles once the test answers. */
-const held = (answer: Deferred.Deferred<void>): Promise<void> => answer.pipe(Deferred.await, Effect.runPromise)
-
 /** What a tab says when it loads and finds its waiting rows 12 and 31 taken up. */
 const taken12And31 =
   "Row 12, row 31 of items_messy.csv: another tab of yours has your decisions now, and this tab no longer does."
@@ -757,16 +685,15 @@ describe("a tab the browser discarded (or had not loaded yet), taken up from, th
       const taker = yield* tab({}, dana)
       yield* settle
       // The taker has asked the browser which locks are held (the discarded tab's is not), and has not read yet.
-      const answer = Deferred.makeUnsafe<void>()
-      const wait = held(answer)
-      browser.gate.answer = (locks) => wait.then(() => ({ held: locks }))
+      const answer = yield* Deferred.make<void>()
+      MutableRef.set(webLocks.queryGate, O.some(answer))
       taker.open(id)
       yield* settle
       // The discarded tab loads at that moment, and its step is drawn.
       const back = yield* tab(session, dana)
       back.open(id)
       yield* settle
-      browser.gate.answer = browser.queryNow
+      MutableRef.set(webLocks.queryGate, O.none())
       yield* Deferred.succeed(answer, undefined)
       yield* claimLetGo
       const all = [...taker.saves, ...back.saves]
@@ -875,13 +802,16 @@ describe("a step drawn before this tab's id is its own", () => {
       yield* settle
       before.decide(id, "row-2", out)
       yield* settle
+      const storedBefore = R.values(entriesOf(id))
+      expect(A.map(storedBefore, Str.includes('"row-2"'))).toEqual([true])
       before.close()
       // The reload draws the step at once, before the tab's lock has answered.
       const after = yield* tab(before.session, dana)
       after.open(id)
-      yield* settle
       // The row kept came back, was checked by an answer of the import, and was sent.
-      expect(A.map(after.saves, (save) => R.keys(save.set))).toEqual([["row-2"]])
+      yield* settle
+      const sent = A.map(after.saves, (save) => R.keys(save.set))
+      expect(sent).toEqual([["row-2"]])
       const own = A.filter(R.toEntries(entriesOf(id)), ([key]) => Str.endsWith(after.id)(key))
       expect(A.map(own, ([, text]) => Str.includes('"row-2"')(text))).toEqual([true])
     })

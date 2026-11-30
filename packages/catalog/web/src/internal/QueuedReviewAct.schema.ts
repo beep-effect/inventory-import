@@ -1,0 +1,54 @@
+/**
+ * A review press ready to send to the model, with the command id that survives a reload.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { RequestId } from "@inventory/kernel/Ids"
+
+const Command = S.Union([DecideRow.Command, UndoRowStep.Command, DecideGroup.Command, UndoGroup.Command]).pipe(
+  S.toTaggedUnion("_tag"),
+  S.annotateKey({ description: "The model command as it was made at the press, including its step and view" })
+)
+
+/** The command and request id a tab keeps together for a single review press. */
+export class QueuedReviewAct extends S.Opaque<QueuedReviewAct, { readonly brand: unique symbol }>()(
+  S.Struct({
+    commandId: RequestId,
+    command: Command
+  }).annotate({ description: "A review act with its original command id and model input" })
+) {}
+
+export declare namespace QueuedReviewAct {
+  export interface Encoded {
+    readonly commandId: RequestId.Encoded
+    readonly command:
+      | DecideRow.Command.Encoded
+      | UndoRowStep.Command.Encoded
+      | DecideGroup.Command.Encoded
+      | UndoGroup.Command.Encoded
+  }
+}
+
+/** An act and its place in the tab's sending and settlement. */
+export class ReviewActEntry extends S.Opaque<ReviewActEntry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    act: QueuedReviewAct,
+    state: S.Literals(["waiting", "sent", "held", "notSaved"]).annotateKey({
+      description: "Whether the act waits to send, is sent, is held for a choice, or could not be saved"
+    })
+  }).annotate({ description: "One entry of the tab's review queue" })
+) {}
+
+export declare namespace ReviewActEntry {
+  export interface Encoded {
+    readonly act: QueuedReviewAct.Encoded
+    readonly state: "waiting" | "sent" | "held" | "notSaved"
+  }
+}

@@ -33,10 +33,20 @@ import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import * as Domain from "@alchemy.run/domain"
 import type { ApiServer, ClientOf } from "@alchemy.run/domain/Api"
 
+import * as Span from "@beep/observability/Span"
+
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { StageUploadShape } from "@inventory/catalog-domain/Import/StageUpload.port"
+import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import type { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
+import { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -46,8 +56,7 @@ import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
 import { HostedModels, modelsOn } from "@inventory/model-app/Models"
 import type { ModelAllowanceGatewayShape } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { ModelAllowanceGateway, usedUpSentence } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import type { AllowanceAnswer } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
-import { taken, usedUp } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
+import { AllowanceAnswer, taken, usedUp } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
@@ -119,6 +128,9 @@ export declare namespace ModelsUnreachable {
 export interface ModelsShape {
   /** The usage model's server Api, for one call: built in the caller's scope and gone with it. */
   readonly usageServer: Effect.Effect<UsageServerClient, never, Scope.Scope>
+  /** The catalog's server command client and member query client, scoped to a request. */
+  readonly catalogServer: Effect.Effect<ClientOf<typeof CatalogServerApi>, never, Scope.Scope>
+  readonly catalogMember: Effect.Effect<ClientOf<typeof CatalogMemberApi>, never, Scope.Scope>
   /**
    * A page's call (a POST) or live read (a WebSocket upgrade) to the member Api of the model it names, as it came,
    * with the member header `pageMember` when the route set one: answered by the Api itself, its refusals typed in
@@ -144,12 +156,22 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
     return Layer.effect(
       Models,
       Effect.gen(function* () {
-        const http = yield* HttpClient.HttpClient
+        // FetchHttpClient reads its fetch reference when the RPC executes, in the caller's fiber.
+        const fetchClient = yield* HttpClient.HttpClient
+        const http = HttpClient.transform(fetchClient, (execute) =>
+          Effect.provideService(execute, FetchHttpClient.Fetch, fetch)
+        )
         // Who calls is said per call: the gateway hands on the member's cookie with each one (`ModelAllowanceOverUsage`).
         const perCall = yield* Effect.context<RpcMiddleware.ForClient<Session>>()
         const usageServer: ModelsShape["usageServer"] = UsageServerApi.clientHttp(
           `${bound}${serverPathOf("usage")}`
         ).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provideContext(perCall))
+        const catalogServer: ModelsShape["catalogServer"] = CatalogServerApi.clientHttp(
+          `${bound}${serverPathOf("catalog")}`
+        ).pipe(Effect.provideService(HttpClient.HttpClient, http))
+        const catalogMember: ModelsShape["catalogMember"] = CatalogMemberApi.clientHttp(
+          `${bound}${memberPathOf("catalog")}`
+        ).pipe(Effect.provideService(HttpClient.HttpClient, http))
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
           request,
@@ -178,13 +200,9 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
             )
           )
         })
-        return Models.of({ usageServer, member })
+        return Models.of({ usageServer, catalogServer, catalogMember, member })
       })
-    ).pipe(
-      Layer.provide(SessionSaidPerCall),
-      Layer.provide(FetchHttpClient.layer),
-      Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch))
-    )
+    ).pipe(Layer.provide(SessionSaidPerCall), Layer.provide(FetchHttpClient.layer))
   }
 
   /**
@@ -225,6 +243,12 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
           Effect.provideContext(hosted.usage),
           Effect.provideContext(perCall)
         )
+        const catalogServer: ModelsShape["catalogServer"] = CatalogServerApi.clientInProcess.pipe(
+          Effect.provideContext(hosted.catalog)
+        )
+        const catalogMember: ModelsShape["catalogMember"] = CatalogMemberApi.clientInProcess.pipe(
+          Effect.provideContext(hosted.catalog)
+        )
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
           request,
@@ -240,7 +264,7 @@ export class Models extends Context.Service<Models, ModelsShape>()("@inventory/a
             Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 400 }))
           )
         })
-        return Models.of({ usageServer, member })
+        return Models.of({ usageServer, catalogServer, catalogMember, member })
       })
     ).pipe(Layer.provide(SessionSaidPerCall))
 
@@ -266,19 +290,89 @@ export const ModelAllowanceOverUsage = Layer.effect(
   ModelAllowanceGateway,
   Effect.gen(function* () {
     const models = yield* Models
-    const take: ModelAllowanceGatewayShape["take"] = Effect.fn("ModelAllowance.take")(function* (
-      purpose: ModelCallPurpose
-    ): Effect.fn.Return<AllowanceAnswer, never, CurrentActor | Scope.Scope> {
-      const actor = yield* CurrentActor
+    // Its span says what the call is for, and `refused` when the day's allowance is used up. `Span.outcome` goes
+    // before `Effect.scoped`, so it reads the answer.
+    const take: ModelAllowanceGatewayShape["take"] = Effect.fn("ModelAllowance.take")(
+      function* (purpose: ModelCallPurpose): Effect.fn.Return<AllowanceAnswer, never, CurrentActor | Scope.Scope> {
+        const actor = yield* CurrentActor
+        const request = yield* Effect.serviceOption(HttpServerRequest.HttpServerRequest)
+        const headers = O.match(request, { onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) })
+        const server = yield* models.usageServer
+        return yield* server.TakeCall({ organizationId: actor.organizationId, purpose }, { headers }).pipe(
+          Effect.as(taken),
+          // Said once, with what the call was for: the rules then answer in the model's place.
+          Effect.catchTag("DayUsedUp", () =>
+            Effect.as(
+              Span.line("The day's AI calls are used up", { "app.ai.purpose": purpose }),
+              usedUp(usedUpSentence)
+            )
+          ),
+          Effect.orDie
+        )
+      },
+      <E, R>(effect: Effect.Effect<AllowanceAnswer, E, R>, purpose: ModelCallPurpose) =>
+        effect.pipe(
+          Span.before({ "app.ai.purpose": purpose }),
+          Span.outcome<AllowanceAnswer>(AllowanceAnswer.guards.usedUp),
+          Effect.scoped
+        )
+    )
+    return ModelAllowanceGateway.of({ take })
+  })
+)
+
+/** Sends the staging command as the current session and waits for its D1 projection before the finish answers. */
+export const StageUploadOverCatalog = Layer.effect(
+  StageUpload,
+  Effect.gen(function* () {
+    const models = yield* Models
+    const stage: StageUploadShape["stage"] = Effect.fn("StageUpload.stage")(function* ({
+      upload,
+      table,
+      actor
+    }): Effect.fn.Return<void, Forbidden | UploadNotFound, Scope.Scope> {
       const request = yield* Effect.serviceOption(HttpServerRequest.HttpServerRequest)
       const headers = O.match(request, { onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) })
-      const server = yield* models.usageServer
-      return yield* server.TakeCall({ organizationId: actor.organizationId, purpose }, { headers }).pipe(
-        Effect.as(taken),
-        Effect.catchTag("DayUsedUp", () => Effect.succeed(usedUp(usedUpSentence))),
+      const server = yield* models.catalogServer
+      const member = yield* models.catalogMember
+      const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(matchColumns({ table, choices: [] }))).pipe(
         Effect.orDie
       )
+      const recorded = server
+        .StageImport(
+          { importId: upload.id, fileName: table.fileName, rows: table.rows.length, columns },
+          { commandId: upload.id, headers }
+        )
+        .pipe(
+          Effect.flatMap((receipt) =>
+            member.ImportReview({ importId: upload.id }, { atLeast: receipt.commits, headers })
+          )
+        )
+      yield* recorded.pipe(
+        Effect.matchEffect({
+          onSuccess: () => Effect.void,
+          onFailure: (failure): Effect.Effect<never, Forbidden | UploadNotFound> => {
+            if (S.is(ImportNotFound)(failure)) {
+              return Effect.fail(
+                UploadNotFound.make({
+                  reason:
+                    "This upload is no longer on the server: it was cancelled or left unfinished. Choose the file again."
+                })
+              )
+            }
+            if (S.is(NotPermitted)(failure)) {
+              return Effect.fail(
+                Forbidden.make({
+                  reason: `Finishing an upload in ${actor.organizationName} needs the editor role: ask an admin there.`,
+                  required: "editor"
+                })
+              )
+            }
+            return Effect.die(failure)
+          }
+        })
+      )
     }, Effect.scoped)
-    return ModelAllowanceGateway.of({ take })
+    return StageUpload.of({ stage })
   })
 )

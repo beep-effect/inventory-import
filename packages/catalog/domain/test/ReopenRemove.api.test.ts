@@ -36,6 +36,7 @@ import type { PlanBehind } from "@inventory/catalog-domain/Import/commands/Confi
 import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import type { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import type { ItemsStillBeingWritten } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import type { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import type { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -106,6 +107,7 @@ const plan = {
   planAt: 0,
   shown: "plan",
   plan: "plan",
+  planId: "confirm-1",
   created: 1,
   updated: 0,
   already: 0,
@@ -222,6 +224,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | NotWhatWasShown
       | CountsDoNotAddUp
       | NotImported
+      | ItemsStillBeingWritten
       | MoreKeptThanInForce
       | NotClosed
       | HasItemsInForce
@@ -230,6 +233,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
     > {
       const { member, server, applied, activity } = yield* staged
       yield* server.ConfirmImport(plan).pipe(Effect.flatMap(applied))
+      yield* server.MarkItemsWritten({ importId, plan: plan.planId })
       yield* server.TakeBackImport({ importId, seen: 1, kept: 0, keptReplaced: 0 }).pipe(Effect.flatMap(applied))
       yield* member.ReopenImport({ importId, seen: 2 }).pipe(Effect.flatMap(applied))
       const reopened = yield* activity

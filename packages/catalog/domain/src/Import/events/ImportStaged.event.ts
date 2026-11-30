@@ -5,6 +5,7 @@
  */
 
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -62,5 +63,5 @@ export const evolve: {
   (e: Event): (s: ImportState.State) => ImportState.State
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (_: ImportState.State, e: Event): ImportState.State =>
-  ImportState.Open.make({ organizationId: e.organizationId, rows: e.rows, columns: e.columns })
+  ImportState.Open.make({ organizationId: e.organizationId, rows: e.rows, columns: e.columns, confirmedPlan: O.none() })
 )

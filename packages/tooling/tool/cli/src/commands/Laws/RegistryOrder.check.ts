@@ -1,0 +1,131 @@
+/**
+ * The root's two registries stay in name order: the scripts of the root `package.json` and the tasks of `turbo.json`
+ * (goals/merge-conflicts, step 5). Two lanes that each add a law then add their lines at two places of the file, each
+ * where its name sorts, instead of both at its end, so git merges them without a conflict; and `check run --tier`
+ * reads the root tasks from `turbo.json`, so no list names them a second time.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { Manifest } from "../../Repo.schema.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import { decodeJsonc } from "../../Sync.rules.ts"
+import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
+
+const $I = $RepoCliId.create("commands/Laws/RegistryOrder.check")
+
+/**
+ * What `laws registry-order` finds: both registries in name order, or a refusal and each name out of its place.
+ *
+ * @category schemas
+ */
+export const RegistryOrderFinding = S.TaggedUnion({
+  Clean: {},
+  Refused: {},
+  At: {
+    file: S.String.pipe(S.annotateKey({ description: "The registry: package.json or turbo.json" })),
+    name: S.String.pipe(S.annotateKey({ description: "The script or task out of its place" })),
+    after: S.String.pipe(S.annotateKey({ description: "The name before it, which sorts after it" }))
+  }
+}).pipe(
+  $I.annoteSchema("RegistryOrderFinding", {
+    description: "Both root registries in name order, or a refusal and each name out of its place"
+  })
+)
+
+/**
+ * The decoded value of `RegistryOrderFinding`.
+ *
+ * @category models
+ */
+export type RegistryOrderFinding = typeof RegistryOrderFinding.Type
+
+/** The encoded value of `RegistryOrderFinding`, written out, and each of its cases. */
+export declare namespace RegistryOrderFinding {
+  export type Clean = Extract<RegistryOrderFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<RegistryOrderFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type At = Extract<RegistryOrderFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly file: string
+      readonly name: string
+      readonly after: string
+    }
+  }
+  export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
+}
+
+/**
+ * The line each finding prints.
+ *
+ * @category rendering
+ */
+export const registryOrderSentence: (finding: RegistryOrderFinding) => Line = RegistryOrderFinding.match({
+  Clean: () => out("registry-order:check OK  the root's scripts and turbo.json's tasks are in name order"),
+  Refused: () =>
+    err(
+      "registry-order:check FAIL  the root's scripts and turbo.json's tasks are kept in name order, so two lanes' new lines meet nowhere:"
+    ),
+  At: ({ file, name, after }) => err(`  ${file}: ${name} comes after ${after}: move it up to where its name sorts`)
+})
+
+/**
+ * Each name of `names` that sorts before the name above it, in the order of the file.
+ *
+ * @example outOfOrder({ file: "turbo.json", names: ["a", "c", "b"] }) // [At { name: "b", after: "c" }]
+ * @category rules
+ */
+export const outOfOrder = (input: {
+  readonly file: string
+  readonly names: ReadonlyArray<string>
+}): ReadonlyArray<RegistryOrderFinding> =>
+  A.flatMap(A.zip(input.names, A.drop(input.names, 1)), ([after, name]) =>
+    name < after ? [RegistryOrderFinding.cases.At.make({ file: input.file, name, after })] : []
+  )
+
+/**
+ * Reads both registries from the repository's root.
+ *
+ * @category rules
+ */
+export const registryOrder = Effect.fn("RegistryOrder.registryOrder")(function* (): Effect.fn.Return<
+  ReadonlyArray<RegistryOrderFinding>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const root = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
+  const text = yield* repo.text(repo.join(repo.root, "turbo.json"))
+  const turbo = yield* decodeJsonc(TurboFile)("turbo.json", text)
+  const found = A.appendAll(
+    outOfOrder({ file: "package.json", names: R.keys(root.scripts) }),
+    outOfOrder({ file: "turbo.json", names: R.keys(turbo.tasks) })
+  )
+  return O.match(A.head(found), {
+    onNone: () => A.of<RegistryOrderFinding>(RegistryOrderFinding.cases.Clean.make({})),
+    onSome: () =>
+      A.prepend<RegistryOrderFinding, RegistryOrderFinding>(found, RegistryOrderFinding.cases.Refused.make({}))
+  })
+})
