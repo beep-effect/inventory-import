@@ -31,7 +31,8 @@ foreign `--layer` or `--kind`, and a context named as a package or a family's fo
 ## What it writes and what it leaves to you
 
 - **The shell:** the licence, `package.json`, `tsconfig.json` and `tsconfig.test.json`, `vitest.config.ts`, the
-  identity composer `src/internal/identity.ts` and one test that it composes. A package with screens (a context's web
+  identity composer `src/internal/identity.ts` and one test that it composes; in a UI package it is the one file
+  `internal/` holds (`bun run block-files:check`). A package with screens (a context's web
   layer, every ui-system package) adds `components.json` and `.oxlintrc.json`. A domain adds the three-project vitest
   config and a `turbo.json` naming the prove and verify inputs, and has no `prove` or `verify` script until its first
   proof: vitest fails a project that matches no file (round four).

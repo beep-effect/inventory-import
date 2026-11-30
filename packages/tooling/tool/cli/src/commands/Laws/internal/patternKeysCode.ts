@@ -149,8 +149,9 @@ const fixture = "a test fixture another package's tests or tools read"
 /**
  * The named exceptions, each by the decision of 2026-11-29 on the kit's house files: the kit's two stylesheets and
  * its test helper `StorageTwin`, catalog-web's two parity fixtures, which the app's CLI reads, and review's fixtures,
- * which the app's gallery reads. Adding one is Benjamin's decision. The client's `./TestWorld` is not one: whether it
- * is waits on him, so it is a line of the ledger.
+ * which the app's gallery reads. The client's `./TestWorld`, which catalog-web's tests read, is one by the decision
+ * of 2026-11-30 (explorations/ideal-architecture/decisions, "The client's TestWorld is a named exception"). Adding
+ * one is Benjamin's decision.
  *
  * @category constants
  */
@@ -178,6 +179,12 @@ export const patternKeysExceptions: ReadonlyArray<PatternKeysException> = [
     dir: "packages/catalog/web",
     key: "./XlsxParityCases",
     target: "./test/xlsxParityCases.ts",
+    why: fixture
+  }),
+  PatternKeysException.make({
+    dir: "packages/client",
+    key: "./TestWorld",
+    target: "./test/TestWorld.fixture.ts",
     why: fixture
   }),
   PatternKeysException.make({
@@ -350,7 +357,7 @@ export const openedBy = (layer: Layer): ReadonlyArray<string> =>
 export const exactAdvice = ({ target, layer }: { readonly target: string; readonly layer: Layer }): string => {
   const opened = openedBy(layer)
   if (A.isReadonlyArrayEmpty(opened))
-    return `a ${layer} package opens no kind yet: which kinds it opens is Benjamin's ruling (Kinds.schema.ts, exportedBy; goals/ui-grammar, steps 8 to 10). Import the file inside the package, or ask for the ruling`
+    return `a ${layer} package opens no kind yet: it opens the kinds other packages read of it, counted at its step of goals/ui-grammar (8 to 10; Kinds.schema.ts, exportedBy). Until then add no key: import the file inside the package`
   return O.match(endingOf(target), {
     onNone: () =>
       `the file has no kind's ending: give it the ending of a kind a ${layer} package opens (${A.join(opened, ", ")}), and that kind's pattern key reaches it`,

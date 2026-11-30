@@ -36,8 +36,20 @@ import { afterEach, beforeEach, onTestFinished, vi } from "vitest"
 import { unsafeAssert } from "@beep/unsafe-assert"
 
 import { Action, choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
-import type { ReviewState, RowView } from "@inventory/review/ReviewTypes"
-import { Act, ActPart, Entry, Fix, Problem, ProblemKind, ReviewRow, Step, Why } from "@inventory/review/ReviewTypes"
+import type { HistoryBinding, HistoryPress, ReviewState, RowView } from "@inventory/review/ReviewTypes"
+import {
+  Act,
+  ActPart,
+  Entry,
+  Fix,
+  HistoryStep,
+  Problem,
+  ProblemKind,
+  ReviewHistory,
+  ReviewRow,
+  Step,
+  Why
+} from "@inventory/review/ReviewTypes"
 import type { UntickedRows } from "@inventory/review/SavedProgress"
 import { progressOf, progressUnticked, progressWith } from "@inventory/review/SavedProgressHook"
 import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
@@ -205,6 +217,7 @@ const makeWorld = (given: {
   readonly rows: ReadonlyArray<ReviewRow>
   /** False for a caller that takes the acts and keeps no state of its own: what it is handed changes nothing here. */
   readonly keeps?: boolean
+  readonly history?: HistoryBinding
   readonly unticked?: Atom.Writable<UntickedRows>
 }) => {
   // The registry as the app makes it: an atom nobody mounts is kept for its idle time, unless it has none of its own.
@@ -252,6 +265,7 @@ const makeWorld = (given: {
       onState: decisions,
       ...(P.isUndefined(given.unticked) ? {} : { unticked: given.unticked }),
       onAct,
+      history: O.fromUndefinedOr(given.history),
       problemKinds: Atom.make(given.kinds),
       ruleFixes: Atom.make<"propose" | "apply">("propose"),
       words: Atom.make({}),
@@ -402,6 +416,32 @@ describe("the review region's atoms", () => {
     expect(page.frames).toEqual([])
     expect(page.keys).toEqual([])
     passFrames()
+  })
+
+  it("hands undo and redo to the caller when it keeps the recorded history", () => {
+    const undo = HistoryStep.make({ step: "first", change: 4, label: "First edit", kind: "row", rows: ["row-1"] })
+    const redo = HistoryStep.make({ step: "second", change: 5, label: "Second edit", kind: "group", rows: ["row-2"] })
+    const presses: Array<HistoryPress> = []
+    const stacks = Atom.make(ReviewHistory.make({ undo: [undo], redo: [redo] }))
+    const onPress = Atom.writable(
+      () => undefined,
+      (_ctx, press: HistoryPress) => {
+        presses.push(press)
+      }
+    )
+    const at = onPage({ ...startWorld, history: { stacks, onPress } })
+    const state = at.registry.get(at.region.input.decisions)
+
+    at.regionTable.run(Action.cases.undo.make({}), O.none())
+    at.regionTable.run(Action.cases.redo.make({}), O.none())
+
+    expect(presses).toEqual([
+      { direction: "undo", step: undo },
+      { direction: "redo", step: redo }
+    ])
+    expect(at.told).toEqual([])
+    expect(at.acts).toEqual([])
+    expect(at.registry.get(at.region.input.decisions)).toBe(state)
   })
 
   it("undoes and brings back a decision on the caller's atom, telling the caller once per change", () => {

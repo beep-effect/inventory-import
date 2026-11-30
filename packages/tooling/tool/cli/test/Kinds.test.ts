@@ -17,6 +17,7 @@ import type { Layer } from "../src/commands/Laws/Kinds.schema.ts"
 import {
   Placement,
   endingOf,
+  isUiIdentity,
   isVendored,
   kinds,
   layerOf,
@@ -37,28 +38,55 @@ describe("the registry of kinds", () => {
   })
 
   it("holds a file whose kind its layer holds, and names what is wrong with the rest", () => {
-    expect(place({ file: "src/Item/Item.view.ts", layer: "domain" })).toEqual(Placement.cases.Held.make({}))
-    expect(place({ file: "src/Host.ts", layer: "host" })).toEqual(Placement.cases.NoEnding.make({}))
-    expect(place({ file: "src/Totals.thing.ts", layer: "domain" })).toEqual(
+    expect(place({ file: "src/Item/Item.view.ts", layer: "domain", ui: false })).toEqual(Placement.cases.Held.make({}))
+    expect(place({ file: "src/Host.ts", layer: "host", ui: false })).toEqual(Placement.cases.NoEnding.make({}))
+    expect(place({ file: "src/Totals.thing.ts", layer: "domain", ui: false })).toEqual(
       Placement.cases.Unknown.make({ ending: "thing" })
     )
-    expect(place({ file: "src/Items.screen.tsx", layer: "domain" })).toEqual(
+    expect(place({ file: "src/Items.screen.tsx", layer: "domain", ui: false })).toEqual(
       Placement.cases.WrongLayer.make({ ending: "screen", heldBy: ["web", "app"] })
     )
   })
 
   it("leaves a package's internal files alone, and holds a library's file named for its module", () => {
-    expect(place({ file: "src/internal/Helpers.ts", layer: "domain" })).toEqual(Placement.cases.Held.make({}))
-    expect(place({ file: "src/internal/Odd.thing.ts", layer: "web" })).toEqual(Placement.cases.Held.make({}))
-    expect(place({ file: "src/Text.ts", layer: "library" })).toEqual(Placement.cases.Held.make({}))
+    expect(place({ file: "src/internal/Helpers.ts", layer: "domain", ui: false })).toEqual(
+      Placement.cases.Held.make({})
+    )
+    expect(place({ file: "src/internal/Odd.thing.ts", layer: "web", ui: false })).toEqual(Placement.cases.Held.make({}))
+    expect(place({ file: "src/Text.ts", layer: "library", ui: false })).toEqual(Placement.cases.Held.make({}))
+  })
+
+  // In a UI package internal/ is no exemption, and src/internal/ holds identity.ts and nothing else (explorations/
+  // ideal-architecture, decisions of 2026-11-29).
+  it("refuses a UI package's internal files but src/internal/identity.ts, and leaves the others' alone", () => {
+    expect(place({ file: "packages/review/src/internal/parts.tsx", layer: "review", ui: true })).toEqual(
+      Placement.cases.Internal.make({})
+    )
+    expect(place({ file: "packages/catalog/web/src/internal/Odd.thing.ts", layer: "web", ui: true })).toEqual(
+      Placement.cases.Internal.make({})
+    )
+    expect(place({ file: "packages/review/src/internal/identity.ts", layer: "review", ui: true })).toEqual(
+      Placement.cases.Held.make({})
+    )
+    expect(place({ file: "packages/review/src/Grid/internal/identity.ts", layer: "review", ui: true })).toEqual(
+      Placement.cases.Internal.make({})
+    )
+    expect(place({ file: "packages/review/src/internal/identity.tsx", layer: "review", ui: true })).toEqual(
+      Placement.cases.Internal.make({})
+    )
+    expect(place({ file: "packages/catalog/web/src/internal/Odd.thing.ts", layer: "web", ui: false })).toEqual(
+      Placement.cases.Held.make({})
+    )
+    expect(isUiIdentity("packages/foundation/ui-system/form/src/internal/identity.ts")).toBe(true)
+    expect(isUiIdentity("apps/inventory/src/web/internal/identity.ts")).toBe(false)
   })
 
   // What the experiment found first: nine files of the two contexts declared a port under another kind's name.
   it("renames an ending that says what another kind says", () => {
-    expect(place({ file: "src/Item/ItemStore.store.ts", layer: "domain" })).toEqual(
+    expect(place({ file: "src/Item/ItemStore.store.ts", layer: "domain", ui: false })).toEqual(
       Placement.cases.Renamed.make({ ending: "store", to: "port" })
     )
-    expect(place({ file: "src/Model/Allowance.gateway.ts", layer: "domain" })).toEqual(
+    expect(place({ file: "src/Model/Allowance.gateway.ts", layer: "domain", ui: false })).toEqual(
       Placement.cases.Renamed.make({ ending: "gateway", to: "port" })
     )
     expect(A.every(R.values(renamed), (to) => R.has(kinds, to))).toBe(true)
@@ -77,8 +105,8 @@ describe("the registry of kinds", () => {
 
   // Decision 37: one file is one form, held by a context's web package and imported by a screen.
   it("holds a form in a context's web package, for a screen to import", () => {
-    expect(place({ file: "src/Item/ItemEdit.form.ts", layer: "web" })).toEqual(Placement.cases.Held.make({}))
-    expect(place({ file: "src/Item/ItemEdit.form.ts", layer: "domain" })).toEqual(
+    expect(place({ file: "src/Item/ItemEdit.form.ts", layer: "web", ui: false })).toEqual(Placement.cases.Held.make({}))
+    expect(place({ file: "src/Item/ItemEdit.form.ts", layer: "domain", ui: false })).toEqual(
       Placement.cases.WrongLayer.make({ ending: "form", heldBy: ["web"] })
     )
     expect(importedBy("form")).toEqual(O.some(["web", "app"]))
@@ -98,19 +126,19 @@ describe("the registry of kinds", () => {
 
   it("holds each kind of the UI layers' batch in the layers it joins, and still refuses it elsewhere", () => {
     for (const [file, joins, refuses] of batch) {
-      for (const layer of joins) expect(place({ file, layer })).toEqual(Placement.cases.Held.make({}))
-      expect(Placement.guards.WrongLayer(place({ file, layer: refuses }))).toBe(true)
+      for (const layer of joins) expect(place({ file, layer, ui: false })).toEqual(Placement.cases.Held.make({}))
+      expect(Placement.guards.WrongLayer(place({ file, layer: refuses, ui: false }))).toBe(true)
     }
-    expect(place({ file: "src/Items/ItemsTable.component.tsx", layer: "host" })).toEqual(
+    expect(place({ file: "src/Items/ItemsTable.component.tsx", layer: "host", ui: false })).toEqual(
       Placement.cases.WrongLayer.make({ ending: "component", heldBy: ["web", "review", "app", "library"] })
     )
-    expect(place({ file: "src/Filter.value.ts", layer: "client" })).toEqual(
+    expect(place({ file: "src/Filter.value.ts", layer: "client", ui: false })).toEqual(
       Placement.cases.WrongLayer.make({
         ending: "value",
         heldBy: ["contract", "domain", "web", "review", "app", "library"]
       })
     )
-    expect(place({ file: "src/Items.hook.ts", layer: "client" })).toEqual(
+    expect(place({ file: "src/Items.hook.ts", layer: "client", ui: false })).toEqual(
       Placement.cases.WrongLayer.make({ ending: "hook", heldBy: ["web", "driver", "review", "app", "library"] })
     )
   })

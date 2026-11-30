@@ -72,8 +72,9 @@ A test imports what its package exports by the package's name, so it proves the 
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 ```
 
-A file the package does not export (`src/**/internal/`) is imported by its relative path, and so is an app's
-`src`, which exports nothing. Checked by `laws imports` (`bun run imports:check`); `bun run imports:fix` writes the
+A file the package does not export (`src/**/internal/`, and in a UI package any file its `exports` leaves out: there
+`src/internal/` holds `identity.ts` and nothing else, and `laws block-files` refuses any other file there) is imported by its relative path,
+and so is an app's `src`, which exports nothing. Checked by `laws imports` (`bun run imports:check`); `bun run imports:fix` writes the
 name.
 
 ## IM-5. Inside a package, a relative path
@@ -127,9 +128,10 @@ domain and a contract do (`"./*.port": "./src/*.port.ts"`), with the extension o
 An import then names the file by its path under `src` and its kind: `@inventory/catalog-web/Notices/KeptNotices.component`.
 Which kinds a layer opens is the registry's `exportedBy` (`Kinds.schema.ts`); a slice's web package may open screen,
 component, atoms, runtime, rules, data and state, each only once another package reads a file of that kind
-(explorations/ideal-architecture, 2026-11-30), and what the client,
-the review region, the kit and the form package open is Benjamin's, asked at each one's step. A key that names one
-file stays only where a decision names it (the kit's stylesheets and `StorageTwin`, the test fixtures of catalog-web
+(explorations/ideal-architecture, 2026-11-30), and the client,
+the review region, the kit and the form package each open the kinds other packages read of them, counted at each
+one's step (the same log, 2026-11-30); until then they open none. A key that names one
+file stays only where a decision names it (the kit's stylesheets and `StorageTwin`, the client's `TestWorld`, the test fixtures of catalog-web
 and review, the kit's vendored components and hooks) or where the package's `ledgers/pattern-keys.json` lists it
 today. Checked by `laws pattern-keys` (`bun run pattern-keys:check`); a domain's and a contract's keys by
 `laws boundaries`.

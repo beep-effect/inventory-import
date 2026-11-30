@@ -11,8 +11,10 @@
  * written"). `ImportConfirmed` writes the confirm as writing, with no count: the event's own four counts are what the
  * review stated, and are never written. `ItemsWritten` writes every row's outcome, the changed values, the counts and
  * the line, each from what the saga that wrote the items reports it did: the items created, the items replaced, and
- * each row skipped with why (`ItemWriteTotals`, which the event carries). `ImportTakenBack` writes who took it back and when; its counts wait for
- * the take-back's items to be stored, which no event says yet. A name is read from the member record when its batch is
+ * each row skipped with why (`ItemWriteTotals`, which the event carries). `ImportTakenBack` writes who took it back and when, with no count;
+ * `ItemsTakenBack` writes the take-back's counts, each kept row named, the other rows taken back and the take-back's
+ * line, stamped when the walk was recorded, each from what the walk reports it did (`TakeBackWalk`; Benjamin,
+ * 2026-11-30, the take-back's numbers are what its walk did). A name is read from the member record when its batch is
  * written (Benjamin, 2026-11-29, "Read at write"), never carried on an event; with no member there, it is "A former
  * member" (Benjamin, 2026-11-30). A projection never sends a command, so
  * running it again over the history (a new `version`) acts on nothing but the store.
@@ -38,14 +40,17 @@ import * as ImportState from "../Import/Import.state.ts"
 import * as ImportConfirmed from "../Import/events/ImportConfirmed.event.ts"
 import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import * as ImportTakenBack from "../Import/events/ImportTakenBack.event.ts"
+import * as ItemsTakenBack from "../Import/events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
+import { TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { ImportBatchStore } from "./ImportBatchStore.port.ts"
 import { formerMember } from "./ImportBatches.rules.ts"
 import { BatchConfirmed } from "./values/BatchConfirmed.value.ts"
 import { BatchStaged } from "./values/BatchStaged.value.ts"
 import { BatchTookBack } from "./values/BatchTookBack.value.ts"
+import { BatchWalked } from "./values/BatchWalked.value.ts"
 import { BatchWritten } from "./values/BatchWritten.value.ts"
 import { InputPlace } from "./values/InputPlace.value.ts"
 
@@ -53,7 +58,7 @@ import { InputPlace } from "./values/InputPlace.value.ts"
  * **Details**
  *
  * Each confirm of an import, its rows' outcomes, its changed values, its counts and lines, and its take-back, from the
- * import's four events, one import at a time.
+ * import's five events, one import at a time.
  *
  * @category projections
  * @since 0.0.0
@@ -63,7 +68,7 @@ export class ImportBatches extends Domain.Projection(
   {
     from: [Import],
     key: Import,
-    on: [ImportStaged.Event, ImportConfirmed.Event, ItemsWritten.Event, ImportTakenBack.Event]
+    on: [ImportStaged.Event, ImportConfirmed.Event, ItemsWritten.Event, ImportTakenBack.Event, ItemsTakenBack.Event]
   },
   {
     description:
@@ -82,6 +87,7 @@ export type ImportBatchesInput = Projection.InputOf<typeof ImportBatches>
 const isStaged = S.is(ImportStaged.Event)
 const isConfirmed = S.is(ImportConfirmed.Event)
 const isWritten = S.is(ItemsWritten.Event)
+const isWalked = S.is(ItemsTakenBack.Event)
 
 /**
  * The name the member record holds for `member` of `organizationId` now, or "A former member" once it holds none
@@ -156,9 +162,30 @@ export const ImportBatchesLive = ImportBatches.toLayer(
           BatchConfirmed.make({ place, importId, organizationId, plan: event.plan, by: event.by, byName, at })
         )
       }
-      // The one event left is the take-back, recorded under its command's id.
+      if (isWalked(event)) {
+        // Stamped when the walk was recorded, not when the take-back was pressed.
+        const walk = TakeBackWalk.make({
+          removed: event.removed,
+          restored: event.restored,
+          kept: event.kept,
+          keptReplaced: event.keptReplaced,
+          keptRows: event.keptRows
+        })
+        return yield* store.walked(
+          BatchWalked.make({ place, importId, change: event.takeBack, by: event.by, byName, at, walk })
+        )
+      }
+      // The one event left is the take-back, recorded under its command's id and its change.
       return yield* store.tookBack(
-        BatchTookBack.make({ place, importId, takeBack: input.envelope.commandId, by: event.by, byName, at })
+        BatchTookBack.make({
+          place,
+          importId,
+          takeBack: input.envelope.commandId,
+          change: event.change,
+          by: event.by,
+          byName,
+          at
+        })
       )
     })
     return Effect.fn("ImportBatches.write")(function* (

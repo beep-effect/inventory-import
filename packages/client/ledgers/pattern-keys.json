@@ -13,6 +13,5 @@
   "packages/client/src/PageRuntime.browser.ts": 1,
   "packages/client/src/SayError.rules.ts": 1,
   "packages/client/src/Storage.browser.ts": 1,
-  "packages/client/src/Tab.atoms.ts": 1,
-  "packages/client/test/TestWorld.fixture.ts": 1
+  "packages/client/src/Tab.atoms.ts": 1
 }

@@ -32,7 +32,7 @@ Each key is one of:
 
 - kept: `./package.json`; the pattern key the maker writes for a kind whose `exportedBy` names the package's layer;
   a named exception (`patternKeysExceptions`: the kit's `./theme.css`, `./utilities.css` and `./StorageTwin`,
-  catalog-web's `./CsvCorpus` and `./XlsxParityCases`, review's `./fixtures/*`, each by key and target, so a
+  catalog-web's `./CsvCorpus` and `./XlsxParityCases`, the client's `./TestWorld`, review's `./fixtures/*`, each by key and target, so a
   re-pointed one is no longer excepted); a key into the kit's vendored folders (`isVendoredUi`), which `laws exports`
   holds;
 - an exact key: refused at its line of `package.json` with what to write instead, unless the ledger lists its file;
@@ -42,8 +42,9 @@ Each key is one of:
 
 Left out: every package that is not UI (the domains and contracts stay `laws boundaries`'; hosts, drivers, the kernel,
 the foundation packages outside `ui-system`, tooling); the app; the files a key opens (no source file is read).
-`exportedBy` is unchanged: the client, the review region, the kit and the form package open no kind until Benjamin
-rules, so all their keys are ledger lines and any pattern key there is refused.
+`exportedBy` is unchanged: the client, the review region, the kit and the form package open no kind until each one's
+step counts what other packages read of it (Benjamin, 2026-11-30, in explorations/ideal-architecture/decisions), so
+all their keys are ledger lines and any pattern key there is refused.
 
 ## How the ledger is kept
 
@@ -56,14 +57,15 @@ still names the same file (`"./Keys"` written `"./Constants"`); the line stays r
 does not rise. A line comes off when its key goes ("breaks the rule no more: take its line off") and the ledger is
 compared with main's, so a line added or a number raised is refused.
 
-The first run lists 83 files, the design's 82 and the client's `./TestWorld`, which is a line and not an exception
-(Benjamin's to decide):
+The ledger lists 82 files, the design's count. The lane's first run listed 83, with the client's `./TestWorld`;
+Benjamin then ruled it a named exception (2026-11-30, "The client's TestWorld is a named exception"), so it left
+the ledger for `patternKeysExceptions`:
 
 | Package | Lines | Two of them |
 | --- | --- | --- |
 | `packages/catalog/web` | 29 | `"./UploadMachine": "./src/Upload.state.ts"` (line 38); `"./ImportWords": "./src/internal/format.tsx"` (line 20, one of 9 into `internal/`) |
 | `packages/foundation/ui-system/ui` | 21 | `"./Theme": "./src/Theme.tsx"` (line 145, no ending); `"./Route": "./src/Route.atoms.ts"` (line 139) |
-| `packages/client` | 16 | `"./MemberAtoms": "./src/Member.atoms.ts"` (line 18); `"./TestWorld": "./test/TestWorld.fixture.ts"` (line 26) |
+| `packages/client` | 15 | `"./MemberAtoms": "./src/Member.atoms.ts"` (line 18) |
 | `packages/review` | 8 | `"./ReviewTypes": "./src/ReviewRegion.schema.ts"` (line 12); `"./SavedProgressHook": "./src/SavedProgress.hook.ts"` (line 17) |
 | `packages/access/web` | 7 | `"./Session": "./src/Session.atoms.ts"` (line 12); `"./SignInForm": "./src/SignIn.form.ts"` (line 14, a kind a web package keeps closed) |
 | `packages/foundation/ui-system/form` | 2 | `"./Form": "./src/Form.ts"` (line 11); `"./FormHook": "./src/FormHook.component.tsx"` (line 12) |
@@ -91,7 +93,7 @@ Each by breaking it once, seeing the test fail, and restoring it:
   `readPatternKey` stops reading `exportedBy`.
 
 `bun run beep laws boundaries` and `laws exports` printed the same before and after; `laws pattern-keys` prints
-`OK ... 6 UI packages ... 83 lines`; `registry-order:check` passes with the new script and task.
+`OK ... 6 UI packages ... 83 lines` (82 once `TestWorld` became an exception); `registry-order:check` passes with the new script and task.
 
 ## After review
 

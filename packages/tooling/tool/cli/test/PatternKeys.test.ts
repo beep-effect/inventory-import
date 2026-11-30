@@ -162,7 +162,7 @@ describe("laws pattern-keys", () => {
             "./*.component": "./src/*.component.ts",
             "./*.atoms": { import: "./src/*.atoms.ts" }
           }),
-          // The client opens no kind until Benjamin rules.
+          // The client opens no kind until its step counts what others read of it.
           "packages/client/package.json": manifest({
             name: "@x/client",
             beep: { family: "web-kit" },
@@ -173,7 +173,7 @@ describe("laws pattern-keys", () => {
       )
       expect(said).toEqual([
         broken,
-        `err: packages/client/package.json:7  "./*.atoms" opens no kind a client package opens: it opens none yet (which ones is Benjamin's ruling; Kinds.schema.ts, exportedBy). Take the key out`,
+        `err: packages/client/package.json:7  "./*.atoms" opens no kind a client package opens: it opens none until its step of goals/ui-grammar counts what other packages read of it (Kinds.schema.ts, exportedBy). Take the key out`,
         `err: ${webManifest}:10  "./*.value" is not the pattern key of a kind a web package opens (${webOpens}; Kinds.schema.ts, exportedBy): write "./*.<kind>" for one of them, or take the key out`,
         `err: ${webManifest}:11  "./*.component": "./src/*.component.ts" is not the target the registry writes for that kind: write "./*.component": "./src/*.component.tsx" (patternKey, Kinds.schema.ts)`,
         `err: ${webManifest}:12  "./*.atoms" has a target that is not one path (a conditional export): a UI package's key names its kind's files, as "./*.component": "./src/*.component.tsx"`
@@ -230,7 +230,7 @@ describe("laws pattern-keys", () => {
       )
       expect(repointed).toEqual([
         broken,
-        `err: packages/review/package.json:8  "./fixtures/*" opens no kind a review package opens: it opens none yet (which ones is Benjamin's ruling; Kinds.schema.ts, exportedBy). Take the key out`
+        `err: packages/review/package.json:8  "./fixtures/*" opens no kind a review package opens: it opens none until its step of goals/ui-grammar counts what other packages read of it (Kinds.schema.ts, exportedBy). Take the key out`
       ])
     })
   )
@@ -308,7 +308,7 @@ describe("laws pattern-keys", () => {
         )
         expect(grown).toEqual([
           ledgerOnly,
-          `err: ${added}  is in ${webLedger} but not on main: a ledger only loses files. Fix the file instead`,
+          `err: ${added}  is in ${webLedger} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`,
           `err: ${listed}  is held at 2 in ${webLedger}, above the 1 main holds it to: a number only falls`
         ])
       })
@@ -383,6 +383,12 @@ describe("laws pattern-keys", () => {
           file: `${kit}/src/components/../Theme.tsx`
         })
       )
+      // The client's test fixture is a named exception (Benjamin, 2026-11-30), by its key and its target.
+      expect(
+        readKey({ dir: "packages/client", layer: "client", key: "./TestWorld", target: "./test/TestWorld.fixture.ts" })
+      ).toEqual(
+        readKey({ dir: "packages/catalog/web", layer: "web", key: "./CsvCorpus", target: "./test/csvCorpus.ts" })
+      )
       // A named exception holds in its own package only: catalog-web's fixture key copied elsewhere is an exact key.
       expect(
         readKey({ dir: "packages/access/web", layer: "web", key: "./CsvCorpus", target: "./test/csvCorpus.ts" })
@@ -402,7 +408,7 @@ describe("laws pattern-keys", () => {
         `the file has no kind's ending: give it the ending of a kind a web package opens (${webOpens}), and that kind's pattern key reaches it`
       )
       expect(exactAdvice({ target: "./src/Api.atoms.ts", layer: "client" })).toBe(
-        "a client package opens no kind yet: which kinds it opens is Benjamin's ruling (Kinds.schema.ts, exportedBy; goals/ui-grammar, steps 8 to 10). Import the file inside the package, or ask for the ruling"
+        "a client package opens no kind yet: it opens the kinds other packages read of it, counted at its step of goals/ui-grammar (8 to 10; Kinds.schema.ts, exportedBy). Until then add no key: import the file inside the package"
       )
     })
 

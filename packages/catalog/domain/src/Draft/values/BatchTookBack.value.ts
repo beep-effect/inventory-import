@@ -8,6 +8,7 @@
 import type * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
 
+import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { InputPlace } from "./InputPlace.value.ts"
 
@@ -23,6 +24,7 @@ export class BatchTookBack extends S.Opaque<BatchTookBack, { readonly brand: uni
     place: InputPlace,
     importId: ImportKey.pipe(S.annotateKey({ description: "The import taken back" })),
     takeBack: S.String.check(S.isMinLength(1)).pipe(S.annotateKey({ description: "The take-back's command id" })),
+    change: Change.pipe(S.annotateKey({ description: "The change of the import the take-back was recorded at" })),
     by: S.String.pipe(S.annotateKey({ description: "The id of the member who took it back" })),
     byName: S.String.check(S.isMinLength(1)).pipe(
       S.annotateKey({
@@ -43,6 +45,7 @@ export declare namespace BatchTookBack {
     readonly place: InputPlace.Encoded
     readonly importId: string
     readonly takeBack: string
+    readonly change: Change.Encoded
     readonly by: string
     readonly byName: string
     readonly at: DateTime.Utc

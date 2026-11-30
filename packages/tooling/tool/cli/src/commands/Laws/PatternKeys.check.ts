@@ -10,9 +10,10 @@
  *
  * `ledgers/pattern-keys.json` in each package lists the file each of today's exact keys names, with how many keys name
  * it, which only falls, held against the files there are and against main (`internal/ledger.ts`): a line is keyed by
- * the file, so a `git mv` of it with its key re-pointed carries the line. Which kinds the client, the review region,
- * the kit and the form package open is Benjamin's ruling (goals/ui-grammar, steps 8 to 10); until then they open none,
- * and every one of their keys is a line.
+ * the file, so a `git mv` of it with its key re-pointed carries the line. The client, the review region, the
+ * kit and the form package each open the kinds other packages read of them, counted at each one's step of
+ * goals/ui-grammar (8 to 10; explorations/ideal-architecture, 2026-11-30); until then they open none, and every one
+ * of their keys is a line.
  *
  * @packageDocumentation
  */
@@ -223,7 +224,7 @@ export const patternKeysSentence: (finding: PatternKeysFinding) => Line = Patter
   NotOpened: ({ key, layer, opened, place }) =>
     err(
       A.isReadonlyArrayEmpty(opened)
-        ? `${place}  "${key}" opens no kind a ${layer} package opens: it opens none yet (which ones is Benjamin's ruling; Kinds.schema.ts, exportedBy). Take the key out`
+        ? `${place}  "${key}" opens no kind a ${layer} package opens: it opens none until its step of goals/ui-grammar counts what other packages read of it (Kinds.schema.ts, exportedBy). Take the key out`
         : `${place}  "${key}" is not the pattern key of a kind a ${layer} package opens (${A.join(opened, ", ")}; Kinds.schema.ts, exportedBy): write "./*.<kind>" for one of them, or take the key out`
     ),
   NotAPath: ({ key, place }) =>

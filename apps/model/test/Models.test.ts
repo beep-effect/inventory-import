@@ -22,6 +22,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
+import * as TestSchema from "effect/testing/TestSchema"
 
 import * as Domain from "@alchemy.run/domain"
 import {
@@ -35,6 +36,9 @@ import type { ModelHost } from "@alchemy.run/domain/Platform"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { CatalogHosted } from "@inventory/model-app/CatalogHost"
+import { HostedModels, modelsOn } from "@inventory/model-app/Models"
+import { UsageHosted, usageLayerOptions } from "@inventory/model-app/UsageHost"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
@@ -43,8 +47,6 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { HostedModels, modelsOn } from "../src/Models.host.ts"
-import { UsageHosted, usageLayerOptions } from "../src/Usage.host.ts"
 import { CatalogTwins, PeopleStillIn, saidPerCall } from "./support/binding.ts"
 
 /** Every served Api of the Worker, yielded once in process, each in its own model's context, on what `layer` builds. */
@@ -107,6 +109,29 @@ const TrialWriterLive = TakenWriter.toLayer(
   Effect.succeed(Effect.fn("TakenWriter.write")(function* (): Effect.fn.Return<void> {}))
 )
 
+/** The count shared by the two trial views. */
+class TrialCount extends S.Opaque<TrialCount, { readonly brand: unique symbol }>()(
+  S.Struct({
+    taken: S.Natural.pipe(
+      S.annotateKey({ description: "The number of calls taken" }),
+      S.withConstructorDefault(Effect.succeed(0))
+    )
+  }).annotate({ description: "The trial view's count of calls taken" })
+) {
+  static readonly take = (state: TrialCount): TrialCount => TrialCount.make({ taken: state.taken + 1 })
+}
+
+it("generates valid trial view counts", () => {
+  new TestSchema.Asserts(TrialCount).arbitrary().verifyGeneration()
+})
+
+it.effect("refuses a negative trial view count", () =>
+  S.decodeEffect(TrialCount)({ taken: -1 }).pipe(
+    Effect.flip,
+    Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
+  )
+)
+
 /** A trial view of the allowance's calls keyed by their day, a string: not keyed by the one aggregate it reads. */
 class CallsByDay extends Domain.View(
   "CallsByDay",
@@ -114,9 +139,9 @@ class CallsByDay extends Domain.View(
     from: [Allowance],
     key: S.String,
     keyOf: { CallTaken: ({ event }) => `${event.day}` },
-    state: S.Struct({ taken: S.Int }),
-    initial: { taken: 0 },
-    evolve: { CallTaken: (state) => ({ taken: state.taken + 1 }) }
+    state: TrialCount,
+    initial: TrialCount.make({}),
+    evolve: { CallTaken: TrialCount.take }
   },
   { description: "Trial: the calls of a day, keyed by the day" }
 ) {}
@@ -138,9 +163,9 @@ class GuardedDay extends Domain.View(
     from: [Allowance],
     key: Allowance,
     rejects: [DayRefused],
-    state: S.Struct({ taken: S.Int }),
-    initial: { taken: 0 },
-    evolve: { CallTaken: (state) => ({ taken: state.taken + 1 }) }
+    state: TrialCount,
+    initial: TrialCount.make({}),
+    evolve: { CallTaken: TrialCount.take }
   },
   { description: "Trial: a view that may refuse a read" }
 ) {}
@@ -153,6 +178,12 @@ class GuardedTrial extends Domain.Model(
 ) {}
 
 describe("the model's Worker, put together in memory", () => {
+  it("starts the trial count at zero and adds one per call", () => {
+    const initial = TrialCount.make({})
+    expect(initial.taken).toBe(0)
+    expect(TrialCount.take(initial).taken).toBe(1)
+  })
+
   it.effect(
     "builds every model it hosts and serves each of their Apis",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
@@ -208,6 +239,23 @@ describe("the model's Worker, put together in memory", () => {
   )
 })
 
+class StartupSnapshot extends S.Opaque<StartupSnapshot, { readonly brand: unique symbol }>()(
+  S.Struct({
+    consumers: S.HashSet(S.String).pipe(
+      S.annotateKey({ description: "The model's consumers" }),
+      S.withConstructorDefault(Effect.succeed(HashSet.empty<string>()))
+    ),
+    backfilled: S.HashSet(S.String).pipe(
+      S.annotateKey({ description: "Consumers selected for backfill" }),
+      S.withConstructorDefault(Effect.succeed(HashSet.empty<string>()))
+    ),
+    legacyData: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the model adopts legacy data" }),
+      S.withConstructorDefault(Effect.succeed(true))
+    )
+  }).annotate({ description: "Startup options recorded by the test platform" })
+) {}
+
 /**
  * The consumers `hosted` tells its platform about once every store is built, and those among them it asks the platform
  * to backfill, as a deploy would: on the memory host, with `start` written down.
@@ -215,14 +263,14 @@ describe("the model's Worker, put together in memory", () => {
 const startedWith = Effect.fnUntraced(function* <A, E, R>(
   hosted: Layer.Layer<A, E, R>
 ): Effect.fn.Return<
-  { readonly consumers: HashSet.HashSet<string>; readonly backfilled: HashSet.HashSet<string> },
+  StartupSnapshot,
   E,
   Exclude<
     Exclude<Exclude<Exclude<R, SessionLookup>, Domain.Platform>, Layer.Success<typeof Domain.InMemory>>,
     Scope.Scope
   >
 > {
-  const started = yield* Ref.make({ consumers: HashSet.empty<string>(), backfilled: HashSet.empty<string>() })
+  const started = yield* Ref.make(StartupSnapshot.make({}))
   const recording = Layer.effect(
     Domain.Platform,
     Effect.gen(function* () {
@@ -234,10 +282,14 @@ const startedWith = Effect.fnUntraced(function* <A, E, R>(
           return {
             ...host,
             start: (consumers, plans, backfill) =>
-              Ref.set(started, {
-                consumers: HashSet.fromIterable(consumers),
-                backfilled: HashSet.fromIterable(backfill)
-              }).pipe(
+              Ref.set(
+                started,
+                StartupSnapshot.make({
+                  consumers: HashSet.fromIterable(consumers),
+                  backfilled: HashSet.fromIterable(backfill),
+                  legacyData: model.legacyData
+                })
+              ).pipe(
                 Effect.andThen(
                   O.match(O.fromUndefinedOr(host.start), {
                     onNone: () => Effect.void,
@@ -336,4 +388,20 @@ describe("how the Worker hosts the usage model", () => {
       expect(hosted).toEqual(HashSet.make("Usage legacyData=false"))
     })
   )
+})
+
+describe("how the Worker hosts the catalog model", () => {
+  it.effect(
+    "registers ImportStatus without backfilling it or taking over legacy data",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const hosted = yield* startedWith(CatalogHosted.pipe(Layer.provide(CatalogTwins)))
+      expect(HashSet.has(hosted.consumers, "view:ImportStatus")).toBe(true)
+      expect(HashSet.has(hosted.backfilled, "view:ImportStatus")).toBe(false)
+      expect(hosted.legacyData).toBe(false)
+    })
+  )
+})
+
+it("generates valid StartupSnapshot values", () => {
+  new TestSchema.Asserts(StartupSnapshot).arbitrary().verifyGeneration()
 })

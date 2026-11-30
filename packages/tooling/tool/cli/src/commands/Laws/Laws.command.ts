@@ -111,7 +111,10 @@ export const assertionsCommand = Command.make("assertions", {}, () =>
   Effect.flatMap(assertions(assertionsLedger), emit(assertionsSentence))
 ).pipe(Command.withDescription("The type-assertion ban's lists only shrink, and no comment turns its rule off"))
 
-/** `laws block-files`: every block of a model is in the file its ending names, and the reserved endings are freed. */
+/**
+ * `laws block-files`: every block of a model is in the file its ending names, the reserved endings are freed, and in a
+ * UI package src/internal/ holds identity.ts and nothing else, but in the files its ledger names.
+ */
 export const blockFilesCommand = Command.make("block-files", {}, () =>
   Effect.flatMap(blockFiles(), emit(blockFilesSentence))
 ).pipe(
